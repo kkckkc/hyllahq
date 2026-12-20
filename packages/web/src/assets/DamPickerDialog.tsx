@@ -16,7 +16,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { duplicateWarning } from './assetFormat';
-import { type DamChoice, DamPicker, damChoiceKey } from './DamPicker';
+import { type DamChoice, DamPicker, damChoiceKey, reusedNotice } from './DamPicker';
 import { useLinkDamAsset } from './damQueries';
 
 /** Links assets of a DAM into the library. One that fails stays chosen, the rest go through. */
@@ -53,7 +53,7 @@ export const DamPickerDialog = ({
         });
         setChosen(all => all.filter(one => damChoiceKey(one) !== damChoiceKey(choice)));
         onLinked(asset);
-        const warning = duplicateWarning(asset);
+        const warning = reusedNotice(choice, asset) ?? duplicateWarning(asset);
         if (warning) toasts.add(warning);
       } catch (error) {
         failures += 1;

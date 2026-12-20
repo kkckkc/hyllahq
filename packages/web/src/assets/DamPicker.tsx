@@ -25,6 +25,12 @@ export const damChoiceKey = (choice: { connector: string; external_id: string })
 export const kindOfDamAsset = (item: DamAssetItem): AssetKind | null =>
   (ASSET_CONTENT_TYPES as Record<string, AssetKind>)[item.content_type] ?? null;
 
+/** What to say when another asset was used for the one chosen, as it has the same file. */
+export const reusedNotice = (choice: DamChoice, asset: { name: string; reused: boolean }) =>
+  asset.reused && asset.name !== choice.name
+    ? { title: t('assets.sameFileWasUsed', { file: choice.name, asset: asset.name }) }
+    : null;
+
 const DamPreview = ({ dam, item }: { dam: Dam; item: DamAssetItem }) => {
   const workspace = useWorkspaceId();
   const [failed, setFailed] = useState(false);

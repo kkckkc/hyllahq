@@ -268,5 +268,6 @@ export const assets: Translation<typeof en.assets> = {
   linkedBy: 'Länkad av',
   missingFromTheDam: 'DAM-systemet har inte längre den här filen, så den kan inte laddas ner.',
   couldNotSync: 'Kunde inte synka med DAM-systemet: {{reason}}',
-  theLinkIsRemoved: 'Tillgången tas bort från biblioteket. Inget ändras i DAM-systemet.'
+  theLinkIsRemoved: 'Tillgången tas bort från biblioteket. Inget ändras i DAM-systemet.',
+  sameFileWasUsed: '{{file}} har samma fil som {{asset}}, som användes i stället'
 };

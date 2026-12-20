@@ -265,5 +265,6 @@ export const assets = {
   linkedBy: 'Linked by',
   missingFromTheDam: 'The DAM no longer has this asset, so its file cannot be downloaded.',
   couldNotSync: 'Could not sync with the DAM: {{reason}}',
-  theLinkIsRemoved: 'The asset is removed from the library. Nothing changes in the DAM.'
+  theLinkIsRemoved: 'The asset is removed from the library. Nothing changes in the DAM.',
+  sameFileWasUsed: '{{file}} has the same file as {{asset}}, which was used instead'
 };

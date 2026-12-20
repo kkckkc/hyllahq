@@ -23,7 +23,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { assetFacts, duplicateWarning, formatSize } from './assetFormat';
 import { Preview } from './AssetLibraryPage';
 import { assetsQuery, useUploadAsset } from './assetQueries';
-import { type DamChoice, DamPicker, damChoiceKey, kindOfDamAsset } from './DamPicker';
+import { type DamChoice, DamPicker, damChoiceKey, kindOfDamAsset, reusedNotice } from './DamPicker';
 import { useLinkDamAsset } from './damQueries';
 import { defaultRole, kindOfFile, rolesFor } from './entityAssetGroups';
 import { useLinkAsset } from './entityAssetQueries';
@@ -203,14 +203,17 @@ export const AddAssetsDialog = ({
       change(row.key, { status: 'working', error: undefined });
       try {
         // A file is uploaded once, even when linking it fails and is tried again
-        const asset =
-          row.asset ??
-          (row.dam
-            ? await linkDam.mutateAsync({
-                connector: row.dam.connector,
-                externalId: row.dam.external_id
-              })
-            : await upload.mutateAsync(row.file!));
+        let asset = row.asset;
+        if (!asset && row.dam) {
+          const linked = await linkDam.mutateAsync({
+            connector: row.dam.connector,
+            externalId: row.dam.external_id
+          });
+          const notice = reusedNotice(row.dam, linked);
+          if (notice) toasts.add(notice);
+          asset = linked;
+        }
+        asset ??= await upload.mutateAsync(row.file!);
         change(row.key, { asset });
         const warning = row.asset ? null : duplicateWarning(asset);
         if (warning) toasts.add(warning);
