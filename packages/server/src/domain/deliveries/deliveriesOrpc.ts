@@ -18,7 +18,7 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
-import { encryptSecret } from '../ai/aiEncryption';
+import { decryptSecret, encryptSecret } from '../ai/aiEncryption';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { coversRun, reachAtStart, requiredReach } from '../transfers/runAuthority';
@@ -41,9 +41,15 @@ import { jsonNameProblem } from './deliveryTemplate';
 import { deliveryJobType } from './deliveryJob';
 import {
   gdsnResponseScheduleName,
+  amazonStatusScheduleName,
+  syncAmazonStatusSchedule,
   syncDeliverySchedule,
   syncGdsnResponseSchedule
 } from './deliveryScheduling';
+import { describeProductType, loadProductType } from './amazon/amazonSchema';
+import { amazonStatusOf } from './amazon/amazonStatus';
+import { amazonSecretSchema, createSpApiClient, type SpApiClient } from './amazon/spApiClient';
+import { DeliveryError } from './deliveryErrors';
 import { applyGdsnResponse, gdsnStatusOf } from './gdsnResponses';
 import { GdsnResponseError, MAX_RESPONSE_BYTES, parseGdsnResponse } from './gdsnResponse';
 
@@ -64,8 +70,38 @@ const refuseFeedRollback = (target: DeliveryTargetDb, tracked: boolean) => {
   if (tracked && isFeedFormat(target.format)) {
     throw badRequest('A feed cannot be rolled back; turn rollback tracking off');
   }
+  if (tracked && target.format === 'amazon_listings') {
+    throw badRequest('An Amazon delivery cannot be rolled back; turn rollback tracking off');
+  }
   if (tracked && target.format === 'gdsn_xml') {
     throw badRequest('A GDSN delivery cannot be rolled back; turn rollback tracking off');
+  }
+};
+
+/** Asks Amazon with the stored credential of a target; what it refuses is the caller's to fix. */
+const askAmazon = async <T>(
+  context: Context,
+  target: DeliveryTargetDb,
+  ask: (client: SpApiClient) => Promise<T>
+) => {
+  const { encryption } = context.config.ai;
+  if (target.format !== 'amazon_listings' || target.amazon === null) {
+    throw badRequest('Only an Amazon target can be asked');
+  }
+  if (target.secret_encrypted === null || !encryption) {
+    throw badRequest('The stored credential cannot be read');
+  }
+  try {
+    return await ask(
+      createSpApiClient({
+        settings: target.amazon,
+        secret: decryptSecret(target.secret_encrypted, encryption),
+        apiUrl: context.config.amazonApiUrl
+      })
+    );
+  } catch (error) {
+    if (error instanceof DeliveryError) throw badRequest(error.message);
+    throw error;
   }
 };
 
@@ -148,6 +184,7 @@ const toApiTargets = async (
         validation_rules: target.validation_rules,
         output_template: target.output_template,
         gdsn: target.gdsn,
+        amazon: target.amazon,
         rollback_enabled: (await context.db.releases.getRollbackState(target.id)) !== null,
         has_secret: target.secret_encrypted !== null,
         enabled: target.enabled,
@@ -174,6 +211,7 @@ type TargetInput = Partial<
     | 'validation_rules'
     | 'output_template'
     | 'gdsn'
+    | 'amazon'
   >
 > & { secret?: string | null };
 
@@ -214,6 +252,28 @@ const checkGdsn = async (
   }
 };
 
+/** Refuses settings an Amazon target cannot deliver with. */
+const checkAmazon = (
+  amazon: DeliveryTargetDb['amazon'],
+  template: DeliveryTargetDb['output_template'],
+  secret: string | null | undefined
+) => {
+  if (amazon === null) throw badRequest('An Amazon target needs its Amazon settings');
+  if (template !== null) {
+    throw badRequest('The columns of an Amazon target are set for each product type');
+  }
+  if (typeof secret !== 'string') return;
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(secret);
+  } catch {
+    // Refused below, without repeating the credential
+  }
+  if (!amazonSecretSchema.safeParse(parsed).success) {
+    throw badRequest('The credential must be JSON with client_secret and refresh_token');
+  }
+};
+
 /**
  * The target to store: what is given, over what is stored, checked. The caller becomes its owner,
  * so deliveries hold what they can see and no more.
@@ -247,11 +307,23 @@ const prepareTarget = async (
   const problem = networkProblem(method, config, context.config.webhooks);
   if (problem !== null) throw badRequest(problem);
 
+  const format = input.format ?? existing?.format ?? 'json';
+  if ((format === 'amazon_listings') !== (method === 'amazon')) {
+    throw badRequest('The amazon method and the amazon_listings format go together');
+  }
+  const amazon =
+    format === 'amazon_listings'
+      ? input.amazon === undefined
+        ? (existing?.amazon ?? null)
+        : input.amazon
+      : null;
+
   // A stored credential is only ever sent where it was saved for
   const sameDestination =
     existing !== null &&
     existing.method === method &&
-    destinationOf(existing.method, existing.config) === destinationOf(method, config);
+    destinationOf(existing.method, existing.config, existing.amazon) ===
+      destinationOf(method, config, amazon);
   let secret = sameDestination ? existing.secret_encrypted : null;
   if (!needsSecret(method)) {
     if (typeof input.secret === 'string') throw badRequest('The file method takes no credential');
@@ -270,7 +342,6 @@ const prepareTarget = async (
     throw badRequest(`The ${method} method needs a credential`);
   }
 
-  const format = input.format ?? existing?.format ?? 'json';
   const outputTemplate =
     input.output_template === undefined
       ? (existing?.output_template ?? null)
@@ -293,6 +364,7 @@ const prepareTarget = async (
         ? (existing?.gdsn ?? null)
         : input.gdsn
       : null;
+  if (format === 'amazon_listings') checkAmazon(amazon, outputTemplate, input.secret);
   if (format === 'gdsn_xml') {
     await checkGdsn(context, workspace, channel, method, gdsn, outputTemplate);
   }
@@ -310,6 +382,7 @@ const prepareTarget = async (
     validation_rules: input.validation_rules ?? existing?.validation_rules ?? [],
     output_template: outputTemplate,
     gdsn,
+    amazon,
     secret_encrypted: needsSecret(method) ? secret : null,
     enabled: input.enabled ?? existing?.enabled ?? true,
     recurrence: input.recurrence === undefined ? (existing?.recurrence ?? null) : input.recurrence,
@@ -337,6 +410,7 @@ const orNameTaken = async <T>(promise: Promise<T>, name: string): Promise<T> => 
 /** Brings the schedule of the target up to date, once it is saved. */
 const syncSchedule = async (context: Context, target: DeliveryTargetDb) => {
   await syncGdsnResponseSchedule(context.db, target);
+  await syncAmazonStatusSchedule(context.db, target);
   const scheduleId = await syncDeliverySchedule(context.db, target);
   if (scheduleId === target.schedule_id) return target;
   const synced = { ...target, schedule_id: scheduleId };
@@ -428,6 +502,8 @@ const router = base.router({
         if (target.schedule_id !== null) await tx.jobs.deleteSchedule(target.schedule_id);
         const responses = await tx.jobs.getScheduleByName(gdsnResponseScheduleName(id));
         if (responses !== null) await tx.jobs.deleteSchedule(responses.id);
+        const statuses = await tx.jobs.getScheduleByName(amazonStatusScheduleName(id));
+        if (statuses !== null) await tx.jobs.deleteSchedule(statuses.id);
       });
       return { ok: true };
     }),
@@ -447,6 +523,9 @@ const router = base.router({
         if (release_id !== undefined) {
           if (target.format === 'gdsn_xml') {
             throw badRequest('A GDSN target sends changes, not releases');
+          }
+          if (target.format === 'amazon_listings') {
+            throw badRequest('An Amazon target sends changes, not releases');
           }
           requireReleaseAccess(context.event.context.access!);
           const release = found(
@@ -529,6 +608,27 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       found(await context.db.entities.getEntity(input.workspace, input.id), 'Record not found');
       return gdsnStatusOf(context.db, input.workspace, input.id);
+    }),
+
+    amazonStatus: base.deliveries.amazonStatus.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      found(await context.db.entities.getEntity(input.workspace, input.id), 'Record not found');
+      return amazonStatusOf(context.db, input.workspace, input.id);
+    }),
+
+    amazonProductTypes: base.deliveries.amazonProductTypes.handler(async ({ input, context }) => {
+      const target = await requireTarget(context, input.workspace, input.channel, input.id);
+      return askAmazon(context, target, client => client.searchProductTypes(input.keywords));
+    }),
+
+    amazonProductType: base.deliveries.amazonProductType.handler(async ({ input, context }) => {
+      const target = await requireTarget(context, input.workspace, input.channel, input.id);
+      return askAmazon(context, target, async client =>
+        describeProductType(
+          input.product_type,
+          await loadProductType(context.db, client, target, input.product_type)
+        )
+      );
     }),
 
     runs: {

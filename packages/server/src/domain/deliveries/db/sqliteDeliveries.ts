@@ -5,7 +5,9 @@ import type {
   DeliveryRunDb,
   DeliveryTargetDb,
   GdsnItemDb,
-  GdsnResponseDb
+  GdsnResponseDb,
+  AmazonItemDb,
+  AmazonProductTypeDb
 } from './deliveriesDatabase';
 
 const date = (value: unknown) => (value == null ? null : new Date(value as string));
@@ -19,6 +21,7 @@ const mapTarget = (row: Record<string, unknown>): DeliveryTargetDb => ({
   validation_rules: parse(row['validation_rules']),
   output_template: parse(row['output_template']),
   gdsn: parse(row['gdsn']),
+  amazon: parse(row['amazon']),
   enabled: row['enabled'] === 1,
   recurrence: parse(row['recurrence']),
   reach: parse(row['reach']),
@@ -32,6 +35,14 @@ const mapGdsnItem = (row: Record<string, unknown>): GdsnItemDb => ({
   accepted: row['accepted'] === 1,
   rejection_ids: parse(row['rejection_ids']),
   sent_at: new Date(row['sent_at'] as string)
+});
+
+const mapAmazonItem = (row: Record<string, unknown>): AmazonItemDb => ({
+  ...(row as unknown as AmazonItemDb),
+  issues: parse(row['issues']),
+  rejection_ids: parse(row['rejection_ids']),
+  sent_at: new Date(row['sent_at'] as string),
+  checked_at: date(row['checked_at'])
 });
 
 const mapRun = (row: Record<string, unknown>): DeliveryRunDb => ({
@@ -68,8 +79,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
          config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
-         created_at, updated_at, validation_rules, output_template, gdsn)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         created_at, updated_at, validation_rules, output_template, gdsn, amazon)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         target.id,
         target.workspace_id,
@@ -89,7 +100,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         target.updated_at.toISOString(),
         json(target.validation_rules),
         json(target.output_template),
-        json(target.gdsn)
+        json(target.gdsn),
+        json(target.amazon)
       ]
     );
   }
@@ -100,7 +112,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         `UPDATE delivery_target SET name = ?, method = ?, format = ?, locale = ?, config = ?,
            secret_encrypted = ?, enabled = ?, recurrence = ?, owner_user_id = ?, reach = ?,
            schedule_id = ?, updated_at = ?, validation_rules = ?, output_template = ?,
-           gdsn = ?
+           gdsn = ?, amazon = ?
          WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
         [
           target.name,
@@ -118,6 +130,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
           json(target.validation_rules),
           json(target.output_template),
           json(target.gdsn),
+          json(target.amazon),
           target.workspace_id,
           target.channel_code,
           target.id
@@ -329,6 +342,70 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
       `DELETE FROM gdsn_response
        WHERE target_id = ? AND entity_id IN (SELECT value FROM json_each(?))`,
       [targetId, json(entityIds)]
+    );
+  }
+
+  async listAmazonItems(targetId: string) {
+    return this.all(
+      'SELECT * FROM amazon_item WHERE target_id = ? ORDER BY entity_id',
+      [targetId],
+      mapAmazonItem
+    );
+  }
+
+  async listAmazonItemsOfEntities(workspaceId: string, entityIds: readonly string[]) {
+    return this.all(
+      `SELECT * FROM amazon_item
+       WHERE workspace_id = ? AND entity_id IN (SELECT value FROM json_each(?))
+       ORDER BY target_id, entity_id`,
+      [workspaceId, json(entityIds)],
+      mapAmazonItem
+    );
+  }
+
+  async saveAmazonItem(item: AmazonItemDb) {
+    this.run(
+      `INSERT INTO amazon_item (target_id, entity_id, workspace_id, sku, parent_sku, product_type, asin, content_hash, offer_hash, status, issues, rejection_ids, sent_at, checked_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (target_id, entity_id) DO UPDATE SET workspace_id = excluded.workspace_id, sku = excluded.sku, parent_sku = excluded.parent_sku, product_type = excluded.product_type, asin = excluded.asin, content_hash = excluded.content_hash, offer_hash = excluded.offer_hash, status = excluded.status, issues = excluded.issues, rejection_ids = excluded.rejection_ids, sent_at = excluded.sent_at, checked_at = excluded.checked_at`,
+      [
+        item.target_id,
+        item.entity_id,
+        item.workspace_id,
+        item.sku,
+        item.parent_sku,
+        item.product_type,
+        item.asin,
+        item.content_hash,
+        item.offer_hash,
+        item.status,
+        json(item.issues),
+        json(item.rejection_ids),
+        item.sent_at.toISOString(),
+        iso(item.checked_at)
+      ]
+    );
+  }
+
+  async getAmazonProductType(targetId: string, productType: string) {
+    return this.get(
+      'SELECT * FROM amazon_product_type WHERE target_id = ? AND product_type = ?',
+      [targetId, productType],
+      row => ({
+        ...(row as unknown as AmazonProductTypeDb),
+        schema: parse(row['schema']),
+        fetched_at: new Date(row['fetched_at'] as string)
+      })
+    );
+  }
+
+  async saveAmazonProductType(row: AmazonProductTypeDb) {
+    this.run(
+      `INSERT INTO amazon_product_type (target_id, product_type, scope, schema, fetched_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (target_id, product_type) DO UPDATE SET scope = excluded.scope,
+         schema = excluded.schema, fetched_at = excluded.fetched_at`,
+      [row.target_id, row.product_type, row.scope, json(row.schema), row.fetched_at.toISOString()]
     );
   }
 

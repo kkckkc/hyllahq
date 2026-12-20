@@ -49725,7 +49725,8 @@
                           "file",
                           "http",
                           "s3",
-                          "sftp"
+                          "sftp",
+                          "amazon"
                         ],
                         "type": "string"
                       },
@@ -49736,7 +49737,8 @@
                           "google_xml",
                           "openai_jsonl",
                           "bmecat_xml",
-                          "gdsn_xml"
+                          "gdsn_xml",
+                          "amazon_listings"
                         ],
                         "type": "string"
                       },
@@ -50062,12 +50064,227 @@
                         ],
                         "description": "The settings of a gdsn_xml target"
                       },
+                      "amazon": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "marketplace_id": {
+                                "type": "string"
+                              },
+                              "seller_id": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9]{1,30}$"
+                              },
+                              "client_id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200,
+                                "description": "The client id of the SP-API application"
+                              },
+                              "sku_field": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "default": null,
+                                "description": "The export field holding the SKU; null uses the id of the record"
+                              },
+                              "price_field": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "default": null
+                              },
+                              "stock_field": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "default": null,
+                                "description": "The export field holding the quantity in stock; null sends none, as for FBA"
+                              },
+                              "product_types": {
+                                "type": "array",
+                                "maxItems": 100,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "product_type": {
+                                      "type": "string",
+                                      "pattern": "^[A-Z0-9_]{1,100}$"
+                                    },
+                                    "browse_nodes": {
+                                      "type": "array",
+                                      "maxItems": 500,
+                                      "items": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 30
+                                      },
+                                      "default": [],
+                                      "description": "Browse node ids that take this product type; none makes it the default"
+                                    },
+                                    "variation_theme": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 100
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "default": null,
+                                      "description": "How variants differ, such as COLOR; null lists them on their own"
+                                    },
+                                    "columns": {
+                                      "type": "array",
+                                      "maxItems": 200,
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute": {
+                                            "type": "string",
+                                            "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+){0,4}$",
+                                            "description": "The Amazon attribute; dots reach into nested ones, such as item_dimensions.length"
+                                          },
+                                          "source": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "type": {
+                                                    "const": "field"
+                                                  },
+                                                  "field": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 100,
+                                                    "description": "The name in the shaped export values"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "type",
+                                                  "field"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "type": {
+                                                    "const": "entity_id"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "type"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "type": {
+                                                    "const": "level"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "type"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "type": {
+                                                    "const": "category_id"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "type"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "type": {
+                                                    "const": "category_path"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "type"
+                                                ]
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "type": {
+                                                    "const": "text"
+                                                  },
+                                                  "value": {
+                                                    "type": "string",
+                                                    "maxLength": 500
+                                                  }
+                                                },
+                                                "required": [
+                                                  "type",
+                                                  "value"
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute",
+                                          "source"
+                                        ]
+                                      },
+                                      "default": []
+                                    }
+                                  },
+                                  "required": [
+                                    "product_type"
+                                  ]
+                                },
+                                "default": []
+                              }
+                            },
+                            "required": [
+                              "marketplace_id",
+                              "seller_id",
+                              "client_id"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The settings of an amazon_listings target"
+                      },
                       "rollback_enabled": {
                         "type": "boolean"
                       },
                       "has_secret": {
                         "type": "boolean",
-                        "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned"
+                        "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token). It is never returned"
                       },
                       "enabled": {
                         "type": "boolean",
@@ -50303,6 +50520,7 @@
                       "validation_rules",
                       "output_template",
                       "gdsn",
+                      "amazon",
                       "rollback_enabled",
                       "has_secret",
                       "enabled",
@@ -50357,7 +50575,8 @@
                       "file",
                       "http",
                       "s3",
-                      "sftp"
+                      "sftp",
+                      "amazon"
                     ],
                     "type": "string"
                   },
@@ -50368,7 +50587,8 @@
                       "google_xml",
                       "openai_jsonl",
                       "bmecat_xml",
-                      "gdsn_xml"
+                      "gdsn_xml",
+                      "amazon_listings"
                     ],
                     "type": "string",
                     "default": "json"
@@ -50698,6 +50918,221 @@
                     ],
                     "default": null
                   },
+                  "amazon": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "marketplace_id": {
+                            "type": "string"
+                          },
+                          "seller_id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9]{1,30}$"
+                          },
+                          "client_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "The client id of the SP-API application"
+                          },
+                          "sku_field": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The export field holding the SKU; null uses the id of the record"
+                          },
+                          "price_field": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "stock_field": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The export field holding the quantity in stock; null sends none, as for FBA"
+                          },
+                          "product_types": {
+                            "type": "array",
+                            "maxItems": 100,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "product_type": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z0-9_]{1,100}$"
+                                },
+                                "browse_nodes": {
+                                  "type": "array",
+                                  "maxItems": 500,
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 30
+                                  },
+                                  "default": [],
+                                  "description": "Browse node ids that take this product type; none makes it the default"
+                                },
+                                "variation_theme": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "default": null,
+                                  "description": "How variants differ, such as COLOR; null lists them on their own"
+                                },
+                                "columns": {
+                                  "type": "array",
+                                  "maxItems": 200,
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "attribute": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+){0,4}$",
+                                        "description": "The Amazon attribute; dots reach into nested ones, such as item_dimensions.length"
+                                      },
+                                      "source": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "const": "field"
+                                              },
+                                              "field": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 100,
+                                                "description": "The name in the shaped export values"
+                                              }
+                                            },
+                                            "required": [
+                                              "type",
+                                              "field"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "const": "entity_id"
+                                              }
+                                            },
+                                            "required": [
+                                              "type"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "const": "level"
+                                              }
+                                            },
+                                            "required": [
+                                              "type"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "const": "category_id"
+                                              }
+                                            },
+                                            "required": [
+                                              "type"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "const": "category_path"
+                                              }
+                                            },
+                                            "required": [
+                                              "type"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "const": "text"
+                                              },
+                                              "value": {
+                                                "type": "string",
+                                                "maxLength": 500
+                                              }
+                                            },
+                                            "required": [
+                                              "type",
+                                              "value"
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "attribute",
+                                      "source"
+                                    ]
+                                  },
+                                  "default": []
+                                }
+                              },
+                              "required": [
+                                "product_type"
+                              ]
+                            },
+                            "default": []
+                          }
+                        },
+                        "required": [
+                          "marketplace_id",
+                          "seller_id",
+                          "client_id"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
                   "rollback": {
                     "enum": [
                       "off",
@@ -50817,7 +51252,8 @@
                         "file",
                         "http",
                         "s3",
-                        "sftp"
+                        "sftp",
+                        "amazon"
                       ],
                       "type": "string"
                     },
@@ -50828,7 +51264,8 @@
                         "google_xml",
                         "openai_jsonl",
                         "bmecat_xml",
-                        "gdsn_xml"
+                        "gdsn_xml",
+                        "amazon_listings"
                       ],
                       "type": "string"
                     },
@@ -51154,12 +51591,227 @@
                       ],
                       "description": "The settings of a gdsn_xml target"
                     },
+                    "amazon": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "marketplace_id": {
+                              "type": "string"
+                            },
+                            "seller_id": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9]{1,30}$"
+                            },
+                            "client_id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200,
+                              "description": "The client id of the SP-API application"
+                            },
+                            "sku_field": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "description": "The export field holding the SKU; null uses the id of the record"
+                            },
+                            "price_field": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
+                            },
+                            "stock_field": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "description": "The export field holding the quantity in stock; null sends none, as for FBA"
+                            },
+                            "product_types": {
+                              "type": "array",
+                              "maxItems": 100,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "product_type": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z0-9_]{1,100}$"
+                                  },
+                                  "browse_nodes": {
+                                    "type": "array",
+                                    "maxItems": 500,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 30
+                                    },
+                                    "default": [],
+                                    "description": "Browse node ids that take this product type; none makes it the default"
+                                  },
+                                  "variation_theme": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 100
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "default": null,
+                                    "description": "How variants differ, such as COLOR; null lists them on their own"
+                                  },
+                                  "columns": {
+                                    "type": "array",
+                                    "maxItems": 200,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+){0,4}$",
+                                          "description": "The Amazon attribute; dots reach into nested ones, such as item_dimensions.length"
+                                        },
+                                        "source": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "const": "field"
+                                                },
+                                                "field": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 100,
+                                                  "description": "The name in the shaped export values"
+                                                }
+                                              },
+                                              "required": [
+                                                "type",
+                                                "field"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "const": "entity_id"
+                                                }
+                                              },
+                                              "required": [
+                                                "type"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "const": "level"
+                                                }
+                                              },
+                                              "required": [
+                                                "type"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "const": "category_id"
+                                                }
+                                              },
+                                              "required": [
+                                                "type"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "const": "category_path"
+                                                }
+                                              },
+                                              "required": [
+                                                "type"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "const": "text"
+                                                },
+                                                "value": {
+                                                  "type": "string",
+                                                  "maxLength": 500
+                                                }
+                                              },
+                                              "required": [
+                                                "type",
+                                                "value"
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute",
+                                        "source"
+                                      ]
+                                    },
+                                    "default": []
+                                  }
+                                },
+                                "required": [
+                                  "product_type"
+                                ]
+                              },
+                              "default": []
+                            }
+                          },
+                          "required": [
+                            "marketplace_id",
+                            "seller_id",
+                            "client_id"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The settings of an amazon_listings target"
+                    },
                     "rollback_enabled": {
                       "type": "boolean"
                     },
                     "has_secret": {
                       "type": "boolean",
-                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned"
+                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token). It is never returned"
                     },
                     "enabled": {
                       "type": "boolean",
@@ -51395,6 +52047,7 @@
                     "validation_rules",
                     "output_template",
                     "gdsn",
+                    "amazon",
                     "rollback_enabled",
                     "has_secret",
                     "enabled",
@@ -51458,7 +52111,8 @@
                       "file",
                       "http",
                       "s3",
-                      "sftp"
+                      "sftp",
+                      "amazon"
                     ],
                     "type": "string"
                   },
@@ -51469,7 +52123,8 @@
                       "google_xml",
                       "openai_jsonl",
                       "bmecat_xml",
-                      "gdsn_xml"
+                      "gdsn_xml",
+                      "amazon_listings"
                     ],
                     "type": "string"
                   },
@@ -51795,6 +52450,220 @@
                       }
                     ]
                   },
+                  "amazon": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "marketplace_id": {
+                            "type": "string"
+                          },
+                          "seller_id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9]{1,30}$"
+                          },
+                          "client_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "The client id of the SP-API application"
+                          },
+                          "sku_field": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The export field holding the SKU; null uses the id of the record"
+                          },
+                          "price_field": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "stock_field": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The export field holding the quantity in stock; null sends none, as for FBA"
+                          },
+                          "product_types": {
+                            "type": "array",
+                            "maxItems": 100,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "product_type": {
+                                  "type": "string",
+                                  "pattern": "^[A-Z0-9_]{1,100}$"
+                                },
+                                "browse_nodes": {
+                                  "type": "array",
+                                  "maxItems": 500,
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 30
+                                  },
+                                  "default": [],
+                                  "description": "Browse node ids that take this product type; none makes it the default"
+                                },
+                                "variation_theme": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "default": null,
+                                  "description": "How variants differ, such as COLOR; null lists them on their own"
+                                },
+                                "columns": {
+                                  "type": "array",
+                                  "maxItems": 200,
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "attribute": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+){0,4}$",
+                                        "description": "The Amazon attribute; dots reach into nested ones, such as item_dimensions.length"
+                                      },
+                                      "source": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "const": "field"
+                                              },
+                                              "field": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 100,
+                                                "description": "The name in the shaped export values"
+                                              }
+                                            },
+                                            "required": [
+                                              "type",
+                                              "field"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "const": "entity_id"
+                                              }
+                                            },
+                                            "required": [
+                                              "type"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "const": "level"
+                                              }
+                                            },
+                                            "required": [
+                                              "type"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "const": "category_id"
+                                              }
+                                            },
+                                            "required": [
+                                              "type"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "const": "category_path"
+                                              }
+                                            },
+                                            "required": [
+                                              "type"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "type": {
+                                                "const": "text"
+                                              },
+                                              "value": {
+                                                "type": "string",
+                                                "maxLength": 500
+                                              }
+                                            },
+                                            "required": [
+                                              "type",
+                                              "value"
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "attribute",
+                                      "source"
+                                    ]
+                                  },
+                                  "default": []
+                                }
+                              },
+                              "required": [
+                                "product_type"
+                              ]
+                            },
+                            "default": []
+                          }
+                        },
+                        "required": [
+                          "marketplace_id",
+                          "seller_id",
+                          "client_id"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "rollback": {
                     "enum": [
                       "off",
@@ -51915,7 +52784,8 @@
                         "file",
                         "http",
                         "s3",
-                        "sftp"
+                        "sftp",
+                        "amazon"
                       ],
                       "type": "string"
                     },
@@ -51926,7 +52796,8 @@
                         "google_xml",
                         "openai_jsonl",
                         "bmecat_xml",
-                        "gdsn_xml"
+                        "gdsn_xml",
+                        "amazon_listings"
                       ],
                       "type": "string"
                     },
@@ -52252,12 +53123,227 @@
                       ],
                       "description": "The settings of a gdsn_xml target"
                     },
+                    "amazon": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "marketplace_id": {
+                              "type": "string"
+                            },
+                            "seller_id": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9]{1,30}$"
+                            },
+                            "client_id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200,
+                              "description": "The client id of the SP-API application"
+                            },
+                            "sku_field": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "description": "The export field holding the SKU; null uses the id of the record"
+                            },
+                            "price_field": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
+                            },
+                            "stock_field": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "description": "The export field holding the quantity in stock; null sends none, as for FBA"
+                            },
+                            "product_types": {
+                              "type": "array",
+                              "maxItems": 100,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "product_type": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z0-9_]{1,100}$"
+                                  },
+                                  "browse_nodes": {
+                                    "type": "array",
+                                    "maxItems": 500,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 30
+                                    },
+                                    "default": [],
+                                    "description": "Browse node ids that take this product type; none makes it the default"
+                                  },
+                                  "variation_theme": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 100
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "default": null,
+                                    "description": "How variants differ, such as COLOR; null lists them on their own"
+                                  },
+                                  "columns": {
+                                    "type": "array",
+                                    "maxItems": 200,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+){0,4}$",
+                                          "description": "The Amazon attribute; dots reach into nested ones, such as item_dimensions.length"
+                                        },
+                                        "source": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "const": "field"
+                                                },
+                                                "field": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 100,
+                                                  "description": "The name in the shaped export values"
+                                                }
+                                              },
+                                              "required": [
+                                                "type",
+                                                "field"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "const": "entity_id"
+                                                }
+                                              },
+                                              "required": [
+                                                "type"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "const": "level"
+                                                }
+                                              },
+                                              "required": [
+                                                "type"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "const": "category_id"
+                                                }
+                                              },
+                                              "required": [
+                                                "type"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "const": "category_path"
+                                                }
+                                              },
+                                              "required": [
+                                                "type"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "const": "text"
+                                                },
+                                                "value": {
+                                                  "type": "string",
+                                                  "maxLength": 500
+                                                }
+                                              },
+                                              "required": [
+                                                "type",
+                                                "value"
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute",
+                                        "source"
+                                      ]
+                                    },
+                                    "default": []
+                                  }
+                                },
+                                "required": [
+                                  "product_type"
+                                ]
+                              },
+                              "default": []
+                            }
+                          },
+                          "required": [
+                            "marketplace_id",
+                            "seller_id",
+                            "client_id"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The settings of an amazon_listings target"
+                    },
                     "rollback_enabled": {
                       "type": "boolean"
                     },
                     "has_secret": {
                       "type": "boolean",
-                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned"
+                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token). It is never returned"
                     },
                     "enabled": {
                       "type": "boolean",
@@ -52493,6 +53579,7 @@
                     "validation_rules",
                     "output_template",
                     "gdsn",
+                    "amazon",
                     "rollback_enabled",
                     "has_secret",
                     "enabled",
@@ -52979,6 +54066,329 @@
                       "responses"
                     ]
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/amazon": {
+      "get": {
+        "operationId": "deliveries.amazonStatus",
+        "description": "How the record and the variants below it are listed on Amazon\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "target_id": {
+                        "type": "string"
+                      },
+                      "target_name": {
+                        "type": "string"
+                      },
+                      "channel": {
+                        "type": "string"
+                      },
+                      "entity_id": {
+                        "type": "string"
+                      },
+                      "sku": {
+                        "type": "string"
+                      },
+                      "product_type": {
+                        "type": "string"
+                      },
+                      "asin": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "accepted",
+                          "invalid",
+                          "live",
+                          "issues",
+                          "deleted"
+                        ],
+                        "type": "string"
+                      },
+                      "issues": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "severity": {
+                              "enum": [
+                                "ERROR",
+                                "WARNING",
+                                "INFO"
+                              ],
+                              "type": "string"
+                            },
+                            "code": {
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "attributes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "severity",
+                            "code",
+                            "message",
+                            "attributes"
+                          ]
+                        }
+                      },
+                      "sent_at": {
+                        "type": "string"
+                      },
+                      "checked_at": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "target_id",
+                      "target_name",
+                      "channel",
+                      "entity_id",
+                      "sku",
+                      "product_type",
+                      "asin",
+                      "status",
+                      "issues",
+                      "sent_at",
+                      "checked_at"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/deliveries/{id}/amazon/product-types": {
+      "get": {
+        "operationId": "deliveries.amazonProductTypes",
+        "description": "Asks Amazon for product types that match the keywords\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keywords",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "display_name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "display_name"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/deliveries/{id}/amazon/product-types/{product_type}": {
+      "get": {
+        "operationId": "deliveries.amazonProductType",
+        "description": "The attributes Amazon takes for a product type\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "product_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9_]{1,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "product_type": {
+                      "type": "string"
+                    },
+                    "attributes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "required": {
+                            "type": "boolean"
+                          },
+                          "paths": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "What a column can name to fill the attribute"
+                          },
+                          "allowed_values": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "title",
+                          "required",
+                          "paths",
+                          "allowed_values"
+                        ]
+                      }
+                    },
+                    "variation_themes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "product_type",
+                    "attributes",
+                    "variation_themes"
+                  ]
                 }
               }
             }
@@ -53960,7 +55370,8 @@
                                   "google_xml",
                                   "openai_jsonl",
                                   "bmecat_xml",
-                                  "gdsn_xml"
+                                  "gdsn_xml",
+                                  "amazon_listings"
                                 ],
                                 "type": "string"
                               },
@@ -54427,7 +55838,8 @@
                                     "google_xml",
                                     "openai_jsonl",
                                     "bmecat_xml",
-                                    "gdsn_xml"
+                                    "gdsn_xml",
+                                    "amazon_listings"
                                   ],
                                   "type": "string"
                                 },
@@ -54859,7 +56271,8 @@
                                   "google_xml",
                                   "openai_jsonl",
                                   "bmecat_xml",
-                                  "gdsn_xml"
+                                  "gdsn_xml",
+                                  "amazon_listings"
                                 ],
                                 "type": "string"
                               },
@@ -55378,7 +56791,8 @@
                                   "google_xml",
                                   "openai_jsonl",
                                   "bmecat_xml",
-                                  "gdsn_xml"
+                                  "gdsn_xml",
+                                  "amazon_listings"
                                 ],
                                 "type": "string"
                               },
@@ -56351,7 +57765,8 @@
                                   "google_xml",
                                   "openai_jsonl",
                                   "bmecat_xml",
-                                  "gdsn_xml"
+                                  "gdsn_xml",
+                                  "amazon_listings"
                                 ],
                                 "type": "string"
                               },
@@ -56802,7 +58217,8 @@
                                   "google_xml",
                                   "openai_jsonl",
                                   "bmecat_xml",
-                                  "gdsn_xml"
+                                  "gdsn_xml",
+                                  "amazon_listings"
                                 ],
                                 "type": "string"
                               },
@@ -57253,7 +58669,8 @@
                                   "google_xml",
                                   "openai_jsonl",
                                   "bmecat_xml",
-                                  "gdsn_xml"
+                                  "gdsn_xml",
+                                  "amazon_listings"
                                 ],
                                 "type": "string"
                               },
@@ -58155,7 +59572,8 @@
                                   "google_xml",
                                   "openai_jsonl",
                                   "bmecat_xml",
-                                  "gdsn_xml"
+                                  "gdsn_xml",
+                                  "amazon_listings"
                                 ],
                                 "type": "string"
                               },

@@ -86,5 +86,13 @@ export const readiness: Translation<typeof en.readiness> = {
   gdsnSynchronised: 'Synkroniserad',
   gdsnRejected: 'Avvisad',
   gdsnGtin: 'GTIN {{gtin}}',
-  gdsnDataPool: 'Datapool'
+  gdsnDataPool: 'Datapool',
+  amazonTitle: 'Amazon',
+  amazonAccepted: 'Skickad',
+  amazonInvalid: 'Nekad',
+  amazonLive: 'Publicerad',
+  amazonIssues: 'Har problem',
+  amazonDeleted: 'Borttagen',
+  amazonSku: 'SKU {{sku}}',
+  amazonAsin: 'ASIN {{asin}}'
 };

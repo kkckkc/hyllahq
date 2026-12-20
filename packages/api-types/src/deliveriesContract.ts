@@ -1,12 +1,19 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
+import {
+  amazonItemStatusSchema,
+  amazonProductTypeSchema,
+  amazonProductTypeSummarySchema,
+  amazonSettingsSchema
+} from './amazon';
+import { columnSourceSchema } from './deliveryColumns';
 import { gdsnItemStatusSchema, gdsnResponseResultSchema, gdsnSettingsSchema } from './gdsn';
 
 export const DELIVERY_JOB_TYPE = 'delivery.channel';
 export const DELIVERY_ALL_REJECTED_MESSAGE = 'No records passed delivery validation';
 
-export const DELIVERY_METHODS = ['file', 'http', 's3', 'sftp'] as const;
+export const DELIVERY_METHODS = ['file', 'http', 's3', 'sftp', 'amazon'] as const;
 export const deliveryMethodSchema = z.enum(DELIVERY_METHODS);
 export type DeliveryMethod = z.infer<typeof deliveryMethodSchema>;
 
@@ -14,6 +21,8 @@ export type DeliveryMethod = z.infer<typeof deliveryMethodSchema>;
  * google_xml is a Google Shopping product feed, as RSS 2.0, and openai_jsonl an OpenAI commerce
  * product feed, as JSON Lines, and bmecat_xml a BMEcat 2005 catalog with ETIM classification.
  * gdsn_xml sends the records that are new or changed to a GDSN data pool, as GS1 XML 3.1.
+ * amazon_listings keeps Amazon listings up to date through the Selling Partner API, and goes with
+ * the amazon method only.
  */
 export const DELIVERY_FORMATS = [
   'json',
@@ -21,7 +30,8 @@ export const DELIVERY_FORMATS = [
   'google_xml',
   'openai_jsonl',
   'bmecat_xml',
-  'gdsn_xml'
+  'gdsn_xml',
+  'amazon_listings'
 ] as const;
 export const deliveryFormatSchema = z.enum(DELIVERY_FORMATS);
 export type DeliveryFormat = z.infer<typeof deliveryFormatSchema>;
@@ -135,18 +145,6 @@ const validationRulesSchema = z
 
 export const MAX_DELIVERY_COLUMNS = 200;
 
-const columnSourceSchema = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('field'),
-    field: z.string().trim().min(1).max(100).describe('The name in the shaped export values')
-  }),
-  z.object({ type: z.literal('entity_id') }),
-  z.object({ type: z.literal('level') }),
-  z.object({ type: z.literal('category_id') }),
-  z.object({ type: z.literal('category_path') }),
-  z.object({ type: z.literal('text'), value: z.string().max(500) })
-]);
-
 const templateColumnSchema = z.object({
   name: z
     .string()
@@ -227,11 +225,12 @@ export const deliveryTargetSchema = z.object({
     .nullable()
     .describe('The columns or fields of the file, in order; null sends the whole shaped export'),
   gdsn: gdsnSettingsSchema.nullable().describe('The settings of a gdsn_xml target'),
+  amazon: amazonSettingsSchema.nullable().describe('The settings of an amazon_listings target'),
   rollback_enabled: z.boolean(),
   has_secret: z
     .boolean()
     .describe(
-      'Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned'
+      'Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token). It is never returned'
     ),
   enabled: z.boolean().describe('A disabled target is not delivered on its schedule'),
   recurrence: deliveryRecurrenceSchema.nullable().describe('Null for manual deliveries only'),
@@ -282,6 +281,7 @@ export const deliveriesContract = {
           validation_rules: validationRulesSchema.default([]),
           output_template: outputTemplateSchema.nullable().default(null),
           gdsn: gdsnSettingsSchema.nullable().default(null),
+          amazon: amazonSettingsSchema.nullable().default(null),
           rollback: rollbackSetupSchema.optional(),
           secret: secret.optional(),
           enabled: z.boolean().default(true),
@@ -312,6 +312,7 @@ export const deliveriesContract = {
             .optional()
             .describe('Replaces the template. Send null to send the whole shaped export again'),
           gdsn: gdsnSettingsSchema.nullable().optional(),
+          amazon: amazonSettingsSchema.nullable().optional(),
           rollback: rollbackSetupSchema.optional(),
           secret: secret.nullable().optional(),
           enabled: z.boolean().optional(),
@@ -357,6 +358,33 @@ export const deliveriesContract = {
       })
       .input(workspaceParam.extend({ id: z.string() }))
       .output(z.array(gdsnItemStatusSchema)),
+    amazonStatus: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/amazon',
+        description: 'How the record and the variants below it are listed on Amazon'
+      })
+      .input(workspaceParam.extend({ id: z.string() }))
+      .output(z.array(amazonItemStatusSchema)),
+    amazonProductTypes: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/amazon/product-types',
+        description: 'Asks Amazon for product types that match the keywords'
+      })
+      .input(targetParams.extend({ keywords: z.string().trim().min(1).max(200) }))
+      .output(z.array(amazonProductTypeSummarySchema)),
+    amazonProductType: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/amazon/product-types/{product_type}',
+        description: 'The attributes Amazon takes for a product type'
+      })
+      .input(targetParams.extend({ product_type: z.string().regex(/^[A-Z0-9_]{1,100}$/) }))
+      .output(amazonProductTypeSchema),
     runs: {
       list: oc
         .meta(access({ capability: 'data.view' }))

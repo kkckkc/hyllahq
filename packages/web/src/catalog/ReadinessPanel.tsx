@@ -19,6 +19,7 @@ import { assetRolesQuery, entityAssetsQuery } from '../assets/entityAssetQueries
 import { format, t } from '../i18n/i18n';
 import { useCan } from '../auth/workspaceAccess';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { AmazonStatus } from './AmazonStatus';
 import { GdsnStatus } from './GdsnStatus';
 import { type FixAction, fixesOf } from './readinessFix';
 import { readinessPreviewQuery, readinessQuery, useDismissRejection } from './readinessQueries';
@@ -444,6 +445,7 @@ const Issues = ({
         <p className={styles.muted}>{t('readiness.passed', { count: readiness.passed })}</p>
       )}
       <GdsnStatus entityId={entityId} channel={readiness.channel} nameOf={nameOf} />
+      <AmazonStatus entityId={entityId} channel={readiness.channel} nameOf={nameOf} />
     </section>
   );
 };

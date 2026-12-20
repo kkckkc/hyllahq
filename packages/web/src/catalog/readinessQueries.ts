@@ -42,3 +42,11 @@ export const gdsnStatusQuery = (workspace: string, entityId: string) =>
     queryFn: () => api.deliveries.gdsnStatus({ workspace, id: entityId }),
     staleTime: 0
   });
+
+/** How the record is listed on Amazon. */
+export const amazonStatusQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: ['values', workspace, 'readiness', entityId, 'amazon'],
+    queryFn: () => api.deliveries.amazonStatus({ workspace, id: entityId }),
+    staleTime: 0
+  });

@@ -175,6 +175,7 @@ describe('home channels', () => {
       validation_rules: [],
       output_template: null,
       gdsn: null,
+      amazon: null,
       secret_encrypted: null,
       enabled: true,
       recurrence: null,

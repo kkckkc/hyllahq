@@ -7,6 +7,8 @@ import type {
   DeliveryTargetDb,
   GdsnItemDb,
   GdsnResponseDb,
+  AmazonItemDb,
+  AmazonProductTypeDb,
   LatestDeliveryDb
 } from './deliveriesDatabase';
 
@@ -45,13 +47,15 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     await this.sql`
       INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
         config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
-        created_at, updated_at, validation_rules, output_template, gdsn)
+        created_at, updated_at, validation_rules, output_template, gdsn,
+        amazon)
       VALUES (${target.id}, ${target.workspace_id}, ${target.channel_code}, ${target.name},
         ${target.method}, ${target.format}, ${target.locale}, ${this.json(target.config)},
         ${target.secret_encrypted}, ${target.enabled}, ${this.json(target.recurrence)},
         ${target.owner_user_id}, ${this.json(target.reach)}, ${target.schedule_id},
         ${target.created_at}, ${target.updated_at}, ${this.json(target.validation_rules)},
-        ${this.json(target.output_template)}, ${this.json(target.gdsn)})
+        ${this.json(target.output_template)}, ${this.json(target.gdsn)},
+        ${this.json(target.amazon)})
     `.catch(normalizePostgresError);
   }
 
@@ -63,7 +67,8 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         recurrence = ${this.json(target.recurrence)}, owner_user_id = ${target.owner_user_id},
         reach = ${this.json(target.reach)}, schedule_id = ${target.schedule_id},
         updated_at = ${target.updated_at}, validation_rules = ${this.json(target.validation_rules)},
-        output_template = ${this.json(target.output_template)}, gdsn = ${this.json(target.gdsn)}
+        output_template = ${this.json(target.output_template)}, gdsn = ${this.json(target.gdsn)},
+        amazon = ${this.json(target.amazon)}
       WHERE workspace_id = ${target.workspace_id} AND channel_code = ${target.channel_code}
         AND id = ${target.id}
     `.catch(normalizePostgresError);
@@ -220,6 +225,50 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     await this.sql`
       DELETE FROM gdsn_response
       WHERE target_id = ${targetId} AND entity_id = ANY(${[...entityIds]})
+    `.catch(normalizePostgresError);
+  }
+
+  async listAmazonItems(targetId: string) {
+    return [
+      ...(await this.sql<AmazonItemDb[]>`
+        SELECT * FROM amazon_item WHERE target_id = ${targetId} ORDER BY entity_id
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async listAmazonItemsOfEntities(workspaceId: string, entityIds: readonly string[]) {
+    return [
+      ...(await this.sql<AmazonItemDb[]>`
+        SELECT * FROM amazon_item
+        WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${[...entityIds]})
+        ORDER BY target_id, entity_id
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async saveAmazonItem(item: AmazonItemDb) {
+    await this.sql`
+      INSERT INTO amazon_item (target_id, entity_id, workspace_id, sku, parent_sku, product_type, asin, content_hash, offer_hash, status, issues, rejection_ids, sent_at, checked_at)
+      VALUES (${item.target_id}, ${item.entity_id}, ${item.workspace_id}, ${item.sku}, ${item.parent_sku}, ${item.product_type}, ${item.asin}, ${item.content_hash}, ${item.offer_hash}, ${item.status}, ${this.json(item.issues)}, ${this.json(item.rejection_ids)}, ${item.sent_at}, ${item.checked_at})
+      ON CONFLICT (target_id, entity_id) DO UPDATE SET workspace_id = excluded.workspace_id, sku = excluded.sku, parent_sku = excluded.parent_sku, product_type = excluded.product_type, asin = excluded.asin, content_hash = excluded.content_hash, offer_hash = excluded.offer_hash, status = excluded.status, issues = excluded.issues, rejection_ids = excluded.rejection_ids, sent_at = excluded.sent_at, checked_at = excluded.checked_at
+    `.catch(normalizePostgresError);
+  }
+
+  async getAmazonProductType(targetId: string, productType: string) {
+    const [row] = await this.sql<AmazonProductTypeDb[]>`
+      SELECT * FROM amazon_product_type
+      WHERE target_id = ${targetId} AND product_type = ${productType}
+    `.catch(normalizePostgresError);
+    return row ?? null;
+  }
+
+  async saveAmazonProductType(row: AmazonProductTypeDb) {
+    await this.sql`
+      INSERT INTO amazon_product_type (target_id, product_type, scope, schema, fetched_at)
+      VALUES (${row.target_id}, ${row.product_type}, ${row.scope}, ${this.json(row.schema)},
+        ${row.fetched_at})
+      ON CONFLICT (target_id, product_type) DO UPDATE SET scope = excluded.scope,
+        schema = excluded.schema, fetched_at = excluded.fetched_at
     `.catch(normalizePostgresError);
   }
 

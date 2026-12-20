@@ -226,16 +226,18 @@ export const DeliveryTargetsPanel = ({
                             >
                               {t('channels.deliverNow')}
                             </Button>
-                            {canReadReleases && target.format !== 'gdsn_xml' && (
-                              <Button
-                                variant="ghost"
-                                tone="neutral"
-                                size="sm"
-                                onClick={() => setReleaseTarget(target)}
-                              >
-                                {t('channels.deliverRelease')}
-                              </Button>
-                            )}
+                            {canReadReleases &&
+                              target.format !== 'gdsn_xml' &&
+                              target.format !== 'amazon_listings' && (
+                                <Button
+                                  variant="ghost"
+                                  tone="neutral"
+                                  size="sm"
+                                  onClick={() => setReleaseTarget(target)}
+                                >
+                                  {t('channels.deliverRelease')}
+                                </Button>
+                              )}
                             {target.format === 'gdsn_xml' && (
                               <label className={styles.inline}>
                                 {t('channels.gdsnUploadResponse')}

@@ -46,8 +46,10 @@ export const targetVersion = (target: DeliveryTargetDb) =>
     ...(target.output_template === null ? [] : [target.output_template])
   ]);
 
-export const describeTarget = ({ method, config }: DeliveryTargetDb) => {
+export const describeTarget = ({ method, config, amazon }: DeliveryTargetDb) => {
   switch (method) {
+    case 'amazon':
+      return `Amazon ${amazon?.seller_id ?? ''}`.trim();
     case 'file':
       return 'file';
     case 'http': {
@@ -174,8 +176,12 @@ export const buildPublication = async (
   const sent = new Set<string>();
   for (const id of [...new Set(plan.options.targets)].sort()) {
     const target = await db.deliveries.getTarget(workspace, code, id);
-    // GDSN targets send changes, which a release does not do
-    const available = target?.enabled && target.locale === locale && target.format !== 'gdsn_xml';
+    // GDSN and Amazon targets send changes, which a release does not do
+    const available =
+      target?.enabled &&
+      target.locale === locale &&
+      target.format !== 'gdsn_xml' &&
+      target.format !== 'amazon_listings';
     const validation = available ? checkDelivery(rows, target) : null;
     const rejected = new Set(validation?.rejections.map(row => rootByEntity.get(row.entity_id)));
     const accepted = available

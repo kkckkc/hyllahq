@@ -72,6 +72,7 @@ for (const { driver, create, skip } of databases) {
       validation_rules: [],
       output_template: null,
       gdsn: null,
+      amazon: null,
       secret_encrypted: 'encrypted',
       enabled: true,
       recurrence: { type: 'daily', timeUtc: '04:00' },
@@ -300,6 +301,70 @@ for (const { driver, create, skip } of databases) {
       await db.locales.deleteChannel('default', 'web');
       expect(await db.releases.getSummary('default', 'web', id)).toBeNull();
       expect(await db.deliveries.listRuns(target.id, 10)).toEqual([]);
+    });
+
+    it('stores what an amazon target listed, and its schemas, until the target goes', async () => {
+      const amazon = {
+        marketplace_id: 'A1PA6795UKMFR9',
+        seller_id: 'SELLER1',
+        client_id: 'client',
+        sku_field: null,
+        price_field: 'price',
+        stock_field: null,
+        product_types: []
+      };
+      const target = newTarget({ method: 'amazon', format: 'amazon_listings', amazon });
+      await db.deliveries.createTarget(target);
+      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ amazon });
+
+      const item = {
+        target_id: target.id,
+        entity_id: randomUUID(),
+        workspace_id: 'default',
+        sku: 'SKU-1',
+        parent_sku: null,
+        product_type: 'LUGGAGE',
+        asin: null,
+        content_hash: 'a',
+        offer_hash: 'b',
+        status: 'accepted' as const,
+        issues: [],
+        rejection_ids: [],
+        sent_at: now,
+        checked_at: null
+      };
+      await db.deliveries.saveAmazonItem(item);
+      const checked = {
+        ...item,
+        status: 'live' as const,
+        asin: 'B000000001',
+        issues: [{ severity: 'WARNING' as const, code: '1', message: 'm', attributes: ['color'] }],
+        rejection_ids: ['r'],
+        checked_at: later
+      };
+      await db.deliveries.saveAmazonItem(checked);
+      expect(await db.deliveries.listAmazonItems(target.id)).toEqual([checked]);
+      expect(await db.deliveries.listAmazonItemsOfEntities('default', [item.entity_id])).toEqual([
+        checked
+      ]);
+
+      const schema = {
+        target_id: target.id,
+        product_type: 'LUGGAGE',
+        scope: 's',
+        schema: { type: 'object' },
+        fetched_at: now
+      };
+      await db.deliveries.saveAmazonProductType(schema);
+      await db.deliveries.saveAmazonProductType({ ...schema, fetched_at: later });
+      expect(await db.deliveries.getAmazonProductType(target.id, 'LUGGAGE')).toEqual({
+        ...schema,
+        fetched_at: later
+      });
+
+      await db.deliveries.deleteTarget('default', 'web', target.id);
+      expect(await db.deliveries.listAmazonItems(target.id)).toEqual([]);
+      expect(await db.deliveries.getAmazonProductType(target.id, 'LUGGAGE')).toBeNull();
     });
 
     it('stores what a gdsn target sent, and the answers, until the target goes', async () => {

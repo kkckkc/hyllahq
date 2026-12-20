@@ -912,6 +912,13 @@
       rejections keep the record from being ready. Releases, rollback and AS2 are not supported, and no
       data pool has certified the messages.
 
+    - @id:hh.integration.amazon-listings @status:partial
+      A channel can be listed on Amazon through the Selling Partner API (not yet verified against Amazon). Each
+      product type is chosen by browse node and filled from channel fields, checked against Amazon's schema before
+      sending, with variant families as parent and child listings. Deliveries send only what changed, update price and
+      stock on their own, and delete archived records. What Amazon refuses or later finds shows as rejections on the
+      attribute, with each record's ASIN, status and listing status.
+
     - @id:hh.integration.bulk-write
       Other systems can create and update up to 500 records and their values in one call, matching records by id or
       external identifier and creating those that do not exist yet, variants included. Each record is saved on its own

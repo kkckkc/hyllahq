@@ -1,4 +1,5 @@
 import { DELIVERY_JOB_TYPE, GDSN_RESPONSE_JOB_TYPE } from '@hyllahq/api-types/deliveriesContract';
+import { AMAZON_STATUS_JOB_TYPE } from '@hyllahq/api-types/amazon';
 import type { DatabaseAdapter } from '../../db/database';
 import { ensureSystemSchedules, setScheduleEnabled } from '../jobs/scheduling';
 import type { DeliveryTargetDb } from './db/deliveriesDatabase';
@@ -61,6 +62,35 @@ export const syncGdsnResponseSchedule = async (
       name,
       jobType: GDSN_RESPONSE_JOB_TYPE,
       recurrence: { type: 'interval', minutes: RESPONSE_MINUTES },
+      payload: { target_id: target.id }
+    }
+  ]);
+};
+
+/** How often Amazon is asked how the listings stand. */
+const AMAZON_STATUS_MINUTES = 15;
+
+export const amazonStatusScheduleName = (targetId: string) => `amazon-status:${targetId}`;
+
+/**
+ * Makes the schedule that asks Amazon about the listings of a target: one while it lists on
+ * Amazon, and none otherwise. Call it outside a transaction.
+ */
+export const syncAmazonStatusSchedule = async (
+  db: DatabaseAdapter,
+  target: Pick<DeliveryTargetDb, 'id' | 'format'>
+) => {
+  const name = amazonStatusScheduleName(target.id);
+  if (target.format !== 'amazon_listings') {
+    const existing = await db.jobs.getScheduleByName(name);
+    if (existing !== null) await db.jobs.deleteSchedule(existing.id);
+    return;
+  }
+  await ensureSystemSchedules(db, [
+    {
+      name,
+      jobType: AMAZON_STATUS_JOB_TYPE,
+      recurrence: { type: 'interval', minutes: AMAZON_STATUS_MINUTES },
       payload: { target_id: target.id }
     }
   ]);

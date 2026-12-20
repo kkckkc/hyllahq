@@ -7,6 +7,7 @@ import type {
   DeliveryRunStatus,
   DeliveryTemplateColumn
 } from '@hyllahq/api-types/deliveriesContract';
+import type { AmazonIssue, AmazonItemStatusCode, AmazonSettings } from '@hyllahq/api-types/amazon';
 import type { GdsnCommand, GdsnMessage, GdsnSettings, GdsnStatus } from '@hyllahq/api-types/gdsn';
 import type { GdsnItem } from '../gdsnItem';
 import type { JobRecurrence } from '../../jobs/jobRecurrence';
@@ -27,6 +28,8 @@ export type DeliveryTargetDb = {
   output_template: DeliveryTemplateColumn[] | null;
   /** The settings of a gdsn_xml target. */
   gdsn: GdsnSettings | null;
+  /** The settings of an amazon_listings target. */
+  amazon: AmazonSettings | null;
   /** Encrypted with the installation's key. */
   secret_encrypted: string | null;
   enabled: boolean;
@@ -101,6 +104,35 @@ export type GdsnResponseDb = {
   received_at: Date;
 };
 
+/** What an amazon_listings target has listed of a record, and where it stands. */
+export type AmazonItemDb = {
+  target_id: string;
+  entity_id: string;
+  workspace_id: string;
+  sku: string;
+  parent_sku: string | null;
+  product_type: string;
+  asin: string | null;
+  /** `''` when it is to be sent again whatever it holds. */
+  content_hash: string;
+  offer_hash: string;
+  status: AmazonItemStatusCode;
+  issues: AmazonIssue[];
+  /** The channel rejections its issues made, which the next answer replaces. */
+  rejection_ids: string[];
+  sent_at: Date;
+  checked_at: Date | null;
+};
+
+export type AmazonProductTypeDb = {
+  target_id: string;
+  product_type: string;
+  /** The marketplace and seller the schema is for. */
+  scope: string;
+  schema: Record<string, unknown>;
+  fetched_at: Date;
+};
+
 /** No method opens a transaction. */
 export type DeliveriesDatabase = {
   /** By name. */
@@ -142,6 +174,16 @@ export type DeliveriesDatabase = {
   saveGdsnResponse(response: GdsnResponseDb): Promise<void>;
   /** When a record is sent again, what was answered before no longer holds. */
   deleteGdsnResponses(targetId: string, entityIds: readonly string[]): Promise<void>;
+  listAmazonItems(targetId: string): Promise<AmazonItemDb[]>;
+  /** The items of the records, at every target. */
+  listAmazonItemsOfEntities(
+    workspaceId: string,
+    entityIds: readonly string[]
+  ): Promise<AmazonItemDb[]>;
+  /** Stores the item over what the target holds of the record. */
+  saveAmazonItem(item: AmazonItemDb): Promise<void>;
+  getAmazonProductType(targetId: string, productType: string): Promise<AmazonProductTypeDb | null>;
+  saveAmazonProductType(row: AmazonProductTypeDb): Promise<void>;
   /** Deletes the finished runs created before the given time. */
   deleteRunsBefore(before: Date): Promise<number>;
 };

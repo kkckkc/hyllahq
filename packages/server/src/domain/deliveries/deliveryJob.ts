@@ -11,6 +11,7 @@ import {
 import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
+import type { ChannelDb } from '../locales/db/localesDatabase';
 import type { AiConfig, WebhookConfig } from '../../config';
 import { createLogger } from '../../utils/logger';
 import { decryptSecret } from '../ai/aiEncryption';
@@ -35,6 +36,12 @@ import {
 } from './deliveryOutput';
 import { checkDelivery, type validateDelivery } from './deliveryValidation';
 import type { DeliverySender } from './senders/deliverySender';
+import {
+  deleteAmazonListings,
+  prepareAmazonListings,
+  sendAmazonListings
+} from './amazon/amazonDelivery';
+import { createSpApiClient } from './amazon/spApiClient';
 import { prepareGdsnDiscontinue, prepareGdsnSend, zipOf, type GdsnSend } from './gdsnDelivery';
 import { storeDeliveryFile } from './senders/fileSender';
 import { sendHttp } from './senders/httpSender';
@@ -102,6 +109,8 @@ type Environment = {
   ai: Pick<AiConfig, 'encryption'>;
   webhooks: WebhookConfig;
   publicAppUrl?: string;
+  /** Replaces the hosts of Amazon, for tests. */
+  amazonApiUrl?: string | undefined;
 };
 
 /** A message about a failure that is safe to store and show. */
@@ -307,10 +316,11 @@ export const createDeliveryJob = (
       });
       context.signal.throwIfAborted();
 
-      if (target.method !== 'file') {
+      if (target.method !== 'file' && target.method !== 'amazon') {
+        const sender = senders[target.method];
         try {
           for (const [index, file] of files.entries()) {
-            await senders[target.method]({
+            await sender({
               config: target.config,
               secret: secret!,
               file,
@@ -352,6 +362,59 @@ export const createDeliveryJob = (
       return { records, bytes: 0 };
     };
 
+    /** Lists on Amazon what changed, or deletes what was archived. */
+    const sendAmazon = async (channel: ChannelDb) => {
+      if (releaseId !== null) {
+        throw new PermanentJobError('An Amazon target sends changes, not releases');
+      }
+      if (target.amazon === null) {
+        throw new PermanentJobError('The target has no Amazon settings');
+      }
+      const client = createSpApiClient({
+        settings: target.amazon,
+        secret: secretOf(target, env),
+        apiUrl: env.amazonApiUrl,
+        signal: context.signal
+      });
+      const commit = (store: (tx: DatabaseAdapter) => Promise<void>) =>
+        context.commitChunk(async tx => {
+          await store(tx);
+          return { checkpoint: context.checkpoint, done: 0 };
+        });
+      if (started.delist) {
+        await deleteAmazonListings(db, target, client, new Set(delisted), commit);
+        const records = delisted.length;
+        await saveOutcome({ status: 'succeeded', error: null, records, bytes: 0 });
+        return { records, bytes: 0 };
+      }
+      const prepared = await prepareAmazonListings({
+        db,
+        target,
+        channel,
+        access: owner!.access,
+        client,
+        publicAppUrl: env.publicAppUrl
+      });
+      rejections = prepared.rejections;
+      rejectedRecords = prepared.rejectedRecords;
+      if (rejectedRecords > 0) {
+        validationReach = reachAtStart(owner!.access, 'export');
+        if (prepared.listings.length === 0) {
+          throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
+        }
+      }
+      const { held, records, bytes } = await sendAmazonListings(
+        db,
+        target,
+        client,
+        prepared.listings,
+        commit
+      );
+      delivered = held;
+      await saveOutcome({ status: 'succeeded', error: null, records, bytes });
+      return { records, bytes };
+    };
+
     try {
       owner = await runAccess(db, target.workspace_id, target.owner_user_id, {
         reach: target.reach,
@@ -367,6 +430,7 @@ export const createDeliveryJob = (
           await saveOutcome({ status: 'succeeded', error: null, records: 0, bytes: 0 });
           return { records: 0, bytes: 0 };
         }
+        if (target.format === 'amazon_listings') return await sendAmazon(channel);
         if (target.format === 'gdsn_xml') {
           const gdsn = await prepareGdsnDiscontinue(db, target, channel.code, new Set(delisted));
           return await sendGdsn(gdsn, pending.length);
@@ -405,6 +469,7 @@ export const createDeliveryJob = (
         }
         return await send([file]);
       }
+      if (target.format === 'amazon_listings') return await sendAmazon(channel);
       if (target.format === 'gdsn_xml') {
         if (releaseId !== null) {
           throw new PermanentJobError('A GDSN target sends changes, not releases');

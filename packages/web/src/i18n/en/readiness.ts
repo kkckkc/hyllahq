@@ -83,5 +83,13 @@ export const readiness = {
   gdsnSynchronised: 'Synchronised',
   gdsnRejected: 'Rejected',
   gdsnGtin: 'GTIN {{gtin}}',
-  gdsnDataPool: 'Data pool'
+  gdsnDataPool: 'Data pool',
+  amazonTitle: 'Amazon',
+  amazonAccepted: 'Sent',
+  amazonInvalid: 'Refused',
+  amazonLive: 'Live',
+  amazonIssues: 'Has problems',
+  amazonDeleted: 'Deleted',
+  amazonSku: 'SKU {{sku}}',
+  amazonAsin: 'ASIN {{asin}}'
 };

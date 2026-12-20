@@ -648,6 +648,39 @@ The file replaces the whole feed, so a release of some products removes the othe
 a feed target cannot be rolled back. A release froze its image links, so those of images rendered
 again since no longer work.
 
+### Amazon listings
+
+A delivery target with the method `amazon` and the format `amazon_listings` lists what a channel
+exports on Amazon, through the Listings Items API of the Selling Partner API. It has not been run
+against Amazon itself, only against a stand-in built from Amazon's reference pages.
+
+1. Register an SP-API application with the Product Listing role, authorise it for your seller
+   account, and note the client id, client secret and refresh token. `AI_ENCRYPTION_KEY` must be set
+   to store them.
+2. Under Categories, import the Amazon browse tree and map your categories to it, and link it to the
+   channel in the `classification` role. For variations, set the channel's variant level so that it
+   exports variants.
+3. Add the target with the marketplace and seller id, and choose which export fields hold the SKU
+   (the record id if none), price and stock. Save it, open it again, and search for product types.
+   For each, choose the browse nodes that take it (none makes it the default), a variation theme, and
+   how its attributes are filled. Nested attributes are written with dots (`item_dimensions.length`).
+   Values are named and converted by the channel's mappings, so map yours to what Amazon accepts.
+4. For images, turn on public image links as for the Google Shopping feed, and set `PUBLIC_APP_URL`.
+
+Each delivery validates the listings against the product type schema (fetched from Amazon and kept
+for a day), sends those that are new or changed, and patches price and stock when only they changed.
+A schedule of a few minutes keeps price and stock close to current. A family with a variation theme
+is listed as a parent, without price or stock, and its variants. Archived records are deleted from
+Amazon; a record that only leaves the channel's catalog is not.
+
+Every 15 minutes Amazon is asked about up to 200 listings per target, those not asked about for
+longest first. Errors become rejections of the channel on the attribute they concern, warnings show
+with the record's Amazon status, and each answer is stored as a `listing_status` signal. Releases and
+rollback are not available for Amazon targets.
+
+Requests are limited to 5 a second, and a job to `JOB_SERVER_JOB_TIMEOUT_MS` (10 minutes, about
+3,000 listings). A larger first delivery continues where it stopped when it is retried or run again.
+
 ### AI shopping agent feeds
 
 A delivery target of the format `openai_jsonl` writes an OpenAI product feed, and the Google Shopping

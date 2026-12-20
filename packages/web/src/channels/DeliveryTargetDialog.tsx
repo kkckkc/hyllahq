@@ -28,6 +28,8 @@ import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
+import { amazonDraftOf, amazonSettingsOf } from './amazonDraft';
+import { AmazonSettingsFields } from './AmazonSettingsFields';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { useCan } from '../auth/workspaceAccess';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -52,6 +54,9 @@ export const METHOD_LABELS = {
   },
   get sftp() {
     return t('channels.deliveryMethodSftp');
+  },
+  get amazon() {
+    return t('channels.deliveryMethodAmazon');
   }
 };
 
@@ -61,7 +66,8 @@ export const FORMAT_NAMES: Record<DeliveryFormat, () => string> = {
   google_xml: () => t('channels.deliveryFormatGoogle'),
   openai_jsonl: () => t('channels.deliveryFormatOpenAi'),
   bmecat_xml: () => t('channels.deliveryFormatBmecat'),
-  gdsn_xml: () => t('channels.deliveryFormatGdsn')
+  gdsn_xml: () => t('channels.deliveryFormatGdsn'),
+  amazon_listings: () => t('channels.deliveryFormatAmazon')
 };
 
 const FEED_HINTS: Record<FeedFormat, () => string> = {
@@ -127,6 +133,9 @@ const SECRET_LABELS = {
   },
   get sftp() {
     return t('channels.passwordOrPrivateKey');
+  },
+  get amazon() {
+    return t('channels.amazonClientSecret');
   }
 };
 
@@ -179,8 +188,22 @@ export const DeliveryTargetDialog = ({
   );
   const [secret, setSecret] = useState('');
   const [gdsn, setGdsn] = useState(() => gdsnDraftOf(target?.gdsn ?? null));
-  // Neither a feed nor a GDSN target can be rolled back
-  const noRollback = isFeedFormat(format) || format === 'gdsn_xml';
+  const [amazon, setAmazon] = useState(() => amazonDraftOf(target?.amazon ?? null));
+  const [refreshToken, setRefreshToken] = useState('');
+  const isAmazon = format === 'amazon_listings';
+  // Neither a feed, a GDSN nor an Amazon target can be rolled back
+  const noRollback = isFeedFormat(format) || format === 'gdsn_xml' || isAmazon;
+  // The Amazon method and format only go together
+  const changeMethod = (next: DeliveryMethod) => {
+    setMethod(next);
+    if (next === 'amazon') setFormat('amazon_listings');
+    else if (isAmazon) setFormat('json');
+  };
+  const changeFormat = (next: DeliveryFormat) => {
+    setFormat(next);
+    if (next === 'amazon_listings') setMethod('amazon');
+    else if (method === 'amazon') setMethod('file');
+  };
   const [rules, setRules] = useState<DeliveryRuleRow[]>(() =>
     (target?.validation_rules ?? []).map(({ max_length, allowed_values, ...rule }) => ({
       ...rule,
@@ -221,7 +244,8 @@ export const DeliveryTargetDialog = ({
         enabled,
         config: configOf(method, config),
         validation_rules: validationRulesOf(rules),
-        output_template: columns === null ? null : templateOf(columns),
+        output_template: columns === null || isAmazon ? null : templateOf(columns),
+        amazon: isAmazon ? amazonSettingsOf(amazon) : null,
         gdsn: format === 'gdsn_xml' ? gdsnSettingsOf(gdsn, method === 'sftp') : null,
         // Tracking is turned off when a target becomes one that cannot be rolled back
         rollback: noRollback
@@ -233,7 +257,12 @@ export const DeliveryTargetDialog = ({
             : rollback,
         recurrence: recurrenceOf(recurrenceType, minutes, time, weekday)
       };
-      const secretValue = secret === '' ? undefined : secret;
+      const secretValue =
+        secret === ''
+          ? undefined
+          : isAmazon
+            ? JSON.stringify({ client_secret: secret, refresh_token: refreshToken })
+            : secret;
       return target
         ? api.deliveries.update({ ...body, id: target.id, secret: secretValue })
         : api.deliveries.create({ ...body, secret: secretValue });
@@ -267,7 +296,7 @@ export const DeliveryTargetDialog = ({
               <select
                 className={styles.select}
                 value={method}
-                onChange={event => setMethod(event.target.value as DeliveryMethod)}
+                onChange={event => changeMethod(event.target.value as DeliveryMethod)}
               >
                 {DELIVERY_METHODS.map(value => (
                   <option key={value} value={value}>
@@ -282,7 +311,7 @@ export const DeliveryTargetDialog = ({
                 aria-label={t('common.format')}
                 className={styles.select}
                 value={format}
-                onChange={event => setFormat(event.target.value as DeliveryFormat)}
+                onChange={event => changeFormat(event.target.value as DeliveryFormat)}
               >
                 {DELIVERY_FORMATS.map(value => (
                   <option key={value} value={value}>
@@ -295,6 +324,7 @@ export const DeliveryTargetDialog = ({
             {format === 'gdsn_xml' && (
               <p className={styles.muted}>{t('channels.deliveryGdsnHint')}</p>
             )}
+            {isAmazon && <p className={styles.muted}>{t('channels.deliveryAmazonHint')}</p>}
             <TextField label={t('common.locale')} value={locale} onChange={setLocale} />
             {canConfigureRollback && !noRollback && (
               <Field>
@@ -397,16 +427,37 @@ export const DeliveryTargetDialog = ({
                 onChange={setGdsn}
               />
             )}
+            {isAmazon && (
+              <AmazonSettingsFields
+                channel={channel}
+                targetId={target?.format === 'amazon_listings' ? target.id : null}
+                draft={amazon}
+                onChange={setAmazon}
+              />
+            )}
             {secretLabel !== null && (
               <Field>
                 <FieldLabel>{secretLabel}</FieldLabel>
                 <Input
                   type="password"
                   autoComplete="new-password"
-                  required={!keepsSecret}
+                  required={!keepsSecret || refreshToken !== ''}
                   placeholder={keepsSecret ? t('channels.secretKept') : undefined}
                   value={secret}
                   onChange={event => setSecret(event.target.value)}
+                />
+              </Field>
+            )}
+            {isAmazon && (
+              <Field>
+                <FieldLabel>{t('channels.amazonRefreshToken')}</FieldLabel>
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  required={!keepsSecret || secret !== ''}
+                  placeholder={keepsSecret ? t('channels.secretKept') : undefined}
+                  value={refreshToken}
+                  onChange={event => setRefreshToken(event.target.value)}
                 />
               </Field>
             )}
@@ -462,12 +513,14 @@ export const DeliveryTargetDialog = ({
               />
               {t('channels.deliveryEnabled')}
             </label>
-            <DeliveryTemplateEditor
-              channel={channel}
-              rows={columns}
-              onChange={setColumns}
-              feed={isFeedFormat(format) || format === 'gdsn_xml' ? format : null}
-            />
+            {format !== 'amazon_listings' && (
+              <DeliveryTemplateEditor
+                channel={channel}
+                rows={columns}
+                onChange={setColumns}
+                feed={isFeedFormat(format) || format === 'gdsn_xml' ? format : null}
+              />
+            )}
             <DeliveryRuleEditor rows={rules} onChange={setRules} />
             {save.error !== null && (
               <p className={dialogStyles.error} role="alert">

@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 export const serverPort = 3190;
 export const webPort = 5190;
 export const modelPort = 3191;
+export const amazonPort = 3192;
 export const adminUsername = 'e2e-admin';
 export const adminPassword = 'orange-kettle-42';
 export const devSwitcherKey = 'a'.repeat(64);
@@ -23,5 +24,7 @@ export const e2eEnv: Record<string, string> = {
   AI_ENCRYPTION_KEY: 'e2e-only-key-that-is-at-least-32-characters',
   OPENAI_API_KEY: 'e2e-model-key',
   OPENAI_BASE_URL: `http://127.0.0.1:${modelPort}/v1`,
+  // A fake Selling Partner API, which the Amazon test starts
+  AMAZON_SP_API_URL: `http://127.0.0.1:${amazonPort}`,
   PORT: String(serverPort)
 };
