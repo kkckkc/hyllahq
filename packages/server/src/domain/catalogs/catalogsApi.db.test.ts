@@ -254,6 +254,40 @@ describe('assortment', () => {
     expect(await memberships(root)).toEqual(['norway', 'sweden']);
   });
 
+  it('keeps explicit overrides during concurrent parent changes and restores exclusion history', async () => {
+    const root = await makeEntity();
+    const original = (await db.entities.getEntity('default', root))!;
+    const variant = randomUUID();
+    await db.entities.createEntity({ ...original, id: variant, parent_id: root });
+    const path = `${entityBase}/${variant}/catalogs/sweden`;
+    const [parent, child] = await Promise.all([
+      call('POST', `${entityBase}/${root}/catalogs`, { catalog_code: 'sweden' }),
+      call('PUT', path, { mode: 'exclude' })
+    ]);
+    expect(parent.status).toBe(200);
+    expect(child.status).toBe(200);
+    expect(await db.catalogs.listEntityIds('default', 'sweden')).toEqual([]);
+    const historyPath = `${entityBase}/${variant}/history`;
+    const history = await call('GET', historyPath);
+    expect(history.status).toBe(200);
+    const sequence = ((await history.json()) as { items: { sequence: number }[] }).items[0]!
+      .sequence;
+    expect((await call('PUT', path, { mode: 'include' })).status).toBe(200);
+    expect(await db.catalogs.listEntityIds('default', 'sweden')).toEqual([root, variant].sort());
+    expect((await call('POST', `${historyPath}/${sequence}/restore`)).status).toBe(200);
+    expect(await db.catalogs.listEntityIds('default', 'sweden')).toEqual([]);
+    expect(await db.catalogs.listOverrides('default', [variant])).toEqual([
+      { entity_id: variant, catalog_code: 'sweden', included: false }
+    ]);
+    await expect(
+      db.core.transaction(async tx => {
+        await tx.catalogs.setOverride('default', variant, 'sweden', true);
+        throw new Error('rollback');
+      })
+    ).rejects.toThrow('rollback');
+    expect(await db.catalogs.listEntityIds('default', 'sweden')).toEqual([]);
+  });
+
   it('limits tree reads, catalog-scoped edits and channel exports to included variants', async () => {
     const root = await makeEntity({ catalog_codes: ['sweden'] });
     const original = (await db.entities.getEntity('default', root))!;

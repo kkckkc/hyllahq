@@ -32261,7 +32261,7 @@
                 "false"
               ],
               "type": "string",
-              "description": "Filters pick root records as the record search does, and every variant of a match comes with it. Needs entity_type_id; q, outdated_locale and completeness need this"
+              "description": "Filters pick root records as the record search does, and include their visible variants within any requested catalog or channel. Needs entity_type_id; q, outdated_locale and completeness need this"
             },
             "allowEmptyValue": true,
             "allowReserved": true

@@ -911,7 +911,7 @@
     - @id:hh.integration.bulk-read
       Other systems can read the whole catalogue page by page, or many records at once by id or external identifier:
       each record with its identifiers, catalogs and the values it sets itself, optionally narrowed to some locales.
-      A catalog filter includes the roots in that catalog and their variants at every level.
+      A catalog filter includes the records at every level that effectively belong to that catalog.
       A reader sees only what it may, and gets the change feed position to follow changes from after the read.
 
     - @id:hh.integration.bmecat-import

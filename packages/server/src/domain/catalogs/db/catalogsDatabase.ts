@@ -49,7 +49,7 @@ export type CatalogsDatabase = {
     workspaceId: string,
     entityIds: readonly string[]
   ): Promise<{ entity_id: string; catalog_code: string }[]>;
-  /** The ids of the entities directly in the catalog. */
+  /** The ids of all entities effectively in the catalog. */
   listEntityIds(workspaceId: string, code: string): Promise<string[]>;
   /** False when already a member. Throws a `foreign` DatabaseError for an unknown entity or catalog. */
   addToCatalog(

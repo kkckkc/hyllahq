@@ -328,8 +328,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
 
   /**
    * The values the user may read, as a condition on `alias`. Values out of reach are left out of
-   * matching, counts and titles. `record` is the column with the id of the root record, whose
-   * catalogs the value is in.
+   * matching, counts and titles. Catalog reach applies to the record holding the value.
    */
   private membershipCondition(
     filter: Pick<EntityMatchFilter, 'in_catalogs' | 'catalog' | 'channel'>,

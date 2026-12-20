@@ -205,6 +205,9 @@ for (const { driver, create, skip } of databases) {
         expect(await members()).toEqual([root, colour, first, sibling].sort());
         await db.catalogs.removeFromCatalog('default', root, 'sweden');
         expect(await members()).toEqual([root, colour, first].sort());
+        const moved = (await db.entities.getEntity('default', first))!;
+        await db.entities.updateEntity({ ...moved, parent_id: sibling });
+        expect(await members()).toEqual([root, sibling, first].sort());
         await db.catalogs.setOverride('default', first, 'sweden', null);
         expect(await members()).toEqual([]);
       });

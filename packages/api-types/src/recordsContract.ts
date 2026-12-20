@@ -174,8 +174,8 @@ export const recordsContract = {
             .enum(['true', 'false'])
             .optional()
             .describe(
-              'Filters pick root records as the record search does, and every variant of a match ' +
-                'comes with it. Needs entity_type_id; q, outdated_locale and completeness need this'
+              'Filters pick root records as the record search does, and include their visible variants within any ' +
+                'requested catalog or channel. Needs entity_type_id; q, outdated_locale and completeness need this'
             ),
           after: z.string().optional().describe('The `next` of the previous page'),
           limit: z.coerce.number().int().min(1).max(BULK_MAX_RECORDS).default(100),
