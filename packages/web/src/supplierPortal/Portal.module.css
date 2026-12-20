@@ -99,3 +99,21 @@
   color: inherit;
   font: inherit;
 }
+
+.fileActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.fileField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.fileResults {
+  max-height: 28rem;
+  overflow: auto;
+}

@@ -66,8 +66,11 @@ export type SuppliersDatabase = {
   listDataRequests(supplierId: string): Promise<DataRequestDb[]>;
   listDataRequestsOf(supplierIds: readonly string[]): Promise<DataRequestDb[]>;
   getDataRequest(id: string): Promise<DataRequestDb | null>;
+  /** Serializes submissions of this request within a transaction. */
+  getDataRequestForUpdate(id: string): Promise<DataRequestDb | null>;
   createDataRequest(request: DataRequestDb, entityIds: readonly string[]): Promise<void>;
   updateDataRequest(request: DataRequestDb): Promise<void>;
+  getDataRequestEntity(requestId: string, entityId: string): Promise<DataRequestEntityDb | null>;
   listDataRequestEntities(requestIds: readonly string[]): Promise<DataRequestEntityDb[]>;
   setDataRequestChange(requestId: string, entityId: string, changeRequestId: string): Promise<void>;
 };

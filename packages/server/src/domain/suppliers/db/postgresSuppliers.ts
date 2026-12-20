@@ -151,6 +151,13 @@ export class PostgresSuppliersDatabase extends PostgresDatabaseBase implements S
     return rows[0] ? toRequest(rows[0]) : null;
   }
 
+  async getDataRequestForUpdate(id: string) {
+    const rows = await this.sql<RequestRow[]>`
+      SELECT * FROM data_request WHERE id = ${id} FOR UPDATE
+    `.catch(normalizePostgresError);
+    return rows[0] ? toRequest(rows[0]) : null;
+  }
+
   async createDataRequest(request: DataRequestDb, entityIds: readonly string[]) {
     await this.sql`
       INSERT INTO data_request ${this.sql({
@@ -172,6 +179,13 @@ export class PostgresSuppliersDatabase extends PostgresDatabaseBase implements S
       UPDATE data_request SET status = ${request.status}, updated_at = ${request.updated_at}
       WHERE id = ${request.id}
     `.catch(normalizePostgresError);
+  }
+
+  async getDataRequestEntity(requestId: string, entityId: string) {
+    const rows = await this.sql<DataRequestEntityDb[]>`
+      SELECT * FROM data_request_entity WHERE request_id = ${requestId} AND entity_id = ${entityId}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
   }
 
   async listDataRequestEntities(requestIds: readonly string[]) {

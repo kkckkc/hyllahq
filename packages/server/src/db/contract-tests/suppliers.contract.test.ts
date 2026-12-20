@@ -154,6 +154,15 @@ for (const { driver, create, skip } of databases) {
       const asked = dataRequest(held.id);
       await db.suppliers.createDataRequest(asked, [first, second]);
       expect(await db.suppliers.getDataRequest(asked.id)).toEqual(asked);
+      expect(
+        await db.core.transaction(tx => tx.suppliers.getDataRequestForUpdate(asked.id))
+      ).toEqual(asked);
+      expect(await db.suppliers.getDataRequestEntity(asked.id, first)).toEqual({
+        request_id: asked.id,
+        entity_id: first,
+        change_request_id: null
+      });
+      expect(await db.suppliers.getDataRequestEntity(asked.id, 'missing')).toBeNull();
       expect(await db.suppliers.listDataRequests(held.id)).toEqual([asked]);
       expect(await db.suppliers.listDataRequestsOf([held.id])).toEqual([asked]);
       expect(await db.suppliers.listDataRequestsOf([])).toEqual([]);

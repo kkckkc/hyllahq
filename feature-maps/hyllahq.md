@@ -872,6 +872,10 @@
       People of a supplier sign in to a portal that shows only their own requests, records and the values asked for.
       Values are checked while typed, and are sent per record for review as change requests, so nothing is applied
       before someone approves it. A rejected record comes back with the reason and can be corrected and sent again.
+      - @id:hh.suppliers.portal.file-upload
+        Suppliers can download a request template, fill it in as CSV or Excel and preview the rows and their errors.
+        Only the supplier's requested records, attributes and locales can be submitted. Valid rows can be sent together
+        for review as change requests, and empty cells are skipped.
 
   - @id:hh.integration
     Product data can be exchanged with other systems.
