@@ -30,6 +30,26 @@ export const deliveryRejectionsQuery = (
       api.deliveries.runs.rejections({ workspace, channel, id, run, offset, limit: 50 })
   });
 
+/** The attributes of a product type, asked of Amazon with the saved target; idle without one. */
+export const amazonProductTypeQuery = (
+  workspace: string,
+  channel: string,
+  id: string | null,
+  productType: string
+) =>
+  queryOptions({
+    queryKey: ['deliveries', workspace, channel, id, 'amazon', productType],
+    queryFn: () =>
+      api.deliveries.amazonProductType({
+        workspace,
+        channel,
+        id: id!,
+        product_type: productType
+      }),
+    enabled: id !== null,
+    retry: false
+  });
+
 export const useDeliveryMutations = (workspace: string, channel: string) => {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['deliveries', workspace] });

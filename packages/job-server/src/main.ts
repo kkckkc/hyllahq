@@ -38,6 +38,7 @@ import {
   publicationSchedule
 } from '@hyllahq/server/domain/releases/publicationJob';
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
+import { createAmazonStatusJob } from '@hyllahq/server/domain/deliveries/amazon/amazonStatusJob';
 import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
 import { createGdsnResponseJob } from '@hyllahq/server/domain/deliveries/gdsnResponseJob';
 import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJobs';
@@ -108,6 +109,7 @@ const main = async () => {
       createMemoryBackfillJob(db),
       createDeliveryJob(db, config),
       createGdsnResponseJob(db, config),
+      createAmazonStatusJob(db, config),
       createReleaseJob(db),
       createPublicationJob(db),
       createPublicationSweep(db),

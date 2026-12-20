@@ -71,7 +71,10 @@ export const loadExportShaping = async (
           rendition,
           roles: (await db.assetLinks.listRoles(workspaceId)).map(role => role.code)
         };
-  const feed = targets.some(target => isFeedFormat(target.format));
+  // Feeds and Amazon group variants under their root
+  const feed = targets.some(
+    target => isFeedFormat(target.format) || target.format === 'amazon_listings'
+  );
   const taxonomy = exportTaxonomy(db, channel);
   return { channel, locale, attributes, locales, images, feed, taxonomy };
 };

@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import type { AmazonSettings } from '@hyllahq/api-types/amazon';
 import type { DeliveryConfig, DeliveryMethod } from '@hyllahq/api-types/deliveriesContract';
 import { isPrivateAddress } from '../../utils/safeFetch';
 import { type SendOptions, webhookUrlProblem } from '../webhooks/webhookSender';
@@ -27,7 +28,9 @@ const needed = <T>(method: DeliveryMethod, field: string, value: T | undefined):
  */
 export const normalizeConfig = (method: DeliveryMethod, config: DeliveryConfig): DeliveryConfig => {
   switch (method) {
+    // Where it goes is in the Amazon settings
     case 'file':
+    case 'amazon':
       return {};
     case 'http':
       return { url: needed(method, 'url', config.url) };
@@ -65,8 +68,14 @@ export const normalizeConfig = (method: DeliveryMethod, config: DeliveryConfig):
  * Where the credentials of a target are sent. A stored credential is kept only while this stays
  * the same, so that changing a target cannot send what is stored to somewhere else.
  */
-export const destinationOf = (method: DeliveryMethod, config: DeliveryConfig) => {
+export const destinationOf = (
+  method: DeliveryMethod,
+  config: DeliveryConfig,
+  amazon: AmazonSettings | null = null
+) => {
   switch (method) {
+    case 'amazon':
+      return JSON.stringify([method, amazon?.marketplace_id, amazon?.seller_id, amazon?.client_id]);
     case 'file':
       return JSON.stringify([method]);
     case 'http':
@@ -97,7 +106,9 @@ export const networkProblem = (
   options: NetworkOptions
 ): string | null => {
   switch (method) {
+    // The hosts are Amazon's
     case 'file':
+    case 'amazon':
       return null;
     case 'http':
       return webhookUrlProblem(config.url ?? '', options);

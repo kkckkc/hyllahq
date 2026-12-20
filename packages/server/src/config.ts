@@ -291,6 +291,8 @@ export type ServerConfig = {
   /** Where publicly delivered product image links start, when configured. */
   publicAppUrl?: string | undefined;
   webhooks: WebhookConfig;
+  /** Replaces the hosts of Amazon's Selling Partner API, for tests. */
+  amazonApiUrl?: string | undefined;
   /** Unset when the audit log keeps changes for good. */
   auditRetentionDays?: number | undefined;
   spellCheck: SpellCheckConfig;
@@ -370,6 +372,8 @@ export const loadAssetConfig = (env: Env): AssetConfig => {
     fetchTimeoutMs: values.ASSET_FETCH_TIMEOUT_MS
   };
 };
+
+const loadAmazonApiUrl = (env: Env) => env['AMAZON_SP_API_URL']?.replace(/\/+$/, '') || undefined;
 
 /** How webhooks are delivered; read by the API server (tests, checks) and the job server. */
 export type WebhookConfig = {
@@ -618,6 +622,7 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     assets: loadAssetConfig(env),
     publicAppUrl: loadPublicAppUrl(env),
     webhooks: loadWebhookConfig(env),
+    amazonApiUrl: loadAmazonApiUrl(env),
     auditRetentionDays: loadAuditRetentionDays(env),
     spellCheck: loadSpellCheckConfig(env),
     email: loadEmailConfig(env),
@@ -661,6 +666,7 @@ export const loadJobServerConfig = (env: Env) => {
     auditRetentionDays: loadAuditRetentionDays(env),
     assets: loadAssetConfig(env),
     webhooks: loadWebhookConfig(env),
+    amazonApiUrl: loadAmazonApiUrl(env),
     spellCheck: loadSpellCheckConfig(env),
     email: loadEmailConfig(env),
     ai: loadAiConfig(env),

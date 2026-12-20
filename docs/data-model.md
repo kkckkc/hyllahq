@@ -603,6 +603,19 @@ trees, and a channel outside any catalog can only use workspace-level trees. The
 this when links are set, when a channel moves to another catalog and when a tree moves. The
 master taxonomy always belongs to the workspace.
 
+## Amazon listings (#192)
+
+`delivery_target.amazon` holds the settings of an `amazon_listings` target: the marketplace, seller,
+export fields for SKU, price and stock, and for each Amazon product type the browse nodes that take
+it, its variation theme and what fills its attributes.
+
+- `amazon_item (target_id, entity_id)` is what the target has listed of a record: SKU, parent SKU,
+  product type, ASIN, a hash of the content and one of price and stock, the status, Amazon's issues
+  and the channel rejections they made. It has no key to the record, so a deleted record can still be
+  delisted. The parent of a variant family is the item of its root.
+- `amazon_product_type (target_id, product_type)` caches the schemas, which differ by marketplace
+  and seller.
+
 ## Channels, locales, classification, assets
 
 - **Channels** have locales, currencies, category trees (each with a role), completeness
