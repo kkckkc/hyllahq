@@ -2,7 +2,7 @@ import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
 import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
 import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
 import type { PublicationStatus } from '@hyllahq/api-types/workspacePublicationsContract';
-import type { AssetDb, AssetLocaleFileDb } from '../../assets/db/assetsDatabase';
+import type { AssetDamLinkDb, AssetDb, AssetLocaleFileDb } from '../../assets/db/assetsDatabase';
 import type { JobRunStatus } from '../../jobs/db/jobsDatabase';
 
 export type WorkspacePublicationDb = {
@@ -100,7 +100,11 @@ export type PublishedAsset = Pick<
   | 'licence_holder'
   | 'licence_note'
   | 'expires_at'
-> & { locale_files: PublishedLocaleFile[] };
+> & {
+  locale_files: PublishedLocaleFile[];
+  /** Set when the asset is linked from a DAM, where the original then is */
+  dam?: Pick<AssetDamLinkDb, 'connector' | 'external_id' | 'revision' | 'missing'>;
+};
 
 export type PublicationAssetDb = { ordinal: number; source_id: string; data: PublishedAsset };
 

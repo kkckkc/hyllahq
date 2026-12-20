@@ -17,7 +17,8 @@ import { recordLinkChange } from './assetLinkHistory';
 import { cleanFileName } from './assetFileNames';
 import { removeLocaleFiles } from './assetLocaleFiles';
 import { removeRenditionFiles } from './assetRenditionStore';
-import { removeFiles, toAssets } from './assetService';
+import { LinkedAssetConflict, removeFiles, toAssets } from './assetService';
+import { assetOf } from './db/assetsDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -94,12 +95,23 @@ export const createAssetsRouter = (storage: FileStorage) =>
         await requireWorkspace(context.db, workspace);
         const name = input.name === undefined ? undefined : cleanFileName(input.name);
         await context.db.core.transaction(async tx => {
-          const {
-            created_by_name: _,
-            usage_count: __,
-            duplicate_of_name: ___,
-            ...asset
-          } = found(await tx.assets.getAsset(workspace, id), NOT_FOUND);
+          const current = found(await tx.assets.getAsset(workspace, id), NOT_FOUND);
+          // Tags are kept here; the rest of a linked asset follows its DAM
+          const followed = [
+            [name, current.name],
+            [input.source, current.source],
+            [input.licence, current.licence],
+            [nullable(input.licence_holder, current.licence_holder), current.licence_holder],
+            [nullable(input.licence_note, current.licence_note), current.licence_note],
+            [nullable(input.expires_at, current.expires_at), current.expires_at]
+          ];
+          if (
+            current.dam !== null &&
+            followed.some(([given, held]) => given !== undefined && given !== held)
+          ) {
+            throw new ORPCError('CONFLICT', { message: new LinkedAssetConflict().message });
+          }
+          const asset = assetOf(current);
           const expiresAt = nullable(input.expires_at, asset.expires_at);
           await tx.assets.updateAsset({
             ...asset,

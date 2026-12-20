@@ -23,11 +23,13 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { assetFacts, duplicateWarning, formatSize } from './assetFormat';
 import { Preview } from './AssetLibraryPage';
 import { assetsQuery, useUploadAsset } from './assetQueries';
+import { type DamChoice, DamPicker, damChoiceKey, kindOfDamAsset, reusedNotice } from './DamPicker';
+import { useLinkDamAsset } from './damQueries';
 import { defaultRole, kindOfFile, rolesFor } from './entityAssetGroups';
 import { useLinkAsset } from './entityAssetQueries';
 import styles from './EntityAssetsPanel.module.css';
 
-export type AddMode = 'upload' | 'library';
+export type AddMode = 'upload' | 'library' | 'dam';
 
 type Row = {
   key: string;
@@ -35,6 +37,7 @@ type Row = {
   /** Null for a file of a type that assets cannot have. */
   kind: AssetKind | null;
   file?: File;
+  dam?: DamChoice;
   asset?: Asset;
   role: string | null;
   /** The record the asset is linked on. */
@@ -68,6 +71,16 @@ const rowOfAsset = (asset: Asset, roles: readonly AssetRole[], levelId: string):
   kind: asset.kind,
   asset,
   role: defaultRole(roles, asset.kind),
+  levelId,
+  status: 'idle'
+});
+
+const rowOfDamAsset = (dam: DamChoice, roles: readonly AssetRole[], levelId: string): Row => ({
+  key: `dam-${damChoiceKey(dam)}`,
+  name: dam.name,
+  kind: kindOfDamAsset(dam),
+  dam,
+  role: defaultRole(roles, kindOfDamAsset(dam)),
   levelId,
   status: 'idle'
 });
@@ -146,6 +159,7 @@ export const AddAssetsDialog = ({
   const upload = useUploadAsset(workspace);
   const toasts = useToast();
   const link = useLinkAsset(workspace);
+  const linkDam = useLinkDamAsset(workspace);
   const current = levels[levels.length - 1]!.id;
   const [rows, setRows] = useState<Row[]>(() =>
     files.map((file, index) => rowOfFile(file, index, roles, current))
@@ -161,6 +175,15 @@ export const AddAssetsDialog = ({
         ? all.filter(row => row.asset?.id !== asset.id)
         : [...all, rowOfAsset(asset, roles, current)]
     );
+
+  const toggleDam = (choice: DamChoice) => {
+    const added = rowOfDamAsset(choice, roles, current);
+    setRows(all =>
+      all.some(row => row.key === added.key)
+        ? all.filter(row => row.key !== added.key)
+        : [...all, added]
+    );
+  };
 
   const ready = rows.filter(row => row.status !== 'done' && row.kind !== null);
 
@@ -180,7 +203,17 @@ export const AddAssetsDialog = ({
       change(row.key, { status: 'working', error: undefined });
       try {
         // A file is uploaded once, even when linking it fails and is tried again
-        const asset = row.asset ?? (await upload.mutateAsync(row.file!));
+        let asset = row.asset;
+        if (!asset && row.dam) {
+          const linked = await linkDam.mutateAsync({
+            connector: row.dam.connector,
+            externalId: row.dam.external_id
+          });
+          const notice = reusedNotice(row.dam, linked);
+          if (notice) toasts.add(notice);
+          asset = linked;
+        }
+        asset ??= await upload.mutateAsync(row.file!);
         change(row.key, { asset });
         const warning = row.asset ? null : duplicateWarning(asset);
         if (warning) toasts.add(warning);
@@ -210,10 +243,18 @@ export const AddAssetsDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {mode === 'upload' ? t('assets.uploadAssets') : t('assets.linkAssetsFromTheLibrary')}
+            {mode === 'upload'
+              ? t('assets.uploadAssets')
+              : mode === 'dam'
+                ? t('assets.linkFromDam')
+                : t('assets.linkAssetsFromTheLibrary')}
           </DialogTitle>
           <DialogDescription>
-            {mode === 'upload' ? t('assets.theFilesGoToThe') : t('assets.chooseAssetsThenTheRole')}
+            {mode === 'upload'
+              ? t('assets.theFilesGoToThe')
+              : mode === 'dam'
+                ? t('assets.theFilesStayInTheDam')
+                : t('assets.chooseAssetsThenTheRole')}
           </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
@@ -222,6 +263,12 @@ export const AddAssetsDialog = ({
               <LibraryPicker
                 picked={new Set(rows.flatMap(row => (row.asset ? [row.asset.id] : [])))}
                 onToggle={toggle}
+              />
+            )}
+            {mode === 'dam' && (
+              <DamPicker
+                picked={new Set(rows.flatMap(row => (row.dam ? [damChoiceKey(row.dam)] : [])))}
+                onToggle={toggleDam}
               />
             )}
             {rows.length > 0 && (
@@ -248,7 +295,9 @@ export const AddAssetsDialog = ({
                                   ? assetFacts(row.asset)
                                   : row.file
                                     ? formatSize(row.file.size)
-                                    : ''))}
+                                    : row.dam
+                                      ? formatSize(row.dam.size)
+                                      : ''))}
                         </span>
                       </span>
                       <Select

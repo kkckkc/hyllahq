@@ -676,6 +676,17 @@
         of assets in a role, or a white background on images in a role. Results are shown in the preview and count towards
         the record's completeness for the channel.
 
+    - @id:hh.assets.dam
+      Assets in an external DAM can be linked instead of uploaded. It takes a DAM connector from a plugin; none for a
+      DAM product is included.
+      - @id:hh.assets.dam.link
+        Users with edit rights search a connected DAM and link assets from the asset library or a record's Assets tab.
+        A linked asset has roles, inheritance and channel delivery like an uploaded one, while its original stays in
+        the DAM.
+      - @id:hh.assets.dam.sync
+        A daily job brings the file, name, tags, licence and expiry of linked assets up to date with the DAM, which
+        owns them. An asset the DAM no longer has is kept and marked as missing.
+
     - @id:hh.assets.rights
       Assets record who may use them and until when.
       - @id:hh.assets.rights.source-licence

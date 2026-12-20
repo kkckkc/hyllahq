@@ -8,6 +8,7 @@ A plugin extends HyllaHQ without changing the core. It can add:
 | Attribute groups, attributes, types   | A ready-made data model                           |
 | Rules                                 | Values derived from other values                  |
 | Connectors                            | Moving records to and from other systems          |
+| DAM connectors                        | Linking assets that stay in a DAM                 |
 | AI providers                          | Proposing values for a person to accept           |
 | Translation services                  | Sending texts to translation management systems   |
 | Spell checkers                        | Checking the spelling of texts for quality scores |
@@ -25,7 +26,7 @@ runtime loading: a plugin is added by listing it and rebuilding.
 
 `packages/plugin-example` has one of everything: a `dimensions` attribute type with its input, a
 `parcel` entity type with shipping attributes, a rule that adds up the total weight, a connector for
-JSON over HTTP, an AI provider that drafts a description from a template, without a model, and a
+JSON over HTTP, a DAM connector over HTTP, an AI provider that drafts a description from a template, without a model, and a
 translation service that sends jobs to a translation management system over JSON.
 
 It is not installed by default. To install it, or a plugin of your own:
@@ -56,7 +57,7 @@ development dependencies.
 ## Namespacing
 
 A plugin has a code, such as `dpp`, and everything it adds is `<plugin>.<code>`: attribute types,
-attributes, attribute groups, entity types, rules, connectors and AI providers. Codes that users
+attributes, attribute groups, entity types, rules, connectors, DAM connectors and AI providers. Codes that users
 create cannot contain a dot, so neither side can take the other's codes.
 
 The values that rules, connectors and AI providers write have the sources `rule:<plugin>.<code>`,
@@ -183,6 +184,50 @@ and `{"direction": "push"}` or `"pull"`, and follows it with
 
 What a pull writes is treated as an import: it is subject to ownership, raises a conflict where it
 differs from a value set by hand, and runs rules.
+
+## DAM connectors
+
+A DAM connector links assets of a digital asset management system, listed in the plugin's `dams`:
+
+```ts
+type PluginDam = {
+  code: string;
+  label: string;
+  search({ text?, cursor? }, context): Promise<{ assets: DamAsset[]; next_cursor?: string }>;
+  get(id, context): Promise<DamAsset | null>; // null when it is no longer there
+  read(id, context): Promise<ReadableStream<Uint8Array>>; // the original file
+  preview?(id, context): Promise<{ content_type: string; body: ReadableStream } | null>;
+};
+
+type DamAsset = {
+  id: string;
+  name: string;
+  content_type: string;
+  size: number;
+  revision: string; // changes whenever the file does
+  tags?: string[];
+  licence?: 'owned' | 'licensed' | 'unknown';
+  licence_holder?: string | null;
+  licence_note?: string | null;
+  expires_at?: string | null; // YYYY-MM-DD
+};
+```
+
+Users link assets from the asset library or a record's Assets tab. A linked asset has roles,
+inheritance and channel delivery like an uploaded one, but **its original is not copied**: only the
+thumbnail and channel renditions are stored, and the DAM is read when the file is downloaded or
+rendered. So the server and the job server must both reach the DAM.
+
+The DAM owns the file, name, licence, holder, note and expiry, which cannot be changed in HyllaHQ.
+Tags the DAM adds or removes follow it, and tags added in HyllaHQ stay. The job `assets.sync-dam`
+brings linked assets up to date every night. An asset that is gone from the DAM is kept and marked
+as missing. Deleting a linked asset changes nothing in the DAM.
+
+`preview` gives the small images to choose by; only JPEG, PNG, WebP and GIF are shown. The settings
+are those of the plugin, the same for every workspace.
+
+The example DAM takes its address from `damUrl`, and asks `GET assets?q&cursor`, `assets/{id}`,
+`assets/{id}/file` and `assets/{id}/preview` below it.
 
 ## AI providers
 

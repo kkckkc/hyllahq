@@ -1,12 +1,12 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
-import { bytesOf, type FileStorage, streamOf } from '../../storage/fileStorage';
+import { bytesOf, FileNotFoundError, type FileStorage, streamOf } from '../../storage/fileStorage';
 import type { AnyJobDefinition, JobDefinition } from '../jobs/jobDefinition';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { createAssetPhashJob } from './assetPhashJob';
 import { createAssetRightsJob } from './assetRightsJob';
-import { ASSET_SCOPE } from './assetService';
+import { openAssetFile } from './assetOriginal';
 import { hasWhiteBackground, renderRendition } from './assetRenditions';
 import {
   type AssetRenderPayload,
@@ -14,6 +14,7 @@ import {
   RENDITION_SCOPE,
   removeRenditionFile
 } from './assetRenditionStore';
+import { createAssetDamSyncJob } from './damSyncJob';
 import { renditionSpec } from './resolveChannelAssets';
 
 /**
@@ -60,13 +61,19 @@ export const createAssetRenderJob = (
 
     let source: Uint8Array;
     try {
-      source = await bytesOf(await storage.read(workspaceId, ASSET_SCOPE, asset.file_key));
+      source = await bytesOf(await openAssetFile(storage, workspaceId, asset));
     } catch (error) {
+      // The DAM no longer has it; what was rendered before stays
+      if (asset.dam !== null && error instanceof FileNotFoundError) return { skipped: true };
       // The file was replaced and removed while this ran; the replacement queued its own run
       if ((await db.assets.getAsset(workspaceId, assetId))?.file_key !== asset.file_key) {
         return { skipped: true };
       }
       throw error;
+    }
+    // The DAM has a newer file than the one known here, which the next synchronisation takes
+    if (asset.dam !== null && createHash('sha256').update(source).digest('hex') !== asset.sha256) {
+      return { skipped: true };
     }
 
     if (needsWhiteCheck) {
@@ -149,7 +156,12 @@ export const createAssetRenderJob = (
   }
 });
 
-export const createAssetJobs = (db: DatabaseAdapter, storage: FileStorage): AnyJobDefinition[] => [
+export const createAssetJobs = (
+  db: DatabaseAdapter,
+  storage: FileStorage,
+  { maxFileBytes }: { maxFileBytes: number }
+): AnyJobDefinition[] => [
+  createAssetDamSyncJob(db, storage, maxFileBytes),
   createAssetRenderJob(db, storage),
   createAssetRightsJob(db),
   createAssetPhashJob(db, storage)

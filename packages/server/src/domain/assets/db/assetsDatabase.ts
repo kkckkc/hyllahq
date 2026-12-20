@@ -37,6 +37,26 @@ export type AssetDb = {
   updated_at: Date;
 };
 
+/** Where an asset linked from a DAM is. Its original is read from there. */
+export type AssetDamLinkDb = {
+  workspace_id: string;
+  asset_id: string;
+  /** The full code of the DAM connector */
+  connector: string;
+  external_id: string;
+  /** Changes when the file in the DAM does */
+  revision: string;
+  /** The tags the DAM gave, to tell them from the ones added here */
+  dam_tags: string[];
+  synced_at: Date;
+  /** No longer in the DAM */
+  missing: boolean;
+  /** Received from another workspace, whose publications keep it up to date */
+  received: boolean;
+  /** Why the last synchronisation failed */
+  error: string | null;
+};
+
 /** An asset as read, with the display name of the user who uploaded it. */
 export type AssetRowDb = AssetDb & {
   created_by_name: string | null;
@@ -44,7 +64,18 @@ export type AssetRowDb = AssetDb & {
   duplicate_of_name: string | null;
   /** How many links to records the asset has. */
   usage_count: number;
+  /** Null when the asset is not linked from a DAM */
+  dam: AssetDamLinkDb | null;
 };
+
+/** The stored fields of an asset as read. */
+export const assetOf = ({
+  created_by_name: _,
+  duplicate_of_name: __,
+  usage_count: ___,
+  dam: ____,
+  ...asset
+}: AssetRowDb): AssetDb => asset;
 
 /** What a file of an asset in a locale is for. */
 export type LocaleFilePurpose = 'caption' | 'version';
@@ -98,6 +129,15 @@ export type AssetsDatabase = {
   listAssets(filter: AssetFilter): Promise<{ items: AssetRowDb[]; total: number }>;
   getAsset(workspaceId: string, id: string): Promise<AssetRowDb | null>;
   createAsset(asset: AssetDb): Promise<void>;
+  /** Adds the DAM link of an asset, replacing the one it has. It goes when the asset does. */
+  putDamLink(link: AssetDamLinkDb): Promise<void>;
+  /** The link of the oldest asset linked to the DAM asset, if any. */
+  findDamLink(
+    workspaceId: string,
+    connector: string,
+    externalId: string
+  ): Promise<AssetDamLinkDb | null>;
+  listDamLinks(workspaceId: string): Promise<AssetDamLinkDb[]>;
   /** Assets whose last day of use is from `from` to `to`, both included, soonest first. */
   listAssetsExpiringBetween(
     workspaceId: string,

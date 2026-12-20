@@ -1,5 +1,6 @@
 import type { PluginAiProvider } from '@hyllahq/server/plugins/aiProviders';
 import type { PluginConnector } from '@hyllahq/server/plugins/connectors';
+import type { DamAsset, DamSearchPage, PluginDam } from '@hyllahq/server/plugins/dams';
 import type { PluginRule } from '@hyllahq/server/plugins/rules';
 import type { ServerPlugin } from '@hyllahq/server/plugins/serverPlugin';
 import type { PluginTranslationService } from '@hyllahq/server/plugins/translationServices';
@@ -9,6 +10,8 @@ import { type Dimensions, dimensionsType } from './definition';
 const configSchema = z.object({
   /** Where the connector sends records to and reads them from */
   url: z.url().optional(),
+  /** Where the assets of the example DAM are */
+  damUrl: z.url().optional(),
   /** Sent as a bearer token */
   token: z.string().optional()
 });
@@ -123,6 +126,54 @@ const jsonTranslations: PluginTranslationService<ExampleConfig> = {
   }
 };
 
+/** Asks the DAM for one of its addresses; null when there is nothing there. */
+const askDam = async (
+  { damUrl, token }: ExampleConfig,
+  path: string,
+  signal: AbortSignal,
+  query: Record<string, string | undefined> = {}
+) => {
+  if (damUrl === undefined) throw new Error('No DAM address is configured (damUrl)');
+  const url = new URL(`${damUrl.replace(/\/$/, '')}/${path}`);
+  for (const [name, value] of Object.entries(query)) {
+    if (value !== undefined) url.searchParams.set(name, value);
+  }
+  const response = await fetch(url, {
+    headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
+    signal
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`The DAM answered ${response.status}`);
+  return response;
+};
+
+const assetPath = (id: string, part = '') => `assets/${encodeURIComponent(id)}${part}`;
+
+/** A DAM over HTTP, with its assets described as `DamAsset` in JSON. */
+const jsonDam: PluginDam<ExampleConfig> = {
+  code: 'dam',
+  label: 'Example DAM',
+  search: async ({ text, cursor }, { config, signal }) => {
+    const response = await askDam(config, 'assets', signal, { q: text, cursor });
+    if (response === null) throw new Error('The DAM has no list of assets');
+    return (await response.json()) as DamSearchPage;
+  },
+  get: async (id, { config, signal }) => {
+    const response = await askDam(config, assetPath(id), signal);
+    return response === null ? null : ((await response.json()) as DamAsset);
+  },
+  read: async (id, { config, signal }) => {
+    const response = await askDam(config, assetPath(id, '/file'), signal);
+    if (!response?.body) throw new Error('The DAM has no file for the asset');
+    return response.body;
+  },
+  preview: async (id, { config, signal }) => {
+    const response = await askDam(config, assetPath(id, '/preview'), signal);
+    if (!response?.body) return null;
+    return { content_type: response.headers.get('content-type') ?? '', body: response.body };
+  }
+};
+
 /** Drafts a description from what the record holds. A real provider would ask a model. */
 const templateProvider: PluginAiProvider<ExampleConfig> = {
   code: 'template',
@@ -188,6 +239,7 @@ export const examplePlugin: ServerPlugin = {
   entityTypes: [{ code: 'parcel', label: 'Parcel', baseGroups: ['example.shipping'] }],
   rules: [totalWeight],
   connectors: [jsonConnector],
+  dams: [jsonDam],
   aiProviders: [templateProvider],
   translationServices: [jsonTranslations]
 };

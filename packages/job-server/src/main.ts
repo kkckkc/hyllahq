@@ -10,6 +10,7 @@ import { createDatabase } from '@hyllahq/server/db/factory';
 import { plugins } from '@hyllahq/server/plugins/installed';
 import { installPlugins } from '@hyllahq/server/plugins/serverPlugin';
 import { assetPhashSchedule } from '@hyllahq/server/domain/assets/assetPhashJob';
+import { assetDamSyncSchedule } from '@hyllahq/server/domain/assets/damSyncJob';
 import { assetRightsSchedule } from '@hyllahq/server/domain/assets/assetRightsJob';
 import { createAssetJobs } from '@hyllahq/server/domain/assets/assetRenderJob';
 import { createEmailJobs, createEmailSender } from '@hyllahq/server/domain/email/emailJobs';
@@ -78,6 +79,7 @@ const main = async () => {
     ...maintenanceSchedules,
     assetRightsSchedule,
     assetPhashSchedule,
+    assetDamSyncSchedule,
     viewWatchSchedule,
     translationPollSchedule,
     memoryBackfillSchedule,
@@ -102,7 +104,7 @@ const main = async () => {
       createGenerateContentJob(db, { config: config.ai, model: askModel, storage }),
       createExtractJob(db, { config: config.ai, model: askModel, storage }),
       createTagJob(db, { config: config.ai, model: askModel, storage }),
-      ...createAssetJobs(db, storage),
+      ...createAssetJobs(db, storage, config.assets),
       createViewWatchJob(db),
       createConnectorJob(db),
       createApplyRuleJob(db),

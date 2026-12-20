@@ -12,6 +12,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { ancestorsOf, variantLabel } from '../catalog/variantTree';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AddAssetsDialog, type AddMode } from './AddAssetsDialog';
+import { damsQuery } from './damQueries';
 import { assetFacts } from './assetFormat';
 import { ChannelPreview } from './ChannelPreview';
 import { LinkChannels } from './LinkChannels';
@@ -299,6 +300,7 @@ export const EntityAssetsPanel = ({
   const workspace = useWorkspaceId();
   const links = useQuery(entityAssetsQuery(workspace, entityId));
   const roles = useQuery(assetRolesQuery(workspace));
+  const hasDam = (useQuery({ ...damsQuery(workspace), enabled: canEdit }).data?.length ?? 0) > 0;
   const [adding, setAdding] = useState<{ mode: AddMode; files: File[] } | null>(null);
   const picker = useFilePicker(true, files => setAdding({ mode: 'upload', files }));
 
@@ -349,6 +351,15 @@ export const EntityAssetsPanel = ({
               >
                 {t('assets.linkFromLibrary')}
               </Button>
+              {hasDam && (
+                <Button
+                  variant="outline"
+                  tone="neutral"
+                  onClick={() => setAdding({ mode: 'dam', files: [] })}
+                >
+                  {t('assets.linkFromDam')}
+                </Button>
+              )}
               <Button onClick={picker.open}>{t('assets.uploadTo', { here })}</Button>
               {picker.element}
             </>

@@ -2,6 +2,7 @@ import sharp from 'sharp';
 import { getDocumentProxy } from 'unpdf';
 import { bytesOf, type FileStorage } from '../../storage/fileStorage';
 import { MAX_PIXELS } from '../assets/assetMetadata';
+import { openAssetFile } from '../assets/assetOriginal';
 import { ASSET_SCOPE } from '../assets/assetService';
 import type { ModelImage } from './aiModel';
 
@@ -73,7 +74,7 @@ export const isReadableType = (contentType: string) =>
 export const readFileContent = async (
   storage: FileStorage,
   workspaceId: string,
-  file: { file_key: string; content_type: string; size: number },
+  file: { content_type: string; size: number } & Parameters<typeof openAssetFile>[2],
   /** Where the file is kept; language versions are apart from the assets themselves */
   scope: string = ASSET_SCOPE
 ): Promise<FileContent> => {
@@ -85,7 +86,12 @@ export const readFileContent = async (
   }
   let bytes: Uint8Array;
   try {
-    bytes = await bytesOf(await storage.read(workspaceId, scope, file.file_key));
+    // A language version is always kept here; an asset itself may be in a DAM
+    bytes = await bytesOf(
+      scope === ASSET_SCOPE
+        ? await openAssetFile(storage, workspaceId, file)
+        : await storage.read(workspaceId, scope, file.file_key)
+    );
   } catch {
     throw new UnreadableFileError('failed', 'The file could not be read from storage');
   }

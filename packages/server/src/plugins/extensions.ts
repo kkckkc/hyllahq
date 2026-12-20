@@ -16,10 +16,12 @@ const installedOf = <T extends { code: string }>(
 
 export const listRules = () => installedOf(plugin => plugin.rules);
 export const listConnectors = () => installedOf(plugin => plugin.connectors);
+export const listDams = () => installedOf(plugin => plugin.dams);
 export const listAiProviders = () => installedOf(plugin => plugin.aiProviders);
 export const listTranslationServices = () => installedOf(plugin => plugin.translationServices);
 
 export const findConnector = (code: string) => listConnectors().find(found => found.code === code);
+export const findDam = (code: string) => listDams().find(found => found.code === code);
 export const findAiProvider = (code: string) =>
   listAiProviders().find(found => found.code === code);
 export const findTranslationService = (code: string) =>

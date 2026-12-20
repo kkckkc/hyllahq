@@ -1,11 +1,13 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type {
-  AssetDb,
-  AssetFilter,
-  AssetLocaleFileDb,
-  AssetRowDb,
-  AssetsDatabase,
-  LocaleFilePurpose
+import {
+  assetOf,
+  type AssetDamLinkDb,
+  type AssetDb,
+  type AssetFilter,
+  type AssetLocaleFileDb,
+  type AssetRowDb,
+  type AssetsDatabase,
+  type LocaleFilePurpose
 } from './assetsDatabase';
 
 /** Escapes LIKE wildcards so that the search text is matched literally. */
@@ -17,13 +19,59 @@ const mapFile = (row: AssetLocaleFileDb): AssetLocaleFileDb => ({
   size: Number(row.size)
 });
 
+type DamLinkRow = Omit<AssetDamLinkDb, 'dam_tags' | 'synced_at'> & {
+  dam_tags: string;
+  synced_at: string;
+};
+
+const mapDamLink = (row: DamLinkRow): AssetDamLinkDb => ({
+  ...row,
+  dam_tags: JSON.parse(row.dam_tags) as string[],
+  synced_at: new Date(row.synced_at)
+});
+
+type SelectedAsset = Omit<AssetRowDb, 'dam'> & {
+  white_background?: unknown;
+  dam_connector: string | null;
+  dam_external_id: string;
+  dam_revision: string;
+  dam_dam_tags: string;
+  dam_synced_at: string;
+  dam_missing: boolean;
+  dam_received: boolean;
+  dam_error: string | null;
+};
+
 // white_background belongs to asset delivery, which reads and writes it
 const mapAsset = ({
   white_background: _white,
+  dam_connector,
+  dam_external_id,
+  dam_revision,
+  dam_dam_tags,
+  dam_synced_at,
+  dam_missing,
+  dam_received,
+  dam_error,
   ...row
-}: AssetRowDb & { white_background?: unknown }): AssetRowDb => ({
+}: SelectedAsset): AssetRowDb => ({
   ...row,
-  size: Number(row.size)
+  size: Number(row.size),
+  dam:
+    dam_connector === null
+      ? null
+      : mapDamLink({
+          workspace_id: row.workspace_id,
+          asset_id: row.id,
+          connector: dam_connector,
+          external_id: dam_external_id,
+          revision: dam_revision,
+          dam_tags: dam_dam_tags,
+          synced_at: dam_synced_at,
+          missing: dam_missing,
+          received: dam_received,
+          error: dam_error
+        })
 });
 
 export class PostgresAssetsDatabase extends PostgresDatabaseBase implements AssetsDatabase {
@@ -32,9 +80,13 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
       SELECT a.*, u.display_name AS created_by_name, d.name AS duplicate_of_name,
         (SELECT COUNT(*)::int FROM asset_link l WHERE l.asset_id = a.id) AS usage_count,
         COALESCE((SELECT array_agg(tag ORDER BY tag) FROM asset_tag WHERE asset_id = a.id), '{}')
-          AS tags
+          AS tags,
+        k.connector AS dam_connector, k.external_id AS dam_external_id, k.revision AS dam_revision,
+        k.dam_tags AS dam_dam_tags, k.synced_at AS dam_synced_at, k.missing AS dam_missing,
+        k.received AS dam_received, k.error AS dam_error
       FROM asset a LEFT JOIN app_user u ON u.id = a.created_by
-        LEFT JOIN asset d ON d.id = a.duplicate_of`;
+        LEFT JOIN asset d ON d.id = a.duplicate_of
+        LEFT JOIN asset_dam_link k ON k.asset_id = a.id`;
   }
 
   private rights(rights: AssetFilter['rights']) {
@@ -105,21 +157,21 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
     const counts = await this.sql<{ total: number }[]>`
       SELECT COUNT(*)::int AS total FROM asset a ${where}
     `.catch(normalizePostgresError);
-    const items = await this.sql<AssetRowDb[]>`
+    const items = await this.sql<SelectedAsset[]>`
       ${this.select()} ${where} ORDER BY ${order} LIMIT ${filter.limit} OFFSET ${filter.offset}
     `.catch(normalizePostgresError);
     return { items: items.map(mapAsset), total: counts[0]!.total };
   }
 
   async getAsset(workspaceId: string, id: string) {
-    const rows = await this.sql<AssetRowDb[]>`
+    const rows = await this.sql<SelectedAsset[]>`
       ${this.select()} WHERE a.workspace_id = ${workspaceId} AND a.id = ${id}
     `.catch(normalizePostgresError);
     return rows[0] === undefined ? null : mapAsset(rows[0]);
   }
 
   async listAssetsExpiringBetween(workspaceId: string, from: string | null, to: string) {
-    const rows = await this.sql<AssetRowDb[]>`
+    const rows = await this.sql<SelectedAsset[]>`
       ${this.select()}
       WHERE a.workspace_id = ${workspaceId} AND a.expires_at IS NOT NULL AND a.expires_at <= ${to}
         ${from === null ? this.sql`` : this.sql`AND a.expires_at >= ${from}`}
@@ -132,6 +184,38 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
     const { tags, ...row } = asset;
     await this.sql`INSERT INTO asset ${this.sql(row)}`.catch(normalizePostgresError);
     await this.insertTags(asset.id, tags);
+  }
+
+  async putDamLink(link: AssetDamLinkDb) {
+    const row = {
+      ...link,
+      dam_tags: JSON.stringify(link.dam_tags),
+      synced_at: link.synced_at.toISOString()
+    };
+    await this.sql`
+      INSERT INTO asset_dam_link ${this.sql(row)}
+      ON CONFLICT (asset_id) DO UPDATE SET connector = EXCLUDED.connector,
+        external_id = EXCLUDED.external_id, revision = EXCLUDED.revision,
+        dam_tags = EXCLUDED.dam_tags, synced_at = EXCLUDED.synced_at,
+        missing = EXCLUDED.missing, received = EXCLUDED.received, error = EXCLUDED.error
+    `.catch(normalizePostgresError);
+  }
+
+  async findDamLink(workspaceId: string, connector: string, externalId: string) {
+    const rows = await this.sql<DamLinkRow[]>`
+      SELECT k.* FROM asset_dam_link k JOIN asset a ON a.id = k.asset_id
+      WHERE k.workspace_id = ${workspaceId} AND k.connector = ${connector}
+        AND k.external_id = ${externalId}
+      ORDER BY a.created_at, a.id LIMIT 1
+    `.catch(normalizePostgresError);
+    return rows[0] === undefined ? null : mapDamLink(rows[0]);
+  }
+
+  async listDamLinks(workspaceId: string) {
+    const rows = await this.sql<DamLinkRow[]>`
+      SELECT * FROM asset_dam_link WHERE workspace_id = ${workspaceId} ORDER BY asset_id
+    `.catch(normalizePostgresError);
+    return rows.map(mapDamLink);
   }
 
   async updateAsset(asset: AssetDb) {
@@ -161,8 +245,7 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
     await this.sql`
       DELETE FROM asset WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
-    const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...deleted } = asset;
-    return deleted;
+    return assetOf(asset);
   }
 
   async countAssets(workspaceId: string) {
@@ -197,14 +280,12 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
   }
 
   async listImagesWithoutPhash(workspaceId: string, limit: number) {
-    const rows = await this.sql<AssetRowDb[]>`
+    const rows = await this.sql<SelectedAsset[]>`
       ${this.select()}
       WHERE a.workspace_id = ${workspaceId} AND a.kind = 'image' AND a.phash IS NULL
       ORDER BY a.created_at, a.id LIMIT ${limit}
     `.catch(normalizePostgresError);
-    return rows
-      .map(mapAsset)
-      .map(({ created_by_name: _, usage_count: __, duplicate_of_name: ___, ...asset }) => asset);
+    return rows.map(mapAsset).map(assetOf);
   }
 
   async setDuplicateInfo(
@@ -239,8 +320,7 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
       await this.sql`
         DELETE FROM asset WHERE workspace_id = ${workspaceId} AND id = ${id}
       `.catch(normalizePostgresError);
-      const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...row } = asset;
-      deleted.push(row);
+      deleted.push(assetOf(asset));
     }
     return deleted;
   }

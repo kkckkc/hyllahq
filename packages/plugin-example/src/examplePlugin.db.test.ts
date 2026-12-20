@@ -8,7 +8,7 @@ import { loadServerConfig } from '@hyllahq/server/config';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
-import { findConnector, findTranslationService } from '@hyllahq/server/plugins/extensions';
+import { findConnector, findDam, findTranslationService } from '@hyllahq/server/plugins/extensions';
 import { installPlugins } from '@hyllahq/server/plugins/serverPlugin';
 import { syncAllWorkspaces } from '@hyllahq/server/plugins/syncPlugins';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -17,6 +17,14 @@ import { examplePlugin } from './server';
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
 const base = '/workspaces/default';
+
+const damAsset = {
+  id: 'a 1',
+  name: 'sheet.pdf',
+  content_type: 'application/pdf',
+  size: 8,
+  revision: '1'
+};
 
 /** The other system of the connector. */
 const received: { method: string; url: string; authorization?: string; body: string }[] = [];
@@ -32,6 +40,22 @@ await new Promise<void>(resolve => {
       authorization: request.headers.authorization,
       body
     });
+    if (request.url!.startsWith('/dam/')) {
+      const [path] = request.url!.split('?');
+      if (path === '/dam/assets') {
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify({ assets: [damAsset], next_cursor: '2' }));
+      } else if (path === '/dam/assets/a%201') {
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify(damAsset));
+      } else if (path === '/dam/assets/a%201/file') {
+        response.end('%PDF-1.7');
+      } else {
+        response.statusCode = 404;
+        response.end();
+      }
+      return;
+    }
     response.setHeader('content-type', 'application/json');
     if (!request.url!.startsWith('/translation-jobs')) {
       response.end(JSON.stringify({ records: [], cursor: 'next', done: true }));
@@ -49,7 +73,9 @@ await new Promise<void>(resolve => {
 });
 const url = `http://127.0.0.1:${(other!.address() as AddressInfo).port}/records`;
 
-installPlugins([examplePlugin], { example: { url, token: 'secret' } });
+const damUrl = new URL('/dam/', url).href;
+
+installPlugins([examplePlugin], { example: { url, damUrl, token: 'secret' } });
 
 let db: DatabaseAdapter;
 let app: ReturnType<typeof createApp>;
@@ -174,5 +200,22 @@ describe('the example plugin', () => {
       { method: 'DELETE', url: '/translation-jobs/tms-1', authorization: 'Bearer secret' }
     ]);
     other.closeAllConnections();
+  });
+  it('searches the DAM and reads its assets at the configured address', async () => {
+    const { item, config: settings } = findDam('example.dam')!;
+    const context = { config: settings, workspaceId: 'default', signal: AbortSignal.timeout(5000) };
+
+    expect(await item.search({ text: 'sheet', cursor: '1' }, context)).toEqual({
+      assets: [damAsset],
+      next_cursor: '2'
+    });
+    expect(await item.get('a 1', context)).toEqual(damAsset);
+    expect(await item.get('gone', context)).toBeNull();
+    expect(await new Response(await item.read('a 1', context)).text()).toBe('%PDF-1.7');
+    expect(await item.preview!('a 1', context)).toBeNull();
+    expect(received[0]).toMatchObject({
+      url: '/dam/assets?q=sheet&cursor=1',
+      authorization: 'Bearer secret'
+    });
   });
 });

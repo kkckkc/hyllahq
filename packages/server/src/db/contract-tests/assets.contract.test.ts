@@ -68,6 +68,36 @@ for (const { driver, create, skip } of databases) {
 
     const names = (items: AssetDb[]) => items.map(item => item.name);
 
+    it('keeps the DAM link of an asset and drops it with the asset', async () => {
+      const asset = newAsset();
+      await db.assets.createAsset(asset);
+      expect((await db.assets.getAsset('default', asset.id))!.dam).toBeNull();
+
+      const link = {
+        workspace_id: 'default',
+        asset_id: asset.id,
+        connector: 'test.dam',
+        external_id: 'front',
+        revision: '1',
+        dam_tags: ['packshot'],
+        synced_at: at(2),
+        missing: false,
+        received: false,
+        error: null
+      };
+      await db.assets.putDamLink(link);
+      expect((await db.assets.getAsset('default', asset.id))!.dam).toEqual(link);
+      const changed = { ...link, revision: '2', missing: true, received: true, error: 'down' };
+      await db.assets.putDamLink(changed);
+      expect(await db.assets.findDamLink('default', 'test.dam', 'front')).toEqual(changed);
+      expect(await db.assets.findDamLink('default', 'test.dam', 'back')).toBeNull();
+      expect(await db.assets.listDamLinks('default')).toEqual([changed]);
+      expect(await db.assets.listDamLinks('hemma')).toEqual([]);
+
+      await db.assets.deleteAsset('default', asset.id);
+      expect(await db.assets.listDamLinks('default')).toEqual([]);
+    });
+
     it('creates and reads an asset with its tags and uploader', async () => {
       const asset = newAsset({
         tags: ['studio', 'front'],
@@ -80,7 +110,8 @@ for (const { driver, create, skip } of databases) {
         tags: ['front', 'studio'],
         created_by_name: 'Anna',
         duplicate_of_name: null,
-        usage_count: 0
+        usage_count: 0,
+        dam: null
       });
       expect(await db.assets.getAsset('hemma', asset.id)).toBeNull();
     });
@@ -167,7 +198,8 @@ for (const { driver, create, skip } of databases) {
         ...updated,
         created_by_name: 'Anna',
         duplicate_of_name: null,
-        usage_count: 0
+        usage_count: 0,
+        dam: null
       });
       expect(await db.assets.updateAsset({ ...updated, workspace_id: 'hemma' })).toBe(false);
       expect(await db.assets.updateAsset({ ...updated, id: randomUUID() })).toBe(false);

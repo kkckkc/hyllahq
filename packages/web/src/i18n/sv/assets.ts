@@ -256,5 +256,18 @@ export const assets: Translation<typeof en.assets> = {
   bulkForbidden: 'Du har inte åtkomst till den här posten',
   bulkChooseRole: 'Välj en roll',
   bulkRoleKind: 'Rollen tar inte den här typen av fil',
-  bulkSingleRole: 'Rollen tar en fil per post'
+  bulkSingleRole: 'Rollen tar en fil per post',
+  dam: 'DAM',
+  linkFromDam: 'Länka från DAM',
+  theFilesStayInTheDam: 'Filerna ligger kvar i DAM-systemet. Namn, rättigheter och fil följer det.',
+  searchTheDam: 'Sök på namn',
+  inTheLibrary: 'Finns i biblioteket',
+  showMore: 'Visa fler',
+  couldNotLink: 'Kunde inte länka {{file}}',
+  lastSynced: 'Senast synkad',
+  linkedBy: 'Länkad av',
+  missingFromTheDam: 'DAM-systemet har inte längre den här filen, så den kan inte laddas ner.',
+  couldNotSync: 'Kunde inte synka med DAM-systemet: {{reason}}',
+  theLinkIsRemoved: 'Tillgången tas bort från biblioteket. Inget ändras i DAM-systemet.',
+  sameFileWasUsed: '{{file}} har samma fil som {{asset}}, som användes i stället'
 };

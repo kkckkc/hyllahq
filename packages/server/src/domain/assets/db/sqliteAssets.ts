@@ -1,11 +1,13 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type {
-  AssetDb,
-  AssetFilter,
-  AssetLocaleFileDb,
-  AssetRowDb,
-  AssetsDatabase,
-  LocaleFilePurpose
+import {
+  assetOf,
+  type AssetDamLinkDb,
+  type AssetDb,
+  type AssetFilter,
+  type AssetLocaleFileDb,
+  type AssetRowDb,
+  type AssetsDatabase,
+  type LocaleFilePurpose
 } from './assetsDatabase';
 
 /** Escapes LIKE wildcards so that the search text is matched literally. */
@@ -15,19 +17,57 @@ const SELECT = `
   SELECT a.*, u.display_name AS created_by_name, d.name AS duplicate_of_name,
     (SELECT COUNT(*) FROM asset_link l WHERE l.asset_id = a.id) AS usage_count,
     (SELECT json_group_array(tag) FROM (SELECT tag FROM asset_tag WHERE asset_id = a.id ORDER BY tag))
-      AS tags
+      AS tags,
+    k.connector AS dam_connector, k.external_id AS dam_external_id, k.revision AS dam_revision,
+    k.dam_tags AS dam_dam_tags, k.synced_at AS dam_synced_at, k.missing AS dam_missing,
+    k.received AS dam_received, k.error AS dam_error
   FROM asset a LEFT JOIN app_user u ON u.id = a.created_by
-  LEFT JOIN asset d ON d.id = a.duplicate_of`;
+  LEFT JOIN asset d ON d.id = a.duplicate_of
+  LEFT JOIN asset_dam_link k ON k.asset_id = a.id`;
+
+const mapDamLink = (row: Record<string, unknown>): AssetDamLinkDb => ({
+  ...(row as unknown as AssetDamLinkDb),
+  dam_tags: JSON.parse(row['dam_tags'] as string) as string[],
+  synced_at: new Date(row['synced_at'] as string),
+  missing: row['missing'] === 1,
+  received: row['received'] === 1
+});
 
 // white_background belongs to asset delivery, which reads and writes it
-const mapAsset = ({ white_background: _white, ...row }: Record<string, unknown>): AssetRowDb =>
+const mapAsset = ({
+  white_background: _white,
+  dam_connector,
+  dam_external_id,
+  dam_revision,
+  dam_dam_tags,
+  dam_synced_at,
+  dam_missing,
+  dam_received,
+  dam_error,
+  ...row
+}: Record<string, unknown>): AssetRowDb =>
   ({
     ...row,
     has_thumbnail: row['has_thumbnail'] === 1,
     duplicate_dismissed: row['duplicate_dismissed'] === 1,
     tags: JSON.parse(row['tags'] as string) as string[],
     created_at: new Date(row['created_at'] as string),
-    updated_at: new Date(row['updated_at'] as string)
+    updated_at: new Date(row['updated_at'] as string),
+    dam:
+      dam_connector === null
+        ? null
+        : mapDamLink({
+            workspace_id: row['workspace_id'],
+            asset_id: row['id'],
+            connector: dam_connector,
+            external_id: dam_external_id,
+            revision: dam_revision,
+            dam_tags: dam_dam_tags,
+            synced_at: dam_synced_at,
+            missing: dam_missing,
+            received: dam_received,
+            error: dam_error
+          })
   }) as AssetRowDb;
 
 const mapFile = (row: Record<string, unknown>): AssetLocaleFileDb => ({
@@ -174,6 +214,45 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
     this.insertTags(asset.id, asset.tags);
   }
 
+  async putDamLink(link: AssetDamLinkDb) {
+    this.run('DELETE FROM asset_dam_link WHERE asset_id = ?', [link.asset_id]);
+    this.run(
+      `INSERT INTO asset_dam_link (workspace_id, asset_id, connector, external_id, revision,
+         dam_tags, synced_at, missing, received, error)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        link.workspace_id,
+        link.asset_id,
+        link.connector,
+        link.external_id,
+        link.revision,
+        JSON.stringify(link.dam_tags),
+        link.synced_at.toISOString(),
+        link.missing ? 1 : 0,
+        link.received ? 1 : 0,
+        link.error
+      ]
+    );
+  }
+
+  async findDamLink(workspaceId: string, connector: string, externalId: string) {
+    return this.get(
+      `SELECT k.* FROM asset_dam_link k JOIN asset a ON a.id = k.asset_id
+       WHERE k.workspace_id = ? AND k.connector = ? AND k.external_id = ?
+       ORDER BY a.created_at, a.id LIMIT 1`,
+      [workspaceId, connector, externalId],
+      mapDamLink
+    );
+  }
+
+  async listDamLinks(workspaceId: string) {
+    return this.all(
+      'SELECT * FROM asset_dam_link WHERE workspace_id = ? ORDER BY asset_id',
+      [workspaceId],
+      mapDamLink
+    );
+  }
+
   async updateAsset(asset: AssetDb) {
     const changed =
       this.run(
@@ -219,8 +298,7 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
     const asset = await this.getAsset(workspaceId, id);
     if (asset === null) return null;
     this.run('DELETE FROM asset WHERE workspace_id = ? AND id = ?', [workspaceId, id]);
-    const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...deleted } = asset;
-    return deleted;
+    return assetOf(asset);
   }
 
   async listLocaleFiles(workspaceId: string, assetIds: readonly string[]) {
@@ -338,7 +416,7 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
        ORDER BY a.created_at, a.id LIMIT ?`,
       [workspaceId, limit],
       mapAsset
-    ).map(({ created_by_name: _, usage_count: __, duplicate_of_name: ___, ...asset }) => asset);
+    ).map(assetOf);
   }
 
   async setDuplicateInfo(
@@ -373,8 +451,7 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
       const asset = await this.getAsset(workspaceId, id);
       if (asset === null || asset.usage_count > 0) continue;
       this.run('DELETE FROM asset WHERE workspace_id = ? AND id = ?', [workspaceId, id]);
-      const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...row } = asset;
-      deleted.push(row);
+      deleted.push(assetOf(asset));
     }
     return deleted;
   }

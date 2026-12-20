@@ -65,6 +65,7 @@ import { createAssetFilesHandler } from './domain/assets/assetFilesHandler';
 import { createAssetDeliveryHandler } from './domain/assets/assetDeliveryOrpc';
 import { createAssetLinksHandler } from './domain/assets/assetLinksOrpc';
 import { createAssetsHandler } from './domain/assets/assetsOrpc';
+import { createDamHandler } from './domain/assets/damOrpc';
 import { createPublicImagesHandler } from './domain/assets/publicImagesHandler';
 import { createPassportHandler } from './domain/passports/passportOrpc';
 import { createEtimHandler } from './domain/etim/etimOrpc';
@@ -209,6 +210,7 @@ export const createApp = (deps: AppDependencies) => {
     })
   );
   app.use(createAssetsHandler(deps.db, storage));
+  app.use(createDamHandler(deps.db, storage, deps.config.assets.maxFileBytes));
   app.use(createAssetLinksHandler(deps.db));
   app.use(createAssetDeliveryHandler(deps.db));
   setEmailAvailable(deps.config.email !== undefined);

@@ -27,6 +27,8 @@ import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { assetFileUrl, assetThumbnailUrl } from './assetFiles';
 import { BulkLinkDialog } from './BulkLinkDialog';
+import { DamPickerDialog } from './DamPickerDialog';
+import { damsQuery } from './damQueries';
 import { AssetTagSuggestions } from '../ai/AssetTagSuggestions';
 import { aiStatusQuery, useSuggestTagsMany } from '../ai/aiQueries';
 import {
@@ -484,14 +486,40 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
     ...(asset.duration_ms !== null
       ? [[t('assets.duration'), formatDuration(asset.duration_ms)] as [string, string]]
       : []),
-    [t('assets.sourceUploaded'), format().dateTime(asset.created_at)],
-    [t('assets.uploadedBy'), asset.created_by?.display_name ?? t('common.unknown')]
+    ...(asset.dam
+      ? ([
+          [t('assets.dam'), asset.dam.label],
+          [t('assets.lastSynced'), format().dateTime(asset.dam.synced_at)]
+        ] as [string, string][])
+      : []),
+    [
+      asset.dam ? t('assets.linked') : t('assets.sourceUploaded'),
+      format().dateTime(asset.created_at)
+    ],
+    [
+      asset.dam ? t('assets.linkedBy') : t('assets.uploadedBy'),
+      asset.created_by?.display_name ?? t('common.unknown')
+    ]
   ];
 
   return (
     <aside aria-label={t('assets.assetDetails')} className={styles.details}>
       <Preview asset={asset} size="large" />
-      {canEdit ? <NameField asset={asset} /> : <h2 className={styles.detailsName}>{asset.name}</h2>}
+      {canEdit && !asset.dam ? (
+        <NameField asset={asset} />
+      ) : (
+        <h2 className={styles.detailsName}>{asset.name}</h2>
+      )}
+      {asset.dam?.missing && (
+        <p className={styles.damProblem} role="alert">
+          {t('assets.missingFromTheDam')}
+        </p>
+      )}
+      {asset.dam?.error && (
+        <p className={styles.damProblem} role="alert">
+          {t('assets.couldNotSync', { reason: asset.dam.error })}
+        </p>
+      )}
       <DuplicateNotice asset={asset} canEdit={canEdit} />
       <dl className={styles.facts}>
         {facts.map(([term, value]) => (
@@ -503,7 +531,8 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
       </dl>
       <div className={styles.block}>
         <span className={styles.label}>{t('assets.usageRights')}</span>
-        <RightsPanel asset={asset} canEdit={canEdit} />
+        {/* The rights of a linked asset are kept in its DAM */}
+        <RightsPanel asset={asset} canEdit={canEdit && !asset.dam} />
       </div>
       <div className={styles.block}>
         <span className={styles.label}>{t('assets.tags')}</span>
@@ -515,7 +544,7 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
         <UsedIn asset={asset} />
       </div>
       <div className={styles.actions}>
-        {canEdit && (
+        {canEdit && !asset.dam && (
           <Button
             size="sm"
             variant="outline"
@@ -553,7 +582,7 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
       <ConfirmDialog
         open={confirming}
         title={t('assets.delete2', { asset: asset.name })}
-        description={t('assets.theAssetIsDeletedAnd')}
+        description={t(asset.dam ? 'assets.theLinkIsRemoved' : 'assets.theAssetIsDeletedAnd')}
         error={remove.error ? errorMessage(remove.error) : undefined}
         pending={remove.isPending}
         confirmLabel={t('common.delete')}
@@ -589,6 +618,8 @@ export const AssetLibraryPage = ({
   const locales = useQuery(localesQuery(workspace));
   const upload = useUploadAsset(workspace);
   const deleteUnused = useDeleteUnused(workspace);
+  const hasDam = (useQuery({ ...damsQuery(workspace), enabled: canEdit }).data?.length ?? 0) > 0;
+  const [linkingDam, setLinkingDam] = useState(false);
   const toasts = useToast();
   const [checked, setChecked] = useState<string[]>([]);
   const suggestTags = useSuggestTagsMany();
@@ -700,6 +731,11 @@ export const AssetLibraryPage = ({
               {t('assets.bulkButton')}
             </Button>
           )}
+          {canEdit && hasDam && (
+            <Button size="sm" variant="outline" onClick={() => setLinkingDam(true)}>
+              {t('assets.linkFromDam')}
+            </Button>
+          )}
           {canEdit && (
             <Button size="sm" disabled={progress !== null} onClick={picker.open}>
               {progress === null
@@ -713,6 +749,12 @@ export const AssetLibraryPage = ({
         </PageHeader>
         {picker.element}
         {bulkLinking && <BulkLinkDialog onClose={() => setBulkLinking(false)} />}
+        {linkingDam && (
+          <DamPickerDialog
+            onLinked={asset => setSelectedId(asset.id)}
+            onClose={() => setLinkingDam(false)}
+          />
+        )}
       </div>
       <div className={styles.filters}>
         <Input

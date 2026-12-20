@@ -13,7 +13,7 @@ import {
   swapAssetFile,
   THUMBNAIL_SCOPE
 } from '../assets/assetService';
-import type { AssetDb } from '../assets/db/assetsDatabase';
+import { type AssetDb, assetOf } from '../assets/db/assetsDatabase';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
 import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
 import type {
@@ -138,8 +138,10 @@ export const stageAsset = async (
         asset!.sha256 === received.state.sha256 &&
         asset!.sha256 !== data.sha256);
     if (fileChanged) {
+      // The original of a linked asset is in the DAM, not in the storage of either workspace
+      const original = data.dam ? [] : [ASSET_SCOPE];
       staged.fileKey = await copy(
-        data.has_thumbnail ? [ASSET_SCOPE, THUMBNAIL_SCOPE] : [ASSET_SCOPE],
+        data.has_thumbnail ? [...original, THUMBNAIL_SCOPE] : original,
         data.file_key
       );
       if (staged.fileKey === null) unavailable('file');
@@ -284,15 +286,35 @@ export const receiveAsset = async (
     // One that could not be replaced is tried again with the next version
     if (!replaceable || swapped) state.sha256 = data.sha256;
     if (!swapped && Object.keys(changes).length > 0) {
-      const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...row } = asset;
       await tx.assets.updateAsset({
-        ...row,
+        ...assetOf(asset),
         ...changes,
         updated_by: userId,
         updated_at: new Date()
       });
     }
     result.changed = swapped || Object.keys(changes).length > 0;
+  }
+
+  if (data.dam) {
+    const link = current?.dam ?? null;
+    // The revision is of the file that is here, which may not be the one published
+    const revision = state.sha256 === data.sha256 ? data.dam.revision : link?.revision;
+    if (revision !== undefined) {
+      if (link !== null && link.missing !== data.dam.missing) result.changed = true;
+      await tx.assets.putDamLink({
+        workspace_id: workspace,
+        asset_id: assetId,
+        connector: data.dam.connector,
+        external_id: data.dam.external_id,
+        revision,
+        dam_tags: data.tags,
+        synced_at: new Date(),
+        missing: data.dam.missing,
+        received: true,
+        error: null
+      });
+    }
   }
 
   const local = await tx.assets.listLocaleFiles(workspace, [assetId]);

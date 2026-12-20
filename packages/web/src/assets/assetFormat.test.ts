@@ -32,6 +32,7 @@ const asset = (overrides: Partial<Asset>): Asset => ({
   usage_count: 0,
   created_by: null,
   created_at: '2026-12-11T10:00:00.000Z',
+  dam: null,
   updated_at: '2026-12-11T10:00:00.000Z',
   ...overrides
 });

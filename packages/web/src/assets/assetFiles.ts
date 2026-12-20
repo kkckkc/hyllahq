@@ -10,6 +10,9 @@ export const assetFileUrl = (workspace: string, id: string) =>
 export const assetThumbnailUrl = (workspace: string, id: string) =>
   `${base(workspace)}/${encodeURIComponent(id)}/thumbnail`;
 
+export const damPreviewUrl = (workspace: string, connector: string, externalId: string) =>
+  `/api/workspaces/${encodeURIComponent(workspace)}/dams/${encodeURIComponent(connector)}/preview?id=${encodeURIComponent(externalId)}`;
+
 /** The error of a failed upload, with the server's message. */
 export class AssetUploadFailed extends Error {
   constructor(

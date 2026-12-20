@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { dateOf, rightsStatus } from '@hyllahq/api-types/assetRights';
 import { ASSET_CONTENT_TYPES, type Asset } from '@hyllahq/api-types/assetsContract';
 import type { DatabaseAdapter } from '../../db/database';
+import { findDam } from '../../plugins/extensions';
 import { type FileStorage, streamOf } from '../../storage/fileStorage';
 import { createLogger } from '../../utils/logger';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
@@ -11,7 +12,12 @@ import { createIngest } from './assetIngest';
 import { toLocaleFile } from './assetLocaleFiles';
 import { readImage, readMp4Duration } from './assetMetadata';
 import { enqueueRenditions } from './assetRenditionStore';
-import type { AssetDb, AssetLocaleFileDb, AssetRowDb } from './db/assetsDatabase';
+import {
+  type AssetDb,
+  type AssetLocaleFileDb,
+  assetOf,
+  type AssetRowDb
+} from './db/assetsDatabase';
 
 const logger = createLogger('assets');
 
@@ -55,7 +61,18 @@ export const toAsset = (
       ? null
       : { id: row.created_by, display_name: row.created_by_name ?? '' },
   created_at: row.created_at.toISOString(),
-  updated_at: row.updated_at.toISOString()
+  updated_at: row.updated_at.toISOString(),
+  dam:
+    row.dam === null
+      ? null
+      : {
+          connector: row.dam.connector,
+          label: findDam(row.dam.connector)?.item.label ?? row.dam.connector,
+          external_id: row.dam.external_id,
+          synced_at: row.dam.synced_at.toISOString(),
+          missing: row.dam.missing,
+          error: row.dam.error
+        }
 });
 
 /** The assets as the API shows them, with their captions and language versions. */
@@ -105,7 +122,7 @@ export type StoredFile = Pick<
  * type an asset may have, then reads its dimensions or duration and makes a thumbnail of an image.
  * Nothing is left in storage when it fails.
  */
-const storeFile = async (
+export const storeFile = async (
   storage: FileStorage,
   workspaceId: string,
   body: ReadableStream<Uint8Array>,
@@ -258,6 +275,13 @@ export const uploadAsset = async (
 /** A new file of a kind that a role the asset is linked in does not take. */
 export class AssetKindConflict extends Error {}
 
+/** A change to what an asset linked from a DAM takes from there. */
+export class LinkedAssetConflict extends Error {
+  constructor() {
+    super('The asset is linked from a DAM; change it there');
+  }
+}
+
 /** Refuses a kind that a role of the asset does not take; returns the records it is linked on. */
 const requireLinkableKind = async (
   db: DatabaseAdapter,
@@ -286,12 +310,12 @@ const requireLinkableKind = async (
  */
 export const swapAssetFile = async (
   tx: DatabaseAdapter,
-  userId: string,
+  userId: string | null,
   current: AssetRowDb,
   file: StoredFile,
   changes: Partial<AssetDb>
 ) => {
-  const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...asset } = current;
+  const asset = assetOf(current);
   const { workspace_id: workspaceId, id } = asset;
   const relinked =
     file.kind === current.kind ? [] : await requireLinkableKind(tx, workspaceId, id, file.kind);
@@ -331,7 +355,9 @@ export const replaceAssetFile = async (
   request: UploadRequest & { id: string }
 ): Promise<Asset | null> => {
   const { db, storage, workspaceId, userId, id } = request;
-  if ((await db.assets.getAsset(workspaceId, id)) === null) return null;
+  const existing = await db.assets.getAsset(workspaceId, id);
+  if (existing === null) return null;
+  if (existing.dam !== null) throw new LinkedAssetConflict();
   const file = await storeFile(storage, workspaceId, request.body, request.maxBytes);
   const previous = await recording(storage, workspaceId, file, () =>
     db.core.transaction(async tx => {

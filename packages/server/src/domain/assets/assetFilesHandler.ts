@@ -14,6 +14,7 @@ import { checkCaller } from '../../utils/access';
 import { createLogger } from '../../utils/logger';
 import { contentDisposition, fileNameFromDisposition } from './assetFileNames';
 import { AssetUploadError, tooLarge } from './assetIngest';
+import { openAssetFile } from './assetOriginal';
 import {
   CONTENT_TYPES,
   LOCALE_FILE_SCOPE,
@@ -25,10 +26,12 @@ import {
   ASSET_SCOPE,
   AssetKindConflict,
   ingestAsset,
+  LinkedAssetConflict,
   replaceAssetFile,
   THUMBNAIL_SCOPE,
   uploadAsset
 } from './assetService';
+import { callDam, connectedDam, DamNotFound, DamUnavailable } from './damService';
 
 const logger = createLogger('assets');
 
@@ -66,6 +69,11 @@ const ROUTES: { method: string; pattern: RegExp; procedure: Procedure }[] = [
   },
   {
     method: 'GET',
+    pattern: /^\/api\/workspaces\/([^/]+)\/dams\/([^/]+)\/preview\/?$/,
+    procedure: 'damPreview'
+  },
+  {
+    method: 'GET',
     pattern: /^\/api\/workspaces\/([^/]+)\/assets\/([^/]+)\/thumbnail\/?$/,
     procedure: 'thumbnail'
   }
@@ -90,7 +98,13 @@ const errorResponse = (error: ORPCError<string, unknown>) =>
 
 const asOrpcError = (error: unknown) => {
   if (error instanceof ORPCError) return error;
-  if (error instanceof AssetKindConflict) {
+  if (error instanceof DamNotFound) {
+    return new ORPCError('NOT_FOUND', { message: error.message });
+  }
+  if (error instanceof DamUnavailable) {
+    return new ORPCError('BAD_GATEWAY', { message: error.message });
+  }
+  if (error instanceof AssetKindConflict || error instanceof LinkedAssetConflict) {
     return new ORPCError('CONFLICT', { message: error.message });
   }
   if (error instanceof AssetUploadError) {
@@ -175,22 +189,45 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
   const download = async (workspaceId: string, id: string) => {
     const asset = await db.assets.getAsset(workspaceId, id);
     if (asset === null) throw notFound();
-    const redirect = await redirectToStorage(
-      ASSET_SCOPE,
-      workspaceId,
-      asset.file_key,
-      asset.content_type,
-      contentDisposition('attachment', asset.name)
-    );
-    if (redirect !== null) return redirect;
-    const content = await storage.read(workspaceId, ASSET_SCOPE, asset.file_key);
+    // The original of a linked asset is in its DAM, so storage cannot serve it
+    const linked = asset.dam !== null;
+    if (!linked) {
+      const redirect = await redirectToStorage(
+        ASSET_SCOPE,
+        workspaceId,
+        asset.file_key,
+        asset.content_type,
+        contentDisposition('attachment', asset.name)
+      );
+      if (redirect !== null) return redirect;
+    }
+    const content = linked
+      ? await callDam(() => openAssetFile(storage, workspaceId, asset))
+      : await openAssetFile(storage, workspaceId, asset);
     return new Response(content, {
       headers: {
         ...FILE_HEADERS,
         'content-type': asset.content_type,
-        'content-length': String(asset.size),
+        // The DAM may have a newer file than the one known here, so its size is not promised
+        ...(linked ? {} : { 'content-length': String(asset.size) }),
         'content-disposition': contentDisposition('attachment', asset.name),
         'cache-control': 'private, no-cache'
+      }
+    });
+  };
+
+  const damPreview = async (workspaceId: string, connector: string, externalId: string) => {
+    const { dam, context } = connectedDam(connector, workspaceId);
+    const preview = await callDam(async () => dam.preview?.(externalId, context()) ?? null);
+    // Only images are passed on, as they are shown in the app's origin
+    if (preview === null || !/^image\/(jpeg|png|webp|gif)$/.test(preview.content_type)) {
+      throw new ORPCError('NOT_FOUND', { message: 'There is no preview' });
+    }
+    return new Response(preview.body, {
+      headers: {
+        ...FILE_HEADERS,
+        'content-type': preview.content_type,
+        'cache-control': 'private, max-age=300'
       }
     });
   };
@@ -344,6 +381,12 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
           return await download(workspaceId, assetId as string);
         case 'thumbnail':
           return await thumbnail(event, workspaceId, assetId as string);
+        case 'damPreview':
+          return await damPreview(
+            workspaceId,
+            assetId as string,
+            event.url.searchParams.get('id') ?? ''
+          );
         case 'localeFileUpload':
         case 'localeFileDownload':
         case 'localeFileDelete': {
