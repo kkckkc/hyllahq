@@ -1,5 +1,8 @@
 import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
-import { type PortalFileSubmissionResult, supplierPortalContract } from '@hyllahq/api-types/supplierPortalContract';
+import {
+  type PortalFileSubmissionResult,
+  supplierPortalContract
+} from '@hyllahq/api-types/supplierPortalContract';
 import { implement } from '@orpc/server';
 import type { AppDependencies } from '../../app';
 import type { AuthenticatedEvent } from '../../middleware/auth';
@@ -9,8 +12,21 @@ import type { ChangeRequestDb } from '../changeRequests/db/changeRequestsDatabas
 import { keyOf } from '../values/valueService';
 import { toApi, toStored } from '../values/valuesOrpc';
 import { readTitles } from '../variants/variantTree';
-import { progressOf, eligibleRequestEntities, requestedAttributes, submissionsOf } from './dataRequests';
-import { checkItems, errorsOf, requireRequest, requireOpen, submitPortalRecord, suppliersOf, toStoredItems } from './supplierPortalService';
+import {
+  progressOf,
+  eligibleRequestEntities,
+  requestedAttributes,
+  submissionsOf
+} from './dataRequests';
+import {
+  checkItems,
+  errorsOf,
+  requireRequest,
+  requireOpen,
+  submitPortalRecord,
+  suppliersOf,
+  toStoredItems
+} from './supplierPortalService';
 
 import { previewSupplierFile, rowError, rowErrorsOf } from './supplierFile';
 import { templateColumns, templateCsv } from './supplierTemplate';
@@ -77,8 +93,13 @@ const router = base.router({
         let errors: Record<string, string> = {};
         if (submission !== undefined && SENT.has(submission.status)) {
           const items = (await db.changeRequests.listItems(submission.id)).filter(item =>
-            attributes.some(attribute => attribute.id === item.attribute_id &&
-              (attribute.localizable ? request.locales.includes(toApi(item.locale)) : item.locale === ''))
+            attributes.some(
+              attribute =>
+                attribute.id === item.attribute_id &&
+                (attribute.localizable
+                  ? request.locales.includes(toApi(item.locale))
+                  : item.locale === '')
+            )
           );
           values = items.map(item => ({
             attribute_id: item.attribute_id,
@@ -156,21 +177,37 @@ const router = base.router({
 
     template: base.supplierPortal.template.handler(async ({ input, context }) => {
       const { db } = context;
-      const { request, supplier } = await requireRequest(db, context.event.context.user.id, input.request_id);
+      const { request, supplier } = await requireRequest(
+        db,
+        context.event.context.user.id,
+        input.request_id
+      );
       const attributes = await requestedAttributes(db, request);
       const entities = await eligibleRequestEntities(db, request);
       const ids = entities.map(entity => entity.entity_id);
       const titles = await readTitles(db, request.workspace_id, ids);
       return {
         filename: `${supplier.code}-${request.id.slice(0, 8)}.csv`,
-        content: templateCsv(attributes, request.locales, ids.map(id => ({ id, title: titles.get(id) ?? id })))
+        content: templateCsv(
+          attributes,
+          request.locales,
+          ids.map(id => ({ id, title: titles.get(id) ?? id }))
+        )
       };
     }),
 
     previewFile: base.supplierPortal.previewFile.handler(async ({ input, context }) => {
       const userId = context.event.context.user.id;
       const { request } = await requireRequest(context.db, userId, input.request_id);
-      return previewSupplierFile(context.db, request, userId, input.file, context.config.transfers.maxFileBytes, input.sheet, input.header_row);
+      return previewSupplierFile(
+        context.db,
+        request,
+        userId,
+        input.file,
+        context.config.transfers.maxFileBytes,
+        input.sheet,
+        input.header_row
+      );
     }),
 
     submitRows: base.supplierPortal.submitRows.handler(async ({ input, context }) => {
@@ -210,7 +247,13 @@ const router = base.router({
     }),
 
     submit: base.supplierPortal.submit.handler(({ input, context }) =>
-      submitPortalRecord(context.db, context.event.context.user.id, input.request_id, input.entity_id, input.items)
+      submitPortalRecord(
+        context.db,
+        context.event.context.user.id,
+        input.request_id,
+        input.entity_id,
+        input.items
+      )
     )
   }
 });

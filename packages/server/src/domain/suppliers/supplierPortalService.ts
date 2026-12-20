@@ -3,8 +3,17 @@ import type { PortalItem } from '@hyllahq/api-types/supplierPortalContract';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { found } from '../../utils/orpcHelpers';
-import { createRequest, rehearse, reopenRequest, submitRequest, updateDraft } from '../changeRequests/changeRequestService';
-import type { ChangeRequestDb, ChangeRequestItemDb } from '../changeRequests/db/changeRequestsDatabase';
+import {
+  createRequest,
+  rehearse,
+  reopenRequest,
+  submitRequest,
+  updateDraft
+} from '../changeRequests/changeRequestService';
+import type {
+  ChangeRequestDb,
+  ChangeRequestItemDb
+} from '../changeRequests/db/changeRequestsDatabase';
 import { toStored } from '../values/valuesOrpc';
 import { requestedAttributes } from './dataRequests';
 import type { DataRequestDb, SupplierDb } from './db/suppliersDatabase';
@@ -37,7 +46,9 @@ export const requireRequest = async (
   id: string,
   forUpdate = false
 ): Promise<{ request: DataRequestDb; supplier: SupplierDb }> => {
-  const request = forUpdate ? await db.suppliers.getDataRequestForUpdate(id) : await db.suppliers.getDataRequest(id);
+  const request = forUpdate
+    ? await db.suppliers.getDataRequestForUpdate(id)
+    : await db.suppliers.getDataRequest(id);
   const suppliers = await suppliersOf(db, userId);
   const supplier = suppliers.find(candidate => candidate.id === request?.supplier_id);
   return {
@@ -60,12 +71,14 @@ export const checkItems = async (
 ) => {
   requireOpen(request);
   const entity = await db.suppliers.getDataRequestEntity(request.id, entityId);
-  if (entity === null || (await db.suppliers.filterSupplierProducts(request.supplier_id, [entityId])).length === 0) {
+  if (
+    entity === null ||
+    (await db.suppliers.filterSupplierProducts(request.supplier_id, [entityId])).length === 0
+  ) {
     throw new ORPCError('NOT_FOUND', { message: 'Record not found in this request' });
   }
   const attributes = new Map(
-    (await requestedAttributes(db, request))
-      .map(attribute => [attribute.id, attribute])
+    (await requestedAttributes(db, request)).map(attribute => [attribute.id, attribute])
   );
   const seen = new Set<string>();
   for (const item of items) {
@@ -82,7 +95,10 @@ export const checkItems = async (
   return entity;
 };
 
-export const toStoredItems = (requestId: string, items: readonly PortalItem[]): ChangeRequestItemDb[] =>
+export const toStoredItems = (
+  requestId: string,
+  items: readonly PortalItem[]
+): ChangeRequestItemDb[] =>
   items.map(item => ({
     request_id: requestId,
     attribute_id: item.attribute_id,
@@ -108,58 +124,66 @@ export const errorsOf = async (
   );
 };
 
-export const proposedItems = (items: readonly PortalItem[]) => items.map(item => ({
-  attribute_id: item.attribute_id,
-  locale: item.locale,
-  catalog: '*',
-  channel: '*',
-  value: item.value ?? null
-}));
+export const proposedItems = (items: readonly PortalItem[]) =>
+  items.map(item => ({
+    attribute_id: item.attribute_id,
+    locale: item.locale,
+    catalog: '*',
+    channel: '*',
+    value: item.value ?? null
+  }));
 
 export const requireOpen = (request: DataRequestDb) => {
-  if (request.status !== 'open') throw new ORPCError('CONFLICT', { message: 'This request is closed' });
+  if (request.status !== 'open')
+    throw new ORPCError('CONFLICT', { message: 'This request is closed' });
 };
 
 export const requireNotPending = (status: ChangeRequestDb['status'] | undefined) => {
-  if (status === 'pending') throw new ORPCError('CONFLICT', {
-    message: 'What you sent for this record still waits for review'
-  });
+  if (status === 'pending')
+    throw new ORPCError('CONFLICT', {
+      message: 'What you sent for this record still waits for review'
+    });
 };
 
 /** One transaction for the change request and its link, shared by both submission paths. */
 export const submitPortalRecord = async (
-  db: DatabaseAdapter, userId: string, requestId: string, entityId: string, items: readonly PortalItem[]
-) => db.core.transaction(async tx => {
-      const { request, supplier } = await requireRequest(tx, userId, requestId, true);
-      const link = await checkItems(tx, request, entityId, items);
-      const actor = { workspaceId: request.workspace_id, userId, access: PORTAL_ACCESS };
-      const proposed = proposedItems(items);
+  db: DatabaseAdapter,
+  userId: string,
+  requestId: string,
+  entityId: string,
+  items: readonly PortalItem[]
+) =>
+  db.core.transaction(async tx => {
+    const { request, supplier } = await requireRequest(tx, userId, requestId, true);
+    const link = await checkItems(tx, request, entityId, items);
+    const actor = { workspaceId: request.workspace_id, userId, access: PORTAL_ACCESS };
+    const proposed = proposedItems(items);
 
-      const earlier =
-        link.change_request_id === null
-          ? null
-          : await tx.changeRequests.getRequest(request.workspace_id, link.change_request_id);
-      requireNotPending(earlier?.status);
-      // What the same person sent before is replaced; anything else starts a new submission
-      const reuse =
-        earlier !== null &&
-        earlier.author === userId &&
-        ['draft', 'rejected', 'withdrawn'].includes(earlier.status);
+    const earlier =
+      link.change_request_id === null
+        ? null
+        : await tx.changeRequests.getRequest(request.workspace_id, link.change_request_id);
+    requireNotPending(earlier?.status);
+    // What the same person sent before is replaced; anything else starts a new submission
+    const reuse =
+      earlier !== null &&
+      earlier.author === userId &&
+      ['draft', 'rejected', 'withdrawn'].includes(earlier.status);
 
-      let status: ChangeRequestDb['status'];
-      if (reuse) {
-        if (earlier.status !== 'draft') await reopenRequest(tx, actor, earlier.id);
-        await updateDraft(tx, actor, earlier.id, { items: proposed });
-        status = (await submitRequest(tx, actor, earlier.id)).request.status;
-      } else {
-        const created = await createRequest(tx, actor, {
-          entity_id: entityId,
-          title: `${supplier.name}: ${request.name}`,
-          items: proposed,
-          submit: true
-        });
-        await tx.suppliers.setDataRequestChange(request.id, entityId, created.request.id);
-        status = created.request.status;
-      }
-      return { status };
-});
+    let status: ChangeRequestDb['status'];
+    if (reuse) {
+      if (earlier.status !== 'draft') await reopenRequest(tx, actor, earlier.id);
+      await updateDraft(tx, actor, earlier.id, { items: proposed });
+      status = (await submitRequest(tx, actor, earlier.id)).request.status;
+    } else {
+      const created = await createRequest(tx, actor, {
+        entity_id: entityId,
+        title: `${supplier.name}: ${request.name}`,
+        items: proposed,
+        submit: true
+      });
+      await tx.suppliers.setDataRequestChange(request.id, entityId, created.request.id);
+      status = created.request.status;
+    }
+    return { status };
+  });

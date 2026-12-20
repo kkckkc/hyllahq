@@ -15,24 +15,34 @@ import { readTable, readWorkbook, sheetRecords } from '../transfers/uploadedTabl
 import { looksLikeXlsx } from '../transfers/xlsx';
 import { eligibleRequestEntities, requestedAttributes, submissionsOf } from './dataRequests';
 import type { DataRequestDb } from './db/suppliersDatabase';
-import { badRequest, PORTAL_ACCESS, proposedItems, requireNotPending, requireOpen } from './supplierPortalService';
+import {
+  badRequest,
+  PORTAL_ACCESS,
+  proposedItems,
+  requireNotPending,
+  requireOpen
+} from './supplierPortalService';
 import { templateColumns } from './supplierTemplate';
 
 type Column = ReturnType<typeof templateColumns>[number];
 type RowError = PortalFileRow['errors'][number];
 
 export const rowError = (message: string, column: string | null = null): RowError => ({
-  column, message
+  column,
+  message
 });
 
 export const rowErrorsOf = (error: unknown, columns: readonly Column[]): RowError[] => {
   if (!(error instanceof ORPCError) || error.status >= 500) throw error;
-  const fields = (error.data as { field_errors?: Record<string, string> } | undefined)?.field_errors;
+  const fields = (error.data as { field_errors?: Record<string, string> } | undefined)
+    ?.field_errors;
   if (!fields) return [rowError(error.message)];
-  return Object.entries(fields).map(([key, message]) => rowError(
-    message,
-    columns.find(column => key === `${column.attribute_id}:${column.locale}:*:*`)?.header ?? null
-  ));
+  return Object.entries(fields).map(([key, message]) =>
+    rowError(
+      message,
+      columns.find(column => key === `${column.attribute_id}:${column.locale}:*:*`)?.header ?? null
+    )
+  );
 };
 
 const headerErrors = (headers: readonly string[], columns: ReadonlyMap<string, Column>) => {
@@ -52,8 +62,13 @@ const headerErrors = (headers: readonly string[], columns: ReadonlyMap<string, C
 
 /** Read the template on the server. Keep source record positions even across blank rows. */
 export const previewSupplierFile = async (
-  db: DatabaseAdapter, request: DataRequestDb, userId: string,
-  file: File, maxFileBytes: number, sheet?: string, headerRow = 1
+  db: DatabaseAdapter,
+  request: DataRequestDb,
+  userId: string,
+  file: File,
+  maxFileBytes: number,
+  sheet?: string,
+  headerRow = 1
 ): Promise<PortalFilePreview> => {
   requireOpen(request);
   if (file.size > maxFileBytes) {
@@ -61,7 +76,11 @@ export const previewSupplierFile = async (
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const preview: PortalFilePreview = {
-    sheets: null, sheet: null, header_row: null, file_errors: [], rows: []
+    sheets: null,
+    sheet: null,
+    header_row: null,
+    file_errors: [],
+    rows: []
   };
 
   let records: string[][];
@@ -92,7 +111,8 @@ export const previewSupplierFile = async (
   preview.file_errors = headerErrors(headers, byHeader);
   if (preview.file_errors.length) return preview;
 
-  const rows = data.map((cells, index) => ({ cells, row: headerRow + index + 1 }))
+  const rows = data
+    .map((cells, index) => ({ cells, row: headerRow + index + 1 }))
     .filter(({ cells }) => !isBlankRecord(cells));
   if (rows.length > SUPPLIER_MAX_PRODUCTS) {
     preview.file_errors = [`The file has more than ${SUPPLIER_MAX_PRODUCTS} rows`];
@@ -115,9 +135,12 @@ export const previewSupplierFile = async (
     preview.rows.push(result);
     if (isBlankRecord(cells.slice(2))) continue;
     const items: PortalItem[] = [];
-    if (!eligible.has(entity_id)) result.errors.push(rowError('Record not found in this request', 'id'));
-    else if ((counts.get(entity_id) ?? 0) > 1) result.errors.push(rowError('Record appears more than once', 'id'));
-    if (!isBlankRecord(cells.slice(headers.length))) result.errors.push(rowError('Row has values beyond the named columns'));
+    if (!eligible.has(entity_id))
+      result.errors.push(rowError('Record not found in this request', 'id'));
+    else if ((counts.get(entity_id) ?? 0) > 1)
+      result.errors.push(rowError('Record appears more than once', 'id'));
+    if (!isBlankRecord(cells.slice(headers.length)))
+      result.errors.push(rowError('Row has values beyond the named columns'));
     for (const [index, name] of headers.entries()) {
       if (index < 2) continue;
       const raw = cells[index] ?? '';
@@ -134,7 +157,8 @@ export const previewSupplierFile = async (
         result.errors.push(rowError(error.message, name));
       }
     }
-    if (items.length > PORTAL_MAX_ITEMS) result.errors.push(rowError(`At most ${PORTAL_MAX_ITEMS} values may be sent per record`));
+    if (items.length > PORTAL_MAX_ITEMS)
+      result.errors.push(rowError(`At most ${PORTAL_MAX_ITEMS} values may be sent per record`));
     if (result.errors.length === 0) {
       try {
         requireNotPending(submissions.get(entity_id)?.status);

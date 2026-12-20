@@ -5,9 +5,16 @@ import {
 } from '@hyllahq/api-types/supplierPortalContract';
 import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@hyllahq/components/Table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@hyllahq/components/Table';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
@@ -15,6 +22,7 @@ import styles from './Portal.module.css';
 
 export const PortalFileUpload = ({ requestId }: { requestId: string }) => {
   const queryClient = useQueryClient();
+  const headerRowId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [sheet, setSheet] = useState('');
   const [headerRow, setHeaderRow] = useState(1);
@@ -36,11 +44,12 @@ export const PortalFileUpload = ({ requestId }: { requestId: string }) => {
   });
 
   const inspect = useMutation({
-    mutationFn: (selected: File) => api.supplierPortal.previewFile({
-      request_id: requestId,
-      file: selected,
-      ...(sheet === '' ? {} : { sheet, header_row: headerRow })
-    }),
+    mutationFn: (selected: File) =>
+      api.supplierPortal.previewFile({
+        request_id: requestId,
+        file: selected,
+        ...(sheet === '' ? {} : { sheet, header_row: headerRow })
+      }),
     onMutate: () => {
       setDirty(true);
       setResults([]);
@@ -85,13 +94,19 @@ export const PortalFileUpload = ({ requestId }: { requestId: string }) => {
       <h2 className={styles.recordTitle}>{t('suppliers.fileUpload')}</h2>
       <p className={styles.muted}>{t('suppliers.fileUploadHelp')}</p>
       <div className={styles.fileActions}>
-        <Button variant="outline" tone="neutral" disabled={template.isPending || busy}
-          onClick={() => template.mutate()}>
+        <Button
+          variant="outline"
+          tone="neutral"
+          disabled={template.isPending || busy}
+          onClick={() => template.mutate()}
+        >
           {t('suppliers.downloadTemplate')}
         </Button>
         <label className={styles.fileField}>
           {t('suppliers.chooseFile')}
-          <input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          <input
+            type="file"
+            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             disabled={busy}
             onChange={event => {
               setFile(event.target.files?.[0] ?? null);
@@ -109,27 +124,59 @@ export const PortalFileUpload = ({ requestId }: { requestId: string }) => {
           <>
             <label className={styles.fileField}>
               {t('suppliers.fileSheet')}
-              <select className={styles.select} value={sheet} disabled={busy}
-                onChange={event => { setSheet(event.target.value); setDirty(true); }}>
-                {preview.sheets.map(name => <option key={name}>{name}</option>)}
+              <select
+                className={styles.select}
+                value={sheet}
+                disabled={busy}
+                onChange={event => {
+                  setSheet(event.target.value);
+                  setDirty(true);
+                }}
+              >
+                {preview.sheets.map(name => (
+                  <option key={name}>{name}</option>
+                ))}
               </select>
             </label>
-            <label className={styles.fileField}>
+            <label className={styles.fileField} htmlFor={headerRowId}>
               {t('suppliers.fileHeaderRow')}
-              <Input type="number" min={1} max={1000} value={headerRow} disabled={busy}
-                onChange={event => { setHeaderRow(Number(event.target.value)); setDirty(true); }} />
+              <Input
+                id={headerRowId}
+                type="number"
+                min={1}
+                max={1000}
+                value={headerRow}
+                disabled={busy}
+                onChange={event => {
+                  setHeaderRow(Number(event.target.value));
+                  setDirty(true);
+                }}
+              />
             </label>
           </>
         )}
-        <Button disabled={!file || busy || !Number.isInteger(headerRow) || headerRow < 1 || headerRow > 1000}
-          onClick={() => { if (file) { send.reset(); inspect.mutate(file); } }}>
+        <Button
+          disabled={
+            !file || busy || !Number.isInteger(headerRow) || headerRow < 1 || headerRow > 1000
+          }
+          onClick={() => {
+            if (file) {
+              send.reset();
+              inspect.mutate(file);
+            }
+          }}
+        >
           {inspect.isPending ? t('suppliers.checking') : t('suppliers.previewFile')}
         </Button>
       </div>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {report && (
         <>
-          {report.file_errors.map((message, index) => <p role="alert" key={index}>{message}</p>)}
+          {[...new Set(report.file_errors)].map(message => (
+            <p role="alert" key={message}>
+              {message}
+            </p>
+          ))}
           {report.file_errors.length === 0 && (
             <>
               <p role="status">{t('suppliers.filePreviewSummary', { ready, failed, skipped })}</p>
@@ -151,16 +198,26 @@ export const PortalFileUpload = ({ requestId }: { requestId: string }) => {
                           <TableRow key={row.row}>
                             <TableCell>{row.row}</TableCell>
                             <TableCell>{row.entity_id}</TableCell>
-                            <TableCell>{
-                              result.status === 'pending' ? t('suppliers.waiting') :
-                              result.status === 'ready' ? t('suppliers.fileReady') :
-                              result.status === 'skipped' ? t('suppliers.fileSkipped') : t('suppliers.fileInvalid')
-                            }</TableCell>
-                            <TableCell>{result.errors.map((error, index) => (
-                              <div className={styles.error} key={index}>
-                                {error.column && <strong>{error.column} · </strong>}{error.message}
-                              </div>
-                            ))}</TableCell>
+                            <TableCell>
+                              {result.status === 'pending'
+                                ? t('suppliers.waiting')
+                                : result.status === 'ready'
+                                  ? t('suppliers.fileReady')
+                                  : result.status === 'skipped'
+                                    ? t('suppliers.fileSkipped')
+                                    : t('suppliers.fileInvalid')}
+                            </TableCell>
+                            <TableCell>
+                              {result.errors.length > 0 && (
+                                <div className={styles.error}>
+                                  {result.errors
+                                    .map(error =>
+                                      [error.column, error.message].filter(Boolean).join(' · ')
+                                    )
+                                    .join('; ')}
+                                </div>
+                              )}
+                            </TableCell>
                           </TableRow>
                         );
                       })}
@@ -169,10 +226,15 @@ export const PortalFileUpload = ({ requestId }: { requestId: string }) => {
                 </div>
               )}
               {attempted && (
-                <p role="status">{t('suppliers.fileSubmissionSummary', { sent, failed: rejected })}</p>
+                <p role="status">
+                  {t('suppliers.fileSubmissionSummary', { sent, failed: rejected })}
+                </p>
               )}
               <div>
-                <Button disabled={busy || attempted || ready === 0} onClick={() => send.mutate(report)}>
+                <Button
+                  disabled={busy || attempted || ready === 0}
+                  onClick={() => send.mutate(report)}
+                >
                   {t('suppliers.sendValidRows')}
                 </Button>
               </div>

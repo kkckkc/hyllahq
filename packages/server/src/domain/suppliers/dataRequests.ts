@@ -47,9 +47,12 @@ export const requestEntitiesOf = async (db: DatabaseAdapter, request: DataReques
 /** A request may outlive the supplier's assignment to one of its records. */
 export const eligibleRequestEntities = async (db: DatabaseAdapter, request: DataRequestDb) => {
   const entities = await requestEntitiesOf(db, request);
-  const own = new Set(await db.suppliers.filterSupplierProducts(
-    request.supplier_id, entities.map(entity => entity.entity_id)
-  ));
+  const own = new Set(
+    await db.suppliers.filterSupplierProducts(
+      request.supplier_id,
+      entities.map(entity => entity.entity_id)
+    )
+  );
   return entities.filter(entity => own.has(entity.entity_id));
 };
 

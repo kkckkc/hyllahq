@@ -121,28 +121,39 @@ export const supplierPortalContract = {
       .route({
         method: 'POST',
         path: '/supplier/requests/{request_id}/file/preview',
-        description: 'Reads a request template as CSV or XLSX and validates its rows without submitting them'
+        description:
+          'Reads a request template as CSV or XLSX and validates its rows without submitting them'
       })
-      .input(requestParam.extend({
-        file: z.file(),
-        sheet: z.string().min(1).optional(),
-        header_row: z.coerce.number<number>().int().min(1).max(1000).optional()
-      }))
+      .input(
+        requestParam.extend({
+          file: z.file(),
+          sheet: z.string().min(1).optional(),
+          header_row: z.coerce.number<number>().int().min(1).max(1000).optional()
+        })
+      )
       .output(filePreviewSchema),
     submitRows: oc
       .meta(access('supplier'))
       .route({
         method: 'POST',
         path: '/supplier/requests/{request_id}/file/submit',
-        description: 'Sends confirmed rows for review, validating each again and reporting its result'
+        description:
+          'Sends confirmed rows for review, validating each again and reporting its result'
       })
-      .input(requestParam.extend({
-        rows: z.array(z.object({
-          row: z.number().int().positive(),
-          entity_id: z.string(),
-          items: z.array(portalItemSchema).min(1).max(PORTAL_MAX_ITEMS)
-        })).min(1).max(PORTAL_FILE_BATCH_SIZE)
-      }))
+      .input(
+        requestParam.extend({
+          rows: z
+            .array(
+              z.object({
+                row: z.number().int().positive(),
+                entity_id: z.string(),
+                items: z.array(portalItemSchema).min(1).max(PORTAL_MAX_ITEMS)
+              })
+            )
+            .min(1)
+            .max(PORTAL_FILE_BATCH_SIZE)
+        })
+      )
       .output(z.array(fileSubmissionResultSchema)),
     validate: oc
       .meta(access('supplier'))

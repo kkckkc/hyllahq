@@ -18,7 +18,12 @@ import { recordSecurityEvent } from '../auth/securityEvents';
 import { inviteEmailJob } from '../email/emailJobs';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { readTitles } from '../variants/variantTree';
-import { eligibleRequestEntities, progressOf, requestEntitiesOf, submissionsOf } from './dataRequests';
+import {
+  eligibleRequestEntities,
+  progressOf,
+  requestEntitiesOf,
+  submissionsOf
+} from './dataRequests';
 import type { DataRequestDb, SupplierDb } from './db/suppliersDatabase';
 import { templateCsv } from './supplierTemplate';
 

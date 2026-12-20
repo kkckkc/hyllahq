@@ -238,7 +238,11 @@ export class SqliteSuppliersDatabase extends SqliteDatabaseBase implements Suppl
   }
 
   async getDataRequestEntity(requestId: string, entityId: string) {
-    return this.get('SELECT * FROM data_request_entity WHERE request_id = ? AND entity_id = ?', [requestId, entityId], row => row as unknown as DataRequestEntityDb);
+    return this.get(
+      'SELECT * FROM data_request_entity WHERE request_id = ? AND entity_id = ?',
+      [requestId, entityId],
+      row => row as unknown as DataRequestEntityDb
+    );
   }
 
   async listDataRequestEntities(requestIds: readonly string[]) {

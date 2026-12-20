@@ -46,14 +46,23 @@ const call = (method: string, path: string, body?: unknown, cookie = admin) =>
     body: body === undefined ? undefined : JSON.stringify(body)
   });
 
-const previewFile = (requestId: string, file: File, cookie = acmeUser, choice?: { sheet: string; headerRow: number }) => {
+const previewFile = (
+  requestId: string,
+  file: File,
+  cookie = acmeUser,
+  choice?: { sheet: string; headerRow: number }
+) => {
   const form = new FormData();
   form.set('file', file);
   if (choice) {
     form.set('sheet', choice.sheet);
     form.set('header_row', String(choice.headerRow));
   }
-  return app.request(`/api/supplier/requests/${requestId}/file/preview`, { method: 'POST', headers: { cookie }, body: form });
+  return app.request(`/api/supplier/requests/${requestId}/file/preview`, {
+    method: 'POST',
+    headers: { cookie },
+    body: form
+  });
 };
 
 const csv = (text: string) => new File([text], 'template.csv', { type: 'text/csv' });
@@ -233,7 +242,12 @@ beforeEach(async () => {
   });
   sku = await attribute({ code: 'sku', label: 'SKU', type: 'text', config: {} });
 
-  numberId = await attribute({ code: 'weight', label: 'Weight', type: 'number', config: { decimals: 2 } });
+  numberId = await attribute({
+    code: 'weight',
+    label: 'Weight',
+    type: 'number',
+    config: { decimals: 2 }
+  });
 
   [boot, shoe, other] = [await createRecord(), await createRecord(), await createRecord()];
   acme = await createSupplier('acme', 'Acme');
@@ -417,28 +431,48 @@ describe('supplier portal', () => {
     const request = await createRequest(acme.id, { attribute_ids: [sku, nameId, numberId] });
     const path = `/supplier/requests/${request.id}`;
     const downloaded = await call('GET', `${path}/template`, undefined, acmeUser);
-    expect(await downloaded.json()).toMatchObject({ content: expect.stringContaining('id,title,name [en],sku,weight') });
+    expect(await downloaded.json()).toMatchObject({
+      content: expect.stringContaining('id,title,name [en],sku,weight')
+    });
     expect((await call('GET', `${path}/template`, undefined, rivalUser)).status).toBe(404);
 
-    const file = csv(`id,title,weight,name [en],sku\n${boot},Boot,"12,5",Boot,BOOT-1\n\n${shoe},Shoe,nope,Shoe,SHOE-1\n${other},Other,1,Other,OTHER\n`);
+    const file = csv(
+      `id,title,weight,name [en],sku\n${boot},Boot,"12,5",Boot,BOOT-1\n\n${shoe},Shoe,nope,Shoe,SHOE-1\n${other},Other,1,Other,OTHER\n`
+    );
     const response = await previewFile(request.id, file);
     expect(response.status).toBe(200);
     const preview: PortalFilePreview = await response.json();
     expect(preview.file_errors).toEqual([]);
-    expect(preview.rows.map(row => [row.row, row.status])).toEqual([[2, 'ready'], [4, 'error'], [5, 'error']]);
-    expect(preview.rows[0]?.items).toContainEqual({ attribute_id: numberId, locale: '*', value: 12.5 });
+    expect(preview.rows.map(row => [row.row, row.status])).toEqual([
+      [2, 'ready'],
+      [4, 'error'],
+      [5, 'error']
+    ]);
+    expect(preview.rows[0]?.items).toContainEqual({
+      attribute_id: numberId,
+      locale: '*',
+      value: 12.5
+    });
     expect(preview.rows[1]?.errors[0]?.column).toBe('weight');
     expect(preview.rows[2]?.errors[0]?.column).toBe('id');
     expect(await live(boot, sku)).toBeNull();
-    expect((await (await call('GET', `${base}/change-requests?status=pending`)).json()).items).toEqual([]);
+    expect(
+      (await (await call('GET', `${base}/change-requests?status=pending`)).json()).items
+    ).toEqual([]);
 
-    const sent = await submitRows(request.id, preview.rows.filter(row => row.status === 'ready'));
+    const sent = await submitRows(
+      request.id,
+      preview.rows.filter(row => row.status === 'ready')
+    );
     expect(await sent.json()).toEqual([{ row: 2, entity_id: boot, status: 'pending', errors: [] }]);
     expect(await live(boot, sku)).toBeNull();
     expect(await live(shoe, sku)).toBeNull();
-    const pending = (await (await call('GET', `${base}/change-requests?status=pending`)).json()).items;
+    const pending = (await (await call('GET', `${base}/change-requests?status=pending`)).json())
+      .items;
     expect(pending).toHaveLength(1);
-    expect((await call('POST', `${base}/change-requests/${pending[0].id}/approve`, {})).status).toBe(200);
+    expect(
+      (await call('POST', `${base}/change-requests/${pending[0].id}/approve`, {})).status
+    ).toBe(200);
     expect(await live(boot, numberId)).toBe(12.5);
     expect(await live(boot, nameId, 'en')).toBe('Boot');
     expect(await live(shoe, sku)).toBeNull();
@@ -456,9 +490,16 @@ describe('supplier portal', () => {
     sheet.getCell('A6').value = shoe;
     const file = new File([new Uint8Array(await book.xlsx.writeBuffer())], 'template.xlsx');
     const first = await (await previewFile(request.id, file)).json();
-    expect(first).toMatchObject({ sheets: ['Cover', 'Products'], sheet: 'Cover', file_errors: expect.any(Array) });
+    expect(first).toMatchObject({
+      sheets: ['Cover', 'Products'],
+      sheet: 'Cover',
+      file_errors: expect.any(Array)
+    });
     expect(first.file_errors).toHaveLength(1);
-    const response = await previewFile(request.id, file, acmeUser, { sheet: 'Products', headerRow: 2 });
+    const response = await previewFile(request.id, file, acmeUser, {
+      sheet: 'Products',
+      headerRow: 2
+    });
     expect(response.status).toBe(200);
     const preview: PortalFilePreview = await response.json();
     expect(preview).toMatchObject({ sheet: 'Products', header_row: 2, file_errors: [] });
@@ -475,22 +516,37 @@ describe('supplier portal', () => {
     expect((await previewFile(request.id, file, admin)).status).toBe(403);
     const unknown = await (await previewFile(request.id, csv('id,title,weight\n'))).json();
     expect(unknown.file_errors).toHaveLength(1);
-    const duplicate = await (await previewFile(request.id, csv(`id,title,sku\n${boot},Boot,1\n${boot},Boot,2\n`))).json();
+    const duplicate = await (
+      await previewFile(request.id, csv(`id,title,sku\n${boot},Boot,1\n${boot},Boot,2\n`))
+    ).json();
     expect(duplicate.rows.map((row: { status: string }) => row.status)).toEqual(['error', 'error']);
     const preview: PortalFilePreview = await (await previewFile(request.id, file)).json();
     expect(preview.rows.map(row => row.status)).toEqual(['ready', 'error']);
     const bad = await submitRows(request.id, [
-      { row: 2, entity_id: boot, items: [{ attribute_id: nameId, locale: 'en', value: 'Unrequested' }] },
+      {
+        row: 2,
+        entity_id: boot,
+        items: [{ attribute_id: nameId, locale: 'en', value: 'Unrequested' }]
+      },
       { row: 3, entity_id: shoe, items: [{ attribute_id: sku, locale: '*', value: 'Unrequested' }] }
     ]);
-    expect((await bad.json()).map((row: { status: string }) => row.status)).toEqual(['error', 'error']);
+    expect((await bad.json()).map((row: { status: string }) => row.status)).toEqual([
+      'error',
+      'error'
+    ]);
     expect((await submitRows(request.id, [preview.rows[0]], rivalUser)).status).toBe(404);
     await call('PUT', `${base}/suppliers/${acme.id}/products`, { entity_ids: [shoe] });
     const removed = await submitRows(request.id, [preview.rows[0]]);
     expect(await removed.json()).toMatchObject([{ status: 'error' }]);
     const removedPreview = await (await previewFile(request.id, file)).json();
-    expect(removedPreview.rows.map((row: { status: string }) => row.status)).toEqual(['error', 'error']);
-    expect((await (await call('GET', `/supplier/requests/${request.id}`, undefined, acmeUser)).json()).products).toEqual([]);
+    expect(removedPreview.rows.map((row: { status: string }) => row.status)).toEqual([
+      'error',
+      'error'
+    ]);
+    expect(
+      (await (await call('GET', `/supplier/requests/${request.id}`, undefined, acmeUser)).json())
+        .products
+    ).toEqual([]);
     await call('POST', `${base}/suppliers/${acme.id}/requests/${request.id}/close`, {});
     expect((await previewFile(request.id, file)).status).toBe(409);
     expect((await submitRows(request.id, [preview.rows[0]])).status).toBe(409);
@@ -505,17 +561,27 @@ describe('supplier portal', () => {
     ]);
     const result = await batch.json();
     expect(Number(manual.status === 200) + Number(result[0].status === 'pending')).toBe(1);
-    const pending = (await (await call('GET', `${base}/change-requests?status=pending`)).json()).items;
+    const pending = (await (await call('GET', `${base}/change-requests?status=pending`)).json())
+      .items;
     expect(pending).toHaveLength(1);
     const id = pending[0].id;
-    const pendingPreview = await (await previewFile(request.id, csv(`id,title,weight\n${boot},Boot,7\n`))).json();
+    const pendingPreview = await (
+      await previewFile(request.id, csv(`id,title,weight\n${boot},Boot,7\n`))
+    ).json();
     expect(pendingPreview.rows[0].status).toBe('error');
-    expect((await call('POST', `${base}/change-requests/${id}/reject`, { comment: 'Adjust weight' })).status).toBe(200);
-    const bad = await submitRows(request.id, [{ row: 2, entity_id: boot, items: [{ ...items[0], value: 'bad' }] }]);
+    expect(
+      (await call('POST', `${base}/change-requests/${id}/reject`, { comment: 'Adjust weight' }))
+        .status
+    ).toBe(200);
+    const bad = await submitRows(request.id, [
+      { row: 2, entity_id: boot, items: [{ ...items[0], value: 'bad' }] }
+    ]);
     expect(await bad.json()).toMatchObject([{ status: 'error' }]);
     const rejected = await db.changeRequests.getRequest('default', id);
     expect(rejected).toMatchObject({ status: 'rejected', decision_comment: 'Adjust weight' });
-    const corrected = await submitRows(request.id, [{ row: 2, entity_id: boot, items: [{ ...items[0], value: 5 }] }]);
+    const corrected = await submitRows(request.id, [
+      { row: 2, entity_id: boot, items: [{ ...items[0], value: 5 }] }
+    ]);
     expect(await corrected.json()).toMatchObject([{ status: 'pending' }]);
     expect(await db.changeRequests.getRequest('default', id)).toMatchObject({ status: 'pending' });
     expect(await live(boot, numberId)).toBeNull();
