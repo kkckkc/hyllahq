@@ -725,6 +725,13 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     return rows[0] ?? null;
   }
 
+  async getEntityForUpdate(workspaceId: string, id: string) {
+    const rows = await this.sql<EntityDb[]>`
+      SELECT * FROM entity WHERE workspace_id = ${workspaceId} AND id = ${id} FOR UPDATE
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
   async getEntities(workspaceId: string, ids: readonly string[]) {
     return await this.sql<EntityDb[]>`
       SELECT * FROM entity WHERE workspace_id = ${workspaceId} AND id = ANY(${[...ids]}::text[])

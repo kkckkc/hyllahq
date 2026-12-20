@@ -14,6 +14,7 @@ import {
 } from '@hyllahq/components/Dialog';
 import { Switch } from '@hyllahq/components/Switch';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
@@ -25,6 +26,7 @@ import { MappingDialog } from './MappingDialog';
 import { publicationStatusLabel, versionToApply } from './publicationFormat';
 import { publicationsKey, publicationVersionsQuery } from './publicationQueries';
 import { RecordTitles } from './RecordTitles';
+import { StructureChanges } from './StructureChanges';
 import styles from './SharedWorkspaces.module.css';
 import { VersionTable } from './VersionTable';
 
@@ -127,6 +129,7 @@ const ApplyDialog = ({
                   </li>
                 )}
               </ul>
+              <StructureChanges changes={data.structure_changes} />
               {data.withdrawn > 0 && (
                 <div>
                   <p>{t('workspacePublications.applyWithdrawn', { count: data.withdrawn })}</p>
@@ -200,7 +203,22 @@ const ErrorsDialog = ({
           <ul className={styles.list}>
             {errors.data?.map(error => (
               <li key={`${error.source_id}/${error.field}/${error.message}`}>
-                <strong>{error.title ?? error.source_id}</strong>{' '}
+                <strong>
+                  {error.entity_id && error.entity_type_id ? (
+                    <Link
+                      to="/$workspace/catalog/$entityTypeId/$entityId"
+                      params={{
+                        workspace,
+                        entityTypeId: error.entity_type_id,
+                        entityId: error.entity_id
+                      }}
+                    >
+                      {error.title ?? error.source_id}
+                    </Link>
+                  ) : (
+                    (error.title ?? error.source_id)
+                  )}
+                </strong>{' '}
                 {error.field && <code>{error.field.split(':')[0]}</code>} {error.message}
               </li>
             ))}

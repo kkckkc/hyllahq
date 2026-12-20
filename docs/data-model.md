@@ -697,9 +697,11 @@ Built in #400 (`server/src/domain/workspacePublications/`, contract in
 - **Values.** They are candidates of the source `upstream:<workspace id>`, so a local edit wins by
   default and a differing upstream change raises a conflict. Local values, local-only records and
   assortment are left as they are.
-- **Structure.** The family, parent and axis values of a record are set when it is created. A later change
-  of family or move to another parent upstream is not carried over; values that the local family lacks
-  are reported.
+- **Structure.** The family and parent are updated in subsequent versions (#408) while they match
+  what was last received. A moved variant takes its subtree with it. Local structural changes are
+  preserved, including on merged records whose mapping moved. Both previews show structural changes,
+  and the receiving preview identifies local choices that will be kept. Failed changes are reported per
+  record and can be retried. Axis values and variant definitions are set on creation.
 - **Withdrawals.** A record held back upstream, or that leaves the selection, is archived or is deleted,
   is archived locally by the next version, with its values, catalogs and history. When it is published
   again it gets its earlier status back, unless someone changed that locally. Records that came along

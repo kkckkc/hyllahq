@@ -141,6 +141,36 @@ export const parseAxisValues = async (
   return { values, key: axisKeyOf(expected, id => values.get(id)) };
 };
 
+/** Checks a proposed move against the current tree. */
+export const validateVariantMove = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entity: EntityDb,
+  parentId: string
+) => {
+  if (entity.parent_id === null) throw new VariantError('A root cannot be moved');
+  const parent = await db.entities.getEntity(workspaceId, parentId);
+  if (!parent) throw new VariantError('The new parent was not found', 'not_found');
+
+  if (
+    parent.entity_type_id !== entity.entity_type_id ||
+    parent.variant_definition_id !== entity.variant_definition_id
+  ) {
+    throw new VariantError('The new parent must be in a tree with the same variant definition');
+  }
+  const below = await subtree(db, workspaceId, entity.id);
+  if (below.includes(parentId)) {
+    throw new VariantError('A variant cannot be moved below itself');
+  }
+  if (
+    (await entityDepth(db, workspaceId, parentId)) + 1 !==
+    (await entityDepth(db, workspaceId, entity.id))
+  ) {
+    throw new VariantError('A variant can only be moved to a parent at the same level');
+  }
+  return below;
+};
+
 /**
  * Moves a variant, with everything below it, to another parent at the same level of the same
  * tree. Its own values go with it; what it inherits changes, so projections are rebuilt.
@@ -152,28 +182,9 @@ export const moveVariant = async (
   parentId: string
 ): Promise<EntityDb> =>
   db.core.transaction(async tx => {
-    const entity = await tx.entities.getEntity(workspaceId, entityId);
+    const entity = await tx.entities.getEntityForUpdate(workspaceId, entityId);
     if (!entity) throw new VariantError('Entity not found', 'not_found');
-    if (entity.parent_id === null) throw new VariantError('A root cannot be moved');
-    const parent = await tx.entities.getEntity(workspaceId, parentId);
-    if (!parent) throw new VariantError('The new parent was not found', 'not_found');
-
-    if (
-      parent.entity_type_id !== entity.entity_type_id ||
-      parent.variant_definition_id !== entity.variant_definition_id
-    ) {
-      throw new VariantError('The new parent must be in a tree with the same variant definition');
-    }
-    const below = await subtree(tx, workspaceId, entityId);
-    if (below.includes(parentId)) {
-      throw new VariantError('A variant cannot be moved below itself');
-    }
-    if (
-      (await entityDepth(tx, workspaceId, parentId)) + 1 !==
-      (await entityDepth(tx, workspaceId, entityId))
-    ) {
-      throw new VariantError('A variant can only be moved to a parent at the same level');
-    }
+    const below = await validateVariantMove(tx, workspaceId, entity, parentId);
     if (parentId === entity.parent_id) return entity;
 
     const moved: EntityDb = {

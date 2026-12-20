@@ -45,6 +45,12 @@ export const workspacePublications = {
     '{{count, num}} record is withdrawn and will be archived in the receiving workspace:',
   previewWithdrawn_other:
     '{{count, num}} records are withdrawn and will be archived in the receiving workspace:',
+  structureChanges: 'Structural changes ({{total, num}})',
+  structureFamily: 'Family',
+  structureParent: 'Parent',
+  structurePreserved: 'Current choice preserved',
+  structureBlocked: 'Cannot apply here',
+  structureRoot: 'Root',
   andMore_one: 'and {{count, num}} more',
   andMore_other: 'and {{count, num}} more',
   publish: 'Publish',

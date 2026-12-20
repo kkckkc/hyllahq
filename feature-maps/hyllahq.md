@@ -853,6 +853,8 @@
       never deletes an asset. Relations between published records come along. The receiving workspace can map the
       publisher's category trees, channels and catalogs to its own to receive placements and their content, creating
       missing categories. Publishing again leaves relations, placements and content added there in place.
+      Family changes and variant moves carry over while preserving structural choices made locally. Both previews
+      name structural changes, and failed changes are reported per record.
 
   - @id:hh.suppliers
     Outside suppliers deliver and correct product data themselves in a limited portal.

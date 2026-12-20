@@ -189,6 +189,9 @@ export type ReceivedRecordDb = {
   /** What the record was before its withdrawal archived it; null when that changed nothing. */
   status_before: EntityStatus | null;
   detached: boolean;
+  /** The local structure last set by this publication; a null family means it is locally owned. */
+  received_family_id: string | null;
+  received_parent_id: string | null;
   /** The links and hides last applied; null before there are any. */
   links: ReceivedLinks | null;
   relations: ReceivedRelation[] | null;

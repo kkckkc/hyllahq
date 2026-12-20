@@ -696,20 +696,20 @@ const router = base.router({
     }),
 
     update: entities.update.handler(async ({ input, context }) => {
-      const current = found(
-        await context.db.entities.getEntity(input.workspace, input.id),
-        'Entity not found'
-      );
-      if (input.family_id !== undefined) {
-        await requireFamilyChange(context.db, current, input.family_id);
-      }
-      const updated: EntityDb = {
-        ...current,
-        family_id: input.family_id ?? current.family_id,
-        status: input.status ?? current.status,
-        updated_at: new Date()
-      };
-      await context.db.core.transaction(async tx => {
+      const updated = await context.db.core.transaction(async tx => {
+        const current = found(
+          await tx.entities.getEntityForUpdate(input.workspace, input.id),
+          'Entity not found'
+        );
+        if (input.family_id !== undefined) {
+          await requireFamilyChange(tx, current, input.family_id);
+        }
+        const updated: EntityDb = {
+          ...current,
+          family_id: input.family_id ?? current.family_id,
+          status: input.status ?? current.status,
+          updated_at: new Date()
+        };
         await saveEntityUpdate(
           tx,
           auditContext(context, input.workspace),
@@ -721,6 +721,7 @@ const router = base.router({
             }
           }
         );
+        return updated;
       });
       return toEntity(updated);
     }),
@@ -761,12 +762,12 @@ const router = base.router({
     }),
 
     move: entities.move.handler(async ({ input, context }) => {
-      const before = found(
-        await context.db.entities.getEntity(input.workspace, input.id),
-        'Entity not found'
-      );
       const moved = await orVariantError(
         context.db.core.transaction(async tx => {
+          const before = found(
+            await tx.entities.getEntityForUpdate(input.workspace, input.id),
+            'Entity not found'
+          );
           const result = await moveVariant(tx, input.workspace, input.id, input.parent_id);
           await recordEntityEvent(
             tx,
