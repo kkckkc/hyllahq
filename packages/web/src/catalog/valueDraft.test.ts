@@ -1,3 +1,4 @@
+import { catalogScope, channelScope } from './contentScope';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { describe, expect, it } from 'vitest';
 import { changeFromDraft, draftFromValue, editKey, initialValues, valueCell } from './valueDraft';
@@ -53,14 +54,25 @@ const roundTrip = (attribute: Attribute, value: unknown) =>
 
 describe('value cell', () => {
   it('only scopes by what the attribute is scoped by', () => {
-    expect(valueCell(text, 'en', 'web')).toEqual({ locale: '*', channel: '*' });
-    expect(valueCell({ ...text, localizable: true }, 'en', 'web')).toEqual({
-      locale: 'en',
+    expect(valueCell(text, 'en', channelScope('web'))).toEqual({
+      locale: '*',
+      catalog: '*',
       channel: '*'
     });
-    expect(valueCell({ ...text, scopable: true }, 'en', 'web')).toEqual({
+    expect(valueCell({ ...text, localizable: true }, 'en', channelScope('web'))).toEqual({
+      locale: 'en',
+      catalog: '*',
+      channel: '*'
+    });
+    expect(valueCell({ ...text, scopable: true }, 'en', channelScope('web'))).toEqual({
       locale: '*',
+      catalog: '*',
       channel: 'web'
+    });
+    expect(valueCell({ ...text, scopable: true }, 'en', catalogScope('se'))).toEqual({
+      locale: '*',
+      catalog: 'se',
+      channel: '*'
     });
   });
 });
@@ -124,20 +136,24 @@ describe('initialValues', () => {
       {
         attribute: localized,
         locale: 'sv',
+        catalog: 'se',
         channel: '*',
         draft: { kind: 'text', text: 'Sko' }
       },
       {
         attribute: number,
         locale: '*',
+        catalog: 'se',
         channel: '*',
         draft: { kind: 'text', text: ' ' }
       }
     ]);
-    expect(result).toEqual([{ attribute_id: 'a', locale: 'sv', channel: '*', value: 'Sko' }]);
+    expect(result).toEqual([
+      { attribute_id: 'a', locale: 'sv', catalog: 'se', channel: '*', value: 'Sko' }
+    ]);
   });
 
-  it('keys an edit by attribute, locale and channel, as the server reports errors', () => {
-    expect(editKey('a', 'sv', '*')).toBe('a:sv:*');
+  it('keys an edit by attribute, locale, catalog and channel, as the server reports errors', () => {
+    expect(editKey('a', { locale: 'sv', catalog: 'se', channel: '*' })).toBe('a:sv:se:*');
   });
 });

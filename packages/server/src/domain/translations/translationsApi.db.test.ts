@@ -192,7 +192,8 @@ beforeEach(async () => {
     label: 'Name',
     type: 'text',
     config: { max_length: 20 },
-    localizable: true
+    localizable: true,
+    scopable: true
   });
   expect(created.status).toBe(201);
   nameId = ((await created.json()) as { id: string }).id;
@@ -342,10 +343,10 @@ describe('translation queue', () => {
   });
 });
 
-const assistance = async (locale: string, entityId: string, cookie = admin) => {
+const assistance = async (locale: string, entityId: string, cookie = admin, catalog = '*') => {
   const response = await call(
     'GET',
-    `${base}/translations/${locale}/assistance?entity_id=${entityId}&attribute_id=${nameId}&channel=*`,
+    `${base}/translations/${locale}/assistance?entity_id=${entityId}&attribute_id=${nameId}&catalog=${catalog}&channel=*`,
     undefined,
     cookie
   );
@@ -361,8 +362,8 @@ const named = async (en: string, sv?: string) => {
   return id;
 };
 
-const matchesOf = async (id: string, cookie = admin) =>
-  (await assistance('sv-SE', id, cookie)).matches.map(({ score, source, target }) => ({
+const matchesOf = async (id: string, cookie = admin, catalog = '*') =>
+  (await assistance('sv-SE', id, cookie, catalog)).matches.map(({ score, source, target }) => ({
     score,
     source,
     target
@@ -452,7 +453,7 @@ describe('translation memory', () => {
       now
     );
     expect(await matchesOf(jacket)).toHaveLength(1);
-    expect(await matchesOf(jacket, translator)).toEqual([]);
+    expect(await matchesOf(jacket, translator, 'retail')).toEqual([]);
   });
 
   it('adds the translations from before it once', async () => {

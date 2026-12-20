@@ -133,7 +133,7 @@ const shown = async (id: string, locale = 'sv-SE') => {
   return body.fallback === null ? body : null;
 };
 
-const key = (id: string) => `${id}/${nameId}/*`;
+const key = (id: string) => `${id}/${nameId}/*/*`;
 
 const send = (body: Record<string, unknown> = {}, cookie = admin) =>
   call('POST', `${base}/translations/sv-SE/jobs`, { service: 'ext.memory', ...body }, cookie);
@@ -275,6 +275,7 @@ describe('sending a job', () => {
       key: key(tent),
       entity_id: tent,
       attribute: 'name',
+      catalog: '*',
       channel: '*',
       type: 'text',
       max_length: 20,

@@ -1,3 +1,5 @@
+import { scopeChoices, scopeFromId, scopeId } from '../catalog/contentScope';
+import { catalogsQuery } from '../catalogs/catalogQueries';
 import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
@@ -258,7 +260,7 @@ const LinkEditor = ({
 };
 
 /**
- * How each column of a file is imported: the attribute, locale and channel it sets, and how its
+ * How each column of a file is imported: the attribute, locale and scope it sets, and how its
  * cells are read. The column that identifies records is not mapped.
  */
 export const MappingTable = ({
@@ -276,6 +278,7 @@ export const MappingTable = ({
   const workspace = useWorkspaceId();
   const { mappable } = useMappableAttributes();
   const locales = useQuery(localesQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
   const enabledLocales = (locales.data ?? []).filter(locale => locale.enabled);
   const attributeOf = (id: string | null) =>
@@ -290,7 +293,7 @@ export const MappingTable = ({
             <TableHead>{t('transfers.sample')}</TableHead>
             <TableHead>{t('common.attribute')}</TableHead>
             <TableHead>{t('common.locale')}</TableHead>
-            <TableHead>{t('common.channel')}</TableHead>
+            <TableHead>{t('catalog.contentScope')}</TableHead>
             <TableHead>{t('transfers.cells')}</TableHead>
           </TableRow>
         </TableHeader>
@@ -360,15 +363,25 @@ export const MappingTable = ({
                     <select
                       aria-label={t('transfers.channelFor', { column: draft.column })}
                       className={styles.select}
-                      value={draft.channel}
-                      onChange={event => change({ ...draft, channel: event.target.value })}
+                      value={draft.channel === '' ? '' : scopeId(draft)}
+                      onChange={event =>
+                        change({
+                          ...draft,
+                          ...(event.target.value === ''
+                            ? { catalog: '*', channel: '' }
+                            : scopeFromId(event.target.value))
+                        })
+                      }
                     >
                       <option value="">{t('transfers.choose')}</option>
-                      {(channels.data ?? []).map(channel => (
-                        <option key={channel.code} value={channel.code}>
-                          {channel.label}
-                        </option>
-                      ))}
+                      {/* A column without a scope would set shared values, which imports refuse */}
+                      {scopeChoices(catalogs.data ?? [], channels.data ?? [])
+                        .slice(1)
+                        .map(choice => (
+                          <option key={choice.value} value={choice.value}>
+                            {choice.label}
+                          </option>
+                        ))}
                     </select>
                   )}
                 </TableCell>

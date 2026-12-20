@@ -1,3 +1,4 @@
+import { placeParts } from './contentScope';
 import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { MergeChoice, MergePreview, MergeSide } from '@hyllahq/api-types/entitiesContract';
@@ -199,8 +200,7 @@ export const MergeDialog = ({
           String(choice.attribute_id));
     const where = [
       variant && variant.level > 0 ? variantLabel(variant, items, attributes) : '',
-      choice.locale === '*' ? '' : choice.locale,
-      choice.channel === '*' ? '' : choice.channel
+      ...placeParts(choice)
     ].filter(part => part !== '');
     return where.length === 0 ? what : `${what} (${where.join(', ')})`;
   };

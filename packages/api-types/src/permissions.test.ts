@@ -358,3 +358,24 @@ describe('catalogLocaleScopesOf', () => {
     ]);
   });
 });
+
+describe('values of a catalog', () => {
+  const user = access([{ capabilities: ['data.view', 'data.edit'], scope: { catalogs: ['a'] } }]);
+  const may = (capability: 'data.view' | 'data.edit', valueCatalog?: string) =>
+    authorize(user, capability, {
+      catalogs: ['a', 'b'],
+      ...(valueCatalog === undefined ? {} : { valueCatalog })
+    });
+
+  it('are for changing in the catalogs of the grant, and for reading in the others', () => {
+    expect(['a', 'b', ''].map(catalog => may('data.edit', catalog))).toEqual([true, false, false]);
+    expect(['a', 'b', ''].map(catalog => may('data.view', catalog))).toEqual([true, true, true]);
+    // The record itself
+    expect(may('data.edit')).toBe(true);
+  });
+
+  it('are all for changing without a limit to catalogs', () => {
+    const everywhere = access([{ capabilities: ['data.edit'] }]);
+    expect(authorize(everywhere, 'data.edit', { catalogs: ['a'], valueCatalog: '' })).toBe(true);
+  });
+});

@@ -153,6 +153,7 @@ for (const { driver, create, skip } of databases) {
           entity_id: a,
           entity_type_id: entityTypeId,
           attribute_id: name,
+          catalog: '',
           channel: '',
           status: 'missing',
           change_request_id: null
@@ -161,6 +162,7 @@ for (const { driver, create, skip } of databases) {
           entity_id: b,
           entity_type_id: entityTypeId,
           attribute_id: name,
+          catalog: '',
           channel: '',
           status: 'outdated',
           change_request_id: null

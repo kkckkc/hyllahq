@@ -66,8 +66,7 @@ export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApply
       const entityId = plan.entityId;
       const problems: Problem[] = plan.skips.map(skip => ({
         entity_id: entityId,
-        field:
-          skip.attributeId === null ? null : fieldOf(skip.attributeId, skip),
+        field: skip.attributeId === null ? null : fieldOf(skip.attributeId, skip),
         code: skip.reason,
         message: SKIP_MESSAGES[skip.reason]
       }));
@@ -85,7 +84,9 @@ export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApply
         const data = error.data as { field_errors?: Record<string, string> } | undefined;
         const fields = Object.entries(data?.field_errors ?? {});
         for (const [key, message] of fields.length > 0 ? fields : [['', error.message]]) {
-          const [attributeId = '', locale = '', catalog = '', channel = ''] = (key as string).split(':');
+          const [attributeId = '', locale = '', catalog = '', channel = ''] = (key as string).split(
+            ':'
+          );
           problems.push({
             entity_id: entityId,
             field: attributeId === '' ? null : fieldOf(attributeId, { locale, catalog, channel }),

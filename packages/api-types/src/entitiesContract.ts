@@ -130,7 +130,7 @@ export const entitySearchFilterShape = {
     .optional()
     .describe(
       "Only records in the channel's catalog, all of them when it has none; " +
-        "`attribute_filters` then match the values it shows, those of its catalog included"
+        '`attribute_filters` then match the values it shows, those of its catalog included'
     ),
   locale: z
     .string()

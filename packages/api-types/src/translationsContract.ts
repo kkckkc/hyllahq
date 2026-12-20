@@ -343,7 +343,12 @@ export const translationsContract = {
           entity_type_id: z.string().optional(),
           items: z
             .array(
-              z.object({ entity_id: z.string(), attribute_id: z.string(), catalog: scopeSchema.default(unscoped), channel: scopeSchema })
+              z.object({
+                entity_id: z.string(),
+                attribute_id: z.string(),
+                catalog: scopeSchema.default(unscoped),
+                channel: scopeSchema
+              })
             )
             .min(1)
             .max(MAX_TRANSLATION_JOB_VALUES)

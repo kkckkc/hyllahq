@@ -10,6 +10,7 @@ const anomaly = (extra: Partial<Anomaly>): Anomaly => ({
   title: null,
   attribute_id: 'b',
   locale: '',
+  catalog: '',
   channel: '',
   currency: '',
   value: 1000,

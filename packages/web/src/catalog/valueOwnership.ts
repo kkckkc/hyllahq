@@ -1,3 +1,4 @@
+import { placeParts, scopeId } from './contentScope';
 import { t } from '../i18n/i18n';
 import { isUiEditable, ownerOf, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
@@ -86,11 +87,12 @@ export const precedenceNotes = (
     rows: precedence.candidates.map(candidate => {
       const where = [
         ...(candidate.entity_id === entityId ? [] : [t('catalog.onAParent')]),
-        ...(candidate.locale === '*' ? [] : [candidate.locale]),
-        ...(candidate.channel === '*' ? [] : [candidate.channel])
+        ...placeParts(candidate)
       ];
       return {
-        key: [candidate.entity_id, candidate.locale, candidate.channel, candidate.source].join('|'),
+        key: [candidate.entity_id, candidate.locale, scopeId(candidate), candidate.source].join(
+          '|'
+        ),
         source: sourceLabel(candidate.source, ruleNames),
         value: displayValue(candidate.value),
         where: where.join(', '),

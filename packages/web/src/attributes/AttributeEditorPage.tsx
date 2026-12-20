@@ -320,7 +320,7 @@ const Editor = ({
                   checked={draft.scopable}
                   onCheckedChange={scopable => change({ scopable })}
                 >
-                  {t('common.channel')}{' '}
+                  {t('attributes.variesByChannelAndCatalog')}{' '}
                   <span className={styles.hint}>{t('attributes.eGAShorterGoogle')}</span>
                 </Switch>
               </div>

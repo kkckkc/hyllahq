@@ -43,13 +43,9 @@ export const shownValue = async (
   address: Omit<ValueAddress, 'source'>,
   readable?: (attributeId: string, locale: string) => boolean
 ): Promise<unknown> => {
-  const values = await readValues(
-    db,
-    workspaceId,
-    address.entityId,
-    scopeOfAddress(address),
-    { readable }
-  );
+  const values = await readValues(db, workspaceId, address.entityId, scopeOfAddress(address), {
+    readable
+  });
   return values.find(value => value.attribute_id === address.attributeId)?.value ?? null;
 };
 

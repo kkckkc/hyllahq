@@ -22,7 +22,15 @@ import {
 import { conflictRevision } from '../conflicts/conflictRevision';
 import { resolveValue } from './resolveValue';
 import { searchValuesOf } from './searchValues';
-import { effectiveCatalog, loadCatalogOf, sameScope, scopeKey, scopeOfAddress, sourceScope, type ValueScope } from './valueScope';
+import {
+  effectiveCatalog,
+  loadCatalogOf,
+  sameScope,
+  scopeKey,
+  scopeOfAddress,
+  sourceScope,
+  type ValueScope
+} from './valueScope';
 import { findServerAttributeType } from '../attributes/serverAttributeTypes';
 import { reconcileRule, runAllRules, runRules, type ValueFunctions } from '../rules/runRules';
 import type { PrecedenceOutcome } from '@hyllahq/api-types/valuesContract';

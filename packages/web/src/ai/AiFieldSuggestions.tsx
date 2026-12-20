@@ -1,3 +1,4 @@
+import { type ContentScope, scopeId } from '../catalog/contentScope';
 import type { AiProposal } from '@hyllahq/api-types/aiContract';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Button } from '@hyllahq/components/Button';
@@ -87,14 +88,14 @@ const ProposalItem = ({
 };
 
 /**
- * What AI providers propose for one attribute at one locale and channel, under its field, and the
+ * What AI providers propose for one attribute at one locale and scope, under its field, and the
  * way to ask for it.
  */
 export const AiFieldSuggestions = ({
   entityId,
   attribute,
   locale,
-  channel,
+  scope,
   canSuggest,
   hasEdit
 }: {
@@ -102,7 +103,7 @@ export const AiFieldSuggestions = ({
   attribute: Attribute;
   /** Of the value edited here; `*` when the attribute does not vary by it */
   locale: string;
-  channel: string;
+  scope: ContentScope;
   canSuggest: boolean;
   hasEdit: boolean;
 }) => {
@@ -123,7 +124,7 @@ export const AiFieldSuggestions = ({
     proposal =>
       proposal.attribute.id === attribute.id &&
       proposal.locale === locale &&
-      proposal.channel === channel
+      scopeId(proposal) === scopeId(scope)
   );
 
   const ask = () => {
@@ -133,7 +134,8 @@ export const AiFieldSuggestions = ({
         id: entityId,
         attribute_id: attribute.id,
         locale,
-        channel,
+        catalog: scope.catalog,
+        channel: scope.channel,
         provider: provider.code,
         ...(instructions.trim() === '' ? {} : { instructions: instructions.trim() })
       },

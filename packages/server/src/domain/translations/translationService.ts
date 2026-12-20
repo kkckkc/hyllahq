@@ -209,10 +209,7 @@ export const describe = async (
   const valuesAt = (entityId: string, scope: ValueScope) => {
     const key = `${entityId}|${scopeKey(scope)}`;
     if (!shown.has(key)) {
-      shown.set(
-        key,
-        readValues(db, workspace, entityId, scope, { readable: reaches(entityId) })
-      );
+      shown.set(key, readValues(db, workspace, entityId, scope, { readable: reaches(entityId) }));
     }
     return shown.get(key)!;
   };
@@ -224,9 +221,7 @@ export const describe = async (
     const { catalog, channel } = row;
     const source = (
       await valuesAt(row.entity_id, { locale: locale.fallback_code, catalog, channel })
-    ).find(
-      value => value.attribute_id === row.attribute_id
-    );
+    ).find(value => value.attribute_id === row.attribute_id);
     const target = (await valuesAt(row.entity_id, { locale: locale.code, catalog, channel })).find(
       value => value.attribute_id === row.attribute_id && value.fallback === null
     );

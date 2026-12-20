@@ -74,7 +74,8 @@ const editsValue = access({
   attribute: 'attribute_id'
 });
 
-const valuePath = '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}';
+const valuePath =
+  '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}';
 
 /** What the plugins of the installation add beyond the data model. */
 export const extensionsContract = {

@@ -193,9 +193,13 @@ test('shows glossary terms and suggests earlier translations', async ({ page }) 
   })();
   const address = `${base}/entities/${other.entity.id}/values/${other.attribute.id}`;
   const similar = `${source}s`;
-  expect((await page.request.put(`${address}/en/*`, { data: { value: similar } })).ok()).toBe(true);
+  expect((await page.request.put(`${address}/en/*/*`, { data: { value: similar } })).ok()).toBe(
+    true
+  );
   expect(
-    (await page.request.put(`${address}/${locale}/*`, { data: { value: `${similar} (da)` } })).ok()
+    (
+      await page.request.put(`${address}/${locale}/*/*`, { data: { value: `${similar} (da)` } })
+    ).ok()
   ).toBe(true);
 
   await page.goto(`/default/translations?locale=${locale}`);

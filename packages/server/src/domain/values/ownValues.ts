@@ -26,11 +26,7 @@ export const ownValues = <C extends ResolvableCandidate & { attribute_id: string
     if (candidate.state !== 'active') continue;
     const order = rankOf(candidate);
     if (order === null) continue;
-    const key = [
-      candidate.entity_id,
-      candidate.attribute_id,
-      scopeKey(candidate)
-    ].join('\u0000');
+    const key = [candidate.entity_id, candidate.attribute_id, scopeKey(candidate)].join('\u0000');
     const current = best.get(key);
     if (
       current === undefined ||

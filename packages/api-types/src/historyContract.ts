@@ -21,7 +21,9 @@ export const historyChangeSchema = z.object({
   kind: historyKindSchema,
   target_key: z
     .string()
-    .describe('Identifies what changed, for example a field name or attribute|locale|channel'),
+    .describe(
+      'Identifies what changed, for example a field name or attribute|locale|catalog|channel|source'
+    ),
   old_value: z.unknown().describe('Null when the target did not exist before'),
   new_value: z.unknown().describe('Null when the target no longer exists')
 });

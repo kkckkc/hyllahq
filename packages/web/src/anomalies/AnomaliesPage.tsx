@@ -1,3 +1,5 @@
+import { placeParts } from '../catalog/contentScope';
+import { catalogsQuery } from '../catalogs/catalogQueries';
 import { type AnomalyKind, anomalyKinds } from '@hyllahq/api-types/anomaliesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -73,6 +75,7 @@ export const AnomaliesPage = () => {
   const list = useQuery(anomaliesQuery(workspace, filters));
   const attributes = useQuery(attributesQuery(workspace));
   const entityTypes = useQuery(entityTypesQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['anomalies', workspace] });
@@ -226,7 +229,7 @@ export const AnomaliesPage = () => {
               const label = attribute?.label ?? item.attribute_id;
               const record = item.title ?? item.entity_id;
               const scope = [
-                channels.data?.find(c => c.code === item.channel)?.label ?? item.channel,
+                ...placeParts({ ...item, locale: '' }, catalogs.data, channels.data),
                 locales.data?.find(l => l.code === item.locale)?.label ?? item.locale
               ].filter(part => part !== '');
               return (

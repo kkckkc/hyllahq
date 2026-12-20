@@ -82,11 +82,7 @@ export type ExplainedCandidate<C extends ResolvableCandidate = ResolvableCandida
  * channel, of the catalog and the shared one, and only then the same for what is not localised.
  * Without a channel or catalog its addresses are left out.
  */
-const addressesFor = (
-  locales: readonly string[],
-  catalog: string,
-  channel: string
-): ValueScope[] =>
+const addressesFor = (locales: readonly string[], catalog: string, channel: string): ValueScope[] =>
   [...locales, ''].flatMap(locale => [
     ...(channel === '' ? [] : [{ locale, catalog: '', channel }]),
     ...(catalog === '' ? [] : [{ locale, catalog, channel: '' }]),
@@ -122,9 +118,7 @@ export const resolveValue = <C extends ResolvableCandidate>({
   for (const entityId of chain) {
     for (const address of addresses) {
       const here = candidates
-        .filter(
-          candidate => candidate.entity_id === entityId && sameScope(candidate, address)
-        )
+        .filter(candidate => candidate.entity_id === entityId && sameScope(candidate, address))
         .map(candidate => ({ candidate, order: rankOf(candidate.source) }));
       const ranked = here
         .flatMap(({ candidate, order }) =>

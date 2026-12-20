@@ -201,7 +201,10 @@ describe('anomalies', () => {
     expect(seen.items[0]!.detail.expected).toBeUndefined();
     const hidden = await call('POST', `${base}/anomalies/dismiss`, { ids: [outlier!.id] }, editor);
     expect(hidden.status).toBe(404);
-    await json('POST', '/anomalies/dismiss', { ids: [seen.items[0]!.id] }, editor);
+    // The value is shared with other catalogs, so only someone who may change it decides
+    const shared = { ids: [seen.items[0]!.id] };
+    expect((await call('POST', `${base}/anomalies/dismiss`, shared, editor)).status).toBe(403);
+    await json('POST', '/anomalies/dismiss', shared, await member('editor', []));
     expect((await list('', editor)).total).toBe(0);
 
     const viewer = await member('viewer', []);

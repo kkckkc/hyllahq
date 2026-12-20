@@ -45,7 +45,7 @@ export type CommentMessage = { body: string; mentions: string[] };
 export const useStartThread = (
   workspace: string,
   entityId: string,
-  on: { attributeId: string | null; locale: string; channel: string }
+  on: { attributeId: string | null; locale: string; catalog: string; channel: string }
 ) => {
   const invalidate = useInvalidateComments(workspace);
   return useMutation({
@@ -55,7 +55,12 @@ export const useStartThread = (
         entityId,
         ...(on.attributeId === null
           ? {}
-          : { attribute_id: on.attributeId, locale: on.locale, channel: on.channel }),
+          : {
+              attribute_id: on.attributeId,
+              locale: on.locale,
+              catalog: on.catalog,
+              channel: on.channel
+            }),
         ...message
       }),
     onSettled: invalidate

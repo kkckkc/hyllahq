@@ -10,7 +10,9 @@ export const scopeSchema = z
   .string()
   .min(1)
   .max(64)
-  .describe(`A locale, catalog or channel code, or '${unscoped}' for a value that is not scoped by it`);
+  .describe(
+    `A locale, catalog or channel code, or '${unscoped}' for a value that is not scoped by it`
+  );
 
 const address = z.object({
   workspace: z.string(),

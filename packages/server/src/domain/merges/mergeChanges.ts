@@ -105,7 +105,15 @@ const planValues = (snapshot: MergeSnapshot, choices: Choices) => {
       plan.candidates.length === before.length &&
       plan.candidates.every(candidate => before.includes(candidate));
     if (!unchanged || before.some(candidate => candidate.entity_id !== entityId)) {
-      changes.push({ entityId, attributeId, locale, catalog, channel, before, keep: plan.candidates });
+      changes.push({
+        entityId,
+        attributeId,
+        locale,
+        catalog,
+        channel,
+        before,
+        keep: plan.candidates
+      });
     }
   }
   return { changes, conflicting, moved, dropped };

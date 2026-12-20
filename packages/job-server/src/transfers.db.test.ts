@@ -425,8 +425,8 @@ describe('imports', () => {
     await runJobs();
 
     expect((await db.values.getResolved('default', chair)) ?? {}).toMatchObject({
-      [name]: { 'en|': 'Chair' },
-      [weight]: { '|': 4.5 }
+      [name]: { 'en||': 'Chair' },
+      [weight]: { '||': 4.5 }
     });
     const found = await db.entities.searchEntities('default', {
       entity_type_id: typeId,
@@ -1247,6 +1247,38 @@ describe('exports', () => {
       [chair, 'E-1', 'draft', 'Chair, "the" best', '4.5'],
       [table, 'E-2', 'draft', '', '']
     ]);
+  });
+
+  it('imports and exports the values of a catalog', async () => {
+    await json(call('POST', `${base}/catalogs`, { code: 'retail', label: 'Retail' }));
+    await json(call('PATCH', `${base}/attributes/${name}`, { scopable: true }));
+    await json(call('PUT', `${base}/entities/${chair}/values/${name}/en/*/*`, { value: 'Shared' }));
+    const uploaded = await json<{ id: string }>(upload('ERP,Name\nE-1,Retail chair\n'));
+    await json(
+      call('POST', `${base}/transfers/imports`, {
+        file_id: uploaded.id,
+        match: { column: 'ERP', system: 'erp' },
+        columns: [{ column: 'Name', attribute_id: name, locale: 'en', catalog: 'retail' }]
+      })
+    );
+    await runJobs();
+
+    const exported = async (scope: Record<string, string>) => {
+      const started = await json(
+        call('POST', `${base}/transfers/exports`, {
+          attribute_ids: [name],
+          locales: ['en'],
+          ...scope
+        })
+      );
+      await runJobs();
+      const file = await call('GET', `${base}/transfers/runs/${started['id']}/file`);
+      return parseCsv(await file.text())
+        .find(row => row[0] === chair)
+        ?.at(-1);
+    };
+    expect(await exported({})).toBe('Shared');
+    expect(await exported({ content_catalog: 'retail' })).toBe('Retail chair');
   });
 
   it('writes only values one grant covers, falling back to those it does', async () => {

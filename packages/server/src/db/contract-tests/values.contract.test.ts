@@ -254,7 +254,12 @@ for (const { driver, create, skip } of databases) {
       await set(c, 'ui', 'same', { locale: 'sv-SE' });
 
       const holders = (locale: string, value: unknown) =>
-        db.values.listEntityIdsWithValue('default', text.id, { locale, catalog: '', channel: '' }, value);
+        db.values.listEntityIdsWithValue(
+          'default',
+          text.id,
+          { locale, catalog: '', channel: '' },
+          value
+        );
       expect((await holders('en', 'same')).toSorted()).toEqual([a, b].toSorted());
       expect(await holders('sv-SE', 'same')).toEqual([c]);
       expect(await holders('en', 'missing')).toEqual([]);
@@ -331,7 +336,7 @@ for (const { driver, create, skip } of databases) {
         catalog: '',
         channel: 'print'
       });
-      expect((await resolved(id))?.['sv-FI|print']).toBe('only in finland');
+      expect((await resolved(id))?.['sv-FI||print']).toBe('only in finland');
     });
 
     it('lets sizes inherit from their colour and model, and follow later changes', async () => {

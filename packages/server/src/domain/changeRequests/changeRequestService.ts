@@ -38,8 +38,9 @@ export type Actor = {
 const notFound = () => new ORPCError('NOT_FOUND', { message: 'Change request not found' });
 const wrongState = (message: string) => new ORPCError('CONFLICT', { message });
 
-const valueKey = (item: Pick<ChangeRequestItemDb, 'attribute_id' | 'locale' | 'catalog' | 'channel'>) =>
-  `${item.attribute_id}:${toApi(item.locale)}:${toApi(item.catalog)}:${toApi(item.channel)}`;
+const valueKey = (
+  item: Pick<ChangeRequestItemDb, 'attribute_id' | 'locale' | 'catalog' | 'channel'>
+) => `${item.attribute_id}:${toApi(item.locale)}:${toApi(item.catalog)}:${toApi(item.channel)}`;
 
 /** The value set by hand at an address; null when there is none. */
 const currentValue = async (
@@ -470,9 +471,7 @@ export const approveRequest = async (
     const rest: ChangeRequestItemDb[] = [];
     for (const item of items) {
       const returned = translated.find(
-        candidate =>
-          candidate.attribute_id === item.attribute_id &&
-          sameScope(candidate, item)
+        candidate => candidate.attribute_id === item.attribute_id && sameScope(candidate, item)
       );
       const job = returned && (await tx.translations.getJob(actor.workspaceId, returned.job_id));
       if (!returned || !job) {

@@ -74,11 +74,13 @@
       member who can manage members cannot lose that ability. Role changes are recorded in the audit log.
 
     - @id:hh.access.catalog-scoped
-      A role that is about records (viewing and editing them) can be given to a user for specific catalogs only, so they
-      see and edit only the records in those catalogs, variants included. Records out of reach are missing to them (404)
-      in lists, searches, exports and by id, a record they can see but not change is refused (403), and a related record
-      out of reach shows only as restricted. Such users add new records only to their own catalogs. A role that also
-      allows editing the schema, managing members or reading the audit log cannot be limited.
+      A role that is about records (viewing and editing them) can be given to a user for specific catalogs only, so
+      they see and edit only the records in those catalogs, variants included. Records out of reach are missing to
+      them (404) in lists, searches, exports and by id, a record they can see but not change is refused (403), and a
+      related record out of reach shows only as restricted. Such users add new records only to their own catalogs.
+      They change the content of their catalogs and of the channels in them, and only read shared values and those of
+      other catalogs; a new record still takes its first shared values from them. A role that also allows editing the
+      schema, managing members or reading the audit log cannot be limited.
 
     - @id:hh.access.approve
       The capability to approve changes is held next to editing: it can be limited to catalogs, locales and
@@ -296,7 +298,8 @@
       under `hh.integration.channel-transformations`.
 
     - @id:hh.localization.value-addressing
-      Localizable and scopable attributes hold separate values per locale and channel, with fallback resolution.
+      Localizable and scopable attributes hold separate values per locale and per catalog or channel. A channel shows
+      its own value, then its catalog's, then the shared one, in each locale of the fallback chain.
 
     - @id:hh.localization.outdated-translations
       Translations are flagged as outdated when their source value changes, and records with outdated translations
@@ -476,8 +479,8 @@
       created.
 
     - @id:hh.catalog.detail
-      Users can view and edit a record's values by attribute group for a chosen locale and channel; invalid values
-      are reported on the attribute concerned.
+      Users can view and edit a record's values by attribute group for a chosen locale, as shared values or for one of
+      the record's catalogs or a channel; invalid values are reported on the attribute concerned.
 
     - @id:hh.catalog.lifecycle
       Users can set a record's status (draft, active, archived), change its family, and delete it.
@@ -506,10 +509,11 @@
 
     - @id:hh.catalog.bulk-grid @status:partial
       Users who may edit records can open a record type's records in a spreadsheet-style grid (with all the list's
-      filters and chosen columns): records down with their variants indented, attributes across, for a chosen channel and locale. They
-      edit cells in place, paste ranges from a spreadsheet, fill down and find and replace over text cells. Values
-      that come from a parent are shown as inherited and attributes owned by another source are read-only. Text,
-      number, date, select and yes/no attributes can be edited here; other types are edited on the record.
+      filters and chosen columns): records down with their variants indented, attributes across, for a chosen locale
+      and catalog or channel. They edit cells in place, paste ranges from a spreadsheet, fill down and find and
+      replace over text cells. Values that come from a parent are shown as inherited and attributes owned by another
+      source are read-only. Text, number, date, select and yes/no attributes can be edited here; other types are
+      edited on the record.
 
     - @id:hh.catalog.bulk-preview
       Edits made in the grid are saved only after a review: the server checks every record with the rules of a real
@@ -517,12 +521,12 @@
       pass are saved, each as one version; records that fail stay in the grid with their messages.
 
     - @id:hh.catalog.bulk-actions
-      Users who may edit records can set a value, fill empty values, or find and replace across records ticked in
-      the list or grid, or everything the list's filters match, with their variants. Fill empty skips records that
-      already display a value through a locale or channel fallback. For attributes that vary by channel, find and
-      replace can target all channels and shared values, only shared values, or only values stored for a named
-      channel. A preview shows sample values before and after and what is skipped, such as values owned by another
-      source. The change runs as a background job that tells the user in their inbox when it is done.
+      Users who may edit records can set a value, fill empty values, or find and replace across records ticked in the
+      list or grid, or everything the list's filters match, with their variants. Fill empty skips records that already
+      display a value through a locale or channel fallback. For attributes that vary by channel, find and replace can
+      target every value, only shared values, or only values stored for a named catalog or channel. A preview shows
+      sample values before and after and what is skipped, such as values owned by another source. The change runs as a
+      background job that tells the user in their inbox when it is done.
       - @id:hh.catalog.bulk-actions.undo
         All changes of one bulk action can be reviewed together and undone for as long as the job is retained.
         Undo keeps later edits to each value, even when an edit returns it to what the bulk action wrote.
@@ -833,8 +837,11 @@
       records cannot be deleted. Repeated adds succeed, and only actual membership changes appear in the audit log
       and record history.
 
-    - @id:hh.catalogs.scoped-content @status:planned
-      A catalog can carry catalog-scoped content that differs from the workspace's.
+    - @id:hh.catalogs.scoped-content
+      Attributes that vary by channel and catalog can hold a value for one catalog, per locale where localized, which
+      all channels of the catalog use in exports, releases, feeds and completeness. A value set for the channel itself
+      comes first and the shared value last. A channel moved to another catalog takes over that catalog's content, and
+      a catalog that values are set for cannot be deleted.
 
     - @id:hh.catalogs.derived-workspaces @status:planned
       A workspace can receive a published selection of data from another workspace and manage its own data from there.

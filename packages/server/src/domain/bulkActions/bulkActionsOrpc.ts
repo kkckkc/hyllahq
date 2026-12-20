@@ -75,7 +75,8 @@ const requireScope = async (
     if (catalog !== '*' && (await db.catalogs.getCatalog(workspace, catalog)) === null) {
       throw badRequest(`Catalog '${catalog}' not found`);
     }
-    if (catalog !== '*' && channel !== '*') throw badRequest('Choose a catalog or a channel, not both');
+    if (catalog !== '*' && channel !== '*')
+      throw badRequest('Choose a catalog or a channel, not both');
   } else if (catalog !== '*' || channel !== '*') {
     throw badRequest(`Attribute '${attribute.code}' does not vary by channel and catalog`);
   }
@@ -164,9 +165,7 @@ const preview = async (
         values += changes.length;
         for (const write of plan.writes) {
           const changed = changes.some(
-            change =>
-              change.attribute_id === write.attribute_id &&
-              sameScope(change, write)
+            change => change.attribute_id === write.attribute_id && sameScope(change, write)
           );
           if (!changed) {
             skip(plan.entityId, write.attribute_id, 'unchanged', SKIP_MESSAGES.unchanged);

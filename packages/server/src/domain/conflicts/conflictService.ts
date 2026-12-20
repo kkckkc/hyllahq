@@ -167,7 +167,14 @@ const acceptBlocker = async (tx: DatabaseAdapter, conflict: ConflictDb) => {
       ? `${winner} has the same precedence as ${source} and comes first by name`
       : `${winner} takes precedence over ${source}`;
   const reviewable = (
-    await tx.conflicts.listOpenAt({ workspace_id, entity_id, attribute_id, locale, catalog, channel })
+    await tx.conflicts.listOpenAt({
+      workspace_id,
+      entity_id,
+      attribute_id,
+      locale,
+      catalog,
+      channel
+    })
   ).some(open => open.source === winner);
   return (
     `The record would show the value from ${winner}, because ${reason}. ` +

@@ -34,8 +34,9 @@ const QUEUE_PAGE = 1000;
 const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
 const jobNotFound = () => new ORPCError('NOT_FOUND', { message: 'Translation job not found' });
 
-const valueKey = (row: Pick<TranslationWorkRow, 'entity_id' | 'attribute_id' | 'catalog' | 'channel'>) =>
-  `${row.entity_id}/${row.attribute_id}/${toApi(row.catalog)}/${toApi(row.channel)}`;
+const valueKey = (
+  row: Pick<TranslationWorkRow, 'entity_id' | 'attribute_id' | 'catalog' | 'channel'>
+) => `${row.entity_id}/${row.attribute_id}/${toApi(row.catalog)}/${toApi(row.channel)}`;
 
 const hasModel = async (db: DatabaseAdapter, workspace: string, config: AiConfig) =>
   resolveModelSettings(await db.ai.getConfig(workspace), config) !== null;

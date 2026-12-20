@@ -11,11 +11,7 @@ import { recordRights, toStoredScope } from '../transfers/transferSupport';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { resolveValue } from '../values/resolveValue';
 import { effectiveCatalog, sameScope, scopeKey, type ValueScope } from '../values/valueScope';
-import {
-  entityChain,
-  familyAttributeIds,
-  subtree
-} from '../values/valueService';
+import { entityChain, familyAttributeIds, subtree } from '../values/valueService';
 import { ownerLevel, type VariantDefinitionDb } from '../variants/db/variantsDatabase';
 import { groupsByAttribute } from '../workspace/recordAccess';
 
@@ -96,8 +92,7 @@ export const createPlanner = async (
     const result = resolveValue({
       chain,
       candidates: candidates.filter(
-        candidate =>
-          candidate.attribute_id === attribute.id && sameScope(candidate, scope)
+        candidate => candidate.attribute_id === attribute.id && sameScope(candidate, scope)
       ),
       ...scope,
       fallbacks: [],

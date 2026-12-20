@@ -1,3 +1,4 @@
+import { type ContentScope, sharedScope } from './contentScope';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { widgetOf } from '../attributeTypes/registry';
@@ -15,12 +16,12 @@ export type ValueDraft =
 
 export type ValueChange = { action: 'set'; value: unknown } | { action: 'clear' };
 
-type Cell = { locale: string; channel: string };
+type Cell = ContentScope & { locale: string };
 
-/** The locale and channel a value of the attribute is stored under. */
-export const valueCell = (attribute: Attribute, locale: string, channel: string): Cell => ({
+/** The locale and scope a value of the attribute is stored under. */
+export const valueCell = (attribute: Attribute, locale: string, scope: ContentScope): Cell => ({
   locale: attribute.localizable ? locale : unscoped,
-  channel: attribute.scopable ? channel : unscoped
+  ...(attribute.scopable ? { catalog: scope.catalog, channel: scope.channel } : sharedScope)
 });
 
 /** The draft for a stored value, or an empty one when there is none. */
@@ -37,22 +38,18 @@ export const changeFromDraft = (attribute: Attribute, draft: ValueDraft): ValueC
 
 export const sameDraft = (a: ValueDraft, b: ValueDraft) => JSON.stringify(a) === JSON.stringify(b);
 
-/** An edit with the cell it belongs to, so it survives a change of locale or channel. */
-export type CellEdit = {
-  attribute: Attribute;
-  locale: string;
-  channel: string;
-  draft: ValueDraft;
-};
+/** An edit with the cell it belongs to, so it survives a change of locale or scope. */
+export type CellEdit = Cell & { attribute: Attribute; draft: ValueDraft };
 
-export const editKey = (attributeId: string, locale: string, channel: string) =>
-  `${attributeId}:${locale}:${channel}`;
+/** Also how the API names a value in the errors of a write. */
+export const editKey = (attributeId: string, { locale, catalog, channel }: Cell) =>
+  `${attributeId}:${locale}:${catalog}:${channel}`;
 
 /** The initial values to send when creating a record; an emptied draft has nothing to send. */
 export const initialValues = (edits: CellEdit[]) =>
-  edits.flatMap(({ attribute, locale, channel, draft }) => {
+  edits.flatMap(({ attribute, locale, catalog, channel, draft }) => {
     const change = changeFromDraft(attribute, draft);
     return change.action === 'set'
-      ? [{ attribute_id: attribute.id, locale, channel, value: change.value }]
+      ? [{ attribute_id: attribute.id, locale, catalog, channel, value: change.value }]
       : [];
   });

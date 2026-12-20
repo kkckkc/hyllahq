@@ -68,11 +68,13 @@ describe('guessColumn', () => {
       column: 'name@en',
       attribute_id: 'a1',
       locale: 'en',
+      catalog: '*',
       channel: '*'
     });
     expect(guessColumn('title@sv-SE#web', attributes)).toMatchObject({
       attribute_id: 'a3',
       locale: 'sv-SE',
+      catalog: '*',
       channel: 'web'
     });
   });
@@ -101,17 +103,32 @@ describe('withAttribute', () => {
       column: 'x',
       attribute_id: 'a1',
       locale: 'en',
+      catalog: '*',
       channel: '*'
     };
     expect(withAttribute(draft, weight)).toMatchObject({
       locale: '*',
+      catalog: '*',
       channel: '*'
     });
     expect(withAttribute(draft, title)).toMatchObject({
       locale: 'en',
+      catalog: '*',
       channel: ''
     });
     expect(withAttribute(draft, null)).toMatchObject({ attribute_id: null });
+  });
+
+  it('keeps a catalog, which takes the place of a channel', () => {
+    const draft: ColumnDraft = {
+      column: 'x',
+      attribute_id: 'a3',
+      locale: 'en',
+      catalog: 'se',
+      channel: '*'
+    };
+    expect(withAttribute(draft, title)).toMatchObject({ catalog: 'se', channel: '*' });
+    expect(withAttribute(draft, weight)).toMatchObject({ catalog: '*', channel: '*' });
   });
 
   it('keeps a value map only for the same attribute', () => {
@@ -119,6 +136,7 @@ describe('withAttribute', () => {
       column: 'x',
       attribute_id: 'a4',
       locale: '*',
+      catalog: '*',
       channel: '*',
       value_map: { RD: 'red' }
     };
@@ -139,6 +157,7 @@ describe('mappingProblem', () => {
     column: 'Name',
     attribute_id: 'a1',
     locale: 'en',
+    catalog: '*',
     channel: '*'
   };
   const match = { column: 'ERP', system: 'erp' };
@@ -168,15 +187,16 @@ describe('saved sources', () => {
   const source = {
     match: { column: 'ERP', system: 'erp' },
     columns: [
-      { column: 'Name', attribute_id: 'a1', locale: 'en', channel: '*' },
+      { column: 'Name', attribute_id: 'a1', locale: 'en', catalog: '*', channel: '*' },
       {
         column: 'Colour',
         attribute_id: 'a4',
         locale: '*',
+        catalog: '*',
         channel: '*',
         value_map: { RD: 'red' }
       },
-      { column: 'Gone', attribute_id: 'a2', locale: '*', channel: '*' }
+      { column: 'Gone', attribute_id: 'a2', locale: '*', catalog: '*', channel: '*' }
     ]
   };
 
@@ -184,16 +204,17 @@ describe('saved sources', () => {
     const { drafts, match, missing } = draftsFromSource(['ERP', 'Name', 'Colour', 'Extra'], source);
     expect(match).toEqual(source.match);
     expect(drafts).toEqual([
-      { column: 'ERP', attribute_id: null, locale: '*', channel: '*' },
-      { column: 'Name', attribute_id: 'a1', locale: 'en', channel: '*' },
+      { column: 'ERP', attribute_id: null, locale: '*', catalog: '*', channel: '*' },
+      { column: 'Name', attribute_id: 'a1', locale: 'en', catalog: '*', channel: '*' },
       {
         column: 'Colour',
         attribute_id: 'a4',
         locale: '*',
+        catalog: '*',
         channel: '*',
         value_map: { RD: 'red' }
       },
-      { column: 'Extra', attribute_id: null, locale: '*', channel: '*' }
+      { column: 'Extra', attribute_id: null, locale: '*', catalog: '*', channel: '*' }
     ]);
     expect(missing).toEqual(['Gone']);
   });
@@ -267,6 +288,7 @@ describe('link columns', () => {
     column,
     attribute_id: null,
     locale: '*',
+    catalog: '*',
     channel: '*',
     link: linked
   });

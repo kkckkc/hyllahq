@@ -178,9 +178,14 @@ export const scenariosOf = (client: Client, catalog: SeededCatalog): Scenario[] 
       target: 'write',
       users: ['admin'],
       run: (user, round) =>
-        client(user, 'PUT', `/entities/${someProduct(round)}/values/${attributes['text_1']}/*/*/*`, {
-          value: `changed ${round} ${Date.now()}`
-        })
+        client(
+          user,
+          'PUT',
+          `/entities/${someProduct(round)}/values/${attributes['text_1']}/*/*/*`,
+          {
+            value: `changed ${round} ${Date.now()}`
+          }
+        )
     },
     {
       name: 'write: create a record',

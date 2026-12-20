@@ -77,9 +77,13 @@ describe('resolveValue', () => {
     const request = { chain: ['self'], candidates, fallbacks: ['sv-SE', 'en'] };
 
     // The channel override of the fallback locale wins over the plain value of the fallback
-    expect(resolveValue({ ...request, locale: 'sv-FI', catalog: '', channel: 'web' })?.value).toBe('sv-SE web');
+    expect(resolveValue({ ...request, locale: 'sv-FI', catalog: '', channel: 'web' })?.value).toBe(
+      'sv-SE web'
+    );
     // No channel override for print, so the plain fallback value is used
-    expect(resolveValue({ ...request, locale: 'sv-FI', catalog: '', channel: 'print' })?.value).toBe('sv-SE');
+    expect(
+      resolveValue({ ...request, locale: 'sv-FI', catalog: '', channel: 'print' })?.value
+    ).toBe('sv-SE');
     // The requested locale comes before its fallbacks
     expect(
       resolveValue({
@@ -91,9 +95,9 @@ describe('resolveValue', () => {
       })?.value
     ).toBe('sv-FI');
     // Only English exists for German, via no fallback
-    expect(resolveValue({ ...request, locale: 'de', catalog: '', channel: '', fallbacks: ['en'] })?.value).toBe(
-      'en'
-    );
+    expect(
+      resolveValue({ ...request, locale: 'de', catalog: '', channel: '', fallbacks: ['en'] })?.value
+    ).toBe('en');
   });
 
   it('tries (L, C), (L, *), (*, C), (*, *) in that order', () => {
@@ -139,9 +143,15 @@ describe('resolveValue', () => {
   it('keeps unscoped values apart from scoped ones', () => {
     const candidates = [candidate({ locale: 'en', catalog: '', channel: 'web', value: 'en web' })];
     // A value for one scope is never returned for another, and nothing is stored as null
-    expect(resolveValue({ chain: ['self'], candidates, locale: '', catalog: '', channel: '' })).toBeNull();
-    expect(resolveValue({ chain: ['self'], candidates, locale: 'en', catalog: '', channel: '' })).toBeNull();
-    expect(resolveValue({ chain: ['self'], candidates, locale: '', catalog: '', channel: 'web' })).toBeNull();
+    expect(
+      resolveValue({ chain: ['self'], candidates, locale: '', catalog: '', channel: '' })
+    ).toBeNull();
+    expect(
+      resolveValue({ chain: ['self'], candidates, locale: 'en', catalog: '', channel: '' })
+    ).toBeNull();
+    expect(
+      resolveValue({ chain: ['self'], candidates, locale: '', catalog: '', channel: 'web' })
+    ).toBeNull();
   });
 
   it('lets a size inherit from its colour parent and model grandparent', () => {
@@ -381,5 +391,47 @@ describe('resolveValue explanation', () => {
     });
     expect(result?.explanation.map(entry => entry.candidate)).toEqual(candidates);
     expect(candidates).toHaveLength(2);
+  });
+
+  describe('with a catalog', () => {
+    const locales = [
+      { code: 'en', fallback_code: null },
+      { code: 'sv', fallback_code: 'en' }
+    ];
+    const request = { chain: ['self', 'parent'], locales, locale: 'sv', channel: 'web' };
+    const shared = candidate({ locale: 'sv', value: 'shared' });
+    const retail = candidate({ locale: 'sv', catalog: 'retail', value: 'retail' });
+    const web = candidate({ locale: 'sv', channel: 'web', value: 'web' });
+    const shows = (candidates: ResolvableCandidate[], catalog = 'retail') =>
+      resolveValue({ ...request, catalog, candidates })?.value;
+
+    it('goes from the channel to its catalog to the shared value', () => {
+      expect(shows([shared, retail, web])).toBe('web');
+      expect(shows([shared, retail])).toBe('retail');
+      expect(shows([shared])).toBe('shared');
+    });
+
+    it('leaves out the values of other catalogs, and all of them without one', () => {
+      expect(shows([shared, retail], 'trade')).toBe('shared');
+      expect(shows([shared, retail], '')).toBe('shared');
+      expect(shows([retail], '')).toBeUndefined();
+    });
+
+    it('tries each scope in a locale before the next locale', () => {
+      const english = candidate({ locale: 'en', channel: 'web', value: 'english' });
+      expect(shows([english, retail])).toBe('retail');
+      expect(shows([english, shared])).toBe('shared');
+    });
+
+    it('reads a value without locale for the catalog', () => {
+      const plain = candidate({ value: 'plain' });
+      expect(shows([plain, candidate({ catalog: 'retail', value: 'plain retail' })])).toBe(
+        'plain retail'
+      );
+    });
+
+    it('tries every scope of a record before its parent', () => {
+      expect(shows([{ ...web, entity_id: 'parent' }, shared])).toBe('shared');
+    });
   });
 });

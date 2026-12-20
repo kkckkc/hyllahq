@@ -1,3 +1,4 @@
+import { type ContentScope, scopeId, scopeName } from './contentScope';
 import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { ResolvedValue } from '@hyllahq/api-types/valuesContract';
@@ -21,7 +22,7 @@ const scopeLabel = (attribute: Attribute) =>
     .join(' · ');
 
 /**
- * One attribute of a record for the selected locale and channel. It holds no state of its own: the
+ * One attribute of a record for the selected locale and scope. It holds no state of its own: the
  * page keeps the unsaved edit and saves all of them together. A locked attribute belongs to
  * another level of a variant tree, so it is read-only here and `lock` says where it is edited. A
  * rejected value is shown on this attribute only.
@@ -30,7 +31,9 @@ export const AttributeValueField = ({
   entityId,
   attribute,
   locale,
-  channel,
+  scope,
+  catalogs,
+  channels,
   resolved,
   edit,
   error,
@@ -48,7 +51,11 @@ export const AttributeValueField = ({
   entityId?: string;
   attribute: Attribute;
   locale: string;
-  channel: string;
+  /** Whose content is edited */
+  scope: ContentScope;
+  /** To name where a value comes from */
+  catalogs?: readonly { code: string; label: string }[];
+  channels?: readonly { code: string; label: string }[];
   resolved: ResolvedValue | undefined;
   /** The unsaved draft, when there is one */
   edit: { draft: ValueDraft } | undefined;
@@ -69,18 +76,18 @@ export const AttributeValueField = ({
   /** The open comment threads on this value, and how to show them */
   comments?: { open: number; onShow: () => void } | undefined;
 }) => {
-  const cell = valueCell(attribute, locale, channel);
+  const cell = valueCell(attribute, locale, scope);
   const stored = draftFromValue(attribute, resolved?.value);
   const draft = edit?.draft ?? stored;
 
   const locked = lock !== undefined;
   const sources = sourceNotes(resolved);
   const outdated = resolved?.outdated === true && !resolved.inherited;
-  // A value that comes from another locale or channel by fallback is not edited in place
+  // A value that comes from another locale or scope by fallback is not edited in place
   const fallback =
     resolved !== undefined &&
     !resolved.inherited &&
-    (resolved.fallback !== null || resolved.from.channel !== cell.channel);
+    (resolved.fallback !== null || scopeId(resolved.from) !== scopeId(cell));
 
   return (
     <Field className={styles.attribute} invalid={error !== undefined} name={attribute.code}>
@@ -117,8 +124,13 @@ export const AttributeValueField = ({
       {attribute.description !== '' && <FieldDescription>{attribute.description}</FieldDescription>}
       {fallback && (
         <FieldDescription>
-          {t('catalog.shownFrom')} {resolved.fallback?.locale ?? resolved.from.locale}{' '}
-          {t('catalog.savingSetsAValueHere', { channel: resolved.from.channel })}
+          {t('catalog.shownFrom', {
+            place: [
+              ...(resolved.from.locale === '*' ? [] : [resolved.from.locale]),
+              scopeName(resolved.from, catalogs, channels)
+            ].join(' · ')
+          })}{' '}
+          {!disabled && !locked && t('catalog.savingSetsAValueHere')}
         </FieldDescription>
       )}
       {outdated && (
@@ -138,7 +150,7 @@ export const AttributeValueField = ({
           entityId={entityId}
           attribute={attribute}
           locale={cell.locale}
-          channel={cell.channel}
+          scope={cell}
           canSuggest={!disabled && !locked}
           hasEdit={edit !== undefined}
         />

@@ -220,14 +220,18 @@ export const checkMapping = async (db: DatabaseAdapter, workspaceId: string, map
     if (attribute.scopable !== (catalog !== '*' || channel !== '*')) {
       throw problem(
         `${attribute.code} ${
-          attribute.scopable ? 'needs a channel or a catalog' : 'does not vary by channel and catalog'
+          attribute.scopable
+            ? 'needs a channel or a catalog'
+            : 'does not vary by channel and catalog'
         }`
       );
     }
     if (catalog !== '*' && channel !== '*') throw problem('it names both a catalog and a channel');
     const target = `${attribute.id}:${locale}:${catalog}:${channel}`;
     if (targets.has(target)) {
-      throw problem(`another column already sets ${attribute.code} at this locale, catalog and channel`);
+      throw problem(
+        `another column already sets ${attribute.code} at this locale, catalog and channel`
+      );
     }
     targets.add(target);
 

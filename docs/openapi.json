@@ -19491,6 +19491,9 @@
                           "locale": {
                             "type": "string"
                           },
+                          "catalog": {
+                            "type": "string"
+                          },
                           "channel": {
                             "type": "string"
                           },
@@ -19642,6 +19645,9 @@
                             "type": "string"
                           },
                           "locale": {
+                            "type": "string"
+                          },
+                          "catalog": {
                             "type": "string"
                           },
                           "channel": {
@@ -30135,14 +30141,21 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                          "default": "*"
+                        },
+                        "catalog": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                           "default": "*"
                         },
                         "channel": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                           "default": "*"
                         },
                         "value": {}
@@ -30324,7 +30337,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+              "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -30803,7 +30816,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+              "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -31693,6 +31706,10 @@
                             "type": "string",
                             "description": "`*` for a value without a locale, and for assets"
                           },
+                          "catalog": {
+                            "type": "string",
+                            "description": "`*` for a value without a catalog, and for assets"
+                          },
                           "channel": {
                             "type": "string",
                             "description": "`*` for a value without a channel, and for assets"
@@ -31720,6 +31737,7 @@
                           "merged_entity_id",
                           "attribute_id",
                           "locale",
+                          "catalog",
                           "channel",
                           "role"
                         ]
@@ -32034,7 +32052,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+              "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -32392,13 +32410,19 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "catalog": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "channel": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "value": {},
                                 "source": {
@@ -32409,6 +32433,7 @@
                               "required": [
                                 "attribute_id",
                                 "locale",
+                                "catalog",
                                 "channel",
                                 "source"
                               ]
@@ -32643,13 +32668,19 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "catalog": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "channel": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "value": {},
                                 "source": {
@@ -32660,6 +32691,7 @@
                               "required": [
                                 "attribute_id",
                                 "locale",
+                                "catalog",
                                 "channel",
                                 "source"
                               ]
@@ -32922,14 +32954,21 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                                "default": "*"
+                              },
+                              "catalog": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                 "default": "*"
                               },
                               "channel": {
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                 "default": "*"
                               },
                               "value": {
@@ -33029,13 +33068,19 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "catalog": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "channel": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "before": {
                                   "description": "The value before; null when there was none"
@@ -33047,6 +33092,7 @@
                               "required": [
                                 "attribute_id",
                                 "locale",
+                                "catalog",
                                 "channel"
                               ]
                             },
@@ -33392,13 +33438,13 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "channel": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "value": {}
                               },
@@ -33606,13 +33652,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "value": {}
                         },
@@ -33695,14 +33741,14 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                           "default": "*"
                         },
                         "channel": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                           "default": "*"
                         },
                         "value": {
@@ -33799,13 +33845,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "value": {}
                         },
@@ -33963,14 +34009,14 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                           "default": "*"
                         },
                         "channel": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                           "default": "*"
                         },
                         "value": {
@@ -34071,13 +34117,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "value": {}
                         },
@@ -34289,14 +34335,14 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                 "default": "*"
                               },
                               "channel": {
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                 "default": "*"
                               },
                               "value": {
@@ -34592,7 +34638,7 @@
     "/workspaces/{workspace}/entities/{id}/values": {
       "get": {
         "operationId": "values.list",
-        "description": "Every attribute with a value for the entity, resolved for the locale and channel\n\nAccess: `data.view` in the workspace.",
+        "description": "Every attribute with a value for the entity, resolved for the locale and the channel or catalog. A channel also shows the content of the catalog it belongs to, so name only one of them\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -34618,7 +34664,21 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "catalog",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+              "default": "*"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -34631,7 +34691,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -34685,7 +34745,7 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           {
                             "type": "null"
@@ -34706,7 +34766,7 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                               }
                             },
                             "required": [
@@ -34730,13 +34790,19 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "source": {
                             "type": "string"
@@ -34745,6 +34811,7 @@
                         "required": [
                           "entity_id",
                           "locale",
+                          "catalog",
                           "channel",
                           "source"
                         ]
@@ -35038,13 +35105,19 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "catalog": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "channel": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "source": {
                                   "type": "string"
@@ -35179,6 +35252,7 @@
                               "required": [
                                 "entity_id",
                                 "locale",
+                                "catalog",
                                 "channel",
                                 "source",
                                 "rank",
@@ -35258,13 +35332,19 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 64,
-                        "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                      },
+                      "catalog": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                       },
                       "channel": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 64,
-                        "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                       },
                       "source": {
                         "type": "string"
@@ -35284,7 +35364,7 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           {
                             "type": "null"
@@ -35388,6 +35468,7 @@
                     "required": [
                       "attribute_id",
                       "locale",
+                      "catalog",
                       "channel",
                       "source",
                       "state",
@@ -35403,7 +35484,7 @@
         }
       }
     },
-    "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}": {
+    "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}": {
       "get": {
         "operationId": "values.get",
         "description": "Access: `data.view` in the workspace.",
@@ -35441,7 +35522,18 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "catalog",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           },
           {
@@ -35452,7 +35544,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           }
         ],
@@ -35486,7 +35578,7 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         },
                         {
                           "type": "null"
@@ -35507,7 +35599,7 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             }
                           },
                           "required": [
@@ -35531,13 +35623,19 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "catalog": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         },
                         "channel": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         },
                         "source": {
                           "type": "string"
@@ -35546,6 +35644,7 @@
                       "required": [
                         "entity_id",
                         "locale",
+                        "catalog",
                         "channel",
                         "source"
                       ]
@@ -35839,13 +35938,19 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                              },
+                              "catalog": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                               },
                               "channel": {
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                               },
                               "source": {
                                 "type": "string"
@@ -35980,6 +36085,7 @@
                             "required": [
                               "entity_id",
                               "locale",
+                              "catalog",
                               "channel",
                               "source",
                               "rank",
@@ -36055,7 +36161,18 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "catalog",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           },
           {
@@ -36066,7 +36183,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           }
         ],
@@ -36121,7 +36238,7 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
                             {
                               "type": "null"
@@ -36142,7 +36259,7 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 }
                               },
                               "required": [
@@ -36166,13 +36283,19 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "catalog": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
                             "channel": {
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
                             "source": {
                               "type": "string"
@@ -36181,6 +36304,7 @@
                           "required": [
                             "entity_id",
                             "locale",
+                            "catalog",
                             "channel",
                             "source"
                           ]
@@ -36474,13 +36598,19 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                  },
+                                  "catalog": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                   },
                                   "channel": {
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                   },
                                   "source": {
                                     "type": "string"
@@ -36615,6 +36745,7 @@
                                 "required": [
                                   "entity_id",
                                   "locale",
+                                  "catalog",
                                   "channel",
                                   "source",
                                   "rank",
@@ -36695,7 +36826,18 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "catalog",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           },
           {
@@ -36706,7 +36848,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           }
         ],
@@ -36732,7 +36874,7 @@
         }
       }
     },
-    "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}/mark-current": {
+    "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}/mark-current": {
       "post": {
         "operationId": "values.markCurrent",
         "description": "Confirms a translation still holds after its source changed\n\nAccess: `data.edit` in the workspace.",
@@ -36770,7 +36912,18 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "catalog",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           },
           {
@@ -36781,7 +36934,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           }
         ],
@@ -37053,13 +37206,20 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "catalog": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                                  "default": "*"
                                 },
                                 "channel": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "value": {
                                   "description": "The proposed value; null removes the value set by hand"
@@ -37192,13 +37352,20 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "catalog": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                          "default": "*"
                         },
                         "channel": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         },
                         "value": {
                           "description": "The proposed value; null removes the value set by hand"
@@ -37373,13 +37540,20 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "value": {
                             "description": "The proposed value; null removes the value set by hand"
@@ -37673,13 +37847,20 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "value": {
                             "description": "The proposed value; null removes the value set by hand"
@@ -37805,13 +37986,20 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "catalog": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                          "default": "*"
                         },
                         "channel": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         },
                         "value": {
                           "description": "The proposed value; null removes the value set by hand"
@@ -37977,13 +38165,20 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "value": {
                             "description": "The proposed value; null removes the value set by hand"
@@ -38233,13 +38428,20 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "value": {
                             "description": "The proposed value; null removes the value set by hand"
@@ -38489,13 +38691,20 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "value": {
                             "description": "The proposed value; null removes the value set by hand"
@@ -38745,13 +38954,20 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "value": {
                             "description": "The proposed value; null removes the value set by hand"
@@ -39021,13 +39237,20 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "value": {
                             "description": "The proposed value; null removes the value set by hand"
@@ -39297,13 +39520,20 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "value": {
                             "description": "The proposed value; null removes the value set by hand"
@@ -39436,13 +39666,19 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 64,
-                        "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                      },
+                      "catalog": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                       },
                       "channel": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 64,
-                        "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                       },
                       "created_by": {
                         "anyOf": [
@@ -39576,6 +39812,7 @@
                       "entity_id",
                       "attribute_id",
                       "locale",
+                      "catalog",
                       "channel",
                       "created_by",
                       "created_at",
@@ -39627,14 +39864,21 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
-                    "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                    "default": "*"
+                  },
+                  "catalog": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                     "default": "*"
                   },
                   "channel": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
-                    "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                     "default": "*"
                   },
                   "body": {
@@ -39688,13 +39932,19 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                    },
+                    "catalog": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "channel": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "created_by": {
                       "anyOf": [
@@ -39828,6 +40078,7 @@
                     "entity_id",
                     "attribute_id",
                     "locale",
+                    "catalog",
                     "channel",
                     "created_by",
                     "created_at",
@@ -39881,7 +40132,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
               "default": "*"
             },
             "allowEmptyValue": true,
@@ -39968,13 +40219,19 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                    },
+                    "catalog": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "channel": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "created_by": {
                       "anyOf": [
@@ -40115,6 +40372,7 @@
                     "entity_id",
                     "attribute_id",
                     "locale",
+                    "catalog",
                     "channel",
                     "created_by",
                     "created_at",
@@ -40212,13 +40470,19 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                    },
+                    "catalog": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "channel": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "created_by": {
                       "anyOf": [
@@ -40352,6 +40616,7 @@
                     "entity_id",
                     "attribute_id",
                     "locale",
+                    "catalog",
                     "channel",
                     "created_by",
                     "created_at",
@@ -40437,13 +40702,19 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                    },
+                    "catalog": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "channel": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "created_by": {
                       "anyOf": [
@@ -40577,6 +40848,7 @@
                     "entity_id",
                     "attribute_id",
                     "locale",
+                    "catalog",
                     "channel",
                     "created_by",
                     "created_at",
@@ -40847,7 +41119,7 @@
                           },
                           "channel": {
                             "type": "string",
-                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                           },
                           "locale": {
                             "type": "string",
@@ -41239,7 +41511,7 @@
                           },
                           "channel": {
                             "type": "string",
-                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                           },
                           "locale": {
                             "type": "string",
@@ -42320,11 +42592,17 @@
                               "max_length"
                             ]
                           },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "status": {
                             "enum": [
@@ -42381,6 +42659,7 @@
                         "required": [
                           "entity",
                           "attribute",
+                          "catalog",
                           "channel",
                           "status",
                           "source",
@@ -42449,11 +42728,18 @@
                   "attribute_id": {
                     "type": "string"
                   },
+                  "catalog": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                    "default": "*"
+                  },
                   "channel": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
-                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                   },
                   "value": {}
                 },
@@ -42547,6 +42833,20 @@
             "allowReserved": true
           },
           {
+            "name": "catalog",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+              "default": "*"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "channel",
             "in": "query",
             "required": true,
@@ -42554,7 +42854,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -42778,11 +43078,18 @@
                         "attribute_id": {
                           "type": "string"
                         },
+                        "catalog": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                          "default": "*"
+                        },
                         "channel": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         }
                       },
                       "required": [
@@ -43426,11 +43733,17 @@
                           "attribute_id": {
                             "type": "string"
                           },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "error": {
                             "anyOf": [
@@ -43446,6 +43759,7 @@
                         "required": [
                           "entity_id",
                           "attribute_id",
+                          "catalog",
                           "channel",
                           "error"
                         ]
@@ -43931,6 +44245,20 @@
             "allowReserved": true
           },
           {
+            "name": "catalog",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+              "default": "*"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "channel",
             "in": "query",
             "required": true,
@@ -43938,7 +44266,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -44700,13 +45028,19 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "source": {
                             "type": "string",
@@ -44982,6 +45316,7 @@
                           "entity",
                           "attribute",
                           "locale",
+                          "catalog",
                           "channel",
                           "source",
                           "revision",
@@ -45166,13 +45501,19 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                    },
+                    "catalog": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "channel": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "source": {
                       "type": "string",
@@ -45448,6 +45789,7 @@
                     "entity",
                     "attribute",
                     "locale",
+                    "catalog",
                     "channel",
                     "source",
                     "revision",
@@ -53194,7 +53536,7 @@
                           },
                           "channel": {
                             "type": "string",
-                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                           },
                           "locale": {
                             "type": "string",
@@ -63112,7 +63454,7 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
                             "description": "The locales written, or ['*'] for an attribute without locales"
                           },
@@ -63124,7 +63466,7 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
                             "description": "The channels written, or ['*'] for an attribute without channels"
                           }
@@ -63167,13 +63509,13 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                   },
                                   "channel": {
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                   }
                                 },
                                 "required": [
@@ -63317,7 +63659,7 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
                             "description": "The locales written, or ['*'] for an attribute without locales"
                           },
@@ -63329,7 +63671,7 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
                             "description": "The channels written, or ['*'] for an attribute without channels"
                           }
@@ -63372,13 +63714,13 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                   },
                                   "channel": {
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                   }
                                 },
                                 "required": [
@@ -63499,7 +63841,7 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "description": "The locales written, or ['*'] for an attribute without locales"
                         },
@@ -63511,7 +63853,7 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "description": "The channels written, or ['*'] for an attribute without channels"
                         }
@@ -63554,13 +63896,13 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "channel": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 }
                               },
                               "required": [
@@ -63705,7 +64047,7 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
                             "description": "The locales written, or ['*'] for an attribute without locales"
                           },
@@ -63717,7 +64059,7 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
                             "description": "The channels written, or ['*'] for an attribute without channels"
                           }
@@ -63760,13 +64102,13 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                   },
                                   "channel": {
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                   }
                                 },
                                 "required": [
@@ -63885,7 +64227,7 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "description": "The locales written, or ['*'] for an attribute without locales"
                         },
@@ -63897,7 +64239,7 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "description": "The channels written, or ['*'] for an attribute without channels"
                         }
@@ -63940,13 +64282,13 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "channel": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 }
                               },
                               "required": [
@@ -64120,6 +64462,17 @@
                             ],
                             "description": "Null when the attribute is not localizable"
                           },
+                          "catalog": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The catalog of a stored value that breaks a rule"
+                          },
                           "channel": {
                             "anyOf": [
                               {
@@ -64145,6 +64498,7 @@
                         "required": [
                           "attribute_id",
                           "locale",
+                          "catalog",
                           "channel",
                           "code",
                           "message"
@@ -68434,7 +68788,7 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                                 },
                                 "value": {
                                   "description": "The value; null removes the value set by hand"
@@ -68581,7 +68935,7 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         },
                         "value": {
                           "description": "The value; null removes the value set by hand"
@@ -68668,7 +69022,7 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                         },
                         "value": {
                           "description": "The value; null removes the value set by hand"
@@ -71060,6 +71414,10 @@
                             "type": "string",
                             "description": "'' when the value has none"
                           },
+                          "catalog": {
+                            "type": "string",
+                            "description": "'' when the value has none"
+                          },
                           "channel": {
                             "type": "string",
                             "description": "'' when the value has none"
@@ -71125,6 +71483,7 @@
                           "title",
                           "attribute_id",
                           "locale",
+                          "catalog",
                           "channel",
                           "currency",
                           "detail",
@@ -72513,7 +72872,7 @@
                           },
                           "target_key": {
                             "type": "string",
-                            "description": "Identifies what changed, for example a field name or attribute|locale|channel"
+                            "description": "Identifies what changed, for example a field name or attribute|locale|catalog|channel|source"
                           },
                           "old_value": {
                             "description": "Null when the target did not exist before"
@@ -72616,7 +72975,7 @@
                           },
                           "target_key": {
                             "type": "string",
-                            "description": "Identifies what changed, for example a field name or attribute|locale|channel"
+                            "description": "Identifies what changed, for example a field name or attribute|locale|catalog|channel|source"
                           },
                           "old_value": {
                             "description": "Null when the target did not exist before"
@@ -73067,14 +73426,21 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                              "default": "*"
+                            },
+                            "catalog": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                               "default": "*"
                             },
                             "channel": {
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                               "default": "*"
                             },
                             "value_map": {
@@ -74173,15 +74539,22 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "description": "The locales of localizable attributes; '*' for the others alone"
+                  },
+                  "content_catalog": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Exports the values this catalog shows; leave out when exporting for a channel",
+                    "default": "*"
                   },
                   "channel": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
-                    "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                     "default": "*"
                   },
                   "identifier_system": {
@@ -75862,7 +76235,7 @@
                           },
                           "channel": {
                             "type": "string",
-                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                           },
                           "locale": {
                             "type": "string",
@@ -75990,14 +76363,21 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                             "default": "*"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                             "default": "*"
                           },
                           "value": {
@@ -76027,14 +76407,21 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                             "default": "*"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                             "default": "*"
                           },
                           "value": {
@@ -76069,9 +76456,20 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
                             "description": "The locales of localizable attributes; all when left out"
+                          },
+                          "catalogs": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "For channel-specific attributes, also match the values of these catalogs. Omit both this and channels to include every catalog, channel and shared value."
                           },
                           "channels": {
                             "type": "array",
@@ -76080,9 +76478,9 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "For channel-specific attributes, match these channel codes and use '*' to include shared values. Omit to include every channel and shared values."
+                            "description": "For channel-specific attributes, match these channel codes and use '*' to include shared values. Omit both this and catalogs to include every catalog, channel and shared value."
                           },
                           "find": {
                             "type": "string",
@@ -76198,13 +76596,19 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "before": {
                             "description": "null when there was no value"
@@ -76218,6 +76622,7 @@
                           "title",
                           "attribute_id",
                           "locale",
+                          "catalog",
                           "channel"
                         ]
                       }
@@ -76359,7 +76764,7 @@
                           },
                           "channel": {
                             "type": "string",
-                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                           },
                           "locale": {
                             "type": "string",
@@ -76487,14 +76892,21 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                             "default": "*"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                             "default": "*"
                           },
                           "value": {
@@ -76524,14 +76936,21 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                             "default": "*"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                             "default": "*"
                           },
                           "value": {
@@ -76566,9 +76985,20 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
                             "description": "The locales of localizable attributes; all when left out"
+                          },
+                          "catalogs": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "For channel-specific attributes, also match the values of these catalogs. Omit both this and channels to include every catalog, channel and shared value."
                           },
                           "channels": {
                             "type": "array",
@@ -76577,9 +77007,9 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "For channel-specific attributes, match these channel codes and use '*' to include shared values. Omit to include every channel and shared values."
+                            "description": "For channel-specific attributes, match these channel codes and use '*' to include shared values. Omit both this and catalogs to include every catalog, channel and shared value."
                           },
                           "find": {
                             "type": "string",
@@ -76932,13 +77362,19 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "before": {
                             "description": "null when there was no value"
@@ -76952,6 +77388,7 @@
                           "title",
                           "attribute_id",
                           "locale",
+                          "catalog",
                           "channel"
                         ]
                       }
@@ -77323,14 +77760,21 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                                  "default": "*"
+                                },
+                                "catalog": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                   "default": "*"
                                 },
                                 "channel": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                   "default": "*"
                                 },
                                 "value_map": {
@@ -77600,14 +78044,21 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                              "default": "*"
+                            },
+                            "catalog": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                               "default": "*"
                             },
                             "channel": {
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                               "default": "*"
                             },
                             "value_map": {
@@ -77850,14 +78301,21 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                                "default": "*"
+                              },
+                              "catalog": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                 "default": "*"
                               },
                               "channel": {
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                 "default": "*"
                               },
                               "value_map": {
@@ -78135,14 +78593,21 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                                "default": "*"
+                              },
+                              "catalog": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                 "default": "*"
                               },
                               "channel": {
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                 "default": "*"
                               },
                               "value_map": {
@@ -78414,14 +78879,21 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                              "default": "*"
+                            },
+                            "catalog": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                               "default": "*"
                             },
                             "channel": {
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                               "default": "*"
                             },
                             "value_map": {
@@ -78663,14 +79135,21 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                                "default": "*"
+                              },
+                              "catalog": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                 "default": "*"
                               },
                               "channel": {
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 64,
-                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                 "default": "*"
                               },
                               "value_map": {
@@ -79085,7 +79564,7 @@
                                 },
                                 "target_key": {
                                   "type": "string",
-                                  "description": "What changed: a field name, attribute|locale|channel|source, or the definition id"
+                                  "description": "What changed: a field name, attribute|locale|catalog|channel|source, or the definition id"
                                 },
                                 "old_value": {
                                   "description": "Null when the target did not exist before"
@@ -79100,6 +79579,10 @@
                                 "locale": {
                                   "type": "string",
                                   "description": "For a value: its locale, * when not localized"
+                                },
+                                "catalog": {
+                                  "type": "string",
+                                  "description": "For a value: its catalog, * when not scoped"
                                 },
                                 "channel": {
                                   "type": "string",
@@ -87249,7 +87732,7 @@
                           },
                           "channel": {
                             "type": "string",
-                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                           },
                           "locale": {
                             "type": "string",
@@ -87474,7 +87957,7 @@
                       },
                       "channel": {
                         "type": "string",
-                        "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                        "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                       },
                       "locale": {
                         "type": "string",
@@ -87660,7 +88143,7 @@
                         },
                         "channel": {
                           "type": "string",
-                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                         },
                         "locale": {
                           "type": "string",
@@ -87894,7 +88377,7 @@
                         },
                         "channel": {
                           "type": "string",
-                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                         },
                         "locale": {
                           "type": "string",
@@ -88122,7 +88605,7 @@
                       },
                       "channel": {
                         "type": "string",
-                        "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                        "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                       },
                       "locale": {
                         "type": "string",
@@ -88302,7 +88785,7 @@
                         },
                         "channel": {
                           "type": "string",
-                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                         },
                         "locale": {
                           "type": "string",
@@ -88578,7 +89061,7 @@
                         },
                         "channel": {
                           "type": "string",
-                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                         },
                         "locale": {
                           "type": "string",
@@ -88810,7 +89293,7 @@
                         },
                         "channel": {
                           "type": "string",
-                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                         },
                         "locale": {
                           "type": "string",
@@ -89404,7 +89887,7 @@
         }
       }
     },
-    "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}/suggestions": {
+    "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}/suggestions": {
       "post": {
         "operationId": "extensions.suggest",
         "description": "Asks an AI provider for a value and stores it as a proposal, which does not show until accepted\n\nAccess: `data.edit` in the workspace.",
@@ -89442,7 +89925,18 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "catalog",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           },
           {
@@ -89453,7 +89947,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           }
         ],
@@ -89498,13 +89992,19 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                    },
+                    "catalog": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "channel": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "source": {
                       "type": "string",
@@ -89534,6 +90034,7 @@
                     "id",
                     "attribute_id",
                     "locale",
+                    "catalog",
                     "channel",
                     "source",
                     "state",
@@ -89546,7 +90047,7 @@
         }
       }
     },
-    "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}/suggestions/{provider}/accept": {
+    "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}/suggestions/{provider}/accept": {
       "post": {
         "operationId": "extensions.acceptSuggestion",
         "description": "Access: `data.edit` in the workspace.",
@@ -89584,7 +90085,18 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "catalog",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           },
           {
@@ -89595,7 +90107,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           },
           {
@@ -89642,13 +90154,19 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                    },
+                    "catalog": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "channel": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "source": {
                       "type": "string",
@@ -89678,6 +90196,7 @@
                     "id",
                     "attribute_id",
                     "locale",
+                    "catalog",
                     "channel",
                     "source",
                     "state",
@@ -89690,7 +90209,7 @@
         }
       }
     },
-    "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}/suggestions/{provider}/reject": {
+    "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}/suggestions/{provider}/reject": {
       "post": {
         "operationId": "extensions.rejectSuggestion",
         "description": "Access: `data.edit` in the workspace.",
@@ -89728,7 +90247,18 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "catalog",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           },
           {
@@ -89739,7 +90269,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
             }
           },
           {
@@ -89770,13 +90300,19 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                    },
+                    "catalog": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "channel": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                     },
                     "source": {
                       "type": "string",
@@ -89806,6 +90342,7 @@
                     "id",
                     "attribute_id",
                     "locale",
+                    "catalog",
                     "channel",
                     "source",
                     "state",
@@ -90348,13 +90885,19 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "provider": {
                             "type": "string"
@@ -90486,6 +91029,7 @@
                           "entity",
                           "attribute",
                           "locale",
+                          "catalog",
                           "channel",
                           "provider",
                           "model",
@@ -90692,7 +91236,7 @@
                           },
                           "channel": {
                             "type": "string",
-                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                           },
                           "locale": {
                             "type": "string",
@@ -91502,7 +92046,7 @@
                           },
                           "channel": {
                             "type": "string",
-                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                           },
                           "locale": {
                             "type": "string",
@@ -92502,13 +93046,19 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "channel": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
                           "provider": {
                             "type": "string"
@@ -92640,6 +93190,7 @@
                           "entity",
                           "attribute",
                           "locale",
+                          "catalog",
                           "channel",
                           "provider",
                           "model",
@@ -92769,7 +93320,7 @@
                           },
                           "channel": {
                             "type": "string",
-                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
                           },
                           "locale": {
                             "type": "string",
@@ -95577,14 +96128,21 @@
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 64,
-                                      "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                                      "default": "*"
+                                    },
+                                    "catalog": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                       "default": "*"
                                     },
                                     "channel": {
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 64,
-                                      "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                       "default": "*"
                                     },
                                     "value_map": {
@@ -97468,14 +98026,21 @@
                                         "type": "string",
                                         "minLength": 1,
                                         "maxLength": 64,
-                                        "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                                        "default": "*"
+                                      },
+                                      "catalog": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                         "default": "*"
                                       },
                                       "channel": {
                                         "type": "string",
                                         "minLength": 1,
                                         "maxLength": 64,
-                                        "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                         "default": "*"
                                       },
                                       "value_map": {
@@ -99556,14 +100121,21 @@
                                         "type": "string",
                                         "minLength": 1,
                                         "maxLength": 64,
-                                        "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
+                                        "default": "*"
+                                      },
+                                      "catalog": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                         "default": "*"
                                       },
                                       "channel": {
                                         "type": "string",
                                         "minLength": 1,
                                         "maxLength": 64,
-                                        "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                        "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it",
                                         "default": "*"
                                       },
                                       "value_map": {

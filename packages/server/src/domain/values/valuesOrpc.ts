@@ -232,13 +232,7 @@ const router = base.router({
         input.id
       );
       const resolved = await orBadRequest(
-        readValues(
-          context.db,
-          input.workspace,
-          input.id,
-          toStoredScope(input),
-          { readable }
-        )
+        readValues(context.db, input.workspace, input.id, toStoredScope(input), { readable })
       );
       const match = found(
         resolved.find(value => value.attribute_id === input.attribute_id) ?? null,
@@ -271,13 +265,7 @@ const router = base.router({
         input.workspace,
         input.id
       );
-      const resolved = await readValues(
-        context.db,
-        input.workspace,
-        input.id,
-        scope,
-        { readable }
-      );
+      const resolved = await readValues(context.db, input.workspace, input.id, scope, { readable });
       const match = resolved.find(value => value.attribute_id === input.attribute_id);
       return match ? (await toApiValues(context.db, [match]))[0]! : null;
     }),

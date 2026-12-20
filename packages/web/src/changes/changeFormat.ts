@@ -5,7 +5,7 @@ import type {
   ChangeRequestItemInput,
   ChangeRequestStatus
 } from '@hyllahq/api-types/changeRequestsContract';
-import { unscoped } from '@hyllahq/api-types/valuesContract';
+import { placeParts } from '../catalog/contentScope';
 
 export const statusLabels: Record<ChangeRequestStatus, string> = {
   get draft() {
@@ -49,12 +49,9 @@ export const viewLabels = {
   }
 };
 
-/** Where a value sits, or null when it is not scoped by locale or channel. */
-export const itemScope = (item: Pick<ChangeRequestItem, 'locale' | 'channel'>) => {
-  const parts = [
-    item.locale === unscoped ? null : item.locale,
-    item.channel === unscoped ? null : item.channel
-  ].filter(part => part !== null);
+/** Where a value sits, or null when it is not scoped by locale, catalog or channel. */
+export const itemScope = (item: Pick<ChangeRequestItem, 'locale' | 'catalog' | 'channel'>) => {
+  const parts = placeParts(item);
   return parts.length === 0 ? null : parts.join(' · ');
 };
 
@@ -63,6 +60,7 @@ export const itemsFromEdits = (
   edits: readonly {
     attributeId: string;
     locale: string;
+    catalog: string;
     channel: string;
     change: { action: 'clear' } | { action: 'set'; value: unknown };
   }[]
@@ -70,6 +68,7 @@ export const itemsFromEdits = (
   edits.map(edit => ({
     attribute_id: edit.attributeId,
     locale: edit.locale,
+    catalog: edit.catalog,
     channel: edit.channel,
     value: edit.change.action === 'clear' ? null : edit.change.value
   }));

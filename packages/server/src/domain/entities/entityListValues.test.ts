@@ -27,7 +27,9 @@ const attribute = (overrides: Partial<AttributeDb>): AttributeDb => ({
 describe('listDisplayValue', () => {
   it('prefers the value without locale and channel, then the first', () => {
     expect(listDisplayValue(attribute({}), { '||': 'plain', 'en||': 'english' })).toBe('plain');
-    expect(listDisplayValue(attribute({}), { 'en||': 'english', 'sv||': 'svenska' })).toBe('english');
+    expect(listDisplayValue(attribute({}), { 'en||': 'english', 'sv||': 'svenska' })).toBe(
+      'english'
+    );
   });
 
   it('formats simple types', () => {

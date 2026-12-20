@@ -70,7 +70,15 @@ const authorizeMerge = async (
     await requireRecordRight(db, access, workspace, id, 'data.edit', true);
   }
   const groups = await groupsByAttribute(db, workspace);
-  for (const { entityId, attributeId, locale, catalog, channel, before, keep } of changes.addresses) {
+  for (const {
+    entityId,
+    attributeId,
+    locale,
+    catalog,
+    channel,
+    before,
+    keep
+  } of changes.addresses) {
     const own = before.filter(candidate => candidate.entity_id === entityId);
     const same = own.length === keep.length && keep.every(candidate => own.includes(candidate));
     if (same) continue;

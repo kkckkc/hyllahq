@@ -1,3 +1,5 @@
+import { sharedScope } from './contentScope';
+import { ScopeTabs } from './ScopeTabs';
 import { t } from '../i18n/i18n';
 import { ownershipLock } from './valueOwnership';
 import {
@@ -35,8 +37,6 @@ import { groupAttributes } from './entityValueGroups';
 import { GroupNav, groupElementId, useActiveGroup } from './GroupNav';
 import { type CellEdit, editKey, initialValues, sameDraft, valueCell } from './valueDraft';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-
-const ALL_CHANNELS = 'all';
 
 const fieldErrors = (failure: unknown): CreateFieldErrors =>
   (failure as { data?: { field_errors?: CreateFieldErrors } } | null)?.data?.field_errors ?? {};
@@ -88,13 +88,19 @@ export const NewEntityPage = ({
   const chosenDefinition = definitionList.find(candidate => candidate.id === definitionId)?.id;
 
   const [status, setStatus] = useState<EntityStatus>('draft');
-  const [channel, setChannel] = useState(ALL_CHANNELS);
+  const [chosenScope, setScope] = useState(sharedScope);
   const [locale, setLocale] = useState<string | null>(null);
   const [edits, setEdits] = useState<Record<string, CellEdit>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const channelList = channels.data ?? [];
-  const selectedChannel = channelList.find(candidate => candidate.code === channel);
+  const inCatalogs = pickable.filter(catalog => catalogCodes.includes(catalog.code));
+  // A catalog the record is no longer put in has no content to enter
+  const scope =
+    chosenScope.catalog === '*' || catalogCodes.includes(chosenScope.catalog)
+      ? chosenScope
+      : sharedScope;
+  const selectedChannel = channelList.find(candidate => candidate.code === scope.channel);
   const localeList = useMemo(() => {
     const all = (locales.data ?? []).filter(candidate => candidate.enabled);
     return selectedChannel && selectedChannel.locale_codes.length > 0
@@ -103,7 +109,6 @@ export const NewEntityPage = ({
   }, [locales.data, selectedChannel]);
   const activeLocale =
     localeList.find(candidate => candidate.code === locale)?.code ?? localeList[0]?.code ?? null;
-  const channelCode = channel === ALL_CHANNELS ? '*' : channel;
 
   const sections = useMemo(
     () =>
@@ -122,7 +127,11 @@ export const NewEntityPage = ({
         status,
         catalog_codes: catalogCodes,
         ...(chosenDefinition ? { variant_definition_id: chosenDefinition } : {}),
-        values: initialValues(Object.values(edits))
+        values: initialValues(
+          Object.values(edits).filter(
+            edit => edit.catalog === '*' || catalogCodes.includes(edit.catalog)
+          )
+        )
       }),
     onSuccess: async entity => {
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
@@ -259,21 +268,12 @@ export const NewEntityPage = ({
           </div>
         </div>
         <div className={styles.scope}>
-          <fieldset aria-label={t('common.channel')} className={styles.tabs}>
-            {[{ code: ALL_CHANNELS, label: t('catalog.noChannel') }, ...channelList].map(
-              candidate => (
-                <button
-                  key={candidate.code}
-                  type="button"
-                  aria-pressed={channel === candidate.code}
-                  className={styles.tab}
-                  onClick={() => setChannel(candidate.code)}
-                >
-                  {candidate.label}
-                </button>
-              )
-            )}
-          </fieldset>
+          <ScopeTabs
+            catalogs={inCatalogs}
+            channels={channelList}
+            scope={scope}
+            onChange={setScope}
+          />
           <Select
             items={localeList.map(item => ({
               value: item.code,
@@ -312,14 +312,14 @@ export const NewEntityPage = ({
               <h2 className={styles.sectionTitle}>{section.label}</h2>
               <div className={styles.fields}>
                 {section.attributes.map(attribute => {
-                  const cell = valueCell(attribute, activeLocale, channelCode);
-                  const key = editKey(attribute.id, cell.locale, cell.channel);
+                  const cell = valueCell(attribute, activeLocale, scope);
+                  const key = editKey(attribute.id, cell);
                   return (
                     <AttributeValueField
                       key={attribute.id}
                       attribute={attribute}
                       locale={activeLocale}
-                      channel={channelCode}
+                      scope={scope}
                       resolved={undefined}
                       edit={edits[key]}
                       error={errors[key]}

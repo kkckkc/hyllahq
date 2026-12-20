@@ -246,7 +246,7 @@ describe('attribute migration API', () => {
     );
     const change = {
       kind: 'value',
-      target_key: `${id}|||${source}`,
+      target_key: `${id}||||${source}`,
       old_value: { state: 'active', value: '12' },
       new_value: { state: 'active', value: 12 }
     };

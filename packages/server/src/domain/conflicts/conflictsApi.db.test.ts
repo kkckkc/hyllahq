@@ -395,7 +395,7 @@ describe('conflict review', () => {
     const get = async (url: string) => (await call('GET', `${base}${url}`)).json();
     const sequence = await db.events.headSequence('default');
     expect(sequence).toBe(head + 1);
-    const key = `${sku}|||import:erp`;
+    const key = `${sku}||||import:erp`;
     const values = { manual_value: 'by hand', upstream_value: 'E-1' };
     expect(await get(`/entities/${model}/history/${sequence}`)).toMatchObject({
       version: {

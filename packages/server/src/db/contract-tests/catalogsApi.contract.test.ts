@@ -125,7 +125,7 @@ for (const { driver, create, skip } of databases) {
         expect(assignment.status).toBe(reassign ? 200 : 201);
         expect(deletion.status).toBe(409);
         expect(await deletion.json()).toMatchObject({
-          message: 'A channel, category tree, record or member still belongs to the catalog'
+          message: 'A channel, category tree, record, value or member still belongs to the catalog'
         });
         expect(await db.catalogs.getCatalog('default', 'shop')).toMatchObject({ code: 'shop' });
         expect(await db.locales.getChannel('default', 'web')).toMatchObject({

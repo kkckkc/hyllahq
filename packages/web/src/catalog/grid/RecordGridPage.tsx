@@ -1,3 +1,5 @@
+import { catalogsQuery } from '../../catalogs/catalogQueries';
+import { placeParts, scopeChoices, scopeFromId, scopeId, sharedScope } from '../contentScope';
 import { t } from '../../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { findReplace } from '@hyllahq/api-types/findReplace';
@@ -56,7 +58,6 @@ import {
 import { gridRecordsQuery, sendBulk } from './recordGridQueries';
 import styles from './RecordGridPage.module.css';
 
-const ALL_CHANNELS = '*';
 const DEFAULT_COLUMNS = 8;
 
 type Cell = { row: number; col: number };
@@ -85,6 +86,7 @@ export const RecordGridPage = ({
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
   const attributesResult = useQuery(attributesQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
   const records = useQuery(
     gridRecordsQuery(workspace, {
@@ -93,7 +95,7 @@ export const RecordGridPage = ({
     })
   );
 
-  const [channel, setChannel] = useState(ALL_CHANNELS);
+  const [scope, setScope] = useState(sharedScope);
   const [locale, setLocale] = useState<string | null>(null);
   const [showVariants, setShowVariants] = useState(true);
   // The columns the user chose here; until then, those of the list or else the first few
@@ -112,7 +114,8 @@ export const RecordGridPage = ({
 
   const allLocales = locales.data ?? [];
   const channelList = channels.data ?? [];
-  const selectedChannel = channelList.find(candidate => candidate.code === channel);
+  const scopes = scopeChoices(catalogs.data ?? [], channelList);
+  const selectedChannel = channelList.find(candidate => candidate.code === scope.channel);
   const localeList = useMemo(
     () =>
       selectedChannel && selectedChannel.locale_codes.length > 0
@@ -173,7 +176,7 @@ export const RecordGridPage = ({
   /** The saved text of a cell, whether it is the record's own or comes from a parent. */
   const savedOf = useCallback(
     (item: RecordItem, attribute: Attribute) => {
-      const at = valueCell(attribute, locale ?? '*', channel);
+      const at = valueCell(attribute, locale ?? '*', scope);
       for (
         let current: RecordItem | undefined = item;
         current;
@@ -183,7 +186,7 @@ export const RecordGridPage = ({
           value =>
             value.attribute_id === attribute.id &&
             value.locale === at.locale &&
-            value.channel === at.channel
+            scopeId(value) === scopeId(at)
         );
         if (own)
           return {
@@ -194,12 +197,12 @@ export const RecordGridPage = ({
       }
       return { text: '', inherited: false, source: '' };
     },
-    [byId, locale, channel]
+    [byId, locale, scope]
   );
 
   const stagedOf = (item: RecordItem, attribute: Attribute) => {
-    const at = valueCell(attribute, locale ?? '*', channel);
-    return staged[item.id]?.[editKey(attribute.id, at.locale, at.channel)];
+    const at = valueCell(attribute, locale ?? '*', scope);
+    return staged[item.id]?.[editKey(attribute.id, at)];
   };
 
   const textAt = useCallback(
@@ -208,16 +211,10 @@ export const RecordGridPage = ({
       const attribute = columns[cell.col];
       if (!row || !attribute) return '';
       const pending =
-        staged[row.item.id]?.[
-          editKey(
-            attribute.id,
-            valueCell(attribute, locale ?? '*', channel).locale,
-            valueCell(attribute, locale ?? '*', channel).channel
-          )
-        ];
+        staged[row.item.id]?.[editKey(attribute.id, valueCell(attribute, locale ?? '*', scope))];
       return pending ? pending.text : savedOf(row.item, attribute).text;
     },
-    [rows, columns, staged, savedOf, locale, channel]
+    [rows, columns, staged, savedOf, locale, scope]
   );
 
   const setText = useCallback(
@@ -229,7 +226,7 @@ export const RecordGridPage = ({
       // An inherited value is not the record's own: typing the same text still sets it
       const savedText = saved.inherited ? '' : saved.text;
       setStaged(current =>
-        stageCell(current, row.item.id, attribute, locale ?? '*', channel, text, savedText)
+        stageCell(current, row.item.id, attribute, locale ?? '*', scope, text, savedText)
       );
       setReview(null);
       setErrors(current => {
@@ -237,7 +234,7 @@ export const RecordGridPage = ({
         return rest;
       });
     },
-    [rows, columns, canEditCell, savedOf, locale, channel]
+    [rows, columns, canEditCell, savedOf, locale, scope]
   );
 
   const range = {
@@ -406,18 +403,14 @@ export const RecordGridPage = ({
       </div>
       <div className={styles.toolbar}>
         <Select
-          value={channel}
-          onValueChange={value => setChannel(String(value))}
-          items={[
-            { value: ALL_CHANNELS, label: t('catalog.allChannels') },
-            ...channelList.map(candidate => ({ value: candidate.code, label: candidate.label }))
-          ]}
+          value={scopeId(scope)}
+          onValueChange={value => setScope(scopeFromId(String(value)))}
+          items={scopes}
         >
-          <SelectTrigger aria-label={t('common.channel')} size="sm" />
+          <SelectTrigger aria-label={t('catalog.contentScope')} size="sm" />
           <SelectContent>
-            <SelectItem value={ALL_CHANNELS}>{t('catalog.allChannels')}</SelectItem>
-            {channelList.map(candidate => (
-              <SelectItem key={candidate.code} value={candidate.code}>
+            {scopes.map(candidate => (
+              <SelectItem key={candidate.value} value={candidate.value}>
                 {candidate.label}
               </SelectItem>
             ))}
@@ -541,11 +534,7 @@ export const RecordGridPage = ({
                 {columns.map((attribute, c) => {
                   const saved = savedOf(item, attribute);
                   const pending = stagedOf(item, attribute);
-                  const key = editKey(
-                    attribute.id,
-                    valueCell(attribute, locale ?? '*', channel).locale,
-                    valueCell(attribute, locale ?? '*', channel).channel
-                  );
+                  const key = editKey(attribute.id, valueCell(attribute, locale ?? '*', scope));
                   const error =
                     clientErrors[item.id]?.[key] ?? errors[item.id]?.[key] ?? errors[item.id]?.[''];
                   const inRange = r >= range.r0 && r <= range.r1 && c >= range.c0 && c <= range.c1;
@@ -676,13 +665,14 @@ export const RecordGridPage = ({
                       ]
                     : (result.changes ?? []).map(change => (
                         <tr
-                          key={`${item.id}:${change.attribute_id}:${change.locale}:${change.channel}`}
+                          key={`${item.id}:${change.attribute_id}:${change.locale}:${change.catalog}:${change.channel}`}
                         >
                           <td>{labelOf(item)}</td>
                           <td>
-                            {attributes.get(change.attribute_id)?.label ?? change.attribute_id}
-                            {change.locale !== '*' ? ` · ${change.locale}` : ''}
-                            {change.channel !== '*' ? ` · ${change.channel}` : ''}
+                            {[
+                              attributes.get(change.attribute_id)?.label ?? change.attribute_id,
+                              ...placeParts(change, catalogs.data, channels.data)
+                            ].join(' · ')}
                           </td>
                           <td>
                             <span className={styles.before}>{String(change.before ?? '')}</span>{' '}
@@ -724,7 +714,7 @@ export const RecordGridPage = ({
               : t('catalog.everyRecordOfTheGrid')
           }
           locale={locale ?? undefined}
-          channel={channel === ALL_CHANNELS ? undefined : channel}
+          scope={scopeId(scope) === scopeId(sharedScope) ? undefined : scope}
           onClose={() => setBulkOpen(false)}
         />
       )}

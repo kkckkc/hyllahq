@@ -1,3 +1,4 @@
+import { catalogsQuery } from '../catalogs/catalogQueries';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
@@ -16,15 +17,14 @@ export const CommentDetail = ({ threadId }: { threadId: string }) => {
   const workspace = useWorkspaceId();
   const thread = useQuery(threadQuery(workspace, threadId));
   const attributes = useQuery(attributesQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
   const data = thread.data;
   const values = useQuery({
-    ...entityValuesQuery(
-      workspace,
-      data?.entity_id ?? '',
-      data?.locale ?? '*',
-      data?.channel ?? '*'
-    ),
+    ...entityValuesQuery(workspace, data?.entity_id ?? '', data?.locale ?? '*', {
+      catalog: data?.catalog ?? '*',
+      channel: data?.channel ?? '*'
+    }),
     enabled: data !== undefined && data.attribute_id !== null
   });
 
@@ -37,7 +37,8 @@ export const CommentDetail = ({ threadId }: { threadId: string }) => {
   return (
     <>
       <p className={styles.meta}>
-        {data.record_title} · {threadPlace(data, attributes.data ?? [], channels.data ?? [])}
+        {data.record_title} ·{' '}
+        {threadPlace(data, attributes.data ?? [], catalogs.data ?? [], channels.data ?? [])}
       </p>
       {data.attribute_id !== null && values.data && (
         <blockquote className={styles.quote} aria-label={t('notifications.currentValue')}>

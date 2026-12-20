@@ -231,8 +231,11 @@ describe('dormant values', () => {
       axis_values: { [colour.id]: 'Red' }
     });
     expect(
-      (await call('PUT', `${base}/entities/${root.id}/values/${weight.id}/*/*/*`, { value: '5 kg' }))
-        .status
+      (
+        await call('PUT', `${base}/entities/${root.id}/values/${weight.id}/*/*/*`, {
+          value: '5 kg'
+        })
+      ).status
     ).toBe(200);
 
     const listValues = async () => {

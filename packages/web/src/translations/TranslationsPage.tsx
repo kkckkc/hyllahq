@@ -1,3 +1,6 @@
+import { scopeName } from '../catalog/contentScope';
+import { catalogsQuery } from '../catalogs/catalogQueries';
+import { channelsQuery } from '../entities/entityTypeQueries';
 import type {
   TranslationItem,
   TranslationLanguage,
@@ -40,7 +43,7 @@ const STATUSES: { id: TranslationQueueStatus; label: () => string }[] = [
 
 /** An item in one language; the drafts and the selection are kept by it. */
 const keyOf = (locale: string, item: TranslationItem) =>
-  JSON.stringify([locale, item.entity.id, item.attribute.id, item.channel]);
+  JSON.stringify([locale, item.entity.id, item.attribute.id, item.catalog, item.channel]);
 
 /** The parts of a diff with a key each: where the part starts in the texts. */
 const keyedParts = (before: string, after: string) => {
@@ -101,6 +104,8 @@ export const TranslationsPage = ({
   const queryClient = useQueryClient();
   const toasts = useToast();
   const languages = useQuery(translationLanguagesQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
+  const channels = useQuery(channelsQuery(workspace));
   const language =
     languages.data?.find(candidate => candidate.locale === search.locale) ?? languages.data?.[0];
   const status: TranslationQueueStatus = search.status ?? 'todo';
@@ -170,6 +175,7 @@ export const TranslationsPage = ({
     locale: language!.locale,
     entity_id: current!.entity.id,
     attribute_id: current!.attribute.id,
+    catalog: current!.catalog,
     channel: current!.channel
   });
 
@@ -327,8 +333,7 @@ export const TranslationsPage = ({
                           : t('translations.missing')}
                   </span>
                   <span className={styles.queueField}>
-                    {item.attribute.label} ·{' '}
-                    {item.channel === '*' ? t('translations.allChannels') : item.channel}
+                    {item.attribute.label} · {scopeName(item, catalogs.data, channels.data)}
                   </span>
                 </button>
               ))}
@@ -370,7 +375,7 @@ export const TranslationsPage = ({
                   <span className={styles.muted}>·</span>
                   <span>{current.attribute.label}</span>
                   <span className={styles.muted}>
-                    {current.channel === '*' ? t('translations.allChannels') : current.channel}
+                    {scopeName(current, catalogs.data, channels.data)}
                   </span>
                 </div>
 

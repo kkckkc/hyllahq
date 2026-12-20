@@ -259,9 +259,7 @@ export const scoreEntity = async (
   const filled = new Set(
     (await db.values.listCandidates(workspaceId, chain))
       .filter(candidate => candidate.state === 'active' && !isEmpty(candidate.value))
-      .map(
-        candidate => `${candidate.attribute_id}\u0000${scopeKey(candidate)}`
-      )
+      .map(candidate => `${candidate.attribute_id}\u0000${scopeKey(candidate)}`)
   );
   const has = (cell: RequiredCell) =>
     scopesOfCell(cell).some(scope => filled.has(`${cell.attributeId}\u0000${scopeKey(scope)}`));

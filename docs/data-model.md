@@ -16,7 +16,7 @@ workspace
  ├── attribute_group ──< attribute_group_member >── attribute      #2 (membership: #3)
  ├── entity_type ──< family ──< family_group >── attribute_group   #3
  │                     └──< variant_definition                    #4
- ├── catalog (optional scope for channels and category trees)
+ ├── catalog (optional scope for channels, category trees and values)
  ├── channel, locale (with fallback chains)                        #5
  ├── category_tree ──< category (parent_id)                        #6
  │     └── channel >──< category_tree (role: navigation, classification)
@@ -24,7 +24,7 @@ workspace
 
 Data
  entity (product, brand, material, ...; variants have a parent)    #4, #8
-  ├──< value_candidate  (attribute, locale, channel, source)       #5, #10
+  ├──< value_candidate  (attribute, locale, catalog, channel, source)  #5, #10, #292
   ├──< external_identifier (system, id)                            #9
   ├──< lot  (batch or serial item, with values and identifiers)  #297
   ├──< entity_category >── category                                #6
@@ -226,13 +226,14 @@ The atomic unit is a **value candidate**: one row per source, not one effective 
 value_candidate
   workspace_id, entity_id, attribute_id
   locale    ''  when not localised
-  channel   ''  when not channel specific
+  catalog   ''  when not for one catalog
+  channel   ''  when not channel specific; never set together with catalog
   source    'ui', 'erp', 'supplier:acme', 'ai:enrich', 'rule:<id>'
   state     active | proposed | rejected
   value     JSON, shaped by the attribute type
   number    base-unit amount or number, for filtering
   provenance (actor, API token, job, raw reference), updated_at
-  primary key (workspace_id, entity_id, attribute_id, locale, channel, source)
+  primary key (workspace_id, entity_id, attribute_id, locale, catalog, channel, source)
 ```
 
 The resolved value is computed from the attribute's ownership policy. That gives:
@@ -271,8 +272,17 @@ Implementation (#5), in `007_locales_channels.*.sql`, `server/src/domain/locales
 - `locale` (each with one fallback locale), `channel` and `channel_locale`, per workspace. The
   fallback chain is followed from the locale table; `value_candidate` keeps `''` and has no foreign
   key to them, so the service checks that a locale or channel exists.
-- The API addresses a value as `/entities/{id}/values/{attribute}/{locale}/{channel}`, where `*`
-  means not scoped by it. It is never `null` and never left out. Storage maps `*` to `''`.
+- The API addresses a value as `/entities/{id}/values/{attribute}/{locale}/{catalog}/{channel}`,
+  where `*` means not scoped by it. It is never `null` and never left out. Storage maps `*` to `''`.
+
+Implementation (#292), in `095_catalog_values.*.sql` and `server/src/domain/values/valueScope.ts`:
+
+- A value is shared, for one catalog or for one channel, never for both. `scopable` allows both
+  kinds of scope; there is no separate flag for catalogs.
+- Code that compares addresses uses the helpers of `valueScope.ts`. Testing only for an empty
+  `channel` would take a catalog's value for the shared one.
+- Moving a channel to another catalog rebuilds the projections, as what the channel shows changes.
+- Lot values, rule targets and inputs, requirements and quality criteria have no catalog scope.
 
 ### Ownership (#10)
 
@@ -348,12 +358,14 @@ that no policy had been chosen.
 ### Resolution
 
 One well-tested function, which API, completeness and exports all go through. A read at (locale L,
-channel C) tries, in order:
+channel C in catalog K) tries, in order:
 
-1. for L, then each locale in its fallback chain (`sv-FI` → `sv-SE` → `en`): `(locale, C)`, then
-   `(locale, *)`
-2. what is not localised: `(*, C)`, then `(*, *)`
+1. for L, then each locale in its fallback chain (`sv-FI` → `sv-SE` → `en`): the value for C, then
+   for K, then the shared one
+2. what is not localised, in the same order: for C, for K, shared
 3. the same again on the parent entity, up the variant tree
+
+A channel without a catalog skips K. A read for a catalog alone skips C.
 
 At each step the candidates for the key are resolved by the attribute's ownership policy. Nothing
 inherited or fallen back to is ever copied into rows.
@@ -378,8 +390,8 @@ that records value changes must rebuild the records that inherit them afterwards
 `glossary_term` holds terms per target locale, written in its source language. A term with no
 translation is not translated; a locale of `''` stands for every language and allows only such terms.
 
-`translation_memory` keeps the latest translation of each value (record, attribute, locale and
-channel) with the source text at the recorded `source_sequence`. It is written in the transaction
+`translation_memory` keeps the latest translation of each value (record, attribute, locale,
+catalog and channel) with the source text at the recorded `source_sequence`. It is written in the transaction
 that writes the translation or confirms it with `mark-current`, so merges and attribute migrations
 that copy candidates add nothing. It has no foreign key to the record or attribute, so it outlives
 them; deleting a locale removes its rows. Candidates are found with a trigram index (FTS5 or
@@ -389,7 +401,7 @@ Translations from before the table are added by the `translations.backfill-memor
 ### Search index (#25)
 
 `search_value` (`049_search_index.*.sql`) has one row per value a record holds itself and that
-wins at its address: `attribute_id`, `locale`, `channel`, the root of the record's variant tree,
+wins at its address: `attribute_id`, `locale`, `catalog`, `channel`, the root of the record's variant tree,
 and the value as an exact key, searchable text or number. A multi-select has a row per option.
 Prices, tables and asset references are not filtered on.
 
@@ -607,10 +619,11 @@ master taxonomy always belongs to the workspace.
 ## Catalogs and derived workspaces
 
 A **catalog** groups an assortment and its merchandising within one workspace. Catalogs, and the
-channels and category trees that belong to them, and the assortment of root records are built. Catalog-scoped content
-and catalog roles are planned, as are derived workspaces. A **derived workspace** receives a selected publication from another
-workspace and manages its own data and publishing. Either can be used on its own. A derived
-workspace can also have catalogs of its own.
+channels and category trees that belong to them, and the assortment of root records are built.
+Catalog-scoped content and roles limited to catalogs are built too; derived workspaces are planned.
+A **derived workspace** receives a selected publication from another workspace and manages its own
+data and publishing. Either can be used on its own. A derived workspace can also have catalogs of
+its own.
 
 ### Catalogs
 
@@ -635,11 +648,9 @@ or operate directly in the workspace.
   [Channels and category trees](#channels-and-category-trees)). Existing `entity_category`
   placements allow the same product to appear in different nodes in different trees. A category currently has a single label with no locale. A multilingual tree
   needs localized category labels.
-- **Content.** Keep translations that apply across the workspace at locale scope. Add a catalog
-  scope for copy shared by its channels. For each requested or fallback locale, try the channel
-  value, the catalog value, then the workspace-wide value. Follow the same scope order for
-  unlocalized values, then repeat on variant ancestors as in the
-  [current resolution rules](#resolution). A channel without a catalog skips the catalog scope.
+- **Content (#292).** Translations that apply across the workspace are shared values. Copy for all
+  channels of a catalog is a value with the catalog as its scope, see [Resolution](#resolution).
+  It may be set for a record outside the catalog, where no channel uses it.
 
 ### Derived workspaces
 
@@ -674,7 +685,10 @@ are meant to limit a grant in the same way later. Only the capabilities about re
 (`data.view`, `data.edit`) can be limited, and a catalog's records are its assortment, where a
 variant is in the catalogs of its root. A limited grant applies to a record when one of the
 record's catalogs is among its catalogs; a record in no catalog is reached only by grants that are
-not limited. Reads outside the reach answer 404, changes to a record that is visible but not
+not limited. Within a record, a limited grant changes only the values of its
+catalogs, where the value of a channel belongs to the catalog of the channel; shared values and those
+of other catalogs can be read, not changed. Creating a record is the exception: it takes initial
+shared values. Reads outside the reach answer 404, changes to a record that is visible but not
 editable 403. Every endpoint declares the capability it needs (and the input fields that name
 records), the server refuses any that does not, and platform administrators have all rights
 everywhere.

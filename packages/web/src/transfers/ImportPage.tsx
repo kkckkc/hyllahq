@@ -95,7 +95,7 @@ export const ImportPage = () => {
       setDrafts(
         uploaded.columns.map(column =>
           column === first
-            ? { column, attribute_id: null, locale: '*', channel: '*' }
+            ? { column, attribute_id: null, locale: '*', catalog: '*', channel: '*' }
             : guessColumn(column, mappable)
         )
       );

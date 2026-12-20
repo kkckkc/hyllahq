@@ -1,3 +1,4 @@
+import { scopeChoices, scopeFromId, scopeId, sharedScope } from '../catalog/contentScope';
 import { t } from '../i18n/i18n';
 import type { TransferRun } from '@hyllahq/api-types/transfersContract';
 import { Button } from '@hyllahq/components/Button';
@@ -45,9 +46,10 @@ export const ExportDialog = ({
   const [attributeIds, setAttributeIds] = useState<string[] | null>(null);
   const [localeCodes, setLocaleCodes] = useState<string[] | null>(null);
   const [catalog, setCatalog] = useState('');
-  const [channel, setChannel] = useState('*');
+  const [scope, setScope] = useState(sharedScope);
   const [system, setSystem] = useState('');
 
+  const scopes = scopeChoices(catalogs.data ?? [], channels.data ?? []);
   const available = (attributes.data ?? []).filter(attribute => !attribute.archived);
   const enabledLocales = (locales.data ?? []).filter(locale => locale.enabled);
   const chosenAttributes = attributeIds ?? available.map(attribute => attribute.id);
@@ -59,7 +61,8 @@ export const ExportDialog = ({
         workspace,
         attribute_ids: chosenAttributes,
         locales: chosenLocales.length > 0 ? chosenLocales : ['*'],
-        channel,
+        content_catalog: scope.catalog,
+        channel: scope.channel,
         ...(catalog === '' ? {} : { catalog }),
         ...(system.trim() === '' ? {} : { identifier_system: system.trim() })
       }),
@@ -142,18 +145,17 @@ export const ExportDialog = ({
                 ))}
               </div>
             </Fieldset>
-            {(channels.data ?? []).length > 0 && (
+            {scopes.length > 1 && (
               <Field>
-                <FieldLabel>{t('common.channel')}</FieldLabel>
+                <FieldLabel>{t('transfers.valuesFor')}</FieldLabel>
                 <select
                   className={styles.select}
-                  value={channel}
-                  onChange={event => setChannel(event.target.value)}
+                  value={scopeId(scope)}
+                  onChange={event => setScope(scopeFromId(event.target.value))}
                 >
-                  <option value="*">{t('transfers.noneValuesForEveryChannel')}</option>
-                  {(channels.data ?? []).map(entry => (
-                    <option key={entry.code} value={entry.code}>
-                      {entry.label}
+                  {scopes.map(choice => (
+                    <option key={choice.value} value={choice.value}>
+                      {choice.label}
                     </option>
                   ))}
                 </select>

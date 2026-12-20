@@ -149,7 +149,9 @@ const setUp = async () => {
     });
     for (const [key, value] of Object.entries({ gtin, name: 'Drill', unit })) {
       await json(
-        call('PUT', `${base}/entities/${id}/values/${ids[key as keyof typeof ids]}/*/*/*`, { value })
+        call('PUT', `${base}/entities/${id}/values/${ids[key as keyof typeof ids]}/*/*/*`, {
+          value
+        })
       );
     }
     return id;

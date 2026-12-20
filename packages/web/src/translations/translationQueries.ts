@@ -43,13 +43,14 @@ export type TranslationAddress = {
   locale: string;
   entity_id: string;
   attribute_id: string;
+  catalog: string;
   channel: string;
 };
 
 /** The glossary terms and earlier translations that help translating a value. */
 export const translationAssistanceQuery = (
   workspace: string,
-  { locale, entity_id, attribute_id, channel }: TranslationAddress
+  { locale, entity_id, attribute_id, catalog, channel }: TranslationAddress
 ) =>
   queryOptions({
     queryKey: [
@@ -58,10 +59,11 @@ export const translationAssistanceQuery = (
       locale,
       entity_id,
       attribute_id,
+      catalog,
       channel
     ],
     queryFn: () =>
-      api.translations.assistance({ workspace, locale, entity_id, attribute_id, channel })
+      api.translations.assistance({ workspace, locale, entity_id, attribute_id, catalog, channel })
   });
 
 /** Saves a translation, or submits it for review when the language needs it. */
@@ -77,12 +79,13 @@ export const useSaveTranslation = () => {
 export const useMarkCurrent = () => {
   const workspace = useWorkspaceId();
   return useMutation({
-    mutationFn: ({ locale, entity_id, attribute_id, channel }: TranslationAddress) =>
+    mutationFn: ({ locale, entity_id, attribute_id, catalog, channel }: TranslationAddress) =>
       api.values.markCurrent({
         workspace,
         id: entity_id,
         attribute_id,
         locale,
+        catalog,
         channel
       })
   });
@@ -113,7 +116,7 @@ export const translationJobsQuery = (workspace: string, locale: string | undefin
 /** Where the latest translation a service returned for a value came from. */
 export const translationProvenanceQuery = (
   workspace: string,
-  { locale, entity_id, attribute_id, channel }: TranslationAddress
+  { locale, entity_id, attribute_id, catalog, channel }: TranslationAddress
 ) =>
   queryOptions({
     queryKey: [
@@ -122,10 +125,11 @@ export const translationProvenanceQuery = (
       entity_id,
       attribute_id,
       locale,
+      catalog,
       channel
     ],
     queryFn: () =>
-      api.translations.provenance({ workspace, entity_id, attribute_id, locale, channel })
+      api.translations.provenance({ workspace, entity_id, attribute_id, locale, catalog, channel })
   });
 
 /** Sends the values still to translate into a language to a translation service. */

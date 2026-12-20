@@ -1,3 +1,4 @@
+import { type ContentScope, sharedScope } from '../contentScope';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { BulkActionInput } from '@hyllahq/api-types/bulkActionsContract';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
@@ -22,11 +23,11 @@ export type BulkDraft = {
   wholeValue: boolean;
   /** A locale code, or `EVERY` for all locales */
   locale: string;
-  /** A channel code, `*` for shared values, or undefined when no channel scope was chosen */
-  channel: string | undefined;
+  /** Whose values: undefined while not chosen, which find and replace takes as everyone's */
+  scope: ContentScope | undefined;
 };
 
-export const emptyDraft = (locale: string, channel?: string): BulkDraft => ({
+export const emptyDraft = (locale: string, scope?: ContentScope): BulkDraft => ({
   type: 'set',
   attributeId: '',
   value: null,
@@ -37,7 +38,7 @@ export const emptyDraft = (locale: string, channel?: string): BulkDraft => ({
   matchCase: false,
   wholeValue: false,
   locale,
-  channel
+  scope
 });
 
 export const isTextAttribute = (attribute: Attribute) =>
@@ -51,6 +52,12 @@ export const appliesTo = (attribute: Attribute, entityTypeId: string) =>
 /** The value being given, as the input of the attribute holds it. */
 export const valueDraftOf = (attribute: Attribute, draft: BulkDraft) =>
   draft.value ?? draftFromValue(attribute, undefined);
+
+/** The values find and replace looks in: every one, the shared ones, a catalog's or a channel's. */
+const scopeFilter = (scope: ContentScope | undefined) => {
+  if (scope === undefined) return {};
+  return scope.catalog === unscoped ? { channels: [scope.channel] } : { catalogs: [scope.catalog] };
+};
 
 /** The action the form describes, or null while something is missing. */
 export const actionOf = (
@@ -66,7 +73,7 @@ export const actionOf = (
       type: 'find_replace',
       attribute_ids: ids,
       ...(draft.locale === EVERY ? {} : { locales: [draft.locale] }),
-      ...(draft.channel === undefined ? {} : { channels: [draft.channel] }),
+      ...scopeFilter(draft.scope),
       find: draft.find,
       replace: draft.replace,
       match_case: draft.matchCase,
@@ -80,7 +87,7 @@ export const actionOf = (
   const cell = valueCell(
     attribute,
     draft.locale === EVERY ? unscoped : draft.locale,
-    draft.channel ?? unscoped
+    draft.scope ?? sharedScope
   );
   // A localized attribute needs a locale of its own
   if (attribute.localizable && cell.locale === '*') return null;
