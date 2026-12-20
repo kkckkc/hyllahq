@@ -20,6 +20,7 @@ export const navigation: Translation<typeof en.navigation> = {
   keywordsMembers: 'åtkomst behörigheter',
   keywordsSuggestModel: 'ai datamodell exempelfil',
   keywordsCopyModel: 'export import flytta arbetsyta konfiguration',
+  keywordsSharedWorkspaces: 'publicera ta emot uppströms härledd franchise',
   keywordsAuditLog: 'historik',
   keywordsSystemJobs: 'scheman'
 };

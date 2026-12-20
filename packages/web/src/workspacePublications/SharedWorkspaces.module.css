@@ -1,0 +1,96 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.25rem;
+}
+
+.section,
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.section h2,
+.section h3,
+.section h4 {
+  margin: 0;
+  color: var(--color-foreground-strong);
+}
+
+.section h2 {
+  font-size: 1rem;
+}
+
+.section h3 {
+  font-size: 0.875rem;
+}
+
+.section h4 {
+  font-size: 0.8125rem;
+}
+
+.item {
+  padding: 1rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.itemHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-foreground-muted);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-bg);
+}
+
+.list {
+  margin: 0;
+  padding-inline-start: 1.125rem;
+}
+
+.held {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.held li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.table {
+  overflow-x: auto;
+}
+
+.select {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}

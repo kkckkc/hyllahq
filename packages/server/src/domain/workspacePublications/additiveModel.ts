@@ -1,0 +1,238 @@
+import type { ModelDocument, ModelItem } from '@hyllahq/api-types/modelTransferContract';
+import { isDeepStrictEqual } from 'node:util';
+import { itemKeys, itemsOf, keyed } from '../modelTransfer/diffModel';
+
+type Coded = { code: string };
+type Column = Coded & { options?: Coded[] };
+type Config = { options?: Coded[]; columns?: Column[]; entity_types?: string[] };
+
+/** What is published and neither here nor removed here since the last version. */
+const missingFrom = <T>(
+  mine: readonly T[],
+  published: readonly T[],
+  before: readonly T[],
+  key: (item: T) => string
+) => {
+  const known = new Set([...mine, ...before].map(key));
+  return published.filter(item => !known.has(key(item)));
+};
+const self = (code: string) => code;
+const codeOf = (item: Coded) => item.code;
+
+/** The settings of an attribute here, with the options and columns that upstream has added. */
+const extendConfig = (mine: Config, published: Config, types: ReadonlySet<string>): Config => {
+  const config: Config = { ...mine };
+  if (mine.options) {
+    config.options = [
+      ...mine.options,
+      ...missingFrom(mine.options, published.options ?? [], [], codeOf)
+    ];
+  }
+  if (mine.columns) {
+    const theirs = new Map((published.columns ?? []).map(column => [column.code, column]));
+    config.columns = [
+      ...mine.columns.map(column =>
+        column.options
+          ? {
+              ...column,
+              options: [
+                ...column.options,
+                ...missingFrom(column.options, theirs.get(column.code)?.options ?? [], [], codeOf)
+              ]
+            }
+          : column
+      ),
+      ...missingFrom(mine.columns, published.columns ?? [], [], codeOf)
+    ];
+  }
+  if (mine.entity_types) {
+    config.entity_types = [
+      ...mine.entity_types,
+      ...missingFrom(mine.entity_types, published.entity_types ?? [], [], self).filter(code =>
+        types.has(code)
+      )
+    ];
+  }
+  return config;
+};
+
+export type AdditiveModel = {
+  /** What the model of this workspace becomes */
+  document: ModelDocument;
+  changed: boolean;
+  /** Attributes that have another type here */
+  mismatched: string[];
+};
+
+/**
+ * The model of a workspace with what a published model adds to it. What is here stays as it is
+ * and only gains options, columns and places in groups. What the last version applied had and is
+ * gone here was removed on purpose, so it is not added again.
+ */
+export const additiveModel = (
+  current: ModelDocument,
+  published: ModelDocument,
+  previous: ModelDocument | null
+): AdditiveModel => {
+  const before = previous ?? { format: published.format, version: published.version };
+  const added = <S extends 'locales' | 'attribute_groups' | 'attributes' | 'entity_types'>(
+    section: S
+  ) =>
+    missingFrom(
+      itemsOf(current, section) as (ModelItem<S> & Coded)[],
+      itemsOf(published, section) as (ModelItem<S> & Coded)[],
+      itemsOf(before, section) as (ModelItem<S> & Coded)[],
+      codeOf
+    );
+  const codesWith = (mine: readonly Coded[] | undefined, extra: readonly Coded[]) =>
+    new Set([...(mine ?? []), ...extra].map(codeOf));
+
+  const newLocales = added('locales');
+  const newGroups = added('attribute_groups');
+  const newAttributes = added('attributes');
+  const newTypes = added('entity_types');
+  const locales = codesWith(current.locales, newLocales);
+  const groups = codesWith(current.attribute_groups, newGroups);
+  const attributes = codesWith(current.attributes, newAttributes);
+  const types = codesWith(current.entity_types, newTypes);
+
+  const familyKey = itemKeys.families;
+  const newFamilies = missingFrom(
+    current.families ?? [],
+    published.families ?? [],
+    before.families ?? [],
+    familyKey
+  ).filter(family => types.has(family.entity_type));
+  const families = new Set([...(current.families ?? []), ...newFamilies].map(familyKey));
+  const newDefinitions = missingFrom(
+    current.variant_definitions ?? [],
+    published.variant_definitions ?? [],
+    before.variant_definitions ?? [],
+    itemKeys.variant_definitions
+  ).filter(
+    item =>
+      families.has(`${item.entity_type}/${item.family}`) &&
+      item.levels.every(level => level.axes.every(code => attributes.has(code)))
+  );
+
+  const scopeOf = (scope: ModelItem<'attributes'>['scope']) =>
+    (scope.kind === 'family' && !families.has(`${scope.entity_type}/${scope.code}`)) ||
+    (scope.kind === 'entity_type' && !types.has(scope.code))
+      ? { kind: 'global' as const }
+      : scope;
+  const known = (codes: readonly string[], among: ReadonlySet<string>) =>
+    codes.filter(code => among.has(code));
+
+  const theirs = {
+    attributes: keyed(published, 'attributes'),
+    types: keyed(published, 'entity_types'),
+    families: keyed(published, 'families')
+  };
+  const earlier = {
+    attributes: keyed(before, 'attributes'),
+    types: keyed(before, 'entity_types'),
+    families: keyed(before, 'families')
+  };
+  const withGroups = (
+    mine: readonly string[],
+    incoming: readonly string[],
+    old: readonly string[] = []
+  ) => [...mine, ...known(missingFrom(mine, incoming, old, self), groups)];
+
+  const mismatched: string[] = [];
+  const document: ModelDocument = {
+    format: current.format,
+    version: current.version,
+    locales: [
+      ...(current.locales ?? []),
+      ...newLocales.map(item => ({
+        ...item,
+        fallback_code:
+          item.fallback_code !== null && locales.has(item.fallback_code) ? item.fallback_code : null
+      }))
+    ],
+    attribute_groups: [
+      ...(current.attribute_groups ?? []),
+      ...newGroups.map(item => ({ ...item, scope: scopeOf(item.scope) }))
+    ],
+    attributes: [
+      ...(current.attributes ?? []).map(mine => {
+        const published = theirs.attributes.get(mine.code);
+        if (published === undefined) return mine;
+        if (published.type !== mine.type) {
+          mismatched.push(mine.code);
+          return mine;
+        }
+        if (mine.archived) return mine;
+        const groups = withGroups(
+          mine.groups,
+          published.groups,
+          earlier.attributes.get(mine.code)?.groups
+        );
+        if (mine.scope.kind === 'plugin') return { ...mine, groups };
+        const config = extendConfig(mine.config as Config, published.config as Config, types);
+        return { ...mine, groups, config: config as Record<string, unknown> };
+      }),
+      ...newAttributes.map(item => ({
+        ...item,
+        scope: scopeOf(item.scope),
+        groups: known(item.groups, groups),
+        config:
+          item.type === 'entity_reference'
+            ? {
+                ...item.config,
+                entity_types: known((item.config as Config).entity_types ?? [], types)
+              }
+            : item.config
+      }))
+    ],
+    entity_types: [
+      ...(current.entity_types ?? []).map(mine => {
+        const published = theirs.types.get(mine.code);
+        if (published === undefined || mine.plugin !== null) return mine;
+        return {
+          ...mine,
+          base_groups: withGroups(
+            mine.base_groups,
+            published.base_groups,
+            earlier.types.get(mine.code)?.base_groups
+          )
+        };
+      }),
+      ...newTypes.map(item => ({ ...item, base_groups: known(item.base_groups, groups) }))
+    ],
+    families: [
+      ...(current.families ?? []).map(mine => {
+        const key = familyKey(mine);
+        const published = theirs.families.get(key);
+        if (published === undefined) return mine;
+        return {
+          ...mine,
+          groups: withGroups(mine.groups, published.groups, earlier.families.get(key)?.groups)
+        };
+      }),
+      ...newFamilies.map(item => ({ ...item, groups: known(item.groups, groups) }))
+    ],
+    variant_definitions: [
+      ...(current.variant_definitions ?? []),
+      ...newDefinitions.map(item => ({
+        ...item,
+        levels: item.levels.map(level => ({
+          ...level,
+          attributes: known(level.attributes, attributes)
+        }))
+      }))
+    ]
+  };
+  const same = (
+    [
+      'locales',
+      'attribute_groups',
+      'attributes',
+      'entity_types',
+      'families',
+      'variant_definitions'
+    ] as const
+  ).every(section => isDeepStrictEqual(document[section], current[section] ?? []));
+  return { document, changed: !same, mismatched };
+};

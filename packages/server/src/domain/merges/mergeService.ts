@@ -541,6 +541,7 @@ export const mergeEntities = (
     for (const [from, to] of snapshot.tree.pairs) {
       await tx.changeRequests.moveToEntity(workspaceId, from, to);
       await tx.importSources.moveFingerprints(workspaceId, from, to);
+      await tx.workspacePublications.moveReceived(workspaceId, from, to);
       await tx.ai.moveProposals(workspaceId, from, to, new Date());
     }
     for (const code of changes.addedCatalogs) {

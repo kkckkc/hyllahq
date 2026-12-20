@@ -43,6 +43,7 @@ import type { TranslationsDatabase } from '../domain/translations/db/translation
 import type { ValuesDatabase } from '../domain/values/db/valuesDatabase';
 import type { EventsDatabase } from '../domain/events/db/eventsDatabase';
 import type { WebhooksDatabase } from '../domain/webhooks/db/webhooksDatabase';
+import type { WorkspacePublicationsDatabase } from '../domain/workspacePublications/db/workspacePublicationsDatabase';
 import type { WorkspaceDatabase } from '../domain/workspace/db/workspaceDatabase';
 
 import type { ListingsDatabase } from '../domain/listings/db/listingsDatabase';
@@ -69,6 +70,7 @@ export type DatabaseAdapter = {
   jobFiles: JobFilesDatabase;
   importSources: ImportSourcesDatabase;
   workspaces: WorkspaceDatabase;
+  workspacePublications: WorkspacePublicationsDatabase;
   attributes: AttributesDatabase;
   entities: EntitiesDatabase;
   values: ValuesDatabase;

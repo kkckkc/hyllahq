@@ -47,6 +47,7 @@ import { settings } from './settings';
 import { transfers } from './transfers';
 import { translations } from './translations';
 import { users } from './users';
+import { workspacePublications } from './workspacePublications';
 import { workspaces } from './workspaces';
 
 /** The English messages, whose keys every other language must have. */
@@ -54,6 +55,7 @@ export const en = {
   tasks,
   signals,
   suppliers,
+  workspacePublications,
   systemRoles,
   components,
   ai,

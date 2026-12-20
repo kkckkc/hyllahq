@@ -70,6 +70,8 @@ const JOB_NAMES: Record<string, MessageKey> = {
   'delivery.channel': 'job.delivery',
   'release.capture': 'job.release',
   'release.publication': 'job.release',
+  'workspace-publication.capture': 'job.workspacePublication',
+  'workspace-publication.apply': 'job.workspacePublication',
   connector_run: 'job.connector',
   'translations.send': 'job.translation',
   'translations.poll': 'job.translation',

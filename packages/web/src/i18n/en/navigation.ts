@@ -17,6 +17,7 @@ export const navigation = {
   keywordsMembers: 'access permissions',
   keywordsSuggestModel: 'ai data model sample file',
   keywordsCopyModel: 'export import promote workspace configuration',
+  keywordsSharedWorkspaces: 'publish receive upstream derived franchise',
   keywordsAuditLog: 'history',
   keywordsSystemJobs: 'schedules'
 };

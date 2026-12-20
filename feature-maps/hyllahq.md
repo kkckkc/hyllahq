@@ -843,8 +843,13 @@
       comes first and the shared value last. A channel moved to another catalog takes over that catalog's content, and
       a catalog that values are set for cannot be deleted.
 
-    - @id:hh.catalogs.derived-workspaces @status:planned
-      A workspace can receive a published selection of data from another workspace and manage its own data from there.
+    - @id:hh.catalogs.derived-workspaces
+      A workspace can publish selected records to another workspace, with the data model, variant parents and referenced
+      records they need. The receiving workspace accepts the offer, and applies new versions automatically or after a
+      preview. Publishing again updates the same records and leaves local edits, local-only records and assortment in
+      place. A withdrawn record is archived in the receiving workspace with its edits and history, and comes back when it
+      is published again. Each workspace manages its own roles. Assets, relations, category placements and content for a
+      channel or catalog are not published.
 
   - @id:hh.suppliers
     Outside suppliers deliver and correct product data themselves in a limited portal.

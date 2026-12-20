@@ -1,0 +1,164 @@
+import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
+import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
+import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
+import type { PublicationStatus } from '@hyllahq/api-types/workspacePublicationsContract';
+import type { JobRunStatus } from '../../jobs/db/jobsDatabase';
+
+export type WorkspacePublicationDb = {
+  id: string;
+  /** The workspace that publishes. */
+  workspace_id: string;
+  target_workspace_id: string;
+  name: string;
+  selections: BulkSelection[];
+  excluded_ids: string[];
+  status: PublicationStatus;
+  auto_apply: boolean;
+  created_by: string;
+  accepted_by: string | null;
+  created_at: Date;
+  updated_at: Date;
+};
+
+export type NewVersionDb = {
+  publication_id: string;
+  number: number;
+  created_by: string;
+  token_id: string | null;
+  created_at: Date;
+  capture_run_id: string;
+};
+
+/** A version without its model, with how its jobs are doing. */
+export type PublicationVersionDb = NewVersionDb & {
+  captured_at: Date | null;
+  notes: string[];
+  selected_records: number | null;
+  referenced_records: number | null;
+  apply_run_id: string | null;
+  apply_token_id: string | null;
+  applied_at: Date | null;
+  capture_status: JobRunStatus | null;
+  capture_error: string | null;
+  apply_status: JobRunStatus | null;
+  apply_error: string | null;
+  apply_failed: number | null;
+};
+
+export type ItemRole = 'selected' | 'dependency';
+
+/** A record as published: everything is named by code, and records by their id upstream. */
+export type PublishedRecord = {
+  entity_type: string;
+  family: string;
+  /** Of a root; a variant has that of its root. */
+  variant_definition: string | null;
+  parent: string | null;
+  axis_values: Record<string, unknown>;
+  values: { attribute: string; locale: string; value: unknown }[];
+  identifiers: { system: string; id: string }[];
+};
+
+export type PublicationItemDb = {
+  ordinal: number;
+  source_id: string;
+  role: ItemRole;
+  hash: string;
+  data: PublishedRecord;
+};
+
+export type VersionCapture = {
+  captured_at: Date;
+  model: ModelDocument;
+  notes: string[];
+  selected_records: number;
+  referenced_records: number;
+};
+
+export type ReceivedRecordDb = {
+  workspace_id: string;
+  source_workspace_id: string;
+  source_id: string;
+  entity_id: string;
+  role: ItemRole;
+  hash: string | null;
+  withdrawn_at: Date | null;
+  /** What the record was before its withdrawal archived it; null when that changed nothing. */
+  status_before: EntityStatus | null;
+  detached: boolean;
+};
+
+/** Publications between workspaces. No method opens a transaction. */
+export type WorkspacePublicationsDatabase = {
+  listBySource(workspaceId: string): Promise<WorkspacePublicationDb[]>;
+  listByTarget(workspaceId: string): Promise<WorkspacePublicationDb[]>;
+  getPublication(id: string): Promise<WorkspacePublicationDb | null>;
+  /** Reads a publication and locks it until the calling transaction ends. */
+  getPublicationForUpdate(id: string): Promise<WorkspacePublicationDb | null>;
+  /** Throws a `unique` DatabaseError when the workspace already publishes to the target. */
+  createPublication(publication: WorkspacePublicationDb): Promise<void>;
+  /** Saves all but the two workspaces and the creation. */
+  updatePublication(publication: WorkspacePublicationDb): Promise<boolean>;
+  deletePublication(id: string): Promise<boolean>;
+
+  createVersion(version: NewVersionDb): Promise<void>;
+  /** Newest first. */
+  listVersions(publicationId: string, limit: number): Promise<PublicationVersionDb[]>;
+  getVersion(publicationId: string, number: number): Promise<PublicationVersionDb | null>;
+  getModel(publicationId: string, number: number): Promise<ModelDocument | null>;
+  /** The number of the newest version that was applied. */
+  appliedVersion(publicationId: string): Promise<number | null>;
+  /** The newest version that was captured. */
+  capturedVersion(publicationId: string): Promise<number | null>;
+  /** The newest version that applying was asked for. */
+  requestedVersion(publicationId: string): Promise<number | null>;
+  insertItems(
+    publicationId: string,
+    number: number,
+    items: readonly PublicationItemDb[]
+  ): Promise<void>;
+  /** Completes the version, once. */
+  completeCapture(publicationId: string, number: number, capture: VersionCapture): Promise<boolean>;
+  setApplyRun(
+    publicationId: string,
+    number: number,
+    run: { run_id: string; token_id: string | null }
+  ): Promise<void>;
+  markApplied(publicationId: string, number: number, at: Date): Promise<void>;
+  /** In order, after the given one. */
+  listItems(
+    publicationId: string,
+    number: number,
+    afterOrdinal: number,
+    limit: number
+  ): Promise<PublicationItemDb[]>;
+  listItemIds(
+    publicationId: string,
+    number: number
+  ): Promise<Pick<PublicationItemDb, 'source_id' | 'role'>[]>;
+  /** Forgets the records of the versions before this one. */
+  deleteItemsBefore(publicationId: string, number: number): Promise<void>;
+
+  /** What a workspace received from another, by upstream id. */
+  listReceived(workspaceId: string, sourceWorkspaceId: string): Promise<ReceivedRecordDb[]>;
+  getReceived(
+    workspaceId: string,
+    sourceWorkspaceId: string,
+    sourceId: string
+  ): Promise<ReceivedRecordDb | null>;
+  putReceived(record: ReceivedRecordDb): Promise<void>;
+  /**
+   * Points what was received as one record at another, for when the two are merged. Where the other
+   * already receives a record of the same workspace, what moves no longer updates it.
+   */
+  moveReceived(workspaceId: string, from: string, to: string): Promise<void>;
+};
+
+export const versionColumns = `v.publication_id, v.number, v.created_by, v.token_id, v.created_at,
+  v.capture_run_id, v.captured_at, v.notes, v.selected_records, v.referenced_records,
+  v.apply_run_id, v.apply_token_id, v.applied_at, c.status AS capture_status,
+  c.error AS capture_error, a.status AS apply_status, a.error AS apply_error,
+  a.progress_failed AS apply_failed`;
+export const versionTables = `workspace_publication_version v
+  LEFT JOIN job_run c ON c.id = v.capture_run_id
+  LEFT JOIN job_run a ON a.id = v.apply_run_id`;

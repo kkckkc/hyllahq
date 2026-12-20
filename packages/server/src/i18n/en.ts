@@ -104,6 +104,7 @@ export const en = {
     bulkAction: 'Bulk action',
     delivery: 'Delivery',
     release: 'Release',
+    workspacePublication: 'Publication between workspaces',
     connector: 'Connector run',
     translation: 'Translation job',
     other: 'Background job',
