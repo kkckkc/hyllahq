@@ -44,6 +44,7 @@ import { SqliteSavedViewsDatabase } from '../domain/savedViews/db/sqliteSavedVie
 import { SqliteAssetDeliveryDatabase } from '../domain/assets/db/sqliteAssetDelivery';
 import { SqliteAssetLinksDatabase } from '../domain/assets/db/sqliteAssetLinks';
 import { SqliteAssetsDatabase } from '../domain/assets/db/sqliteAssets';
+import { SqliteWorkspacePublicationsDatabase } from '../domain/workspacePublications/db/sqliteWorkspacePublications';
 import { SqliteWorkspaceDatabase } from '../domain/workspace/db/sqliteWorkspace';
 import { SqliteListingsDatabase } from '../domain/listings/db/sqliteListings';
 import { SqliteReleasesDatabase } from '../domain/releases/db/sqliteReleases';
@@ -57,6 +58,7 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   jobFiles: new SqliteJobFilesDatabase(db),
   importSources: new SqliteImportSourcesDatabase(db),
   workspaces: new SqliteWorkspaceDatabase(db),
+  workspacePublications: new SqliteWorkspacePublicationsDatabase(db),
   attributes: new SqliteAttributesDatabase(db),
   entities: new SqliteEntitiesDatabase(db),
   values: new SqliteValuesDatabase(db),

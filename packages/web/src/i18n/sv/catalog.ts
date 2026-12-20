@@ -379,6 +379,7 @@ export const catalog: Translation<typeof en.catalog> = {
   inheritedFromGroup: 'Ärvt från gruppen {{group}}',
   theDefault: 'Standard',
   onAParent: 'på en överordnad post',
+  sourceUpstream: 'Uppströms ({{workspace}})',
   handEdit: 'Redigerat för hand',
   userApiToken: '{{user}} (API-token {{token}})',
   sharedBy: 'Delad av {{user}}',

@@ -20,6 +20,7 @@ describe('sourceLabel', () => {
   it('calls the UI source a hand edit and leaves other sources as they are', () => {
     expect(sourceLabel('ui')).toBe('Hand edit');
     expect(sourceLabel('import:erp')).toBe('import:erp');
+    expect(sourceLabel('upstream:hq')).toBe('Upstream (hq)');
     expect(sourceLabel('translation:acme.tms')).toBe('Translation service (acme.tms)');
   });
 });

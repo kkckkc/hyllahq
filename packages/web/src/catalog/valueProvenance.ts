@@ -7,9 +7,13 @@ import {
   UI_SOURCE
 } from '@hyllahq/api-types/attributeOwnership';
 import { AI_TRANSLATION_SERVICE } from '@hyllahq/api-types/translationsContract';
+import { upstreamSource } from '@hyllahq/api-types/workspacePublicationsContract';
 import { providerLabel } from '../ai/aiFormat';
 import type { ValueProvenance } from '@hyllahq/api-types/valuesContract';
 import { relativeTime } from './relativeTime';
+
+/** What names the source of the values another workspace publishes here. */
+const UPSTREAM_PREFIX = upstreamSource('');
 
 /**
  * A source as people say it: hand edits, AI and translation services by name, other sources by
@@ -24,6 +28,9 @@ export const sourceLabel = (source: string, ruleNames?: ReadonlyMap<string, stri
   if (source === translationSource(AI_TRANSLATION_SERVICE)) return t('translations.sourceAi');
   if (isTranslationSource(source)) {
     return t('translations.sourceService', { service: source.slice('translation:'.length) });
+  }
+  if (source.startsWith(UPSTREAM_PREFIX)) {
+    return t('catalog.sourceUpstream', { workspace: source.slice(UPSTREAM_PREFIX.length) });
   }
   if (!isAiSource(source)) return source;
   return t('ai.sourceAi', { provider: providerLabel(source.slice('ai:'.length)) });

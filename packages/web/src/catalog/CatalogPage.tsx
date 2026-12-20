@@ -44,6 +44,7 @@ import { GenerateContentDialog, hasContentGeneration } from '../ai/GenerateConte
 import { aiStatusQuery } from '../ai/aiQueries';
 import { ClassifyManyDialog } from '../ai/ClassifyManyDialog';
 import { ExtractDialog } from '../ai/ExtractDialog';
+import { PublishToWorkspaceDialog } from '../workspacePublications/PublishToWorkspaceDialog';
 import { selectedText } from './bulk/bulkText';
 import { selectionOf, useRecordSelection } from './bulk/recordSelection';
 import { formatSignal, kindLabel, signalChipLabel } from './signalFormat';
@@ -194,6 +195,7 @@ export const CatalogPage = ({
 
   // Choosing another filter starts the selection over; paging keeps it
   const selection = useRecordSelection(JSON.stringify([entityTypeId, filter]));
+  const [publishOpen, setPublishOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [classifyOpen, setClassifyOpen] = useState(false);
   const [extractOpen, setExtractOpen] = useState(false);
@@ -621,6 +623,16 @@ export const CatalogPage = ({
                       {t('channels.createRelease')}
                     </Button>
                   )}
+                  {canRelease && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      tone="neutral"
+                      onClick={() => setPublishOpen(true)}
+                    >
+                      {t('workspacePublications.publishToWorkspace')}
+                    </Button>
+                  )}
                   <Button variant="ghost" tone="neutral" size="sm" onClick={selection.clear}>
                     {t('catalog.clear')}
                   </Button>
@@ -761,6 +773,13 @@ export const CatalogPage = ({
             setReleaseChannel(channel);
           }}
           onClose={() => setReleaseOpen(false)}
+        />
+      )}
+      {publishOpen && selectedCount > 0 && (
+        <PublishToWorkspaceDialog
+          selection={selectionOf(entityTypeId, selection, filter)}
+          selectionLabel={selectedText(selectedCount)}
+          onClose={() => setPublishOpen(false)}
         />
       )}
       {releaseChannel && (

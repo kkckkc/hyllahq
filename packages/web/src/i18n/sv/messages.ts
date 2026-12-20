@@ -47,12 +47,14 @@ import { transfers } from './transfers';
 import { translations } from './translations';
 import { types } from './types';
 import { users } from './users';
+import { workspacePublications } from './workspacePublications';
 import { workspaces } from './workspaces';
 
 export const sv = {
   tasks,
   signals,
   suppliers,
+  workspacePublications,
   systemRoles,
   components,
   ai,

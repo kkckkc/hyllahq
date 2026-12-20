@@ -37,6 +37,8 @@ import {
   createPublicationSweep,
   publicationSchedule
 } from '@hyllahq/server/domain/releases/publicationJob';
+import { createPublicationApplyJob } from '@hyllahq/server/domain/workspacePublications/applyPublicationJob';
+import { createPublicationCaptureJob } from '@hyllahq/server/domain/workspacePublications/publicationCaptureJob';
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { createAmazonStatusJob } from '@hyllahq/server/domain/deliveries/amazon/amazonStatusJob';
 import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
@@ -111,6 +113,8 @@ const main = async () => {
       createGdsnResponseJob(db, config),
       createAmazonStatusJob(db, config),
       createReleaseJob(db),
+      createPublicationCaptureJob(db),
+      createPublicationApplyJob(db, storage),
       createPublicationJob(db),
       createPublicationSweep(db),
       ...createEmailJobs(db, emailSender),

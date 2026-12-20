@@ -375,6 +375,7 @@ export const catalog = {
   inheritedFromGroup: 'Inherited from the group {{group}}',
   theDefault: 'The default',
   onAParent: 'on a parent',
+  sourceUpstream: 'Upstream ({{workspace}})',
   handEdit: 'Hand edit',
   userApiToken: '{{user}} (API token {{token}})',
   sharedBy: 'Shared by {{user}}',

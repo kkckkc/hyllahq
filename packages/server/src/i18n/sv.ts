@@ -108,6 +108,7 @@ export const sv: Translation<typeof en> = {
     bulkAction: 'Massåtgärd',
     delivery: 'Leveransen',
     release: 'Publiceringen',
+    workspacePublication: 'Publiceringen mellan arbetsytor',
     connector: 'Anslutningskörningen',
     translation: 'Översättningsjobbet',
     other: 'Bakgrundsjobbet',

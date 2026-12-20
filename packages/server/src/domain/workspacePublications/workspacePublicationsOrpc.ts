@@ -1,0 +1,533 @@
+import { randomUUID } from 'node:crypto';
+import {
+  PUBLICATION_LISTED_ERRORS,
+  PUBLICATION_PREVIEW_TITLES,
+  type PublicationVersion,
+  type WorkspacePublication,
+  workspacePublicationsContract,
+  type WorkspaceSubscription
+} from '@hyllahq/api-types/workspacePublicationsContract';
+import { implement, ORPCError } from '@orpc/server';
+import type { DatabaseAdapter } from '../../db/database';
+import { DatabaseError } from '../../db/databaseError';
+import { type AuthenticatedEvent, auditContextOf, tokenIdOf } from '../../middleware/auth';
+import type { FileStorage } from '../../storage/fileStorage';
+import { enforceAccess } from '../../utils/access';
+import { createOrpcHandler } from '../../utils/orpcHandler';
+import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import { recordAudit, snapshot } from '../audit/auditService';
+import { enqueueJob } from '../jobs/enqueueJob';
+import type { JobRunStatus } from '../jobs/db/jobsDatabase';
+import { withdrawnRecords } from './applyPublicationJob';
+import { titled } from './capturePublication';
+import type {
+  PublicationVersionDb,
+  WorkspacePublicationDb
+} from './db/workspacePublicationsDatabase';
+import { requirePublisher, requireReceiver } from './publicationAccess';
+import { publicationCaptureJobType } from './publicationCaptureJob';
+import { planSchema, previousModel } from './publicationSchema';
+import { publishedRecords } from './publishedRecords';
+import { queueApply } from './queueApply';
+
+type Context = { db: DatabaseAdapter; storage: FileStorage; event: AuthenticatedEvent };
+const base = implement(workspacePublicationsContract).$context<Context>().use(enforceAccess);
+
+const VERSIONS_LISTED = 20;
+
+const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
+const conflict = (message: string) => new ORPCError('CONFLICT', { message });
+
+const isPending = (status: JobRunStatus | null) => status === 'queued' || status === 'running';
+
+/** Which side of a publication a workspace is on: publishing or receiving. */
+type Side = 'workspace_id' | 'target_workspace_id';
+
+const applyStatus = (row: PublicationVersionDb): PublicationVersion['apply']['status'] => {
+  if (row.apply_run_id === null) return null;
+  if (row.apply_status === 'queued') return 'waiting';
+  if (row.apply_status === 'running') return 'running';
+  // Finished runs are cleaned up after a while, and what they did stays
+  if (row.apply_status === 'failed' || row.apply_status === 'cancelled') return 'failed';
+  return row.applied_at === null ? 'failed' : 'done';
+};
+
+/**
+ * A version as one side sees it: what went wrong in a workspace, and which records it holds back,
+ * is told only there.
+ */
+const toVersion = (row: PublicationVersionDb, side: Side): PublicationVersion => {
+  const upstream = side === 'workspace_id';
+  const captured = row.captured_at !== null;
+  const status = captured ? 'ready' : isPending(row.capture_status) ? 'capturing' : 'failed';
+  const apply = applyStatus(row);
+  return {
+    number: row.number,
+    created_at: row.created_at.toISOString(),
+    status,
+    error:
+      status === 'failed'
+        ? ((upstream ? row.capture_error : null) ?? 'The version was not captured')
+        : null,
+    selected_records: row.selected_records,
+    referenced_records: row.referenced_records,
+    notes: upstream ? row.notes : [],
+    apply: {
+      status: apply,
+      applied_at: row.applied_at?.toISOString() ?? null,
+      error:
+        apply === 'failed' && !upstream ? (row.apply_error ?? 'A newer version replaced it') : null,
+      failed_records: upstream ? 0 : (row.apply_failed ?? 0),
+      run_id: upstream ? null : row.apply_run_id
+    }
+  };
+};
+
+/** What both sides see of a publication. */
+const toShared = async (db: DatabaseAdapter, row: WorkspacePublicationDb, side: Side) => {
+  const [latest] = await db.workspacePublications.listVersions(row.id, 1);
+  return {
+    id: row.id,
+    name: row.name,
+    status: row.status,
+    created_at: row.created_at.toISOString(),
+    latest_version: latest === undefined ? null : toVersion(latest, side),
+    applied_version: await db.workspacePublications.appliedVersion(row.id)
+  };
+};
+
+const toPublication = async (
+  db: DatabaseAdapter,
+  row: WorkspacePublicationDb
+): Promise<WorkspacePublication> => ({
+  ...(await toShared(db, row, 'workspace_id')),
+  target_workspace: row.target_workspace_id,
+  selections: row.selections,
+  withdrawn: await titled(db, row.workspace_id, row.excluded_ids)
+});
+
+const toSubscription = async (
+  db: DatabaseAdapter,
+  row: WorkspacePublicationDb
+): Promise<WorkspaceSubscription> => ({
+  ...(await toShared(db, row, 'target_workspace_id')),
+  source_workspace: {
+    id: row.workspace_id,
+    name: (await db.workspaces.getWorkspace(row.workspace_id))?.name ?? row.workspace_id
+  },
+  auto_apply: row.auto_apply
+});
+
+const load = async (
+  db: DatabaseAdapter,
+  side: Side,
+  { workspace, id }: { workspace: string; id: string },
+  lock = false
+) => {
+  const row = await (lock
+    ? db.workspacePublications.getPublicationForUpdate(id)
+    : db.workspacePublications.getPublication(id));
+  return found(row?.[side] === workspace ? row : null, 'Publication not found');
+};
+
+/** What the audit log keeps: the receiving workspace is not told which records are selected. */
+const audited = (row: WorkspacePublicationDb, workspace: string) => {
+  if (row.workspace_id === workspace) return snapshot(row);
+  const { selections: _selections, excluded_ids: _excluded, created_by: _creator, ...rest } = row;
+  return snapshot(rest);
+};
+
+const audit = (
+  tx: DatabaseAdapter,
+  event: AuthenticatedEvent,
+  workspace: string,
+  action: 'create' | 'update' | 'delete',
+  before: WorkspacePublicationDb | undefined,
+  after: WorkspacePublicationDb | undefined
+) => {
+  const row = (after ?? before)!;
+  return recordAudit(tx, auditContextOf(event, workspace), [
+    {
+      kind: 'workspace_publication',
+      targetId: row.id,
+      label: row.name,
+      action,
+      old: before && audited(before, workspace),
+      new: after && audited(after, workspace)
+    }
+  ]);
+};
+
+/** Changes a publication from one side, which the audit log of that side records. */
+const change = (
+  { db, event }: Context,
+  side: Side,
+  input: { workspace: string; id: string },
+  apply: (
+    row: WorkspacePublicationDb,
+    tx: DatabaseAdapter
+  ) => Partial<WorkspacePublicationDb> | Promise<Partial<WorkspacePublicationDb>>
+) =>
+  db.core.transaction(async tx => {
+    const row = await load(tx, side, input, true);
+    const updated = { ...row, ...(await apply(row, tx)), updated_at: new Date() };
+    await tx.workspacePublications.updatePublication(updated);
+    await audit(tx, event, input.workspace, 'update', row, updated);
+    return updated;
+  });
+
+const requireTypes = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  selections: WorkspacePublicationDb['selections']
+) => {
+  for (const { entity_type_id } of selections) {
+    found(await db.entities.getEntityType(workspace, entity_type_id), 'Entity type not found');
+  }
+};
+
+/** Whether what the workspace publishes ends up, directly or through others, in the other. */
+const reaches = async (db: DatabaseAdapter, from: string, to: string) => {
+  const visited = new Set([from]);
+  for (const workspace of visited) {
+    for (const row of await db.workspacePublications.listBySource(workspace)) {
+      if (row.status !== 'active') continue;
+      if (row.target_workspace_id === to) return true;
+      visited.add(row.target_workspace_id);
+    }
+  }
+  return false;
+};
+
+const router = base.router({
+  publications: {
+    list: base.publications.list.handler(async ({ input, context: { db, event } }) => {
+      await requireWorkspace(db, input.workspace);
+      requirePublisher(event.context.access!);
+      const rows = await db.workspacePublications.listBySource(input.workspace);
+      return Promise.all(rows.map(row => toPublication(db, row)));
+    }),
+
+    create: base.publications.create.handler(async ({ input, context: { db, event } }) => {
+      const { workspace, target_workspace, name, selections } = input;
+      await requireWorkspace(db, workspace);
+      requirePublisher(event.context.access!);
+      if (target_workspace === workspace) {
+        throw badRequest('A workspace cannot publish to itself');
+      }
+      await requireTypes(db, workspace, selections);
+      const now = new Date();
+      const row: WorkspacePublicationDb = {
+        id: randomUUID(),
+        workspace_id: workspace,
+        target_workspace_id: target_workspace,
+        name,
+        selections,
+        excluded_ids: [],
+        status: 'offered',
+        auto_apply: false,
+        created_by: event.context.user.id,
+        accepted_by: null,
+        created_at: now,
+        updated_at: now
+      };
+      try {
+        await db.core.transaction(async tx => {
+          await tx.workspacePublications.createPublication(row);
+          await audit(tx, event, workspace, 'create', undefined, row);
+        });
+      } catch (error) {
+        if (error instanceof DatabaseError && error.code === 'unique') {
+          throw conflict('This workspace already publishes to that workspace');
+        }
+        throw error;
+      }
+      return toPublication(db, row);
+    }),
+
+    update: base.publications.update.handler(async ({ input, context }) => {
+      requirePublisher(context.event.context.access!);
+      await requireTypes(context.db, input.workspace, input.selections);
+      const { name, selections } = input;
+      return toPublication(
+        context.db,
+        await change(context, 'workspace_id', input, () => ({ name, selections }))
+      );
+    }),
+
+    offer: base.publications.offer.handler(async ({ input, context }) => {
+      requirePublisher(context.event.context.access!);
+      const updated = await change(context, 'workspace_id', input, row => {
+        if (row.status === 'active') throw conflict('The workspaces are connected already');
+        return { status: 'offered' };
+      });
+      return toPublication(context.db, updated);
+    }),
+
+    delete: base.publications.delete.handler(async ({ input, context: { db, event } }) => {
+      requirePublisher(event.context.access!);
+      await db.core.transaction(async tx => {
+        const row = await load(tx, 'workspace_id', input, true);
+        await tx.workspacePublications.deletePublication(row.id);
+        await audit(tx, event, input.workspace, 'delete', row, undefined);
+      });
+      return { ok: true };
+    }),
+
+    preview: base.publications.preview.handler(async ({ input, context: { db, event } }) => {
+      const access = event.context.access!;
+      requirePublisher(access);
+      const row = await load(db, 'workspace_id', input);
+      const { records } = await publishedRecords(
+        db,
+        access,
+        row.workspace_id,
+        row.selections,
+        new Set(row.excluded_ids)
+      );
+      const latest = await db.workspacePublications.capturedVersion(row.id);
+      const before =
+        latest === null
+          ? []
+          : (await db.workspacePublications.listItemIds(row.id, latest))
+              .filter(item => item.role === 'selected')
+              .map(item => item.source_id);
+      const known = new Set(before);
+      const withdrawn = before.filter(id => !records.has(id));
+      return {
+        records: records.size,
+        added: [...records.keys()].filter(id => !known.has(id)).length,
+        withdrawn: withdrawn.length,
+        withdrawn_records: await titled(
+          db,
+          row.workspace_id,
+          withdrawn.slice(0, PUBLICATION_PREVIEW_TITLES)
+        )
+      };
+    }),
+
+    publish: base.publications.publish.handler(async ({ input, context: { db, event } }) => {
+      requirePublisher(event.context.access!);
+      return db.core.transaction(async tx => {
+        const row = await load(tx, 'workspace_id', input, true);
+        if (row.selections.length === 0) throw badRequest('Choose what to publish first');
+        const [latest] = await tx.workspacePublications.listVersions(row.id, 1);
+        if (latest && latest.captured_at === null && isPending(latest.capture_status)) {
+          throw conflict('A version is being made already');
+        }
+        const number = (latest?.number ?? 0) + 1;
+        const now = new Date();
+        const userId = event.context.user.id;
+        const run = await enqueueJob(
+          tx,
+          publicationCaptureJobType,
+          { publication_id: row.id, number },
+          { workspaceId: row.workspace_id, createdBy: userId, now }
+        );
+        await tx.workspacePublications.createVersion({
+          publication_id: row.id,
+          number,
+          created_by: userId,
+          token_id: tokenIdOf(event),
+          created_at: now,
+          capture_run_id: run.id
+        });
+        return toVersion(
+          (await tx.workspacePublications.getVersion(row.id, number))!,
+          'workspace_id'
+        );
+      });
+    }),
+
+    versions: base.publications.versions.handler(async ({ input, context: { db, event } }) => {
+      requirePublisher(event.context.access!);
+      const row = await load(db, 'workspace_id', input);
+      return (await db.workspacePublications.listVersions(row.id, VERSIONS_LISTED)).map(version =>
+        toVersion(version, 'workspace_id')
+      );
+    }),
+
+    withdraw: base.publications.withdraw.handler(async ({ input, context }) => {
+      requirePublisher(context.event.context.access!);
+      const updated = await change(context, 'workspace_id', input, async (row, tx) => {
+        const ids = [...new Set(input.record_ids)];
+        if ((await tx.entities.getEntities(input.workspace, ids)).length < ids.length) {
+          throw new ORPCError('NOT_FOUND', { message: 'Entity not found' });
+        }
+        return { excluded_ids: [...new Set([...row.excluded_ids, ...ids])] };
+      });
+      return toPublication(context.db, updated);
+    }),
+
+    reinstate: base.publications.reinstate.handler(async ({ input, context }) => {
+      requirePublisher(context.event.context.access!);
+      const updated = await change(context, 'workspace_id', input, row => ({
+        excluded_ids: row.excluded_ids.filter(id => !input.record_ids.includes(id))
+      }));
+      return toPublication(context.db, updated);
+    })
+  },
+
+  subscriptions: {
+    list: base.subscriptions.list.handler(async ({ input, context: { db, event } }) => {
+      await requireWorkspace(db, input.workspace);
+      requireReceiver(event.context.access!);
+      const rows = await db.workspacePublications.listByTarget(input.workspace);
+      return Promise.all(rows.map(row => toSubscription(db, row)));
+    }),
+
+    accept: base.subscriptions.accept.handler(async ({ input, context }) => {
+      requireReceiver(context.event.context.access!);
+      const userId = context.event.context.user.id;
+      const updated = await change(context, 'target_workspace_id', input, async (row, tx) => {
+        if (row.status !== 'offered') throw conflict('The offer is no longer open');
+        if (await reaches(tx, row.target_workspace_id, row.workspace_id)) {
+          throw conflict(
+            'This workspace publishes to the other one, directly or through others, so its records would come back to it'
+          );
+        }
+        const accepted = {
+          status: 'active' as const,
+          auto_apply: input.auto_apply,
+          accepted_by: userId
+        };
+        const ready = await tx.workspacePublications.capturedVersion(row.id);
+        if (input.auto_apply && ready !== null) {
+          await queueApply(tx, row, ready, { userId, tokenId: null });
+        }
+        return accepted;
+      });
+      return toSubscription(context.db, updated);
+    }),
+
+    update: base.subscriptions.update.handler(async ({ input, context }) => {
+      requireReceiver(context.event.context.access!);
+      const updated = await change(context, 'target_workspace_id', input, row => {
+        if (row.status !== 'active') throw conflict('The workspaces are not connected');
+        // Automatic versions run as whoever asked for that
+        return { auto_apply: input.auto_apply, accepted_by: context.event.context.user.id };
+      });
+      return toSubscription(context.db, updated);
+    }),
+
+    disconnect: base.subscriptions.disconnect.handler(async ({ input, context }) => {
+      requireReceiver(context.event.context.access!);
+      const updated = await change(context, 'target_workspace_id', input, row => ({
+        status: row.status === 'offered' || row.status === 'declined' ? 'declined' : 'disconnected',
+        auto_apply: false
+      }));
+      return toSubscription(context.db, updated);
+    }),
+
+    versions: base.subscriptions.versions.handler(async ({ input, context: { db, event } }) => {
+      requireReceiver(event.context.access!);
+      const row = await load(db, 'target_workspace_id', input);
+      return (await db.workspacePublications.listVersions(row.id, VERSIONS_LISTED)).map(version =>
+        toVersion(version, 'target_workspace_id')
+      );
+    }),
+
+    preview: base.subscriptions.preview.handler(async ({ input, context }) => {
+      const { db, event, storage } = context;
+      requireReceiver(event.context.access!);
+      const row = await load(db, 'target_workspace_id', input);
+      const model = found(
+        await db.workspacePublications.getModel(row.id, input.version),
+        'Version not found'
+      );
+      const applied = await db.workspacePublications.appliedVersion(row.id);
+      if (applied !== null && input.version < applied) {
+        throw conflict('A newer version has been applied');
+      }
+      const { report, mismatched } = await planSchema(
+        { db, event, storage, workspace: input.workspace },
+        model,
+        await previousModel(db, row, input.version)
+      );
+      const received = await db.workspacePublications.listReceived(
+        input.workspace,
+        row.workspace_id
+      );
+      const known = new Set(received.map(record => record.source_id));
+      const items = await db.workspacePublications.listItemIds(row.id, input.version);
+      const added = items.filter(item => !known.has(item.source_id)).length;
+      const withdrawn = withdrawnRecords(received, new Set(items.map(item => item.source_id)));
+      return {
+        schema_changes: report.changes,
+        problems: report.problems,
+        mismatched_attributes: mismatched,
+        added,
+        existing: items.length - added,
+        withdrawn: withdrawn.length,
+        withdrawn_records: await titled(
+          db,
+          input.workspace,
+          withdrawn.slice(0, PUBLICATION_PREVIEW_TITLES).map(record => record.entity_id)
+        )
+      };
+    }),
+
+    errors: base.subscriptions.errors.handler(async ({ input, context: { db, event } }) => {
+      requireReceiver(event.context.access!);
+      const row = await load(db, 'target_workspace_id', input);
+      const version = found(
+        await db.workspacePublications.getVersion(row.id, input.version),
+        'Version not found'
+      );
+      if (version.apply_run_id === null) return [];
+      const errors = await db.jobs.listRecordErrors(
+        version.apply_run_id,
+        0,
+        PUBLICATION_LISTED_ERRORS
+      );
+      const ids = [...new Set(errors.flatMap(error => error.entity_id ?? []))];
+      const titles = new Map(
+        (await titled(db, input.workspace, ids)).map(record => [record.id, record.title])
+      );
+      return errors.map(error => ({
+        source_id: error.record_key,
+        entity_id: error.entity_id,
+        title: (error.entity_id !== null && titles.get(error.entity_id)) || null,
+        field: error.field,
+        message: error.message
+      }));
+    }),
+
+    apply: base.subscriptions.apply.handler(async ({ input, context: { db, event } }) => {
+      requireReceiver(event.context.access!);
+      return db.core.transaction(async tx => {
+        const row = await load(tx, 'target_workspace_id', input, true);
+        if (row.status !== 'active') throw conflict('Accept the offer first');
+        const version = found(
+          await tx.workspacePublications.getVersion(row.id, input.version),
+          'Version not found'
+        );
+        if (version.captured_at === null) throw conflict('The version is not ready');
+        const applied = await tx.workspacePublications.appliedVersion(row.id);
+        if (applied !== null && input.version < applied) {
+          throw conflict('A newer version has been applied');
+        }
+        const requested = await tx.workspacePublications.requestedVersion(row.id);
+        const latest =
+          requested === null ? null : await tx.workspacePublications.getVersion(row.id, requested);
+        if (latest && isPending(latest.apply_status)) {
+          throw conflict('A version is being applied already');
+        }
+        if (requested !== null && requested > input.version) {
+          throw conflict('Applying a newer version has been started; apply that one');
+        }
+        await queueApply(tx, row, input.version, {
+          userId: event.context.user.id,
+          tokenId: tokenIdOf(event)
+        });
+        return toVersion(
+          (await tx.workspacePublications.getVersion(row.id, input.version))!,
+          'target_workspace_id'
+        );
+      });
+    })
+  }
+});
+
+export const createWorkspacePublicationsHandler = (db: DatabaseAdapter, storage: FileStorage) =>
+  createOrpcHandler(router, event => ({ db, storage, event: event as AuthenticatedEvent }));

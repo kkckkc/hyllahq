@@ -409,6 +409,19 @@ export const PAGES = [
     }
   },
   {
+    id: 'shared-workspaces',
+    get label() {
+      return t('workspacePublications.title');
+    },
+    section: 'settings',
+    to: '/$workspace/settings/shared-workspaces',
+    visible: ({ access }) =>
+      access !== undefined && authorize(access, 'schema.edit') && authorize(access, 'data.view'),
+    get keywords() {
+      return t('navigation.keywordsSharedWorkspaces');
+    }
+  },
+  {
     id: 'audit-log',
     get label() {
       return t('common.auditLog');

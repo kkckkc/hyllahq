@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { additiveModel } from './additiveModel';
+import { attribute, family, group, locale, model, type } from './testing/modelFixture';
+
+const option = (code: string, label = code) => ({ code, label, retired: false });
+const colour = (...options: ReturnType<typeof option>[]) =>
+  attribute('colour', ['basic'], 'select', { options });
+
+const published = model({
+  locales: [locale('en'), locale('sv', 'en')],
+  attribute_groups: [group('basic'), group('extra')],
+  attributes: [attribute('name', ['basic']), colour(option('red'), option('blue'))],
+  entity_types: [type('product', ['basic', 'extra'])],
+  families: [family('product', 'default')],
+  variant_definitions: []
+});
+const empty = model({
+  locales: [],
+  attribute_groups: [],
+  attributes: [],
+  entity_types: [],
+  families: [],
+  variant_definitions: []
+});
+const find = <T extends { code: string }>(items: T[] | undefined, code: string) =>
+  items?.find(item => item.code === code);
+
+describe('additiveModel', () => {
+  it('adds everything to an empty workspace', () => {
+    const { document, changed } = additiveModel(empty, published, null);
+    expect(changed).toBe(true);
+    expect(document).toEqual(published);
+  });
+
+  it('changes nothing when all is there', () => {
+    expect(additiveModel(published, published, null)).toEqual({
+      document: published,
+      changed: false,
+      mismatched: []
+    });
+  });
+
+  it('keeps what is here and only extends it', () => {
+    const mine = model({
+      ...published,
+      attributes: [
+        { ...attribute('name', ['basic']), label: 'Local', sources: ['upstream:hq', 'ui'] },
+        colour(option('green'), option('red', 'Rouge')),
+        attribute('own', ['basic'])
+      ],
+      entity_types: [type('product', ['basic'])]
+    });
+    const { document } = additiveModel(mine, published, null);
+    expect(find(document.attributes, 'name')).toEqual(mine.attributes![0]);
+    expect(find(document.attributes, 'colour')?.config).toEqual({
+      options: [option('green'), option('red', 'Rouge'), option('blue')]
+    });
+    expect(find(document.attributes, 'own')).toBeDefined();
+    expect(document.entity_types?.[0]?.base_groups).toEqual(['basic', 'extra']);
+  });
+
+  it('does not bring back what was removed here since the last version', () => {
+    const mine = model({
+      ...published,
+      locales: [locale('en')],
+      attribute_groups: [group('basic')],
+      entity_types: [type('product', ['basic'])]
+    });
+    expect(additiveModel(mine, published, published).changed).toBe(false);
+    expect(additiveModel(mine, published, null).changed).toBe(true);
+  });
+
+  it('drops references to what is not here', () => {
+    const previous = model({ locales: [locale('en')], attribute_groups: [group('basic')] });
+    const { document } = additiveModel(empty, published, previous);
+    expect(find(document.locales, 'sv')?.fallback_code).toBeNull();
+    expect(find(document.attributes, 'name')?.groups).toEqual([]);
+    expect(document.entity_types?.[0]?.base_groups).toEqual(['extra']);
+  });
+
+  it('leaves an attribute of another type alone and names it', () => {
+    const mine = model({
+      ...published,
+      attributes: [attribute('name', ['basic'], 'number'), colour()]
+    });
+    const { document, mismatched } = additiveModel(mine, published, null);
+    expect(mismatched).toEqual(['name']);
+    expect(find(document.attributes, 'name')?.type).toBe('number');
+  });
+});

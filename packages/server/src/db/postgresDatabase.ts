@@ -44,6 +44,7 @@ import { PostgresAssetDeliveryDatabase } from '../domain/assets/db/postgresAsset
 import { PostgresAssetLinksDatabase } from '../domain/assets/db/postgresAssetLinks';
 import { PostgresAssetsDatabase } from '../domain/assets/db/postgresAssets';
 import { PostgresWebhooksDatabase } from '../domain/webhooks/db/postgresWebhooks';
+import { PostgresWorkspacePublicationsDatabase } from '../domain/workspacePublications/db/postgresWorkspacePublications';
 import { PostgresWorkspaceDatabase } from '../domain/workspace/db/postgresWorkspace';
 import { PostgresListingsDatabase } from '../domain/listings/db/postgresListings';
 import { PostgresReleasesDatabase } from '../domain/releases/db/postgresReleases';
@@ -57,6 +58,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   jobFiles: new PostgresJobFilesDatabase(sql),
   importSources: new PostgresImportSourcesDatabase(sql),
   workspaces: new PostgresWorkspaceDatabase(sql),
+  workspacePublications: new PostgresWorkspacePublicationsDatabase(sql),
   attributes: new PostgresAttributesDatabase(sql),
   entities: new PostgresEntitiesDatabase(sql),
   values: new PostgresValuesDatabase(sql),
@@ -147,6 +149,7 @@ export const createPostgresDatabase = async (
     jobFiles: new PostgresJobFilesDatabase(sql),
     importSources: new PostgresImportSourcesDatabase(sql),
     workspaces: new PostgresWorkspaceDatabase(sql),
+    workspacePublications: new PostgresWorkspacePublicationsDatabase(sql),
     attributes: new PostgresAttributesDatabase(sql),
     entities: new PostgresEntitiesDatabase(sql),
     values: new PostgresValuesDatabase(sql),

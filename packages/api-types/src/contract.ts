@@ -63,6 +63,7 @@ import { validationContract } from './validationContract';
 import { valuesContract } from './valuesContract';
 import { variantDefinitionsContract } from './variantDefinitionsContract';
 import { webhooksContract } from './webhooksContract';
+import { workspacePublicationsContract } from './workspacePublicationsContract';
 import { workspacesContract } from './workspacesContract';
 
 export const healthContract = {
@@ -138,7 +139,8 @@ export const protectedContract = {
   ...extensionsContract,
   ...aiContract,
   ...modelTransferContract,
-  ...modelProposalContract
+  ...modelProposalContract,
+  ...workspacePublicationsContract
 };
 
 // Dev routes use their own local-access and developer-key checks instead of normal user sessions.

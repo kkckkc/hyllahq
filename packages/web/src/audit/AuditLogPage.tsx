@@ -143,6 +143,15 @@ const KINDS: {
     }
   },
   {
+    value: 'workspace_publication',
+    get label() {
+      return t('workspacePublications.title');
+    },
+    get noun() {
+      return t('workspacePublications.nounPublication');
+    }
+  },
+  {
     value: 'catalog',
     get label() {
       return t('common.catalogs');

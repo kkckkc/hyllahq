@@ -26,6 +26,7 @@ import { PortalRequestPage } from './supplierPortal/PortalRequestPage';
 import { PortalRequestsPage } from './supplierPortal/PortalRequestsPage';
 import { PortalShell } from './supplierPortal/PortalShell';
 import { SupplierPage } from './suppliers/SupplierPage';
+import { SharedWorkspacesPage } from './workspacePublications/SharedWorkspacesPage';
 import { SuppliersPage } from './suppliers/SuppliersPage';
 import { UsersPage } from './users/UsersPage';
 import { AuditLogPage } from './audit/AuditLogPage';
@@ -585,6 +586,13 @@ const modelTransferRoute = createRoute({
   component: ModelTransferPage
 });
 
+const sharedWorkspacesRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => settingsRoute,
+  path: '/shared-workspaces',
+  component: SharedWorkspacesPage
+});
+
 const auditLogRoute = createRoute({
   beforeLoad: requireCan('audit.view'),
   getParentRoute: () => settingsRoute,
@@ -924,6 +932,7 @@ export const router = createRouter({
           webhooksRoute,
           aiSettingsRoute,
           modelTransferRoute,
+          sharedWorkspacesRoute,
           auditLogRoute,
           jobsRoute
         ])

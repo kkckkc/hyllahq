@@ -633,7 +633,7 @@ it, its variation theme and what fills its attributes.
 
 A **catalog** groups an assortment and its merchandising within one workspace. Catalogs, and the
 channels and category trees that belong to them, and the assortment of root records are built.
-Catalog-scoped content and roles limited to catalogs are built too; derived workspaces are planned.
+Catalog-scoped content, roles limited to catalogs and derived workspaces are built too.
 A **derived workspace** receives a selected publication from another workspace and manages its own
 data and publishing. Either can be used on its own. A derived workspace can also have catalogs of
 its own.
@@ -672,17 +672,43 @@ products and their dependencies from an upstream workspace. This supports deploy
 local team needs its own schema, upstream update cadence or access boundary. For example, a
 franchise can receive a curated set of products and then run its own web and store catalog.
 
-- **Publication.** Import the selected products together with the schema, variant ancestors and
-  referenced records required to use them. Families, variant parents and other product references
-  continue to point to records within the receiving workspace.
-- **Identity and updates.** The upstream workspace can match its ERP records using
-  `external_identifier`. In the receiving workspace, keep a stable mapping from the upstream
-  workspace and record ID to the local record. Reapplying a publication updates that record and
-  its upstream-owned candidates. Local enrichment, local-only products and assortment decisions
-  are managed in the receiving workspace and survive upstream updates.
-- **Withdrawals.** A publication needs an explicit way to indicate that an upstream item has
-  been withdrawn. Define how a withdrawal affects local assortment and publication while
-  preserving local edits and history.
+Built in #400 (`server/src/domain/workspacePublications/`, contract in
+`workspacePublicationsContract.ts`).
+
+- **Connection.** The upstream workspace offers a publication (`workspace_publication`, one per pair of
+  workspaces) and someone who manages the model and data of the receiving workspace accepts it. Nothing
+  is written before that. An offer to an unknown workspace looks like one nobody has answered. A
+  connection that would lead records back to where they came from is refused.
+- **Publication.** Each publish captures an immutable version in a job: the active records of one
+  selection per entity type, with everything below them, their variant ancestors, the records their
+  `entity_reference` values point to (recursively), and the types, families, groups, attributes,
+  variant definitions and locales these use. Only the shared value that wins at each of a record's own
+  addresses is published, not the other candidates.
+- **Updates.** The receiving workspace applies versions automatically or one at a time after a preview.
+  Versions may be skipped, but an older one is never applied over a newer.
+- **Schema.** What is missing is added; what exists is not changed or removed, apart from gaining
+  options, table columns and group memberships. What was removed locally since the last version is not
+  added again. Source policies and channel requirements are not published. An attribute with the same code and another type
+  is left alone and its values are reported.
+- **Identity.** `received_record` maps the upstream workspace and record id to the local record. New
+  records start as drafts in no catalog, and their status is local from then on. A record deleted
+  locally is not made again, and a merge moves the mapping to the record that remains. External
+  identifiers are added when they are free.
+- **Values.** They are candidates of the source `upstream:<workspace id>`, so a local edit wins by
+  default and a differing upstream change raises a conflict. Local values, local-only records and
+  assortment are left as they are.
+- **Structure.** The family, parent and axis values of a record are set when it is created. A later change
+  of family or move to another parent upstream is not carried over; values that the local family lacks
+  are reported.
+- **Withdrawals.** A record held back upstream, or that leaves the selection, is archived or is deleted,
+  is archived locally by the next version, with its values, catalogs and history. When it is published
+  again it gets its earlier status back, unless someone changed that locally. Records that came along
+  only as references are never archived. A selection by filter that matches nothing is refused, as it
+  would withdraw everything.
+- **Disconnecting.** Either side can. The records and the mapping stay, so connecting again continues
+  with the same records.
+- **Not published.** Assets and `asset_reference` values, relations, category placements, and values for
+  a channel or catalog of the upstream workspace.
 
 ### Access and ownership
 

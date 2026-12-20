@@ -26,6 +26,7 @@ import { createModelTransferHandler } from './domain/modelTransfer/modelTransfer
 import { createEventsHandler } from './domain/events/eventsOrpc';
 import { createWebhooksHandler } from './domain/webhooks/webhooksOrpc';
 import { createArchiveHandler } from './domain/listings/archiveOrpc';
+import { createWorkspacePublicationsHandler } from './domain/workspacePublications/workspacePublicationsOrpc';
 import { createReleasesHandler } from './domain/releases/releasesOrpc';
 import { createDeliveriesHandler } from './domain/deliveries/deliveriesOrpc';
 import { createImportSourcesHandler } from './domain/importSources/importSourcesOrpc';
@@ -218,6 +219,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createExtensionsHandler(deps, storage));
   app.use(createAiHandler(deps, storage));
   app.use(createModelTransferHandler(deps.db, storage));
+  app.use(createWorkspacePublicationsHandler(deps.db, storage));
   app.use(createModelProposalsHandler(deps, storage));
 
   return app;
