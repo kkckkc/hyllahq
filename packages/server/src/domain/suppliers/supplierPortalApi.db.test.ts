@@ -552,6 +552,52 @@ describe('supplier portal', () => {
     expect((await submitRows(request.id, [preview.rows[0]])).status).toBe(409);
   });
 
+  it('revalidates each confirmed row and reports ownership and locale errors', async () => {
+    const request = await createRequest(acme.id);
+    const wrongLocale = await (await previewFile(request.id, csv('id,title,name [sv]\n'))).json();
+    expect(wrongLocale.file_errors).toEqual(["Column 'name [sv]' was not requested"]);
+    const duplicate = await (await previewFile(request.id, csv('id,title,sku,sku\n'))).json();
+    expect(duplicate.file_errors).toEqual(["Column 'sku' appears twice"]);
+    const preview: PortalFilePreview = await (
+      await previewFile(
+        request.id,
+        csv(`id,title,sku,name [en]\n${boot},Boot,BOOT,New boot\n${shoe},Shoe,,New shoe\n`)
+      )
+    ).json();
+    expect(preview.rows.map(row => row.status)).toEqual(['ready', 'ready']);
+
+    // The policy changes after the supplier previewed the file.
+    expect(
+      (await call('PATCH', `${base}/attributes/${sku}`, { sources: ['import:erp'] })).status
+    ).toBe(200);
+    const response = await submitRows(request.id, preview.rows);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject([
+      {
+        row: 2,
+        status: 'error',
+        errors: [{ column: 'sku', message: expect.stringContaining('import:erp') }]
+      },
+      { row: 3, status: 'pending', errors: [] }
+    ]);
+    const result = await (
+      await previewFile(request.id, csv(`id,title,sku,name [en]\n${boot},Boot,BOOT,New boot\n`))
+    ).json();
+    expect(result.rows).toMatchObject([{ status: 'error', errors: [{ column: 'sku' }] }]);
+    const wrongItem = await submitRows(request.id, [
+      { row: 2, entity_id: boot, items: [{ attribute_id: nameId, locale: 'sv', value: 'Boot' }] }
+    ]);
+    expect(await wrongItem.json()).toMatchObject([{ status: 'error' }]);
+    const detail = await (
+      await call('GET', `/supplier/requests/${request.id}`, undefined, acmeUser)
+    ).json();
+    expect(detail.sent_count).toBe(1);
+    expect(
+      detail.products.find((product: { id: string }) => product.id === boot).submission
+    ).toBeNull();
+    expect(await live(boot, nameId, 'en')).toBeNull();
+  });
+
   it('serializes manual and file submissions and preserves rejected rows after a failed correction', async () => {
     const request = await createRequest(acme.id, { attribute_ids: [numberId] });
     const items = [{ attribute_id: numberId, locale: '*', value: 12.5 }];
