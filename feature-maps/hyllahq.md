@@ -850,7 +850,9 @@
       place. A withdrawn record is archived in the receiving workspace with its edits and history, and comes back when it
       is published again. Each workspace manages its own roles. The images and documents of published records come with
       them, with their roles, alt text and captions; publishing again updates them without undoing local changes, and
-      never deletes an asset. Relations, category placements and content for a channel or catalog are not published.
+      never deletes an asset. Relations between published records come along. The receiving workspace can map the
+      publisher's category trees, channels and catalogs to its own to receive placements and their content, creating
+      missing categories. Publishing again leaves relations, placements and content added there in place.
 
   - @id:hh.suppliers
     Outside suppliers deliver and correct product data themselves in a limited portal.

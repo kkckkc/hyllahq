@@ -16,6 +16,29 @@ export const versionToApply = (versions: readonly PublicationVersion[]) => {
   return newest.apply.status === 'done' && newest.apply.failed_records === 0 ? undefined : newest;
 };
 
+/**
+ * The mappings to save: what was chosen for what is offered, and what was chosen before for what
+ * the latest version has no content for. Only targets that still exist, each used once.
+ */
+export const mappingsToSave = (
+  offered: readonly { code: string }[],
+  chosen: ReadonlyMap<string, string>,
+  own: readonly { code: string }[]
+) => {
+  const offeredCodes = new Set(offered.map(item => item.code));
+  const targets = new Set(own.map(item => item.code));
+  const pairs = [...chosen]
+    .filter(([, target]) => targets.has(target))
+    // What is offered was chosen with its target in view, so it goes first
+    .toSorted(([a], [b]) => Number(offeredCodes.has(b)) - Number(offeredCodes.has(a)));
+  const used = new Set<string>();
+  return pairs.flatMap(([source, target]) => {
+    if (used.has(target)) return [];
+    used.add(target);
+    return [{ source, target }];
+  });
+};
+
 export const publicationStatusLabel = (status: PublicationStatus) =>
   ({
     offered: () => t('workspacePublications.status_offered'),

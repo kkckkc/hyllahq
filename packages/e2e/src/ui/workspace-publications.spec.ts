@@ -77,6 +77,20 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
   expect(linked.ok()).toBe(true);
   const linkId = ((await linked.json()) as { id: string }).id;
 
+  // A placement in a tree of its own, which the franchise can receive into one of its trees
+  const post = async (path: string, data: unknown) => {
+    const response = await page.request.post(path, { data });
+    expect(response.ok()).toBe(true);
+    return (await response.json()) as { id: string };
+  };
+  await post(`${base}/category-trees`, { code: 'range', label: 'Range' });
+  const category = await post(`${base}/category-trees/range/categories`, {
+    code: 'packs',
+    label: 'Packs'
+  });
+  await post(`${base}/entities/${entityId}/categories`, { category_id: category.id });
+  await post('/api/workspaces/franchise/category-trees', { code: 'shelves', label: 'Shelves' });
+
   const offer = await chooseBackpack();
   await offer.getByRole('textbox', { name: 'Name' }).fill('Franchise range');
   await offer.getByRole('textbox', { name: 'Workspace id' }).fill('franchise');
@@ -111,6 +125,31 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
   await expect(first).toBeHidden();
   await runJobs();
   await expect(subscription.getByRole('cell', { name: 'Applied', exact: true })).toBeVisible();
+
+  await subscription.getByRole('button', { name: 'Map content' }).click();
+  const mapping = page.getByRole('dialog', { name: /^What to receive from/ });
+  await mapping.getByLabel('Range').selectOption({ label: 'Shelves' });
+  await mapping.getByRole('button', { name: 'Save and apply' }).click();
+  await expect(mapping).toBeHidden();
+  await runJobs();
+  await expect(subscription.getByRole('cell', { name: 'Applied', exact: true })).toBeVisible();
+  const placed = await page.request.get(
+    '/api/workspaces/franchise/category-trees/shelves/categories'
+  );
+  expect(await placed.json()).toEqual([expect.objectContaining({ code: 'packs' })]);
+  const [shelf] = (await placed.json()) as { id: string }[];
+  const records = await page.request.get(
+    `/api/workspaces/franchise/categories/${shelf!.id}/entities`
+  );
+  expect(await records.json()).toHaveLength(1);
+  // Left as it was for the other tests
+  for (const path of [
+    `entities/${entityId}/categories/${category.id}`,
+    `categories/${category.id}`,
+    'category-trees/range'
+  ]) {
+    expect((await page.request.delete(`${base}/${path}`)).ok()).toBe(true);
+  }
 
   await page
     .getByRole('navigation', { name: 'Main' })

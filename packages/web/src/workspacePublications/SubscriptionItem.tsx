@@ -21,6 +21,7 @@ import { api } from '../lib/apiClient';
 import { ModelReport } from '../modelTransfer/ModelReport';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ConfirmDialog } from './ConfirmDialog';
+import { MappingDialog } from './MappingDialog';
 import { publicationStatusLabel, versionToApply } from './publicationFormat';
 import { publicationsKey, publicationVersionsQuery } from './publicationQueries';
 import { RecordTitles } from './RecordTitles';
@@ -120,6 +121,11 @@ const ApplyDialog = ({
               <ul className={styles.list}>
                 <li>{t('workspacePublications.applyAdded', { total: data.added })}</li>
                 <li>{t('workspacePublications.applyExisting', { total: data.existing })}</li>
+                {data.new_categories > 0 && (
+                  <li>
+                    {t('workspacePublications.applyCategories', { total: data.new_categories })}
+                  </li>
+                )}
               </ul>
               {data.withdrawn > 0 && (
                 <div>
@@ -211,7 +217,8 @@ const ErrorsDialog = ({
 };
 
 type Open =
-  { dialog: 'accept' | 'disconnect' } | { dialog: 'apply' | 'errors'; version: PublicationVersion };
+  | { dialog: 'accept' | 'disconnect' | 'mapping' }
+  | { dialog: 'apply' | 'errors'; version: PublicationVersion };
 
 /** What one workspace offers or publishes to this one. */
 export const SubscriptionItem = ({ subscription }: { subscription: WorkspaceSubscription }) => {
@@ -281,6 +288,17 @@ export const SubscriptionItem = ({ subscription }: { subscription: WorkspaceSubs
                 : t('workspacePublications.applyAgain')}
             </Button>
           )}
+          {status === 'active' &&
+            Object.values(subscription.offered).some(items => items.length > 0) && (
+              <Button
+                size="sm"
+                variant="outline"
+                tone="neutral"
+                onClick={() => setOpen({ dialog: 'mapping' })}
+              >
+                {t('workspacePublications.mapContent')}
+              </Button>
+            )}
           {status === 'active' && (
             <Button
               size="sm"
@@ -318,6 +336,7 @@ export const SubscriptionItem = ({ subscription }: { subscription: WorkspaceSubs
         />
       )}
       {open?.dialog === 'accept' && <AcceptDialog subscription={subscription} onClose={close} />}
+      {open?.dialog === 'mapping' && <MappingDialog subscription={subscription} onClose={close} />}
       {open?.dialog === 'apply' && (
         <ApplyDialog subscription={subscription} version={open.version.number} onClose={close} />
       )}

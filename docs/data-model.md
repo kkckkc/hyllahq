@@ -717,8 +717,22 @@ Built in #400 (`server/src/domain/workspacePublications/`, contract in
   A first receipt makes a new asset, flagged as a duplicate if the workspace has the file already; merging
   keeps the connection, and the merged asset keeps its own file and details. A publication never deletes
   an asset: a link removed upstream is unlinked, and a withdrawn record keeps its links.
-- **Not published.** Relations, category placements, the channel restrictions of asset links, and values for
-  a channel or catalog of the upstream workspace.
+- **Relations.** Those between records of the version are received, with the relation types that are
+  missing; they never add records to a publication. `received_record.relations` keeps what was made. A
+  relation is updated or removed only while it is as last received, and one removed locally is not made
+  again. A withdrawn record keeps its relations. An identical local relation is left as it is.
+- **Mappings.** Channels, catalogs and category trees belong to the receiving workspace, so a version
+  carries the content and placements for all of the publisher's (#407), and the receiver chooses which to
+  take and into which of its own (`workspace_publication.mappings`). What is not mapped is not written,
+  though records and assets that only such values refer to are still received. Changing the mappings
+  applies the applied version's records again, without its schema and assets, and leaves what was received
+  before where it is. The publisher is not told the mappings.
+- **Placements.** Categories are matched by code, and missing ones are created with their parents in the
+  mapped tree, except in an imported taxonomy, which only takes what its own file has. A category removed
+  locally is not created again. `received_record.placements` keeps what was placed: only those are removed
+  when upstream no longer has them, and local placements are never replaced.
+- **Not published.** The channel restrictions of asset links and category mappings. Received records are
+  not added to the assortment of a mapped catalog.
 
 ### Access and ownership
 

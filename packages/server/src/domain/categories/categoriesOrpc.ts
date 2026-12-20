@@ -47,7 +47,7 @@ const auditTree = (
 };
 
 /** Logs a change to a category in the transaction that makes it. */
-const auditCategory = (
+export const auditCategory = (
   tx: DatabaseAdapter,
   context: Context,
   workspace: string,

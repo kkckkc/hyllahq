@@ -237,6 +237,23 @@ export const additiveModel = (
       }))
     ];
   }
+  const newRelationTypes = missingFrom(
+    current.relation_types ?? [],
+    published.relation_types ?? [],
+    before.relation_types ?? [],
+    codeOf
+  ).flatMap(item => {
+    const sources = known(item.source_entity_types, types);
+    const targets = known(item.target_entity_types, types);
+    // Left without any type it would allow every one, so it is not added
+    const emptied = (from: string[], to: string[]) => from.length > 0 && to.length === 0;
+    return emptied(item.source_entity_types, sources) || emptied(item.target_entity_types, targets)
+      ? []
+      : [{ ...item, source_entity_types: sources, target_entity_types: targets }];
+  });
+  if (current.relation_types !== undefined || newRelationTypes.length > 0) {
+    document.relation_types = [...(current.relation_types ?? []), ...newRelationTypes];
+  }
   const same = (
     [
       'locales',
@@ -245,7 +262,8 @@ export const additiveModel = (
       'entity_types',
       'families',
       'variant_definitions',
-      'asset_roles'
+      'asset_roles',
+      'relation_types'
     ] as const
   ).every(section => isDeepStrictEqual(document[section] ?? [], current[section] ?? []));
   return { document, changed: !same, mismatched };

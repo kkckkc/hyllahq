@@ -1,6 +1,6 @@
 import type { PublicationVersion } from '@hyllahq/api-types/workspacePublicationsContract';
 import { describe, expect, it } from 'vitest';
-import { canAddTo, versionToApply, withSelection } from './publicationFormat';
+import { canAddTo, mappingsToSave, versionToApply, withSelection } from './publicationFormat';
 
 const version = (
   number: number,
@@ -61,5 +61,23 @@ describe('withSelection', () => {
     expect(canAddTo([brands], filtered)).toBe(true);
     expect(canAddTo([filtered], chosen)).toBe(false);
     expect(canAddTo([products], filtered)).toBe(false);
+  });
+});
+
+describe('mappingsToSave', () => {
+  const codes = (...list: string[]) => list.map(code => ({ code }));
+
+  it('keeps earlier choices for what is not offered now, while their target is free', () => {
+    const chosen = new Map([
+      ['old', 'a'],
+      ['kept', 'c'],
+      ['web', 'a'],
+      ['app', ''],
+      ['gone', 'deleted']
+    ]);
+    expect(mappingsToSave(codes('web', 'app'), chosen, codes('a', 'b', 'c'))).toEqual([
+      { source: 'web', target: 'a' },
+      { source: 'kept', target: 'c' }
+    ]);
   });
 });

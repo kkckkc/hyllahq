@@ -1,6 +1,15 @@
 import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
 import { describe, expect, it } from 'vitest';
-import { assetRole, attribute, family, group, locale, model, type } from './testing/modelFixture';
+import {
+  assetRole,
+  attribute,
+  family,
+  group,
+  locale,
+  model,
+  relationType,
+  type
+} from './testing/modelFixture';
 import { pruneModel } from './pruneModel';
 
 const prune = (document: ModelDocument, families: string[], definitions: string[] = []) =>
@@ -8,11 +17,16 @@ const prune = (document: ModelDocument, families: string[], definitions: string[
     families: new Set(families),
     definitions: new Set(definitions),
     locales: new Set(['sv']),
-    roles: new Set(['hero'])
+    roles: new Set(['hero']),
+    relationTypes: new Set(['made_of'])
   });
 const codes = (items: { code: string }[] | undefined) => items?.map(item => item.code);
 
 const document = model({
+  relation_types: [
+    relationType('made_of', ['product', 'material'], ['brand']),
+    relationType('unused')
+  ],
   locales: [locale('en'), locale('sv', 'en'), locale('de')],
   asset_roles: [assetRole('hero', 'extra'), assetRole('extra'), assetRole('manual')],
   attribute_groups: [
@@ -73,6 +87,12 @@ describe('pruneModel', () => {
 
   it('keeps the asset roles in use, and those they demote to', () => {
     expect(codes(prune(document, ['product/default']).asset_roles)).toEqual(['hero', 'extra']);
+  });
+
+  it('keeps the relation types in use, narrowed to the published types', () => {
+    expect(prune(document, ['product/default']).relation_types).toEqual([
+      relationType('made_of', ['product'], ['brand'])
+    ]);
   });
 
   it('leaves out source precedence and requirements', () => {

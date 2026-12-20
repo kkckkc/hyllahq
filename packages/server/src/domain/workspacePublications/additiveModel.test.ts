@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { additiveModel } from './additiveModel';
-import { assetRole, attribute, family, group, locale, model, type } from './testing/modelFixture';
+import {
+  assetRole,
+  attribute,
+  family,
+  group,
+  locale,
+  model,
+  relationType,
+  type
+} from './testing/modelFixture';
 
 const option = (code: string, label = code) => ({ code, label, retired: false });
 const colour = (...options: ReturnType<typeof option>[]) =>
@@ -82,6 +91,30 @@ describe('additiveModel', () => {
     const { document, changed } = additiveModel(mine, theirs, null);
     expect(changed).toBe(true);
     expect(document.asset_roles).toEqual([mine.asset_roles![0], assetRole('hero', 'gallery')]);
+    // Removed here since the last version
+    expect(additiveModel(mine, theirs, theirs).changed).toBe(false);
+  });
+
+  it('adds relation types that are missing and leaves the others as they are', () => {
+    const theirs = model({
+      ...published,
+      relation_types: [
+        relationType('goes_with'),
+        relationType('part_of', ['product', 'gone'], ['product']),
+        relationType('made_of', ['gone'])
+      ]
+    });
+    const mine = model({
+      ...published,
+      relation_types: [{ ...relationType('goes_with'), label: 'Local' }]
+    });
+    const { document, changed } = additiveModel(mine, theirs, null);
+    expect(changed).toBe(true);
+    // One whose types are not here would allow every type, so it is not added
+    expect(document.relation_types).toEqual([
+      mine.relation_types![0],
+      relationType('part_of', ['product'], ['product'])
+    ]);
     // Removed here since the last version
     expect(additiveModel(mine, theirs, theirs).changed).toBe(false);
   });

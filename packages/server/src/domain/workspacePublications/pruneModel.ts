@@ -14,6 +14,8 @@ export type ModelNeeds = {
   locales: ReadonlySet<string>;
   /** The asset roles of the links */
   roles: ReadonlySet<string>;
+  /** The relation types between the records */
+  relationTypes: ReadonlySet<string>;
 };
 
 type Scope = ModelItem<'attributes'>['scope'];
@@ -24,7 +26,7 @@ const familyKey = (family: { entity_type: string; code: string }) =>
 /**
  * The part of a model that records of the families need: their types, groups and attributes, the
  * types those attributes refer to, the variant definitions, the locales with their fallbacks, and
- * the asset roles that are used.
+ * the asset roles and relation types that are used.
  * Source precedence and requirements are left out: they are for the receiving workspace to set.
  */
 export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDocument => {
@@ -96,6 +98,14 @@ export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDoc
     version: MODEL_VERSION,
     locales: [...localeItems.values()].filter(item => locales.has(item.code)),
     asset_roles: roleItems.filter(item => roles.has(item.code)),
+    // No entity types means any, which narrowing keeps
+    relation_types: (document.relation_types ?? [])
+      .filter(item => needs.relationTypes.has(item.code))
+      .map(item => ({
+        ...item,
+        source_entity_types: item.source_entity_types.filter(code => types.has(code)),
+        target_entity_types: item.target_entity_types.filter(code => types.has(code))
+      })),
     attribute_groups: (document.attribute_groups ?? [])
       .filter(item => groups.has(item.code))
       .map(item => ({ ...item, scope: scopeOf(item.scope), sources: null })),

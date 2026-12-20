@@ -2,9 +2,11 @@ import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import {
   type NewVersionDb,
+  parseMappings,
   type PublicationAssetDb,
   type PublicationItemDb,
   type PublicationVersionDb,
+  type PublishedOffer,
   type ReceivedAssetDb,
   type ReceivedRecordDb,
   type VersionCapture,
@@ -21,6 +23,7 @@ const mapPublication = (row: Record<string, unknown>): WorkspacePublicationDb =>
   selections: JSON.parse(row['selections'] as string),
   excluded_ids: JSON.parse(row['excluded_ids'] as string),
   auto_apply: row['auto_apply'] === 1,
+  mappings: parseMappings(row['mappings'] as string),
   created_at: new Date(row['created_at'] as string),
   updated_at: new Date(row['updated_at'] as string)
 });
@@ -42,7 +45,9 @@ const mapReceived = (row: Record<string, unknown>): ReceivedRecordDb => ({
   ...(row as ReceivedRecordDb),
   withdrawn_at: dateOrNull(row['withdrawn_at']),
   detached: row['detached'] === 1,
-  links: row['links'] == null ? null : JSON.parse(row['links'] as string)
+  links: row['links'] == null ? null : JSON.parse(row['links'] as string),
+  relations: row['relations'] == null ? null : JSON.parse(row['relations'] as string),
+  placements: row['placements'] == null ? null : JSON.parse(row['placements'] as string)
 });
 
 const mapAsset = (row: Record<string, unknown>): PublicationAssetDb => ({
@@ -88,8 +93,9 @@ export class SqliteWorkspacePublicationsDatabase
   async createPublication(publication: WorkspacePublicationDb) {
     this.run(
       `INSERT INTO workspace_publication (id, workspace_id, target_workspace_id, name, selections,
-         excluded_ids, status, auto_apply, created_by, accepted_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         excluded_ids, status, auto_apply, created_by, accepted_by, mappings, created_at,
+         updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         publication.id,
         publication.workspace_id,
@@ -101,6 +107,7 @@ export class SqliteWorkspacePublicationsDatabase
         publication.auto_apply ? 1 : 0,
         publication.created_by,
         publication.accepted_by,
+        JSON.stringify(publication.mappings),
         publication.created_at.toISOString(),
         publication.updated_at.toISOString()
       ]
@@ -111,7 +118,7 @@ export class SqliteWorkspacePublicationsDatabase
     return (
       this.run(
         `UPDATE workspace_publication SET name = ?, selections = ?, excluded_ids = ?, status = ?,
-           auto_apply = ?, accepted_by = ?, updated_at = ? WHERE id = ?`,
+           auto_apply = ?, accepted_by = ?, mappings = ?, updated_at = ? WHERE id = ?`,
         [
           publication.name,
           JSON.stringify(publication.selections),
@@ -119,6 +126,7 @@ export class SqliteWorkspacePublicationsDatabase
           publication.status,
           publication.auto_apply ? 1 : 0,
           publication.accepted_by,
+          JSON.stringify(publication.mappings),
           publication.updated_at.toISOString(),
           publication.id
         ]
@@ -171,6 +179,14 @@ export class SqliteWorkspacePublicationsDatabase
     return row?.model == null ? null : (JSON.parse(row.model) as ModelDocument);
   }
 
+  async getOffer(publicationId: string, number: number) {
+    const row = this.get<{ offer: string | null }>(
+      'SELECT offer FROM workspace_publication_version WHERE publication_id = ? AND number = ?',
+      [publicationId, number]
+    );
+    return row?.offer == null ? null : (JSON.parse(row.offer) as PublishedOffer);
+  }
+
   private newest(publicationId: string, column: 'applied_at' | 'captured_at' | 'apply_run_id') {
     return (
       this.get<{ number: number | null }>(
@@ -216,7 +232,7 @@ export class SqliteWorkspacePublicationsDatabase
     return (
       this.run(
         `UPDATE workspace_publication_version SET captured_at = ?, model = ?, notes = ?,
-           selected_records = ?, referenced_records = ?, asset_count = ?
+           selected_records = ?, referenced_records = ?, asset_count = ?, offer = ?
          WHERE publication_id = ? AND number = ? AND captured_at IS NULL`,
         [
           capture.captured_at.toISOString(),
@@ -225,6 +241,7 @@ export class SqliteWorkspacePublicationsDatabase
           capture.selected_records,
           capture.referenced_records,
           capture.asset_count,
+          JSON.stringify(capture.offer),
           publicationId,
           number
         ]
@@ -321,12 +338,13 @@ export class SqliteWorkspacePublicationsDatabase
   async putReceived(record: ReceivedRecordDb) {
     this.run(
       `INSERT INTO received_record (workspace_id, source_workspace_id, source_id, entity_id, role,
-         hash, withdrawn_at, status_before, detached, links)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         hash, withdrawn_at, status_before, detached, links, relations, placements)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (workspace_id, source_workspace_id, source_id) DO UPDATE SET
          entity_id = excluded.entity_id, role = excluded.role, hash = excluded.hash,
          withdrawn_at = excluded.withdrawn_at, status_before = excluded.status_before,
-         detached = excluded.detached, links = excluded.links`,
+         detached = excluded.detached, links = excluded.links, relations = excluded.relations,
+         placements = excluded.placements`,
       [
         record.workspace_id,
         record.source_workspace_id,
@@ -337,8 +355,17 @@ export class SqliteWorkspacePublicationsDatabase
         record.withdrawn_at?.toISOString() ?? null,
         record.status_before,
         record.detached ? 1 : 0,
-        record.links === null ? null : JSON.stringify(record.links)
+        record.links === null ? null : JSON.stringify(record.links),
+        record.relations === null ? null : JSON.stringify(record.relations),
+        record.placements === null ? null : JSON.stringify(record.placements)
       ]
+    );
+  }
+
+  async clearReceivedHashes(workspaceId: string, sourceWorkspaceId: string) {
+    this.run(
+      'UPDATE received_record SET hash = NULL WHERE workspace_id = ? AND source_workspace_id = ?',
+      [workspaceId, sourceWorkspaceId]
     );
   }
 
