@@ -17,9 +17,29 @@ export type WorkspacePublicationDb = {
   auto_apply: boolean;
   created_by: string;
   accepted_by: string | null;
+  mappings: PublicationMappingsDb;
   created_at: Date;
   updated_at: Date;
 };
+
+export type CodeMapping = { source: string; target: string };
+
+/** The mappings of a receiving workspace. */
+export type PublicationMappingsDb = {
+  category_trees: (CodeMapping & {
+    /** Categories the target has had, so that one removed here is not created again. */
+    known_categories: string[];
+  })[];
+  channels: CodeMapping[];
+  catalogs: CodeMapping[];
+};
+
+export const parseMappings = (json: string): PublicationMappingsDb => ({
+  category_trees: [],
+  channels: [],
+  catalogs: [],
+  ...(JSON.parse(json) as Partial<PublicationMappingsDb>)
+});
 
 export type NewVersionDb = {
   publication_id: string;
@@ -84,6 +104,38 @@ export type PublishedAsset = Pick<
 
 export type PublicationAssetDb = { ordinal: number; source_id: string; data: PublishedAsset };
 
+export type PublishedPlacement = { tree: string; category: string };
+
+/** A relation from the record to another published one. */
+export type PublishedRelation = {
+  id: string;
+  type: string;
+  target: string;
+  data: Record<string, number | string | boolean>;
+  sort_order: number;
+};
+
+/** What was received of a relation, and the relation here it became. */
+export type ReceivedRelation = PublishedRelation & { local_id: string };
+
+/** A placement received, and the category here it became. */
+export type ReceivedPlacement = PublishedPlacement & { local_id: string };
+
+export type PublishedCategory = {
+  code: string;
+  parent: string | null;
+  label: string;
+  sort_order: number;
+};
+
+/** What a version has content for, which the receiving workspace can map to its own. */
+export type PublishedOffer = {
+  /** With the categories that records are placed in and those above them, parents first. */
+  category_trees: { code: string; label: string; categories: PublishedCategory[] }[];
+  channels: { code: string; label: string }[];
+  catalogs: { code: string; label: string }[];
+};
+
 /** A record as published: everything is named by code, and records by their id upstream. */
 export type PublishedRecord = {
   entity_type: string;
@@ -92,11 +144,20 @@ export type PublishedRecord = {
   variant_definition: string | null;
   parent: string | null;
   axis_values: Record<string, unknown>;
-  values: { attribute: string; locale: string; value: unknown }[];
+  /** A catalog or channel is named only by a value that is for one. */
+  values: {
+    attribute: string;
+    locale: string;
+    catalog?: string;
+    channel?: string;
+    value: unknown;
+  }[];
   identifiers: { system: string; id: string }[];
   /** Left out when there are none, so that the record hashes as it did without assets. */
   links?: PublishedLink[];
   hidden?: PublishedHidden[];
+  placements?: PublishedPlacement[];
+  relations?: PublishedRelation[];
 };
 
 export type PublicationItemDb = {
@@ -114,6 +175,7 @@ export type VersionCapture = {
   selected_records: number;
   referenced_records: number;
   asset_count: number;
+  offer: PublishedOffer;
 };
 
 export type ReceivedRecordDb = {
@@ -129,6 +191,8 @@ export type ReceivedRecordDb = {
   detached: boolean;
   /** The links and hides last applied; null before there are any. */
   links: ReceivedLinks | null;
+  relations: ReceivedRelation[] | null;
+  placements: ReceivedPlacement[] | null;
 };
 
 export type ReceivedLinks = { links: PublishedLink[]; hidden: PublishedHidden[] };
@@ -170,6 +234,7 @@ export type WorkspacePublicationsDatabase = {
   listVersions(publicationId: string, limit: number): Promise<PublicationVersionDb[]>;
   getVersion(publicationId: string, number: number): Promise<PublicationVersionDb | null>;
   getModel(publicationId: string, number: number): Promise<ModelDocument | null>;
+  getOffer(publicationId: string, number: number): Promise<PublishedOffer | null>;
   /** The number of the newest version that was applied. */
   appliedVersion(publicationId: string): Promise<number | null>;
   /** The newest version that was captured. */
@@ -223,6 +288,8 @@ export type WorkspacePublicationsDatabase = {
     sourceId: string
   ): Promise<ReceivedRecordDb | null>;
   putReceived(record: ReceivedRecordDb): Promise<void>;
+  /** Has every record received from the workspace applied again by the next version. */
+  clearReceivedHashes(workspaceId: string, sourceWorkspaceId: string): Promise<void>;
   /**
    * Points what was received as one record at another, for when the two are merged. Where the other
    * already receives a record of the same workspace, what moves no longer updates it.

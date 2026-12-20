@@ -94,3 +94,19 @@
   color: inherit;
   font: inherit;
 }
+
+.mappings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mappings legend {
+  padding: 0;
+  margin-block-end: 0.5rem;
+  color: var(--color-foreground-strong);
+  font-weight: 600;
+}

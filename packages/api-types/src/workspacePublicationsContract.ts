@@ -70,10 +70,36 @@ export const workspacePublicationSchema = z.object({
     .describe('Records held back although the selection has them, with everything below them')
 });
 
+const mappingCode = z.string().min(1).max(100);
+const mappingList = z
+  .array(z.object({ source: mappingCode, target: mappingCode }))
+  .max(200)
+  .refine(
+    list =>
+      new Set(list.map(pair => pair.source)).size === list.length &&
+      new Set(list.map(pair => pair.target)).size === list.length,
+    'Map each one once'
+  );
+const mappingFields = {
+  category_trees: mappingList,
+  channels: mappingList,
+  catalogs: mappingList
+};
+
+export const publicationMappingsSchema = z
+  .object(mappingFields)
+  .describe('Which of its own the receiving workspace takes upstream content into');
+
+const codeLabels = z.array(z.object({ code: z.string(), label: z.string() }));
+
 export const workspaceSubscriptionSchema = z.object({
   ...publicationFields,
   source_workspace: z.object({ id: z.string(), name: z.string() }),
-  auto_apply: z.boolean().describe('Applies each version as soon as it is published')
+  auto_apply: z.boolean().describe('Applies each version as soon as it is published'),
+  mappings: publicationMappingsSchema,
+  offered: z
+    .object({ category_trees: codeLabels, channels: codeLabels, catalogs: codeLabels })
+    .describe('What the latest version has content for. Empty unless connected')
 });
 
 const workspaceParam = z.object({ workspace: z.string() });
@@ -230,6 +256,18 @@ export const workspacePublicationsContract = {
       .route({ method: 'PATCH', path: '/workspaces/{workspace}/subscriptions/{id}' })
       .input(params.extend({ auto_apply: z.boolean() }))
       .output(workspaceSubscriptionSchema),
+    setMappings: oc
+      .meta(personAccess)
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/subscriptions/{id}/mappings',
+        description:
+          'Chooses which category trees, channels and catalogs of the publishing workspace are ' +
+          'received, and into which of this one. The applied version is then applied again. What ' +
+          'was received before stays where it is'
+      })
+      .input(params.extend(mappingFields))
+      .output(workspaceSubscriptionSchema),
     disconnect: oc
       .meta(personAccess)
       .route({
@@ -266,7 +304,11 @@ export const workspacePublicationsContract = {
           added: z.number().int(),
           existing: z.number().int(),
           withdrawn: z.number().int(),
-          withdrawn_records: z.array(titledRecordSchema)
+          withdrawn_records: z.array(titledRecordSchema),
+          new_categories: z
+            .number()
+            .int()
+            .describe('Categories that would be created in the mapped trees')
         })
       ),
     errors: oc
@@ -309,3 +351,4 @@ export type WorkspacePublication = z.infer<typeof workspacePublicationSchema>;
 export type WorkspaceSubscription = z.infer<typeof workspaceSubscriptionSchema>;
 export type PublicationVersion = z.infer<typeof publicationVersionSchema>;
 export type PublicationStatus = z.infer<typeof publicationStatusSchema>;
+export type PublicationMappings = z.infer<typeof publicationMappingsSchema>;

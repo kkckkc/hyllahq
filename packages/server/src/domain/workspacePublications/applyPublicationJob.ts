@@ -31,11 +31,20 @@ import {
 } from '../values/valueService';
 import type {
   PublicationItemDb,
+  PublicationMappingsDb,
   ReceivedRecordDb,
   WorkspacePublicationDb
 } from './db/workspacePublicationsDatabase';
 import { asCaller, jobCaller, mayReceive } from './publicationAccess';
 import { planSchema, previousModel } from './publicationSchema';
+import {
+  createCategories,
+  loadPlacementTargets,
+  type PlacementTargets,
+  planCategories,
+  receivePlacements
+} from './receivePlacements';
+import { receiveRelations } from './receiveRelations';
 import { discardStaged, receiveAsset, stageAsset, type StagedAsset } from './receiveAssets';
 import { localAsset, receiveLinks } from './receiveLinks';
 import { publicationApplyJobType } from './queueApply';
@@ -44,7 +53,7 @@ export const APPLY_CHUNK_RECORDS = 50;
 /** Fewer, as their files are copied between the chunks. */
 export const APPLY_CHUNK_ASSETS = 10;
 
-type Phase = 'schema' | 'assets' | 'records' | 'values' | 'withdrawals' | 'done';
+type Phase = 'schema' | 'assets' | 'categories' | 'records' | 'values' | 'withdrawals' | 'done';
 type Checkpoint = { phase: Phase; ordinal: number };
 
 /** Ends a run whose version has been overtaken by a newer one, which brings everything itself. */
@@ -97,6 +106,44 @@ type RunContext = {
   tokenId: string | null;
   runId: string;
   schema: Schema;
+  /** The upstream ids of the records of the version. */
+  publishedRecords: ReadonlySet<string>;
+  /** The channel and catalog here for each upstream one that is received. */
+  channels: ReadonlyMap<string, string>;
+  catalogs: ReadonlyMap<string, string>;
+  placements: PlacementTargets;
+};
+
+/** The mappings whose target still exists, from upstream code to the code here. */
+const loadScopes = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  mappings: PublicationMappingsDb
+) => {
+  const among = async (
+    list: PublicationMappingsDb['channels'],
+    rows: Promise<readonly { code: string }[]>
+  ) => {
+    const here = new Set((await rows).map(row => row.code));
+    return new Map(
+      list.filter(pair => here.has(pair.target)).map(pair => [pair.source, pair.target])
+    );
+  };
+  return {
+    channels: await among(mappings.channels, db.locales.listChannels(workspace)),
+    catalogs: await among(mappings.catalogs, db.catalogs.listCatalogs(workspace))
+  };
+};
+
+/** Where a value goes here; null when its channel or catalog is not received. */
+const localScope = (run: RunContext, { catalog = '', channel = '' }) => {
+  const local = {
+    catalog: catalog === '' ? '' : run.catalogs.get(catalog),
+    channel: channel === '' ? '' : run.channels.get(channel)
+  };
+  return local.catalog === undefined || local.channel === undefined
+    ? null
+    : { catalog: local.catalog, channel: local.channel };
 };
 
 /** The change set of one record, opened by the first change so that a record is one version. */
@@ -326,7 +373,9 @@ const receiveRecord = async (
         withdrawn_at: null,
         status_before: null,
         detached: false,
-        links: null
+        links: null,
+        relations: null,
+        placements: null
       });
       await rebuildProjection(savepoint, workspace, created.id);
     });
@@ -372,21 +421,28 @@ const receiveValues = async (
     staleRecords
   };
   const record = withCachedReads(tx, RECORD_READS);
-  const address = (attribute: AttributeDb, locale: string) => ({
+  const address = (
+    attribute: AttributeDb,
+    locale: string,
+    scope: { catalog: string; channel: string }
+  ) => ({
     entityId,
     attributeId: attribute.id,
     locale,
+    ...scope,
     source
   });
 
   const wanted = new Set<string>();
-  for (const { attribute: code, locale, value } of item.data.values) {
+  for (const { attribute: code, locale, value, ...upstreamScope } of item.data.values) {
+    const scope = localScope(run, upstreamScope);
+    if (scope === null) continue;
     const attribute = schema.attributes.get(code);
     // Removed here, so it is not wanted here
     if (attribute === undefined || attribute.archived) continue;
     if (locale !== '' && !schema.locales.has(locale)) continue;
-    const field = `${code}:${locale === '' ? '*' : locale}:*:*`;
-    wanted.add(`${attribute.id}|${locale}`);
+    const field = [code, locale, scope.catalog, scope.channel].map(part => part || '*').join(':');
+    wanted.add(JSON.stringify([attribute.id, locale, scope.catalog, scope.channel]));
     if (attribute.type !== schema.published.get(code)) {
       fail(field, 'other_type', `The attribute '${code}' has another type here`);
       continue;
@@ -408,11 +464,11 @@ const receiveValues = async (
     try {
       await version.inSavepoint(record, async savepoint => {
         if (local !== undefined) {
-          await setValue(savepoint, context, address(attribute, locale), local, {
+          await setValue(savepoint, context, address(attribute, locale, scope), local, {
             skipUnchanged: true
           });
         } else {
-          await removeValue(savepoint, context, address(attribute, locale));
+          await removeValue(savepoint, context, address(attribute, locale, scope));
         }
       });
     } catch (error) {
@@ -424,17 +480,23 @@ const receiveValues = async (
     }
   }
 
+  // What is for a channel or catalog that is not received now stays
+  const catalogs = new Set(['', ...run.catalogs.values()]);
+  const channels = new Set(['', ...run.channels.values()]);
   for (const candidate of await tx.values.listCandidates(workspace, [entityId])) {
+    const { attribute_id, locale, catalog, channel } = candidate;
     if (
       candidate.source === source &&
-      candidate.catalog === '' &&
-      candidate.channel === '' &&
-      !wanted.has(`${candidate.attribute_id}|${candidate.locale}`)
+      catalogs.has(catalog) &&
+      channels.has(channel) &&
+      !wanted.has(JSON.stringify([attribute_id, locale, catalog, channel]))
     ) {
       await removeValue(record, context, {
         entityId,
-        attributeId: candidate.attribute_id,
-        locale: candidate.locale,
+        attributeId: attribute_id,
+        locale,
+        catalog,
+        channel,
         source
       });
     }
@@ -459,25 +521,58 @@ const receiveValues = async (
     ]);
   }
 
+  const changeContext = async () => ({
+    workspaceId: workspace,
+    actor: run.userId,
+    changeSet: await version.open(tx)
+  });
   const { links, failures } = await receiveLinks(
     tx,
     linkRun(run),
     entityId,
     item.data,
     received.links,
-    async () => ({
-      workspaceId: workspace,
-      actor: run.userId,
-      changeSet: await version.open(tx)
-    })
+    changeContext
   );
-  for (const { code, message } of failures) fail(null, code, message);
+  const { relations, failures: relationFailures } = await receiveRelations(
+    tx,
+    {
+      workspace,
+      sourceWorkspace: publication.workspace_id,
+      publishedRecords: run.publishedRecords
+    },
+    entityId,
+    item.data.relations ?? [],
+    received.relations,
+    changeContext,
+    work =>
+      version.inSavepoint(tx, async savepoint =>
+        work(savepoint, {
+          workspaceId: workspace,
+          actor: run.userId,
+          changeSet: await version.open(savepoint)
+        })
+      )
+  );
+  const { placements, failures: placementFailures } = await receivePlacements(
+    tx,
+    workspace,
+    run.placements,
+    entityId,
+    item.data.placements ?? [],
+    received.placements,
+    changeContext
+  );
+  for (const { code, message } of [...failures, ...relationFailures, ...placementFailures]) {
+    fail(null, code, message);
+  }
 
   for (const id of staleRecords) await rebuildProjection(record, workspace, id);
   // With errors it is applied again next time, so what failed is tried again
   const hash = errors.length === 0 ? item.hash : null;
-  if (received.hash !== hash || !isDeepStrictEqual(received.links, links)) {
-    await tx.workspacePublications.putReceived({ ...received, hash, links });
+  const updated = { ...received, hash, links, relations, placements };
+  if (!isDeepStrictEqual(received, updated)) {
+    await tx.workspacePublications.putReceived(updated);
   }
   return { errors, changed: version.changed(), unchanged: !version.changed() };
 };
@@ -530,7 +625,7 @@ export const withdrawnRecords = (
 
 /**
  * Applies a version in the receiving workspace: what its schema lacks, then the assets, the
- * records, their values and asset links, and at last what was withdrawn. Everything is written as the source of the upstream
+ * records, their values, asset links, relations and category placements, and at last what was withdrawn. Everything is written as the source of the upstream
  * workspace, so what was edited here stays. Runs as the user who applied or accepted it.
  */
 export const createPublicationApplyJob = (
@@ -568,7 +663,10 @@ export const createPublicationApplyJob = (
       return publication;
     };
 
-    let checkpoint = (context.checkpoint as Checkpoint | null) ?? { phase: 'schema', ordinal: -1 };
+    let checkpoint = (context.checkpoint as Checkpoint | null) ?? {
+      phase: payload.content_only ? 'categories' : 'schema',
+      ordinal: -1
+    };
     const advance = (next: Checkpoint) => {
       checkpoint = next;
       return next;
@@ -579,6 +677,7 @@ export const createPublicationApplyJob = (
       const event = asCaller(await jobCaller(db, caller, mayReceive));
       const target = { event, storage, workspace: workspaceId };
       const published = await db.workspacePublications.listItemIds(id, number);
+      const publishedIds = new Set(published.map(item => item.source_id));
 
       if (checkpoint.phase === 'schema') {
         const previous = await previousModel(db, publication, number);
@@ -614,19 +713,13 @@ export const createPublicationApplyJob = (
         advance({ phase: 'assets', ordinal: -1 });
       }
 
-      const upstream = await db.workspaces.getWorkspace(publication.workspace_id);
-      const run: RunContext = {
+      const assetScope = {
         workspace: workspaceId,
-        publication,
-        source: upstreamSource(publication.workspace_id),
-        upstreamName: upstream?.name ?? publication.workspace_id,
-        userId: caller.userId,
-        tokenId: caller.tokenId,
-        runId,
-        schema: await loadSchema(db, workspaceId, model)
+        sourceWorkspace: publication.workspace_id,
+        locales: new Set((await db.locales.listLocales(workspaceId)).map(locale => locale.code))
       };
 
-      const assetRun = { ...linkRun(run), userId: run.userId };
+      const assetRun = { ...assetScope, userId: caller.userId };
       while (checkpoint.phase === 'assets') {
         const items = await db.workspacePublications.listAssets(
           id,
@@ -637,7 +730,7 @@ export const createPublicationApplyJob = (
         const last = items.at(-1);
         const next: Checkpoint =
           last === undefined
-            ? { phase: 'records', ordinal: -1 }
+            ? { phase: 'categories', ordinal: -1 }
             : { phase: 'assets', ordinal: last.ordinal };
         const staged: StagedAsset[] = [];
         const used = new Set<string>();
@@ -671,6 +764,44 @@ export const createPublicationApplyJob = (
         await removeLocaleFiles(storage, workspaceId, replacedLocaleFiles);
         advance(next);
       }
+
+      if (checkpoint.phase === 'categories') {
+        const offer = await db.workspacePublications.getOffer(id, number);
+        await context.commitChunk(async tx => {
+          const locked = await current(tx);
+          const { mappings } = locked;
+          const plan = await planCategories(tx, workspaceId, offer, mappings.category_trees);
+          const category_trees = await createCategories(tx, event, workspaceId, plan);
+          if (!isDeepStrictEqual(category_trees, mappings.category_trees)) {
+            await tx.workspacePublications.updatePublication({
+              ...locked,
+              mappings: { ...mappings, category_trees }
+            });
+          }
+          return {
+            done: 0,
+            total: published.length,
+            checkpoint: { phase: 'records', ordinal: -1 } satisfies Checkpoint
+          };
+        });
+        advance({ phase: 'records', ordinal: -1 });
+      }
+
+      const upstream = await db.workspaces.getWorkspace(publication.workspace_id);
+      const run: RunContext = {
+        workspace: workspaceId,
+        publication,
+        source: upstreamSource(publication.workspace_id),
+        upstreamName: upstream?.name ?? publication.workspace_id,
+        userId: caller.userId,
+        tokenId: caller.tokenId,
+        runId,
+        schema: await loadSchema(db, workspaceId, model),
+        publishedRecords: publishedIds,
+        ...(await loadScopes(db, workspaceId, publication.mappings)),
+        // Loaded after the categories that were missing have been created
+        placements: await loadPlacementTargets(db, workspaceId, publication.mappings.category_trees)
+      };
 
       for (const phase of ['records', 'values'] as const) {
         while (checkpoint.phase === phase) {
@@ -714,7 +845,6 @@ export const createPublicationApplyJob = (
         }
       }
 
-      const publishedIds = new Set(published.map(item => item.source_id));
       while (checkpoint.phase === 'withdrawals') {
         let finished = false;
         await context.commitChunk(async tx => {

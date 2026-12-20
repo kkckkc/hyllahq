@@ -2,9 +2,11 @@ import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import {
   type NewVersionDb,
+  parseMappings,
   type PublicationAssetDb,
   type PublicationItemDb,
   type PublicationVersionDb,
+  type PublishedOffer,
   type ReceivedAssetDb,
   type ReceivedRecordDb,
   type VersionCapture,
@@ -14,25 +16,36 @@ import {
   type WorkspacePublicationsDatabase
 } from './workspacePublicationsDatabase';
 
-type PublicationRow = Omit<WorkspacePublicationDb, 'selections' | 'excluded_ids'> & {
+type PublicationRow = Omit<WorkspacePublicationDb, 'selections' | 'excluded_ids' | 'mappings'> & {
   selections: string;
   excluded_ids: string;
+  mappings: string;
 };
 type VersionRow = Omit<PublicationVersionDb, 'notes'> & { notes: string };
 type ItemRow = Omit<PublicationItemDb, 'data'> & { data: string };
 type AssetRow = Omit<PublicationAssetDb, 'data'> & { data: string };
-type ReceivedRow = Omit<ReceivedRecordDb, 'links'> & { links: string | null };
+type ReceivedRow = Omit<ReceivedRecordDb, 'links' | 'relations' | 'placements'> & {
+  links: string | null;
+  relations: string | null;
+  placements: string | null;
+};
 type ReceivedAssetRow = Omit<ReceivedAssetDb, 'state'> & { state: string };
+
+const parsed = <T>(json: string | null) => (json === null ? null : (JSON.parse(json) as T));
+const json = (value: unknown) => (value === null ? null : JSON.stringify(value));
 
 const toReceived = (row: ReceivedRow): ReceivedRecordDb => ({
   ...row,
-  links: row.links === null ? null : (JSON.parse(row.links) as ReceivedRecordDb['links'])
+  links: parsed(row.links),
+  relations: parsed(row.relations),
+  placements: parsed(row.placements)
 });
 
 const toPublication = (row: PublicationRow): WorkspacePublicationDb => ({
   ...row,
   selections: JSON.parse(row.selections),
-  excluded_ids: JSON.parse(row.excluded_ids)
+  excluded_ids: JSON.parse(row.excluded_ids),
+  mappings: parseMappings(row.mappings)
 });
 
 const toVersion = (row: VersionRow): PublicationVersionDb => ({
@@ -76,12 +89,13 @@ export class PostgresWorkspacePublicationsDatabase
   async createPublication(publication: WorkspacePublicationDb) {
     await this.sql`
       INSERT INTO workspace_publication (id, workspace_id, target_workspace_id, name, selections,
-        excluded_ids, status, auto_apply, created_by, accepted_by, created_at, updated_at)
+        excluded_ids, status, auto_apply, created_by, accepted_by, mappings, created_at,
+        updated_at)
       VALUES (${publication.id}, ${publication.workspace_id}, ${publication.target_workspace_id},
         ${publication.name}, ${JSON.stringify(publication.selections)},
         ${JSON.stringify(publication.excluded_ids)}, ${publication.status},
         ${publication.auto_apply}, ${publication.created_by}, ${publication.accepted_by},
-        ${publication.created_at}, ${publication.updated_at})
+        ${JSON.stringify(publication.mappings)}, ${publication.created_at}, ${publication.updated_at})
     `.catch(normalizePostgresError);
   }
 
@@ -91,6 +105,7 @@ export class PostgresWorkspacePublicationsDatabase
         selections = ${JSON.stringify(publication.selections)},
         excluded_ids = ${JSON.stringify(publication.excluded_ids)}, status = ${publication.status},
         auto_apply = ${publication.auto_apply}, accepted_by = ${publication.accepted_by},
+        mappings = ${JSON.stringify(publication.mappings)},
         updated_at = ${publication.updated_at}
       WHERE id = ${publication.id}
     `.catch(normalizePostgresError);
@@ -135,6 +150,14 @@ export class PostgresWorkspacePublicationsDatabase
       WHERE publication_id = ${publicationId} AND number = ${number}
     `.catch(normalizePostgresError);
     return row?.model == null ? null : (JSON.parse(row.model) as ModelDocument);
+  }
+
+  async getOffer(publicationId: string, number: number) {
+    const [row] = await this.sql<{ offer: string | null }[]>`
+      SELECT offer FROM workspace_publication_version
+      WHERE publication_id = ${publicationId} AND number = ${number}
+    `.catch(normalizePostgresError);
+    return row?.offer == null ? null : (JSON.parse(row.offer) as PublishedOffer);
   }
 
   private async newest(
@@ -182,7 +205,7 @@ export class PostgresWorkspacePublicationsDatabase
         model = ${JSON.stringify(capture.model)}, notes = ${JSON.stringify(capture.notes)},
         selected_records = ${capture.selected_records},
         referenced_records = ${capture.referenced_records},
-        asset_count = ${capture.asset_count}
+        asset_count = ${capture.asset_count}, offer = ${JSON.stringify(capture.offer)}
       WHERE publication_id = ${publicationId} AND number = ${number} AND captured_at IS NULL
     `.catch(normalizePostgresError);
     return result.count === 1;
@@ -278,12 +301,22 @@ export class PostgresWorkspacePublicationsDatabase
     await this.sql`
       INSERT INTO received_record ${this.sql({
         ...record,
-        links: record.links === null ? null : JSON.stringify(record.links)
+        links: json(record.links),
+        relations: json(record.relations),
+        placements: json(record.placements)
       })}
       ON CONFLICT (workspace_id, source_workspace_id, source_id) DO UPDATE SET
         entity_id = excluded.entity_id, role = excluded.role, hash = excluded.hash,
         withdrawn_at = excluded.withdrawn_at, status_before = excluded.status_before,
-        detached = excluded.detached, links = excluded.links
+        detached = excluded.detached, links = excluded.links, relations = excluded.relations,
+        placements = excluded.placements
+    `.catch(normalizePostgresError);
+  }
+
+  async clearReceivedHashes(workspaceId: string, sourceWorkspaceId: string) {
+    await this.sql`
+      UPDATE received_record SET hash = NULL
+      WHERE workspace_id = ${workspaceId} AND source_workspace_id = ${sourceWorkspaceId}
     `.catch(normalizePostgresError);
   }
 

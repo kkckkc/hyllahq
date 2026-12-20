@@ -14,6 +14,8 @@ import type {
   PublicationAssetDb,
   PublicationItemDb,
   PublishedAsset,
+  PublishedCategory,
+  PublishedOffer,
   PublishedRecord,
   VersionCapture,
   WorkspacePublicationDb
@@ -135,7 +137,14 @@ export const capturePublication = async (
     families: new Set<string>(),
     definitions: new Set<string>(),
     locales: new Set<string>(),
-    roles: new Set<string>()
+    roles: new Set<string>(),
+    relationTypes: new Set<string>()
+  };
+  const offered = {
+    channels: new Set<string>(),
+    catalogs: new Set<string>(),
+    /** The categories records are placed in, by tree code. */
+    categories: new Map<string, Set<string>>()
   };
 
   const assets = new Map<string, PublishedAsset>();
@@ -207,23 +216,29 @@ export const capturePublication = async (
 
     const byAddress = new Map<string, ValueCandidateDb[]>();
     for (const candidate of candidates) {
-      if (candidate.catalog !== '' || candidate.channel !== '') continue;
-      const key = `${candidate.attribute_id}|${candidate.locale}`;
+      const key = JSON.stringify([
+        candidate.attribute_id,
+        candidate.locale,
+        candidate.catalog,
+        candidate.channel
+      ]);
       byAddress.set(key, [...(byAddress.get(key) ?? []), candidate]);
     }
     const allowed = attributesOf(entity);
     for (const here of byAddress.values()) {
-      const { attribute_id: id, locale } = here[0]!;
+      const { attribute_id: id, locale, catalog, channel } = here[0]!;
       const attribute = attributes.get(id);
       if (!attribute || !allowed.has(id)) continue;
       if (attribute.archived && !axes.has(id)) continue;
+      // What tells variants apart is the same everywhere
+      if (axes.has(id) && (catalog !== '' || channel !== '')) continue;
       const sources = policies.get(id)?.sources;
       const resolved = resolveValue({
         chain: [entity.id],
         candidates: here,
         locale,
-        catalog: '',
-        channel: '',
+        catalog,
+        channel,
         fallbacks: [],
         ...(sources ? { sources } : {})
       });
@@ -245,7 +260,15 @@ export const capturePublication = async (
       }
       if (axes.has(id)) axisValues[attribute.code] = value;
       else {
-        values.push({ attribute: attribute.code, locale, value });
+        values.push({
+          attribute: attribute.code,
+          locale,
+          ...(catalog === '' ? {} : { catalog }),
+          ...(channel === '' ? {} : { channel }),
+          value
+        });
+        if (catalog !== '') offered.catalogs.add(catalog);
+        if (channel !== '') offered.channels.add(channel);
         if (locale !== '') needs.locales.add(locale);
       }
     }
@@ -258,6 +281,12 @@ export const capturePublication = async (
       needs.families.add(owner);
       needs.definitions.add(`${owner}/${definition.code}`);
     }
+    const placements: NonNullable<PublishedRecord['placements']> = [];
+    for (const category of await db.categories.listForEntity(workspace, entity.id)) {
+      placements.push({ tree: category.tree_code, category: category.code });
+      const inTree = offered.categories.get(category.tree_code) ?? new Set<string>();
+      offered.categories.set(category.tree_code, inTree.add(category.id));
+    }
     const data: PublishedRecord = {
       entity_type: type,
       family,
@@ -267,18 +296,82 @@ export const capturePublication = async (
         Object.entries(axisValues).toSorted(([a], [b]) => compare(a, b))
       ),
       values: values.toSorted(
-        (a, b) => compare(a.attribute, b.attribute) || compare(a.locale, b.locale)
+        (a, b) =>
+          compare(a.attribute, b.attribute) ||
+          compare(a.locale, b.locale) ||
+          compare(a.catalog ?? '', b.catalog ?? '') ||
+          compare(a.channel ?? '', b.channel ?? '')
       ),
       identifiers: (await db.externalIdentifiers.listForEntity(workspace, entity.id))
         .map(({ system, id }) => ({ system, id }))
         .toSorted((a, b) => compare(a.system, b.system) || compare(a.id, b.id)),
-      ...(await describeLinks(entity))
+      ...(await describeLinks(entity)),
+      ...(placements.length > 0
+        ? {
+            placements: placements.toSorted(
+              (a, b) => compare(a.tree, b.tree) || compare(a.category, b.category)
+            )
+          }
+        : {})
     };
     return { depth, data };
   };
 
+  /** The relations from a record to others that are published. */
+  const describeRelations = async (id: string) =>
+    (await db.relations.listForEntity(workspace, id))
+      .filter(
+        relation => relation.source_entity_id === id && included.has(relation.target_entity_id)
+      )
+      .toSorted((a, b) => compare(a.id, b.id))
+      .map(relation => {
+        needs.relationTypes.add(relation.type_code);
+        return {
+          id: relation.id,
+          type: relation.type_code,
+          target: relation.target_entity_id,
+          data: relation.data,
+          sort_order: relation.sort_order
+        };
+      });
+
+  /** The names of what there is content for, with the categories used and those above them. */
+  const describeOffer = async (): Promise<PublishedOffer> => {
+    const trees: PublishedOffer['category_trees'] = [];
+    for (const tree of await db.categories.listTrees(workspace)) {
+      const used = offered.categories.get(tree.code);
+      if (used === undefined) continue;
+      const rows = await db.categories.listCategories(workspace, tree.code);
+      const byId = new Map(rows.map(row => [row.id, row]));
+      const wanted = new Map<string, { depth: number; category: PublishedCategory }>();
+      for (const id of used) {
+        const path = [];
+        for (let row = byId.get(id); row; row = byId.get(row.parent_id ?? '')) path.unshift(row);
+        for (const [depth, row] of path.entries()) {
+          const parent = row.parent_id === null ? null : (byId.get(row.parent_id)?.code ?? null);
+          const { code, label, sort_order } = row;
+          wanted.set(row.id, { depth, category: { code, parent, label, sort_order } });
+        }
+      }
+      trees.push({
+        code: tree.code,
+        label: tree.label,
+        categories: [...wanted.values()]
+          .toSorted((a, b) => a.depth - b.depth || compare(a.category.code, b.category.code))
+          .map(one => one.category)
+      });
+    }
+    const named = (rows: readonly { code: string; label: string }[], used: ReadonlySet<string>) =>
+      rows.filter(row => used.has(row.code)).map(({ code, label }) => ({ code, label }));
+    return {
+      category_trees: trees,
+      channels: named(await db.locales.listChannels(workspace), offered.channels),
+      catalogs: named(await db.catalogs.listCatalogs(workspace), offered.catalogs)
+    };
+  };
+
   // A map also visits what is added to it while it is iterated, so references are followed
-  const described: (Omit<PublicationItemDb, 'ordinal'> & { depth: number })[] = [];
+  const described: (Omit<PublicationItemDb, 'ordinal' | 'hash'> & { depth: number })[] = [];
   for (const entity of included.values()) {
     if (described.length % 50 === 0) await setImmediate();
     signal.throwIfAborted();
@@ -289,10 +382,21 @@ export const capturePublication = async (
     described.push({
       source_id: entity.id,
       role: selected.has(entity.id) ? 'selected' : 'dependency',
-      hash: hashOf(data),
       data,
       depth
     });
+  }
+
+  // Relations are added once it is known which records are published
+  const complete: Omit<PublicationItemDb, 'ordinal'>[] = [];
+  // Parents before their variants
+  for (const { depth: _depth, data, ...item } of described.toSorted(
+    (a, b) => a.depth - b.depth || compare(a.source_id, b.source_id)
+  )) {
+    signal.throwIfAborted();
+    const relations = await describeRelations(item.source_id);
+    const whole = relations.length > 0 ? { ...data, relations } : data;
+    complete.push({ ...item, hash: hashOf(whole), data: whole });
   }
 
   if (noted > notes.length) notes.push(`${noted - notes.length} more references were left out`);
@@ -303,15 +407,13 @@ export const capturePublication = async (
       notes,
       selected_records: selected.size,
       referenced_records: included.size - selected.size,
-      asset_count: assets.size
+      asset_count: assets.size,
+      offer: await describeOffer()
     },
     assets: [...assets]
       .toSorted(([a], [b]) => compare(a, b))
       .map(([source_id, data], ordinal) => ({ source_id, ordinal, data })),
-    // Parents before their variants
-    items: described
-      .toSorted((a, b) => a.depth - b.depth || compare(a.source_id, b.source_id))
-      .map(({ depth: _depth, ...item }, ordinal) => ({ ...item, ordinal }))
+    items: complete.map((item, ordinal) => ({ ...item, ordinal }))
   };
 };
 

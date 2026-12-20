@@ -107344,6 +107344,151 @@
                       "auto_apply": {
                         "type": "boolean",
                         "description": "Applies each version as soon as it is published"
+                      },
+                      "mappings": {
+                        "type": "object",
+                        "properties": {
+                          "category_trees": {
+                            "type": "array",
+                            "maxItems": 200,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "source": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "target": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                }
+                              },
+                              "required": [
+                                "source",
+                                "target"
+                              ]
+                            }
+                          },
+                          "channels": {
+                            "type": "array",
+                            "maxItems": 200,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "source": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "target": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                }
+                              },
+                              "required": [
+                                "source",
+                                "target"
+                              ]
+                            }
+                          },
+                          "catalogs": {
+                            "type": "array",
+                            "maxItems": 200,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "source": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "target": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                }
+                              },
+                              "required": [
+                                "source",
+                                "target"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "category_trees",
+                          "channels",
+                          "catalogs"
+                        ],
+                        "description": "Which of its own the receiving workspace takes upstream content into"
+                      },
+                      "offered": {
+                        "type": "object",
+                        "properties": {
+                          "category_trees": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "label"
+                              ]
+                            }
+                          },
+                          "channels": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "label"
+                              ]
+                            }
+                          },
+                          "catalogs": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "label"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "category_trees",
+                          "channels",
+                          "catalogs"
+                        ],
+                        "description": "What the latest version has content for. Empty unless connected"
                       }
                     },
                     "required": [
@@ -107354,7 +107499,9 @@
                       "latest_version",
                       "applied_version",
                       "source_workspace",
-                      "auto_apply"
+                      "auto_apply",
+                      "mappings",
+                      "offered"
                     ]
                   }
                 }
@@ -107618,6 +107765,151 @@
                     "auto_apply": {
                       "type": "boolean",
                       "description": "Applies each version as soon as it is published"
+                    },
+                    "mappings": {
+                      "type": "object",
+                      "properties": {
+                        "category_trees": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "target": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "target"
+                            ]
+                          }
+                        },
+                        "channels": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "target": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "target"
+                            ]
+                          }
+                        },
+                        "catalogs": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "target": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "target"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "category_trees",
+                        "channels",
+                        "catalogs"
+                      ],
+                      "description": "Which of its own the receiving workspace takes upstream content into"
+                    },
+                    "offered": {
+                      "type": "object",
+                      "properties": {
+                        "category_trees": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        },
+                        "channels": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        },
+                        "catalogs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "category_trees",
+                        "channels",
+                        "catalogs"
+                      ],
+                      "description": "What the latest version has content for. Empty unless connected"
                     }
                   },
                   "required": [
@@ -107628,7 +107920,9 @@
                     "latest_version",
                     "applied_version",
                     "source_workspace",
-                    "auto_apply"
+                    "auto_apply",
+                    "mappings",
+                    "offered"
                   ]
                 }
               }
@@ -107893,6 +108187,151 @@
                     "auto_apply": {
                       "type": "boolean",
                       "description": "Applies each version as soon as it is published"
+                    },
+                    "mappings": {
+                      "type": "object",
+                      "properties": {
+                        "category_trees": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "target": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "target"
+                            ]
+                          }
+                        },
+                        "channels": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "target": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "target"
+                            ]
+                          }
+                        },
+                        "catalogs": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "target": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "target"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "category_trees",
+                        "channels",
+                        "catalogs"
+                      ],
+                      "description": "Which of its own the receiving workspace takes upstream content into"
+                    },
+                    "offered": {
+                      "type": "object",
+                      "properties": {
+                        "category_trees": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        },
+                        "channels": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        },
+                        "catalogs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "category_trees",
+                        "channels",
+                        "catalogs"
+                      ],
+                      "description": "What the latest version has content for. Empty unless connected"
                     }
                   },
                   "required": [
@@ -107903,7 +108342,499 @@
                     "latest_version",
                     "applied_version",
                     "source_workspace",
-                    "auto_apply"
+                    "auto_apply",
+                    "mappings",
+                    "offered"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/subscriptions/{id}/mappings": {
+      "put": {
+        "operationId": "subscriptions.setMappings",
+        "description": "Chooses which category trees, channels and catalogs of the publishing workspace are received, and into which of this one. The applied version is then applied again. What was received before stays where it is\n\nAccess: `schema.edit` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "category_trees": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "target": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "target"
+                      ]
+                    }
+                  },
+                  "channels": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "target": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "target"
+                      ]
+                    }
+                  },
+                  "catalogs": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "target": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "target"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "category_trees",
+                  "channels",
+                  "catalogs"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "offered",
+                        "active",
+                        "declined",
+                        "disconnected"
+                      ],
+                      "type": "string",
+                      "description": "offered: waits for the receiving workspace to accept; nothing is written before that"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "latest_version": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "created_at": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "enum": [
+                                "capturing",
+                                "ready",
+                                "failed"
+                              ],
+                              "type": "string"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "selected_records": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "referenced_records": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Records published only because others refer to them"
+                            },
+                            "asset_count": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The assets that the records use. Null for a version made before they were published"
+                            },
+                            "notes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "What was left out, such as references to withheld records"
+                            },
+                            "apply": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "waiting",
+                                        "running",
+                                        "done",
+                                        "failed"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Null when it has not been asked for"
+                                },
+                                "applied_at": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "failed_records": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Records with errors, which can be listed"
+                                },
+                                "run_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "applied_at",
+                                "error",
+                                "failed_records",
+                                "run_id"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "number",
+                            "created_at",
+                            "status",
+                            "error",
+                            "selected_records",
+                            "referenced_records",
+                            "asset_count",
+                            "notes",
+                            "apply"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "applied_version": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "source_workspace": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ]
+                    },
+                    "auto_apply": {
+                      "type": "boolean",
+                      "description": "Applies each version as soon as it is published"
+                    },
+                    "mappings": {
+                      "type": "object",
+                      "properties": {
+                        "category_trees": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "target": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "target"
+                            ]
+                          }
+                        },
+                        "channels": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "target": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "target"
+                            ]
+                          }
+                        },
+                        "catalogs": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "target": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "target"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "category_trees",
+                        "channels",
+                        "catalogs"
+                      ],
+                      "description": "Which of its own the receiving workspace takes upstream content into"
+                    },
+                    "offered": {
+                      "type": "object",
+                      "properties": {
+                        "category_trees": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        },
+                        "channels": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        },
+                        "catalogs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "category_trees",
+                        "channels",
+                        "catalogs"
+                      ],
+                      "description": "What the latest version has content for. Empty unless connected"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "status",
+                    "created_at",
+                    "latest_version",
+                    "applied_version",
+                    "source_workspace",
+                    "auto_apply",
+                    "mappings",
+                    "offered"
                   ]
                 }
               }
@@ -108150,6 +109081,151 @@
                     "auto_apply": {
                       "type": "boolean",
                       "description": "Applies each version as soon as it is published"
+                    },
+                    "mappings": {
+                      "type": "object",
+                      "properties": {
+                        "category_trees": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "target": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "target"
+                            ]
+                          }
+                        },
+                        "channels": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "target": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "target"
+                            ]
+                          }
+                        },
+                        "catalogs": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "target": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "target"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "category_trees",
+                        "channels",
+                        "catalogs"
+                      ],
+                      "description": "Which of its own the receiving workspace takes upstream content into"
+                    },
+                    "offered": {
+                      "type": "object",
+                      "properties": {
+                        "category_trees": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        },
+                        "channels": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        },
+                        "catalogs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "category_trees",
+                        "channels",
+                        "catalogs"
+                      ],
+                      "description": "What the latest version has content for. Empty unless connected"
                     }
                   },
                   "required": [
@@ -108160,7 +109236,9 @@
                     "latest_version",
                     "applied_version",
                     "source_workspace",
-                    "auto_apply"
+                    "auto_apply",
+                    "mappings",
+                    "offered"
                   ]
                 }
               }
@@ -108552,6 +109630,12 @@
                           "title"
                         ]
                       }
+                    },
+                    "new_categories": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Categories that would be created in the mapped trees"
                     }
                   },
                   "required": [
@@ -108561,7 +109645,8 @@
                     "added",
                     "existing",
                     "withdrawn",
-                    "withdrawn_records"
+                    "withdrawn_records",
+                    "new_categories"
                   ]
                 }
               }

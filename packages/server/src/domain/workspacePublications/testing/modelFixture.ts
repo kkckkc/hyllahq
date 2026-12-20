@@ -83,3 +83,20 @@ export const assetRole = (
   alt_required: false,
   sort_order: 0
 });
+
+export const relationType = (
+  code: string,
+  source_entity_types: string[] = [],
+  target_entity_types: string[] = []
+): ModelItem<'relation_types'> => ({
+  code,
+  label: code,
+  source_label: code,
+  target_label: code,
+  source_entity_types,
+  target_entity_types,
+  fields: [],
+  unique_endpoint_pair: false,
+  acyclic: false,
+  sort_order: 0
+});

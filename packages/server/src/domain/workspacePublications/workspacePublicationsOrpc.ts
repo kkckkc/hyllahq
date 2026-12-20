@@ -3,6 +3,7 @@ import {
   PUBLICATION_LISTED_ERRORS,
   PUBLICATION_PREVIEW_TITLES,
   type PublicationVersion,
+  type PublicationMappings,
   type WorkspacePublication,
   workspacePublicationsContract,
   type WorkspaceSubscription
@@ -28,6 +29,7 @@ import { requirePublisher, requireReceiver } from './publicationAccess';
 import { publicationCaptureJobType } from './publicationCaptureJob';
 import { planSchema, previousModel } from './publicationSchema';
 import { publishedRecords } from './publishedRecords';
+import { planCategories } from './receivePlacements';
 import { queueApply } from './queueApply';
 
 type Context = { db: DatabaseAdapter; storage: FileStorage; event: AuthenticatedEvent };
@@ -107,6 +109,49 @@ const toPublication = async (
   withdrawn: await titled(db, row.workspace_id, row.excluded_ids)
 });
 
+/** What a connected workspace can map: the content of the latest version, by name. */
+const offeredTo = async (
+  db: DatabaseAdapter,
+  row: WorkspacePublicationDb
+): Promise<WorkspaceSubscription['offered']> => {
+  const number =
+    row.status === 'active' ? await db.workspacePublications.capturedVersion(row.id) : null;
+  const offer = number === null ? null : await db.workspacePublications.getOffer(row.id, number);
+  return {
+    category_trees: (offer?.category_trees ?? []).map(({ code, label }) => ({ code, label })),
+    channels: offer?.channels ?? [],
+    catalogs: offer?.catalogs ?? []
+  };
+};
+
+/** The mappings to save for what was asked for; the targets have to exist here. */
+const mappingsFrom = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  input: PublicationMappings,
+  before: WorkspacePublicationDb['mappings']
+): Promise<WorkspacePublicationDb['mappings']> => {
+  for (const { target } of input.category_trees) {
+    found(await db.categories.getTree(workspace, target), 'Category tree not found');
+  }
+  for (const { target } of input.channels) {
+    found(await db.locales.getChannel(workspace, target), 'Channel not found');
+  }
+  for (const { target } of input.catalogs) {
+    found(await db.catalogs.getCatalog(workspace, target), 'Catalog not found');
+  }
+  return {
+    category_trees: input.category_trees.map(pair => ({
+      ...pair,
+      known_categories:
+        before.category_trees.find(one => one.source === pair.source && one.target === pair.target)
+          ?.known_categories ?? []
+    })),
+    channels: input.channels,
+    catalogs: input.catalogs
+  };
+};
+
 const toSubscription = async (
   db: DatabaseAdapter,
   row: WorkspacePublicationDb
@@ -116,7 +161,9 @@ const toSubscription = async (
     id: row.workspace_id,
     name: (await db.workspaces.getWorkspace(row.workspace_id))?.name ?? row.workspace_id
   },
-  auto_apply: row.auto_apply
+  auto_apply: row.auto_apply,
+  mappings: row.mappings,
+  offered: await offeredTo(db, row)
 });
 
 const load = async (
@@ -133,7 +180,11 @@ const load = async (
 
 /** What the audit log keeps: the receiving workspace is not told which records are selected. */
 const audited = (row: WorkspacePublicationDb, workspace: string) => {
-  if (row.workspace_id === workspace) return snapshot(row);
+  // Nor is the publishing one told how the receiving one has mapped its content
+  if (row.workspace_id === workspace) {
+    const { mappings: _mappings, ...published } = row;
+    return snapshot(published);
+  }
   const { selections: _selections, excluded_ids: _excluded, created_by: _creator, ...rest } = row;
   return snapshot(rest);
 };
@@ -229,6 +280,7 @@ const router = base.router({
         auto_apply: false,
         created_by: event.context.user.id,
         accepted_by: null,
+        mappings: { category_trees: [], channels: [], catalogs: [] },
         created_at: now,
         updated_at: now
       };
@@ -411,6 +463,32 @@ const router = base.router({
       return toSubscription(context.db, updated);
     }),
 
+    setMappings: base.subscriptions.setMappings.handler(async ({ input, context }) => {
+      requireReceiver(context.event.context.access!);
+      const updated = await change(context, 'target_workspace_id', input, async (row, tx) => {
+        if (row.status !== 'active') throw conflict('The workspaces are not connected');
+        const requested = await tx.workspacePublications.requestedVersion(row.id);
+        const running =
+          requested === null ? null : await tx.workspacePublications.getVersion(row.id, requested);
+        if (running && isPending(running.apply_status)) {
+          throw conflict('A version is being applied; change the mappings when it is done');
+        }
+        const mappings = await mappingsFrom(tx, input.workspace, input, row.mappings);
+        await tx.workspacePublications.clearReceivedHashes(input.workspace, row.workspace_id);
+        const applied = await tx.workspacePublications.appliedVersion(row.id);
+        // With a newer one asked for, applying that one brings the mapped content
+        if (applied !== null && requested === applied) {
+          const caller = {
+            userId: context.event.context.user.id,
+            tokenId: tokenIdOf(context.event)
+          };
+          await queueApply(tx, row, applied, caller, { contentOnly: true });
+        }
+        return { mappings };
+      });
+      return toSubscription(context.db, updated);
+    }),
+
     disconnect: base.subscriptions.disconnect.handler(async ({ input, context }) => {
       requireReceiver(context.event.context.access!);
       const updated = await change(context, 'target_workspace_id', input, row => ({
@@ -460,6 +538,14 @@ const router = base.router({
         added,
         existing: items.length - added,
         withdrawn: withdrawn.length,
+        new_categories: (
+          await planCategories(
+            db,
+            input.workspace,
+            await db.workspacePublications.getOffer(row.id, input.version),
+            row.mappings.category_trees
+          )
+        ).reduce((total, tree) => total + tree.create.length, 0),
         withdrawn_records: await titled(
           db,
           input.workspace,

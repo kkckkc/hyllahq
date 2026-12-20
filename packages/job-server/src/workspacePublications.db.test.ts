@@ -851,3 +851,227 @@ it('reports a file replaced between publishing and applying, until published aga
   const shirt = (await received(ids['shirt']!))!;
   expect(await shopLinks(shirt.id)).toContain('main:front.png');
 });
+
+const scopedValue = (
+  base: string,
+  entity: string,
+  attribute: string,
+  { catalog = '*', channel = '*' },
+  value: unknown
+) =>
+  json(
+    call('PUT', `${base}/entities/${entity}/values/${attribute}/*/${catalog}/${channel}`, { value })
+  );
+
+/** The blurbs of a record in the shop by `catalog/channel`. */
+const shopBlurbs = async (entityId: string) => {
+  const blurb = await shopAttribute('blurb');
+  return Object.fromEntries(
+    (await db.values.listCandidates('shop', [entityId]))
+      .filter(one => one.attribute_id === blurb.id)
+      .map(one => [`${one.catalog}/${one.channel}`, one.value])
+  );
+};
+
+const shopRelations = async (entityId: string) =>
+  (await db.relations.listForEntity('shop', entityId)).map(one => ({
+    type: one.type_code,
+    target: one.target_entity_id,
+    data: one.data
+  }));
+
+const shopPlacements = async (entityId: string) =>
+  (await db.categories.listForEntity('shop', entityId))
+    .map(one => `${one.tree_code}/${one.code}`)
+    .sort();
+
+const category = async (base: string, tree: string, code: string, parent: string | null = null) =>
+  (
+    await post(`${base}/category-trees/${tree}/categories`, {
+      code,
+      label: code,
+      parent_id: parent
+    })
+  ).id;
+
+const setMappings = (id: string, mappings: Record<string, unknown>) =>
+  json<WorkspaceSubscription>(
+    call('PUT', `${shop}/subscriptions/${id}/mappings`, {
+      category_trees: [],
+      channels: [],
+      catalogs: [],
+      ...mappings
+    })
+  );
+
+const mapped = {
+  category_trees: [{ source: 'nav', target: 'ours' }],
+  channels: [{ source: 'web', target: 'online' }],
+  catalogs: [{ source: 'retail', target: 'store' }]
+};
+
+/** Relations, placements and content for a channel and a catalog upstream, and a shop for them. */
+const addContent = async () => {
+  ids['blurb'] = (
+    await post(`${hq}/attributes`, {
+      code: 'blurb',
+      label: 'blurb',
+      type: 'text',
+      config: {},
+      group_ids: [ids['group']],
+      scopable: true
+    })
+  ).id;
+  await post(`${hq}/catalogs`, { code: 'retail', label: 'Retail' });
+  await post(`${hq}/channels`, { code: 'web', label: 'Web' });
+  await setValue(hq, ids['shirt']!, ids['blurb']!, 'Shared');
+  await scopedValue(hq, ids['shirt']!, ids['blurb']!, { catalog: 'retail' }, 'In retail');
+  await scopedValue(hq, ids['shirt']!, ids['blurb']!, { channel: 'web' }, 'On the web');
+
+  await post(`${hq}/relation-types`, {
+    code: 'goes_with',
+    label: 'Goes with',
+    fields: [{ key: 'qty', label: 'Quantity', kind: 'integer', required: false }]
+  });
+  ids['relation'] = (
+    await post(`${hq}/relations`, {
+      type_code: 'goes_with',
+      source_id: ids['shirt'],
+      target_id: ids['cap'],
+      data: { qty: 1 }
+    })
+  ).id;
+
+  await post(`${hq}/category-trees`, { code: 'nav', label: 'Navigation' });
+  const tops = await category(hq, 'nav', 'tops');
+  ids['shirts'] = await category(hq, 'nav', 'shirts', tops);
+  await post(`${hq}/entities/${ids['shirt']}/categories`, { category_id: ids['shirts'] });
+
+  await post(`${shop}/catalogs`, { code: 'store', label: 'Store' });
+  await post(`${shop}/channels`, { code: 'online', label: 'Online' });
+  await post(`${shop}/category-trees`, { code: 'ours', label: 'Ours' });
+};
+
+it('receives relations, and what is mapped to its own trees, channels and catalogs', async () => {
+  await addContent();
+  const id = await connect([ids['shirt']!, ids['cap']!]);
+  const number = await publish(id);
+  const shirt = (await received(ids['shirt']!))!;
+  const cap = (await received(ids['cap']!))!;
+  expect((await versionOf(id, number)).apply).toMatchObject({ status: 'done', failed_records: 0 });
+
+  // Relations need no mapping
+  expect(await shopRelations(shirt.id)).toEqual([
+    { type: 'goes_with', target: cap.id, data: { qty: 1 } }
+  ]);
+  expect(await shopBlurbs(shirt.id)).toEqual({ '/': 'Shared' });
+  expect(await shopPlacements(shirt.id)).toEqual([]);
+  const [subscription] = await json<WorkspaceSubscription[]>(call('GET', `${shop}/subscriptions`));
+  expect(subscription!.offered).toEqual({
+    category_trees: [{ code: 'nav', label: 'Navigation' }],
+    channels: [{ code: 'web', label: 'Web' }],
+    catalogs: [{ code: 'retail', label: 'Retail' }]
+  });
+
+  await setMappings(id, mapped);
+  await runJobs();
+  expect((await versionOf(id, number)).apply).toMatchObject({ status: 'done', failed_records: 0 });
+  expect(await shopBlurbs(shirt.id)).toEqual({
+    '/': 'Shared',
+    'store/': 'In retail',
+    '/online': 'On the web'
+  });
+  expect(await shopPlacements(shirt.id)).toEqual(['ours/shirts']);
+  const tree = await db.categories.listCategories('shop', 'ours');
+  const byCode = new Map(tree.map(one => [one.code, one]));
+  expect(byCode.get('shirts')!.parent_id).toBe(byCode.get('tops')!.id);
+  // The publishing workspace is not told how its content was mapped
+  const [publication] = await json<WorkspacePublication[]>(call('GET', `${hq}/publications`));
+  expect(publication).not.toHaveProperty('mappings');
+});
+
+it('keeps local relations, placements and content, and what was removed here', async () => {
+  await addContent();
+  const id = await connect([ids['shirt']!, ids['cap']!]);
+  await publish(id);
+  await setMappings(id, mapped);
+  await runJobs();
+  const shirt = (await received(ids['shirt']!))!;
+  const cap = (await received(ids['cap']!))!;
+
+  const own = await category(shop, 'ours', 'own');
+  await post(`${shop}/entities/${shirt.id}/categories`, { category_id: own });
+  await post(`${shop}/relations`, {
+    type_code: 'goes_with',
+    source_id: cap.id,
+    target_id: shirt.id
+  });
+  const blurb = await shopAttribute('blurb');
+  await scopedValue(shop, shirt.id, blurb.id, { channel: 'online' }, 'Our own');
+  await setValue(hq, ids['shirt']!, ids['note']!, 'Linen');
+  await publish(id);
+  expect(await shopPlacements(shirt.id)).toEqual(['ours/own', 'ours/shirts']);
+  expect(await shopRelations(shirt.id)).toHaveLength(2);
+  expect((await db.values.listCandidates('shop', [shirt.id])).map(one => one.value)).toContain(
+    'Our own'
+  );
+
+  const placed = (await db.categories.listForEntity('shop', shirt.id)).find(
+    one => one.code === 'shirts'
+  )!;
+  await json(call('DELETE', `${shop}/entities/${shirt.id}/categories/${placed.id}`));
+  await json(call('DELETE', `${shop}/categories/${placed.id}`));
+  const relation = (await db.relations.listForEntity('shop', shirt.id)).find(
+    one => one.source_entity_id === shirt.id
+  )!;
+  await json(call('DELETE', `${shop}/relations/${relation.id}`));
+  await setValue(hq, ids['shirt']!, ids['note']!, 'Wool');
+  await publish(id);
+  // Also when everything is applied again
+  await setMappings(id, mapped);
+  await runJobs();
+  expect(await shopPlacements(shirt.id)).toEqual(['ours/own']);
+  expect((await db.categories.listCategories('shop', 'ours')).map(one => one.code).sort()).toEqual([
+    'own',
+    'tops'
+  ]);
+  // Only the one made here is left
+  expect(
+    (await db.relations.listForEntity('shop', shirt.id)).map(one => one.source_entity_id)
+  ).toEqual([cap.id]);
+});
+
+it('follows what is changed and removed upstream', async () => {
+  await addContent();
+  const id = await connect([ids['shirt']!, ids['cap']!]);
+  await publish(id);
+  await setMappings(id, mapped);
+  await runJobs();
+  const shirt = (await received(ids['shirt']!))!;
+
+  await json(call('PATCH', `${hq}/relations/${ids['relation']}`, { data: { qty: 3 } }));
+  await publish(id);
+  expect(await shopRelations(shirt.id)).toMatchObject([{ data: { qty: 3 } }]);
+
+  // A withdrawn record keeps its relations
+  await post(`${hq}/publications/${id}/withdraw`, { record_ids: [ids['cap']] });
+  await publish(id);
+  expect((await received(ids['cap']!))!.status).toBe('archived');
+  expect(await shopRelations(shirt.id)).toHaveLength(1);
+  await post(`${hq}/publications/${id}/reinstate`, { record_ids: [ids['cap']] });
+  await publish(id);
+  expect(await shopRelations(shirt.id)).toHaveLength(1);
+
+  await json(call('DELETE', `${hq}/relations/${ids['relation']}`));
+  await json(call('DELETE', `${hq}/entities/${ids['shirt']}/categories/${ids['shirts']}`));
+  await json(call('DELETE', `${hq}/entities/${ids['shirt']}/values/${ids['blurb']}/*/*/web`));
+  await publish(id);
+  expect(await shopRelations(shirt.id)).toEqual([]);
+  expect(await shopPlacements(shirt.id)).toEqual([]);
+  expect(await shopBlurbs(shirt.id)).toEqual({ '/': 'Shared', 'store/': 'In retail' });
+
+  // Without a mapping, what was received stays
+  await setMappings(id, {});
+  await runJobs();
+  expect(await shopBlurbs(shirt.id)).toEqual({ '/': 'Shared', 'store/': 'In retail' });
+});

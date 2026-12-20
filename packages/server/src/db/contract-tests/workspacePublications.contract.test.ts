@@ -26,6 +26,7 @@ const publication = (overrides: Partial<WorkspacePublicationDb> = {}): Workspace
   auto_apply: false,
   created_by: 'u1',
   accepted_by: null,
+  mappings: { category_trees: [], channels: [], catalogs: [] },
   created_at: now,
   updated_at: now,
   ...overrides
@@ -61,6 +62,8 @@ const received = (overrides: Partial<ReceivedRecordDb> = {}): ReceivedRecordDb =
   status_before: null,
   detached: false,
   links: null,
+  relations: null,
+  placements: null,
   ...overrides
 });
 
@@ -120,6 +123,11 @@ for (const { driver, create, skip } of databases) {
         status: 'active' as const,
         auto_apply: true,
         accepted_by: 'u2',
+        mappings: {
+          category_trees: [{ source: 'nav', target: 'ours', known_categories: ['tops'] }],
+          channels: [{ source: 'web', target: 'online' }],
+          catalogs: []
+        },
         updated_at: later
       };
       expect(await db.workspacePublications.updatePublication(changed)).toBe(true);
@@ -149,8 +157,14 @@ for (const { driver, create, skip } of databases) {
         notes: ['One left out'],
         selected_records: 2,
         referenced_records: 1,
-        asset_count: 1
+        asset_count: 1,
+        offer: {
+          category_trees: [],
+          channels: [{ code: 'web', label: 'Web' }],
+          catalogs: []
+        }
       };
+      expect(await db.workspacePublications.getOffer(id, 1)).toBeNull();
       expect(await db.workspacePublications.completeCapture(id, 1, capture)).toBe(true);
       expect(await db.workspacePublications.completeCapture(id, 1, capture)).toBe(false);
       await db.workspacePublications.insertItems(id, 1, [item(2, 'dependency'), item(0), item(1)]);
@@ -158,6 +172,7 @@ for (const { driver, create, skip } of databases) {
       await db.workspacePublications.insertItems(id, 2, []);
 
       expect(await db.workspacePublications.getModel(id, 1)).toEqual(model);
+      expect(await db.workspacePublications.getOffer(id, 1)).toEqual(capture.offer);
       expect(await db.workspacePublications.capturedVersion(id)).toBe(1);
       expect(await db.workspacePublications.getVersion(id, 1)).toMatchObject({
         captured_at: later,
@@ -274,7 +289,11 @@ for (const { driver, create, skip } of databases) {
         links: {
           links: [{ asset: 'a1', role: 'main', alt: { en: 'Front' } }],
           hidden: [{ record: 'r0', asset: 'a2', role: 'gallery' }]
-        }
+        },
+        relations: [
+          { id: 'x', type: 'goes_with', target: 'r2', data: {}, sort_order: 0, local_id: 'y' }
+        ],
+        placements: [{ tree: 'nav', category: 'tops', local_id: 'c1' }]
       });
       await db.workspacePublications.putReceived(changed);
       expect(await db.workspacePublications.getReceived('default', 'hq', 'r1')).toEqual(changed);
@@ -283,6 +302,12 @@ for (const { driver, create, skip } of databases) {
         changed,
         second
       ]);
+
+      await db.workspacePublications.clearReceivedHashes('default', 'hq');
+      expect(await db.workspacePublications.getReceived('default', 'hq', 'r1')).toEqual({
+        ...changed,
+        hash: null
+      });
 
       await db.workspacePublications.moveReceived('default', 'e2', 'e1');
       expect(await db.workspacePublications.getReceived('default', 'hq', 'r2')).toEqual({
