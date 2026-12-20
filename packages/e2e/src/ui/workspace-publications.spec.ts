@@ -3,8 +3,11 @@ import { createJobServer } from '../../../job-server/src/worker';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { createPublicationApplyJob } from '../../../server/src/domain/workspacePublications/applyPublicationJob';
 import { createPublicationCaptureJob } from '../../../server/src/domain/workspacePublications/publicationCaptureJob';
-import type { FileStorage } from '../../../server/src/storage/fileStorage';
+import { createFsStorage } from '../../../server/src/storage/fsStorage';
 import { e2eEnv } from '../support/env';
+
+const IMAGE =
+  'iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAACXBIWXMAAAPoAAAD6AG1e1JrAAAARUlEQVRYhe3YsQkAMAwDwd9/Ng2VHdykOXBvELYeqdWXyeJIPceVd4qBjGUGEsFisBgsDhaDxWBxsCgtJpinipjypbMGD4yM+z0gokmtAAAAAElFTkSuQmCC';
 
 const runJobs = async () => {
   const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
@@ -12,8 +15,7 @@ const runJobs = async () => {
     db,
     definitions: [
       createPublicationCaptureJob(db),
-      // Models are read and written without files
-      createPublicationApplyJob(db, {} as FileStorage)
+      createPublicationApplyJob(db, createFsStorage(e2eEnv['STORAGE_FS_PATH']!))
     ],
     id: 'workspace-publication-e2e',
     name: 'Workspace publication test worker',
@@ -49,6 +51,31 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
     await page.getByRole('button', { name: 'Publish to workspace' }).click();
     return page.getByRole('dialog', { name: 'Publish to workspace' });
   };
+
+  // An image on the product, which comes with it
+  const image = `backpack-${Date.now()}.png`;
+  await page.goto('/default');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('link', { name: 'Trail Backpack 30L' }).click();
+  await expect(page.getByRole('heading', { name: 'Trail Backpack 30L', level: 1 })).toBeVisible();
+  const entityId = new URL(page.url()).pathname.split('/').at(-1)!;
+  const base = '/api/workspaces/default';
+  const uploaded = await page.request.post(`${base}/assets`, {
+    headers: {
+      'content-type': 'image/png',
+      'content-disposition': `attachment; filename="${image}"`
+    },
+    data: Buffer.from(IMAGE, 'base64')
+  });
+  expect(uploaded.ok()).toBe(true);
+  const linked = await page.request.post(`${base}/entities/${entityId}/assets`, {
+    data: { asset_id: ((await uploaded.json()) as { id: string }).id, role: 'lifestyle' }
+  });
+  expect(linked.ok()).toBe(true);
+  const linkId = ((await linked.json()) as { id: string }).id;
 
   const offer = await chooseBackpack();
   await offer.getByRole('textbox', { name: 'Name' }).fill('Franchise range');
@@ -90,6 +117,12 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
     .getByRole('link', { name: 'Product', exact: true })
     .click();
   await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
+  await page.goto(`/franchise/assets?q=${image}`);
+  await expect(page.getByText(image).first()).toBeVisible();
+  // Left as it was for the other tests
+  expect((await page.request.delete(`${base}/entities/${entityId}/assets/${linkId}`)).ok()).toBe(
+    true
+  );
 
   const withdrawal = await chooseBackpack();
   await withdrawal.getByRole('radio', { name: 'Withdraw' }).check();

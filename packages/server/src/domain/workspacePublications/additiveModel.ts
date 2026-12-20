@@ -75,7 +75,9 @@ export const additiveModel = (
   previous: ModelDocument | null
 ): AdditiveModel => {
   const before = previous ?? { format: published.format, version: published.version };
-  const added = <S extends 'locales' | 'attribute_groups' | 'attributes' | 'entity_types'>(
+  const added = <
+    S extends 'locales' | 'attribute_groups' | 'attributes' | 'entity_types' | 'asset_roles'
+  >(
     section: S
   ) =>
     missingFrom(
@@ -91,6 +93,8 @@ export const additiveModel = (
   const newGroups = added('attribute_groups');
   const newAttributes = added('attributes');
   const newTypes = added('entity_types');
+  const newRoles = added('asset_roles');
+  const roles = codesWith(current.asset_roles, newRoles);
   const locales = codesWith(current.locales, newLocales);
   const groups = codesWith(current.attribute_groups, newGroups);
   const attributes = codesWith(current.attributes, newAttributes);
@@ -224,6 +228,15 @@ export const additiveModel = (
       }))
     ]
   };
+  if (current.asset_roles !== undefined || newRoles.length > 0) {
+    document.asset_roles = [
+      ...(current.asset_roles ?? []),
+      ...newRoles.map(item => ({
+        ...item,
+        demote_to: item.demote_to !== null && roles.has(item.demote_to) ? item.demote_to : null
+      }))
+    ];
+  }
   const same = (
     [
       'locales',
@@ -231,8 +244,9 @@ export const additiveModel = (
       'attributes',
       'entity_types',
       'families',
-      'variant_definitions'
+      'variant_definitions',
+      'asset_roles'
     ] as const
-  ).every(section => isDeepStrictEqual(document[section], current[section] ?? []));
+  ).every(section => isDeepStrictEqual(document[section] ?? [], current[section] ?? []));
   return { document, changed: !same, mismatched };
 };

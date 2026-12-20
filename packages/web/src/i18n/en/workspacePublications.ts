@@ -36,9 +36,10 @@ export const workspacePublications = {
   stop: 'Stop publishing',
   stopTitle: 'Stop publishing to {{workspace}}?',
   stopHelp: 'The other workspace keeps the records it has received, but gets no more versions.',
-  previewRecords_one: '{{count, num}} record is published, with the schema and records it needs.',
+  previewRecords_one:
+    '{{count, num}} record is published, with the schema, records and assets it needs.',
   previewRecords_other:
-    '{{count, num}} records are published, with the schema and records they need.',
+    '{{count, num}} records are published, with the schema, records and assets they need.',
   previewAdded: 'New since the last version: {{total, num}}',
   previewWithdrawn_one:
     '{{count, num}} record is withdrawn and will be archived in the receiving workspace:',
@@ -51,6 +52,7 @@ export const workspacePublications = {
   version: 'Version {{number}}',
   noVersions: 'No version yet.',
   referenced: 'Referenced',
+  assets: 'Assets',
   versionStatus: 'Version',
   applied: 'Receiving workspace',
   appliedHere: 'This workspace',
@@ -70,7 +72,7 @@ export const workspacePublications = {
   decline: 'Decline',
   acceptTitle: 'Accept records from {{workspace}}?',
   acceptHelp:
-    'Records, and what the schema lacks, are added here. Edits made here stay, and nobody else gets access to this workspace.',
+    'Records, their assets and what the schema lacks are added here. Edits made here stay, and nobody else gets access to this workspace.',
   autoApply: 'Apply new versions automatically',
   autoApplyHelp:
     'Otherwise each version waits until someone applies it. Automatic versions are applied as you.',

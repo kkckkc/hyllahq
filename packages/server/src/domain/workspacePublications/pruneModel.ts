@@ -10,8 +10,10 @@ export type ModelNeeds = {
   families: ReadonlySet<string>;
   /** The variant definitions of the records, as `type/family/definition` */
   definitions: ReadonlySet<string>;
-  /** The locales of the values */
+  /** The locales of the values, alt texts and files */
   locales: ReadonlySet<string>;
+  /** The asset roles of the links */
+  roles: ReadonlySet<string>;
 };
 
 type Scope = ModelItem<'attributes'>['scope'];
@@ -21,7 +23,8 @@ const familyKey = (family: { entity_type: string; code: string }) =>
 
 /**
  * The part of a model that records of the families need: their types, groups and attributes, the
- * types those attributes refer to, the variant definitions, and the locales with their fallbacks.
+ * types those attributes refer to, the variant definitions, the locales with their fallbacks, and
+ * the asset roles that are used.
  * Source precedence and requirements are left out: they are for the receiving workspace to set.
  */
 export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDocument => {
@@ -73,6 +76,14 @@ export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDoc
     if (fallback) locales.add(fallback);
   }
 
+  const roleItems = document.asset_roles ?? [];
+  // With the roles that links are demoted to. A set also visits what is added to it meanwhile
+  const roles = new Set(needs.roles);
+  for (const code of roles) {
+    const demoteTo = roleItems.find(item => item.code === code)?.demote_to;
+    if (demoteTo) roles.add(demoteTo);
+  }
+
   /** What was local to a family or type that stays behind is global in what is published. */
   const scopeOf = (scope: Scope): Scope => {
     if (scope.kind === 'family' && !families.has(familyKey(scope))) return { kind: 'global' };
@@ -84,6 +95,7 @@ export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDoc
     format: MODEL_FORMAT,
     version: MODEL_VERSION,
     locales: [...localeItems.values()].filter(item => locales.has(item.code)),
+    asset_roles: roleItems.filter(item => roles.has(item.code)),
     attribute_groups: (document.attribute_groups ?? [])
       .filter(item => groups.has(item.code))
       .map(item => ({ ...item, scope: scopeOf(item.scope), sources: null })),

@@ -71,6 +71,7 @@ const toVersion = (row: PublicationVersionDb, side: Side): PublicationVersion =>
         : null,
     selected_records: row.selected_records,
     referenced_records: row.referenced_records,
+    asset_count: row.asset_count,
     notes: upstream ? row.notes : [],
     apply: {
       status: apply,

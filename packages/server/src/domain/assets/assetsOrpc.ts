@@ -230,6 +230,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
           } = duplicate;
           // Values read from the duplicate are now from the original
           await tx.ai.moveProposalSources(workspace, id, into);
+          await tx.workspacePublications.moveReceivedAsset(workspace, id, into);
           await tx.assets.deleteAsset(workspace, id);
           return { deleted, localeFiles, renditions };
         });

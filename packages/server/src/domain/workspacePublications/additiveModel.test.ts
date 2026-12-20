@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { additiveModel } from './additiveModel';
-import { attribute, family, group, locale, model, type } from './testing/modelFixture';
+import { assetRole, attribute, family, group, locale, model, type } from './testing/modelFixture';
 
 const option = (code: string, label = code) => ({ code, label, retired: false });
 const colour = (...options: ReturnType<typeof option>[]) =>
@@ -68,6 +68,22 @@ describe('additiveModel', () => {
     });
     expect(additiveModel(mine, published, published).changed).toBe(false);
     expect(additiveModel(mine, published, null).changed).toBe(true);
+  });
+
+  it('adds asset roles that are missing and leaves the others as they are', () => {
+    const theirs = model({
+      ...published,
+      asset_roles: [assetRole('hero', 'gallery'), assetRole('gallery')]
+    });
+    const mine = model({
+      ...published,
+      asset_roles: [{ ...assetRole('gallery'), label: 'Local' }]
+    });
+    const { document, changed } = additiveModel(mine, theirs, null);
+    expect(changed).toBe(true);
+    expect(document.asset_roles).toEqual([mine.asset_roles![0], assetRole('hero', 'gallery')]);
+    // Removed here since the last version
+    expect(additiveModel(mine, theirs, theirs).changed).toBe(false);
   });
 
   it('drops references to what is not here', () => {

@@ -103761,6 +103761,19 @@
                                 ],
                                 "description": "Records published only because others refer to them"
                               },
+                              "asset_count": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The assets that the records use. Null for a version made before they were published"
+                              },
                               "notes": {
                                 "type": "array",
                                 "items": {
@@ -103841,6 +103854,7 @@
                               "error",
                               "selected_records",
                               "referenced_records",
+                              "asset_count",
                               "notes",
                               "apply"
                             ]
@@ -104350,6 +104364,19 @@
                               ],
                               "description": "Records published only because others refer to them"
                             },
+                            "asset_count": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The assets that the records use. Null for a version made before they were published"
+                            },
                             "notes": {
                               "type": "array",
                               "items": {
@@ -104430,6 +104457,7 @@
                             "error",
                             "selected_records",
                             "referenced_records",
+                            "asset_count",
                             "notes",
                             "apply"
                           ]
@@ -104942,6 +104970,19 @@
                               ],
                               "description": "Records published only because others refer to them"
                             },
+                            "asset_count": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The assets that the records use. Null for a version made before they were published"
+                            },
                             "notes": {
                               "type": "array",
                               "items": {
@@ -105022,6 +105063,7 @@
                             "error",
                             "selected_records",
                             "referenced_records",
+                            "asset_count",
                             "notes",
                             "apply"
                           ]
@@ -105396,6 +105438,19 @@
                               ],
                               "description": "Records published only because others refer to them"
                             },
+                            "asset_count": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The assets that the records use. Null for a version made before they were published"
+                            },
                             "notes": {
                               "type": "array",
                               "items": {
@@ -105476,6 +105531,7 @@
                             "error",
                             "selected_records",
                             "referenced_records",
+                            "asset_count",
                             "notes",
                             "apply"
                           ]
@@ -105868,6 +105924,19 @@
                       ],
                       "description": "Records published only because others refer to them"
                     },
+                    "asset_count": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The assets that the records use. Null for a version made before they were published"
+                    },
                     "notes": {
                       "type": "array",
                       "items": {
@@ -105948,6 +106017,7 @@
                     "error",
                     "selected_records",
                     "referenced_records",
+                    "asset_count",
                     "notes",
                     "apply"
                   ]
@@ -106039,6 +106109,19 @@
                         ],
                         "description": "Records published only because others refer to them"
                       },
+                      "asset_count": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The assets that the records use. Null for a version made before they were published"
+                      },
                       "notes": {
                         "type": "array",
                         "items": {
@@ -106119,6 +106202,7 @@
                       "error",
                       "selected_records",
                       "referenced_records",
+                      "asset_count",
                       "notes",
                       "apply"
                     ]
@@ -106258,6 +106342,19 @@
                               ],
                               "description": "Records published only because others refer to them"
                             },
+                            "asset_count": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The assets that the records use. Null for a version made before they were published"
+                            },
                             "notes": {
                               "type": "array",
                               "items": {
@@ -106338,6 +106435,7 @@
                             "error",
                             "selected_records",
                             "referenced_records",
+                            "asset_count",
                             "notes",
                             "apply"
                           ]
@@ -106693,6 +106791,19 @@
                               ],
                               "description": "Records published only because others refer to them"
                             },
+                            "asset_count": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The assets that the records use. Null for a version made before they were published"
+                            },
                             "notes": {
                               "type": "array",
                               "items": {
@@ -106773,6 +106884,7 @@
                             "error",
                             "selected_records",
                             "referenced_records",
+                            "asset_count",
                             "notes",
                             "apply"
                           ]
@@ -107099,6 +107211,19 @@
                                 ],
                                 "description": "Records published only because others refer to them"
                               },
+                              "asset_count": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The assets that the records use. Null for a version made before they were published"
+                              },
                               "notes": {
                                 "type": "array",
                                 "items": {
@@ -107179,6 +107304,7 @@
                               "error",
                               "selected_records",
                               "referenced_records",
+                              "asset_count",
                               "notes",
                               "apply"
                             ]
@@ -107359,6 +107485,19 @@
                               ],
                               "description": "Records published only because others refer to them"
                             },
+                            "asset_count": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The assets that the records use. Null for a version made before they were published"
+                            },
                             "notes": {
                               "type": "array",
                               "items": {
@@ -107439,6 +107578,7 @@
                             "error",
                             "selected_records",
                             "referenced_records",
+                            "asset_count",
                             "notes",
                             "apply"
                           ]
@@ -107620,6 +107760,19 @@
                               ],
                               "description": "Records published only because others refer to them"
                             },
+                            "asset_count": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The assets that the records use. Null for a version made before they were published"
+                            },
                             "notes": {
                               "type": "array",
                               "items": {
@@ -107700,6 +107853,7 @@
                             "error",
                             "selected_records",
                             "referenced_records",
+                            "asset_count",
                             "notes",
                             "apply"
                           ]
@@ -107863,6 +108017,19 @@
                               ],
                               "description": "Records published only because others refer to them"
                             },
+                            "asset_count": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The assets that the records use. Null for a version made before they were published"
+                            },
                             "notes": {
                               "type": "array",
                               "items": {
@@ -107943,6 +108110,7 @@
                             "error",
                             "selected_records",
                             "referenced_records",
+                            "asset_count",
                             "notes",
                             "apply"
                           ]
@@ -108084,6 +108252,19 @@
                         ],
                         "description": "Records published only because others refer to them"
                       },
+                      "asset_count": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The assets that the records use. Null for a version made before they were published"
+                      },
                       "notes": {
                         "type": "array",
                         "items": {
@@ -108164,6 +108345,7 @@
                       "error",
                       "selected_records",
                       "referenced_records",
+                      "asset_count",
                       "notes",
                       "apply"
                     ]
@@ -108440,7 +108622,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "The record in the upstream workspace"
+                        "description": "The record, or asset, in the upstream workspace"
                       },
                       "entity_id": {
                         "anyOf": [
@@ -108584,6 +108766,19 @@
                       ],
                       "description": "Records published only because others refer to them"
                     },
+                    "asset_count": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The assets that the records use. Null for a version made before they were published"
+                    },
                     "notes": {
                       "type": "array",
                       "items": {
@@ -108664,6 +108859,7 @@
                     "error",
                     "selected_records",
                     "referenced_records",
+                    "asset_count",
                     "notes",
                     "apply"
                   ]

@@ -3,6 +3,7 @@ import type {
   WorkspacePublication,
   WorkspaceSubscription
 } from '../../api-types/src/workspacePublicationsContract';
+import { crc32, deflateSync } from 'node:zlib';
 import { createApp } from '@hyllahq/server/app';
 import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
 import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
@@ -10,10 +11,13 @@ import { createJwtTokenService } from '@hyllahq/server/auth/jwtTokenService';
 import { loadServerConfig } from '@hyllahq/server/config';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
+import { ingestAsset, replaceAssetFile } from '@hyllahq/server/domain/assets/assetService';
+import { setLocaleFile } from '@hyllahq/server/domain/assets/assetLocaleFiles';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { createPublicationApplyJob } from '@hyllahq/server/domain/workspacePublications/applyPublicationJob';
 import { createPublicationCaptureJob } from '@hyllahq/server/domain/workspacePublications/publicationCaptureJob';
-import type { FileStorage } from '@hyllahq/server/storage/fileStorage';
+import { bytesOf, type FileStorage, streamOf } from '@hyllahq/server/storage/fileStorage';
+import { createMemoryStorage } from '@hyllahq/server/storage/memoryStorage';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createJobServer } from './worker';
 
@@ -23,6 +27,7 @@ const shop = '/workspaces/shop';
 const SOURCE = 'upstream:default';
 
 let db: DatabaseAdapter;
+let storage: FileStorage;
 let app: ReturnType<typeof createApp>;
 let cookie: string;
 const ids: Record<string, string> = {};
@@ -60,10 +65,7 @@ const login = async (username: string) => {
 const runJobs = async () => {
   const server = createJobServer({
     db,
-    definitions: [
-      createPublicationCaptureJob(db),
-      createPublicationApplyJob(db, {} as FileStorage)
-    ],
+    definitions: [createPublicationCaptureJob(db), createPublicationApplyJob(db, storage)],
     now: () => new Date(),
     id: 'worker',
     name: 'Worker',
@@ -142,8 +144,10 @@ const shopAttribute = async (code: string) =>
 beforeEach(async () => {
   db = await createTestDatabase();
   await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password: 'correct horse' });
+  storage = createMemoryStorage();
   app = createApp({
     db,
+    storage,
     config,
     passwordHasher: argon2PasswordHasher,
     authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
@@ -572,4 +576,278 @@ it('refuses loops, itself and a second publication to the same workspace', async
     selections: []
   });
   expect((await call('POST', `${hq}/subscriptions/${back.id}/accept`, {})).status).toBe(409);
+});
+
+/** A grey PNG of one shade, so that two shades are two different files. */
+const png = (shade: number) => {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const framed = Buffer.alloc(body.length + 8);
+    framed.writeUInt32BE(data.length, 0);
+    body.copy(framed, 4);
+    framed.writeUInt32BE(crc32(body), body.length + 4);
+    return framed;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(8, 0);
+  header.writeUInt32BE(8, 4);
+  header.set([8, 0, 0, 0, 0], 8);
+  const rows = Buffer.alloc(8 * 9, shade);
+  for (let row = 0; row < 8; row++) rows[row * 9] = 0;
+  return new Uint8Array(
+    Buffer.concat([
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      chunk('IHDR', header),
+      chunk('IDAT', deflateSync(rows)),
+      chunk('IEND', Buffer.alloc(0))
+    ])
+  );
+};
+const pdf = (text: string) => new TextEncoder().encode(`%PDF-1.4\n${text}\n%%EOF`);
+
+const uploadRequest = async (workspaceId: string, name: string, bytes: Uint8Array) => ({
+  db,
+  storage,
+  maxBytes: 1_000_000,
+  workspaceId,
+  userId: (await json<{ id: string }>(call('GET', '/auth/me'))).id,
+  name,
+  body: streamOf(bytes)
+});
+
+const upload = async (name: string, bytes: Uint8Array, workspace = 'default') =>
+  (await ingestAsset(await uploadRequest(workspace, name, bytes))).asset.id;
+
+const replace = async (id: string, bytes: Uint8Array, workspace = 'default') => {
+  const { name, ...request } = await uploadRequest(workspace, '', bytes);
+  await replaceAssetFile({ ...request, name: null, id });
+};
+
+const link = (base: string, entity: string, asset: string, role: string) =>
+  post(`${base}/entities/${entity}/assets`, { asset_id: asset, role });
+
+/** The links of a record in the shop as they are stored, as `role:asset name`. */
+const shopLinks = async (entityId: string) => {
+  const rows = [];
+  for (const one of await db.assetLinks.listLinks('shop', [entityId])) {
+    rows.push(`${one.role_code}:${(await db.assets.getAsset('shop', one.asset_id))!.name}`);
+  }
+  return rows;
+};
+
+const shopAsset = async (sourceId: string) => {
+  const row = await db.workspacePublications.getReceivedAsset('shop', 'default', sourceId);
+  return row && (await db.assets.getAsset('shop', row.asset_id));
+};
+
+const bytesIn = async (workspace: string, scope: string, key: string) =>
+  bytesOf(await storage.read(workspace, scope, key));
+
+/** A shirt with images, a document with a Swedish version, and a variant that hides one image. */
+const addAssets = async () => {
+  ids['front'] = await upload('front.png', png(10));
+  ids['back'] = await upload('back.png', png(200));
+  ids['manual'] = await upload('manual.pdf', pdf('manual'));
+  await post(`${hq}/asset-roles`, {
+    code: 'booklet',
+    label: 'Booklet',
+    kinds: ['document'],
+    single: false
+  });
+  await link(hq, ids['shirt']!, ids['front']!, 'main');
+  await link(hq, ids['shirt']!, ids['back']!, 'gallery');
+  await link(hq, ids['shirt']!, ids['manual']!, 'booklet');
+  const links = await db.assetLinks.listLinks('default', [ids['shirt']!]);
+  const linkOf = (asset: string) => links.find(one => one.asset_id === ids[asset])!.id;
+  ids['frontLink'] = linkOf('front');
+  ids['backLink'] = linkOf('back');
+  await json(
+    call('PUT', `${hq}/entities/${ids['shirt']}/assets/${ids['frontLink']}/alt/en`, {
+      text: 'Front'
+    })
+  );
+  await json(call('PUT', `${hq}/entities/${ids['shirtS']}/assets/${ids['backLink']}/hidden`));
+  const { body, ...request } = await uploadRequest('default', '', pdf('bruksanvisning'));
+  await setLocaleFile({
+    ...request,
+    assetId: ids['manual']!,
+    purpose: 'version',
+    locale: 'sv',
+    body
+  });
+  const sheet = await post(`${hq}/attributes`, {
+    code: 'sheet',
+    label: 'Sheet',
+    type: 'asset_reference',
+    config: {},
+    group_ids: [ids['group']]
+  });
+  ids['sheet'] = sheet.id;
+  await setValue(hq, ids['shirt']!, sheet.id, ids['manual']);
+};
+
+it('publishes the assets of records, with their links and references', async () => {
+  await addAssets();
+  const id = await connect([ids['shirt']!]);
+  const number = await publish(id);
+  expect(await versionOf(id, number)).toMatchObject({
+    asset_count: 3,
+    apply: { status: 'done', failed_records: 0 }
+  });
+
+  const shirt = (await received(ids['shirt']!))!;
+  const variant = (await received(ids['shirtS']!))!;
+  expect((await shopLinks(shirt.id)).toSorted()).toEqual([
+    'booklet:manual.pdf',
+    'gallery:back.png',
+    'main:front.png'
+  ]);
+  const [front, back, manual] = await Promise.all(
+    ['front', 'back', 'manual'].map(async key => (await shopAsset(ids[key]!))!)
+  );
+  const main = (await db.assetLinks.listLinks('shop', [shirt.id])).find(
+    one => one.asset_id === front!.id
+  )!;
+  expect(await db.assetLinks.listAlt('shop', [main.id])).toMatchObject([
+    { locale: 'en', text: 'Front' }
+  ]);
+  const hidden = await db.assetLinks.listHidden('shop', [variant.id]);
+  expect((await db.assetLinks.getLink('shop', hidden[0]!.link_id))!.asset_id).toBe(back!.id);
+  expect(await bytesIn('shop', 'assets', front!.file_key)).toEqual(png(10));
+  expect(await storage.exists('shop', 'asset-thumbnails', front!.file_key)).toBe(true);
+  const [version] = await db.assets.listLocaleFiles('shop', [manual!.id]);
+  expect(await bytesIn('shop', 'asset-locale-files', version!.file_key)).toEqual(
+    pdf('bruksanvisning')
+  );
+  expect(await shopValues(shirt.id)).toMatchObject({ [`sheet||${SOURCE}`]: manual!.id });
+});
+
+it('updates the same assets and writes no unchanged file again', async () => {
+  await addAssets();
+  const id = await connect([ids['shirt']!]);
+  await publish(id);
+  const shirt = (await received(ids['shirt']!))!;
+  const front = (await shopAsset(ids['front']!))!;
+  const back = (await shopAsset(ids['back']!))!;
+
+  const write = vi.spyOn(storage, 'write');
+  await publish(id);
+  expect(write).not.toHaveBeenCalled();
+
+  await json(call('PATCH', `${hq}/assets/${ids['front']}`, { name: 'hero.png' }));
+  await replace(ids['back']!, png(100));
+  ids['side'] = await upload('side.png', png(60));
+  await link(hq, ids['shirt']!, ids['side']!, 'main');
+  await json(
+    call('PUT', `${hq}/entities/${ids['shirt']}/assets/${ids['frontLink']}/alt/en`, {
+      text: 'From the front'
+    })
+  );
+  const number = await publish(id);
+  expect((await versionOf(id, number)).apply).toMatchObject({ failed_records: 0 });
+
+  expect((await shopAsset(ids['front']!))!).toMatchObject({
+    id: front.id,
+    name: 'hero.png',
+    file_key: front.file_key
+  });
+  const replaced = (await shopAsset(ids['back']!))!;
+  expect(replaced.id).toBe(back.id);
+  expect(await bytesIn('shop', 'assets', replaced.file_key)).toEqual(png(100));
+  expect(await storage.exists('shop', 'assets', back.file_key)).toBe(false);
+  expect((await shopLinks(shirt.id)).toSorted()).toEqual([
+    'booklet:manual.pdf',
+    'gallery:back.png',
+    'gallery:hero.png',
+    'main:side.png'
+  ]);
+  const moved = (await db.assetLinks.listLinks('shop', [shirt.id])).find(
+    one => one.asset_id === front.id
+  )!;
+  // The link is a new one in the gallery, with the alt text it has now
+  expect(await db.assetLinks.listAlt('shop', [moved.id])).toMatchObject([
+    { text: 'From the front' }
+  ]);
+});
+
+it('leaves assets, links and edits of the receiving workspace in place', async () => {
+  await addAssets();
+  const id = await connect([ids['shirt']!]);
+  await publish(id);
+  const shirt = (await received(ids['shirt']!))!;
+  const front = (await shopAsset(ids['front']!))!;
+  const back = (await shopAsset(ids['back']!))!;
+  const manual = (await shopAsset(ids['manual']!))!;
+
+  await json(call('PATCH', `${shop}/assets/${front.id}`, { name: 'ours.png' }));
+  await replace(front.id, png(30), 'shop');
+  const own = await upload('own.png', png(90), 'shop');
+  await link(shop, shirt.id, own, 'main');
+  const backLink = (await db.assetLinks.listLinks('shop', [shirt.id])).find(
+    one => one.asset_id === back.id
+  )!;
+  await json(call('DELETE', `${shop}/entities/${shirt.id}/assets/${backLink.id}`));
+  await json(call('DELETE', `${shop}/assets/${back.id}`));
+  const copy = await upload('manual copy.pdf', pdf('manual'), 'shop');
+  await json(call('POST', `${shop}/assets/${manual.id}/merge`, { into: copy }));
+  const before = await shopLinks(shirt.id);
+
+  await json(call('PATCH', `${hq}/assets/${ids['front']}`, { name: 'hero.png' }));
+  await replace(ids['front']!, png(40));
+  await replace(ids['back']!, png(50));
+  await setValue(hq, ids['shirt']!, ids['note']!, 'Linen');
+  const number = await publish(id);
+  expect((await versionOf(id, number)).apply).toMatchObject({ failed_records: 0 });
+
+  const kept = (await shopAsset(ids['front']!))!;
+  expect(kept.name).toBe('ours.png');
+  expect(await bytesIn('shop', 'assets', kept.file_key)).toEqual(png(30));
+  expect(await db.assets.getAsset('shop', back.id)).toBeNull();
+  expect(await shopLinks(shirt.id)).toEqual(before);
+  expect(before).toContain('main:own.png');
+  expect(before).toContain('booklet:manual copy.pdf');
+  expect((await shopAsset(ids['manual']!))!.id).toBe(copy);
+});
+
+it('unlinks what is unlinked upstream and removes no asset', async () => {
+  await addAssets();
+  const id = await connect([ids['shirt']!, ids['cap']!]);
+  await publish(id);
+  const shirt = (await received(ids['shirt']!))!;
+  const before = await shopLinks(shirt.id);
+
+  await post(`${hq}/publications/${id}/withdraw`, { record_ids: [ids['shirt']] });
+  await publish(id);
+  expect(await shopLinks(shirt.id)).toEqual(before);
+  for (const key of ['front', 'back', 'manual']) {
+    expect(await shopAsset(ids[key]!)).not.toBeNull();
+  }
+
+  await post(`${hq}/publications/${id}/reinstate`, { record_ids: [ids['shirt']] });
+  await json(call('DELETE', `${hq}/entities/${ids['shirt']}/assets/${ids['backLink']}`));
+  await publish(id);
+  expect(await shopLinks(shirt.id)).not.toContain('gallery:back.png');
+  expect(await shopAsset(ids['back']!)).not.toBeNull();
+});
+
+it('reports a file replaced between publishing and applying, until published again', async () => {
+  await addAssets();
+  const id = await connect([ids['shirt']!], false);
+  const first = await publish(id);
+  await replace(ids['front']!, png(70));
+  await post(`${shop}/subscriptions/${id}/versions/${first}/apply`);
+  await runJobs();
+  const errors = await json<{ message: string }[]>(
+    call('GET', `${shop}/subscriptions/${id}/versions/${first}/errors`)
+  );
+  expect(errors.map(error => error.message).toSorted()).toEqual([
+    `The asset ${ids['front']} it uses could not be received`,
+    "The file of 'front.png' has changed upstream since it was published. Publish again"
+  ]);
+  expect(await shopAsset(ids['front']!)).toBeNull();
+
+  const second = await publish(id);
+  expect((await apply(id, second)).apply.failed_records).toBe(0);
+  const shirt = (await received(ids['shirt']!))!;
+  expect(await shopLinks(shirt.id)).toContain('main:front.png');
 });

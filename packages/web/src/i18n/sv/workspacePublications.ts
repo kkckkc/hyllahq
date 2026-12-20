@@ -41,9 +41,10 @@ export const workspacePublications: Translation<typeof en.workspacePublications>
   stopTitle: 'Sluta publicera till {{workspace}}?',
   stopHelp:
     'Den andra arbetsytan behåller posterna den har tagit emot, men får inga fler versioner.',
-  previewRecords_one: '{{count, num}} post publiceras, med det schema och de poster den behöver.',
+  previewRecords_one:
+    '{{count, num}} post publiceras, med det schema, de poster och de tillgångar den behöver.',
   previewRecords_other:
-    '{{count, num}} poster publiceras, med det schema och de poster de behöver.',
+    '{{count, num}} poster publiceras, med det schema, de poster och de tillgångar de behöver.',
   previewAdded: 'Nya sedan förra versionen: {{total, num}}',
   previewWithdrawn_one:
     '{{count, num}} post dras tillbaka och arkiveras i den mottagande arbetsytan:',
@@ -56,6 +57,7 @@ export const workspacePublications: Translation<typeof en.workspacePublications>
   version: 'Version {{number}}',
   noVersions: 'Ingen version än.',
   referenced: 'Refererade',
+  assets: 'Tillgångar',
   versionStatus: 'Version',
   applied: 'Mottagande arbetsyta',
   appliedHere: 'Den här arbetsytan',
@@ -75,7 +77,7 @@ export const workspacePublications: Translation<typeof en.workspacePublications>
   decline: 'Avböj',
   acceptTitle: 'Godta poster från {{workspace}}?',
   acceptHelp:
-    'Poster, och det som saknas i schemat, läggs till här. Ändringar som gjorts här finns kvar, och ingen annan får åtkomst till den här arbetsytan.',
+    'Poster, deras tillgångar och det som saknas i schemat läggs till här. Ändringar som gjorts här finns kvar, och ingen annan får åtkomst till den här arbetsytan.',
   autoApply: 'Tillämpa nya versioner automatiskt',
   autoApplyHelp:
     'Annars väntar varje version tills någon tillämpar den. Automatiska versioner tillämpas som du.',

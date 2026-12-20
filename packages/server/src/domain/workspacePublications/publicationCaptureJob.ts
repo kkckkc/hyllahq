@@ -30,7 +30,7 @@ export const createPublicationCaptureJob = (
     }
     const caller = { workspaceId, userId: version.created_by, tokenId: version.token_id };
 
-    const { capture, items } = await db.core
+    const { capture, items, assets } = await db.core
       .readSnapshot(async tx => {
         const publication = await tx.workspacePublications.getPublication(id);
         if (publication === null) throw new PermanentJobError('The publication is gone');
@@ -54,6 +54,7 @@ export const createPublicationCaptureJob = (
         throw new PermanentJobError('The version could not be completed');
       }
       await tx.workspacePublications.insertItems(id, number, items);
+      await tx.workspacePublications.insertAssets(id, number, assets);
       if (
         publication.status === 'active' &&
         publication.auto_apply &&

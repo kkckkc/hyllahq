@@ -11,7 +11,9 @@ import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { resolveValue } from '../values/resolveValue';
 import { readTitles } from '../variants/variantTree';
 import type {
+  PublicationAssetDb,
   PublicationItemDb,
+  PublishedAsset,
   PublishedRecord,
   VersionCapture,
   WorkspacePublicationDb
@@ -27,6 +29,43 @@ const hashOf = (data: PublishedRecord) =>
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+const publishedAsset = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  id: string
+): Promise<PublishedAsset | null> => {
+  const asset = await db.assets.getAsset(workspace, id);
+  if (asset === null) return null;
+  const files = await db.assets.listLocaleFiles(workspace, [id]);
+  return {
+    name: asset.name,
+    kind: asset.kind,
+    content_type: asset.content_type,
+    size: asset.size,
+    sha256: asset.sha256,
+    file_key: asset.file_key,
+    width: asset.width,
+    height: asset.height,
+    duration_ms: asset.duration_ms,
+    has_thumbnail: asset.has_thumbnail,
+    phash: asset.phash,
+    source: asset.source,
+    tags: asset.tags,
+    licence: asset.licence,
+    licence_holder: asset.licence_holder,
+    licence_note: asset.licence_note,
+    expires_at: asset.expires_at,
+    locale_files: files.map(file => ({
+      purpose: file.purpose,
+      locale: file.locale,
+      file_key: file.file_key,
+      content_type: file.content_type,
+      size: file.size,
+      sha256: file.sha256
+    }))
+  };
+};
+
 /**
  * The records of a publication as they are now, with the schema and the referenced records they
  * need. Run in a read snapshot, so that it is of one moment.
@@ -36,7 +75,11 @@ export const capturePublication = async (
   access: Access,
   publication: WorkspacePublicationDb,
   signal: AbortSignal
-): Promise<{ capture: VersionCapture; items: PublicationItemDb[] }> => {
+): Promise<{
+  capture: VersionCapture;
+  items: PublicationItemDb[];
+  assets: PublicationAssetDb[];
+}> => {
   const db = withCachedReads(reading, MODEL_READS);
   const workspace = publication.workspace_id;
   const excluded = new Set(publication.excluded_ids);
@@ -91,7 +134,53 @@ export const capturePublication = async (
   const needs = {
     families: new Set<string>(),
     definitions: new Set<string>(),
-    locales: new Set<string>()
+    locales: new Set<string>(),
+    roles: new Set<string>()
+  };
+
+  const assets = new Map<string, PublishedAsset>();
+  /** Adds an asset that is used, unless it does not exist. */
+  const addAsset = async (id: string) => {
+    if (assets.has(id)) return true;
+    const asset = await publishedAsset(db, workspace, id);
+    if (asset === null) return false;
+    assets.set(id, asset);
+    for (const file of asset.locale_files) needs.locales.add(file.locale);
+    return true;
+  };
+
+  /** The links of a record, and the links of the records above that it hides. */
+  const describeLinks = async (entity: EntityDb) => {
+    const own = await db.assetLinks.listLinks(workspace, [entity.id]);
+    const alts = await db.assetLinks.listAlt(
+      workspace,
+      own.map(link => link.id)
+    );
+    const links: NonNullable<PublishedRecord['links']> = [];
+    for (const link of own) {
+      if (!(await addAsset(link.asset_id))) continue;
+      needs.roles.add(link.role_code);
+      const alt: Record<string, string> = {};
+      for (const one of alts.filter(alt => alt.link_id === link.id)) {
+        alt[one.locale] = one.text;
+        needs.locales.add(one.locale);
+      }
+      links.push({ asset: link.asset_id, role: link.role_code, alt });
+    }
+    const hidden: NonNullable<PublishedRecord['hidden']> = [];
+    for (const { link_id } of await db.assetLinks.listHidden(workspace, [entity.id])) {
+      const link = await db.assetLinks.getLink(workspace, link_id);
+      if (link === null) continue;
+      hidden.push({ record: link.entity_id, asset: link.asset_id, role: link.role_code });
+    }
+    return {
+      ...(links.length > 0 ? { links } : {}),
+      ...(hidden.length > 0
+        ? {
+            hidden: hidden.toSorted((a, b) => compare(a.asset, b.asset) || compare(a.role, b.role))
+          }
+        : {})
+    };
   };
 
   const included = new Map<string, EntityDb>(selected);
@@ -126,7 +215,7 @@ export const capturePublication = async (
     for (const here of byAddress.values()) {
       const { attribute_id: id, locale } = here[0]!;
       const attribute = attributes.get(id);
-      if (!attribute || !allowed.has(id) || attribute.type === 'asset_reference') continue;
+      if (!attribute || !allowed.has(id)) continue;
       if (attribute.archived && !axes.has(id)) continue;
       const sources = policies.get(id)?.sources;
       const resolved = resolveValue({
@@ -149,6 +238,10 @@ export const capturePublication = async (
         }
         if (kept.length === 0) continue;
         value = Array.isArray(value) ? kept : kept[0];
+      }
+      if (attribute.type === 'asset_reference' && !(await addAsset(value as string))) {
+        note(`${entity.id}: '${attribute.code}' refers to the asset ${value}, which is gone`);
+        continue;
       }
       if (axes.has(id)) axisValues[attribute.code] = value;
       else {
@@ -178,7 +271,8 @@ export const capturePublication = async (
       ),
       identifiers: (await db.externalIdentifiers.listForEntity(workspace, entity.id))
         .map(({ system, id }) => ({ system, id }))
-        .toSorted((a, b) => compare(a.system, b.system) || compare(a.id, b.id))
+        .toSorted((a, b) => compare(a.system, b.system) || compare(a.id, b.id)),
+      ...(await describeLinks(entity))
     };
     return { depth, data };
   };
@@ -208,8 +302,12 @@ export const capturePublication = async (
       model: pruneModel(await exportModel(db, workspace, { roles: false }), needs),
       notes,
       selected_records: selected.size,
-      referenced_records: included.size - selected.size
+      referenced_records: included.size - selected.size,
+      asset_count: assets.size
     },
+    assets: [...assets]
+      .toSorted(([a], [b]) => compare(a, b))
+      .map(([source_id, data], ordinal) => ({ source_id, ordinal, data })),
     // Parents before their variants
     items: described
       .toSorted((a, b) => a.depth - b.depth || compare(a.source_id, b.source_id))

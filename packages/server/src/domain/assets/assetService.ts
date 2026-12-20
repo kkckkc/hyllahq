@@ -86,7 +86,7 @@ export const removeFiles = async (
   }
 };
 
-type StoredFile = Pick<
+export type StoredFile = Pick<
   AssetDb,
   | 'kind'
   | 'content_type'
@@ -280,6 +280,50 @@ const requireLinkableKind = async (
 };
 
 /**
+ * Points an asset at a new file that is in storage, with whatever else changes with it. Run it in
+ * a transaction under the workspace write lock, so that no link or role changes meanwhile, and
+ * remove the old file once it commits.
+ */
+export const swapAssetFile = async (
+  tx: DatabaseAdapter,
+  userId: string,
+  current: AssetRowDb,
+  file: StoredFile,
+  changes: Partial<AssetDb>
+) => {
+  const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...asset } = current;
+  const { workspace_id: workspaceId, id } = asset;
+  const relinked =
+    file.kind === current.kind ? [] : await requireLinkableKind(tx, workspaceId, id, file.kind);
+  const duplicate = await findDuplicate(tx, workspaceId, { ...file, excludeId: id });
+  await tx.assets.updateAsset({
+    ...asset,
+    ...changes,
+    ...file,
+    // The new file is judged afresh
+    duplicate_of: duplicate?.id ?? null,
+    duplicate_kind: duplicate?.kind ?? null,
+    duplicate_dismissed: false,
+    updated_by: userId,
+    updated_at: new Date()
+  });
+  if (file.kind === 'image') {
+    // Whatever was found of the old file does not hold for the new one
+    await tx.assetDelivery.setWhiteBackground(workspaceId, id, null);
+    for (const proposal of await tx.ai.listTagProposals(workspaceId, {
+      asset_id: id,
+      status: 'proposed',
+      limit: 100
+    })) {
+      await tx.ai.closeTagProposal(workspaceId, proposal.id, 'replaced', userId, new Date());
+    }
+    await enqueueRenditions(tx, workspaceId, id);
+  }
+  // Alt text and the asset rules of channels depend on the kind
+  await refreshCompletenessBelow(tx, workspaceId, relinked);
+};
+
+/**
  * Replaces the file of an asset, keeping its id and tags, and its name unless the upload gives
  * one. The old file is removed once the asset points at the new one, so it is never missing.
  */
@@ -296,38 +340,7 @@ export const replaceAssetFile = async (
       // Read again, so that the file replaced is the one the asset has now
       const current = await tx.assets.getAsset(workspaceId, id);
       if (current === null) return null;
-      const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...asset } = current;
-      const relinked =
-        file.kind === current.kind ? [] : await requireLinkableKind(tx, workspaceId, id, file.kind);
-      const duplicate = await findDuplicate(tx, workspaceId, {
-        ...file,
-        excludeId: id
-      });
-      await tx.assets.updateAsset({
-        ...asset,
-        ...file,
-        // The new file is judged afresh
-        duplicate_of: duplicate?.id ?? null,
-        duplicate_kind: duplicate?.kind ?? null,
-        duplicate_dismissed: false,
-        name: request.name ?? asset.name,
-        updated_by: userId,
-        updated_at: new Date()
-      });
-      if (file.kind === 'image') {
-        // Whatever was found of the old file does not hold for the new one
-        await tx.assetDelivery.setWhiteBackground(workspaceId, id, null);
-        for (const proposal of await tx.ai.listTagProposals(workspaceId, {
-          asset_id: id,
-          status: 'proposed',
-          limit: 100
-        })) {
-          await tx.ai.closeTagProposal(workspaceId, proposal.id, 'replaced', userId, new Date());
-        }
-        await enqueueRenditions(tx, workspaceId, id);
-      }
-      // Alt text and the asset rules of channels depend on the kind
-      await refreshCompletenessBelow(tx, workspaceId, relinked);
+      await swapAssetFile(tx, userId, current, file, { name: request.name ?? current.name });
       return current;
     })
   );
