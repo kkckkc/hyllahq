@@ -401,6 +401,81 @@ const receiveRecord = async (
   }
 };
 
+/** Synchronizes the fields whose local value still matches what this publication set. */
+const receiveStructure = async (
+  tx: DatabaseAdapter,
+  run: RunContext,
+  entity: EntityDb,
+  item: PublicationItemDb,
+  received: ReceivedRecordDb,
+  version: ReturnType<typeof recordVersion>,
+  fail: (field: string, code: string, message: string) => void
+) => {
+  const { workspace, publication, schema } = run;
+  const entityId = entity.id;
+  // Check structure even for a version whose content was already received. The baseline advances
+  // only with a successful change, so a failed move can be retried and a local choice is preserved.
+  const structure = {
+    received_family_id: received.received_family_id,
+    received_parent_id: received.received_parent_id
+  };
+  if (received.received_family_id === null) return structure;
+  const familyId = schema.families.get(`${item.data.entity_type}/${item.data.family}`);
+  if (structureChange(entity.family_id, received.received_family_id, familyId, true) === 'change') {
+    try {
+      structure.received_family_id = await version.inSavepoint(tx, async savepoint => {
+        if (familyId === undefined) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: `The family '${item.data.family}' does not exist here`
+          });
+        }
+        await requireFamilyChange(savepoint, entity, familyId);
+        await saveEntityUpdate(
+          savepoint,
+          { workspaceId: workspace, actor: run.userId, changeSet: await version.open(savepoint) },
+          entity,
+          { ...entity, family_id: familyId, updated_at: new Date() }
+        );
+        return familyId;
+      });
+    } catch (error) {
+      fail('family_id', 'family_change_failed', structureFailureMessage(error));
+    }
+  }
+  const parentMapping =
+    item.data.parent === null
+      ? null
+      : await tx.workspacePublications.getReceived(
+          workspace,
+          publication.workspace_id,
+          item.data.parent
+        );
+  const parentId = item.data.parent === null ? null : parentMapping?.entity_id;
+  if (structureChange(entity.parent_id, received.received_parent_id, parentId, true) === 'change') {
+    try {
+      structure.received_parent_id = await version.inSavepoint(tx, async savepoint => {
+        if (parentId === undefined || parentId === null) {
+          throw new ORPCError('BAD_REQUEST', { message: 'The new parent could not be received' });
+        }
+        const before = (await savepoint.entities.getEntity(workspace, entityId))!;
+        const changeSet = await version.open(savepoint);
+        const moved = await orVariantError(moveVariant(savepoint, workspace, entityId, parentId));
+        await recordEntityEvent(
+          savepoint,
+          { workspaceId: workspace, actor: run.userId, changeSet },
+          'move',
+          before,
+          moved
+        );
+        return parentId;
+      });
+    } catch (error) {
+      fail('parent_id', 'parent_change_failed', structureFailureMessage(error));
+    }
+  }
+  return structure;
+};
+
 type ItemResult = { errors: JobRecordErrorInput[]; changed: boolean; unchanged: boolean };
 
 /** Sets what the record has upstream as the source of the upstream workspace, and nothing else. */
@@ -427,71 +502,7 @@ const receiveValues = async (
   const errors: JobRecordErrorInput[] = [];
   const fail = (field: string | null, code: string, message: string) =>
     errors.push(errorOf(item.source_id, entityId, field, code, message));
-  // Check structure even for a version whose content was already received. The baseline advances
-  // only with a successful change, so a failed move can be retried and a local choice is preserved.
-  const structure = {
-    received_family_id: received.received_family_id,
-    received_parent_id: received.received_parent_id
-  };
-  if (received.received_family_id !== null) {
-    const familyId = schema.families.get(`${item.data.entity_type}/${item.data.family}`);
-    if (
-      structureChange(entity.family_id, received.received_family_id, familyId, true) === 'change'
-    ) {
-      try {
-        await version.inSavepoint(tx, async savepoint => {
-          if (familyId === undefined) {
-            throw new ORPCError('BAD_REQUEST', {
-              message: `The family '${item.data.family}' does not exist here`
-            });
-          }
-          await requireFamilyChange(savepoint, entity, familyId);
-          await saveEntityUpdate(
-            savepoint,
-            { workspaceId: workspace, actor: run.userId, changeSet: await version.open(savepoint) },
-            entity,
-            { ...entity, family_id: familyId, updated_at: new Date() }
-          );
-        });
-        structure.received_family_id = familyId!;
-      } catch (error) {
-        fail('family_id', 'family_change_failed', structureFailureMessage(error));
-      }
-    }
-    const parentMapping =
-      item.data.parent === null
-        ? null
-        : await tx.workspacePublications.getReceived(
-            workspace,
-            publication.workspace_id,
-            item.data.parent
-          );
-    const parentId = item.data.parent === null ? null : parentMapping?.entity_id;
-    if (
-      structureChange(entity.parent_id, received.received_parent_id, parentId, true) === 'change'
-    ) {
-      try {
-        await version.inSavepoint(tx, async savepoint => {
-          if (parentId === undefined || parentId === null) {
-            throw new ORPCError('BAD_REQUEST', { message: 'The new parent could not be received' });
-          }
-          const before = (await savepoint.entities.getEntity(workspace, entityId))!;
-          const changeSet = await version.open(savepoint);
-          const moved = await orVariantError(moveVariant(savepoint, workspace, entityId, parentId));
-          await recordEntityEvent(
-            savepoint,
-            { workspaceId: workspace, actor: run.userId, changeSet },
-            'move',
-            before,
-            moved
-          );
-        });
-        structure.received_parent_id = parentId!;
-      } catch (error) {
-        fail('parent_id', 'parent_change_failed', structureFailureMessage(error));
-      }
-    }
-  }
+  const structure = await receiveStructure(tx, run, entity, item, received, version, fail);
   if (received.hash === item.hash && !version.changed() && errors.length === 0) return skipped;
 
   const staleRecords = new Set<string>();
