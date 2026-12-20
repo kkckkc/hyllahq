@@ -9,6 +9,7 @@ import { assetDeliveryContract } from './assetDeliveryContract';
 import { passportContract, passportFilesContract } from './passportContract';
 import { assetLinksContract } from './assetLinksContract';
 import { assetFilesContract, assetsContract } from './assetsContract';
+import { damContract } from './damContract';
 import { auditContract } from './auditContract';
 import { archiveContract } from './archiveContract';
 import { apiTokensContract } from './apiTokensContract';
@@ -129,6 +130,7 @@ export const protectedContract = {
   ...eventsContract,
   ...webhooksContract,
   ...assetsContract,
+  ...damContract,
   ...assetLinksContract,
   ...assetDeliveryContract,
   ...passportContract,

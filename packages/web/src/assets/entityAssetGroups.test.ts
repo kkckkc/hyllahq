@@ -38,6 +38,7 @@ const item = (id: string, overrides: Partial<EntityAsset> = {}): EntityAsset => 
     usage_count: 1,
     created_by: null,
     created_at: '2026-12-11T10:00:00.000Z',
+    dam: null,
     updated_at: '2026-12-11T10:00:00.000Z'
   },
   role: 'gallery',

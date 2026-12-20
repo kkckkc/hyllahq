@@ -253,5 +253,17 @@ export const assets = {
   bulkForbidden: 'You do not have access to this record',
   bulkChooseRole: 'Choose a role',
   bulkRoleKind: 'The role does not take this kind of file',
-  bulkSingleRole: 'The role takes one file per record'
+  bulkSingleRole: 'The role takes one file per record',
+  dam: 'DAM',
+  linkFromDam: 'Link from DAM',
+  theFilesStayInTheDam: 'The files stay in the DAM. Their name, rights and file follow it.',
+  searchTheDam: 'Search by name',
+  inTheLibrary: 'In the library',
+  showMore: 'Show more',
+  couldNotLink: 'Could not link {{file}}',
+  lastSynced: 'Last synced',
+  linkedBy: 'Linked by',
+  missingFromTheDam: 'The DAM no longer has this asset, so its file cannot be downloaded.',
+  couldNotSync: 'Could not sync with the DAM: {{reason}}',
+  theLinkIsRemoved: 'The asset is removed from the library. Nothing changes in the DAM.'
 };

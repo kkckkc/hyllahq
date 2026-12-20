@@ -361,3 +361,15 @@
     align-self: stretch;
   }
 }
+
+.damImage,
+.damType {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+  color: var(--color-foreground-muted);
+  font-size: 0.72rem;
+  object-fit: contain;
+}

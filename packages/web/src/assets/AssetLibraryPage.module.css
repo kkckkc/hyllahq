@@ -418,3 +418,9 @@
   display: grid;
   gap: 0.25rem;
 }
+
+.damProblem {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font-size: 0.8rem;
+}

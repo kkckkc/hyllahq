@@ -11,6 +11,7 @@ import type { SpellChecker } from '../spellcheck/spellChecker';
 import { registerSpellChecker } from '../spellcheck/spellCheckerRegistry';
 import type { PluginAiProvider } from './aiProviders';
 import type { PluginConnector } from './connectors';
+import type { PluginDam } from './dams';
 import type { PluginNotificationChannel } from './notificationChannels';
 import type { PluginRule } from './rules';
 import type { PluginTranslationService } from './translationServices';
@@ -48,6 +49,7 @@ export type ServerPlugin = {
   configSchema?: z.ZodType;
   rules?: PluginRule[];
   connectors?: PluginConnector[];
+  dams?: PluginDam[];
   aiProviders?: PluginAiProvider[];
   translationServices?: PluginTranslationService[];
   notificationChannels?: PluginNotificationChannel[];
@@ -64,6 +66,7 @@ const checkCodes = (plugin: ServerPlugin) => {
   for (const [kind, items] of [
     ['rule', plugin.rules],
     ['connector', plugin.connectors],
+    ['DAM', plugin.dams],
     ['AI provider', plugin.aiProviders],
     ['translation service', plugin.translationServices],
     ['notification channel', plugin.notificationChannels]

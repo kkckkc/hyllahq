@@ -119,7 +119,18 @@ export const assetSchema = z.object({
     .nullable()
     .describe('Who uploaded it'),
   created_at: z.string(),
-  updated_at: z.string()
+  updated_at: z.string(),
+  dam: z
+    .object({
+      connector: z.string(),
+      label: z.string().describe('The name of the DAM'),
+      external_id: z.string(),
+      synced_at: z.string().describe('When the asset was last brought up to date'),
+      missing: z.boolean().describe('The DAM no longer has it'),
+      error: z.string().nullable().describe('Why the last synchronisation failed')
+    })
+    .nullable()
+    .describe('Set when the asset is linked from a DAM, which its file, name and rights follow')
 });
 
 export type Asset = z.infer<typeof assetSchema>;
@@ -350,6 +361,15 @@ export const assetFilesContract = {
         description: 'A small WebP preview of an image asset; 404 when it has none'
       })
       .input(assetParams)
+      .output(z.file()),
+    damPreview: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/dams/{connector}/preview',
+        description: 'A small preview of an asset in a DAM; 404 when it has none'
+      })
+      .input(workspaceParam.extend({ connector: z.string(), id: z.string() }))
       .output(z.file())
   },
   localeFiles: {

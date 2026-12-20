@@ -31,7 +31,7 @@ const hashOf = (data: PublishedRecord) =>
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-const publishedAsset = async (
+export const publishedAsset = async (
   db: DatabaseAdapter,
   workspace: string,
   id: string
@@ -57,6 +57,17 @@ const publishedAsset = async (
     licence_holder: asset.licence_holder,
     licence_note: asset.licence_note,
     expires_at: asset.expires_at,
+    // Left out otherwise, so that the hash of other assets is what it was
+    ...(asset.dam === null
+      ? {}
+      : {
+          dam: {
+            connector: asset.dam.connector,
+            external_id: asset.dam.external_id,
+            revision: asset.dam.revision,
+            missing: asset.dam.missing
+          }
+        }),
     locale_files: files.map(file => ({
       purpose: file.purpose,
       locale: file.locale,
