@@ -40,8 +40,19 @@ export const CatalogsPanel = ({
     mutationFn: ({ catalog, mode }: { catalog: string; mode: AssortmentMode }) =>
       api.assortment.set({ workspace, id: entityId, catalog, mode }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['entities'] });
-      await queryClient.invalidateQueries({ queryKey: ['catalogs', workspace] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['entities'] }),
+        ...[
+          'values',
+          'history',
+          'catalogs',
+          'assets',
+          'entityAssets',
+          'assetPreview',
+          'signals'
+        ].map(key => queryClient.invalidateQueries({ queryKey: [key, workspace] })),
+        queryClient.invalidateQueries({ queryKey: ['completeness'] })
+      ]);
     }
   });
   const catalogs = settings.data ?? [];

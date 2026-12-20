@@ -647,13 +647,13 @@ const router = base.router({
     gdsnStatus: base.deliveries.gdsnStatus.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       found(await context.db.entities.getEntity(input.workspace, input.id), 'Record not found');
-      return gdsnStatusOf(context.db, input.workspace, input.id);
+      return gdsnStatusOf(context.db, input.workspace, input.id, context.event.context.access!);
     }),
 
     amazonStatus: base.deliveries.amazonStatus.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       found(await context.db.entities.getEntity(input.workspace, input.id), 'Record not found');
-      return amazonStatusOf(context.db, input.workspace, input.id);
+      return amazonStatusOf(context.db, input.workspace, input.id, context.event.context.access!);
     }),
 
     amazonProductTypes: base.deliveries.amazonProductTypes.handler(async ({ input, context }) => {

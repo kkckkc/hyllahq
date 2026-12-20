@@ -9,7 +9,7 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
-import { viewableLocales } from '../workspace/recordAccess';
+import { viewableLocales, visibleTo } from '../workspace/recordAccess';
 import type { ChannelSignalDb } from './db/signalsDatabase';
 import { evaluateSignalAlerts } from './signalAlerts';
 
@@ -152,23 +152,35 @@ const router = base.router({
         await db.entities.getEntity(input.workspace, input.id),
         'Entity not found'
       );
-      const reach = await viewableLocales(
+      const access = context.event.context.access!;
+      const visible = await visibleTo(
         db,
-        context.event.context.access!,
-        input.workspace,
-        input.id
-      );
-      // The record and the variants below it; a variant has none below it of its own to show
-      const ids =
+        access,
         entity.parent_id === null
-          ? (await db.entities.listEntities(input.workspace, { root_ids: [input.id] })).map(
-              e => e.id
-            )
-          : [input.id];
-      const rows = await db.signals.summarizeSignals(input.workspace, ids, {
-        locales: reach === 'all' ? undefined : reach,
-        from: daysBefore(input.days, new Date())
-      });
+          ? await db.entities.listEntities(input.workspace, { root_ids: [input.id] })
+          : [entity]
+      );
+      const byLocales = new Map<string, { ids: string[]; locales: string[] | undefined }>();
+      for (const record of visible) {
+        const reach = await viewableLocales(db, access, input.workspace, record.id);
+        const key = JSON.stringify(reach);
+        const group = byLocales.get(key) ?? {
+          ids: [],
+          locales: reach === 'all' ? undefined : reach
+        };
+        group.ids.push(record.id);
+        byLocales.set(key, group);
+      }
+      const rows = (
+        await Promise.all(
+          [...byLocales.values()].map(({ ids, locales }) =>
+            db.signals.summarizeSignals(input.workspace, ids, {
+              locales,
+              from: daysBefore(input.days, new Date())
+            })
+          )
+        )
+      ).flat();
       // The record itself first, then its variants
       const own = (series: SignalSeries) => (series.entity_id === input.id ? 0 : 1);
       return { items: toSeries(rows).sort((a, b) => own(a) - own(b)) };

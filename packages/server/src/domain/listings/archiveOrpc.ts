@@ -15,7 +15,7 @@ import { publicationOf } from '../releases/publicationPlan';
 import { subtree } from '../values/valueService';
 import { readTitles } from '../variants/variantTree';
 import { catalogReach } from '../entities/searchReach';
-import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
+import { requireRecordRight, valueReachesOf, visibleTo } from '../workspace/recordAccess';
 import { listWorkspaceTargets, loadDeletions } from './deletion';
 import { onArchived } from './onArchived';
 
@@ -65,7 +65,13 @@ const router = base.router({
       await requireWorkspace(db, workspace);
       const access = context.event.context.access!;
       found(await db.entities.getEntity(workspace, id), 'Entity not found');
-      const ids = await subtree(db, workspace, id);
+      const ids = (
+        await visibleTo(
+          db,
+          access,
+          await db.entities.getEntities(workspace, await subtree(db, workspace, id))
+        )
+      ).map(entity => entity.id);
       const inTree = new Set(ids);
 
       const held = new Set(
@@ -152,6 +158,8 @@ const router = base.router({
         if (current.status === 'archived') {
           throw new ORPCError('CONFLICT', { message: 'The record is already archived' });
         }
+        for (const entityId of await subtree(tx, workspace, id))
+          await requireRecordRight(tx, access, workspace, entityId, 'data.edit', true);
         const next: EntityDb = { ...current, status: 'archived', updated_at: new Date() };
         await tx.entities.updateEntity(next);
         await onArchived(tx, workspace, id, userId);
@@ -219,7 +227,14 @@ const router = base.router({
           return {
             entity: toEntity(entity),
             title: titles.get(entity.id) ?? entity.id,
-            variants: (await subtree(db, workspace, entity.id)).length - 1,
+            variants:
+              (
+                await visibleTo(
+                  db,
+                  access,
+                  await db.entities.getEntities(workspace, await subtree(db, workspace, entity.id))
+                )
+              ).length - 1,
             archived_at: archive.archived_at.toISOString(),
             archived_by: names.get(archive.archived_by ?? '') ?? null,
             reason: archive.reason,

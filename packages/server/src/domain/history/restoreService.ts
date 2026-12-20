@@ -10,6 +10,7 @@ import {
 import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
 import { recordEntityEvent } from '../entities/entityAudit';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
+import { rootOf } from '../workspace/recordAccess';
 import type { RelationDb } from '../relations/db/relationsDatabase';
 import { recordRelationChange } from '../relations/relationHistory';
 import type { CandidateState } from '../values/db/valuesDatabase';
@@ -280,9 +281,9 @@ export const restoreEntity = async (
   authorizeCatalog?: (code: string) => Promise<void>
 ) => {
   const { workspaceId } = context;
-  await tx.catalogs.lockAssortment(workspaceId, entityId);
   const entity = await tx.entities.getEntity(workspaceId, entityId);
   if (!entity) throw new RestoreError('Entity not found');
+  await tx.catalogs.lockAssortment(workspaceId, (await rootOf(tx, entity)).id);
 
   const merges = await tx.merges.listMergedInto(workspaceId, entityId);
   if (merges.some(merge => merge.sequence > sequence)) {

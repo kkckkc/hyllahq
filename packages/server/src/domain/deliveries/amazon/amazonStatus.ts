@@ -1,3 +1,5 @@
+import type { Access } from '@hyllahq/api-types/permissions';
+import { visibleTo } from '../../workspace/recordAccess';
 import type { AmazonItemStatus } from '@hyllahq/api-types/amazon';
 import type { DatabaseAdapter } from '../../../db/database';
 import { subtree } from '../../values/valueService';
@@ -6,9 +8,16 @@ import { subtree } from '../../values/valueService';
 export const amazonStatusOf = async (
   db: DatabaseAdapter,
   workspaceId: string,
-  entityId: string
+  entityId: string,
+  access?: Access
 ): Promise<AmazonItemStatus[]> => {
-  const ids = await subtree(db, workspaceId, entityId);
+  const allIds = await subtree(db, workspaceId, entityId);
+  const ids =
+    access === undefined
+      ? allIds
+      : (await visibleTo(db, access, await db.entities.getEntities(workspaceId, allIds))).map(
+          entity => entity.id
+        );
   const items = await db.deliveries.listAmazonItemsOfEntities(workspaceId, ids);
   const statuses: AmazonItemStatus[] = [];
   for (const item of items) {

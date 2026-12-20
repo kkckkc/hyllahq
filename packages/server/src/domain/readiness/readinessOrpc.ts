@@ -1,3 +1,4 @@
+import { authorize } from '@hyllahq/api-types/permissions';
 import { notifyRejections } from './rejectionNotifications';
 import { randomUUID } from 'node:crypto';
 import { readinessContract } from '@hyllahq/api-types/readinessContract';
@@ -56,11 +57,13 @@ const router = base.router({
       const tree = await loadRecordTree(db, input.workspace, input.id);
       const exported = exportedOf(tree, channel.syndication_level ?? 0);
       const members = await db.catalogs.listEffectiveForEntities(input.workspace, exported);
-      const eligible = exported.filter(
-        id =>
-          channel.catalog_code === null ||
-          members.some(row => row.entity_id === id && row.catalog_code === channel.catalog_code)
-      );
+      const eligible = exported.filter(id => {
+        const catalogs = members.filter(row => row.entity_id === id).map(row => row.catalog_code);
+        return (
+          (channel.catalog_code === null || catalogs.includes(channel.catalog_code)) &&
+          authorize(access, 'data.view', { catalogs })
+        );
+      });
       const variant = input.variant ?? eligible[0];
       if (variant === undefined || !eligible.includes(variant)) {
         throw badRequest('The channel is not sent this record at its syndication level');

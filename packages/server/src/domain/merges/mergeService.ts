@@ -92,7 +92,17 @@ const authorizeMerge = async (
   if (
     reach !== 'all' &&
     (changes.addedCatalogs.some(code => !reach.includes(code)) ||
-      snapshot.assortmentOverrides.some(row => !reach.includes(row.catalog_code)))
+      snapshot.assortmentOverrides.some(row => {
+        const to = snapshot.tree.pairs.get(row.entity_id);
+        return (
+          to !== undefined &&
+          row.entity_id !== snapshot.merged[0]!.id &&
+          !reach.includes(row.catalog_code) &&
+          !snapshot.assortmentOverrides.some(
+            existing => existing.entity_id === to && existing.catalog_code === row.catalog_code
+          )
+        );
+      }))
   ) {
     throw new ORPCError('FORBIDDEN', {
       message: 'The merge adds the record to a catalog you do not have access to'
@@ -434,8 +444,7 @@ const removeMerged = async (
   tx: DatabaseAdapter,
   context: Context,
   snapshot: MergeSnapshot,
-  titles: ReadonlyMap<string, string | null>,
-  catalogCodes: string[]
+  titles: ReadonlyMap<string, string | null>
 ) => {
   const { pairs } = snapshot.tree;
   const gone = snapshot.merged.filter(entity => pairs.has(entity.id)).toReversed();
@@ -464,7 +473,15 @@ const removeMerged = async (
         label: entity.id,
         action: 'merge',
         entityId: entity.id,
-        old: entityState(entity, catalogCodes),
+        old: {
+          ...entityState(
+            entity,
+            snapshot.effectiveCatalogs
+              .filter(row => row.entity_id === entity.id)
+              .map(row => row.catalog_code)
+          ),
+          catalog_overrides: snapshot.assortmentOverrides.filter(row => row.entity_id === entity.id)
+        },
         new: { merged_into: target }
       }
     ]);
@@ -570,7 +587,7 @@ export const mergeEntities = (
         overridesAfter: after
       });
     }
-    await removeMerged(tx, context, snapshot, titles, codesOf(mergedRoot.id));
+    await removeMerged(tx, context, snapshot, titles);
 
     const updated: EntityDb = { ...survivorRoot, updated_at: new Date() };
     await tx.entities.updateEntity(updated);

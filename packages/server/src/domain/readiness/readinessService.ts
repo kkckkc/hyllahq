@@ -350,7 +350,12 @@ export const readinessOf = async (
     const visibleIssues: RecordIssue[] = [];
     for (const issue of issues) {
       if (
-        (issue.locale === null || locales.includes(issue.locale)) &&
+        (issue.locale === null ||
+          (locales.includes(issue.locale) &&
+            isViewable(
+              await viewableLocales(db, access, workspaceId, issue.entity_id),
+              issue.locale
+            ))) &&
         (issue.attribute_id === null ||
           (await readableOf(issue.entity_id))(issue.attribute_id, issue.locale ?? ''))
       ) {
