@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DeliveryTemplateColumn } from '@hyllahq/api-types/deliveriesContract';
-import { buildDeliveryFile, buildRollbackFile, toCsv } from './deliveryOutput';
+import { buildDeliveryFile, buildRollbackFile, buildUpdateFile, toCsv } from './deliveryOutput';
 
 const entities = [
   { entity_id: 'a', level: 0, values: { name: 'Chair', tags: ['x', 'y'] } },
@@ -131,5 +131,42 @@ describe('an OpenAI product feed', () => {
     expect(() => buildRollbackFile([], 'openai_jsonl', 'delivery', 'release')).toThrow(
       'A feed cannot be rolled back'
     );
+  });
+});
+
+describe('buildUpdateFile', () => {
+  const fast = { fields: ['price', 'stock'], key_fields: ['sku'] };
+  const changed = [{ entity_id: 'a', level: 0, values: { sku: 'A1', name: 'Chair', stock: 4 } }];
+  const text = (format: 'json' | 'csv', columns: DeliveryTemplateColumn[] | null = null) =>
+    buildUpdateFile(changed, format, 'run', fast, columns).bytes.toString('utf8');
+  const columns: DeliveryTemplateColumn[] = [
+    { name: 'id', source: { type: 'field', field: 'sku' } },
+    { name: 'title', source: { type: 'field', field: 'name' } },
+    { name: 'brand', source: { type: 'text', value: 'Acme' } },
+    { name: 'offer.price', source: { type: 'field', field: 'price' } },
+    { name: 'offer.stock', source: { type: 'field', field: 'stock' } }
+  ];
+
+  it('holds every field of the fast path, null without a value', () => {
+    expect(buildUpdateFile(changed, 'json', 'run', fast)).toMatchObject({
+      name: 'update-v1-run.json',
+      records: 1
+    });
+    expect(JSON.parse(text('json'))).toEqual({
+      version: 1,
+      delivery_id: 'run',
+      operations: [
+        { operation: 'update', entity_id: 'a', values: { sku: 'A1', price: null, stock: 4 } }
+      ]
+    });
+    expect(text('csv')).toContain('operation,entity_id,sku,price,stock\r\nupdate,a,A1,,4');
+  });
+
+  it('uses the names of the layout, and only its columns of the fast path', () => {
+    expect(JSON.parse(text('json', columns)).operations[0].values).toEqual({
+      id: 'A1',
+      offer: { price: null, stock: 4 }
+    });
+    expect(text('csv', columns)).toContain('operation,entity_id,id,offer.price,offer.stock');
   });
 });

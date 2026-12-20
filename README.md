@@ -585,6 +585,48 @@ dedicated connector. Each has a `name` and a `source`: a `field` of the shaped e
 `level` or a fixed `text`. In JSON, `price.current` makes a nested object. Rollback files keep their
 own envelope, and only the fields and texts shape their `values`.
 
+### Price and stock updates
+
+A JSON or CSV delivery target that uses `http`, `s3` or `sftp` can have a `fast_path`, so that volatile
+values reach the channel without a full export:
+
+```json
+{ "fast_path": { "fields": ["price", "stock"], "key_fields": ["sku"] } }
+```
+
+`fields` and `key_fields` are fields of the shaped export; with an `output_template`, they must be in
+it. Every 5 minutes the job server compares `fields` with what the target was last sent, and sends the
+records that differ as `update-v1-<delivery id>.json`:
+
+```json
+{
+  "version": 1,
+  "delivery_id": "…",
+  "operations": [
+    {
+      "operation": "update",
+      "entity_id": "…",
+      "values": { "sku": "A1", "price": null, "stock": 4 }
+    }
+  ]
+}
+```
+
+In CSV the columns are `operation`, `entity_id` and the fields. A changed record always carries all of
+the fields, `null` or empty when it has no value, so the same update can be applied twice.
+
+- Updates start after the first full delivery or release to the target, and again after its
+  destination, locale, format or layout changes.
+- Only records the target holds are updated. New records come with the next full delivery, and archived
+  ones are taken off by a delisting.
+- Nothing is sent, and no delivery is recorded, when nothing changed. A failed update is sent again by
+  the next run.
+- A full delivery or release underway to the same target holds updates back until it is done, and the
+  job server needs a free slot (`JOB_SERVER_MAX_CONCURRENCY`). Keep both in mind to stay within 15 minutes.
+- Rollback tracking cannot be combined with a fast path.
+
+Amazon targets send price and stock on their own already; see "Amazon listings".
+
 ### Channel signals
 
 A channel or connector reports how records do with

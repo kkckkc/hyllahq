@@ -50279,6 +50279,44 @@
                         ],
                         "description": "The settings of an amazon_listings target"
                       },
+                      "fast_path": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "fields": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "description": "The fields of the shaped export that are sent when one of them changes"
+                              },
+                              "key_fields": {
+                                "type": "array",
+                                "maxItems": 10,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "default": [],
+                                "description": "Fields sent along for the receiver to find the record by, such as the SKU"
+                              }
+                            },
+                            "required": [
+                              "fields"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Fields, such as price and stock, whose changes are sent every few minutes between full deliveries; null for none"
+                      },
                       "rollback_enabled": {
                         "type": "boolean"
                       },
@@ -50404,6 +50442,10 @@
                                 "type": "boolean",
                                 "description": "Only takes archived records off the target"
                               },
+                              "fast_path": {
+                                "type": "boolean",
+                                "description": "Only sends the changed values of the fast path"
+                              },
                               "records": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -50485,6 +50527,7 @@
                               "status",
                               "trigger",
                               "delist",
+                              "fast_path",
                               "records",
                               "rejected_records",
                               "bytes",
@@ -50499,7 +50542,153 @@
                           {
                             "type": "null"
                           }
-                        ]
+                        ],
+                        "description": "The latest delivery, other than those of the fast path"
+                      },
+                      "last_fast_run": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "target_id": {
+                                "type": "string"
+                              },
+                              "release_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The release sent, when visible to the caller"
+                              },
+                              "status": {
+                                "enum": [
+                                  "queued",
+                                  "running",
+                                  "succeeded",
+                                  "failed"
+                                ],
+                                "type": "string"
+                              },
+                              "trigger": {
+                                "enum": [
+                                  "manual",
+                                  "schedule"
+                                ],
+                                "type": "string"
+                              },
+                              "delist": {
+                                "type": "boolean",
+                                "description": "Only takes archived records off the target"
+                              },
+                              "fast_path": {
+                                "type": "boolean",
+                                "description": "Only sends the changed values of the fast path"
+                              },
+                              "records": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Records in the delivery"
+                              },
+                              "rejected_records": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records held back by validation; null when the caller cannot see the report"
+                              },
+                              "bytes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "The size of what was delivered"
+                              },
+                              "file_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The file kept for a download, for the file method"
+                              },
+                              "can_download": {
+                                "type": "boolean",
+                                "description": "The caller may download the file: they can see all the data it holds"
+                              },
+                              "error": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "created_at": {
+                                "type": "string"
+                              },
+                              "started_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "finished_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "target_id",
+                              "release_id",
+                              "status",
+                              "trigger",
+                              "delist",
+                              "fast_path",
+                              "records",
+                              "rejected_records",
+                              "bytes",
+                              "file_id",
+                              "can_download",
+                              "error",
+                              "created_at",
+                              "started_at",
+                              "finished_at"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The latest delivery of the fast path"
                       },
                       "created_at": {
                         "type": "string"
@@ -50521,12 +50710,14 @@
                       "output_template",
                       "gdsn",
                       "amazon",
+                      "fast_path",
                       "rollback_enabled",
                       "has_secret",
                       "enabled",
                       "recurrence",
                       "owner",
                       "last_run",
+                      "last_fast_run",
                       "created_at",
                       "updated_at"
                     ]
@@ -51132,6 +51323,45 @@
                       }
                     ],
                     "default": null
+                  },
+                  "fast_path": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fields": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 20,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "description": "The fields of the shaped export that are sent when one of them changes"
+                          },
+                          "key_fields": {
+                            "type": "array",
+                            "maxItems": 10,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "default": [],
+                            "description": "Fields sent along for the receiver to find the record by, such as the SKU"
+                          }
+                        },
+                        "required": [
+                          "fields"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "For JSON and CSV targets that use http, s3 or sftp"
                   },
                   "rollback": {
                     "enum": [
@@ -51806,6 +52036,44 @@
                       ],
                       "description": "The settings of an amazon_listings target"
                     },
+                    "fast_path": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fields": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 20,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "description": "The fields of the shaped export that are sent when one of them changes"
+                            },
+                            "key_fields": {
+                              "type": "array",
+                              "maxItems": 10,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "default": [],
+                              "description": "Fields sent along for the receiver to find the record by, such as the SKU"
+                            }
+                          },
+                          "required": [
+                            "fields"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Fields, such as price and stock, whose changes are sent every few minutes between full deliveries; null for none"
+                    },
                     "rollback_enabled": {
                       "type": "boolean"
                     },
@@ -51931,6 +52199,10 @@
                               "type": "boolean",
                               "description": "Only takes archived records off the target"
                             },
+                            "fast_path": {
+                              "type": "boolean",
+                              "description": "Only sends the changed values of the fast path"
+                            },
                             "records": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -52012,6 +52284,7 @@
                             "status",
                             "trigger",
                             "delist",
+                            "fast_path",
                             "records",
                             "rejected_records",
                             "bytes",
@@ -52026,7 +52299,153 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "The latest delivery, other than those of the fast path"
+                    },
+                    "last_fast_run": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "target_id": {
+                              "type": "string"
+                            },
+                            "release_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The release sent, when visible to the caller"
+                            },
+                            "status": {
+                              "enum": [
+                                "queued",
+                                "running",
+                                "succeeded",
+                                "failed"
+                              ],
+                              "type": "string"
+                            },
+                            "trigger": {
+                              "enum": [
+                                "manual",
+                                "schedule"
+                              ],
+                              "type": "string"
+                            },
+                            "delist": {
+                              "type": "boolean",
+                              "description": "Only takes archived records off the target"
+                            },
+                            "fast_path": {
+                              "type": "boolean",
+                              "description": "Only sends the changed values of the fast path"
+                            },
+                            "records": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Records in the delivery"
+                            },
+                            "rejected_records": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Records held back by validation; null when the caller cannot see the report"
+                            },
+                            "bytes": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The size of what was delivered"
+                            },
+                            "file_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The file kept for a download, for the file method"
+                            },
+                            "can_download": {
+                              "type": "boolean",
+                              "description": "The caller may download the file: they can see all the data it holds"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "created_at": {
+                              "type": "string"
+                            },
+                            "started_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "finished_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "target_id",
+                            "release_id",
+                            "status",
+                            "trigger",
+                            "delist",
+                            "fast_path",
+                            "records",
+                            "rejected_records",
+                            "bytes",
+                            "file_id",
+                            "can_download",
+                            "error",
+                            "created_at",
+                            "started_at",
+                            "finished_at"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The latest delivery of the fast path"
                     },
                     "created_at": {
                       "type": "string"
@@ -52048,12 +52467,14 @@
                     "output_template",
                     "gdsn",
                     "amazon",
+                    "fast_path",
                     "rollback_enabled",
                     "has_secret",
                     "enabled",
                     "recurrence",
                     "owner",
                     "last_run",
+                    "last_fast_run",
                     "created_at",
                     "updated_at"
                   ]
@@ -52663,6 +53084,44 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "fast_path": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fields": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 20,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "description": "The fields of the shaped export that are sent when one of them changes"
+                          },
+                          "key_fields": {
+                            "type": "array",
+                            "maxItems": 10,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "default": [],
+                            "description": "Fields sent along for the receiver to find the record by, such as the SKU"
+                          }
+                        },
+                        "required": [
+                          "fields"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Replaces the fast path. Send null to turn it off"
                   },
                   "rollback": {
                     "enum": [
@@ -53338,6 +53797,44 @@
                       ],
                       "description": "The settings of an amazon_listings target"
                     },
+                    "fast_path": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fields": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 20,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "description": "The fields of the shaped export that are sent when one of them changes"
+                            },
+                            "key_fields": {
+                              "type": "array",
+                              "maxItems": 10,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "default": [],
+                              "description": "Fields sent along for the receiver to find the record by, such as the SKU"
+                            }
+                          },
+                          "required": [
+                            "fields"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Fields, such as price and stock, whose changes are sent every few minutes between full deliveries; null for none"
+                    },
                     "rollback_enabled": {
                       "type": "boolean"
                     },
@@ -53463,6 +53960,10 @@
                               "type": "boolean",
                               "description": "Only takes archived records off the target"
                             },
+                            "fast_path": {
+                              "type": "boolean",
+                              "description": "Only sends the changed values of the fast path"
+                            },
                             "records": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -53544,6 +54045,7 @@
                             "status",
                             "trigger",
                             "delist",
+                            "fast_path",
                             "records",
                             "rejected_records",
                             "bytes",
@@ -53558,7 +54060,153 @@
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "The latest delivery, other than those of the fast path"
+                    },
+                    "last_fast_run": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "target_id": {
+                              "type": "string"
+                            },
+                            "release_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The release sent, when visible to the caller"
+                            },
+                            "status": {
+                              "enum": [
+                                "queued",
+                                "running",
+                                "succeeded",
+                                "failed"
+                              ],
+                              "type": "string"
+                            },
+                            "trigger": {
+                              "enum": [
+                                "manual",
+                                "schedule"
+                              ],
+                              "type": "string"
+                            },
+                            "delist": {
+                              "type": "boolean",
+                              "description": "Only takes archived records off the target"
+                            },
+                            "fast_path": {
+                              "type": "boolean",
+                              "description": "Only sends the changed values of the fast path"
+                            },
+                            "records": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Records in the delivery"
+                            },
+                            "rejected_records": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Records held back by validation; null when the caller cannot see the report"
+                            },
+                            "bytes": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The size of what was delivered"
+                            },
+                            "file_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The file kept for a download, for the file method"
+                            },
+                            "can_download": {
+                              "type": "boolean",
+                              "description": "The caller may download the file: they can see all the data it holds"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "created_at": {
+                              "type": "string"
+                            },
+                            "started_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "finished_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "target_id",
+                            "release_id",
+                            "status",
+                            "trigger",
+                            "delist",
+                            "fast_path",
+                            "records",
+                            "rejected_records",
+                            "bytes",
+                            "file_id",
+                            "can_download",
+                            "error",
+                            "created_at",
+                            "started_at",
+                            "finished_at"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The latest delivery of the fast path"
                     },
                     "created_at": {
                       "type": "string"
@@ -53580,12 +54228,14 @@
                     "output_template",
                     "gdsn",
                     "amazon",
+                    "fast_path",
                     "rollback_enabled",
                     "has_secret",
                     "enabled",
                     "recurrence",
                     "owner",
                     "last_run",
+                    "last_fast_run",
                     "created_at",
                     "updated_at"
                   ]
@@ -53736,6 +54386,10 @@
                       "type": "boolean",
                       "description": "Only takes archived records off the target"
                     },
+                    "fast_path": {
+                      "type": "boolean",
+                      "description": "Only sends the changed values of the fast path"
+                    },
                     "records": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -53817,6 +54471,7 @@
                     "status",
                     "trigger",
                     "delist",
+                    "fast_path",
                     "records",
                     "rejected_records",
                     "bytes",
@@ -54485,6 +55140,10 @@
                         "type": "boolean",
                         "description": "Only takes archived records off the target"
                       },
+                      "fast_path": {
+                        "type": "boolean",
+                        "description": "Only sends the changed values of the fast path"
+                      },
                       "records": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -54566,6 +55225,7 @@
                       "status",
                       "trigger",
                       "delist",
+                      "fast_path",
                       "records",
                       "rejected_records",
                       "bytes",

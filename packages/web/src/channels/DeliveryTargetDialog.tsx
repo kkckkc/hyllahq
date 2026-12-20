@@ -11,6 +11,7 @@ import {
   type FeedFormat,
   isFeedFormat,
   type RollbackSetup,
+  supportsFastPath,
   MIN_DELIVERY_INTERVAL_MINUTES
 } from '@hyllahq/api-types/deliveriesContract';
 import { Button } from '@hyllahq/components/Button';
@@ -39,6 +40,7 @@ import styles from './ChannelsPage.module.css';
 import { DeliveryRuleEditor, type DeliveryRuleRow, validationRulesOf } from './DeliveryRuleEditor';
 import { DeliveryTemplateEditor } from './DeliveryTemplateEditor';
 import { gdsnDraftOf, gdsnSettingsOf } from './gdsnDraft';
+import { FastPathFields } from './FastPathFields';
 import { GdsnSettingsFields } from './GdsnSettingsFields';
 import { columnRowsOf, templateOf } from './deliveryTemplateDraft';
 
@@ -191,8 +193,11 @@ export const DeliveryTargetDialog = ({
   const [amazon, setAmazon] = useState(() => amazonDraftOf(target?.amazon ?? null));
   const [refreshToken, setRefreshToken] = useState('');
   const isAmazon = format === 'amazon_listings';
-  // Neither a feed, a GDSN nor an Amazon target can be rolled back
-  const noRollback = isFeedFormat(format) || format === 'gdsn_xml' || isAmazon;
+  const [fastPath, setFastPath] = useState(target?.fast_path ?? null);
+  const canFastPath = supportsFastPath(method, format);
+  // Neither a feed, a GDSN, an Amazon nor a fast path target can be rolled back
+  const noRollback =
+    isFeedFormat(format) || format === 'gdsn_xml' || isAmazon || (canFastPath && fastPath !== null);
   // The Amazon method and format only go together
   const changeMethod = (next: DeliveryMethod) => {
     setMethod(next);
@@ -247,6 +252,7 @@ export const DeliveryTargetDialog = ({
         output_template: columns === null || isAmazon ? null : templateOf(columns),
         amazon: isAmazon ? amazonSettingsOf(amazon) : null,
         gdsn: format === 'gdsn_xml' ? gdsnSettingsOf(gdsn, method === 'sftp') : null,
+        fast_path: canFastPath ? fastPath : null,
         // Tracking is turned off when a target becomes one that cannot be rolled back
         rollback: noRollback
           ? currentRollback === 'off'
@@ -504,6 +510,9 @@ export const DeliveryTargetDialog = ({
             )}
             {(recurrenceType === 'daily' || recurrenceType === 'weekly') && (
               <TextField label={t('channels.timeUtc')} required value={time} onChange={setTime} />
+            )}
+            {canFastPath && (
+              <FastPathFields channel={channel} value={fastPath} onChange={setFastPath} />
             )}
             <label className={styles.inline}>
               <input

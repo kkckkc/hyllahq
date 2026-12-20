@@ -73,6 +73,7 @@ for (const { driver, create, skip } of databases) {
       output_template: null,
       gdsn: null,
       amazon: null,
+      fast_path: null,
       secret_encrypted: 'encrypted',
       enabled: true,
       recurrence: { type: 'daily', timeUtc: '04:00' },
@@ -91,6 +92,7 @@ for (const { driver, create, skip } of databases) {
       job_run_id: null,
       trigger_kind: 'manual' as const,
       delist: false,
+      fast_path: false,
       status: 'queued' as const,
       records: 0,
       rejected_records: 0,
@@ -575,6 +577,43 @@ for (const { driver, create, skip } of databases) {
       expect(
         (await db.deliveries.latestRunByChannel('default')).map(row => row.channel_code)
       ).toEqual(['print', 'web']);
+    });
+
+    it('stores the fast path, and tells its runs from the others', async () => {
+      const fast_path = { fields: ['price'], key_fields: ['sku'] };
+      const target = newTarget({ fast_path });
+      await db.deliveries.createTarget(target);
+      expect((await db.deliveries.getTargetById(target.id))?.fast_path).toEqual(fast_path);
+      await db.deliveries.updateTarget({ ...target, fast_path: null });
+      expect((await db.deliveries.getTargetById(target.id))?.fast_path).toBeNull();
+
+      const full = newRun(target, { status: 'succeeded', finished_at: now });
+      await db.deliveries.createRun(full);
+      expect(await db.deliveries.latestRun(target.id, true)).toBeNull();
+      const fast = newRun(target, { fast_path: true, created_at: later });
+      await db.deliveries.createRun(fast);
+      expect(await db.deliveries.hasActiveRun(target.id, true)).toBe(true);
+      await db.deliveries.updateRun({ ...fast, status: 'succeeded', finished_at: later });
+      expect(await db.deliveries.hasActiveRun(target.id, true)).toBe(false);
+      expect((await db.deliveries.latestRun(target.id, true))?.id).toBe(fast.id);
+      expect(await db.deliveries.latestRun(target.id, false)).toEqual(full);
+      expect(await db.deliveries.latestRunByChannel('default')).toMatchObject([{ run: full }]);
+
+      await db.deliveries.createRun(newRun(target, { created_at: later }));
+      expect(await db.deliveries.hasActiveRun(target.id, true)).toBe(false);
+    });
+
+    it('keeps what the fast path compares with until the target goes', async () => {
+      const target = newTarget();
+      await db.deliveries.createTarget(target);
+      expect(await db.deliveries.getBaseline(target.id)).toBeNull();
+      for (const position of [12, null]) {
+        const baseline = { target_id: target.id, layout: 'layout', position };
+        await db.deliveries.saveBaseline(baseline);
+        expect(await db.deliveries.getBaseline(target.id)).toEqual(baseline);
+      }
+      await db.deliveries.deleteTarget('default', 'web', target.id);
+      expect(await db.deliveries.getBaseline(target.id)).toBeNull();
     });
 
     it('deletes finished runs created before a time', async () => {

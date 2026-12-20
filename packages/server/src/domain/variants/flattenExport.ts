@@ -264,10 +264,11 @@ export const flattenToLevel = async (
   db: DatabaseAdapter,
   channel: ChannelDb,
   locale: string,
-  access?: Access
+  access?: Access,
+  rootIds?: readonly string[]
 ): Promise<ExportedEntity[]> => {
   const workspaceId = channel.workspace_id;
-  const entities = await channelEntities(db, channel, access);
+  const entities = await channelEntities(db, channel, access, rootIds);
   const shaping = await loadExportShaping(db, channel, locale);
   const reachFor = access === undefined ? undefined : await valueReachOf(db, access, workspaceId);
   const exported: ExportedEntity[] = [];
