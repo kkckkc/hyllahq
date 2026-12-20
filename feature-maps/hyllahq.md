@@ -964,6 +964,13 @@
       that fail a rule. If all records fail, the delivery fails without sending a file. Authorized users can see the
       count and a report of rejected records with each field and reason in delivery history.
 
+    - @id:hh.integration.price-stock-updates
+      Administrators can choose fields of a JSON or CSV delivery target, such as price and stock, whose changes are
+      sent every 5 minutes between full deliveries over HTTP, S3 or SFTP. An update holds only the changed records the
+      target already has, with their chosen fields and the fields that identify them. Updates start after a full
+      delivery, follow the target's rules for those fields, and show in its delivery history. A target with updates
+      cannot track rollbacks.
+
     - @id:hh.integration.openai-feed
       A delivery target can write an OpenAI commerce product feed (JSON Lines) for AI shopping agents, from the
       values named as OpenAI names them or from the target's layout. Variants are grouped and described by their

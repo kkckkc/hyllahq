@@ -1,4 +1,9 @@
-import { DELIVERY_JOB_TYPE, GDSN_RESPONSE_JOB_TYPE } from '@hyllahq/api-types/deliveriesContract';
+import {
+  DELIVERY_JOB_TYPE,
+  FAST_PATH_JOB_TYPE,
+  FAST_PATH_MINUTES,
+  GDSN_RESPONSE_JOB_TYPE
+} from '@hyllahq/api-types/deliveriesContract';
 import { AMAZON_STATUS_JOB_TYPE } from '@hyllahq/api-types/amazon';
 import type { DatabaseAdapter } from '../../db/database';
 import { ensureSystemSchedules, setScheduleEnabled } from '../jobs/scheduling';
@@ -35,6 +40,39 @@ export const syncDeliverySchedule = async (
     target.enabled
   );
   return schedule?.id ?? null;
+};
+
+export const fastPathScheduleName = (targetId: string) => `delivery-fast:${targetId}`;
+
+/** Before imports and other work, which can take long. */
+const FAST_PATH_PRIORITY = 3;
+
+/**
+ * Makes the schedule of the fast path match the target: one while it has a fast path, enabled as
+ * the target is, and none otherwise. Call it outside a transaction.
+ */
+export const syncFastPathSchedule = async (
+  db: DatabaseAdapter,
+  target: Pick<DeliveryTargetDb, 'id' | 'fast_path' | 'enabled'>
+) => {
+  const name = fastPathScheduleName(target.id);
+  if (target.fast_path === null) {
+    const existing = await db.jobs.getScheduleByName(name);
+    if (existing !== null) await db.jobs.deleteSchedule(existing.id);
+    return;
+  }
+  await ensureSystemSchedules(db, [
+    {
+      name,
+      jobType: FAST_PATH_JOB_TYPE,
+      recurrence: { type: 'interval', minutes: FAST_PATH_MINUTES },
+      payload: { target_id: target.id },
+      priority: FAST_PATH_PRIORITY,
+      // What fails is found again by the next run; waiting to retry would hold up full deliveries
+      maxAttempts: 1
+    }
+  ]);
+  await setScheduleEnabled(db, (await db.jobs.getScheduleByName(name))!.id, target.enabled);
 };
 
 /** How often the responses of a data pool are fetched. */

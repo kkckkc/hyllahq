@@ -1,0 +1,59 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { DeliveryValidationRule, FastPath } from '@hyllahq/api-types/deliveriesContract';
+import type { ListingDb } from '../listings/db/listingsDatabase';
+import { fingerprint } from '../releases/publicationPlan';
+import type { ExportedEntity } from '../variants/flattenExport';
+import type { DeliveryTargetDb } from './db/deliveriesDatabase';
+
+/** Where a target is sent and in what form; what was sent in another layout is not known there. */
+export const layoutOf = (target: DeliveryTargetDb) =>
+  fingerprint([target.method, target.format, target.locale, target.config, target.output_template]);
+
+/** Only the rules about what is sent; the others were for the full delivery to check. */
+export const fastPathRules = (
+  rules: readonly DeliveryValidationRule[],
+  { fields, key_fields }: FastPath
+) => {
+  const sent = new Set([...fields, ...key_fields]);
+  return rules.filter(rule => sent.has(rule.field));
+};
+
+const sentValue = (row: Pick<ExportedEntity, 'values'>, field: string): unknown =>
+  Object.hasOwn(row.values, field) ? (row.values[field] ?? null) : null;
+
+/** A value as it is once stored, which is what it is compared with. */
+const asStored = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+
+/** The records the target holds of which a field of the fast path is no longer as it was sent. */
+export const planFastPath = (
+  exported: readonly ExportedEntity[],
+  listed: readonly Pick<ListingDb, 'entity_id' | 'row'>[],
+  { fields }: FastPath
+) => {
+  const sent = new Map(listed.map(listing => [listing.entity_id, listing.row]));
+  return exported.filter(entity => {
+    const before = sent.get(entity.entity_id);
+    return (
+      before !== undefined &&
+      fields.some(
+        field => !isDeepStrictEqual(asStored(sentValue(entity, field)), sentValue(before, field))
+      )
+    );
+  });
+};
+
+/** The row the target holds once it has the new values of the fast path. */
+export const withFastValues = (
+  row: ExportedEntity,
+  entity: ExportedEntity,
+  { fields }: FastPath
+): ExportedEntity => {
+  const updated = new Set(fields);
+  return {
+    ...row,
+    values: Object.fromEntries([
+      ...Object.entries(row.values).filter(([field]) => !updated.has(field)),
+      ...Object.entries(entity.values).filter(([field]) => updated.has(field))
+    ])
+  };
+};

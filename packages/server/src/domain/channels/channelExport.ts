@@ -8,18 +8,19 @@ import { isViewable } from '../workspace/recordAccess';
 
 /**
  * What a channel exports at its syndication level, for what the access can see. `locale` is `''`
- * for none. Throws an API error when the access reaches no values of the locale.
+ * for none. With `rootIds`, only of those products. Throws an API error when the access reaches no values of the locale.
  */
 export const exportChannel = async (
   db: DatabaseAdapter,
   channel: ChannelDb,
   locale: string,
-  access: Access
+  access: Access,
+  rootIds?: readonly string[]
 ) => {
   if (!isViewable(localesAnywhere(access, 'data.view'), locale)) {
     throw new ORPCError('FORBIDDEN', {
       message: 'You do not have access to this locale'
     });
   }
-  return orVariantError(flattenToLevel(db, channel, locale, access));
+  return orVariantError(flattenToLevel(db, channel, locale, access, rootIds));
 };

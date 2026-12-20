@@ -43,6 +43,39 @@ export type FeedFormat = (typeof FEED_FORMATS)[number];
 export const isFeedFormat = (format: DeliveryFormat): format is FeedFormat =>
   (FEED_FORMATS as readonly DeliveryFormat[]).includes(format);
 
+/** The job that sends only the values of the fast path that changed, such as price and stock. */
+export const FAST_PATH_JOB_TYPE = 'delivery.fast-path';
+
+/** How often changes of the fast path are looked for. */
+export const FAST_PATH_MINUTES = 5;
+
+/** Whether a target can be sent updates of single records between its full deliveries. */
+export const supportsFastPath = (method: DeliveryMethod, format: DeliveryFormat) =>
+  (format === 'json' || format === 'csv') &&
+  (method === 'http' || method === 's3' || method === 'sftp');
+
+const fastPathFieldSchema = z.string().trim().min(1).max(100);
+
+export const fastPathSchema = z
+  .object({
+    fields: z
+      .array(fastPathFieldSchema)
+      .min(1)
+      .max(20)
+      .describe('The fields of the shaped export that are sent when one of them changes'),
+    key_fields: z
+      .array(fastPathFieldSchema)
+      .max(10)
+      .default([])
+      .describe('Fields sent along for the receiver to find the record by, such as the SKU')
+  })
+  .refine(
+    ({ fields, key_fields }) =>
+      new Set([...fields, ...key_fields]).size === fields.length + key_fields.length,
+    'Use each field only once'
+  );
+export type FastPath = z.infer<typeof fastPathSchema>;
+
 /** The job that fetches the responses of a data pool from the SFTP server of a target. */
 export const GDSN_RESPONSE_JOB_TYPE = 'delivery.gdsn-responses';
 
@@ -189,6 +222,7 @@ export const deliveryRunSchema = z.object({
   status: deliveryRunStatusSchema,
   trigger: deliveryTriggerSchema,
   delist: z.boolean().describe('Only takes archived records off the target'),
+  fast_path: z.boolean().describe('Only sends the changed values of the fast path'),
   records: z.number().int().describe('Records in the delivery'),
   rejected_records: z
     .number()
@@ -226,6 +260,11 @@ export const deliveryTargetSchema = z.object({
     .describe('The columns or fields of the file, in order; null sends the whole shaped export'),
   gdsn: gdsnSettingsSchema.nullable().describe('The settings of a gdsn_xml target'),
   amazon: amazonSettingsSchema.nullable().describe('The settings of an amazon_listings target'),
+  fast_path: fastPathSchema
+    .nullable()
+    .describe(
+      'Fields, such as price and stock, whose changes are sent every few minutes between full deliveries; null for none'
+    ),
   rollback_enabled: z.boolean(),
   has_secret: z
     .boolean()
@@ -235,7 +274,10 @@ export const deliveryTargetSchema = z.object({
   enabled: z.boolean().describe('A disabled target is not delivered on its schedule'),
   recurrence: deliveryRecurrenceSchema.nullable().describe('Null for manual deliveries only'),
   owner: z.string().describe('The user whose access a delivery uses: who saved the target last'),
-  last_run: deliveryRunSchema.nullable(),
+  last_run: deliveryRunSchema
+    .nullable()
+    .describe('The latest delivery, other than those of the fast path'),
+  last_fast_run: deliveryRunSchema.nullable().describe('The latest delivery of the fast path'),
   created_at: z.string(),
   updated_at: z.string()
 });
@@ -282,6 +324,10 @@ export const deliveriesContract = {
           output_template: outputTemplateSchema.nullable().default(null),
           gdsn: gdsnSettingsSchema.nullable().default(null),
           amazon: amazonSettingsSchema.nullable().default(null),
+          fast_path: fastPathSchema
+            .nullable()
+            .default(null)
+            .describe('For JSON and CSV targets that use http, s3 or sftp'),
           rollback: rollbackSetupSchema.optional(),
           secret: secret.optional(),
           enabled: z.boolean().default(true),
@@ -313,6 +359,10 @@ export const deliveriesContract = {
             .describe('Replaces the template. Send null to send the whole shaped export again'),
           gdsn: gdsnSettingsSchema.nullable().optional(),
           amazon: amazonSettingsSchema.nullable().optional(),
+          fast_path: fastPathSchema
+            .nullable()
+            .optional()
+            .describe('Replaces the fast path. Send null to turn it off'),
           rollback: rollbackSetupSchema.optional(),
           secret: secret.nullable().optional(),
           enabled: z.boolean().optional(),

@@ -1,0 +1,268 @@
+import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  DELIVERY_ALL_REJECTED_MESSAGE,
+  FAST_PATH_JOB_TYPE,
+  supportsFastPath
+} from '@hyllahq/api-types/deliveriesContract';
+import { z } from 'zod';
+import type { DatabaseAdapter } from '../../db/database';
+import { exportChannel } from '../channels/channelExport';
+import { type JobDefinition, LeaseLostError } from '../jobs/jobDefinition';
+import { PermanentJobError } from '../jobs/jobRetry';
+import { reachAtStart } from '../transfers/runAuthority';
+import { runAccess } from '../transfers/transferSupport';
+import type { DeliveryBaselineDb, DeliveryRunDb } from './db/deliveriesDatabase';
+import { queueDelistRun } from './deliveryJob';
+import { buildUpdateFile } from './deliveryOutput';
+import {
+  defaultSenders,
+  type DeliveryEnvironment,
+  type DeliverySenders,
+  failDeliveryRun,
+  isPermanent,
+  messageOf,
+  secretOf,
+  sendFiles
+} from './deliverySending';
+import { validateDelivery } from './deliveryValidation';
+import { fastPathRules, layoutOf, planFastPath, withFastValues } from './fastPathPlan';
+
+/** How many change sets are read at a time. */
+const CHANGE_SETS = 200;
+
+const payloadSchema = z.object({ target_id: z.string() });
+
+/** The products the records are in now; records that are gone have none. */
+const rootsOf = async (db: DatabaseAdapter, workspaceId: string, ids: Iterable<string>) => {
+  const roots = new Set<string>();
+  const seen = new Set<string>();
+  let level = [...new Set(ids)];
+  while (level.length > 0) {
+    for (const id of level) seen.add(id);
+    const parents = new Set<string>();
+    for (const entity of await db.entities.getEntities(workspaceId, level)) {
+      if (entity.parent_id === null) roots.add(entity.id);
+      else if (!seen.has(entity.parent_id)) parents.add(entity.parent_id);
+    }
+    level = [...parents];
+  }
+  return [...roots];
+};
+
+/**
+ * The products that changed after the position, up to the head, or undefined when any may have: a
+ * change of an attribute, the channel or a locale can change what every record is exported as.
+ */
+const changedRoots = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  after: number,
+  head: number,
+  signal: AbortSignal
+) => {
+  const ids = new Set<string>();
+  for (let position = after; position < head; ) {
+    signal.throwIfAborted();
+    const sets = await db.events.listChangeSetsAfter(workspaceId, position, CHANGE_SETS);
+    if (sets.length === 0) break;
+    for (const set of sets) {
+      for (const change of set.entity_changes) ids.add(change.entity_id);
+      for (const event of set.audit_events) {
+        if (event.target_kind !== 'entity') return undefined;
+        ids.add(event.target_id);
+      }
+    }
+    position = sets.at(-1)!.sequence;
+  }
+  return rootsOf(db, workspaceId, ids);
+};
+
+/**
+ * Sends a target the values of its fast path, such as price and stock, that are no longer as it was
+ * last sent them. Only records it holds are updated: new ones come with a full delivery. Nothing
+ * changed leaves no delivery run. What fails to be sent is found again by the next run.
+ */
+export const createFastPathJob = (
+  db: DatabaseAdapter,
+  env: DeliveryEnvironment,
+  senders: DeliverySenders = defaultSenders
+): JobDefinition<z.infer<typeof payloadSchema>> => ({
+  type: FAST_PATH_JOB_TYPE,
+  payloadSchema,
+  maxAttempts: 1,
+  handler: async context => {
+    const target = await db.deliveries.getTargetById(context.payload.target_id);
+    if (target === null) throw new PermanentJobError('The delivery target is gone');
+    const { workspace_id: workspaceId, fast_path: fastPath, method, format } = target;
+    if (!target.enabled || fastPath === null) return { skipped: 'The fast path is off' };
+    if (
+      !supportsFastPath(method, format) ||
+      method === 'file' ||
+      method === 'amazon' ||
+      (format !== 'json' && format !== 'csv')
+    ) {
+      throw new PermanentJobError('The target does not take a fast path');
+    }
+    const baseline = await db.deliveries.getBaseline(target.id);
+    if (baseline === null || baseline.layout !== layoutOf(target)) {
+      return { skipped: 'The target waits for a full delivery' };
+    }
+    const underway = { skipped: 'The target changed or has a delivery underway' };
+    if (await db.deliveries.hasActiveRun(target.id)) return underway;
+    // Read before the values, so that what changes meanwhile is looked at again
+    const head = await db.events.headSequence(workspaceId);
+    if (baseline.position === head) return { records: 0 };
+
+    /** Locks the target, and tells whether it is as it was when its values were compared. */
+    const isCurrent = async (tx: DatabaseAdapter) => {
+      const current = await tx.deliveries.getTarget(
+        workspaceId,
+        target.channel_code,
+        target.id,
+        true
+      );
+      return (
+        current?.enabled === true &&
+        isDeepStrictEqual(current.fast_path, fastPath) &&
+        isDeepStrictEqual(await tx.deliveries.getBaseline(target.id), baseline)
+      );
+    };
+    const moved: DeliveryBaselineDb = { ...baseline, position: head };
+    /** Starts a run, unless another delivery came first. */
+    const start = async () => {
+      const at = new Date();
+      const run: DeliveryRunDb = {
+        id: randomUUID(),
+        target_id: target.id,
+        release_id: null,
+        job_run_id: context.runId,
+        trigger_kind: 'schedule',
+        delist: false,
+        fast_path: true,
+        status: 'running',
+        records: 0,
+        rejected_records: 0,
+        validation_reach: null,
+        bytes: 0,
+        file_id: null,
+        error: null,
+        created_at: at,
+        started_at: at,
+        finished_at: null
+      };
+      return db.core.transaction(async tx => {
+        if (!(await isCurrent(tx)) || (await tx.deliveries.hasActiveRun(target.id))) return null;
+        await tx.deliveries.createRun(run);
+        return run;
+      });
+    };
+    const finish = (
+      run: DeliveryRunDb,
+      outcome: Partial<DeliveryRunDb>,
+      store?: (tx: DatabaseAdapter) => Promise<void>
+    ) =>
+      context.commitChunk(async tx => {
+        // Locks the target before its run, as full deliveries do
+        const current = await isCurrent(tx);
+        await store?.(tx);
+        if (store !== undefined && current) await tx.deliveries.saveBaseline(moved);
+        await tx.deliveries.updateRun({ ...run, ...outcome, finished_at: new Date() });
+        // What was archived meanwhile follows the update
+        if (outcome.status === 'succeeded') {
+          await queueDelistRun(tx, target, target.owner_user_id);
+        }
+        return { checkpoint: null, done: 0 };
+      });
+
+    const fail = async (run: DeliveryRunDb | null, error: unknown): Promise<never> => {
+      if (error instanceof LeaseLostError || context.signal.aborted) throw error;
+      const message = messageOf(error);
+      const failed = run ?? (await start());
+      if (failed !== null) await finish(failed, { status: 'failed', error: message });
+      throw isPermanent(error) ? new PermanentJobError(message) : new Error(message);
+    };
+
+    const compare = async () => {
+      const { access } = await runAccess(db, workspaceId, target.owner_user_id, {
+        reach: target.reach,
+        token_grant: null
+      });
+      const channel = await db.locales.getChannel(workspaceId, target.channel_code);
+      if (channel === null) throw new PermanentJobError('The channel is gone');
+      const listed = await db.listings.listed(target.id);
+      const roots =
+        baseline.position === null
+          ? undefined
+          : await changedRoots(db, workspaceId, baseline.position, head, context.signal);
+      const exported =
+        listed.length === 0 || roots?.length === 0
+          ? []
+          : await exportChannel(db, channel, target.locale, access, roots);
+      const changed = planFastPath(exported, listed, fastPath);
+      return {
+        access,
+        listed: new Map(listed.map(listing => [listing.entity_id, listing])),
+        changed,
+        ...validateDelivery(changed, fastPathRules(target.validation_rules, fastPath))
+      };
+    };
+    const { access, listed, changed, accepted, rejections, rejectedRecords } =
+      await compare().catch(error => fail(null, error));
+
+    if (changed.length === 0) {
+      await db.core.transaction(async tx => {
+        if (await isCurrent(tx)) await tx.deliveries.saveBaseline(moved);
+      });
+      return { records: 0 };
+    }
+
+    const run = await start();
+    if (run === null) return underway;
+    const report = {
+      rejected_records: rejectedRecords,
+      validation_reach: rejectedRecords > 0 ? reachAtStart(access, 'export') : null
+    };
+    if (accepted.length === 0) {
+      // They are compared again once they change, and not reported again until then
+      await finish(run, { ...report, status: 'failed', error: DELIVERY_ALL_REJECTED_MESSAGE }, tx =>
+        tx.deliveries.replaceRejections(run.id, rejections)
+      );
+      throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
+    }
+    const file = buildUpdateFile(accepted, format, run.id, fastPath, target.output_template);
+    try {
+      await sendFiles(senders[method], {
+        target,
+        secret: secretOf(target, env),
+        files: [file],
+        runId: run.id,
+        env,
+        signal: context.signal
+      });
+    } catch (error) {
+      return fail(run, error);
+    }
+    const bytes = file.bytes.byteLength;
+    await finish(
+      run,
+      { ...report, status: 'succeeded', records: accepted.length, bytes },
+      async tx => {
+        await tx.deliveries.replaceRejections(run.id, rejections);
+        await tx.listings.record(
+          workspaceId,
+          target.id,
+          accepted.map(entity => {
+            const { entity_id, root_id, row } = listed.get(entity.entity_id)!;
+            return { entity_id, root_id, row: withFastValues(row, entity, fastPath) };
+          }),
+          run.id,
+          new Date()
+        );
+      }
+    );
+    return { records: accepted.length, bytes };
+  },
+
+  onFailed: jobRun => failDeliveryRun(db, jobRun)
+});

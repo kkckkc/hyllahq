@@ -2,6 +2,7 @@ import type { RollbackOperation } from '@hyllahq/api-types/releasesContract';
 import {
   type DeliveryFormat,
   type DeliveryTemplateColumn,
+  type FastPath,
   type FeedFormat,
   isFeedFormat
 } from '@hyllahq/api-types/deliveriesContract';
@@ -204,6 +205,57 @@ export const buildDelistFile = (
     contentType: csv ? 'text/csv; charset=utf-8' : 'application/json',
     bytes: Buffer.from(content, 'utf8'),
     records: delistings.length
+  };
+};
+
+/**
+ * The changed values of records a target already holds. Every field of the fast path is there, and
+ * null or empty when it has no value, so a receiver can apply a file again.
+ */
+export const buildUpdateFile = (
+  entities: readonly ExportedEntity[],
+  format: 'json' | 'csv',
+  deliveryId: string,
+  { fields, key_fields }: FastPath,
+  template: readonly DeliveryTemplateColumn[] | null = null
+): DeliveryFile => {
+  const sent = [...key_fields, ...fields];
+  const rows = entities.map(({ entity_id, values }) => ({
+    entity_id,
+    values: Object.fromEntries(
+      sent.map(field => [field, Object.hasOwn(values, field) ? (values[field] ?? null) : null])
+    )
+  }));
+  const columns: readonly DeliveryTemplateColumn[] =
+    template?.filter(({ source }) => source.type === 'field' && sent.includes(source.field)) ??
+    sent.map(field => ({ name: field, source: { type: 'field', field } }));
+  const csv = format === 'csv';
+  const content = csv
+    ? UTF8_BOM +
+      formatCsvRecord(['operation', 'entity_id', ...columns.map(column => column.name)]) +
+      rows
+        .map(row =>
+          formatCsvRecord([
+            'update',
+            row.entity_id,
+            ...columns.map(column => cell(columnValue(column.source, row)))
+          ])
+        )
+        .join('')
+    : JSON.stringify({
+        version: 1,
+        delivery_id: deliveryId,
+        operations: rows.map(row => ({
+          operation: 'update',
+          entity_id: row.entity_id,
+          values: template === null ? row.values : applyTemplate(columns, row, format)
+        }))
+      });
+  return {
+    name: `update-v1-${deliveryId}.${format}`,
+    contentType: csv ? 'text/csv; charset=utf-8' : 'application/json',
+    bytes: Buffer.from(content, 'utf8'),
+    records: entities.length
   };
 };
 

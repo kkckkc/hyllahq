@@ -100,6 +100,7 @@ const RunsTable = ({
                 <TableCell>{STATUS_LABELS[run.status]}</TableCell>
                 <TableCell>
                   {run.delist && t('channels.delistRun')}
+                  {run.fast_path && t('channels.fastPath')}
                   {run.release_id === null ? null : (
                     <ReleaseHistoryLabel channel={channel} id={run.release_id} />
                   )}
@@ -203,6 +204,19 @@ export const DeliveryTargetsPanel = ({
                             <span className={styles.muted}> {runError(target.last_run.error)}</span>
                           )}
                         </>
+                      )}
+                      {target.fast_path !== null && (
+                        <div className={styles.muted}>
+                          {t('channels.fastPath')}:{' '}
+                          {target.last_fast_run === null
+                            ? t('channels.fastPathNoneYet')
+                            : [
+                                STATUS_LABELS[target.last_fast_run.status],
+                                runError(target.last_fast_run.error)
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
+                        </div>
                       )}
                     </TableCell>
                     <TableCell>

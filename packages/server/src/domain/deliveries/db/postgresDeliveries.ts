@@ -3,6 +3,7 @@ import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   DeliveriesDatabase,
+  DeliveryBaselineDb,
   DeliveryRunDb,
   DeliveryTargetDb,
   GdsnItemDb,
@@ -48,14 +49,14 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
       INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
         config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
         created_at, updated_at, validation_rules, output_template, gdsn,
-        amazon)
+        amazon, fast_path)
       VALUES (${target.id}, ${target.workspace_id}, ${target.channel_code}, ${target.name},
         ${target.method}, ${target.format}, ${target.locale}, ${this.json(target.config)},
         ${target.secret_encrypted}, ${target.enabled}, ${this.json(target.recurrence)},
         ${target.owner_user_id}, ${this.json(target.reach)}, ${target.schedule_id},
         ${target.created_at}, ${target.updated_at}, ${this.json(target.validation_rules)},
         ${this.json(target.output_template)}, ${this.json(target.gdsn)},
-        ${this.json(target.amazon)})
+        ${this.json(target.amazon)}, ${this.json(target.fast_path)})
     `.catch(normalizePostgresError);
   }
 
@@ -68,7 +69,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         reach = ${this.json(target.reach)}, schedule_id = ${target.schedule_id},
         updated_at = ${target.updated_at}, validation_rules = ${this.json(target.validation_rules)},
         output_template = ${this.json(target.output_template)}, gdsn = ${this.json(target.gdsn)},
-        amazon = ${this.json(target.amazon)}
+        amazon = ${this.json(target.amazon)}, fast_path = ${this.json(target.fast_path)}
       WHERE workspace_id = ${target.workspace_id} AND channel_code = ${target.channel_code}
         AND id = ${target.id}
     `.catch(normalizePostgresError);
@@ -87,11 +88,11 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     await this.sql`
       INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
         file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach,
-        delist)
+        delist, fast_path)
       VALUES (${run.id}, ${run.target_id}, ${run.release_id}, ${run.job_run_id}, ${run.trigger_kind}, ${run.status},
         ${run.records}, ${run.bytes}, ${run.file_id}, ${run.error}, ${run.created_at},
         ${run.started_at}, ${run.finished_at}, ${run.rejected_records}, ${this.json(run.validation_reach)},
-        ${run.delist})
+        ${run.delist}, ${run.fast_path})
     `.catch(normalizePostgresError);
   }
 
@@ -149,11 +150,20 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     ];
   }
 
+  async latestRun(targetId: string, fastPath: boolean) {
+    const rows = await this.sql<DeliveryRunDb[]>`
+      SELECT * FROM delivery_run WHERE target_id = ${targetId} AND fast_path = ${fastPath}
+      ORDER BY created_at DESC, id DESC LIMIT 1
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
   async latestRunByChannel(workspaceId: string): Promise<LatestDeliveryDb[]> {
     const rows = await this.sql<(DeliveryRunDb & { channel_code: string; target_name: string })[]>`
       SELECT DISTINCT ON (t.channel_code) r.*, t.channel_code, t.name AS target_name
       FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
       WHERE t.workspace_id = ${workspaceId} AND r.finished_at IS NOT NULL
+        AND NOT r.fast_path
       ORDER BY t.channel_code, r.finished_at DESC, r.id DESC
     `.catch(normalizePostgresError);
     return rows.map(({ channel_code, target_name, ...run }) => ({
@@ -163,12 +173,33 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     }));
   }
 
-  async hasActiveRun(targetId: string) {
+  async getBaseline(targetId: string): Promise<DeliveryBaselineDb | null> {
+    const rows = await this.sql<
+      (Omit<DeliveryBaselineDb, 'position'> & { position: string | number | null })[]
+    >`
+      SELECT * FROM delivery_baseline WHERE target_id = ${targetId}
+    `.catch(normalizePostgresError);
+    const row = rows[0];
+    if (row === undefined) return null;
+    return { ...row, position: row.position === null ? null : Number(row.position) };
+  }
+
+  async saveBaseline({ target_id, layout, position }: DeliveryBaselineDb) {
+    await this.sql`
+      INSERT INTO delivery_baseline (target_id, layout, position)
+      VALUES (${target_id}, ${layout}, ${position})
+      ON CONFLICT (target_id) DO UPDATE SET layout = excluded.layout,
+        position = excluded.position
+    `.catch(normalizePostgresError);
+  }
+
+  async hasActiveRun(targetId: string, fastPath = false) {
     // A run whose job run was cancelled or lost stays unfinished, but is not active
     const rows = await this.sql`
       SELECT 1 FROM delivery_run r LEFT JOIN job_run j ON j.id = r.job_run_id
       WHERE r.target_id = ${targetId} AND r.status IN ('queued', 'running')
         AND (r.job_run_id IS NULL OR j.status IN ('queued', 'running'))
+        ${fastPath ? this.sql`AND r.fast_path` : this.sql``}
       LIMIT 1
     `.catch(normalizePostgresError);
     return rows.length > 0;

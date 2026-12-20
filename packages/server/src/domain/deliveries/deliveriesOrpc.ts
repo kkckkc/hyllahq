@@ -6,7 +6,8 @@ import {
   type DeliveryTarget,
   deliveriesContract,
   type FeedFormat,
-  isFeedFormat
+  isFeedFormat,
+  supportsFastPath
 } from '@hyllahq/api-types/deliveriesContract';
 import { isGoogleFeedName } from '@hyllahq/api-types/googleFeed';
 import { isOpenAiFeedName } from '@hyllahq/api-types/openaiFeed';
@@ -40,10 +41,12 @@ import {
 import { jsonNameProblem } from './deliveryTemplate';
 import { deliveryJobType } from './deliveryJob';
 import {
+  fastPathScheduleName,
   gdsnResponseScheduleName,
   amazonStatusScheduleName,
   syncAmazonStatusSchedule,
   syncDeliverySchedule,
+  syncFastPathSchedule,
   syncGdsnResponseSchedule
 } from './deliveryScheduling';
 import { describeProductType, loadProductType } from './amazon/amazonSchema';
@@ -75,6 +78,10 @@ const refuseFeedRollback = (target: DeliveryTargetDb, tracked: boolean) => {
   }
   if (tracked && target.format === 'gdsn_xml') {
     throw badRequest('A GDSN delivery cannot be rolled back; turn rollback tracking off');
+  }
+  // Each update is of live data, after which there is nothing known to roll back to
+  if (tracked && target.fast_path !== null) {
+    throw badRequest('A target with a fast path cannot be rolled back; turn one of them off');
   }
 };
 
@@ -137,6 +144,7 @@ const toApiRun = (context: Context, target: DeliveryTargetDb, run: DeliveryRunDb
   status: run.status,
   trigger: run.trigger_kind,
   delist: run.delist,
+  fast_path: run.fast_path,
   records: run.records,
   rejected_records: rejectedCount(context, run),
   bytes: run.bytes,
@@ -171,7 +179,10 @@ const toApiTargets = async (
   }
   return Promise.all(
     targets.map(async target => {
-      const [lastRun] = await context.db.deliveries.listRuns(target.id, 1);
+      const [lastRun, lastFastRun] = await Promise.all([
+        context.db.deliveries.latestRun(target.id, false),
+        context.db.deliveries.latestRun(target.id, true)
+      ]);
       return {
         id: target.id,
         workspace: target.workspace_id,
@@ -185,12 +196,14 @@ const toApiTargets = async (
         output_template: target.output_template,
         gdsn: target.gdsn,
         amazon: target.amazon,
+        fast_path: target.fast_path,
         rollback_enabled: (await context.db.releases.getRollbackState(target.id)) !== null,
         has_secret: target.secret_encrypted !== null,
         enabled: target.enabled,
         recurrence: target.recurrence,
         owner: owners.get(target.owner_user_id) ?? target.owner_user_id,
         last_run: lastRun ? toApiRun(context, target, lastRun) : null,
+        last_fast_run: lastFastRun ? toApiRun(context, target, lastFastRun) : null,
         created_at: target.created_at.toISOString(),
         updated_at: target.updated_at.toISOString()
       };
@@ -212,6 +225,7 @@ type TargetInput = Partial<
     | 'output_template'
     | 'gdsn'
     | 'amazon'
+    | 'fast_path'
   >
 > & { secret?: string | null };
 
@@ -271,6 +285,22 @@ const checkAmazon = (
   }
   if (!amazonSecretSchema.safeParse(parsed).success) {
     throw badRequest('The credential must be JSON with client_secret and refresh_token');
+  }
+};
+
+/** Refuses a fast path the target cannot send. */
+const checkFastPath = ({ method, format, fast_path, output_template }: DeliveryTargetDb) => {
+  if (fast_path === null) return;
+  if (!supportsFastPath(method, format)) {
+    throw badRequest('Only JSON and CSV targets that use http, s3 or sftp take a fast path');
+  }
+  if (output_template === null) return;
+  const laidOut = new Set(
+    output_template.flatMap(({ source }) => (source.type === 'field' ? [source.field] : []))
+  );
+  const missing = [...fast_path.fields, ...fast_path.key_fields].find(field => !laidOut.has(field));
+  if (missing !== undefined) {
+    throw badRequest(`${missing} is in the fast path but not in the layout of the target`);
   }
 };
 
@@ -370,7 +400,7 @@ const prepareTarget = async (
   }
 
   const now = new Date();
-  return {
+  const prepared: DeliveryTargetDb = {
     id: existing?.id ?? randomUUID(),
     workspace_id: workspace,
     channel_code: channelCode,
@@ -383,6 +413,7 @@ const prepareTarget = async (
     output_template: outputTemplate,
     gdsn,
     amazon,
+    fast_path: input.fast_path === undefined ? (existing?.fast_path ?? null) : input.fast_path,
     secret_encrypted: needsSecret(method) ? secret : null,
     enabled: input.enabled ?? existing?.enabled ?? true,
     recurrence: input.recurrence === undefined ? (existing?.recurrence ?? null) : input.recurrence,
@@ -392,6 +423,8 @@ const prepareTarget = async (
     created_at: existing?.created_at ?? now,
     updated_at: now
   };
+  checkFastPath(prepared);
+  return prepared;
 };
 
 const orNameTaken = async <T>(promise: Promise<T>, name: string): Promise<T> => {
@@ -411,6 +444,7 @@ const orNameTaken = async <T>(promise: Promise<T>, name: string): Promise<T> => 
 const syncSchedule = async (context: Context, target: DeliveryTargetDb) => {
   await syncGdsnResponseSchedule(context.db, target);
   await syncAmazonStatusSchedule(context.db, target);
+  await syncFastPathSchedule(context.db, target);
   const scheduleId = await syncDeliverySchedule(context.db, target);
   if (scheduleId === target.schedule_id) return target;
   const synced = { ...target, schedule_id: scheduleId };
@@ -477,6 +511,9 @@ const router = base.router({
         const saved = await orNameTaken(tx.deliveries.updateTarget(updated), updated.name);
         if (!saved) throw new ORPCError('NOT_FOUND', { message: 'Delivery target not found' });
         await configureRollback(tx, updated, rollback);
+        // Other fields, rules or access may tell of changes that were passed over
+        const baseline = await tx.deliveries.getBaseline(id);
+        if (baseline !== null) await tx.deliveries.saveBaseline({ ...baseline, position: null });
         return updated;
       });
       const [updated] = await toApiTargets(context, [await syncSchedule(context, target)]);
@@ -504,6 +541,8 @@ const router = base.router({
         if (responses !== null) await tx.jobs.deleteSchedule(responses.id);
         const statuses = await tx.jobs.getScheduleByName(amazonStatusScheduleName(id));
         if (statuses !== null) await tx.jobs.deleteSchedule(statuses.id);
+        const fastPath = await tx.jobs.getScheduleByName(fastPathScheduleName(id));
+        if (fastPath !== null) await tx.jobs.deleteSchedule(fastPath.id);
       });
       return { ok: true };
     }),
@@ -570,6 +609,7 @@ const router = base.router({
           job_run_id: queued.id,
           trigger_kind: 'manual',
           delist: false,
+          fast_path: false,
           status: 'queued',
           records: 0,
           rejected_records: 0,

@@ -42,6 +42,7 @@ import { createPublicationCaptureJob } from '@hyllahq/server/domain/workspacePub
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { createAmazonStatusJob } from '@hyllahq/server/domain/deliveries/amazon/amazonStatusJob';
 import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
+import { createFastPathJob } from '@hyllahq/server/domain/deliveries/fastPathJob';
 import { createGdsnResponseJob } from '@hyllahq/server/domain/deliveries/gdsnResponseJob';
 import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJobs';
 import { askModel } from '@hyllahq/server/domain/ai/aiModel';
@@ -110,6 +111,7 @@ const main = async () => {
       createTranslationPollJob(db),
       createMemoryBackfillJob(db),
       createDeliveryJob(db, config),
+      createFastPathJob(db, config),
       createGdsnResponseJob(db, config),
       createAmazonStatusJob(db, config),
       createReleaseJob(db),

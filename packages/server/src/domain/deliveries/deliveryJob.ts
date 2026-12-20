@@ -6,15 +6,12 @@ import {
   DELIVERY_ALL_REJECTED_MESSAGE,
   DELIVERY_JOB_TYPE,
   type DeliveryFormat,
-  isFeedFormat
+  isFeedFormat,
+  supportsFastPath
 } from '@hyllahq/api-types/deliveriesContract';
-import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChannelDb } from '../locales/db/localesDatabase';
-import type { AiConfig, WebhookConfig } from '../../config';
-import { createLogger } from '../../utils/logger';
-import { decryptSecret } from '../ai/aiEncryption';
 import { exportChannel } from '../channels/channelExport';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { loadLineage, recordListings } from '../listings/listingService';
@@ -26,7 +23,6 @@ import type { ExportedEntity } from '../variants/flattenExport';
 import { runAccess } from '../transfers/transferSupport';
 import { reachAtStart } from '../transfers/runAuthority';
 import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
-import { DeliveryError, scrubMessage } from './deliveryErrors';
 import {
   buildDeliveryFile,
   type FeedContext,
@@ -35,7 +31,6 @@ import {
   type DeliveryFile
 } from './deliveryOutput';
 import { checkDelivery, type validateDelivery } from './deliveryValidation';
-import type { DeliverySender } from './senders/deliverySender';
 import {
   deleteAmazonListings,
   prepareAmazonListings,
@@ -44,11 +39,17 @@ import {
 import { createSpApiClient } from './amazon/spApiClient';
 import { prepareGdsnDiscontinue, prepareGdsnSend, zipOf, type GdsnSend } from './gdsnDelivery';
 import { storeDeliveryFile } from './senders/fileSender';
-import { sendHttp } from './senders/httpSender';
-import { sendS3 } from './senders/s3Sender';
-import { sendSftp } from './senders/sftpSender';
-
-const logger = createLogger('deliveries');
+import {
+  defaultSenders,
+  type DeliveryEnvironment,
+  type DeliverySenders,
+  failDeliveryRun,
+  isPermanent,
+  messageOf,
+  secretOf,
+  sendFiles
+} from './deliverySending';
+import { layoutOf } from './fastPathPlan';
 
 export const deliveryPayloadSchema = z.object({
   target_id: z.string(),
@@ -86,6 +87,7 @@ export const queueDelistRun = async (
     job_run_id: job.id,
     trigger_kind: 'manual',
     delist: true,
+    fast_path: false,
     status: 'queued',
     records: 0,
     rejected_records: 0,
@@ -99,49 +101,6 @@ export const queueDelistRun = async (
   };
   await tx.deliveries.createRun(run);
   return run;
-};
-
-export type DeliverySenders = Record<'http' | 's3' | 'sftp', DeliverySender>;
-
-export const defaultSenders: DeliverySenders = { http: sendHttp, s3: sendS3, sftp: sendSftp };
-
-type Environment = {
-  ai: Pick<AiConfig, 'encryption'>;
-  webhooks: WebhookConfig;
-  publicAppUrl?: string;
-  /** Replaces the hosts of Amazon, for tests. */
-  amazonApiUrl?: string | undefined;
-};
-
-/** A message about a failure that is safe to store and show. */
-const messageOf = (error: unknown) => {
-  if (error instanceof DeliveryError || error instanceof PermanentJobError) return error.message;
-  // Errors about what the owner may export; written for the callers of the API
-  if (error instanceof ORPCError) return error.message;
-  logger.error('A delivery failed unexpectedly', error);
-  return 'The delivery failed unexpectedly';
-};
-
-const isPermanent = (error: unknown) =>
-  error instanceof PermanentJobError ||
-  error instanceof ORPCError ||
-  (error instanceof DeliveryError && error.permanent);
-
-const secretOf = (target: DeliveryTargetDb, env: Environment) => {
-  if (target.secret_encrypted === null) {
-    throw new DeliveryError('The target has no credential stored', true);
-  }
-  if (!env.ai.encryption) {
-    throw new DeliveryError(
-      'The installation cannot read stored credentials: AI_ENCRYPTION_KEY is not set',
-      true
-    );
-  }
-  try {
-    return decryptSecret(target.secret_encrypted, env.ai.encryption);
-  } catch {
-    throw new DeliveryError('The stored credential cannot be read', true);
-  }
 };
 
 /**
@@ -171,7 +130,7 @@ const etimAttributesOf = async (db: DatabaseAdapter, workspaceId: string) =>
 
 export const createDeliveryJob = (
   db: DatabaseAdapter,
-  env: Environment,
+  env: DeliveryEnvironment,
   senders: DeliverySenders = defaultSenders
 ): JobDefinition<DeliveryPayload> => ({
   type: DELIVERY_JOB_TYPE,
@@ -206,7 +165,12 @@ export const createDeliveryJob = (
           target.id,
           true
         );
-        if (!current?.enabled || (await tx.deliveries.hasActiveRun(target.id))) return null;
+        if (!current?.enabled) return null;
+        // It is over soon, so the delivery waits for it and is not left out until its next time
+        if (await tx.deliveries.hasActiveRun(target.id, true)) {
+          throw new Error('An update of the fast path is underway');
+        }
+        if (await tx.deliveries.hasActiveRun(target.id)) return null;
         const queued = {
           id: randomUUID(),
           target_id: target.id,
@@ -214,6 +178,7 @@ export const createDeliveryJob = (
           job_run_id: context.runId,
           trigger_kind: 'schedule',
           delist: false,
+          fast_path: false,
           status: 'queued',
           records: 0,
           rejected_records: 0,
@@ -247,6 +212,8 @@ export const createDeliveryJob = (
     let delivered: ExportedEntity[] = [];
     let rollback: PlannedTarget['rollback'];
     let delisted: string[] = [];
+    // The change feed as it was before the export, so that changes made during it are found later
+    let position: number | null = null;
     const saveOutcome = async (
       result: Pick<DeliveryRunDb, 'status' | 'error' | 'records' | 'bytes'>,
       store?: (tx: DatabaseAdapter) => Promise<string>,
@@ -283,6 +250,14 @@ export const createDeliveryJob = (
               [],
             replaces: isFeedFormat(target.format) && !started.delist
           });
+          if (!started.delist && supportsFastPath(target.method, target.format)) {
+            await tx.deliveries.saveBaseline({
+              target_id: target.id,
+              layout: layoutOf(target),
+              // What was held back may have changed before the export, so all are compared once
+              position: rejectedRecords > 0 ? null : position
+            });
+          }
           if (releaseId !== null) await tx.releases.markPublished(releaseId, finishedAt);
         }
         await tx.deliveries.replaceRejections(started.id, rejections);
@@ -318,26 +293,14 @@ export const createDeliveryJob = (
 
       if (target.method !== 'file' && target.method !== 'amazon') {
         const sender = senders[target.method];
-        try {
-          for (const [index, file] of files.entries()) {
-            await sender({
-              config: target.config,
-              secret: secret!,
-              file,
-              // A receiver ignores repeats by the id, so each file needs its own
-              deliveryId: index === 0 ? started.id : `${started.id}-${index + 1}`,
-              network: env.webhooks,
-              signal: context.signal
-            });
-          }
-        } catch (error) {
-          if (error instanceof DeliveryError) {
-            throw new DeliveryError(scrubMessage(error.message, [secret!]), error.permanent);
-          }
-          throw new DeliveryError(
-            scrubMessage((error as Error).message ?? 'The delivery failed', [secret!])
-          );
-        }
+        await sendFiles(sender, {
+          target,
+          secret: secret!,
+          files,
+          runId: started.id,
+          env,
+          signal: context.signal
+        });
       }
       const bytes = files.reduce((total, file) => total + file.bytes.byteLength, 0);
       await saveOutcome(
@@ -487,6 +450,7 @@ export const createDeliveryJob = (
       let entities: ExportedEntity[];
       let checkedPlan: ReturnType<typeof validateDelivery> | undefined;
       if (releaseId === null) {
+        position = await db.events.headSequence(workspaceId);
         entities = await exportChannel(db, channel, target.locale, access);
       } else {
         if (!canReadReleases(access)) {
@@ -597,14 +561,5 @@ export const createDeliveryJob = (
     }
   },
 
-  onFailed: async jobRun => {
-    const run = await db.deliveries.getRunByJobRun(jobRun.id);
-    if (run === null || run.status === 'succeeded' || run.status === 'failed') return;
-    await db.deliveries.updateRun({
-      ...run,
-      status: 'failed',
-      error: run.error ?? scrubMessage(jobRun.error ?? 'The delivery failed', []),
-      finished_at: new Date()
-    });
-  }
+  onFailed: jobRun => failDeliveryRun(db, jobRun)
 });

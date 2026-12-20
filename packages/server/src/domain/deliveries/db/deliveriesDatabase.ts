@@ -5,7 +5,8 @@ import type {
   DeliveryRejection,
   DeliveryValidationRule,
   DeliveryRunStatus,
-  DeliveryTemplateColumn
+  DeliveryTemplateColumn,
+  FastPath
 } from '@hyllahq/api-types/deliveriesContract';
 import type { AmazonIssue, AmazonItemStatusCode, AmazonSettings } from '@hyllahq/api-types/amazon';
 import type { GdsnCommand, GdsnMessage, GdsnSettings, GdsnStatus } from '@hyllahq/api-types/gdsn';
@@ -30,6 +31,8 @@ export type DeliveryTargetDb = {
   gdsn: GdsnSettings | null;
   /** The settings of an amazon_listings target. */
   amazon: AmazonSettings | null;
+  /** The fields whose changes are sent between full deliveries. */
+  fast_path: FastPath | null;
   /** Encrypted with the installation's key. */
   secret_encrypted: string | null;
   enabled: boolean;
@@ -53,6 +56,8 @@ export type DeliveryRunDb = {
   trigger_kind: 'manual' | 'schedule';
   /** Takes archived records off the target, and sends nothing else. */
   delist: boolean;
+  /** Sends the changed values of the fast path, and nothing else. */
+  fast_path: boolean;
   status: DeliveryRunStatus;
   records: number;
   rejected_records: number;
@@ -65,6 +70,15 @@ export type DeliveryRunDb = {
   created_at: Date;
   started_at: Date | null;
   finished_at: Date | null;
+};
+
+/** What a target was last sent in full, for the fast path to compare with. */
+export type DeliveryBaselineDb = {
+  target_id: string;
+  /** A fingerprint of the destination and the form of what was sent. */
+  layout: string;
+  /** The last change set compared; null when every record is to be compared. */
+  position: number | null;
 };
 
 export type LatestDeliveryDb = {
@@ -161,10 +175,14 @@ export type DeliveriesDatabase = {
   listRejections(runId: string, limit: number, offset: number): Promise<DeliveryRejection[]>;
   /** Newest first. */
   listRuns(targetId: string, limit: number): Promise<DeliveryRunDb[]>;
-  /** The latest finished run of each channel of the workspace, across its targets. */
+  /** The latest run of the target that is, or is not, of the fast path. */
+  latestRun(targetId: string, fastPath: boolean): Promise<DeliveryRunDb | null>;
+  /** The latest finished run of each channel, across its targets, leaving out the fast path. */
   latestRunByChannel(workspaceId: string): Promise<LatestDeliveryDb[]>;
-  /** Whether a delivery of the target is queued or running. */
-  hasActiveRun(targetId: string): Promise<boolean>;
+  /** Whether a delivery of the target is queued or running; with `fastPath`, one of the fast path. */
+  hasActiveRun(targetId: string, fastPath?: boolean): Promise<boolean>;
+  getBaseline(targetId: string): Promise<DeliveryBaselineDb | null>;
+  saveBaseline(baseline: DeliveryBaselineDb): Promise<void>;
   listGdsnItems(targetId: string): Promise<GdsnItemDb[]>;
   /** The items of the records, at every target. */
   listGdsnItemsOfEntities(workspaceId: string, entityIds: readonly string[]): Promise<GdsnItemDb[]>;
