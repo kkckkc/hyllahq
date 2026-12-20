@@ -183,6 +183,32 @@ for (const { driver, create, skip } of databases) {
         expect(await db.catalogs.listEntityIds('default', 'norway')).toEqual([]);
       });
 
+      it('inherits the closest override and rolls memberships up from sellable leaves', async () => {
+        await db.catalogs.createCatalog(catalog('sweden'));
+        const root = await makeEntity();
+        const original = (await db.entities.getEntity('default', root))!;
+        const child = async (parent_id: string) => {
+          const id = randomUUID();
+          await db.entities.createEntity({ ...original, id, parent_id });
+          return id;
+        };
+        const colour = await child(root);
+        const first = await child(colour);
+        const second = await child(colour);
+        const sibling = await child(root);
+        const members = async () => (await db.catalogs.listEntityIds('default', 'sweden')).sort();
+        await db.catalogs.addToCatalog('default', root, 'sweden', now);
+        expect(await members()).toEqual([root, colour, first, second, sibling].sort());
+        await db.catalogs.setOverride('default', colour, 'sweden', false);
+        expect(await members()).toEqual([root, sibling].sort());
+        await db.catalogs.setOverride('default', first, 'sweden', true);
+        expect(await members()).toEqual([root, colour, first, sibling].sort());
+        await db.catalogs.removeFromCatalog('default', root, 'sweden');
+        expect(await members()).toEqual([root, colour, first].sort());
+        await db.catalogs.setOverride('default', first, 'sweden', null);
+        expect(await members()).toEqual([]);
+      });
+
       it('rejects an unknown catalog or entity', async () => {
         await db.catalogs.createCatalog(catalog('sweden'));
         const id = await makeEntity();

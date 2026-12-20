@@ -241,3 +241,52 @@ test('sets content for a catalog, which its channels show', async ({ page, brows
     await page.request.patch(`${base}/channels/web`, { data: { catalog_code: null } });
   }
 });
+
+test('overrides a variant catalog and restores inheritance', async ({ page }) => {
+  const product = page.getByRole('link', { name: 'Merino Crew Sweater', exact: true });
+  const href = (await product.getAttribute('href'))!;
+  const rootId = href.split('/').at(-1)!;
+  const base = '/api/workspaces/default/entities';
+  const tree = (await (await page.request.get(`${base}/${rootId}/tree`)).json()) as {
+    items: { id: string; level: number }[];
+  };
+  const variant = tree.items.find(item => item.level === 2)!;
+  const settings = (await (
+    await page.request.get(`${base}/${variant.id}/catalog-assortment`)
+  ).json()) as { code: string; label: string; inherited: boolean; editable: boolean }[];
+  const catalog = settings.find(item => item.inherited && item.editable)!;
+  await page.goto(href.replace(rootId, variant.id));
+  await page.getByRole('link', { name: 'Classification', exact: true }).click();
+  const control = page.getByRole('button', { name: catalog.label, exact: true });
+  await expect(control).toContainText('Inherit');
+  try {
+    await control.click();
+    await page.getByRole('menuitem', { name: 'Exclude', exact: true }).click();
+    await expect(control).toContainText('Exclude');
+    await expect
+      .poll(async () =>
+        (
+          (await (await page.request.get(`${base}/${variant.id}/catalogs`)).json()) as {
+            code: string;
+          }[]
+        ).some(item => item.code === catalog.code)
+      )
+      .toBe(false);
+    await control.click();
+    await page.getByRole('menuitem', { name: 'Inherit', exact: true }).click();
+    await expect(control).toContainText('Inherit');
+    await expect
+      .poll(async () =>
+        (
+          (await (await page.request.get(`${base}/${variant.id}/catalogs`)).json()) as {
+            code: string;
+          }[]
+        ).some(item => item.code === catalog.code)
+      )
+      .toBe(true);
+  } finally {
+    await page.request.put(`${base}/${variant.id}/catalogs/${catalog.code}`, {
+      data: { mode: 'inherit' }
+    });
+  }
+});

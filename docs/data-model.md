@@ -632,7 +632,7 @@ it, its variation theme and what fills its attributes.
 ## Catalogs and derived workspaces
 
 A **catalog** groups an assortment and its merchandising within one workspace. Catalogs, and the
-channels and category trees that belong to them, and the assortment of root records are built.
+channels and category trees that belong to them, and assortment of records and variants are built.
 Catalog-scoped content, roles limited to catalogs and derived workspaces are built too.
 A **derived workspace** receives a selected publication from another workspace and manages its own
 data and publishing. Either can be used on its own. A derived workspace can also have catalogs of
@@ -645,9 +645,10 @@ variant trees. A catalog refers to entities in that workspace. A channel can bel
 or operate directly in the workspace.
 
 - **Assortment.** A `catalog_entity` membership records which entities a catalog carries, keyed
-  by workspace, catalog and entity. It is built for root records: a variant is in the catalogs of
-  its root. Membership per sellable SKU, for a selection that varies by size or colour, is planned;
-  a style would then be included when at least one of its sellable SKUs is included.
+  by workspace, catalog and entity, with an explicit inclusion or exclusion. A variant inherits the
+  closest ancestor setting unless it has an override. A style or intermediate variant belongs
+  to a catalog when at least one of its sellable descendants belongs to it. A record without
+  children uses its inherited or explicit setting.
   When upstream provides listing data, it can supply the baseline membership alongside explicit
   local additions and exclusions. When upstream provides product facts alone, the catalog manages
   its assortment directly.
@@ -748,7 +749,7 @@ a grant (`member_grant`, several per user allowed), and grants add up. A grant c
 workspace unless it is limited to catalogs (`member_grant_catalog`); locales and attribute groups
 are meant to limit a grant in the same way later. Only the capabilities about records
 (`data.view`, `data.edit`) can be limited, and a catalog's records are its assortment, where a
-variant is in the catalogs of its root. A limited grant applies to a record when one of the
+variant has its effective memberships. A limited grant applies to a record when one of the
 record's catalogs is among its catalogs; a record in no catalog is reached only by grants that are
 not limited. Within a record, a limited grant changes only the values of its
 catalogs, where the value of a channel belongs to the catalog of the channel; shared values and those

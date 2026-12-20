@@ -363,7 +363,8 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
                   await recordHistory(within, set, [
                     identifierChange(entity.id, payload.match.system, key, false)
                   ]);
-                }
+                },
+                access
               );
               await refreshCompleteness(savepoint, workspaceId, entity.id);
               return entity;

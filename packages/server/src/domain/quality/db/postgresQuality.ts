@@ -154,12 +154,9 @@ export class PostgresQualityDatabase extends PostgresDatabaseBase implements Qua
     return this.sql`(${
       scope.catalogs === undefined
         ? this.sql`TRUE`
-        : this.sql`e.id IN (WITH RECURSIVE d(id) AS (
-            SELECT ce.entity_id FROM catalog_entity ce
+        : this.sql`e.id IN (SELECT ce.entity_id FROM effective_catalog_entity ce
               WHERE ce.workspace_id = ${workspaceId}
-                AND ce.catalog_code = ANY(${[...scope.catalogs]})
-            UNION SELECT c.id FROM d CROSS JOIN entity c
-              WHERE c.parent_id = d.id AND c.workspace_id = ${workspaceId}) SELECT id FROM d)`
+                AND ce.catalog_code = ANY(${[...scope.catalogs]}))`
     } AND ${
       scope.locales === undefined
         ? this.sql`TRUE`

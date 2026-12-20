@@ -683,14 +683,27 @@ const router = base.router({
         input.workspace,
         input.id
       );
-      return await readTree(context.db, input.workspace, input.id, readable);
+      return await readTree(
+        context.db,
+        input.workspace,
+        input.id,
+        readable,
+        context.event.context.access!
+      );
     }),
 
     create: entities.create.handler(async ({ input, context }) => {
       const { db } = context;
-      if (input.parent_id === null) requireEditableCatalogs(context.event.context.access!, input);
+      if (input.parent_id === null || input.catalog_codes.length > 0)
+        requireEditableCatalogs(context.event.context.access!, input);
       const { workspace, ...record } = input;
-      const created = await createRecord(db, auditContext(context, workspace), record);
+      const created = await createRecord(
+        db,
+        auditContext(context, workspace),
+        record,
+        undefined,
+        context.event.context.access!
+      );
       await refreshCompleteness(db, workspace, created.id);
       return toEntity(created);
     }),
@@ -736,10 +749,10 @@ const router = base.router({
           );
           const refusal = await deletionRefusal(tx, input.workspace, current);
           if (refusal !== null) throw new ORPCError('CONFLICT', { message: refusal });
-          const catalogs =
-            current.parent_id === null
-              ? (await tx.catalogs.listForEntity(input.workspace, input.id)).map(c => c.code)
-              : undefined;
+          const overrides = await tx.catalogs.listOverrides(input.workspace, [input.id]);
+          const catalogs = (
+            await tx.catalogs.listEffectiveForEntities(input.workspace, [input.id])
+          ).map(row => row.catalog_code);
           await tx.entities.deleteEntity(input.workspace, input.id);
           await recordEntityEvent(
             tx,
@@ -747,7 +760,7 @@ const router = base.router({
             'delete',
             current,
             undefined,
-            { before: catalogs }
+            { before: catalogs, overridesBefore: overrides }
           );
         });
       } catch (error) {

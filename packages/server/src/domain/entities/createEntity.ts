@@ -15,6 +15,7 @@ import {
 } from '../variants/variantTree';
 import type { EntityDb } from './db/entitiesDatabase';
 import { recordEntityEvent } from './entityAudit';
+import { requireRecordRight } from '../workspace/recordAccess';
 
 /** A record with no parent, as created by the API or an import. */
 export const newRootEntity = (
@@ -131,7 +132,8 @@ export const createRecord = async (
   db: DatabaseAdapter,
   writer: RecordWriter,
   input: NewRecord,
-  within?: (tx: DatabaseAdapter, changeSet: ChangeSetHandle, entity: EntityDb) => Promise<void>
+  within?: (tx: DatabaseAdapter, changeSet: ChangeSetHandle, entity: EntityDb) => Promise<void>,
+  access?: Access
 ): Promise<EntityDb> => {
   const workspace = writer.workspaceId;
   if ((await db.entities.getEntityType(workspace, input.entity_type_id)) === null) {
@@ -183,11 +185,6 @@ export const createRecord = async (
   }
 
   const catalogCodes = [...new Set(input.catalog_codes)];
-  if (catalogCodes.length > 0 && parent !== null) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: 'A variant is in the catalogs of its root, so it cannot be added to catalogs'
-    });
-  }
   for (const code of catalogCodes) {
     if ((await db.catalogs.getCatalog(workspace, code)) === null) {
       throw new ORPCError('BAD_REQUEST', {
@@ -262,8 +259,10 @@ export const createRecord = async (
         const axes = await parseAxisValues(tx, workspace, level, input.axis_values);
         created.axis_key = axes.key;
         await tx.entities.createEntity(created);
-        // Only roots have catalogs, so a variant's audit state leaves them out
-        await recordEntityEvent(tx, context, 'create', undefined, created);
+        for (const code of catalogCodes) {
+          await tx.catalogs.addToCatalog(workspace, created.id, code, now);
+        }
+        await recordEntityEvent(tx, context, 'create', undefined, created, { after: catalogCodes });
         for (const [attributeId, value] of axes.values) {
           await setValue(
             tx,
@@ -274,6 +273,9 @@ export const createRecord = async (
             { allowAxis: true, enforceOwnership: false }
           );
         }
+      }
+      if (access !== undefined && parent !== null) {
+        await requireRecordRight(tx, access, workspace, created.id, 'data.edit', true);
       }
       await writeInitialValues(tx, changeSet, created.id);
       await applyRules(tx, context, created.id);

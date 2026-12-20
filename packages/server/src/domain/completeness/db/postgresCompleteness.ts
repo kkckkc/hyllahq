@@ -71,11 +71,8 @@ export class PostgresCompletenessDatabase
   private inCatalogs(workspaceId: string, catalogs: readonly string[] | undefined) {
     return catalogs === undefined
       ? this.sql``
-      : this.sql`AND e.id IN (WITH RECURSIVE d(id) AS (
-          SELECT ce.entity_id FROM catalog_entity ce
-            WHERE ce.workspace_id = ${workspaceId} AND ce.catalog_code = ANY(${[...catalogs]}::text[])
-          UNION SELECT c.id FROM d JOIN entity c ON c.parent_id = d.id
-            WHERE c.workspace_id = ${workspaceId}) SELECT id FROM d)`;
+      : this.sql`AND e.id IN (SELECT ce.entity_id FROM effective_catalog_entity ce
+            WHERE ce.workspace_id = ${workspaceId} AND ce.catalog_code = ANY(${[...catalogs]}::text[]))`;
   }
 
   async channelValidity(

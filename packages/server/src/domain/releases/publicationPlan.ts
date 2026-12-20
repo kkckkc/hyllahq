@@ -1,3 +1,4 @@
+import { authorize } from '@hyllahq/api-types/permissions';
 import { createHash } from 'node:crypto';
 import { setImmediate } from 'node:timers/promises';
 import type { PublicationIssue, ReleasePolicy } from '@hyllahq/api-types/releasesContract';
@@ -92,10 +93,23 @@ export const buildPublication = async (
   const selected = new Set(products.filter(id => !excluded.has(id)));
   const entities = await db.entities.listEntities(workspace, {
     entity_type_id: selection.entity_type_id,
-    root_ids: [...selected],
-    root_catalog: channel.catalog_code ?? undefined
+    root_ids: [...selected]
   });
   const byId = new Map(entities.map(entity => [entity.id, entity]));
+  const memberships = Map.groupBy(
+    await db.catalogs.listEffectiveForEntities(
+      workspace,
+      entities.map(entity => entity.id)
+    ),
+    row => row.entity_id
+  );
+  const eligible = (entity: EntityDb) => {
+    const catalogs = (memberships.get(entity.id) ?? []).map(row => row.catalog_code);
+    return (
+      (channel.catalog_code === null || catalogs.includes(channel.catalog_code)) &&
+      authorize(access, 'data.view', { catalogs })
+    );
+  };
   const parents = new Set(entities.map(entity => entity.parent_id));
   const shaping = await loadExportShaping(db, channel, locale);
   const issues: PublicationIssue[] = [];
@@ -104,7 +118,11 @@ export const buildPublication = async (
   const reviewIds = new Set<string>();
   for (const entity of entities) {
     const { active, root, depth } = lineageOf(entity, byId);
-    if (!active || !isExportedAt(depth, channel.syndication_level ?? 0, parents.has(entity.id)))
+    if (
+      !eligible(entity) ||
+      !active ||
+      !isExportedAt(depth, channel.syndication_level ?? 0, parents.has(entity.id))
+    )
       continue;
     const group = exported.get(root) ?? [];
     group.push(entity);

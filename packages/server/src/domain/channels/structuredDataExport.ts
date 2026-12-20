@@ -32,7 +32,6 @@ export const exportStructuredData = async (
     throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
   }
 
-  const readable = await viewableValues(db, access, workspace, rootId);
   const shaping = await loadExportShaping(db, channel, locale);
   const definition =
     root.variant_definition_id === null
@@ -43,7 +42,12 @@ export const exportStructuredData = async (
   );
   const sourceOf = async (id: string, depth: number) => ({
     entity_id: id,
-    values: await exportEntityValues(db, shaping, id, readable),
+    values: await exportEntityValues(
+      db,
+      shaping,
+      id,
+      await viewableValues(db, access, workspace, id)
+    ),
     images:
       publicAppUrl === undefined
         ? []
@@ -55,7 +59,8 @@ export const exportStructuredData = async (
   const rootSource = await sourceOf(rootId, 0);
   const sources = [];
   for (const { entity, depth } of exported) {
-    sources.push(entity.id === rootId ? rootSource : await sourceOf(entity.id, depth));
+    if (isViewable(await viewableLocales(db, access, workspace, entity.id), locale))
+      sources.push(entity.id === rootId ? rootSource : await sourceOf(entity.id, depth));
   }
   return toStructuredData(rootSource, sources, channel.currency_codes);
 };

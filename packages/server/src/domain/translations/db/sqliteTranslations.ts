@@ -27,16 +27,14 @@ const workTable = (workspaceId: string, scope: TranslationScope) => {
   }
   if (scope.inCatalogs !== undefined) {
     // The records of the catalogs and their variants, worked out once rather than per record
-    conditions.push(`e.id IN (WITH RECURSIVE d(id) AS (
-      SELECT ce.entity_id FROM catalog_entity ce
+    conditions.push(`e.id IN (SELECT ce.entity_id FROM effective_catalog_entity ce
         WHERE ce.workspace_id = ? AND ce.catalog_code IN (SELECT value FROM json_each(?))
-      UNION SELECT c.id FROM d CROSS JOIN entity c
-        WHERE c.parent_id = d.id AND c.workspace_id = ?) SELECT id FROM d)`);
-    params.push(workspaceId, JSON.stringify(scope.inCatalogs), workspaceId);
+    )`);
+    params.push(workspaceId, JSON.stringify(scope.inCatalogs));
     conditions.push(`(s.catalog IN (SELECT value FROM json_each(?)) OR s.channel IN (
       SELECT h.code FROM channel h
         WHERE h.workspace_id = ? AND h.catalog_code IN (SELECT value FROM json_each(?))))`);
-    params.push(JSON.stringify(scope.inCatalogs), workspaceId, JSON.stringify(scope.inCatalogs));
+    params.push(JSON.stringify(scope.inCatalogs), JSON.stringify(scope.inCatalogs));
   }
   if (scope.attributeIds !== undefined) {
     conditions.push('s.attribute_id IN (SELECT value FROM json_each(?))');

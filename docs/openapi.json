@@ -30127,7 +30127,7 @@
                       "type": "string"
                     },
                     "default": [],
-                    "description": "Catalogs to add a root record to; not allowed for a variant"
+                    "description": "Catalogs to explicitly include the new record in; variants otherwise inherit"
                   },
                   "values": {
                     "type": "array",
@@ -31384,7 +31384,7 @@
     "/workspaces/{workspace}/entities/{id}/tree": {
       "get": {
         "operationId": "entities.tree",
-        "description": "The whole variant tree the record belongs to, root first, with the axis values of each variant. A record without variants returns just itself.\n\nAccess: `data.view` in the workspace.",
+        "description": "The visible records of the variant tree, root first, with the axis values of each variant. A record without variants returns just itself.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -32032,7 +32032,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Only records whose root is in this catalog, including the root and its variants"
+              "description": "Only records effectively in this catalog"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -32396,7 +32396,7 @@
                             "items": {
                               "type": "string"
                             },
-                            "description": "Catalog codes; empty for a variant"
+                            "description": "Effective catalog codes, including inherited memberships"
                           },
                           "values": {
                             "type": "array",
@@ -32654,7 +32654,7 @@
                             "items": {
                               "type": "string"
                             },
-                            "description": "Catalog codes; empty for a variant"
+                            "description": "Effective catalog codes, including inherited memberships"
                           },
                           "values": {
                             "type": "array",
@@ -47152,7 +47152,7 @@
     "/workspaces/{workspace}/entities/{id}/catalogs": {
       "get": {
         "operationId": "assortment.list",
-        "description": "The catalogs a record is in. A variant is in the catalogs of the record at the root of its tree\n\nAccess: `data.view` in the workspace.",
+        "description": "The effective catalogs a record is in, including inheritance and rollup\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -47205,7 +47205,7 @@
       },
       "post": {
         "operationId": "assortment.add",
-        "description": "Adds a record to a catalog; adding it again changes nothing. Only root records can be added, variants follow their root\n\nAccess: `data.edit` in the workspace.",
+        "description": "Sets explicit inclusion in a catalog; repeating the setting changes nothing\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -47274,7 +47274,158 @@
         }
       }
     },
+    "/workspaces/{workspace}/entities/{id}/catalog-assortment": {
+      "get": {
+        "operationId": "assortment.settings",
+        "description": "Access: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "mode": {
+                        "enum": [
+                          "inherit",
+                          "include",
+                          "exclude"
+                        ],
+                        "type": "string"
+                      },
+                      "inherited": {
+                        "type": "boolean"
+                      },
+                      "included": {
+                        "type": "boolean"
+                      },
+                      "editable": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "workspace",
+                      "code",
+                      "label",
+                      "mode",
+                      "inherited",
+                      "included",
+                      "editable"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entities/{id}/catalogs/{catalog}": {
+      "put": {
+        "operationId": "assortment.set",
+        "description": "Access: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "catalog",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "inherit",
+                      "include",
+                      "exclude"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "operationId": "assortment.remove",
         "description": "Access: `data.edit` in the workspace.",
@@ -49076,7 +49227,7 @@
     "/workspaces/{workspace}/channels/{channel}/export": {
       "get": {
         "operationId": "channels.export",
-        "description": "Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Variants follow the catalog membership of their root record. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in\n\nAccess: `data.view` in the workspace.",
+        "description": "Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",

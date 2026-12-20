@@ -33,9 +33,12 @@ const canAdminister = ({ access }: TaskActor) =>
 
 const scopesOf = async (db: DatabaseAdapter, workspace: string, ids: string[]) =>
   new Map(
-    [...Map.groupBy(await db.catalogs.listForEntities(workspace, ids), row => row.entity_id)].map(
-      ([id, rows]) => [id, rows.map(row => row.catalog_code)]
-    )
+    [
+      ...Map.groupBy(
+        await db.catalogs.listEffectiveForEntities(workspace, ids),
+        row => row.entity_id
+      )
+    ].map(([id, rows]) => [id, rows.map(row => row.catalog_code)])
   );
 
 const covers = (access: Access, capability: 'data.view' | 'data.edit', scope: TaskScope) =>

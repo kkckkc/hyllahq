@@ -36,7 +36,10 @@ const recordValueSchema = z.object({
 
 export const recordItemSchema = entitySchema.extend({
   identifiers: z.array(identifierSchema).optional(),
-  catalogs: z.array(z.string()).optional().describe('Catalog codes; empty for a variant'),
+  catalogs: z
+    .array(z.string())
+    .optional()
+    .describe('Effective catalog codes, including inherited memberships'),
   values: z
     .array(recordValueSchema)
     .optional()
@@ -164,7 +167,7 @@ export const recordsContract = {
           entity_type_id: z.string().optional(),
           ...entitySearchFilterShape,
           catalog: entitySearchFilterShape.catalog.describe(
-            'Only records whose root is in this catalog, including the root and its variants'
+            'Only records effectively in this catalog'
           ),
           parent_id: z.string().optional(),
           root_matches: z

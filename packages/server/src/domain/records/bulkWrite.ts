@@ -196,6 +196,7 @@ const createMatched = async (
     // As for a variant created on its own: the writer must be able to change the parent
     await requireRecordRight(db, access, workspace, parent.id, 'data.edit', true);
     parentId = parent.id;
+    if (create.catalog_codes.length > 0) requireEditableCatalogs(access, create);
   }
 
   const { system, id } = match.identifier;
@@ -230,7 +231,8 @@ const createMatched = async (
         throw error;
       }
       await recordHistory(tx, changeSet, [identifierChange(entity.id, system, id, false)]);
-    }
+    },
+    access
   );
   return {
     status: 'created',

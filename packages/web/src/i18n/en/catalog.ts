@@ -337,6 +337,13 @@ export const catalog = {
   editCount_other: '{{count, num}} edits',
   editsIn: '{{edits}} in {{records}}',
   dismissedConflict: 'Dismissed (set by hand: {{manual}}, upstream: {{upstream}})',
+  assortmentInclude: 'Include',
+  assortmentExclude: 'Exclude',
+  assortmentInherit: 'Inherit',
+  assortmentNotIncluded: 'Outside catalog',
+  assortmentInheritanceHelp:
+    'Variants inherit their nearest parent’s setting unless they have an explicit setting. A parent is included when any of its sellable variants is included.',
+  assortmentExplicitCatalogs: 'Explicitly include in catalogs',
   inCatalog: 'In catalog',
   altTextLabel: 'Alt text ({{locale}})',
   altTextLabelNamed: 'Alt text ({{locale}}), {{name}}',

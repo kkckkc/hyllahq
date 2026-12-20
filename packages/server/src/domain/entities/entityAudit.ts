@@ -42,7 +42,12 @@ export const recordEntityEvent = async (
   action: 'create' | 'update' | 'delete' | 'move',
   before: EntityDb | undefined,
   after: EntityDb | undefined,
-  catalogs: { before?: AuditedCatalogs; after?: AuditedCatalogs } = {}
+  catalogs: {
+    before?: AuditedCatalogs;
+    after?: AuditedCatalogs;
+    overridesBefore?: readonly { catalog_code: string; included: boolean }[];
+    overridesAfter?: readonly { catalog_code: string; included: boolean }[];
+  } = {}
 ) => {
   const entity = (after ?? before)!;
   const changeSet = context.changeSet ?? (await openChangeSet(tx, context));
@@ -53,15 +58,20 @@ export const recordEntityEvent = async (
     old: before?.[field] ?? null,
     new: after?.[field] ?? null
   }));
-  const codes = (list: AuditedCatalogs) => new Set(list ?? []);
-  const [was, is] = [codes(catalogs.before), codes(catalogs.after)];
-  for (const code of new Set([...was, ...is])) {
+  const settings = (overrides: typeof catalogs.overridesBefore, codes: AuditedCatalogs) =>
+    new Map(
+      overrides?.map(row => [row.catalog_code, row.included]) ??
+        (codes ?? []).map(code => [code, true] as const)
+    );
+  const was = settings(catalogs.overridesBefore, catalogs.before);
+  const is = settings(catalogs.overridesAfter, catalogs.after);
+  for (const code of new Set([...was.keys(), ...is.keys()])) {
     history.push({
       entityId: entity.id,
       kind: 'catalog',
       targetKey: code,
-      old: was.has(code) ? true : null,
-      new: is.has(code) ? true : null
+      old: was.get(code) ?? null,
+      new: is.get(code) ?? null
     });
   }
   await recordHistory(tx, changeSet, history);
@@ -72,8 +82,14 @@ export const recordEntityEvent = async (
       label: entity.id,
       action,
       entityId: entity.id,
-      old: entityState(before, catalogs.before),
-      new: entityState(after, catalogs.after)
+      old: before && {
+        ...entityState(before, catalogs.before),
+        ...(catalogs.overridesBefore && { catalog_overrides: catalogs.overridesBefore })
+      },
+      new: after && {
+        ...entityState(after, catalogs.after),
+        ...(catalogs.overridesAfter && { catalog_overrides: catalogs.overridesAfter })
+      }
     }
   ]);
 };

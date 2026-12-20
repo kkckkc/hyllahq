@@ -10,6 +10,7 @@ import { requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityFilter } from '../entities/db/entitiesDatabase';
 import { asksUnreadableLocale, catalogReach, reachedSearch } from '../entities/searchReach';
 import { lookupRecords, readRecords } from './bulkRead';
+import { visibleTo } from '../workspace/recordAccess';
 import { writeRecords } from './bulkWrite';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -78,6 +79,11 @@ const recordFilter = async (
   return {
     parent_id,
     ...reach,
+    catalog:
+      search.catalog ??
+      (search.channel === undefined
+        ? undefined
+        : ((await db.locales.getChannel(workspace, search.channel))?.catalog_code ?? undefined)),
     matching_roots: await reachedSearch(db, access, workspace, { ...search, entity_type_id })
   };
 };
@@ -98,7 +104,11 @@ const router = base.router({
         (await db.entities.getEntities(workspace, page)).map(entity => [entity.id, entity])
       );
       // A record deleted between the two reads is left out
-      const entities = page.flatMap(id => byId.get(id) ?? []);
+      const entities = await visibleTo(
+        db,
+        access,
+        page.flatMap(id => byId.get(id) ?? [])
+      );
       return {
         items: await readRecords(db, workspace, access, entities, {
           include,

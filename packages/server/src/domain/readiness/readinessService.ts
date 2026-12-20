@@ -1,3 +1,4 @@
+import { authorize } from '@hyllahq/api-types/permissions';
 import { dateOf } from '@hyllahq/api-types/assetRights';
 import type { Access } from '@hyllahq/api-types/permissions';
 import type { ChannelReadiness, Rejection } from '@hyllahq/api-types/readinessContract';
@@ -101,10 +102,15 @@ export const readinessOf = async (
 ): Promise<ChannelReadiness[]> => {
   const tree = await loadRecordTree(db, workspaceId, id);
   const context = scope?.context ?? (await loadCompletenessContext(db, workspaceId));
-  // The tree shares the root's catalogs, so one reach covers it
-  const readable: ValueReach = await viewableValues(db, access, workspaceId, tree.rootId);
-  const readableLocales = await viewableLocales(db, access, workspaceId, tree.rootId);
-  const catalogs = (await recordCatalogs(db, workspaceId, tree.rootId)) ?? [];
+  // Each exported record can have different catalog and value reach.
+  const reaches = new Map<string, Promise<ValueReach>>();
+  const readableOf = (entityId: string) => {
+    const reach = reaches.get(entityId) ?? viewableValues(db, access, workspaceId, entityId);
+    reaches.set(entityId, reach);
+    return reach;
+  };
+  const readableLocales = await viewableLocales(db, access, workspaceId, id);
+  const catalogs = (await recordCatalogs(db, workspaceId, id)) ?? [];
 
   const entities = new Map<string, EntityDb>();
   const entityOf = async (entityId: string) => {
@@ -127,7 +133,9 @@ export const readinessOf = async (
     const key = `${entityId}\u0000${locale}\u0000${channel}`;
     const known = values.get(key);
     if (known !== undefined) return known;
-    const loaded = readValues(db, workspaceId, entityId, { locale, channel }, { readable });
+    const loaded = readableOf(entityId).then(readable =>
+      readValues(db, workspaceId, entityId, { locale, channel }, { readable })
+    );
     values.set(key, loaded);
     return loaded;
   };
@@ -155,7 +163,18 @@ export const readinessOf = async (
   for (const channel of context.channels.toSorted((a, b) => a.label.localeCompare(b.label))) {
     if (scope !== undefined && scope.channel !== channel.code) continue;
     const level = channel.syndication_level ?? 0;
-    const exported = scope?.exported ?? exportedOf(tree, level);
+    const candidates = scope?.exported ?? exportedOf(tree, level);
+    const memberships = Map.groupBy(
+      await db.catalogs.listEffectiveForEntities(workspaceId, candidates),
+      row => row.entity_id
+    );
+    const exported = candidates.filter(entityId => {
+      const codes = (memberships.get(entityId) ?? []).map(row => row.catalog_code);
+      return (
+        (channel.catalog_code === null || codes.includes(channel.catalog_code)) &&
+        authorize(access, 'data.view', { catalogs: codes })
+      );
+    });
     const locales =
       scope === undefined
         ? channelLocales(channel, context.enabled, readableLocales)
@@ -328,13 +347,17 @@ export const readinessOf = async (
       );
     }
 
-    const visible = mergeIssues(
-      issues.filter(
-        issue =>
-          (issue.locale === null || locales.includes(issue.locale)) &&
-          (issue.attribute_id === null || readable(issue.attribute_id, issue.locale ?? ''))
-      )
-    );
+    const visibleIssues: RecordIssue[] = [];
+    for (const issue of issues) {
+      if (
+        (issue.locale === null || locales.includes(issue.locale)) &&
+        (issue.attribute_id === null ||
+          (await readableOf(issue.entity_id))(issue.attribute_id, issue.locale ?? ''))
+      ) {
+        visibleIssues.push(issue);
+      }
+    }
+    const visible = mergeIssues(visibleIssues);
     result.push({
       channel: channel.code,
       included,

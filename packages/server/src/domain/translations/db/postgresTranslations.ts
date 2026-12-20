@@ -64,12 +64,9 @@ export class PostgresTranslationsDatabase
             scope.inCatalogs === undefined
               ? sql``
               : // The records of the catalogs and their variants, worked out once rather than per record
-                sql`AND e.id IN (WITH RECURSIVE d(id) AS (
-              SELECT ce.entity_id FROM catalog_entity ce
+                sql`AND e.id IN (SELECT ce.entity_id FROM effective_catalog_entity ce
                 WHERE ce.workspace_id = ${workspaceId}
-                  AND ce.catalog_code = ANY(${[...scope.inCatalogs]}::text[])
-              UNION SELECT c.id FROM d JOIN entity c ON c.parent_id = d.id
-                WHERE c.workspace_id = ${workspaceId}) SELECT id FROM d)
+                  AND ce.catalog_code = ANY(${[...scope.inCatalogs]}::text[]))
               AND (s.catalog = ANY(${[...scope.inCatalogs]}::text[]) OR s.channel IN (
                 SELECT h.code FROM channel h WHERE h.workspace_id = ${workspaceId}
                   AND h.catalog_code = ANY(${[...scope.inCatalogs]}::text[])))`

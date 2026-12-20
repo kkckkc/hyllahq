@@ -66,18 +66,49 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
     );
   }
 
+  async listEffectiveForEntities(workspaceId: string, entityIds: readonly string[]) {
+    return [
+      ...(await this.sql<{ entity_id: string; catalog_code: string }[]>`
+      SELECT entity_id, catalog_code FROM effective_catalog_entity
+      WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${[...entityIds]}::text[])
+      ORDER BY entity_id, catalog_code
+    `.catch(normalizePostgresError))
+    ];
+  }
+
+  async listOverrides(workspaceId: string, entityIds: readonly string[]) {
+    return [
+      ...(await this.sql<{ entity_id: string; catalog_code: string; included: boolean }[]>`
+      SELECT entity_id, catalog_code, included FROM catalog_entity
+      WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${[...entityIds]}::text[])
+      ORDER BY entity_id, catalog_code
+    `.catch(normalizePostgresError))
+    ];
+  }
+
+  async setOverride(workspaceId: string, entityId: string, code: string, included: boolean | null) {
+    if (included === null) return this.removeFromCatalog(workspaceId, entityId, code);
+    const result = await this.sql`
+      INSERT INTO catalog_entity (workspace_id, entity_id, catalog_code, created_at, included)
+      VALUES (${workspaceId}, ${entityId}, ${code}, ${new Date()}, ${included})
+      ON CONFLICT (workspace_id, entity_id, catalog_code) DO UPDATE SET included = excluded.included
+      WHERE catalog_entity.included <> excluded.included
+    `.catch(normalizePostgresError);
+    return result.count > 0;
+  }
+
   async listForEntity(workspaceId: string, entityId: string) {
     return await this.sql<CatalogDb[]>`
       SELECT c.* FROM catalog c
       JOIN catalog_entity ce ON ce.workspace_id = c.workspace_id AND ce.catalog_code = c.code
-      WHERE ce.workspace_id = ${workspaceId} AND ce.entity_id = ${entityId} ORDER BY c.code
+      WHERE ce.workspace_id = ${workspaceId} AND ce.entity_id = ${entityId} AND ce.included ORDER BY c.code
     `.catch(normalizePostgresError);
   }
 
   async listForEntities(workspaceId: string, entityIds: readonly string[]) {
     const rows = await this.sql<{ entity_id: string; catalog_code: string }[]>`
       SELECT entity_id, catalog_code FROM catalog_entity
-      WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${[...entityIds]}::text[])
+      WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${[...entityIds]}::text[]) AND included
       ORDER BY entity_id, catalog_code
     `.catch(normalizePostgresError);
     return [...rows];
@@ -85,7 +116,7 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
 
   async listEntityIds(workspaceId: string, code: string) {
     const rows = await this.sql<{ entity_id: string }[]>`
-      SELECT entity_id FROM catalog_entity
+      SELECT entity_id FROM effective_catalog_entity
       WHERE workspace_id = ${workspaceId} AND catalog_code = ${code} ORDER BY entity_id
     `.catch(normalizePostgresError);
     return rows.map(row => row.entity_id);
@@ -95,7 +126,7 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
     const result = await this.sql`
       INSERT INTO catalog_entity (workspace_id, catalog_code, entity_id, created_at)
       VALUES (${workspaceId}, ${code}, ${entityId}, ${createdAt})
-      ON CONFLICT (workspace_id, entity_id, catalog_code) DO NOTHING
+      ON CONFLICT (workspace_id, entity_id, catalog_code) DO UPDATE SET included = TRUE WHERE NOT catalog_entity.included
     `.catch(normalizePostgresError);
     return result.count === 1;
   }

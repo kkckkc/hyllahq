@@ -12,16 +12,13 @@ import type {
  * The records of the catalogs and their variants, worked out once rather than per record. CROSS JOIN
  * finds the variants by their parent.
  */
-const IN_CATALOGS = `e.id IN (WITH RECURSIVE d(id) AS (
-  SELECT ce.entity_id FROM catalog_entity ce
+const IN_CATALOGS = `e.id IN (SELECT ce.entity_id FROM effective_catalog_entity ce
     WHERE ce.workspace_id = ? AND ce.catalog_code IN (SELECT value FROM json_each(?))
-  UNION SELECT c.id FROM d CROSS JOIN entity c
-    WHERE c.parent_id = d.id AND c.workspace_id = ?) SELECT id FROM d)`;
+    )`;
 
 const inCatalogsParams = (workspaceId: string, catalogs: readonly string[]) => [
   workspaceId,
-  JSON.stringify(catalogs),
-  workspaceId
+  JSON.stringify(catalogs)
 ];
 
 export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements CompletenessDatabase {

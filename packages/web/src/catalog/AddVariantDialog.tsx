@@ -14,7 +14,7 @@ import {
 } from '@hyllahq/components/Dialog';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -56,6 +56,11 @@ export const AddVariantDialog = ({
   const [drafts, setDrafts] = useState<Record<string, ValueDraft>>(() =>
     Object.fromEntries(axes.map(axis => [axis.id, draftFromValue(axis, preset[axis.id])] as const))
   );
+  const settings = useQuery({
+    queryKey: ['entities', 'assortment', workspace, parentId],
+    queryFn: () => api.assortment.settings({ workspace, id: parentId })
+  });
+  const [catalogCodes, setCatalogCodes] = useState<string[]>([]);
   const [error, setError] = useState<unknown>(null);
 
   const create = useMutation({
@@ -69,7 +74,8 @@ export const AddVariantDialog = ({
         workspace,
         entity_type_id: entityTypeId,
         parent_id: parentId,
-        axis_values
+        axis_values,
+        catalog_codes: catalogCodes
       });
     },
     onSuccess: async created => {
@@ -140,6 +146,29 @@ export const AddVariantDialog = ({
                 </Field>
               );
             })}
+            {(settings.data ?? []).some(catalog => catalog.editable) && (
+              <Field>
+                <FieldLabel>{t('catalog.assortmentExplicitCatalogs')}</FieldLabel>
+                {(settings.data ?? [])
+                  .filter(catalog => catalog.editable)
+                  .map(catalog => (
+                    <label key={catalog.code}>
+                      <input
+                        type="checkbox"
+                        checked={catalogCodes.includes(catalog.code)}
+                        onChange={event =>
+                          setCatalogCodes(current =>
+                            event.target.checked
+                              ? [...current, catalog.code]
+                              : current.filter(code => code !== catalog.code)
+                          )
+                        }
+                      />
+                      {catalog.label}
+                    </label>
+                  ))}
+              </Field>
+            )}
             {error !== null && (
               <p className={dialogStyles.error} role="alert">
                 {errorMessage(error)}

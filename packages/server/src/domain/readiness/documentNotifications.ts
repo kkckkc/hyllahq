@@ -58,9 +58,9 @@ export const notifyDocumentRequirements = async (db: DatabaseAdapter, now = new 
         await db.entities.listEntities(workspace.id, { family_id: family.id })
       ).filter(entity => entity.parent_id === null && entity.status === 'active');
       for (const record of records) {
-        const catalogs = (await db.catalogs.listForEntity(workspace.id, record.id)).map(
-          catalog => catalog.code
-        );
+        const catalogs = (
+          await db.catalogs.listEffectiveForEntities(workspace.id, [record.id])
+        ).map(catalog => catalog.catalog_code);
         const deliveries = new Map<string, Awaited<ReturnType<typeof loadChannelDelivery>>>();
         for (const { channel, role } of needed) {
           if (channel.catalog_code !== null && !catalogs.includes(channel.catalog_code)) continue;

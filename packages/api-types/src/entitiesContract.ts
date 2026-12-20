@@ -414,7 +414,7 @@ export const entitiesContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/tree',
         description:
-          'The whole variant tree the record belongs to, root first, with the axis values of each variant. A record without variants returns just itself.'
+          'The visible records of the variant tree, root first, with the axis values of each variant. A record without variants returns just itself.'
       })
       .input(idParams)
       .output(entityTreeSchema),
@@ -445,7 +445,9 @@ export const entitiesContract = {
           catalog_codes: z
             .array(z.string())
             .default([])
-            .describe('Catalogs to add a root record to; not allowed for a variant'),
+            .describe(
+              'Catalogs to explicitly include the new record in; variants otherwise inherit'
+            ),
           values: z
             .array(initialValueSchema)
             .default([])

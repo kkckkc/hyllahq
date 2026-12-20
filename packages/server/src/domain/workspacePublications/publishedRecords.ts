@@ -1,6 +1,7 @@
 import { setImmediate } from 'node:timers/promises';
 import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
 import type { Access } from '@hyllahq/api-types/permissions';
+import { catalogReach } from '../entities/searchReach';
 import type { DatabaseAdapter } from '../../db/database';
 import { resolveSelection } from '../bulkActions/selection';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
@@ -73,7 +74,8 @@ export const publishedRecords = async (
     }
     const tree = await db.entities.listEntities(workspace, {
       entity_type_id: selection.entity_type_id,
-      root_ids: [...roots]
+      root_ids: [...roots],
+      ...catalogReach(access)
     });
     reader.remember(tree);
     for (const [index, entity] of tree.entries()) {

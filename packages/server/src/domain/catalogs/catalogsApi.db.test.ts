@@ -17,6 +17,7 @@ let db: DatabaseAdapter;
 let app: ReturnType<typeof createApp>;
 let admin: string;
 let member: string;
+let memberId: string;
 
 const login = async (username: string) => {
   const response = await app.request('/api/auth/login', {
@@ -56,6 +57,7 @@ beforeEach(async () => {
     created_at: new Date(),
     updated_at: new Date()
   });
+  memberId = memberUser.id;
   await db.workspaces.setMemberRoles('default', memberUser.id, ['viewer'], new Date());
   app = createApp({
     passwordHasher: argon2PasswordHasher,
@@ -217,7 +219,7 @@ describe('assortment', () => {
     expect((await call('DELETE', `${entityBase}/${id}/catalogs/sweden`)).status).toBe(404);
   });
 
-  it('lets a variant follow its root and refuses to add a variant to a catalog', async () => {
+  it('inherits memberships, overrides them, and rolls up included variants', async () => {
     const root = await makeEntity({ catalog_codes: ['sweden'] });
     const rootEntity = (await db.entities.getEntity('default', root))!;
     const variant = randomUUID();
@@ -237,7 +239,68 @@ describe('assortment', () => {
     const added = await call('POST', `${entityBase}/${variant}/catalogs`, {
       catalog_code: 'norway'
     });
-    expect(added.status).toBe(400);
+    expect(added.status).toBe(200);
+    expect((await call('DELETE', `${entityBase}/${variant}/catalogs/sweden`)).status).toBe(200);
+    const memberships = async (id: string) =>
+      (
+        (await (await call('GET', `${entityBase}/${id}/catalogs`)).json()) as { code: string }[]
+      ).map(c => c.code);
+    expect(await memberships(variant)).toEqual(['norway']);
+    expect(await memberships(root)).toEqual(['norway']);
+    expect(
+      (await call('PUT', `${entityBase}/${variant}/catalogs/sweden`, { mode: 'inherit' })).status
+    ).toBe(200);
+    expect(await memberships(variant)).toEqual(['norway', 'sweden']);
+    expect(await memberships(root)).toEqual(['norway', 'sweden']);
+  });
+
+  it('limits tree reads, catalog-scoped edits and channel exports to included variants', async () => {
+    const root = await makeEntity({ catalog_codes: ['sweden'] });
+    const original = (await db.entities.getEntity('default', root))!;
+    const child = async () => {
+      const id = randomUUID();
+      await db.entities.createEntity({ ...original, id, parent_id: root });
+      return id;
+    };
+    const excluded = await child();
+    const included = await child();
+    expect((await call('DELETE', `${entityBase}/${excluded}/catalogs/sweden`)).status).toBe(200);
+    await db.workspaces.setMemberGrants(
+      'default',
+      memberId,
+      [{ role_id: 'editor', catalogs: ['sweden'], locales: [], attribute_groups: [] }],
+      new Date()
+    );
+    const tree = await call('GET', `${entityBase}/${root}/tree`, undefined, member);
+    expect(tree.status).toBe(200);
+    expect(((await tree.json()) as { items: { id: string }[] }).items.map(item => item.id)).toEqual(
+      [root, included]
+    );
+    expect((await call('GET', `${entityBase}/${excluded}`, undefined, member)).status).toBe(404);
+    expect(
+      (await call('POST', `${entityBase}/${excluded}/catalogs`, { catalog_code: 'sweden' }, member))
+        .status
+    ).toBe(404);
+    expect(
+      (await call('POST', `${entityBase}/${included}/catalogs`, { catalog_code: 'norway' }, member))
+        .status
+    ).toBe(403);
+    const channels = '/workspaces/default/channels';
+    expect(
+      (
+        await call('POST', channels, {
+          code: 'shop',
+          label: 'Shop',
+          catalog_code: 'sweden',
+          syndication_level: 1
+        })
+      ).status
+    ).toBe(201);
+    const exported = await call('GET', `${channels}/shop/export`);
+    expect(exported.status).toBe(200);
+    expect(((await exported.json()) as { entity_id: string }[]).map(row => row.entity_id)).toEqual([
+      included
+    ]);
   });
 
   it('creates a record straight into catalogs, or not at all', async () => {

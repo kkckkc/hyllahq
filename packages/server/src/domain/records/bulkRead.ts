@@ -72,7 +72,7 @@ export const readRecords = async (
       )
     : null;
   const catalogs = include.has('catalogs')
-    ? Map.groupBy(await db.catalogs.listForEntities(workspace, ids), row => row.entity_id)
+    ? Map.groupBy(await db.catalogs.listEffectiveForEntities(workspace, ids), row => row.entity_id)
     : null;
 
   let values: Map<string, NonNullable<RecordItem['values']>> | null = null;
