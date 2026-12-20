@@ -34,7 +34,7 @@ const workTable = (workspaceId: string, scope: TranslationScope) => {
     conditions.push(`(s.catalog IN (SELECT value FROM json_each(?)) OR s.channel IN (
       SELECT h.code FROM channel h
         WHERE h.workspace_id = ? AND h.catalog_code IN (SELECT value FROM json_each(?))))`);
-    params.push(JSON.stringify(scope.inCatalogs), JSON.stringify(scope.inCatalogs));
+    params.push(JSON.stringify(scope.inCatalogs), workspaceId, JSON.stringify(scope.inCatalogs));
   }
   if (scope.attributeIds !== undefined) {
     conditions.push('s.attribute_id IN (SELECT value FROM json_each(?))');

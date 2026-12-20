@@ -32,6 +32,17 @@ export const migrationTables = (driver: 'sqlite' | 'postgres') => [
   ])
 ];
 
+/** Every view the migrations create; dropped before the tables they read from. */
+export const migrationViews = (driver: 'sqlite' | 'postgres') => [
+  ...new Set(
+    readMigrations(driver).flatMap(({ sql }) =>
+      [...sql.matchAll(/CREATE VIEW (?:IF NOT EXISTS )?([a-z_][a-z0-9_]*)/gi)].map(match =>
+        match[1]!.toLowerCase()
+      )
+    )
+  )
+];
+
 /**
  * A SQLite migration that rebuilds a table other tables refer to must run with foreign keys off,
  * which cannot be changed inside a transaction. Such a migration starts with this line.
