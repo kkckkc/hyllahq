@@ -28,6 +28,7 @@ const identifierSchema = z.object({
 const recordValueSchema = z.object({
   attribute_id: z.string(),
   locale: scopeSchema,
+  catalog: scopeSchema,
   channel: scopeSchema,
   value: z.unknown(),
   source: z.string().describe('The source of the value, such as `ui` or `import:erp`')
@@ -72,6 +73,7 @@ export type RecordMatch = z.infer<typeof recordMatchSchema>;
 const bulkValueSchema = z.object({
   attribute_id: z.string(),
   locale: scopeSchema.default(unscoped),
+  catalog: scopeSchema.default(unscoped),
   channel: scopeSchema.default(unscoped),
   value: z.unknown().describe('null removes the value')
 });
@@ -108,6 +110,7 @@ export type BulkRecord = z.infer<typeof bulkRecordSchema>;
 const bulkChangeSchema = z.object({
   attribute_id: z.string(),
   locale: scopeSchema,
+  catalog: scopeSchema,
   channel: scopeSchema,
   before: z.unknown().describe('The value before; null when there was none'),
   after: z.unknown().describe('The value after; null when it is removed')

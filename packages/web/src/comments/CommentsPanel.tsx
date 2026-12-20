@@ -1,3 +1,4 @@
+import { type ContentScope, scopeId, sharedScope } from '../catalog/contentScope';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { CommentThread } from '@hyllahq/api-types/commentsContract';
 import { Button } from '@hyllahq/components/Button';
@@ -18,6 +19,7 @@ export const CommentsPanel = ({
   threadId,
   threads,
   attributes,
+  catalogs,
   channels,
   cellOf,
   onShow,
@@ -29,16 +31,17 @@ export const CommentsPanel = ({
   threadId: string | undefined;
   threads: readonly CommentThread[];
   attributes: readonly Attribute[];
+  catalogs: readonly { code: string; label: string }[];
   channels: readonly { code: string; label: string }[];
-  /** The locale and channel at which an attribute is being edited */
-  cellOf: (attribute: Attribute) => { locale: string; channel: string };
+  /** The locale and scope at which an attribute is being edited */
+  cellOf: (attribute: Attribute) => ContentScope & { locale: string };
   /** Goes to what a thread is about */
   onShow: (thread: CommentThread) => void;
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
   const attribute = attributes.find(candidate => candidate.id === selection);
-  const cell = attribute ? cellOf(attribute) : { locale: '*', channel: '*' };
+  const cell = attribute ? cellOf(attribute) : { locale: '*', ...sharedScope };
   const start = useStartThread(workspace, entityId, {
     attributeId: attribute?.id ?? null,
     ...cell
@@ -50,18 +53,23 @@ export const CommentsPanel = ({
   });
   const open = shown.filter(thread => thread.resolved_at === null);
   const resolved = shown.filter(thread => thread.resolved_at !== null);
-  const place = threadPlace({ attribute_id: attribute?.id ?? null, ...cell }, attributes, channels);
+  const place = threadPlace(
+    { attribute_id: attribute?.id ?? null, ...cell },
+    attributes,
+    catalogs,
+    channels
+  );
 
   const article = (thread: CommentThread) => (
     <article
       key={thread.id}
       className={styles.card}
       data-current={thread.id === threadId}
-      aria-label={threadPlace(thread, attributes, channels)}
+      aria-label={threadPlace(thread, attributes, catalogs, channels)}
     >
       {selection === 'all' && (
         <button type="button" className={styles.place} onClick={() => onShow(thread)}>
-          {threadPlace(thread, attributes, channels)}
+          {threadPlace(thread, attributes, catalogs, channels)}
         </button>
       )}
       <CommentThreadView thread={thread} />
@@ -99,7 +107,7 @@ export const CommentsPanel = ({
       )}
       <CommentComposer
         // A draft belongs to what it was written about
-        key={`${selection}:${cell.locale}:${cell.channel}`}
+        key={`${selection}:${cell.locale}:${scopeId(cell)}`}
         entityId={entityId}
         attributeId={attribute?.id ?? null}
         locale={cell.locale}

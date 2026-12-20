@@ -181,7 +181,7 @@ beforeEach(async () => {
     const { id } = await json<{ id: string }>(
       call('POST', `${base}/entities`, { entity_type_id: typeId })
     );
-    await json(call('PUT', `${base}/entities/${id}/values/${nameId}/*/*`, { value: name }));
+    await json(call('PUT', `${base}/entities/${id}/values/${nameId}/*/*/*`, { value: name }));
     records[name] = id;
   }
 });

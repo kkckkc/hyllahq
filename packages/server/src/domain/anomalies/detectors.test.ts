@@ -38,6 +38,7 @@ const find = (
       entity_id: `r${index}`,
       attribute_id: type.id,
       locale: '',
+      catalog: '',
       channel: '',
       value
     })

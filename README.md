@@ -397,7 +397,7 @@ and the sequence is the position a consumer resumes from.
   else (catalogs, locales, attribute groups). Member and role changes are not in the feed.
 - Event types: `record.created`, `record.updated`, `record.deleted` (fields, catalogs, relations,
   categories, identifiers), `record.values_changed` (one per record and change set, each change with
-  `attribute`, `locale`, `channel` and `value_source`) and `<kind>.<action>` for configuration, such
+  `attribute`, `locale`, `catalog`, `channel` and `value_source`) and `<kind>.<action>` for configuration, such
   as `attribute.updated` or `category.moved`, with the old and new definition. An event `id` is
   `<sequence>.<n>`.
 - `/api/workspaces/{workspace}/webhooks` manages webhooks. A webhook belongs to the user who creates

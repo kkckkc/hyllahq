@@ -1,3 +1,4 @@
+import { parseScopeKey } from '../values/valueScope';
 import { isDeepStrictEqual } from 'node:util';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { z } from 'zod';
@@ -58,8 +59,14 @@ const toConnectorRecords = async (
         const attribute = codes.get(attributeId);
         if (attribute === undefined) return [];
         return Object.entries(byScope).map(([scope, value]) => {
-          const [locale = '', channel = ''] = scope.split('|');
-          return { attribute, locale: toApi(locale), channel: toApi(channel), value };
+          const { locale, catalog, channel } = parseScopeKey(scope);
+          return {
+            attribute,
+            locale: toApi(locale),
+            catalog: toApi(catalog),
+            channel: toApi(channel),
+            value
+          };
         });
       })
     });
@@ -124,8 +131,8 @@ const writeRecord = async (
       return changeSet;
     }
   };
-  for (const { attribute, locale = '*', channel = '*', value } of record.values) {
-    const field = `${attribute}:${locale}:${channel}`;
+  for (const { attribute, locale = '*', catalog = '*', channel = '*', value } of record.values) {
+    const field = `${attribute}:${locale}:${catalog}:${channel}`;
     try {
       const attributeId = attributeIds.get(attribute);
       if (attributeId === undefined) throw new ValueError(`Attribute '${attribute}' not found`);
@@ -133,6 +140,7 @@ const writeRecord = async (
         entityId: entity.id,
         attributeId,
         locale: toStored(locale),
+        catalog: toStored(catalog),
         channel: toStored(channel),
         source
       };

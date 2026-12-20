@@ -469,6 +469,7 @@ export const attributeMigrationProblemSchema = z.object({
     ),
   entity_id: z.string().optional(),
   locale: z.string().optional(),
+  catalog: z.string().optional(),
   channel: z.string().optional(),
   source: z.string().optional(),
   message: z.string()

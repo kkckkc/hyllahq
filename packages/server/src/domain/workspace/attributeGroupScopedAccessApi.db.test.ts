@@ -82,8 +82,8 @@ const userWith = async (username: string, grants: Held[]) => {
   return { id: user.id, cookie: await login(username) };
 };
 
-const path = (entity: string, attribute: string, locale: string, channel = '*') =>
-  `${base}/entities/${entity}/values/${attribute}/${locale}/${channel}`;
+const path = (entity: string, attribute: string, locale: string, channel = '*', catalog = '*') =>
+  `${base}/entities/${entity}/values/${attribute}/${locale}/${catalog}/${channel}`;
 
 const make = async (catalog_codes: string[]) => {
   const response = await call('POST', `${base}/entities`, {
@@ -173,6 +173,7 @@ beforeEach(async () => {
     label: 'Title',
     type: 'text',
     localizable: true,
+    scopable: true,
     group_ids: [copy]
   });
   blurb = await attribute({
@@ -279,10 +280,12 @@ describe('roles limited to attribute groups', () => {
         attribute_groups: [copy]
       }
     ]);
-    const put = (entity: string, attribute: string, locale: string) =>
-      call('PUT', path(entity, attribute, locale), { value: 'x' }, cookie);
+    const put = (entity: string, attribute: string, locale: string, catalog = 'sweden') =>
+      call('PUT', path(entity, attribute, locale, '*', catalog), { value: 'x' }, cookie);
 
     expect((await put(swe, title, 'sv-SE')).status).toBe(200);
+    // Norway shows the shared value too
+    expect((await put(swe, title, 'sv-SE', '*')).status).toBe(403);
     expect((await put(swe, title, 'en')).status).toBe(403);
     expect((await put(swe, weight, 'sv-SE')).status).toBe(403);
     expect((await put(nor, title, 'sv-SE')).status).toBe(404);
@@ -293,11 +296,11 @@ describe('roles limited to attribute groups', () => {
       { role: 'editor', catalogs: ['sweden'] },
       { role: 'viewer', attribute_groups: [tech] }
     ]);
-    const put = (entity: string, attribute: string) =>
-      call('PUT', path(entity, attribute, '*'), { value: 'x' }, cookie);
+    const put = (entity: string, attribute: string, catalog = '*') =>
+      call('PUT', path(entity, attribute, '*', '*', catalog), { value: 'x' }, cookie);
 
     // Every group in Sweden, from the first grant
-    expect((await put(swe, title)).status).toBe(200);
+    expect((await put(swe, title, 'sweden')).status).toBe(200);
     // Norway can be seen at tech attributes, but a viewer cannot change them
     expect((await put(nor, weight)).status).toBe(403);
     expect((await call('GET', path(nor, weight, '*'), undefined, cookie)).status).toBe(200);

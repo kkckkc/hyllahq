@@ -133,7 +133,7 @@ const recordAudit = async () => {
 
 const live = async () => {
   const body = (await (
-    await call('GET', `${base}/entities/${model}/values/${sku}/*/*`)
+    await call('GET', `${base}/entities/${model}/values/${sku}/*/*/*`)
   ).json()) as {
     value?: unknown;
   };
@@ -316,7 +316,7 @@ describe('change requests', () => {
     const attribution = { actor: approverId, source: 'api-token', token: id };
     expect(await recordHistory()).toMatchObject([attribution]);
     expect(await recordAudit()).toMatchObject([attribution]);
-    const value = await call('GET', `${base}/entities/${model}/values/${sku}/*/*`);
+    const value = await call('GET', `${base}/entities/${model}/values/${sku}/*/*/*`);
     expect(await value.json()).toMatchObject({
       value: 'N-1',
       provenance: { actor: { id: editorId }, source: 'ui', token: null }
@@ -364,9 +364,9 @@ describe('change requests', () => {
   });
 
   it('refuses a stale request unless the approver overwrites', async () => {
-    await call('PUT', `${base}/entities/${model}/values/${sku}/*/*`, { value: 'old' });
+    await call('PUT', `${base}/entities/${model}/values/${sku}/*/*/*`, { value: 'old' });
     const request = await proposed('N-1', { submit: true });
-    await call('PUT', `${base}/entities/${model}/values/${sku}/*/*`, { value: 'changed' });
+    await call('PUT', `${base}/entities/${model}/values/${sku}/*/*/*`, { value: 'changed' });
 
     const shown = (await (
       await call('GET', `${base}/change-requests/${request.id}`, undefined, approver)
@@ -385,7 +385,7 @@ describe('change requests', () => {
   });
 
   it('removes a value set by hand when the proposed value is null', async () => {
-    await call('PUT', `${base}/entities/${model}/values/${sku}/*/*`, { value: 'old' });
+    await call('PUT', `${base}/entities/${model}/values/${sku}/*/*/*`, { value: 'old' });
     const request = await proposed(null, { submit: true });
     await act(request.id, 'approve', {}, approver);
     expect(await live()).toBeNull();
@@ -655,7 +655,7 @@ describe('record titles in change requests', () => {
   const setValue = async (attributeId: string, locale: string, value: string) => {
     const response = await call(
       'PUT',
-      `${base}/entities/${model}/values/${attributeId}/${locale}/*`,
+      `${base}/entities/${model}/values/${attributeId}/${locale}/*/*`,
       { value }
     );
     expect(response.status).toBe(200);

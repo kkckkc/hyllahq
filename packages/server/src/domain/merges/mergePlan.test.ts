@@ -16,6 +16,7 @@ const candidate = (
   entity_id,
   attribute_id: 'a',
   locale: '',
+  catalog: '',
   channel: '',
   source,
   state,

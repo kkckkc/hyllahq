@@ -153,6 +153,7 @@ for (const { driver, create, skip } of databases) {
           entity_id: a,
           entity_type_id: entityTypeId,
           attribute_id: name,
+          catalog: '',
           channel: '',
           status: 'missing',
           change_request_id: null
@@ -161,6 +162,7 @@ for (const { driver, create, skip } of databases) {
           entity_id: b,
           entity_type_id: entityTypeId,
           attribute_id: name,
+          catalog: '',
           channel: '',
           status: 'outdated',
           change_request_id: null
@@ -226,6 +228,7 @@ for (const { driver, create, skip } of databases) {
           request_id: request.id,
           attribute_id: name,
           locale: 'sv-SE',
+          catalog: '',
           channel: '',
           value: 'Jacka',
           base_value: null
@@ -276,6 +279,7 @@ for (const { driver, create, skip } of databases) {
         entity_id: entityId,
         attribute_id: attributeId,
         locale: 'sv-SE',
+        catalog: '',
         channel: '',
         source_value: 'Jacket',
         source_sequence: 1,
@@ -365,6 +369,7 @@ for (const { driver, create, skip } of databases) {
             entity_id: a,
             attribute_id: name,
             locale: 'sv-SE',
+            catalog: '',
             channel: ''
           })
         ).toEqual({ job: sent, item: returned });
@@ -373,6 +378,7 @@ for (const { driver, create, skip } of databases) {
             entity_id: b,
             attribute_id: name,
             locale: 'sv-SE',
+            catalog: '',
             channel: ''
           })
         ).toBeNull();
@@ -469,10 +475,11 @@ for (const { driver, create, skip } of databases) {
         candidate => candidate.locale === 'sv-SE'
       )!;
 
+      const source = { locale: 'en', catalog: '', channel: '' };
       expect(
-        await db.translations.sourceAt('default', [a], name, 'en', '', translation.source_sequence!)
+        await db.translations.sourceAt('default', [a], name, source, translation.source_sequence!)
       ).toEqual({ value: 'Tent' });
-      expect(await db.translations.sourceAt('default', [a], name, 'en', '', 0)).toBeNull();
+      expect(await db.translations.sourceAt('default', [a], name, source, 0)).toBeNull();
     });
   });
 }

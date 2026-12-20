@@ -1,7 +1,7 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
-import { scopeSchema } from './valuesContract';
+import { scopeSchema, unscoped } from './valuesContract';
 
 export const CHANGE_REQUEST_STATUSES = [
   'draft',
@@ -19,6 +19,7 @@ export const CHANGE_REQUEST_MAX_ITEMS = 500;
 export const changeRequestItemInputSchema = z.object({
   attribute_id: z.string(),
   locale: scopeSchema,
+  catalog: scopeSchema.default(unscoped),
   channel: scopeSchema,
   value: z.unknown().describe('The proposed value; null removes the value set by hand')
 });

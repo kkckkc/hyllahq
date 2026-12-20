@@ -22,6 +22,7 @@ const entry = (entityId: string, source: string, target = 'target'): MemoryEntry
   entity_id: entityId,
   attribute_id: 'name',
   locale: 'sv-SE',
+  catalog: '',
   channel: '',
   source_locale: 'en',
   source_text: source,

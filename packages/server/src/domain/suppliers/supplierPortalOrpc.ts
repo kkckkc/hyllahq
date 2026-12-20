@@ -109,6 +109,7 @@ const toStoredItems = (requestId: string, items: readonly PortalItem[]): ChangeR
     request_id: requestId,
     attribute_id: item.attribute_id,
     locale: toStored(item.locale),
+    catalog: '',
     channel: '',
     value: item.value ?? null,
     base_value: null
@@ -123,9 +124,9 @@ const errorsOf = async (
   items: readonly ChangeRequestItemDb[]
 ) => {
   const errors = await rehearse(db, request.workspace_id, userId, entityId, items);
-  // The channel is not asked for, so it is always `*`
+  // The catalog and channel are not asked for, so they are always `*`
   return Object.fromEntries(
-    [...errors].map(([key, message]) => [key.replace(/:\*$/, ''), message])
+    [...errors].map(([key, message]) => [key.replace(/:\*:\*$/, ''), message])
   );
 };
 
@@ -282,6 +283,7 @@ const router = base.router({
       const proposed = input.items.map(item => ({
         attribute_id: item.attribute_id,
         locale: item.locale,
+        catalog: '*',
         channel: '*',
         value: item.value ?? null
       }));

@@ -15,7 +15,6 @@ export const translations = {
   noLanguages:
     'There is nothing to translate into yet. A language can be translated when it is switched on and falls back to another, which is the source it is translated from.',
   translate: 'Translate',
-  allChannels: 'all channels',
   sourceLabel: 'source',
   changedSinceTranslation: 'changed since the translation',
   noSource: 'The source has no value.',

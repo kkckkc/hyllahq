@@ -105,7 +105,7 @@ const raiseConflict = async (db: DatabaseAdapter, call: Awaited<ReturnType<typeo
   });
   expect(attribute.status).toBe(201);
   const { id: attributeId } = await attribute.json();
-  const byHand = await call('PUT', `${base}/entities/${entityId}/values/${attributeId}/*/*`, {
+  const byHand = await call('PUT', `${base}/entities/${entityId}/values/${attributeId}/*/*/*`, {
     value: 'by hand'
   });
   expect(byHand.status).toBe(200);

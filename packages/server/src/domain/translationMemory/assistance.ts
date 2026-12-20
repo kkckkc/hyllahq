@@ -16,6 +16,7 @@ export type MemoryHit = { score: number; entry: MemoryEntryDb };
 export type AssistedValue = {
   entity_id: string;
   attribute_id: string;
+  catalog: string;
   channel: string;
   source: string;
 };
@@ -81,6 +82,7 @@ export const createAssistant = async (
         entry =>
           entry.entity_id !== value.entity_id ||
           entry.attribute_id !== value.attribute_id ||
+          entry.catalog !== value.catalog ||
           entry.channel !== value.channel
       )
       .map(entry => ({ score: matchScore(value.source, entry.source_text), entry }))

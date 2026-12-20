@@ -1,3 +1,12 @@
+import { catalogsQuery } from '../../catalogs/catalogQueries';
+import {
+  type ContentScope,
+  placeParts,
+  scopeChoices,
+  scopeFromId,
+  scopeId,
+  sharedScope
+} from '../contentScope';
 import { rich } from '../../i18n/rich';
 import { format, t } from '../../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
@@ -8,7 +17,6 @@ import type {
   BulkSelection,
   BulkSkipReason
 } from '@hyllahq/api-types/bulkActionsContract';
-import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
@@ -65,16 +73,16 @@ const TABS: { type: BulkActionType; label: string }[] = [
   }
 ];
 
-const ALL_CHANNELS = ':all';
+const EVERY_SCOPE = ':all';
 
 export type BulkActionDialogProps = {
   entityTypeId: string;
   selection: BulkSelection;
   /** What is selected, as the user reads it */
   selectionLabel: string;
-  /** The locale and channel to start from */
+  /** The locale and scope to start from */
   locale?: string | undefined;
-  channel?: string | undefined;
+  scope?: ContentScope | undefined;
   onClose: () => void;
 };
 
@@ -84,15 +92,16 @@ export const BulkActionDialog = ({
   selection,
   selectionLabel,
   locale,
-  channel,
+  scope,
   onClose
 }: BulkActionDialogProps) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const attributesResult = useQuery(attributesQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
-  const [draft, setDraft] = useState<BulkDraft>(() => emptyDraft(locale ?? '', channel));
+  const [draft, setDraft] = useState<BulkDraft>(() => emptyDraft(locale ?? '', scope));
 
   const attributes = (attributesResult.data ?? []).filter(attribute =>
     appliesTo(attribute, entityTypeId)
@@ -139,22 +148,23 @@ export const BulkActionDialog = ({
     ...attributeChoices(attributes.filter(isTextAttribute))
   ];
   const showLocale = draft.type === 'find_replace' || attribute?.localizable === true;
-  const showChannel = draft.type === 'find_replace' || attribute?.scopable === true;
+  const showScope = draft.type === 'find_replace' || attribute?.scopable === true;
   const localeChoices = [
     ...(draft.type === 'find_replace' ? [{ value: EVERY, label: t('common.allLocales') }] : []),
     ...localeList.map(candidate => ({ value: candidate.code, label: candidate.label }))
   ];
-  const channelChoices = [
+  const scopes = [
     ...(draft.type === 'find_replace'
-      ? [{ value: ALL_CHANNELS, label: t('catalog.allChannels') }]
+      ? [{ value: EVERY_SCOPE, label: t('catalog.everyScope') }]
       : []),
-    { value: unscoped, label: t('catalog.notChannelSpecific') },
-    ...(channels.data ?? []).map(candidate => ({ value: candidate.code, label: candidate.label }))
+    ...scopeChoices(catalogs.data ?? [], channels.data ?? [])
   ];
 
   const labelOf = (id: string) => attributes.find(candidate => candidate.id === id)?.label ?? id;
-  const addressOf = (row: Pick<BulkChangeRow, 'attribute_id' | 'locale' | 'channel'>) =>
-    [labelOf(row.attribute_id), row.locale, row.channel].filter(part => part !== '*').join(' · ');
+  const addressOf = (row: Pick<BulkChangeRow, 'attribute_id' | 'locale' | 'catalog' | 'channel'>) =>
+    [labelOf(row.attribute_id), ...placeParts(row, catalogs.data ?? [], channels.data ?? [])].join(
+      ' · '
+    );
   const error = preview.error ?? start.error;
 
   return (
@@ -239,14 +249,18 @@ export const BulkActionDialog = ({
                     onChange={next => change({ locale: next })}
                   />
                 )}
-                {showChannel && (
+                {showScope && (
                   <Choice
-                    label={t('common.channel')}
+                    label={t('catalog.contentScope')}
                     value={
-                      draft.channel ?? (draft.type === 'find_replace' ? ALL_CHANNELS : unscoped)
+                      draft.scope === undefined && draft.type === 'find_replace'
+                        ? EVERY_SCOPE
+                        : scopeId(draft.scope ?? sharedScope)
                     }
-                    items={channelChoices}
-                    onChange={next => change({ channel: next === ALL_CHANNELS ? undefined : next })}
+                    items={scopes}
+                    onChange={next =>
+                      change({ scope: next === EVERY_SCOPE ? undefined : scopeFromId(next) })
+                    }
                   />
                 )}
                 {draft.type !== 'find_replace' && attribute && (

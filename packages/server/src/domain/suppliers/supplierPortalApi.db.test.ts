@@ -108,7 +108,7 @@ const createRequest = async (supplierId: string, extra: Record<string, unknown> 
 const live = async (entity: string, attribute: string, locale = '*') =>
   (
     (await (
-      await call('GET', `${base}/entities/${entity}/values/${attribute}/${locale}/*`)
+      await call('GET', `${base}/entities/${entity}/values/${attribute}/${locale}/*/*`)
     ).json()) as {
       value?: unknown;
     }

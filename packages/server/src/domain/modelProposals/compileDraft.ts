@@ -212,6 +212,7 @@ export const compileDraft = (current: ModelDocument, draft: ModelDraft) => {
         column: column.column,
         attribute: attribute.code,
         locale,
+        catalog: '*',
         channel: '*',
         ...(column.value_map === null ? {} : { value_map: column.value_map })
       });

@@ -21,6 +21,7 @@ export const applyTranslation = async (
     entityId: item.entity_id,
     attributeId: item.attribute_id,
     locale: job.locale,
+    catalog: item.catalog,
     channel: item.channel,
     source: translationSource(job.service)
   };

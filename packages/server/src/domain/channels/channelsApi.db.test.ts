@@ -269,7 +269,7 @@ describe('channels', () => {
     ]) {
       const set = await call(
         'PUT',
-        `/workspaces/default/entities/${id}/values/${attribute_id}/*/*`,
+        `/workspaces/default/entities/${id}/values/${attribute_id}/*/*/*`,
         { value }
       );
       expect(set.status).toBe(200);

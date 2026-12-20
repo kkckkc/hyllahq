@@ -173,7 +173,7 @@ type Mapping = {
 
 /**
  * Checks a mapping against the schema: every column maps to an attribute that is in use, with a
- * locale and channel exactly where the attribute has them, no two columns write the same value,
+ * locale and a channel or catalog exactly where the attribute has them, no two columns write the same value,
  * value maps target options and references name a system. Throws a `MappingProblem`.
  */
 export const checkMapping = async (db: DatabaseAdapter, workspaceId: string, mapping: Mapping) => {
@@ -208,6 +208,7 @@ export const checkMapping = async (db: DatabaseAdapter, workspaceId: string, map
       continue;
     }
     const locale = column.locale ?? '*';
+    const catalog = column.catalog ?? '*';
     const channel = column.channel ?? '*';
     const attribute = await db.attributes.getAttribute(workspaceId, column.attribute_id);
     if (attribute === null || attribute.archived) throw problem('attribute not found');
@@ -216,14 +217,21 @@ export const checkMapping = async (db: DatabaseAdapter, workspaceId: string, map
         `${attribute.code} ${attribute.localizable ? 'needs a locale' : 'is not localizable'}`
       );
     }
-    if (attribute.scopable !== (channel !== '*')) {
+    if (attribute.scopable !== (catalog !== '*' || channel !== '*')) {
       throw problem(
-        `${attribute.code} ${attribute.scopable ? 'needs a channel' : 'is not channel specific'}`
+        `${attribute.code} ${
+          attribute.scopable
+            ? 'needs a channel or a catalog'
+            : 'does not vary by channel and catalog'
+        }`
       );
     }
-    const target = `${attribute.id}:${locale}:${channel}`;
+    if (catalog !== '*' && channel !== '*') throw problem('it names both a catalog and a channel');
+    const target = `${attribute.id}:${locale}:${catalog}:${channel}`;
     if (targets.has(target)) {
-      throw problem(`another column already sets ${attribute.code} at this locale and channel`);
+      throw problem(
+        `another column already sets ${attribute.code} at this locale, catalog and channel`
+      );
     }
     targets.add(target);
 
@@ -276,6 +284,7 @@ export const mappingHash = (mapping: Mapping) =>
               column: column.column,
               attribute_id: column.attribute_id,
               locale: column.locale ?? '*',
+              catalog: column.catalog ?? '*',
               channel: column.channel ?? '*',
               value_map:
                 column.value_map === undefined

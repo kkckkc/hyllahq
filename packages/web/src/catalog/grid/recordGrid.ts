@@ -1,3 +1,4 @@
+import type { ContentScope } from '../contentScope';
 import { t } from '../../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { BULK_MAX_RECORDS, type BulkChange } from '@hyllahq/api-types/recordsContract';
@@ -7,8 +8,8 @@ import { changeFromDraft, editKey, valueCell, type ValueDraft } from '../valueDr
 /** Whether the grid edits the type as text; the rest are edited on the record's own page. */
 export const isGridEditable = (attribute: Attribute) => widgetOf(attribute.type).grid !== undefined;
 
-/** One pending edit: the text typed for an attribute at a locale and channel. */
-export type StagedCell = { attributeId: string; locale: string; channel: string; text: string };
+/** One pending edit: the text typed for an attribute at a locale and scope. */
+export type StagedCell = ContentScope & { attributeId: string; locale: string; text: string };
 
 /** Pending edits by record id, then by cell key (see `editKey`). */
 export type Staged = Record<string, Record<string, StagedCell>>;
@@ -18,12 +19,12 @@ export const stageCell = (
   rowId: string,
   attribute: Attribute,
   locale: string,
-  channel: string,
+  scope: ContentScope,
   text: string,
   saved: string
 ): Staged => {
-  const cell = valueCell(attribute, locale, channel);
-  const key = editKey(attribute.id, cell.locale, cell.channel);
+  const cell = valueCell(attribute, locale, scope);
+  const key = editKey(attribute.id, cell);
   const row = { ...staged[rowId] };
   // Editing back to what is saved drops the change
   if (text === saved) delete row[key];
@@ -53,6 +54,7 @@ export const bulkRecords = (staged: Staged, attributes: ReadonlyMap<string, Attr
         {
           attribute_id: cell.attributeId,
           locale: cell.locale,
+          catalog: cell.catalog,
           channel: cell.channel,
           value: change.action === 'set' ? change.value : null
         }

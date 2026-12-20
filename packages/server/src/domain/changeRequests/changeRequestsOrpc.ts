@@ -87,12 +87,14 @@ const toApiRequests = async (
           'data.view',
           {
             locale: item.locale,
+            catalog: item.catalog,
+            channel: item.channel,
             attributeGroups: groups.get(item.attribute_id) ?? []
           }
         );
         if (right !== 'allowed') continue;
         const attribute = attributeById.get(item.attribute_id);
-        const key = `${item.attribute_id}:${toApi(item.locale)}:${toApi(item.channel)}`;
+        const key = `${item.attribute_id}:${toApi(item.locale)}:${toApi(item.catalog)}:${toApi(item.channel)}`;
         const live = open
           ? ((
               await db.values.getCandidate({
@@ -100,6 +102,7 @@ const toApiRequests = async (
                 entity_id: request.entity_id,
                 attribute_id: item.attribute_id,
                 locale: item.locale,
+                catalog: item.catalog,
                 channel: item.channel,
                 source: 'ui'
               })
@@ -108,6 +111,7 @@ const toApiRequests = async (
         apiItems.push({
           attribute_id: item.attribute_id,
           locale: toApi(item.locale),
+          catalog: toApi(item.catalog),
           channel: toApi(item.channel),
           value: item.value,
           attribute: {

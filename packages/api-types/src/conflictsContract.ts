@@ -31,6 +31,7 @@ export const conflictSchema = z
       label: z.string()
     }),
     locale: scopeSchema,
+    catalog: scopeSchema,
     channel: scopeSchema,
     source: z.string().describe('The upstream source whose change hit the value set by hand'),
     manual_value: z.unknown().describe('The value set by hand'),

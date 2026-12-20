@@ -80,7 +80,7 @@ const userWith = async (
 };
 
 const put = (entity: string, attribute: string, value: unknown, locale = '*') =>
-  send('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/*`, { value });
+  send('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/*/*`, { value });
 
 const quickSearch = async (q: string, cookie = admin, limit?: number) => {
   const query = new URLSearchParams({ q, ...(limit ? { limit: String(limit) } : {}) });

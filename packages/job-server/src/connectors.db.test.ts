@@ -79,7 +79,7 @@ const start = (direction: 'push' | 'pull') =>
 const status = (id: string) => json<ConnectorRun>(call('GET', `${base}/connector-runs/${id}`));
 
 const set = (entity: string, attribute: string, value: unknown) =>
-  json(call('PUT', `${base}/entities/${entity}/values/${ids[attribute]}/*/*`, { value }));
+  json(call('PUT', `${base}/entities/${entity}/values/${ids[attribute]}/*/*/*`, { value }));
 
 const candidate = async (entity: string, attribute: string, source: string) =>
   (
@@ -88,6 +88,7 @@ const candidate = async (entity: string, attribute: string, source: string) =>
       entity_id: entity,
       attribute_id: ids[attribute]!,
       locale: '',
+      catalog: '',
       channel: '',
       source
     })
@@ -141,7 +142,9 @@ describe('a push', () => {
     expect(fixtureCalls.pushed).toHaveLength(1);
     expect(fixtureCalls.pushed[0]).toMatchObject([{ id: item }]);
     expect(fixtureCalls.pushed[0]![0]!.values).toEqual(
-      expect.arrayContaining([{ attribute: 'ext.sum', locale: '*', channel: '*', value: 3 }])
+      expect.arrayContaining([
+        { attribute: 'ext.sum', locale: '*', catalog: '*', channel: '*', value: 3 }
+      ])
     );
   });
 });
@@ -218,7 +221,14 @@ describe('undoing a bulk action', () => {
     const started = await json<{ id: string }>(
       call('POST', `${base}/bulk-actions`, {
         selection: { entity_type_id: typeId, ids: [item] },
-        action: { type: 'set', attribute_id: ids['a'], locale: '*', channel: '*', value: 5 }
+        action: {
+          type: 'set',
+          attribute_id: ids['a'],
+          locale: '*',
+          catalog: '*',
+          channel: '*',
+          value: 5
+        }
       })
     );
     await runJobs(createBulkActionJobs(db));

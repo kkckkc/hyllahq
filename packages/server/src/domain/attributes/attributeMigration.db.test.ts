@@ -134,7 +134,7 @@ const setup = async (attribute: Record<string, unknown>) => {
       (
         await call(
           'PUT',
-          `${base}/entities/${entityId}/values/${created.id}/${locale}/${channel}`,
+          `${base}/entities/${entityId}/values/${created.id}/${locale}/*/${channel}`,
           { value }
         )
       ).status
@@ -246,7 +246,7 @@ describe('attribute migration API', () => {
     );
     const change = {
       kind: 'value',
-      target_key: `${id}|||${source}`,
+      target_key: `${id}||||${source}`,
       old_value: { state: 'active', value: '12' },
       new_value: { state: 'active', value: 12 }
     };
@@ -325,7 +325,7 @@ describe('attribute migration API', () => {
     expect(historyWrite).toHaveBeenCalledOnce();
     expect((await read()).type).toBe('text');
     expect(await db.values.listCandidates('default', [record])).toMatchObject([{ value: '12' }]);
-    expect(await db.values.getResolved('default', record)).toEqual({ [id]: { '|': '12' } });
+    expect(await db.values.getResolved('default', record)).toEqual({ [id]: { '||': '12' } });
     expect(await (await call('GET', historyPath)).json()).toEqual(before);
     expect(await db.events.headSequence('default')).toBe(after);
     expect(await eventsAfter(after)).toEqual([]);
@@ -450,7 +450,7 @@ describe('attribute migration API', () => {
     });
     const before = await state();
     expect(before.candidates).toMatchObject([{ value, number: 0.1 }]);
-    expect(before.resolved).toEqual({ [id]: { '|': value } });
+    expect(before.resolved).toEqual({ [id]: { '||': value } });
 
     const request = { localizable: true, config: { family: 'weight', default_unit: 'kg' } };
     const report = {

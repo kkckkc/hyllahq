@@ -172,7 +172,7 @@ beforeEach(async () => {
       })
     ).id;
   name = await attribute('name', { localizable: true });
-  price = await attribute('price', { type: 'number', config: {} });
+  price = await attribute('price', { type: 'number', config: {}, scopable: true });
   size = await attribute('size');
   const type = await create(`${base}/entity-types`, {
     code: 'product',
@@ -237,7 +237,7 @@ describe('bulk write dry run', () => {
 
     expect(response.results.map(result => result.status)).toEqual(['updated', 'created']);
     expect(response.results[0]?.changes).toEqual([
-      { attribute_id: price, locale: '*', channel: '*', before: 120, after: 130 }
+      { attribute_id: price, locale: '*', catalog: '*', channel: '*', before: 120, after: 130 }
     ]);
     expect(response.results[1]?.changes).toMatchObject([{ before: null, after: 80 }]);
 
@@ -266,7 +266,7 @@ describe('bulk write dry run', () => {
     expect(response.results[0]).toMatchObject({ status: 'unchanged', changes: [] });
     expect(response.results[1]).toMatchObject({
       status: 'error',
-      error: { code: 'invalid', field_errors: { [`${price}:*:*`]: expect.any(String) } }
+      error: { code: 'invalid', field_errors: { [`${price}:*:*:*`]: expect.any(String) } }
     });
   });
 });
@@ -319,6 +319,7 @@ describe('bulk write', () => {
       {
         attribute_id: price,
         locale: '*',
+        catalog: '*',
         channel: '*',
         value: 130,
         source: 'ui'
@@ -347,7 +348,7 @@ describe('bulk write', () => {
       status: 'error',
       error: {
         code: 'invalid',
-        field_errors: { [`${price}:*:*`]: expect.any(String) }
+        field_errors: { [`${price}:*:*:*`]: expect.any(String) }
       }
     });
     expect(response.results[1]?.status).toBe('created');
@@ -394,6 +395,8 @@ describe('bulk write', () => {
     const response = await bulk(
       [
         upsert('SE-1', [{ attribute_id: price, value: 1 }]),
+        upsert('NO-1', [{ attribute_id: price, catalog: 'no', value: 1 }]),
+        // Shared values show in other catalogs too
         upsert('NO-1', [{ attribute_id: price, value: 1 }]),
         // A new record must go into a catalog the writer may edit
         upsert('SE-2'),
@@ -407,6 +410,7 @@ describe('bulk write', () => {
     expect(response.results.map(result => result.error?.code ?? result.status)).toEqual([
       'forbidden',
       'updated',
+      'forbidden',
       'forbidden',
       'created'
     ]);

@@ -5,6 +5,8 @@ export type TranslationSegment = {
   entity_id: string;
   /** The code of the attribute */
   attribute: string;
+  /** `*` when the value is not catalog specific */
+  catalog: string;
   /** `*` when the value is not channel specific */
   channel: string;
   type: 'text' | 'rich_text';

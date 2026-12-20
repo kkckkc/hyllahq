@@ -64,7 +64,7 @@ const runJobs = async () => {
 };
 
 const setName = (id: string, value: string) =>
-  json(call('PUT', `${base}/entities/${id}/values/${attribute}/*/*`, { value }));
+  json(call('PUT', `${base}/entities/${id}/values/${attribute}/*/*/*`, { value }));
 
 const newTarget = (format: 'json' | 'csv') =>
   post<DeliveryTarget>(`${channel}/deliveries`, {

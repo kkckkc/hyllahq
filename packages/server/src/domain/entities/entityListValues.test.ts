@@ -26,26 +26,28 @@ const attribute = (overrides: Partial<AttributeDb>): AttributeDb => ({
 
 describe('listDisplayValue', () => {
   it('prefers the value without locale and channel, then the first', () => {
-    expect(listDisplayValue(attribute({}), { '|': 'plain', 'en|': 'english' })).toBe('plain');
-    expect(listDisplayValue(attribute({}), { 'en|': 'english', 'sv|': 'svenska' })).toBe('english');
+    expect(listDisplayValue(attribute({}), { '||': 'plain', 'en||': 'english' })).toBe('plain');
+    expect(listDisplayValue(attribute({}), { 'en||': 'english', 'sv||': 'svenska' })).toBe(
+      'english'
+    );
   });
 
   it('formats simple types', () => {
-    expect(listDisplayValue(attribute({ type: 'number' }), { '|': 4.5 })).toBe('4.5');
-    expect(listDisplayValue(attribute({ type: 'boolean' }), { '|': false })).toBe('No');
+    expect(listDisplayValue(attribute({ type: 'number' }), { '||': 4.5 })).toBe('4.5');
+    expect(listDisplayValue(attribute({ type: 'boolean' }), { '||': false })).toBe('No');
     const config = { options: [{ code: 'red', label: 'Red' }] };
-    expect(listDisplayValue(attribute({ type: 'select', config }), { '|': 'red' })).toBe('Red');
+    expect(listDisplayValue(attribute({ type: 'select', config }), { '||': 'red' })).toBe('Red');
     expect(
       listDisplayValue(attribute({ type: 'multi_select', config }), {
-        '|': ['red', 'blue']
+        '||': ['red', 'blue']
       })
     ).toBe('Red, blue');
   });
 
   it('has no text for missing values and complex types', () => {
     expect(listDisplayValue(attribute({}), undefined)).toBeNull();
-    expect(listDisplayValue(attribute({}), { '|': '' })).toBeNull();
-    expect(listDisplayValue(attribute({ type: 'price' }), { '|': { EUR: 1 } })).toBeNull();
+    expect(listDisplayValue(attribute({}), { '||': '' })).toBeNull();
+    expect(listDisplayValue(attribute({ type: 'price' }), { '||': { EUR: 1 } })).toBeNull();
   });
 });
 

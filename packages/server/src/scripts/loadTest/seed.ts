@@ -1,3 +1,4 @@
+import { scopeKey } from '../../domain/values/valueScope';
 import { createHash } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -5,7 +6,8 @@ import { createAdminUser } from '../../domain/auth/createAdminUser';
 import type { AttributeDb } from '../../domain/attributes/db/attributesDatabase';
 import {
   loadCompletenessContext,
-  requiredCells
+  requiredCells,
+  scopesOfCell
 } from '../../domain/completeness/completenessService';
 import type { EntityDb } from '../../domain/entities/db/entitiesDatabase';
 import type { ValueCandidateDb } from '../../domain/values/db/valuesDatabase';
@@ -376,6 +378,7 @@ export const seedCatalog = async (
         entity_id: entity.id,
         attribute_id: attributes[code]!,
         locale,
+        catalog: '',
         channel: '',
         source: 'ui',
         state: 'active',
@@ -396,30 +399,33 @@ export const seedCatalog = async (
         outdated.push(
           ...own
             .filter(one => one.locale === 'sv' && one.attribute_id === attributes['name'])
-            .map(({ attribute_id, locale, channel }) => ({
+            .map(({ attribute_id, locale, catalog, channel }) => ({
               workspace_id: WORKSPACE,
               entity_id: entity.id,
               root_id: chain.at(-1),
               attribute_id,
               locale,
+              catalog,
               channel
             }))
         );
       }
       const all = [...own, ...chainCandidates];
       const projection: Record<string, Record<string, unknown>> = {};
-      for (const { attribute_id, locale, channel } of all) {
-        if (projection[attribute_id]?.[`${locale}|${channel}`] !== undefined) continue;
+      for (const { attribute_id, ...candidate } of all) {
+        const { locale, catalog, channel } = candidate;
+        if (projection[attribute_id]?.[scopeKey(candidate)] !== undefined) continue;
         const result = resolveValue({
           chain,
           candidates: all.filter(candidate => candidate.attribute_id === attribute_id),
           locale,
+          catalog,
           channel,
           locales
         });
         if (!result) continue;
         projection[attribute_id] ??= {};
-        projection[attribute_id][`${locale}|${channel}`] = result.value;
+        projection[attribute_id][scopeKey(candidate)] = result.value;
       }
       resolved.push({ workspace_id: WORKSPACE, entity_id: entity.id, resolved: projection });
 
@@ -433,7 +439,7 @@ export const seedCatalog = async (
       );
 
       const filled = new Set(
-        all.map(({ attribute_id, locale, channel }) => `${attribute_id} ${locale} ${channel}`)
+        all.map(candidate => `${candidate.attribute_id} ${scopeKey(candidate)}`)
       );
       const scores = new Map<string, Row & { filled: number; required: number; lacks: string[] }>();
       for (const cell of requiredCells(context, entity)) {
@@ -448,8 +454,7 @@ export const seedCatalog = async (
         scores.set(key, score);
         score.required += 1;
         if (
-          filled.has(`${cell.attributeId} ${cell.valueLocale} ${cell.valueChannel}`) ||
-          filled.has(`${cell.attributeId} ${cell.valueLocale} `)
+          scopesOfCell(cell).some(scope => filled.has(`${cell.attributeId} ${scopeKey(scope)}`))
         ) {
           score.filled += 1;
         } else score.lacks.push(cell.attributeId);

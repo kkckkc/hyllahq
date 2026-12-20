@@ -155,7 +155,7 @@ for (const { driver, create, skip } of databases) {
       entityId: string,
       source: string,
       value: unknown,
-      where: { locale?: string; channel?: string } = {}
+      where: { locale?: string; catalog?: string; channel?: string } = {}
     ) => setValue(db, context, { entityId, attributeId: text.id, source, ...where }, value);
 
     const resolved = async (entityId: string) =>
@@ -184,7 +184,7 @@ for (const { driver, create, skip } of databases) {
       );
       await setValue(db, context, address, 'x');
       expect((await db.values.getResolved('default', id))?.[plain.id]).toEqual({
-        '|': 'x'
+        '||': 'x'
       });
     });
 
@@ -206,6 +206,7 @@ for (const { driver, create, skip } of databases) {
         entityId: id,
         attributeId: text.id,
         locale: 'en',
+        catalog: '',
         channel: 'web',
         source: 'ui'
       };
@@ -253,7 +254,12 @@ for (const { driver, create, skip } of databases) {
       await set(c, 'ui', 'same', { locale: 'sv-SE' });
 
       const holders = (locale: string, value: unknown) =>
-        db.values.listEntityIdsWithValue('default', text.id, locale, '', value);
+        db.values.listEntityIdsWithValue(
+          'default',
+          text.id,
+          { locale, catalog: '', channel: '' },
+          value
+        );
       expect((await holders('en', 'same')).toSorted()).toEqual([a, b].toSorted());
       expect(await holders('sv-SE', 'same')).toEqual([c]);
       expect(await holders('en', 'missing')).toEqual([]);
@@ -265,6 +271,7 @@ for (const { driver, create, skip } of databases) {
         entity_id: randomUUID(),
         attribute_id: text.id,
         locale: '',
+        catalog: '',
         channel: '',
         source: 'ui'
       };
@@ -297,38 +304,39 @@ for (const { driver, create, skip } of databases) {
     it('overrides an ERP value by hand', async () => {
       const id = await entity();
       await set(id, 'erp', 'from erp');
-      expect(await resolved(id)).toEqual({ '|': 'from erp' });
+      expect(await resolved(id)).toEqual({ '||': 'from erp' });
       await set(id, 'ui', 'by hand');
       await set(id, 'erp', 'changed in erp');
-      expect(await resolved(id)).toEqual({ '|': 'by hand' });
+      expect(await resolved(id)).toEqual({ '||': 'by hand' });
       await removeValue(db, context, {
         entityId: id,
         attributeId: text.id,
         source: 'ui'
       });
-      expect(await resolved(id)).toEqual({ '|': 'changed in erp' });
+      expect(await resolved(id)).toEqual({ '||': 'changed in erp' });
     });
 
     it('combines locale fallback with a channel override', async () => {
       const id = await entity();
       await set(id, 'ui', 'english', { locale: 'en' });
       await set(id, 'ui', 'svenska', { locale: 'sv-SE' });
-      await set(id, 'ui', 'svenska webb', { locale: 'sv-SE', channel: 'web' });
+      await set(id, 'ui', 'svenska webb', { locale: 'sv-SE', catalog: '', channel: 'web' });
       await set(id, 'ui', 'suomenruotsi', { locale: 'sv-FI' });
 
       expect(await resolved(id)).toEqual({
-        'en|': 'english',
-        'sv-SE|': 'svenska',
-        'sv-SE|web': 'svenska webb',
-        'sv-FI|': 'suomenruotsi'
+        'en||': 'english',
+        'sv-SE||': 'svenska',
+        'sv-SE||web': 'svenska webb',
+        'sv-FI||': 'suomenruotsi'
       });
 
       // A channel override for sv-FI is a different address that falls back to sv-SE web
       await set(id, 'erp', 'only in finland', {
         locale: 'sv-FI',
+        catalog: '',
         channel: 'print'
       });
-      expect((await resolved(id))?.['sv-FI|print']).toBe('only in finland');
+      expect((await resolved(id))?.['sv-FI||print']).toBe('only in finland');
     });
 
     it('lets sizes inherit from their colour and model, and follow later changes', async () => {
@@ -336,20 +344,20 @@ for (const { driver, create, skip } of databases) {
       const colour = await entity(model);
       const size = await entity(colour);
       await set(model, 'ui', 'model text');
-      expect(await resolved(size)).toEqual({ '|': 'model text' });
+      expect(await resolved(size)).toEqual({ '||': 'model text' });
 
       await set(colour, 'ui', 'colour text');
-      expect(await resolved(size)).toEqual({ '|': 'colour text' });
-      expect(await resolved(model)).toEqual({ '|': 'model text' });
+      expect(await resolved(size)).toEqual({ '||': 'colour text' });
+      expect(await resolved(model)).toEqual({ '||': 'model text' });
 
       await set(size, 'ui', 'size text');
-      expect(await resolved(size)).toEqual({ '|': 'size text' });
+      expect(await resolved(size)).toEqual({ '||': 'size text' });
       await removeValue(db, context, {
         entityId: size,
         attributeId: text.id,
         source: 'ui'
       });
-      expect(await resolved(size)).toEqual({ '|': 'colour text' });
+      expect(await resolved(size)).toEqual({ '||': 'colour text' });
     });
 
     it('keeps proposals out of the result until they are accepted', async () => {
@@ -362,7 +370,7 @@ for (const { driver, create, skip } of databases) {
       await setValue(db, context, address, 'suggestion', { state: 'proposed' });
       expect(await resolved(id)).toEqual({});
       await setValueState(db, context, address, 'active');
-      expect(await resolved(id)).toEqual({ '|': 'suggestion' });
+      expect(await resolved(id)).toEqual({ '||': 'suggestion' });
       await setValueState(db, context, address, 'rejected');
       expect(await resolved(id)).toEqual({});
     });
@@ -387,6 +395,7 @@ for (const { driver, create, skip } of databases) {
         entity_id: id,
         attribute_id: text.id,
         locale: '',
+        catalog: '',
         channel: '',
         source: 'import:erp'
       });
@@ -471,7 +480,7 @@ for (const { driver, create, skip } of databases) {
       const size = await entity(model);
       await set(model, 'ui', 'model');
       await set(size, 'erp', 'size', { locale: 'en' });
-      await set(size, 'ui', 'storlek', { locale: 'sv-SE', channel: 'web' });
+      await set(size, 'ui', 'storlek', { locale: 'sv-SE', catalog: '', channel: 'web' });
 
       const before = [await resolved(model), await resolved(size)];
       await db.values.deleteAllResolved('default');

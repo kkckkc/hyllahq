@@ -18,7 +18,6 @@ export const translations: Translation<typeof en.translations> = {
   noLanguages:
     'Det finns inget att översätta till ännu. Ett språk kan översättas när det är påslaget och faller tillbaka på ett annat, som är källan det översätts från.',
   translate: 'Översätt',
-  allChannels: 'alla kanaler',
   sourceLabel: 'källa',
   changedSinceTranslation: 'ändrad sedan översättningen',
   noSource: 'Källan har inget värde.',

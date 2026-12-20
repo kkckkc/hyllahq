@@ -261,7 +261,7 @@ describe('audit log API', () => {
       base_group_ids: [group.id]
     });
     const entity = await post('/entities', { entity_type_id: type.id });
-    const valuePath = `${base}/entities/${entity.id}/values/${attribute.id}/*/*`;
+    const valuePath = `${base}/entities/${entity.id}/values/${attribute.id}/*/*/*`;
     expect((await call('PUT', valuePath, { value: 'Shoe' })).status).toBe(200);
     expect((await call('PUT', valuePath, { value: 'Boot' })).status).toBe(200);
     expect((await call('DELETE', valuePath)).status).toBe(200);

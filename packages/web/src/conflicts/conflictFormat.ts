@@ -1,3 +1,4 @@
+import { placeParts } from '../catalog/contentScope';
 import { t } from '../i18n/i18n';
 import type {
   ConflictResolution,
@@ -67,6 +68,6 @@ export const resolvedMessage = (resolution: ConflictResolution, source: string) 
       ? t('conflicts.keptByHand')
       : t('conflicts.conflictDismissed');
 
-/** Where on the record the values meet: the locale and channel, or nothing when not scoped. */
-export const conflictScope = (conflict: Pick<ValueConflict, 'locale' | 'channel'>) =>
-  [conflict.locale, conflict.channel].filter(scope => scope !== '*').join(' · ');
+/** Where on the record the values meet: the locale and the catalog or channel, if any. */
+export const conflictScope = (conflict: Pick<ValueConflict, 'locale' | 'catalog' | 'channel'>) =>
+  placeParts(conflict).join(' · ');

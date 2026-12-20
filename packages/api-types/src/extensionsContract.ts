@@ -47,6 +47,7 @@ export const suggestionSchema = z.object({
   id: z.string().describe('The proposal'),
   attribute_id: z.string(),
   locale: scopeSchema,
+  catalog: scopeSchema,
   channel: scopeSchema,
   source: z.string().describe('`ai:` and the code of the provider'),
   state: z.enum(['active', 'proposed', 'rejected']),
@@ -60,6 +61,7 @@ const address = workspaceParam.extend({
   id: z.string().describe('The entity'),
   attribute_id: z.string(),
   locale: scopeSchema,
+  catalog: scopeSchema,
   channel: scopeSchema
 });
 
@@ -67,10 +69,13 @@ const editsValue = access({
   capability: 'data.edit',
   entity: ['id'],
   locale: 'locale',
+  catalog: 'catalog',
+  channel: 'channel',
   attribute: 'attribute_id'
 });
 
-const valuePath = '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}';
+const valuePath =
+  '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}';
 
 /** What the plugins of the installation add beyond the data model. */
 export const extensionsContract = {

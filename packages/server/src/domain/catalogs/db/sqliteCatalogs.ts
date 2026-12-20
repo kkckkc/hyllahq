@@ -55,8 +55,21 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
        OR EXISTS (
          SELECT 1 FROM catalog_entity WHERE workspace_id = ? AND catalog_code = ?)
        OR EXISTS (
-         SELECT 1 FROM member_grant_catalog WHERE workspace_id = ? AND catalog_code = ?)`,
-      [workspaceId, code, workspaceId, code, workspaceId, code, workspaceId, code]
+         SELECT 1 FROM member_grant_catalog WHERE workspace_id = ? AND catalog_code = ?)
+       OR EXISTS (
+         SELECT 1 FROM value_candidate WHERE workspace_id = ? AND catalog = ?)`,
+      [
+        workspaceId,
+        code,
+        workspaceId,
+        code,
+        workspaceId,
+        code,
+        workspaceId,
+        code,
+        workspaceId,
+        code
+      ]
     );
     return row !== null;
   }

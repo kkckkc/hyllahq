@@ -70,7 +70,7 @@ const runJobs = async () => {
 const shown = async (entity: string, attribute: string, locale = '*', channel = '*') => {
   const found = await json<{ value: unknown; from: { source: string }; outdated: boolean } | null>(
     'GET',
-    `/entities/${entity}/values/${attribute}/${locale}/${channel}`
+    `/entities/${entity}/values/${attribute}/${locale}/*/${channel}`
   ).catch(() => null);
   return found ? { value: found.value, source: found.from.source } : null;
 };
@@ -83,9 +83,9 @@ const sources = async (entity: string, attribute: string) =>
     .toSorted();
 
 const set = (entity: string, attribute: string, value: unknown, locale = '*', channel = '*') =>
-  json('PUT', `/entities/${entity}/values/${attribute}/${locale}/${channel}`, { value });
+  json('PUT', `/entities/${entity}/values/${attribute}/${locale}/*/${channel}`, { value });
 const unset = (entity: string, attribute: string) =>
-  json('DELETE', `/entities/${entity}/values/${attribute}/*/*`);
+  json('DELETE', `/entities/${entity}/values/${attribute}/*/*/*`);
 
 const rule = (
   target: string,

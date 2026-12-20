@@ -73,8 +73,8 @@ const userWith = async (username: string, grants: Held[]) => {
   return { id: user.id, cookie: await login(username) };
 };
 
-const path = (entity: string, attribute: string, locale: string, channel = '*') =>
-  `${base}/entities/${entity}/values/${attribute}/${locale}/${channel}`;
+const path = (entity: string, attribute: string, locale: string, channel = '*', catalog = '*') =>
+  `${base}/entities/${entity}/values/${attribute}/${locale}/${catalog}/${channel}`;
 
 const make = async (catalog_codes: string[]) => {
   const response = await call('POST', `${base}/entities`, {
@@ -162,7 +162,8 @@ beforeEach(async () => {
     code: 'name',
     label: 'Name',
     type: 'text',
-    localizable: true
+    localizable: true,
+    scopable: true
   });
   sku = await attribute({ code: 'sku', label: 'SKU', type: 'text' });
   for (const code of ['sweden', 'norway']) {
@@ -244,10 +245,12 @@ describe('roles limited to locales', () => {
     const { cookie } = await userWith('sv-only', [
       { role: 'editor', catalogs: ['sweden'], locales: ['sv-SE'] }
     ]);
-    const put = (entity: string, locale: string) =>
-      call('PUT', path(entity, name, locale), { value: 'x' }, cookie);
+    const put = (entity: string, locale: string, catalog = 'sweden') =>
+      call('PUT', path(entity, name, locale, '*', catalog), { value: 'x' }, cookie);
 
     expect((await put(swe, 'sv-SE')).status).toBe(200);
+    // Norway shows the shared value too
+    expect((await put(swe, 'sv-SE', '*')).status).toBe(403);
     expect((await put(swe, 'en')).status).toBe(403);
     // The other catalog is out of sight altogether
     expect((await put(nor, 'sv-SE')).status).toBe(404);
@@ -258,11 +261,11 @@ describe('roles limited to locales', () => {
       { role: 'editor', catalogs: ['sweden'] },
       { role: 'viewer', locales: ['sv-SE'] }
     ]);
-    const put = (entity: string, locale: string) =>
-      call('PUT', path(entity, name, locale), { value: 'x' }, cookie);
+    const put = (entity: string, locale: string, catalog = '*') =>
+      call('PUT', path(entity, name, locale, '*', catalog), { value: 'x' }, cookie);
 
     // All locales in Sweden, from the first grant
-    expect((await put(swe, 'en')).status).toBe(200);
+    expect((await put(swe, 'en', 'sweden')).status).toBe(200);
     // Norway can be seen at sv-SE, but a viewer cannot change it
     expect((await put(nor, 'sv-SE')).status).toBe(403);
     expect((await call('GET', path(nor, name, 'sv-SE'), undefined, cookie)).status).toBe(200);

@@ -21,12 +21,13 @@ export const ReturnedTranslation = ({
   resolved: Pick<ResolvedValue, 'from' | 'attribute_id'>;
 }) => {
   const workspace = useWorkspaceId();
-  const { entity_id, locale, channel } = resolved.from;
+  const { entity_id, locale, catalog, channel } = resolved.from;
   const provenance = useQuery(
     translationProvenanceQuery(workspace, {
       entity_id,
       attribute_id: resolved.attribute_id,
       locale,
+      catalog,
       channel
     })
   );

@@ -65,6 +65,7 @@ for (const { driver, create, skip } of databases) {
       entity_id: entityId,
       attribute_id: 'a1',
       locale: 'en',
+      catalog: '',
       channel: '',
       source: 'import:erp',
       manual_value: 'By hand',
@@ -118,6 +119,7 @@ for (const { driver, create, skip } of databases) {
         entity_id: id,
         attribute_id: 'a1',
         locale: 'en',
+        catalog: '',
         channel: ''
       });
       expect(open.map(conflict => conflict.source)).toEqual(['import:erp', 'import:plm']);

@@ -42,7 +42,7 @@ for (const { driver, create, skip } of databases) {
       workspace_id: 'default',
       entity_id: 'e1',
       kind: 'value',
-      target_key: 'a1|||ui',
+      target_key: 'a1||||ui',
       old_value: null,
       new_value: { state: 'active', value: 'Shoe' },
       ...overrides

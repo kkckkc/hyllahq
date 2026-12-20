@@ -1,3 +1,4 @@
+import type { ValueScope } from '../values/valueScope';
 import { isDeepStrictEqual } from 'node:util';
 import type { MergeSide } from '@hyllahq/api-types/entitiesContract';
 import { DEFAULT_SOURCES, sourceRank } from '@hyllahq/api-types/attributeOwnership';
@@ -249,9 +250,8 @@ export const planAssets = (
 export const valueChoiceKey = (
   entityId: string,
   attributeId: string,
-  locale: string,
-  channel: string
-) => ['value', entityId, attributeId, locale, channel].join('|');
+  { locale, catalog, channel }: ValueScope
+) => ['value', entityId, attributeId, locale, catalog, channel].join('|');
 
 export const assetChoiceKey = (entityId: string, role: string) =>
   ['asset', entityId, role].join('|');

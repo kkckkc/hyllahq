@@ -231,8 +231,11 @@ describe('dormant values', () => {
       axis_values: { [colour.id]: 'Red' }
     });
     expect(
-      (await call('PUT', `${base}/entities/${root.id}/values/${weight.id}/*/*`, { value: '5 kg' }))
-        .status
+      (
+        await call('PUT', `${base}/entities/${root.id}/values/${weight.id}/*/*/*`, {
+          value: '5 kg'
+        })
+      ).status
     ).toBe(200);
 
     const listValues = async () => {
@@ -256,7 +259,7 @@ describe('dormant values', () => {
     };
 
     expect(await listValues()).toEqual({ [weight.id]: '5 kg' });
-    expect(await inheritedValue()).toEqual({ '|': '5 kg' });
+    expect(await inheritedValue()).toEqual({ '||': '5 kg' });
 
     await setGroups([]);
     expect(await listValues()).toEqual({});
@@ -264,7 +267,7 @@ describe('dormant values', () => {
 
     await setGroups([extra.id]);
     expect(await listValues()).toEqual({ [weight.id]: '5 kg' });
-    expect(await inheritedValue()).toEqual({ '|': '5 kg' });
+    expect(await inheritedValue()).toEqual({ '||': '5 kg' });
   });
 
   it('keeps values when the family changes, hides them, and restores them', async () => {
@@ -294,7 +297,7 @@ describe('dormant values', () => {
     });
 
     const put = (attributeId: string, value: string) =>
-      call('PUT', `${base}/entities/${entity.id}/values/${attributeId}/*/*`, {
+      call('PUT', `${base}/entities/${entity.id}/values/${attributeId}/*/*/*`, {
         value
       });
     expect((await put(name.id, 'Chair')).status).toBe(200);

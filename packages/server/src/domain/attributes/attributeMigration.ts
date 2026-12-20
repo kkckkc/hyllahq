@@ -106,6 +106,7 @@ export const convertValue = (
 const describe = (candidate: ValueCandidateDb) => ({
   entity_id: candidate.entity_id,
   locale: candidate.locale,
+  catalog: candidate.catalog,
   channel: candidate.channel,
   source: candidate.source
 });
@@ -172,12 +173,16 @@ const plan = async (
         ...describe(candidate),
         message: `Set for locale '${candidate.locale}', which the attribute will no longer have`
       });
-    } else if (!scopable && candidate.channel !== '') {
+    } else if (!scopable && (candidate.channel !== '' || candidate.catalog !== '')) {
       discard.push(candidate);
       problems.push({
         kind: 'misplaced_value',
         ...describe(candidate),
-        message: `Set for channel '${candidate.channel}', which the attribute will no longer have`
+        message: `Set for ${
+          candidate.channel !== ''
+            ? `channel '${candidate.channel}'`
+            : `catalog '${candidate.catalog}'`
+        }, which the attribute will no longer have`
       });
     } else if (typeChanges) {
       try {
@@ -255,6 +260,7 @@ export const applyAttributeMigration = async (
         entityId: candidate.entity_id,
         attributeId: attribute.id,
         locale: candidate.locale,
+        catalog: candidate.catalog,
         channel: candidate.channel,
         source: candidate.source
       }
@@ -305,6 +311,7 @@ export const applyAttributeMigration = async (
       entityId: candidate.entity_id,
       old: {
         locale: candidate.locale,
+        catalog: candidate.catalog,
         channel: candidate.channel,
         source: candidate.source,
         state: candidate.state,
@@ -312,6 +319,7 @@ export const applyAttributeMigration = async (
       },
       new: {
         locale: candidate.locale,
+        catalog: candidate.catalog,
         channel: candidate.channel,
         source: candidate.source,
         state: candidate.state,

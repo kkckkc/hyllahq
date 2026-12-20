@@ -1,10 +1,11 @@
 import type { RecordMatch } from '@hyllahq/api-types/recordsContract';
 
-/** A value of a record. The locale and channel are `*` when the value is not scoped by them. */
+/** A value of a record. The locale, catalog and channel are `*` when the value is not scoped by them. */
 export type ConnectorValue = {
   /** The code of the attribute */
   attribute: string;
   locale?: string;
+  catalog?: string;
   channel?: string;
   /** Null removes the value the connector wrote earlier */
   value: unknown;

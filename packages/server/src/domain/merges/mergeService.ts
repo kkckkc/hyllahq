@@ -1,3 +1,4 @@
+import { sourceScope } from '../values/valueScope';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { ORPCError } from '@orpc/server';
@@ -25,7 +26,7 @@ import {
   subtree
 } from '../values/valueService';
 import { readTitles } from '../variants/variantTree';
-import { requireRecordRight } from '../workspace/recordAccess';
+import { groupsByAttribute, requireRecordRight } from '../workspace/recordAccess';
 import { type AddressChange, type MergeChanges, planChanges } from './mergeChanges';
 import { type MergeSnapshot, readSnapshot, revisionOf } from './mergeSnapshot';
 
@@ -46,7 +47,8 @@ type Context = Writer & { changeSet: ChangeSetHandle };
 
 /**
  * Refuses the merge unless the user may change every record it touches: both trees, the other end
- * of each relation that changes, and every record whose reference is rewritten.
+ * of each relation that changes, and every record whose reference is rewritten. Also every value it
+ * changes on a record that stays, as the user may be limited to the values of some catalogs.
  */
 const authorizeMerge = async (
   db: DatabaseAdapter,
@@ -66,6 +68,26 @@ const authorizeMerge = async (
   ]);
   for (const id of ids) {
     await requireRecordRight(db, access, workspace, id, 'data.edit', true);
+  }
+  const groups = await groupsByAttribute(db, workspace);
+  for (const {
+    entityId,
+    attributeId,
+    locale,
+    catalog,
+    channel,
+    before,
+    keep
+  } of changes.addresses) {
+    const own = before.filter(candidate => candidate.entity_id === entityId);
+    const same = own.length === keep.length && keep.every(candidate => own.includes(candidate));
+    if (same) continue;
+    await requireRecordRight(db, access, workspace, entityId, 'data.edit', true, {
+      locale,
+      catalog,
+      channel,
+      attributeGroups: groups.get(attributeId) ?? []
+    });
   }
   const reach = scopeOf(access, 'data.edit');
   if (reach !== 'all' && changes.addedCatalogs.some(code => !reach.includes(code))) {
@@ -119,6 +141,7 @@ const writeCandidate = async (
   const describe = (candidate: ValueCandidateDb | null) =>
     candidate && {
       locale: candidate.locale,
+      catalog: candidate.catalog,
       channel: candidate.channel,
       source: candidate.source,
       state: candidate.state,
@@ -142,6 +165,7 @@ const keyFor = (candidate: ValueCandidateDb, entityId: string): CandidateKey => 
   entity_id: entityId,
   attribute_id: candidate.attribute_id,
   locale: candidate.locale,
+  catalog: candidate.catalog,
   channel: candidate.channel,
   source: candidate.source
 });
@@ -182,8 +206,7 @@ const shownSource = async (
     candidates: (await db.values.listCandidates(workspaceId, chain)).filter(
       candidate => candidate.attribute_id === translation.attribute_id
     ),
-    locale: translation.source_locale!,
-    channel: translation.channel,
+    ...(await sourceScope(db, workspaceId, translation.source_locale!, translation)),
     fallbacks: [],
     ...(snapshot.policies.has(translation.attribute_id)
       ? { sources: snapshot.policies.get(translation.attribute_id)!.sources }
@@ -258,6 +281,7 @@ const applyConflicts = async (
       entity_id: entityId,
       attribute_id: conflict.attribute_id,
       locale: conflict.locale,
+      catalog: conflict.catalog,
       channel: conflict.channel
     };
     const manual = await tx.values.getCandidate({ ...address, source: 'ui' });

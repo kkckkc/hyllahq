@@ -311,9 +311,10 @@ const newEntityRoute = createRoute({
   )
 });
 
-/** The tab of a record, and for the content tab the channel, locale and attribute to open at. */
+/** The tab of a record, and for the content tab the scope, locale and attribute to open at. */
 type EntitySearch = {
   tab?: 'variants' | 'classification' | 'assets' | 'readiness' | 'signals' | 'history';
+  catalog?: string;
   channel?: string;
   locale?: string;
   attribute?: string;
@@ -328,7 +329,7 @@ const entityRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): EntitySearch => {
     const tab = search['tab'];
     const text = (
-      key: 'channel' | 'locale' | 'attribute' | 'comments' | 'thread'
+      key: 'catalog' | 'channel' | 'locale' | 'attribute' | 'comments' | 'thread'
     ): EntitySearch => {
       const value = search[key];
       return typeof value === 'string' && value !== '' ? { [key]: value } : {};
@@ -342,6 +343,7 @@ const entityRoute = createRoute({
       tab === 'history'
         ? { tab }
         : {}),
+      ...text('catalog'),
       ...text('channel'),
       ...text('locale'),
       ...text('attribute'),

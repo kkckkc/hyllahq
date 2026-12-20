@@ -1,11 +1,12 @@
 import { rankFor, type ResolvableCandidate } from './resolveValue';
+import { scopeKey } from './valueScope';
 
 /**
  * The value that wins at each address the entities set themselves: per entity, attribute,
- * locale and channel, the active candidate ranked first by the attribute's ownership policy, as
+ * locale, catalog and channel, the active candidate ranked first by the attribute's ownership policy, as
  * `resolveValue` ranks them, with ties going to the source name. Nothing is inherited or fallen
  * back to, so these are the values a client sets to put the same record back. Sorted by
- * entity, attribute, locale and channel.
+ * entity, attribute, locale, catalog and channel.
  */
 export const ownValues = <C extends ResolvableCandidate & { attribute_id: string }>(
   candidates: readonly C[],
@@ -25,12 +26,7 @@ export const ownValues = <C extends ResolvableCandidate & { attribute_id: string
     if (candidate.state !== 'active') continue;
     const order = rankOf(candidate);
     if (order === null) continue;
-    const key = [
-      candidate.entity_id,
-      candidate.attribute_id,
-      candidate.locale,
-      candidate.channel
-    ].join('\u0000');
+    const key = [candidate.entity_id, candidate.attribute_id, scopeKey(candidate)].join('\u0000');
     const current = best.get(key);
     if (
       current === undefined ||
@@ -48,6 +44,7 @@ export const ownValues = <C extends ResolvableCandidate & { attribute_id: string
         compare(a.entity_id, b.entity_id) ||
         compare(a.attribute_id, b.attribute_id) ||
         compare(a.locale, b.locale) ||
+        compare(a.catalog, b.catalog) ||
         compare(a.channel, b.channel)
     );
 };

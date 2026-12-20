@@ -9,7 +9,12 @@ import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { ValueError } from '../values/valueService';
 import type { EntityChangeDb, HistoryVersionDb } from './db/historyDatabase';
-import { viewableLocales, viewableValues } from '../workspace/recordAccess';
+import {
+  groupsByAttribute,
+  requireRecordRight,
+  viewableLocales,
+  viewableValues
+} from '../workspace/recordAccess';
 import { netChanges, parseValueTargetKey } from './historyService';
 import { RestoreError, restoreEntity } from './restoreService';
 
@@ -135,14 +140,25 @@ const router = base.router({
     restore: base.history.restore.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       try {
-        const sequence = await context.db.core.transaction(tx =>
-          restoreEntity(
+        const sequence = await context.db.core.transaction(async tx => {
+          const groups = await groupsByAttribute(tx, input.workspace);
+          return restoreEntity(
             tx,
             auditContextOf(context.event, input.workspace),
             input.id,
-            input.sequence
-          )
-        );
+            input.sequence,
+            ({ attributeId, locale, catalog, channel }) =>
+              requireRecordRight(
+                tx,
+                context.event.context.access!,
+                input.workspace,
+                input.id,
+                'data.edit',
+                true,
+                { locale, catalog, channel, attributeGroups: groups.get(attributeId) ?? [] }
+              )
+          );
+        });
         return { sequence };
       } catch (error) {
         if (

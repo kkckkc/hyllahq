@@ -172,6 +172,7 @@ const toApiProposals = async (
       entityId: row.entity_id,
       attributeId: row.attribute_id,
       locale: row.locale,
+      catalog: row.catalog,
       channel: row.channel
     };
     const open = row.status === 'proposed';
@@ -179,6 +180,8 @@ const toApiProposals = async (
       open &&
       (await rightOnRecord(db, access, workspace, row.entity_id, 'data.edit', {
         locale: row.locale,
+        catalog: row.catalog,
+        channel: row.channel,
         attributeGroups: groups.get(row.attribute_id) ?? []
       })) === 'allowed';
     result.push({
@@ -195,6 +198,7 @@ const toApiProposals = async (
         type: attribute.type
       },
       locale: toApi(row.locale),
+      catalog: toApi(row.catalog),
       channel: toApi(row.channel),
       provider: row.provider,
       model: row.model,
@@ -519,6 +523,8 @@ const router = base.router({
         const right = row
           ? await rightOnRecord(context.db, access, workspace, row.entity_id, 'data.edit', {
               locale: row.locale,
+              catalog: row.catalog,
+              channel: row.channel,
               attributeGroups: groups.get(row.attribute_id) ?? []
             })
           : 'missing';

@@ -93,7 +93,7 @@ test('works through the translations of a language', async ({ page }) => {
   await expect(queueItem(page, item)).toHaveCount(0);
 
   // A change to the source makes the translation outdated, with the change marked
-  const source = `${base}/entities/${item.entity.id}/values/${item.attribute.id}/en/*`;
+  const source = `${base}/entities/${item.entity.id}/values/${item.attribute.id}/en/*/*`;
   expect(
     (await page.request.put(source, { data: { value: `${item.source.value} Mark II` } })).ok()
   ).toBe(true);
@@ -193,9 +193,13 @@ test('shows glossary terms and suggests earlier translations', async ({ page }) 
   })();
   const address = `${base}/entities/${other.entity.id}/values/${other.attribute.id}`;
   const similar = `${source}s`;
-  expect((await page.request.put(`${address}/en/*`, { data: { value: similar } })).ok()).toBe(true);
+  expect((await page.request.put(`${address}/en/*/*`, { data: { value: similar } })).ok()).toBe(
+    true
+  );
   expect(
-    (await page.request.put(`${address}/${locale}/*`, { data: { value: `${similar} (da)` } })).ok()
+    (
+      await page.request.put(`${address}/${locale}/*/*`, { data: { value: `${similar} (da)` } })
+    ).ok()
   ).toBe(true);
 
   await page.goto(`/default/translations?locale=${locale}`);

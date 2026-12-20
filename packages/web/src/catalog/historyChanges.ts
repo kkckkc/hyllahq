@@ -1,3 +1,4 @@
+import { placeParts } from './contentScope';
 import { t } from '../i18n/i18n';
 import type { HistoryChange } from '@hyllahq/api-types/historyContract';
 import { formatValue } from '../audit/auditDiff';
@@ -49,10 +50,13 @@ const shownAsset = (value: unknown): string | undefined => {
     : t('catalog.assetAsRoleOnly', { name, role, channels: channels.join(', ') });
 };
 
-/** What an `attribute|locale|channel|source` key points at, readable. */
+/** What an `attribute|locale|catalog|channel|source` key points at, readable. */
 const addressLabel = (key: string, names: Names) => {
-  const [attribute = '', locale = '', channel = '', source = ''] = key.split('|');
-  const scope = [locale, channel, source !== 'ui' ? source : ''].filter(Boolean).join(', ');
+  const [attribute = '', locale = '', catalog = '', channel = '', source = ''] = key.split('|');
+  const scope = [
+    ...placeParts({ locale, catalog, channel }),
+    ...(source === '' || source === 'ui' ? [] : [source])
+  ].join(', ');
   return scope ? `${names.attribute(attribute)} (${scope})` : names.attribute(attribute);
 };
 

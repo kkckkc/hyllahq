@@ -109,7 +109,10 @@ const RequestReview = ({
         </TableHeader>
         <TableBody>
           {items.map(item => (
-            <ItemRow key={`${item.attribute_id}:${item.locale}:${item.channel}`} item={item} />
+            <ItemRow
+              key={`${item.attribute_id}:${item.locale}:${item.catalog}:${item.channel}`}
+              item={item}
+            />
           ))}
         </TableBody>
       </Table>

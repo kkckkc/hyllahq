@@ -3,20 +3,23 @@ import { access } from './accessMeta';
 import { z } from 'zod';
 import { policyOriginSchema } from './attributeOwnership';
 
-/** Written in place of a locale or channel for a value that is not scoped by it. Never null. */
+/** Written in place of a locale, catalog or channel for a value that is not scoped by it. Never null. */
 export const unscoped = '*';
 
 export const scopeSchema = z
   .string()
   .min(1)
   .max(64)
-  .describe(`A locale or channel code, or '${unscoped}' for a value that is not scoped by it`);
+  .describe(
+    `A locale, catalog or channel code, or '${unscoped}' for a value that is not scoped by it`
+  );
 
 const address = z.object({
   workspace: z.string(),
   id: z.string().describe('The entity'),
   attribute_id: z.string(),
   locale: scopeSchema,
+  catalog: scopeSchema,
   channel: scopeSchema
 });
 
@@ -61,6 +64,7 @@ const precedenceSchema = z
         z.object({
           entity_id: z.string(),
           locale: scopeSchema,
+          catalog: scopeSchema,
           channel: scopeSchema,
           source: z.string(),
           value: z.unknown(),
@@ -113,6 +117,7 @@ const resolvedValueSchema = z.object({
   from: z.object({
     entity_id: z.string().describe('The entity holding the value; a parent when inherited'),
     locale: scopeSchema,
+    catalog: scopeSchema,
     channel: scopeSchema,
     source: z.string()
   }),
@@ -145,6 +150,7 @@ const resolvedValueSchema = z.object({
 const candidateSchema = z.object({
   attribute_id: z.string(),
   locale: scopeSchema,
+  catalog: scopeSchema,
   channel: scopeSchema,
   source: z.string(),
   state: z.enum(['active', 'proposed', 'rejected']),
@@ -163,6 +169,8 @@ export const valuesContract = {
           capability: 'data.view',
           entity: ['id'],
           locale: 'locale',
+          catalog: 'catalog',
+          channel: 'channel',
           attribute: 'attribute_id'
         })
       )
@@ -170,13 +178,14 @@ export const valuesContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/values',
         description:
-          'Every attribute with a value for the entity, resolved for the locale and channel'
+          'Every attribute with a value for the entity, resolved for the locale and the channel or catalog. A channel also shows the content of the catalog it belongs to, so name only one of them'
       })
       .input(
         z.object({
           workspace: z.string(),
           id: z.string(),
           locale: scopeSchema,
+          catalog: scopeSchema.default(unscoped),
           channel: scopeSchema,
           include_dormant: z
             .enum(['true', 'false'])
@@ -200,12 +209,14 @@ export const valuesContract = {
           capability: 'data.view',
           entity: ['id'],
           locale: 'locale',
+          catalog: 'catalog',
+          channel: 'channel',
           attribute: 'attribute_id'
         })
       )
       .route({
         method: 'GET',
-        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}'
+        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}'
       })
       .input(address)
       .output(resolvedValueSchema),
@@ -215,12 +226,14 @@ export const valuesContract = {
           capability: 'data.edit',
           entity: ['id'],
           locale: 'locale',
+          catalog: 'catalog',
+          channel: 'channel',
           attribute: 'attribute_id'
         })
       )
       .route({
         method: 'PUT',
-        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}'
+        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}'
       })
       .input(
         address.extend({
@@ -237,12 +250,14 @@ export const valuesContract = {
           capability: 'data.edit',
           entity: ['id'],
           locale: 'locale',
+          catalog: 'catalog',
+          channel: 'channel',
           attribute: 'attribute_id'
         })
       )
       .route({
         method: 'POST',
-        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}/mark-current',
+        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}/mark-current',
         description: 'Confirms a translation still holds after its source changed'
       })
       .input(address)
@@ -253,12 +268,14 @@ export const valuesContract = {
           capability: 'data.edit',
           entity: ['id'],
           locale: 'locale',
+          catalog: 'catalog',
+          channel: 'channel',
           attribute: 'attribute_id'
         })
       )
       .route({
         method: 'DELETE',
-        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}'
+        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}'
       })
       .input(address)
       .output(z.object({ ok: z.boolean() }))

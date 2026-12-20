@@ -12,11 +12,11 @@ export class PostgresTranslationMemoryDatabase
 {
   private insert(entry: MemoryEntryDb) {
     return this.sql`
-      INSERT INTO translation_memory (workspace_id, entity_id, attribute_id, locale, channel,
+      INSERT INTO translation_memory (workspace_id, entity_id, attribute_id, locale, catalog, channel,
         source_locale, source_text, source_normalized, source_length, target_text, origin,
         updated_at)
       VALUES (${entry.workspace_id}, ${entry.entity_id}, ${entry.attribute_id}, ${entry.locale},
-        ${entry.channel}, ${entry.source_locale}, ${entry.source_text},
+        ${entry.catalog}, ${entry.channel}, ${entry.source_locale}, ${entry.source_text},
         ${entry.source_normalized}, ${entry.source_length}, ${entry.target_text},
         ${entry.origin}, ${entry.updated_at})
     `;
@@ -25,7 +25,7 @@ export class PostgresTranslationMemoryDatabase
   async remember(entry: MemoryEntryDb) {
     await this.sql`
       ${this.insert(entry)}
-      ON CONFLICT (workspace_id, entity_id, attribute_id, locale, channel) DO UPDATE SET
+      ON CONFLICT (workspace_id, entity_id, attribute_id, locale, catalog, channel) DO UPDATE SET
         source_locale = excluded.source_locale, source_text = excluded.source_text,
         source_normalized = excluded.source_normalized, source_length = excluded.source_length,
         target_text = excluded.target_text, origin = excluded.origin,
@@ -36,7 +36,7 @@ export class PostgresTranslationMemoryDatabase
   async rememberIfNew(entry: MemoryEntryDb) {
     await this.sql`
       ${this.insert(entry)}
-      ON CONFLICT (workspace_id, entity_id, attribute_id, locale, channel) DO NOTHING
+      ON CONFLICT (workspace_id, entity_id, attribute_id, locale, catalog, channel) DO NOTHING
     `.catch(normalizePostgresError);
   }
 
@@ -77,14 +77,14 @@ export class PostgresTranslationMemoryDatabase
     const from =
       after === null
         ? this.sql``
-        : this.sql`AND (entity_id, attribute_id, locale, channel, source) >
-            (${after.entity_id}, ${after.attribute_id}, ${after.locale}, ${after.channel},
-              ${after.source})`;
+        : this.sql`AND (entity_id, attribute_id, locale, catalog, channel, source) >
+            (${after.entity_id}, ${after.attribute_id}, ${after.locale}, ${after.catalog},
+              ${after.channel}, ${after.source})`;
     const rows = await this.sql<TranslatedValueKey[]>`
-      SELECT entity_id, attribute_id, locale, channel, source FROM value_candidate
+      SELECT entity_id, attribute_id, locale, catalog, channel, source FROM value_candidate
       WHERE workspace_id = ${workspaceId} AND state = 'active' AND source_locale IS NOT NULL
         ${from}
-      ORDER BY entity_id, attribute_id, locale, channel, source
+      ORDER BY entity_id, attribute_id, locale, catalog, channel, source
       LIMIT ${limit}
     `.catch(normalizePostgresError);
     return [...rows];

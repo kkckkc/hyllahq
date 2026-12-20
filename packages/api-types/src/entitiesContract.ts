@@ -130,7 +130,7 @@ export const entitySearchFilterShape = {
     .optional()
     .describe(
       "Only records in the channel's catalog, all of them when it has none; " +
-        "`attribute_filters` then match the channel's values"
+        '`attribute_filters` then match the values it shows, those of its catalog included'
     ),
   locale: z
     .string()
@@ -231,11 +231,12 @@ export const entityColumnSchema = z.object({
 export const initialValueSchema = z.object({
   attribute_id: z.string(),
   locale: scopeSchema.default(unscoped),
+  catalog: scopeSchema.default(unscoped),
   channel: scopeSchema.default(unscoped),
   value: z.unknown()
 });
 
-/** Sent with a rejected create: the message per value, keyed `attribute_id:locale:channel`. */
+/** Sent with a rejected create: the message per value, keyed `attribute_id:locale:catalog:channel`. */
 export type CreateFieldErrors = Record<string, string>;
 
 export const mergeSideSchema = z.enum(['survivor', 'merged']);
@@ -251,6 +252,7 @@ export const mergeChoiceSchema = z.object({
   merged_entity_id: z.string().describe('The record or variant that goes away'),
   attribute_id: z.string().nullable().describe('Set for a value'),
   locale: z.string().describe('`*` for a value without a locale, and for assets'),
+  catalog: z.string().describe('`*` for a value without a catalog, and for assets'),
   channel: z.string().describe('`*` for a value without a channel, and for assets'),
   role: z.string().nullable().describe('The asset role, set for an asset'),
   survivor_value: z.unknown().describe('The shown value, or the asset linked in the role'),

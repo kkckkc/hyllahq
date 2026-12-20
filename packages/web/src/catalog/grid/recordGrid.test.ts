@@ -1,3 +1,4 @@
+import { channelScope, sharedScope } from '../contentScope';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { describe, expect, it } from 'vitest';
 import {
@@ -26,30 +27,40 @@ const price = {
 
 describe('stageCell', () => {
   it('keeps an edit and drops it when it is put back', () => {
-    const staged = stageCell({}, 'r1', text, 'sv-SE', 'web', 'Stol', 'Chair');
+    const staged = stageCell({}, 'r1', text, 'sv-SE', channelScope('web'), 'Stol', 'Chair');
     expect(staged).toEqual({
-      r1: { 'a1:sv-SE:*': { attributeId: 'a1', locale: 'sv-SE', channel: '*', text: 'Stol' } }
+      r1: {
+        'a1:sv-SE:*:*': {
+          attributeId: 'a1',
+          locale: 'sv-SE',
+          catalog: '*',
+          channel: '*',
+          text: 'Stol'
+        }
+      }
     });
     expect(countStaged(staged)).toBe(1);
-    expect(stageCell(staged, 'r1', text, 'sv-SE', 'web', 'Chair', 'Chair')).toEqual({});
+    expect(stageCell(staged, 'r1', text, 'sv-SE', channelScope('web'), 'Chair', 'Chair')).toEqual(
+      {}
+    );
   });
 });
 
 describe('bulkRecords', () => {
   it('sends numbers as numbers and an emptied cell as null', () => {
-    let staged = stageCell({}, 'r1', price, 'en', '*', '12.5', '');
-    staged = stageCell(staged, 'r2', text, 'en', '*', '', 'Old');
+    let staged = stageCell({}, 'r1', price, 'en', sharedScope, '12.5', '');
+    staged = stageCell(staged, 'r2', text, 'en', sharedScope, '', 'Old');
     const attributes = new Map([text, price].map(a => [a.id, a]));
     expect(bulkRecords(staged, attributes)).toEqual([
       {
         ref: 'r1',
         match: { id: 'r1' },
-        values: [{ attribute_id: 'a2', locale: '*', channel: '*', value: 12.5 }]
+        values: [{ attribute_id: 'a2', locale: '*', catalog: '*', channel: '*', value: 12.5 }]
       },
       {
         ref: 'r2',
         match: { id: 'r2' },
-        values: [{ attribute_id: 'a1', locale: 'en', channel: '*', value: null }]
+        values: [{ attribute_id: 'a1', locale: 'en', catalog: '*', channel: '*', value: null }]
       }
     ]);
   });
@@ -57,21 +68,21 @@ describe('bulkRecords', () => {
 
 describe('save results', () => {
   const staged = {
-    r1: { k: { attributeId: 'a1', locale: '*', channel: '*', text: 'x' } },
-    r2: { k: { attributeId: 'a1', locale: '*', channel: '*', text: 'y' } }
+    r1: { k: { attributeId: 'a1', locale: '*', catalog: '*', channel: '*', text: 'x' } },
+    r2: { k: { attributeId: 'a1', locale: '*', catalog: '*', channel: '*', text: 'y' } }
   };
   const results = [
     { ref: 'r1', status: 'updated' as const },
     {
       ref: 'r2',
       status: 'error' as const,
-      error: { message: 'bad', field_errors: { 'a1:*:*': 'Too long' } }
+      error: { message: 'bad', field_errors: { 'a1:*:*:*': 'Too long' } }
     }
   ];
 
   it('keeps the rows that failed, with their messages', () => {
     expect(Object.keys(settle(staged, results))).toEqual(['r2']);
-    expect(cellErrors(results)).toEqual({ r2: { 'a1:*:*': 'Too long' } });
+    expect(cellErrors(results)).toEqual({ r2: { 'a1:*:*:*': 'Too long' } });
   });
 });
 

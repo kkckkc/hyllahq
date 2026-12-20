@@ -19,16 +19,18 @@ export class PostgresConflictsDatabase extends PostgresDatabaseBase implements C
         updated_at = ${conflict.updated_at}
       WHERE workspace_id = ${conflict.workspace_id} AND entity_id = ${conflict.entity_id}
         AND attribute_id = ${conflict.attribute_id} AND locale = ${conflict.locale}
-        AND channel = ${conflict.channel} AND source = ${conflict.source} AND status = 'open'
+        AND catalog = ${conflict.catalog} AND channel = ${conflict.channel}
+        AND source = ${conflict.source} AND status = 'open'
       RETURNING *
     `.catch(normalizePostgresError);
     if (updated[0]) return updated[0];
     const inserted = await this.sql<ConflictDb[]>`
-      INSERT INTO value_conflict (id, workspace_id, entity_id, attribute_id, locale, channel,
+      INSERT INTO value_conflict (id, workspace_id, entity_id, attribute_id, locale, catalog, channel,
         source, manual_value, upstream_value, job, status, resolved_by, resolved_at, created_at,
         updated_at)
       VALUES (${conflict.id}, ${conflict.workspace_id}, ${conflict.entity_id},
-        ${conflict.attribute_id}, ${conflict.locale}, ${conflict.channel}, ${conflict.source},
+        ${conflict.attribute_id}, ${conflict.locale}, ${conflict.catalog}, ${conflict.channel},
+        ${conflict.source},
         ${this.json(conflict.manual_value)}, ${this.json(conflict.upstream_value)},
         ${conflict.job}, 'open', NULL, NULL, ${conflict.created_at}, ${conflict.updated_at})
       RETURNING *
@@ -41,7 +43,7 @@ export class PostgresConflictsDatabase extends PostgresDatabaseBase implements C
       SELECT * FROM value_conflict
       WHERE workspace_id = ${address.workspace_id} AND entity_id = ${address.entity_id}
         AND attribute_id = ${address.attribute_id} AND locale = ${address.locale}
-        AND channel = ${address.channel} AND status = 'open'
+        AND catalog = ${address.catalog} AND channel = ${address.channel} AND status = 'open'
       ORDER BY source
     `.catch(normalizePostgresError);
   }

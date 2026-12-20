@@ -124,7 +124,7 @@ beforeEach(async () => {
     });
     const id = result.results[0].id as string;
     const [attribute] = await json('GET', '/attributes');
-    await json('PUT', `/entities/${id}/values/${attribute.id}/en/*`, { value: title });
+    await json('PUT', `/entities/${id}/values/${attribute.id}/en/*/*`, { value: title });
     return id;
   };
   record = await create(['retail'], 'SKU-1', 'Rain jacket');

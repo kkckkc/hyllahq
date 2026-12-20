@@ -118,10 +118,12 @@ export const buildPublication = async (
   }
   const pending =
     plan.options.timing.mode === 'after_reviews'
-      ? await db.changeRequests.countPending(workspace, [...reviewIds], code, [
-          '',
-          ...shaping.locales
-        ])
+      ? await db.changeRequests.countPending(
+          workspace,
+          [...reviewIds],
+          { catalog: channel.catalog_code ?? '', channel: code },
+          ['', ...shaping.locales]
+        )
       : 0;
   if (pending > 0 && plan.state === 'waiting_reviews') return { pending } as const;
 

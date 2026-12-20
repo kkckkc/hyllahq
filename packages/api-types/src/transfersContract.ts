@@ -23,6 +23,7 @@ export const attributeColumnSchema = z.object({
   column: columnHeader,
   attribute_id: z.string(),
   locale: scopeSchema.default(unscoped),
+  catalog: scopeSchema.default(unscoped),
   channel: scopeSchema.default(unscoped),
   value_map: z
     .record(z.string(), z.string())
@@ -163,6 +164,9 @@ export const exportSpecSchema = z.object({
     .min(1)
     .max(50)
     .describe(`The locales of localizable attributes; '${unscoped}' for the others alone`),
+  content_catalog: scopeSchema
+    .default(unscoped)
+    .describe('Exports the values this catalog shows; leave out when exporting for a channel'),
   channel: scopeSchema.default(unscoped),
   identifier_system: systemSchema
     .optional()

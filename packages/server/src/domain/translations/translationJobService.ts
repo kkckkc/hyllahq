@@ -1,3 +1,4 @@
+import { sourceScope, type ValueScope } from '../values/valueScope';
 import { randomUUID } from 'node:crypto';
 import type { Access } from '@hyllahq/api-types/permissions';
 import {
@@ -33,8 +34,9 @@ const QUEUE_PAGE = 1000;
 const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
 const jobNotFound = () => new ORPCError('NOT_FOUND', { message: 'Translation job not found' });
 
-const valueKey = (row: Pick<TranslationWorkRow, 'entity_id' | 'attribute_id' | 'channel'>) =>
-  `${row.entity_id}/${row.attribute_id}/${toApi(row.channel)}`;
+const valueKey = (
+  row: Pick<TranslationWorkRow, 'entity_id' | 'attribute_id' | 'catalog' | 'channel'>
+) => `${row.entity_id}/${row.attribute_id}/${toApi(row.catalog)}/${toApi(row.channel)}`;
 
 const hasModel = async (db: DatabaseAdapter, workspace: string, config: AiConfig) =>
   resolveModelSettings(await db.ai.getConfig(workspace), config) !== null;
@@ -152,7 +154,9 @@ export const sendJob = async (
     service: string;
     name?: string | undefined;
     entity_type_id?: string | undefined;
-    items?: { entity_id: string; attribute_id: string; channel: string }[] | undefined;
+    items?:
+      | { entity_id: string; attribute_id: string; catalog: string; channel: string }[]
+      | undefined;
   }
 ): Promise<TranslationJob> => {
   const isAi = input.service === AI_TRANSLATION_SERVICE;
@@ -176,7 +180,15 @@ export const sendJob = async (
   const wanted =
     input.items === undefined
       ? null
-      : new Set(input.items.map(item => valueKey({ ...item, channel: toStored(item.channel) })));
+      : new Set(
+          input.items.map(item =>
+            valueKey({
+              ...item,
+              catalog: toStored(item.catalog),
+              channel: toStored(item.channel)
+            })
+          )
+        );
   const rows = await pickValues(db, workspace, scope, wanted, most);
   if (wanted !== null && rows.length < wanted.size) {
     const found = new Set(rows.map(valueKey));
@@ -201,7 +213,7 @@ export const sendJob = async (
         db,
         workspace,
         row.entity_id,
-        { locale: locale.fallback_code, channel: row.channel },
+        { locale: locale.fallback_code, catalog: row.catalog, channel: row.channel },
         { readable: reaches(row.entity_id) }
       )
     ).find(value => value.attribute_id === row.attribute_id)?.value;
@@ -214,14 +226,14 @@ export const sendJob = async (
       entity_id: row.entity_id,
       attribute_id: row.attribute_id,
       locale: locale.code,
+      catalog: row.catalog,
       channel: row.channel,
       source_value: source,
       source_sequence: await db.values.latestChangeSequence(
         workspace,
         chain,
         row.attribute_id,
-        locale.fallback_code,
-        row.channel
+        await sourceScope(db, workspace, locale.fallback_code, row)
       ),
       status: 'sent',
       value: null,
@@ -324,6 +336,7 @@ export const getJob = async (
     failed_items: failed.map(item => ({
       entity_id: item.entity_id,
       attribute_id: item.attribute_id,
+      catalog: toApi(item.catalog),
       channel: toApi(item.channel),
       error: item.error
     }))
@@ -387,12 +400,13 @@ export const cancelJob = async (
 export const translationProvenance = async (
   db: DatabaseAdapter,
   workspace: string,
-  input: { entity_id: string; attribute_id: string; locale: string; channel: string }
+  input: { entity_id: string; attribute_id: string } & ValueScope
 ): Promise<TranslationProvenance> => {
   const found = await db.translations.latestReturned(workspace, {
     entity_id: input.entity_id,
     attribute_id: input.attribute_id,
     locale: input.locale,
+    catalog: toStored(input.catalog),
     channel: toStored(input.channel)
   });
   if (found === null) {

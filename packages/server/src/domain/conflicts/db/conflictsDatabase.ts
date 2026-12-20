@@ -7,6 +7,8 @@ export type ConflictDb = {
   attribute_id: string;
   /** `''` when not localised */
   locale: string;
+  /** `''` when not catalog specific */
+  catalog: string;
   /** `''` when not channel specific */
   channel: string;
   /** The upstream source, such as `import:erp` */
@@ -27,6 +29,7 @@ export type ConflictAddress = {
   entity_id: string;
   attribute_id: string;
   locale: string;
+  catalog: string;
   channel: string;
 };
 

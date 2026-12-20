@@ -269,12 +269,14 @@ const restoreOther = async (
  * Returns a record to its state as of a version by writing the difference as a new version. The
  * whole restore is one change set, labelled with the version it returns to. Returns the sequence
  * of the new version, or null when the record already is as it was. Run in a transaction.
+ * `authorizeValue` throws for a value the caller may not change, before anything is written.
  */
 export const restoreEntity = async (
   tx: DatabaseAdapter,
   context: Context,
   entityId: string,
-  sequence: number
+  sequence: number,
+  authorizeValue?: (target: ReturnType<typeof parseValueTargetKey>) => Promise<void>
 ) => {
   const { workspaceId } = context;
   await tx.catalogs.lockAssortment(workspaceId, entityId);
@@ -293,6 +295,11 @@ export const restoreEntity = async (
     await tx.history.listChangesBetween(workspaceId, entityId, sequence, NEWEST)
   ).filter(change => change.kind !== 'conflict');
   if (net.length === 0) return null;
+  if (authorizeValue) {
+    for (const change of net) {
+      if (change.kind === 'value') await authorizeValue(parseValueTargetKey(change.target_key));
+    }
+  }
 
   const fields = net.filter(change => change.kind === 'field');
   if (fields.some(change => change.target_key === 'entity_type_id' && change.old === null)) {

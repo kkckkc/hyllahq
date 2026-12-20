@@ -56,7 +56,7 @@ const create = async () =>
   (await json<{ id: string }>(call('POST', `${base}/entities`, { entity_type_id: typeId }))).id;
 
 const path = (entity: string, attribute: string) =>
-  `${base}/entities/${entity}/values/${ids[attribute]}/*/*`;
+  `${base}/entities/${entity}/values/${ids[attribute]}/*/*/*`;
 
 const set = async (entity: string, attribute: string, value: unknown) =>
   json(call('PUT', path(entity, attribute), { value }));
@@ -67,6 +67,7 @@ const candidate = async (entity: string, attribute: string, source: string) =>
     entity_id: entity,
     attribute_id: ids[attribute]!,
     locale: '',
+    catalog: '',
     channel: '',
     source
   });

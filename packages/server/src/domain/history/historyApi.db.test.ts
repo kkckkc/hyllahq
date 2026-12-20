@@ -120,7 +120,7 @@ const setup = async () => {
 };
 
 const put = (entityId: string, attributeId: string, value: unknown) =>
-  call('PUT', `${base}/entities/${entityId}/values/${attributeId}/*/*`, {
+  call('PUT', `${base}/entities/${entityId}/values/${attributeId}/*/*/*`, {
     value
   });
 

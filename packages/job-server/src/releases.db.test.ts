@@ -71,7 +71,7 @@ const runJobs = async (
 };
 
 const setName = (value: string) =>
-  json(call('PUT', `${base}/entities/${product}/values/${attribute}/en/*`, { value }));
+  json(call('PUT', `${base}/entities/${product}/values/${attribute}/en/*/*`, { value }));
 
 const createRelease = (ids?: string[]) =>
   post<Release>(`${channel}/releases`, {
@@ -111,14 +111,15 @@ beforeEach(async () => {
     code: 'basic',
     label: 'Basic'
   });
-  const createAttribute = (code: string, localizable = false) =>
+  const createAttribute = (code: string, varies = false) =>
     post<{ id: string }>(`${base}/attributes`, {
       code,
       label: code,
       type: 'text',
       config: {},
       group_ids: [group.id],
-      localizable
+      localizable: varies,
+      scopable: varies
     });
   attribute = (await createAttribute('name', true)).id;
   const size = (await createAttribute('size')).id;
@@ -205,6 +206,28 @@ it('captures when the job runs and sends the same rows after records and channel
     (await call('POST', `${channel}/deliveries/${mismatched.id}/run`, { release_id: release.id }))
       .status
   ).toBe(400);
+});
+
+it('captures the content of the catalog the channel is in', async () => {
+  await post(`${base}/catalogs`, { code: 'retail', label: 'Retail' });
+  await post(`${base}/entities/${product}/catalogs`, { catalog_code: 'retail' });
+  await json(call('PATCH', channel, { catalog_code: 'retail' }));
+  await json(
+    call('PUT', `${base}/entities/${product}/values/${attribute}/en/retail/*`, { value: 'Retail' })
+  );
+  const release = await createRelease([product]);
+  const target = await post<DeliveryTarget>(`${channel}/deliveries`, {
+    name: 'Download',
+    method: 'file',
+    locale: 'en'
+  });
+  await runJobs();
+  const delivery = `${channel}/deliveries/${target.id}`;
+  const run = await post<DeliveryRun>(`${delivery}/run`, { release_id: release.id });
+  await runJobs();
+  expect(await json(call('GET', `${delivery}/runs/${run.id}/file`))).toMatchObject([
+    { entity_id: variant, values: { [attribute]: 'Retail' } }
+  ]);
 });
 
 it('resolves filter selections and reports a failed capture when no active rows are eligible', async () => {
@@ -457,7 +480,7 @@ it('replaces the first attempt report when a scheduled delivery retries', async 
   expect(sent[0]).not.toContain(draft);
 
   await json(
-    call('PUT', `${base}/entities/${draft}/values/${attribute}/en/*`, { value: 'Now valid' })
+    call('PUT', `${base}/entities/${draft}/values/${attribute}/en/*/*`, { value: 'Now valid' })
   );
   await runJobs(createReleaseJob(db), job, () => new Date(start.getTime() + 61_000));
   expect(sent[1]).toContain(draft);

@@ -93,6 +93,7 @@ export const aiProposalSchema = z.object({
   entity: z.object({ id: z.string(), entity_type_id: z.string(), title: z.string() }),
   attribute: z.object({ id: z.string(), code: z.string(), label: z.string(), type: z.string() }),
   locale: scopeSchema,
+  catalog: scopeSchema,
   channel: scopeSchema,
   provider: z.string(),
   model: z.string(),

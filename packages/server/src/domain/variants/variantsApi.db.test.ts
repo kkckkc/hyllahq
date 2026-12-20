@@ -60,7 +60,7 @@ const sizeOf = (parent: Json, value: string) =>
   created({ parent_id: parent.id, axis_values: { [size]: value } });
 
 const put = (entityId: string, attributeId: string, value: unknown) =>
-  call('PUT', `${base}/entities/${entityId}/values/${attributeId}/*/*`, {
+  call('PUT', `${base}/entities/${entityId}/values/${attributeId}/*/*/*`, {
     value
   });
 
@@ -489,7 +489,7 @@ describe('value overrides', () => {
 
     // Removing an override inherits again
     const remove = (id: string) =>
-      call('DELETE', `${base}/entities/${id}/values/${description}/*/*`);
+      call('DELETE', `${base}/entities/${id}/values/${description}/*/*/*`);
     expect((await remove(medium.id)).status).toBe(200);
     expect(await valueFor(medium.id, description)).toMatchObject({
       value: 'Crimson jacket',
@@ -517,7 +517,7 @@ describe('value overrides', () => {
     await put(red.id, description, 'Red jacket');
 
     expect((await overridable(description, false)).status).toBe(400);
-    await call('DELETE', `${base}/entities/${red.id}/values/${description}/*/*`);
+    await call('DELETE', `${base}/entities/${red.id}/values/${description}/*/*/*`);
     expect((await overridable(description, false)).status).toBe(200);
   });
 

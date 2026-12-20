@@ -1,3 +1,5 @@
+import type { ValueScope } from '../../values/valueScope';
+
 /**
  * Where a value to translate stands in its target locale: `missing` has no value there yet,
  * `outdated` has one whose source changed since, and `done` has an up-to-date one.
@@ -9,6 +11,8 @@ export type TranslationWorkRow = {
   entity_id: string;
   entity_type_id: string;
   attribute_id: string;
+  /** `''` when not catalog specific */
+  catalog: string;
   /** `''` when not channel specific */
   channel: string;
   status: TranslationWorkStatus;
@@ -25,7 +29,10 @@ export type TranslationScope = {
   locale: string;
   sourceLocale: string;
   entityTypeId?: string;
-  /** Only records in these catalogs, and their variants. */
+  /**
+   * Only records in these catalogs and their variants, and of those only the values set for one of
+   * these catalogs or their channels: shared values are not for someone limited to catalogs.
+   */
   inCatalogs?: readonly string[];
   /** Only these attributes. */
   attributeIds?: readonly string[];
@@ -41,7 +48,7 @@ export type TranslationQueueFilter = TranslationScope & {
   statuses: readonly Exclude<TranslationWorkStatus, 'done'>[];
   stage: TranslationStage;
   /** Continues after this value, in the order of the list. */
-  after?: Pick<TranslationWorkRow, 'entity_id' | 'attribute_id' | 'channel'>;
+  after?: Pick<TranslationWorkRow, 'entity_id' | 'attribute_id' | 'catalog' | 'channel'>;
   limit: number;
 };
 
@@ -94,6 +101,8 @@ export type TranslationJobItemDb = {
   entity_id: string;
   attribute_id: string;
   locale: string;
+  /** `''` when not catalog specific */
+  catalog: string;
   /** `''` when not channel specific */
   channel: string;
   /** The source value as it was sent */
@@ -124,20 +133,20 @@ export type TranslationJobQuery = {
 };
 
 export type TranslationsDatabase = {
-  /** The values still to translate, by record, attribute and channel. */
+  /** The values still to translate, by record, attribute, catalog and channel. */
   listQueue(workspaceId: string, filter: TranslationQueueFilter): Promise<TranslationWorkRow[]>;
   counts(workspaceId: string, scope: TranslationScope): Promise<TranslationCounts>;
   /**
    * What a source value was at a change sequence: the latest change at or before it to the
-   * attribute at the locale, on the record or an ancestor, at the channel or for every channel.
+   * attribute at the locale, on the record or an ancestor, at the scope or a wider one. `catalog`
+   * of the scope is the one the channel belongs to, when it names a channel.
    * Null when nothing had changed by then.
    */
   sourceAt(
     workspaceId: string,
     chain: readonly string[],
     attributeId: string,
-    locale: string,
-    channel: string,
+    scope: ValueScope,
     sequence: number
   ): Promise<{ value: unknown } | null>;
 
@@ -175,6 +184,6 @@ export type TranslationsDatabase = {
    */
   latestReturned(
     workspaceId: string,
-    address: { entity_id: string; attribute_id: string; locale: string; channel: string }
+    address: { entity_id: string; attribute_id: string } & ValueScope
   ): Promise<{ job: TranslationJobDb; item: TranslationJobItemDb } | null>;
 };

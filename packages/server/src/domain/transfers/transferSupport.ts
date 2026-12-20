@@ -1,3 +1,4 @@
+import { loadCatalogOf, type ValueScope } from '../values/valueScope';
 import { randomUUID } from 'node:crypto';
 import {
   type Access,
@@ -120,12 +121,18 @@ export const recordRights = async (
     return { record: true, value: () => true };
   }
   const catalogs = (await recordCatalogs(db, workspaceId, entityId)) ?? [];
+  const catalogOf = await loadCatalogOf(db, workspaceId);
   return {
     /** Whether the record itself is in reach. */
     record: authorize(access, capability, { catalogs }),
-    /** Whether a value at the locale (`''` for none) of an attribute in the groups is. */
-    value: (locale: string, attributeGroups: readonly string[]) =>
-      authorize(access, capability, { catalogs, locale, attributeGroups })
+    /** Whether a value at the scope of an attribute in the groups is. */
+    value: (scope: ValueScope, attributeGroups: readonly string[]) =>
+      authorize(access, capability, {
+        catalogs,
+        locale: scope.locale,
+        attributeGroups,
+        valueCatalog: catalogOf(scope)
+      })
   };
 };
 

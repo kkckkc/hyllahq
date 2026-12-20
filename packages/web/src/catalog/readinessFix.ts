@@ -1,7 +1,15 @@
 import type { ReadinessIssue } from '@hyllahq/api-types/readinessContract';
 
-/** Where the content tab opens: the channel and locale to edit in, and the attribute to show. */
-export type ContentFocus = { channel?: string; locale?: string; attribute?: string };
+/**
+ * Where the content tab opens: the catalog or channel and the locale to edit in, and the attribute
+ * to show.
+ */
+export type ContentFocus = {
+  catalog?: string;
+  channel?: string;
+  locale?: string;
+  attribute?: string;
+};
 
 /** What can be done about an issue, from the record's readiness. */
 export type FixAction =

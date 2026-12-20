@@ -1,3 +1,4 @@
+import type { ContentScope } from './contentScope';
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 
@@ -7,20 +8,21 @@ export const entityQuery = (workspace: string, entityId: string) =>
     queryFn: () => api.entities.get({ workspace, id: entityId })
   });
 
-/** Every value of the entity resolved for one locale and channel. */
+/** Every value of the entity as a channel or catalog shows it in one locale. */
 export const entityValuesQuery = (
   workspace: string,
   entityId: string,
   locale: string,
-  channel: string
+  { catalog, channel }: ContentScope
 ) =>
   queryOptions({
-    queryKey: ['values', workspace, entityId, locale, channel],
+    queryKey: ['values', workspace, entityId, locale, catalog, channel],
     queryFn: () =>
       api.values.list({
         workspace,
         id: entityId,
         locale,
+        catalog,
         channel,
         include_dormant: 'false'
       })

@@ -202,7 +202,7 @@ type PluginAiProvider = {
 `request` holds the attribute, the locale and channel, optional instructions from the user and the
 values of the record. Only values the user may read are given to the provider.
 
-`POST .../entities/{id}/values/{attribute}/{locale}/{channel}/suggestions` with
+`POST .../entities/{id}/values/{attribute}/{locale}/{catalog}/{channel}/suggestions` with
 `{"provider": "example.template"}` stores the answer as a proposal, which does not show until it is
 accepted with `.../suggestions/{provider}/accept`; `/reject` sets it aside. The value is checked as
 any value is. The model, the request and whatever the provider returns as `input` (such as the

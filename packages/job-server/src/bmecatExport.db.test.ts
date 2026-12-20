@@ -137,7 +137,7 @@ describe('BMEcat delivery', () => {
       status: 'active'
     });
     const setValue = (attribute: string, value: unknown) =>
-      json(call('PUT', `${base}/entities/${cable.id}/values/${attribute}/*/*`, { value }));
+      json(call('PUT', `${base}/entities/${cable.id}/values/${attribute}/*/*/*`, { value }));
     await setValue(title, 'Cable 3x1.5');
     await setValue(attributeOf('EF000001'), { amount: 1.5, unit: 'mm' });
     await setValue(attributeOf('EF000002'), 'ev000001');

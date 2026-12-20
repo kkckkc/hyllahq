@@ -19,15 +19,16 @@ export class SqliteAnomaliesDatabase extends SqliteDatabaseBase implements Anoma
     this.run('DELETE FROM anomaly WHERE workspace_id = ?', [workspaceId]);
     for (const anomaly of anomalies) {
       this.run(
-        `INSERT INTO anomaly (id, workspace_id, entity_id, attribute_id, locale, channel, kind,
-           currency, value, value_hash, detail, detected_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO anomaly (id, workspace_id, entity_id, attribute_id, locale, catalog, channel,
+           kind, currency, value, value_hash, detail, detected_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           anomaly.id,
           workspaceId,
           anomaly.entity_id,
           anomaly.attribute_id,
           anomaly.locale,
+          anomaly.catalog,
           anomaly.channel,
           anomaly.kind,
           anomaly.currency,

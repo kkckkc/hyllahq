@@ -14,6 +14,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { writeValues } from '../records/bulkWrite';
 import { applyTranslation } from '../translations/translationApply';
 import { readTitles } from '../variants/variantTree';
+import { sameScope } from '../values/valueScope';
 import { isValueRefusal, keyOf } from '../values/valueService';
 import { toApi, toStored } from '../values/valuesOrpc';
 import { toAccess } from '../workspace/access';
@@ -37,21 +38,23 @@ export type Actor = {
 const notFound = () => new ORPCError('NOT_FOUND', { message: 'Change request not found' });
 const wrongState = (message: string) => new ORPCError('CONFLICT', { message });
 
-const valueKey = (item: Pick<ChangeRequestItemDb, 'attribute_id' | 'locale' | 'channel'>) =>
-  `${item.attribute_id}:${toApi(item.locale)}:${toApi(item.channel)}`;
+const valueKey = (
+  item: Pick<ChangeRequestItemDb, 'attribute_id' | 'locale' | 'catalog' | 'channel'>
+) => `${item.attribute_id}:${toApi(item.locale)}:${toApi(item.catalog)}:${toApi(item.channel)}`;
 
 /** The value set by hand at an address; null when there is none. */
 const currentValue = async (
   db: DatabaseAdapter,
   workspaceId: string,
   entityId: string,
-  item: Pick<ChangeRequestItemDb, 'attribute_id' | 'locale' | 'channel'>
+  item: Pick<ChangeRequestItemDb, 'attribute_id' | 'locale' | 'catalog' | 'channel'>
 ) => {
   const candidate = await db.values.getCandidate(
     keyOf(workspaceId, {
       entityId,
       attributeId: item.attribute_id,
       locale: item.locale,
+      catalog: item.catalog,
       channel: item.channel,
       source: UI_SOURCE
     })
@@ -65,13 +68,15 @@ const requireValueRights = async (
   access: Access,
   workspace: string,
   entityId: string,
-  items: readonly Pick<ChangeRequestItemDb, 'attribute_id' | 'locale'>[],
+  items: readonly Pick<ChangeRequestItemDb, 'attribute_id' | 'locale' | 'catalog' | 'channel'>[],
   capability: 'data.edit' | 'data.approve'
 ) => {
   const groups = await groupsByAttribute(db, workspace);
   for (const item of items) {
     await requireRecordRight(db, access, workspace, entityId, capability, true, {
       locale: item.locale,
+      catalog: item.catalog,
+      channel: item.channel,
       attributeGroups: groups.get(item.attribute_id) ?? []
     });
   }
@@ -81,6 +86,7 @@ const toValues = (items: readonly ChangeRequestItemDb[]) =>
   items.map(item => ({
     attribute_id: item.attribute_id,
     locale: toApi(item.locale),
+    catalog: toApi(item.catalog),
     channel: toApi(item.channel),
     value: item.value ?? null
   }));
@@ -123,6 +129,7 @@ export const stage = async (
       request_id: requestId,
       attribute_id: input.attribute_id,
       locale: toStored(input.locale),
+      catalog: toStored(input.catalog),
       channel: toStored(input.channel),
       value: input.value ?? null,
       base_value: null as unknown
@@ -246,6 +253,8 @@ const notifyApprovers = async (
     for (const item of items) {
       const right = await rightOnRecord(db, access, workspace, request.entity_id, 'data.approve', {
         locale: item.locale,
+        catalog: item.catalog,
+        channel: item.channel,
         attributeGroups: groups.get(item.attribute_id) ?? []
       });
       if (right !== 'allowed') may = false;
@@ -462,10 +471,7 @@ export const approveRequest = async (
     const rest: ChangeRequestItemDb[] = [];
     for (const item of items) {
       const returned = translated.find(
-        candidate =>
-          candidate.attribute_id === item.attribute_id &&
-          candidate.locale === item.locale &&
-          candidate.channel === item.channel
+        candidate => candidate.attribute_id === item.attribute_id && sameScope(candidate, item)
       );
       const job = returned && (await tx.translations.getJob(actor.workspaceId, returned.job_id));
       if (!returned || !job) {
@@ -558,6 +564,8 @@ export const mayApprove = async (
       'data.approve',
       {
         locale: item.locale,
+        catalog: item.catalog,
+        channel: item.channel,
         attributeGroups: groups.get(item.attribute_id) ?? []
       }
     );

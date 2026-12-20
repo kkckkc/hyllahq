@@ -16,7 +16,7 @@ const resolved = (
   source: string,
   conflicts: ResolvedValue['conflicts'] = []
 ): Pick<ResolvedValue, 'from' | 'conflicts'> => ({
-  from: { entity_id: 'e', locale: '*', channel: '*', source },
+  from: { entity_id: 'e', locale: '*', catalog: '*', channel: '*', source },
   conflicts
 });
 
@@ -106,6 +106,7 @@ describe('precedenceNotes', () => {
           {
             entity_id: 'self',
             locale: 'sv-SE',
+            catalog: '*',
             channel: '*',
             source: 'supplier',
             value: 'S',
@@ -117,6 +118,7 @@ describe('precedenceNotes', () => {
           {
             entity_id: 'parent',
             locale: '*',
+            catalog: '*',
             channel: '*',
             source: 'import:erp',
             value: 'E-1',
@@ -128,6 +130,7 @@ describe('precedenceNotes', () => {
           {
             entity_id: 'parent',
             locale: '*',
+            catalog: '*',
             channel: '*',
             source: 'ui',
             value: 'by hand',

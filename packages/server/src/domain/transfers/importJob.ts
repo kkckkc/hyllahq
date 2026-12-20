@@ -68,6 +68,7 @@ type Column = {
   attribute: AttributeDb;
   mapping: AttributeColumn;
   locale: string;
+  catalog: string;
   channel: string;
   field: string;
 };
@@ -143,14 +144,16 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
         throw new PermanentJobError(`The attribute of column '${mapping.column}' is gone`);
       }
       const locale = mapping.locale ?? '*';
+      const catalog = mapping.catalog ?? '*';
       const channel = mapping.channel ?? '*';
       columns.push({
         index,
         attribute,
         mapping,
         locale: toStoredScope(locale),
+        catalog: toStoredScope(catalog),
         channel: toStoredScope(channel),
-        field: `${attribute.code}:${locale}:${channel}`
+        field: `${attribute.code}:${locale}:${catalog}:${channel}`
       });
     }
     const groups = await groupsByAttribute(db, workspaceId);
@@ -541,6 +544,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           entityId: target,
           attributeId: column.attribute.id,
           locale: column.locale,
+          catalog: column.catalog,
           channel: column.channel,
           source: payload.source
         };
@@ -553,13 +557,14 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
             entity_id: target,
             attribute_id: address.attributeId,
             locale: address.locale,
+            catalog: address.catalog,
             channel: address.channel,
             source: address.source
           })) === null
         ) {
           continue;
         }
-        if (!rights.value(column.locale, groups.get(column.attribute.id) ?? [])) {
+        if (!rights.value(column, groups.get(column.attribute.id) ?? [])) {
           valueError('forbidden', 'You do not have access to change this value');
           continue;
         }

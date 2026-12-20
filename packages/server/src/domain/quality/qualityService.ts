@@ -1,3 +1,4 @@
+import { scopeKey, type ValueScope } from '../values/valueScope';
 import { createHash } from 'node:crypto';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { countWords, qualityScore } from '@hyllahq/api-types/quality';
@@ -84,8 +85,8 @@ const attributeSet = (context: CompletenessContext, entity: EntityDb) => {
 const proseOf = (attribute: AttributeDb, value: unknown) =>
   findAttributeType(attribute.type)?.prose?.(value, attribute.config) ?? null;
 
-const address = (attributeId: string, locale: string, channel: string) =>
-  `${attributeId}\u0000${locale}\u0000${channel}`;
+const address = (attributeId: string, scope: ValueScope) =>
+  `${attributeId}\u0000${scopeKey(scope)}`;
 
 /**
  * Scores one entity on the criteria of its type, for each channel and locale. Values count as they
@@ -116,7 +117,7 @@ export const evaluateEntity = async (
     .filter(candidate => candidate.state === 'active' && !isEmpty(candidate.value))
     .toSorted((a, b) => chain.indexOf(a.entity_id) - chain.indexOf(b.entity_id));
   for (const candidate of candidates) {
-    const key = address(candidate.attribute_id, candidate.locale, candidate.channel);
+    const key = address(candidate.attribute_id, candidate);
     if (!values.has(key)) values.set(key, candidate);
   }
   const completeness = criteria.some(c => c.kind === 'completeness')
@@ -169,10 +170,20 @@ export const evaluateEntity = async (
     for (const locale of locales.length > 0 ? locales : ['']) {
       const valueAt = (attribute: AttributeDb) => {
         const at = attribute.localizable ? locale : '';
-        return (
-          values.get(address(attribute.id, at, attribute.scopable ? channel.code : '')) ??
-          values.get(address(attribute.id, at, ''))
-        );
+        const scopes: ValueScope[] = [
+          { locale: at, catalog: '', channel: attribute.scopable ? channel.code : '' },
+          {
+            locale: at,
+            catalog: attribute.scopable ? (channel.catalog_code ?? '') : '',
+            channel: ''
+          },
+          { locale: at, catalog: '', channel: '' }
+        ];
+        for (const scope of scopes) {
+          const value = values.get(address(attribute.id, scope));
+          if (value) return value;
+        }
+        return undefined;
       };
       const present = inSet.flatMap(attribute => {
         const candidate = valueAt(attribute);

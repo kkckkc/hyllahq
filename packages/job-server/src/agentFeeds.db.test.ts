@@ -130,7 +130,9 @@ describe('OpenAI product feed', () => {
         ...body
       });
     const chair = await create({ variant_definition_id: definition.id });
-    await json(call('PUT', `${base}/entities/${chair.id}/values/${title}/*/*`, { value: 'Chair' }));
+    await json(
+      call('PUT', `${base}/entities/${chair.id}/values/${title}/*/*/*`, { value: 'Chair' })
+    );
     const red = await create({ parent_id: chair.id, axis_values: { [colour]: 'red' } });
     const blue = await create({ parent_id: chair.id, axis_values: { [colour]: 'blue' } });
 

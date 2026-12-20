@@ -6,6 +6,7 @@ export type CommentThreadDb = {
   attribute_id: string | null;
   /** `''` for a value that is not scoped by it, and for the record. */
   locale: string;
+  catalog: string;
   channel: string;
   created_by: string | null;
   resolved_by: string | null;

@@ -36,6 +36,7 @@ const anomalySchema = z.object({
   title: z.string().nullable(),
   attribute_id: z.string(),
   locale: z.string().describe("'' when the value has none"),
+  catalog: z.string().describe("'' when the value has none"),
   channel: z.string().describe("'' when the value has none"),
   currency: z.string().describe("The currency of the suspicious price; '' for other values"),
   value: z.unknown(),

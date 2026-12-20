@@ -1,11 +1,17 @@
+import type { ValueScope } from '../valueScope';
+
 export type CandidateState = 'active' | 'proposed' | 'rejected';
 
-/** Where a candidate lives. `''` means not localised or not channel specific. */
+/**
+ * Where a candidate lives. `''` means not localised, or not specific to a catalog or channel. A
+ * value is shared, for one catalog or for one channel: `catalog` and `channel` are never both set.
+ */
 export type CandidateKey = {
   workspace_id: string;
   entity_id: string;
   attribute_id: string;
   locale: string;
+  catalog: string;
   channel: string;
   source: string;
 };
@@ -56,6 +62,7 @@ export type ValueChangeDb = Omit<CandidateKey, 'workspace_id'> & {
 export type SearchValueDb = {
   attribute_id: string;
   locale: string;
+  catalog: string;
   channel: string;
   /** What filters and facets match exactly; null for long texts, numbers and measurements. */
   value_key: string | null;
@@ -64,7 +71,7 @@ export type SearchValueDb = {
   number: number | null;
 };
 
-/** Resolved values by attribute id, then `locale|channel`. */
+/** Resolved values by attribute id, then `locale|catalog|channel` (see `scopeKey`). */
 export type ResolvedValues = Record<string, Record<string, unknown>>;
 
 export type ValuesDatabase = {
@@ -77,14 +84,13 @@ export type ValuesDatabase = {
   /** The entities holding a candidate of the source */
   listEntityIdsBySource(workspaceId: string, source: string): Promise<string[]>;
   /**
-   * The entities holding an active candidate with exactly this value at the attribute, locale
-   * and channel, whatever the source. Used to keep values unique.
+   * The entities holding an active candidate with exactly this value at the attribute and scope,
+   * whatever the source. Used to keep values unique.
    */
   listEntityIdsWithValue(
     workspaceId: string,
     attributeId: string,
-    locale: string,
-    channel: string,
+    scope: ValueScope,
     value: unknown
   ): Promise<string[]>;
   getCandidate(key: CandidateKey): Promise<ValueCandidateDb | null>;
@@ -106,14 +112,14 @@ export type ValuesDatabase = {
   latestCandidateChangeSequence(key: CandidateKey): Promise<number | null>;
   /**
    * The newest change sequence among changes to the attribute at the locale on the entities, in
-   * the channel or without one; 0 when there is none. Used to tell when a source has moved on.
+   * the scope or a wider one; 0 when there is none. For a channel, `catalog` is the catalog it
+   * belongs to. Used to tell when a source has moved on.
    */
   latestChangeSequence(
     workspaceId: string,
     entityIds: string[],
     attributeId: string,
-    locale: string,
-    channel: string
+    scope: ValueScope
   ): Promise<number>;
   listChangeSets(workspaceId: string): Promise<ChangeSetDb[]>;
 

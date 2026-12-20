@@ -381,32 +381,41 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
 
   /**
    * That the row `s` is what the asked locale and channel read on its entity: its own value at
-   * them, or one without locale or channel that nothing more specific replaces.
+   * them or for the catalog of the channel, or one without locale, channel or catalog that nothing
+   * more specific replaces.
    */
-  private scopeCondition({ locale, channel }: EntityMatchFilter) {
+  private scopeCondition(workspaceId: string, { locale, channel }: EntityMatchFilter) {
     if (locale === undefined && channel === undefined) return { sql: '', params: [] as string[] };
     const params: string[] = [];
     const parts: string[] = [];
+    // The catalog the channel is in, which is the same for every row
+    const catalog = `COALESCE(
+      (SELECT h.catalog_code FROM channel h WHERE h.workspace_id = ? AND h.code = ?), '')`;
     if (locale !== undefined) {
       parts.push(`s.locale IN (?, '')`);
       params.push(locale);
     }
     if (channel !== undefined) {
-      parts.push(`s.channel IN (?, '')`);
-      params.push(channel);
+      parts.push(`s.channel IN (?, '') AND s.catalog IN (${catalog}, '')`);
+      params.push(channel, workspaceId, channel);
     }
     const better: string[] = [];
     if (locale !== undefined) {
       better.push(
         channel === undefined
-          ? `(s.locale = '' AND o.locale = ? AND o.channel = s.channel)`
-          : `(s.locale = '' AND o.locale = ? AND o.channel IN (?, ''))`
+          ? `(s.locale = '' AND o.locale = ? AND o.channel = s.channel AND o.catalog = s.catalog)`
+          : `(s.locale = '' AND o.locale = ? AND o.channel IN (?, '')
+              AND o.catalog IN (${catalog}, ''))`
       );
-      params.push(locale, ...(channel === undefined ? [] : [channel]));
+      params.push(locale, ...(channel === undefined ? [] : [channel, workspaceId, channel]));
     }
     if (channel !== undefined) {
-      better.push(`(o.locale = s.locale AND s.channel = '' AND o.channel = ?)`);
-      params.push(channel);
+      better.push(
+        `(o.locale = s.locale AND s.channel = '' AND o.channel = ?)`,
+        `(o.locale = s.locale AND s.channel = '' AND s.catalog = '' AND o.catalog <> ''
+            AND o.catalog = ${catalog})`
+      );
+      params.push(channel, workspaceId, channel);
     }
     parts.push(`NOT EXISTS (SELECT 1 FROM search_value o
       WHERE o.workspace_id = s.workspace_id AND o.entity_id = s.entity_id
@@ -435,7 +444,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       parts.push(`s.${number === null ? 'value_key' : 'number'} ${operator} ?`);
       params.push(number ?? bound);
     }
-    const scope = this.scopeCondition(filter);
+    const scope = this.scopeCondition(workspaceId, filter);
     const reach = this.reachCondition(filter, 's', 's.root_id');
     const family = this.inFamily(attribute_id);
     return {
@@ -666,7 +675,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         [...params, workspaceId, workspaceId, workspaceId]
       );
     }
-    const scope = this.scopeCondition(filter);
+    const scope = this.scopeCondition(workspaceId, filter);
     const reach = this.reachCondition(filter, 's', 's.root_id');
     const family = this.inFamily(facetId);
     return count(

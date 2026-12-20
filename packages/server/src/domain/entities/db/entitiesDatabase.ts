@@ -86,7 +86,10 @@ export type EntityMatchFilter = {
   in_catalogs?: readonly string[];
   /** Only entities that, or whose variants, are in this category or one below it. */
   category_id?: string;
-  /** Only entities in the channel's catalog; also the channel `attribute_filters` read. */
+  /**
+   * Only entities in the channel's catalog; also the channel `attribute_filters` read, with the
+   * values for its catalog where it has none of its own.
+   */
   channel?: string;
   /** The locale `attribute_filters` read localised values in. */
   locale?: string;

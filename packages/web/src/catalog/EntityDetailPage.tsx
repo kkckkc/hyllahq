@@ -1,3 +1,12 @@
+import {
+  catalogScope,
+  channelScope,
+  type ContentScope,
+  scopeId,
+  sharedScope,
+  valueCatalogOf
+} from './contentScope';
+import { ScopeTabs } from './ScopeTabs';
 import { BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
 import { GenerateContentDialog, hasContentGeneration } from '../ai/GenerateContentDialog';
 import { aiStatusQuery } from '../ai/aiQueries';
@@ -80,7 +89,7 @@ import { signalSummaryQuery } from './signalsQueries';
 import { SignalsPanel } from './SignalsPanel';
 import { ancestorsOf, ownerLevel, variantLabel } from './variantTree';
 import {
-  type ValueDraft,
+  type CellEdit,
   changeFromDraft,
   draftFromValue,
   editKey,
@@ -88,8 +97,6 @@ import {
   valueCell
 } from './valueDraft';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-
-const ALL_CHANNELS = 'all';
 
 const statusHints: Record<EntityStatus, string> = {
   get draft() {
@@ -101,14 +108,6 @@ const statusHints: Record<EntityStatus, string> = {
   get archived() {
     return t('catalog.hintArchived');
   }
-};
-
-/** An unsaved edit, with the cell it belongs to so it survives a change of locale or channel. */
-type PendingEdit = {
-  attribute: Attribute;
-  locale: string;
-  channel: string;
-  draft: ValueDraft;
 };
 
 const without = <T,>(record: Record<string, T>, key: string): Record<string, T> =>
@@ -130,7 +129,7 @@ const recordTitle = (
   return fallback;
 };
 
-/** One record: its values by attribute group, for a chosen locale and channel. */
+/** One record: its values by attribute group, for a chosen locale and scope. */
 export const EntityDetailPage = ({
   entityTypeId,
   entityId,
@@ -181,16 +180,17 @@ export const EntityDetailPage = ({
     enabled: entity.data !== undefined && entity.data.variant_definition_id !== null
   });
 
-  const [channel, setChannel] = useState(focus.channel ?? ALL_CHANNELS);
+  // Null until one is picked or linked to
+  const [chosenScope, setScope] = useState<ContentScope | null>(null);
   const [locale, setLocale] = useState<string | null>(focus.locale ?? null);
-  // A link to a value opens the content tab at its channel and locale
+  // A link to a value opens the content tab at its scope and locale
   useEffect(() => {
-    if (focus.channel !== undefined) setChannel(focus.channel);
+    if (focus.catalog !== undefined) setScope(catalogScope(focus.catalog));
+    else if (focus.channel !== undefined) setScope(channelScope(focus.channel));
     if (focus.locale !== undefined) setLocale(focus.locale);
-  }, [focus.channel, focus.locale]);
+  }, [focus.catalog, focus.channel, focus.locale]);
 
   const channelList = channels.data ?? [];
-  const selectedChannel = channelList.find(candidate => candidate.code === channel);
   // Editing and reading can be limited to the catalogs the record's root is in and to locales
   const catalogs = useQuery(entityCatalogsQuery(workspace, entityId));
   const catalogCodes = useMemo(
@@ -198,6 +198,14 @@ export const EntityDetailPage = ({
     [catalogs.data]
   );
   const access = useAccess();
+  /** Whether the user may change some values that belong to the catalog, or with '' shared ones. */
+  const editsValuesOf = (valueCatalog: string) =>
+    access !== undefined &&
+    localesOf(access, 'data.edit', { catalogs: catalogCodes, valueCatalog }).length > 0;
+  // Users limited to a catalog start at its content, since the shared values are not theirs to edit
+  const ownCatalog = editsValuesOf('') ? undefined : catalogCodes.find(editsValuesOf);
+  const scope = chosenScope ?? (ownCatalog === undefined ? sharedScope : catalogScope(ownCatalog));
+  const selectedChannel = channelList.find(candidate => candidate.code === scope.channel);
   const readableLocales = access
     ? localesOf(access, 'data.view', { catalogs: catalogCodes })
     : 'all';
@@ -233,20 +241,18 @@ export const EntityDetailPage = ({
     }
   }, [localeList, locale]);
 
-  // Values that are not scoped by channel are stored under '*', which is what 'all' stands for
-  const channelCode = channel === ALL_CHANNELS ? '*' : channel;
   const values = useQuery({
-    ...entityValuesQuery(workspace, entityId, locale ?? '', channelCode),
+    ...entityValuesQuery(workspace, entityId, locale ?? '', scope),
     enabled: locale !== null
   });
 
   const queryClient = useQueryClient();
-  const [pending, setPending] = useState<Record<string, PendingEdit>>({});
+  const [pending, setPending] = useState<Record<string, CellEdit>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const pendingCount = Object.keys(pending).length;
 
   const markCurrent = useMutation({
-    mutationFn: (address: { attribute_id: string; locale: string; channel: string }) =>
+    mutationFn: (address: ContentScope & { attribute_id: string; locale: string }) =>
       api.values.markCurrent({ workspace, id: entityId, ...address }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
@@ -269,6 +275,7 @@ export const EntityDetailPage = ({
           id: entityId,
           attribute_id: edit.attribute.id,
           locale: edit.locale,
+          catalog: edit.catalog,
           channel: edit.channel
         };
         try {
@@ -301,15 +308,38 @@ export const EntityDetailPage = ({
   const editableLocales = access ? localesOf(access, 'data.edit', { catalogs: catalogCodes }) : [];
   const canEditValues = canEdit || editableLocales === 'all' || editableLocales.length > 0;
   // A user limited to attribute groups edits the values of the attributes in them
-  const canEditCell = (cellLocale: string, attribute: Pick<Attribute, 'group_ids' | 'sources'>) =>
+  const mayEdit = (
+    cell: ContentScope & { locale: string },
+    attribute: Pick<Attribute, 'group_ids'>,
+    valueCatalog?: string
+  ) =>
     access !== undefined &&
-    // An attribute another source owns is read-only here, whatever the user's role
-    isUiEditable(attribute.sources) &&
     authorize(access, 'data.edit', {
       catalogs: catalogCodes,
-      locale: cellLocale,
-      attributeGroups: attribute.group_ids
+      locale: cell.locale,
+      attributeGroups: attribute.group_ids,
+      ...(valueCatalog === undefined ? {} : { valueCatalog })
     });
+  const canEditCell = (
+    cell: ContentScope & { locale: string },
+    attribute: Pick<Attribute, 'group_ids' | 'sources'>
+  ) =>
+    // An attribute another source owns is read-only here, whatever the user's role
+    isUiEditable(attribute.sources) && mayEdit(cell, attribute, valueCatalogOf(cell, channelList));
+  /** Why a user limited to some catalogs can read a value but not change it. */
+  const catalogLock = (cell: ContentScope & { locale: string }, attribute: Attribute) => {
+    const valueCatalog = valueCatalogOf(cell, channelList);
+    if (!mayEdit(cell, attribute) || mayEdit(cell, attribute, valueCatalog)) return undefined;
+    return {
+      label: t('catalog.readOnly'),
+      note:
+        valueCatalog !== ''
+          ? t('catalog.belongsToAnotherCatalog')
+          : attribute.scopable && ownCatalog !== undefined
+            ? t('catalog.sharedSetItForYourCatalog')
+            : t('catalog.sharedWithOtherCatalogs')
+    };
+  };
   const [dialog, setDialog] = useState<'archive' | 'delete' | 'merge' | 'move' | 'propose' | null>(
     null
   );
@@ -331,7 +361,7 @@ export const EntityDetailPage = ({
       replace: true
     });
   const commentsOf = (attribute: Attribute) => {
-    const cell = valueCell(attribute, locale ?? '*', channelCode);
+    const cell = valueCell(attribute, locale ?? '*', scope);
     return {
       open: openCount(threads.filter(item => isAtValue(item, attribute.id, cell))),
       onShow: () => showComments(attribute.id)
@@ -474,8 +504,15 @@ export const EntityDetailPage = ({
    * What stops an attribute being edited here: another source owns it, or it belongs to another
    * level of the tree.
    */
-  const lockOf = (attribute: Attribute, valueFrom: string | undefined, overriding: boolean) =>
-    ownershipLock(attribute) ?? variantLockOf(attribute, valueFrom, overriding);
+  const lockOf = (
+    attribute: Attribute,
+    cell: ContentScope & { locale: string },
+    valueFrom: string | undefined,
+    overriding: boolean
+  ) =>
+    ownershipLock(attribute) ??
+    variantLockOf(attribute, valueFrom, overriding) ??
+    catalogLock(cell, attribute);
   const variantLockOf = (
     attribute: Attribute,
     valueFrom: string | undefined,
@@ -603,7 +640,7 @@ export const EntityDetailPage = ({
           <GenerateContentDialog
             selection={{ entity_type_id: entityTypeId, ids: [entityId] }}
             selectionLabel={title}
-            initialChannel={channel}
+            initialChannel={scope.channel}
             initialLocale={locale}
             onClose={() => setGenerateOpen(false)}
           />
@@ -893,21 +930,12 @@ export const EntityDetailPage = ({
             </div>
           )}
           <span className={styles.spacer} />
-          <fieldset aria-label={t('common.channel')} className={styles.tabs}>
-            {[{ code: ALL_CHANNELS, label: t('catalog.noChannel') }, ...channelList].map(
-              candidate => (
-                <button
-                  key={candidate.code}
-                  type="button"
-                  aria-pressed={channel === candidate.code}
-                  className={styles.tab}
-                  onClick={() => setChannel(candidate.code)}
-                >
-                  {candidate.label}
-                </button>
-              )
-            )}
-          </fieldset>
+          <ScopeTabs
+            catalogs={catalogs.data ?? []}
+            channels={channelList}
+            scope={scope}
+            onChange={setScope}
+          />
           <Select
             items={localeList.map(item => ({
               value: item.code,
@@ -1031,7 +1059,7 @@ export const EntityDetailPage = ({
                     <ul className={styles.missing}>
                       {validation.data?.issues.map(issue => (
                         <li
-                          key={`${issue.code}:${issue.attribute_id}:${issue.locale}:${issue.channel}:${issue.message}`}
+                          key={`${issue.code}:${issue.attribute_id}:${issue.locale}:${issue.catalog}:${issue.channel}:${issue.message}`}
                         >
                           {issue.message}
                         </li>
@@ -1052,8 +1080,8 @@ export const EntityDetailPage = ({
                     <div className={styles.fields}>
                       {section.attributes.map(attribute => {
                         const resolved = byAttribute.get(attribute.id);
-                        const cell = valueCell(attribute, locale, channelCode);
-                        const key = editKey(attribute.id, cell.locale, cell.channel);
+                        const cell = valueCell(attribute, locale, scope);
+                        const key = editKey(attribute.id, cell);
                         // Its own value for an attribute that a level above owns, whether or not that
                         // level has a value of its own
                         const overridden =
@@ -1061,7 +1089,7 @@ export const EntityDetailPage = ({
                           ownerLevel(definition.levels, attribute.id) < level &&
                           resolved?.from.entity_id === entityId &&
                           resolved.from.locale === cell.locale &&
-                          resolved.from.channel === cell.channel;
+                          scopeId(resolved.from) === scopeId(cell);
                         return (
                           <AttributeValueField
                             key={attribute.id}
@@ -1069,14 +1097,17 @@ export const EntityDetailPage = ({
                             entityId={entityId}
                             attribute={attribute}
                             locale={locale}
-                            channel={channelCode}
+                            scope={scope}
+                            catalogs={catalogs.data ?? []}
+                            channels={channelList}
                             resolved={resolved}
                             overridden={overridden}
                             edit={pending[key]}
                             error={errors[key]}
-                            disabled={save.isPending || !canEditCell(cell.locale, attribute)}
+                            disabled={save.isPending || !canEditCell(cell, attribute)}
                             lock={lockOf(
                               attribute,
+                              cell,
                               resolved?.from.entity_id,
                               overridden || pending[key] !== undefined
                             )}
@@ -1084,6 +1115,7 @@ export const EntityDetailPage = ({
                               markCurrent.mutate({
                                 attribute_id: attribute.id,
                                 locale: resolved?.from.locale ?? cell.locale,
+                                catalog: resolved?.from.catalog ?? cell.catalog,
                                 channel: resolved?.from.channel ?? cell.channel
                               })
                             }
@@ -1182,11 +1214,14 @@ export const EntityDetailPage = ({
             threadId={thread}
             threads={threads}
             attributes={attributes.data ?? []}
+            catalogs={catalogs.data ?? []}
             channels={channelList}
-            cellOf={attribute => valueCell(attribute, locale, channelCode)}
+            cellOf={attribute => valueCell(attribute, locale, scope)}
             onShow={shown => {
               if (shown.locale !== '*') setLocale(shown.locale);
-              if (shown.channel !== '*') setChannel(shown.channel);
+              if (shown.attribute_id !== null) {
+                setScope({ catalog: shown.catalog, channel: shown.channel });
+              }
               showComments(shown.attribute_id ?? 'record', shown.id);
             }}
             onClose={() => showComments(undefined)}
@@ -1200,6 +1235,7 @@ export const EntityDetailPage = ({
             Object.values(pending).map(edit => ({
               attributeId: edit.attribute.id,
               locale: edit.locale,
+              catalog: edit.catalog,
               channel: edit.channel,
               change: changeFromDraft(edit.attribute, edit.draft)
             }))

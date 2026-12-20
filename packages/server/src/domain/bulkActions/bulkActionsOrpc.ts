@@ -1,3 +1,4 @@
+import { sameScope, type ValueScope } from '../values/valueScope';
 import { english } from '../../i18n/translator';
 import { type BulkLabelAction, bulkLabelSchema, bulkLabelText, runLabel } from './bulkLabel';
 import {
@@ -58,7 +59,7 @@ const requireScope = async (
   db: DatabaseAdapter,
   workspace: string,
   attribute: AttributeDb,
-  { locale, channel }: { locale: string; channel: string }
+  { locale, catalog, channel }: ValueScope
 ) => {
   if (attribute.localizable) {
     if (locale === '*' || (await db.locales.getLocale(workspace, locale)) === null) {
@@ -71,8 +72,13 @@ const requireScope = async (
     if (channel !== '*' && (await db.locales.getChannel(workspace, channel)) === null) {
       throw badRequest(`Channel '${channel}' not found`);
     }
-  } else if (channel !== '*') {
-    throw badRequest(`Attribute '${attribute.code}' does not vary by channel`);
+    if (catalog !== '*' && (await db.catalogs.getCatalog(workspace, catalog)) === null) {
+      throw badRequest(`Catalog '${catalog}' not found`);
+    }
+    if (catalog !== '*' && channel !== '*')
+      throw badRequest('Choose a catalog or a channel, not both');
+  } else if (catalog !== '*' || channel !== '*') {
+    throw badRequest(`Attribute '${attribute.code}' does not vary by channel and catalog`);
   }
 };
 
@@ -159,10 +165,7 @@ const preview = async (
         values += changes.length;
         for (const write of plan.writes) {
           const changed = changes.some(
-            change =>
-              change.attribute_id === write.attribute_id &&
-              change.locale === write.locale &&
-              change.channel === write.channel
+            change => change.attribute_id === write.attribute_id && sameScope(change, write)
           );
           if (!changed) {
             skip(plan.entityId, write.attribute_id, 'unchanged', SKIP_MESSAGES.unchanged);
@@ -171,6 +174,7 @@ const preview = async (
               entity_id: plan.entityId,
               attribute_id: write.attribute_id,
               locale: write.locale,
+              catalog: write.catalog,
               channel: write.channel,
               before: write.before,
               after: write.value ?? null
@@ -272,7 +276,7 @@ export const createBulkActionsRouter = (db: DatabaseAdapter) => {
         const reaches = await valueReachesOf(context.db, access, input.workspace, ids);
         const nameOf = await recordNames(context.db, access, input.workspace, ids);
         const items = page.flatMap(row => {
-          const { attributeId, locale, channel } = parseValueTargetKey(row.target_key);
+          const { attributeId, locale, catalog, channel } = parseValueTargetKey(row.target_key);
           // The record may since have moved out of the caller's reach
           if (!reaches(row.entity_id)(attributeId, locale)) return [];
           const heldValue = (state: unknown) => (state as { value: unknown } | null)?.value ?? null;
@@ -282,6 +286,7 @@ export const createBulkActionsRouter = (db: DatabaseAdapter) => {
               title: nameOf(row.entity_id),
               attribute_id: attributeId,
               locale: locale || '*',
+              catalog: catalog || '*',
               channel: channel || '*',
               before: heldValue(row.old_value),
               after: heldValue(row.new_value)

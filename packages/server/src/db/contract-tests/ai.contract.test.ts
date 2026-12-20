@@ -122,6 +122,7 @@ for (const { driver, create, skip } of databases) {
       entity_id: first,
       attribute_id: attributeId,
       locale: '',
+      catalog: '',
       channel: '',
       provider: 'llm',
       model: 'model-1',

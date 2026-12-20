@@ -1,3 +1,4 @@
+import { catalogScope, channelScope, sharedScope } from '../contentScope';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { describe, expect, it } from 'vitest';
 import { actionOf, type BulkDraft, EVERY, emptyDraft } from './bulkActionDraft';
@@ -19,7 +20,10 @@ const weight = {
   config: {}
 } as unknown as Attribute;
 const attributes = [name, weight];
-const draft = (changes: Partial<BulkDraft>) => ({ ...emptyDraft('sv-SE', '*'), ...changes });
+const draft = (changes: Partial<BulkDraft>) => ({
+  ...emptyDraft('sv-SE', sharedScope),
+  ...changes
+});
 
 describe('actionOf', () => {
   it('waits for an attribute and a value', () => {
@@ -35,6 +39,7 @@ describe('actionOf', () => {
       type: 'set',
       attribute_id: 'weight',
       locale: '*',
+      catalog: '*',
       channel: '*',
       value: 1.5,
       include_overrides: true
@@ -44,8 +49,8 @@ describe('actionOf', () => {
     ).toMatchObject({ type: 'fill_empty', locale: 'sv-SE', value: '1.5' });
   });
 
-  it('finds in every text attribute, locale and channel unless narrowed', () => {
-    const find = { type: 'find_replace', find: 'a', locale: EVERY, channel: undefined } as const;
+  it('finds in every text attribute, locale and scope unless narrowed', () => {
+    const find = { type: 'find_replace', find: 'a', locale: EVERY, scope: undefined } as const;
     expect(actionOf(draft(find), attributes)).toEqual({
       type: 'find_replace',
       attribute_ids: ['name'],
@@ -59,11 +64,15 @@ describe('actionOf', () => {
     });
   });
 
-  it.each(['*', 'web', 'every'])('uses %s as an explicit find and replace channel', channel => {
-    expect(actionOf(draft({ type: 'find_replace', find: 'a', channel }), attributes)).toMatchObject(
-      {
-        channels: [channel]
-      }
-    );
+  it.each([
+    ['shared values', sharedScope, { channels: ['*'] }],
+    ['a channel', channelScope('every'), { channels: ['every'] }],
+    ['a catalog', catalogScope('every'), { catalogs: ['every'] }]
+  ])('finds in %s when that is chosen', (_name, scope, named) => {
+    const { channels, catalogs } = actionOf(
+      draft({ type: 'find_replace', find: 'a', scope }),
+      attributes
+    ) as { channels?: string[]; catalogs?: string[] };
+    expect({ channels, catalogs }).toEqual({ channels: undefined, catalogs: undefined, ...named });
   });
 });

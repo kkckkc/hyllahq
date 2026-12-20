@@ -133,13 +133,14 @@ const undo = async (id: string) => {
 };
 
 /** The value the record holds itself, or undefined. */
-const own = async (entity: string, attribute: string, locale = '', channel = '') =>
+const own = async (entity: string, attribute: string, locale = '', channel = '', catalog = '') =>
   (
     await db.values.getCandidate({
       workspace_id: 'default',
       entity_id: entity,
       attribute_id: attribute,
       locale,
+      catalog,
       channel,
       source: 'ui'
     })
@@ -161,7 +162,7 @@ const inbox = async () =>
 
 const setValue = (entity: string, attribute: string, value: unknown, locale = '*', channel = '*') =>
   json(
-    call('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/${channel}`, { value })
+    call('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/*/${channel}`, { value })
   );
 
 beforeEach(async () => {
@@ -348,14 +349,25 @@ describe('set value', () => {
   });
 
   it('skips records the user may not change', async () => {
-    expect(await preview(setSeason('SS27'), undefined, limited)).toMatchObject({
+    const action = { type: 'set', attribute_id: description, catalog: 'se', value: 'Swedish' };
+    expect(await preview(action, undefined, limited)).toMatchObject({
       records: 1,
       skipped: { forbidden: 2 }
     });
-    const done = await apply(setSeason('SS27'), undefined, limited);
+    const done = await apply(action, undefined, limited);
     expect(done.progress).toMatchObject({ changed: 1, unchanged: 2 });
-    expect(await own(boot, season)).toBe('SS27');
-    expect(await own(hat, season)).toBeUndefined();
+    expect(await own(boot, description, '', '', 'se')).toBe('Swedish');
+    expect(await own(hat, description, '', '', 'se')).toBeUndefined();
+  });
+
+  it('leaves shared values alone for an editor limited to a catalog', async () => {
+    expect(await preview(setSeason('SS27'), undefined, limited)).toMatchObject({
+      records: 0,
+      skipped: { forbidden: 3 }
+    });
+    const done = await apply(setSeason('SS27'), undefined, limited);
+    expect(done.progress).toMatchObject({ changed: 0, unchanged: 3 });
+    expect(await own(boot, season)).toBeUndefined();
   });
 
   it('reports records whose value is refused and saves the others', async () => {
@@ -399,7 +411,9 @@ describe('fill empty', () => {
         values: 1,
         failed: 0,
         skipped: { has_value: 1 },
-        samples: [{ entity_id: hat, locale, channel, before: null, after: 'New name' }],
+        samples: [
+          { entity_id: hat, locale, catalog: '*', channel, before: null, after: 'New name' }
+        ],
         skip_samples: [{ entity_id: boot, reason: 'has_value' }]
       });
       expect(await own(hat, name, locale, storedChannel)).toBeUndefined();
@@ -429,6 +443,7 @@ describe('fill empty', () => {
       type: 'fill_empty',
       attribute_id: name,
       locale: 'en-GB',
+      catalog: 'se',
       value: 'British English name'
     };
 
@@ -442,7 +457,7 @@ describe('fill empty', () => {
     const done = await apply(action, [boot], limited);
     expect(done.progress).toMatchObject({ changed: 1, unchanged: 0, failed: 0 });
     expect(await own(boot, name, 'en')).toBe('Boot');
-    expect(await own(boot, name, 'en-GB')).toBe('British English name');
+    expect(await own(boot, name, 'en-GB', '', 'se')).toBe('British English name');
   });
 });
 
@@ -495,6 +510,7 @@ describe('find and replace', () => {
         entity_id: boot,
         attribute_id: attribute,
         locale: '*',
+        catalog: '*',
         channel,
         before: value,
         after: value.replace('Old', 'New')
@@ -519,6 +535,23 @@ describe('find and replace', () => {
         attribute === note || changed.includes(channel) ? value.replace('Old', 'New') : value
       );
     }
+  });
+
+  it.each([
+    { scope: 'the shared values', named: { channels: ['*'] }, changed: 'New shared' },
+    { scope: 'a catalog', named: { catalogs: ['se'] }, changed: 'New Swedish' }
+  ])('keeps the values of a catalog apart when naming $scope', async ({ named, changed }) => {
+    await setValue(boot, description, 'Old shared');
+    await json(
+      call('PUT', `${base}/entities/${boot}/values/${description}/*/se/*`, { value: 'Old Swedish' })
+    );
+    const done = await apply(
+      { type: 'find_replace', attribute_ids: [description], ...named, find: 'Old', replace: 'New' },
+      [boot]
+    );
+    expect(done.progress).toMatchObject({ changed: 1, failed: 0 });
+    const values = [await own(boot, description), await own(boot, description, '', '', 'se')];
+    expect(values.filter(value => String(value).startsWith('New'))).toEqual([changed]);
   });
 
   it('leaves a shared fallback intact when the named channel has no value', async () => {
@@ -636,7 +669,7 @@ describe('review and undo', () => {
     expect(await own(boot, season)).toBeUndefined();
     expect(await own(hat, season)).toBeUndefined();
     await setValue(hat, season, 'AW27');
-    await json(call('DELETE', `${base}/entities/${hat}/values/${season}/*/*`));
+    await json(call('DELETE', `${base}/entities/${hat}/values/${season}/*/*/*`));
 
     const undone = await undo(done.id);
     expect(undone).toMatchObject({

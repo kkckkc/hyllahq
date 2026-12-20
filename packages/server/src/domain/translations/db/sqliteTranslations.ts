@@ -1,3 +1,4 @@
+import type { ValueScope } from '../../values/valueScope';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   TranslationCounts,
@@ -32,28 +33,34 @@ const workTable = (workspaceId: string, scope: TranslationScope) => {
       UNION SELECT c.id FROM d CROSS JOIN entity c
         WHERE c.parent_id = d.id AND c.workspace_id = ?) SELECT id FROM d)`);
     params.push(workspaceId, JSON.stringify(scope.inCatalogs), workspaceId);
+    conditions.push(`(s.catalog IN (SELECT value FROM json_each(?)) OR s.channel IN (
+      SELECT h.code FROM channel h
+        WHERE h.workspace_id = ? AND h.catalog_code IN (SELECT value FROM json_each(?))))`);
+    params.push(JSON.stringify(scope.inCatalogs), workspaceId, JSON.stringify(scope.inCatalogs));
   }
   if (scope.attributeIds !== undefined) {
     conditions.push('s.attribute_id IN (SELECT value FROM json_each(?))');
     params.push(JSON.stringify(scope.attributeIds));
   }
   const sql = `WITH src AS (
-      SELECT v.entity_id, v.attribute_id, v.channel FROM value_candidate v
+      SELECT v.entity_id, v.attribute_id, v.catalog, v.channel FROM value_candidate v
       WHERE v.workspace_id = ? AND v.locale = ? AND v.state = 'active'
       UNION
-      SELECT o.entity_id, o.attribute_id, o.channel FROM outdated_translation o
+      SELECT o.entity_id, o.attribute_id, o.catalog, o.channel FROM outdated_translation o
       WHERE o.workspace_id = ? AND o.locale = ?
     ),
     work AS (
-      SELECT s.entity_id, e.entity_type_id, s.attribute_id, s.channel,
+      SELECT s.entity_id, e.entity_type_id, s.attribute_id, s.catalog, s.channel,
         CASE
           WHEN EXISTS (SELECT 1 FROM outdated_translation o
             WHERE o.workspace_id = ? AND o.entity_id = s.entity_id
-              AND o.attribute_id = s.attribute_id AND o.locale = ? AND o.channel = s.channel)
+              AND o.attribute_id = s.attribute_id AND o.locale = ? AND o.catalog = s.catalog
+              AND o.channel = s.channel)
             THEN 'outdated'
           WHEN EXISTS (SELECT 1 FROM value_candidate t
             WHERE t.workspace_id = ? AND t.entity_id = s.entity_id
-              AND t.attribute_id = s.attribute_id AND t.locale = ? AND t.channel = s.channel
+              AND t.attribute_id = s.attribute_id AND t.locale = ? AND t.catalog = s.catalog
+              AND t.channel = s.channel
               AND t.state = 'active')
             THEN 'done'
           ELSE 'missing'
@@ -61,11 +68,12 @@ const workTable = (workspaceId: string, scope: TranslationScope) => {
         (SELECT r.id FROM change_request r
           JOIN change_request_item ci ON ci.request_id = r.id
           WHERE r.workspace_id = ? AND r.entity_id = s.entity_id AND r.status = 'pending'
-            AND ci.attribute_id = s.attribute_id AND ci.locale = ? AND ci.channel = s.channel
+            AND ci.attribute_id = s.attribute_id AND ci.locale = ?
+            AND ci.catalog = s.catalog AND ci.channel = s.channel
           ORDER BY r.created_at DESC, r.id LIMIT 1) AS change_request_id,
         EXISTS (SELECT 1 FROM translation_job_item j
           WHERE j.workspace_id = ? AND j.entity_id = s.entity_id AND j.attribute_id = s.attribute_id
-            AND j.locale = ? AND j.channel = s.channel AND j.status = 'sent') AS at_service
+            AND j.locale = ? AND j.catalog = s.catalog AND j.channel = s.channel AND j.status = 'sent') AS at_service
       FROM src s
       JOIN entity e ON e.workspace_id = ? AND e.id = s.entity_id
       JOIN attribute a ON a.workspace_id = ? AND a.id = s.attribute_id
@@ -117,15 +125,16 @@ export class SqliteTranslationsDatabase extends SqliteDatabaseBase implements Tr
     const params = [...work.params, JSON.stringify(filter.statuses)];
     let after = '';
     if (filter.after !== undefined) {
-      after = 'AND (entity_id, attribute_id, channel) > (?, ?, ?)';
-      params.push(filter.after.entity_id, filter.after.attribute_id, filter.after.channel);
+      after = 'AND (entity_id, attribute_id, catalog, channel) > (?, ?, ?, ?)';
+      const { entity_id, attribute_id, catalog, channel } = filter.after;
+      params.push(entity_id, attribute_id, catalog, channel);
     }
     params.push(filter.limit);
     return this.all<TranslationWorkRow>(
       `${work.sql}
        SELECT * FROM work
        WHERE status IN (SELECT value FROM json_each(?)) AND ${STAGES[filter.stage]} ${after}
-       ORDER BY entity_id, attribute_id, channel LIMIT ?`,
+       ORDER BY entity_id, attribute_id, catalog, channel LIMIT ?`,
       params,
       ({ at_service: _, ...row }) => row as TranslationWorkRow
     );
@@ -149,17 +158,17 @@ export class SqliteTranslationsDatabase extends SqliteDatabaseBase implements Tr
     workspaceId: string,
     chain: readonly string[],
     attributeId: string,
-    locale: string,
-    channel: string,
+    { locale, catalog, channel }: ValueScope,
     sequence: number
   ) {
     return this.get(
       `SELECT c.new_value FROM value_change c
        JOIN change_set s ON s.id = c.change_set_id
        WHERE s.workspace_id = ? AND c.entity_id IN (SELECT value FROM json_each(?))
-         AND c.attribute_id = ? AND c.locale = ? AND c.channel IN (?, '') AND s.sequence <= ?
+         AND c.attribute_id = ? AND c.locale = ? AND c.catalog IN (?, '')
+         AND c.channel IN (?, '') AND s.sequence <= ?
        ORDER BY s.sequence DESC, c.ordinal DESC LIMIT 1`,
-      [workspaceId, JSON.stringify(chain), attributeId, locale, channel, sequence],
+      [workspaceId, JSON.stringify(chain), attributeId, locale, catalog, channel, sequence],
       row => ({
         value: row['new_value'] === null ? null : JSON.parse(row['new_value'] as string)
       })
@@ -190,9 +199,9 @@ export class SqliteTranslationsDatabase extends SqliteDatabaseBase implements Tr
     for (const item of items) {
       this.run(
         `INSERT INTO translation_job_item (job_id, key, workspace_id, entity_id, attribute_id,
-           locale, channel, source_value, source_sequence, status, value, details,
+           locale, catalog, channel, source_value, source_sequence, status, value, details,
            change_request_id, error, returned_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           item.job_id,
           item.key,
@@ -200,6 +209,7 @@ export class SqliteTranslationsDatabase extends SqliteDatabaseBase implements Tr
           item.entity_id,
           item.attribute_id,
           item.locale,
+          item.catalog,
           item.channel,
           JSON.stringify(item.source_value ?? null),
           item.source_sequence,
@@ -365,14 +375,21 @@ export class SqliteTranslationsDatabase extends SqliteDatabaseBase implements Tr
 
   async latestReturned(
     workspaceId: string,
-    address: { entity_id: string; attribute_id: string; locale: string; channel: string }
+    address: { entity_id: string; attribute_id: string } & ValueScope
   ) {
     const item = this.get(
       `SELECT * FROM translation_job_item
        WHERE workspace_id = ? AND entity_id = ? AND attribute_id = ? AND locale = ?
-         AND channel = ? AND status IN ('applied', 'submitted')
+         AND catalog = ? AND channel = ? AND status IN ('applied', 'submitted')
        ORDER BY returned_at DESC, job_id DESC LIMIT 1`,
-      [workspaceId, address.entity_id, address.attribute_id, address.locale, address.channel],
+      [
+        workspaceId,
+        address.entity_id,
+        address.attribute_id,
+        address.locale,
+        address.catalog,
+        address.channel
+      ],
       mapItem
     );
     if (item === null) return null;

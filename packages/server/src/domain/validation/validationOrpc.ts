@@ -24,6 +24,7 @@ const isEmpty = (value: unknown) =>
 type Issue = {
   attribute_id: string;
   locale: string | null;
+  catalog: string | null;
   channel: string | null;
   code: 'required' | 'invalid';
   message: string;
@@ -84,6 +85,7 @@ const router = base.router({
           issues.push({
             attribute_id: attribute.id,
             locale,
+            catalog: null,
             channel: channel.code,
             code: 'required',
             message: `${attribute.label} is required for ${channel.label}${locale ? ` (${locale})` : ''}`
@@ -100,6 +102,7 @@ const router = base.router({
           issues.push({
             attribute_id: attribute.id,
             locale: candidate.locale === '' ? null : candidate.locale,
+            catalog: candidate.catalog === '' ? null : candidate.catalog,
             channel: candidate.channel === '' ? null : candidate.channel,
             code: 'invalid',
             message: `${attribute.label}: ${message}`

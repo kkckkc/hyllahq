@@ -329,7 +329,7 @@ describe('entities API', () => {
       const body = (await response.json()) as {
         data: { field_errors: Record<string, string> };
       };
-      expect(Object.keys(body.data.field_errors)).toEqual([`${weight}:*:*`]);
+      expect(Object.keys(body.data.field_errors)).toEqual([`${weight}:*:*:*`]);
       expect(await count(type['id'] as string)).toBe(0);
     });
 

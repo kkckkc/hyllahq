@@ -67,6 +67,7 @@ const toSuggestion = (proposal: AiProposalDb) => ({
   id: proposal.id,
   attribute_id: proposal.attribute_id,
   locale: toApi(proposal.locale),
+  catalog: toApi(proposal.catalog),
   channel: toApi(proposal.channel),
   source: aiSource(proposal.provider),
   state:
@@ -84,6 +85,7 @@ type AddressInput = {
   id: string;
   attribute_id: string;
   locale: string;
+  catalog: string;
   channel: string;
 };
 
@@ -101,6 +103,7 @@ const requireAddress = async (db: DatabaseAdapter, input: AddressInput) => {
       entityId: input.id,
       attributeId: input.attribute_id,
       locale: toStored(input.locale),
+      catalog: toStored(input.catalog),
       channel: toStored(input.channel)
     }
   };
@@ -117,6 +120,7 @@ const review = async (
     entity_id: address.entityId,
     attribute_id: address.attributeId,
     locale: address.locale,
+    catalog: address.catalog,
     channel: address.channel,
     provider: input.provider
   });

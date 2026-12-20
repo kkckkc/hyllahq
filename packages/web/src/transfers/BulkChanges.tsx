@@ -1,3 +1,4 @@
+import { placeParts } from '../catalog/contentScope';
 import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -40,15 +41,13 @@ export const BulkChanges = ({ id, changed }: { id: string; changed: number }) =>
       <ul className={styles.errorList}>
         {items.map(change => (
           <li
-            key={`${change.entity_id}:${change.attribute_id}:${change.locale}:${change.channel}`}
+            key={`${change.entity_id}:${change.attribute_id}:${change.locale}:${change.catalog}:${change.channel}`}
             className={styles.recordError}
           >
             <span className={styles.errorRef}>
               <span>{change.title}</span>
               <span className={styles.mono}>
-                {[labelOf(change.attribute_id), change.locale, change.channel]
-                  .filter(part => part !== '*')
-                  .join(' · ')}
+                {[labelOf(change.attribute_id), ...placeParts(change)].join(' · ')}
               </span>
             </span>
             <span>

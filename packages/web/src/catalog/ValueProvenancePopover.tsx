@@ -1,3 +1,4 @@
+import { scopeId } from './contentScope';
 import { t } from '../i18n/i18n';
 import type { ResolvedValue, ValueProvenance } from '@hyllahq/api-types/valuesContract';
 import { isAiSource, isTranslationSource, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
@@ -68,13 +69,16 @@ const AcceptedInput = ({
   resolved: Pick<ResolvedValue, 'from' | 'attribute_id'>;
 }) => {
   const workspace = useWorkspaceId();
-  const { entity_id, locale, channel, source } = resolved.from;
+  const { entity_id, locale, source } = resolved.from;
   const accepted = useQuery(
     recordProposalsQuery(workspace, entity_id, 'accepted', resolved.attribute_id)
   );
   // Newest first, so the first is the one the value came from
   const proposal = accepted.data?.items.find(
-    item => item.locale === locale && item.channel === channel && `ai:${item.provider}` === source
+    item =>
+      item.locale === locale &&
+      scopeId(item) === scopeId(resolved.from) &&
+      `ai:${item.provider}` === source
   );
   return proposal ? (
     <>

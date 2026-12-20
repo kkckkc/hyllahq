@@ -53,12 +53,12 @@ describe('buildEvents', () => {
           { kind: 'field', target_key: 'status', new_value: 'draft' },
           {
             kind: 'value',
-            target_key: 'a1|en||ui',
+            target_key: 'a1|en|||ui',
             new_value: { state: 'set', value: 'Red' }
           },
           {
             kind: 'value',
-            target_key: 'a2|||ui',
+            target_key: 'a2||||ui',
             new_value: { state: 'set', value: 3 }
           }
         ],
@@ -120,10 +120,10 @@ describe('buildEvents', () => {
       set(
         3,
         [
-          { kind: 'value', target_key: 'a1|||ui', old_value: 1, new_value: 2 },
-          { kind: 'value', target_key: 'a1|||ui', old_value: 2, new_value: 1 },
-          { kind: 'value', target_key: 'a2|||ui', old_value: 1, new_value: 2 },
-          { kind: 'value', target_key: 'a2|||ui', old_value: 2, new_value: 3 }
+          { kind: 'value', target_key: 'a1||||ui', old_value: 1, new_value: 2 },
+          { kind: 'value', target_key: 'a1||||ui', old_value: 2, new_value: 1 },
+          { kind: 'value', target_key: 'a2||||ui', old_value: 1, new_value: 2 },
+          { kind: 'value', target_key: 'a2||||ui', old_value: 2, new_value: 3 }
         ],
         [{ action: 'update' }]
       )
@@ -131,7 +131,7 @@ describe('buildEvents', () => {
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       type: 'record.values_changed',
-      changes: [{ target_key: 'a2|||ui', old_value: 1, new_value: 3 }]
+      changes: [{ target_key: 'a2||||ui', old_value: 1, new_value: 3 }]
     });
   });
 

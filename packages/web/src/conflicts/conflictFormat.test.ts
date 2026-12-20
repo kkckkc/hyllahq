@@ -16,9 +16,10 @@ describe('conflictFormat', () => {
     expect(resolvedMessage('dismiss', 'import:erp')).toBe('Conflict dismissed');
   });
 
-  it('names the locale and channel, leaving out what is not scoped', () => {
-    expect(conflictScope({ locale: 'en', channel: 'web' })).toBe('en · web');
-    expect(conflictScope({ locale: '*', channel: 'web' })).toBe('web');
-    expect(conflictScope({ locale: '*', channel: '*' })).toBe('');
+  it('names the locale and the catalog or channel, leaving out what is not scoped', () => {
+    expect(conflictScope({ locale: 'en', catalog: '*', channel: 'web' })).toBe('en · web');
+    expect(conflictScope({ locale: '*', catalog: '*', channel: 'web' })).toBe('web');
+    expect(conflictScope({ locale: '*', catalog: '*', channel: '*' })).toBe('');
+    expect(conflictScope({ locale: 'en', catalog: 'se', channel: '*' })).toBe('en · Catalog: se');
   });
 });

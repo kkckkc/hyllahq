@@ -135,6 +135,10 @@ export const SCOPABLE_CAPABILITIES = [
  * Restrictions on a grant. A dimension left out is unrestricted; dimensions combine with AND.
  * Attribute group will be added the same way.
  *
+ * `catalogs` limits which records a user can see and edit: those in the listed catalogs. Of their
+ * values, only those of the listed catalogs and of their channels can be changed; shared values, which
+ * other catalogs show too, are for reading only.
+ *
  * `locales` limits which values a user can see and edit: those at the listed locales, plus
  * locale-independent values for reading only. A grant limited to locales never edits a record
  * as such (create, delete, move, relations), only values at its locales.
@@ -176,6 +180,11 @@ export type Resource = {
    * check is about the record rather than one of its values.
    */
   attributeGroups?: readonly string[];
+  /**
+   * The catalog a value belongs to: the one it is specific to or, for a channel's value, the one the
+   * channel is in. `''` is a shared value. Leave it out when the check is about the record.
+   */
+  valueCatalog?: string;
 };
 
 /** Whether a grant can be limited to a part of the data for the capability. */
@@ -187,9 +196,17 @@ const isUnscoped = (grant: Grant) =>
   grant.scope?.locales === undefined &&
   grant.scope?.attributeGroups === undefined;
 
-const coversCatalogs = (grant: Grant, resource: Resource): boolean => {
+const coversCatalogs = (grant: Grant, capability: Capability, resource: Resource): boolean => {
   const allowed = grant.scope?.catalogs;
   if (allowed === undefined) return true;
+  // Shared values and those of other catalogs can be read, never changed
+  if (
+    resource.valueCatalog !== undefined &&
+    capability !== 'data.view' &&
+    !allowed.includes(resource.valueCatalog)
+  ) {
+    return false;
+  }
   return (resource.catalogs ?? []).some(catalog => allowed.includes(catalog));
 };
 
@@ -212,7 +229,7 @@ const coversAttribute = (grant: Grant, capability: Capability, resource: Resourc
 };
 
 const covers = (grant: Grant, capability: Capability, resource: Resource): boolean =>
-  coversCatalogs(grant, resource) &&
+  coversCatalogs(grant, capability, resource) &&
   coversLocale(grant, capability, resource) &&
   coversAttribute(grant, capability, resource);
 
@@ -266,7 +283,7 @@ export const localesOf = (
 ): 'all' | string[] => {
   if (access.isAdmin) return 'all';
   const reaching = access.grants.filter(
-    grant => grant.capabilities.includes(capability) && coversCatalogs(grant, resource)
+    grant => grant.capabilities.includes(capability) && coversCatalogs(grant, capability, resource)
   );
   if (reaching.some(grant => grant.scope?.locales === undefined)) return 'all';
   return [...new Set(reaching.flatMap(grant => grant.scope?.locales ?? []))].sort();
@@ -327,7 +344,7 @@ export const attributeGroupsOf = (
 ): 'all' | string[] => {
   if (access.isAdmin) return 'all';
   const reaching = access.grants.filter(
-    grant => grant.capabilities.includes(capability) && coversCatalogs(grant, resource)
+    grant => grant.capabilities.includes(capability) && coversCatalogs(grant, capability, resource)
   );
   if (reaching.some(grant => grant.scope?.attributeGroups === undefined)) return 'all';
   return [...new Set(reaching.flatMap(grant => grant.scope?.attributeGroups ?? []))].sort();

@@ -100,7 +100,7 @@ describe('transfers of a plugin attribute', () => {
       id: 'C-1',
       created_at: new Date()
     });
-    const value = `${base}/entities/${id}/values/${attribute!.id}/*/*`;
+    const value = `${base}/entities/${id}/values/${attribute!.id}/*/*/*`;
     await call('PUT', value, { value: { kg: 4.2, method: 'ISO14067' } });
 
     const exported = await json(

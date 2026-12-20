@@ -94,6 +94,8 @@ const targetsOf = async (
     }
     const right = await rightOnRecord(db, access, workspaceId, entity.id, 'data.edit', {
       locale: level,
+      catalog: '',
+      channel: '',
       attributeGroups: groups.get(attribute.id) ?? []
     });
     if (right !== 'allowed') continue;
@@ -238,6 +240,7 @@ export const askExtraction = async (
         entity_id: entity.id,
         attribute_id: target.attribute.id,
         locale: target.locale,
+        catalog: '',
         channel: '',
         provider: provider.code,
         model: extraction.model,

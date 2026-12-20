@@ -52,7 +52,7 @@ const certificate = async () => {
 };
 
 const valuePath = (entity: string, attributeId: string) =>
-  `${base}/entities/${entity}/values/${attributeId}/*/*`;
+  `${base}/entities/${entity}/values/${attributeId}/*/*/*`;
 
 beforeEach(async () => {
   db = await createTestDatabase();

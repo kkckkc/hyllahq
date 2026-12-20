@@ -106,6 +106,7 @@ for (const { driver, create, skip } of databases) {
       request_id: requestId,
       attribute_id: 'a1',
       locale: 'en',
+      catalog: '',
       channel: '',
       value: { text: 'New' },
       base_value: null,

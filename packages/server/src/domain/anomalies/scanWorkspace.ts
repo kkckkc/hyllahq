@@ -36,8 +36,8 @@ const observationsOf = async (db: DatabaseAdapter, workspaceId: string, ids: str
   return observations;
 };
 
-const addressOf = ({ entity_id, attribute_id, locale, channel }: Observation) =>
-  [entity_id, attribute_id, locale, channel].join('\u0000');
+const addressOf = ({ entity_id, attribute_id, locale, catalog, channel }: Observation) =>
+  [entity_id, attribute_id, locale, catalog, channel].join('\u0000');
 
 const toAnomaly = (workspaceId: string, finding: Finding, now: Date): AnomalyDb => {
   const { observation, kind, currency, detail } = finding;
@@ -47,6 +47,7 @@ const toAnomaly = (workspaceId: string, finding: Finding, now: Date): AnomalyDb 
     entity_id: observation.entity_id,
     attribute_id: observation.attribute_id,
     locale: observation.locale,
+    catalog: observation.catalog,
     channel: observation.channel,
     kind,
     currency,

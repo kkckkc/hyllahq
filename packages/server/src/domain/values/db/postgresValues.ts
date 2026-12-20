@@ -1,4 +1,5 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
+import type { ValueScope } from '../valueScope';
 import type {
   CandidateKey,
   ChangeSetDb,
@@ -34,14 +35,13 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
   async listEntityIdsWithValue(
     workspaceId: string,
     attributeId: string,
-    locale: string,
-    channel: string,
+    { locale, catalog, channel }: ValueScope,
     value: unknown
   ) {
     const rows = await this.sql<{ entity_id: string }[]>`
       SELECT DISTINCT entity_id FROM value_candidate
       WHERE workspace_id = ${workspaceId} AND attribute_id = ${attributeId}
-        AND locale = ${locale} AND channel = ${channel}
+        AND locale = ${locale} AND catalog = ${catalog} AND channel = ${channel}
         AND state = 'active' AND value = ${this.json(value)}
     `.catch(normalizePostgresError);
     return rows.map(row => row.entity_id);
@@ -68,23 +68,25 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
       SELECT * FROM value_candidate
       WHERE workspace_id = ${key.workspace_id} AND entity_id = ${key.entity_id}
         AND attribute_id = ${key.attribute_id} AND locale = ${key.locale}
-        AND channel = ${key.channel} AND source = ${key.source}
+        AND catalog = ${key.catalog} AND channel = ${key.channel} AND source = ${key.source}
     `.catch(normalizePostgresError);
     return rows[0] ?? null;
   }
 
   async upsertCandidate(candidate: ValueCandidateDb) {
     await this.sql`
-      INSERT INTO value_candidate (workspace_id, entity_id, attribute_id, locale, channel, source,
-        state, value, number, actor, token, job, raw_ref, source_locale, source_sequence, updated_at)
+      INSERT INTO value_candidate (workspace_id, entity_id, attribute_id, locale, catalog, channel,
+        source, state, value, number, actor, token, job, raw_ref, source_locale, source_sequence,
+        updated_at)
       VALUES (${candidate.workspace_id}, ${candidate.entity_id}, ${candidate.attribute_id},
-        ${candidate.locale}, ${candidate.channel}, ${candidate.source}, ${candidate.state},
+        ${candidate.locale}, ${candidate.catalog}, ${candidate.channel}, ${candidate.source},
+        ${candidate.state},
         ${this.json(candidate.value)}, ${candidate.number}, ${candidate.actor}, ${candidate.token},
         ${candidate.job},
         ${candidate.raw_ref}, ${candidate.source_locale}, ${candidate.source_sequence},
         ${candidate.updated_at})
-      ON CONFLICT (workspace_id, entity_id, attribute_id, locale, channel, source) DO UPDATE SET
-        state = EXCLUDED.state, value = EXCLUDED.value, number = EXCLUDED.number,
+      ON CONFLICT (workspace_id, entity_id, attribute_id, locale, catalog, channel, source)
+      DO UPDATE SET state = EXCLUDED.state, value = EXCLUDED.value, number = EXCLUDED.number,
         actor = EXCLUDED.actor, token = EXCLUDED.token, job = EXCLUDED.job, raw_ref = EXCLUDED.raw_ref,
         source_locale = EXCLUDED.source_locale, source_sequence = EXCLUDED.source_sequence,
         updated_at = EXCLUDED.updated_at
@@ -96,7 +98,7 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
       DELETE FROM value_candidate
       WHERE workspace_id = ${key.workspace_id} AND entity_id = ${key.entity_id}
         AND attribute_id = ${key.attribute_id} AND locale = ${key.locale}
-        AND channel = ${key.channel} AND source = ${key.source}
+        AND catalog = ${key.catalog} AND channel = ${key.channel} AND source = ${key.source}
     `.catch(normalizePostgresError);
     return result.count === 1;
   }
@@ -117,10 +119,11 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
   async insertValueChanges(changes: ValueChangeDb[]) {
     for (const change of changes) {
       await this.sql`
-        INSERT INTO value_change (change_set_id, ordinal, entity_id, attribute_id, locale, channel,
-          source, old_state, new_state, old_value, new_value)
+        INSERT INTO value_change (change_set_id, ordinal, entity_id, attribute_id, locale, catalog,
+          channel, source, old_state, new_state, old_value, new_value)
         VALUES (${change.change_set_id}, ${change.ordinal}, ${change.entity_id},
-          ${change.attribute_id}, ${change.locale}, ${change.channel}, ${change.source},
+          ${change.attribute_id}, ${change.locale}, ${change.catalog}, ${change.channel},
+          ${change.source},
           ${change.old_state}, ${change.new_state},
           ${change.old_value === null ? null : this.json(change.old_value)},
           ${change.new_value === null ? null : this.json(change.new_value)})
@@ -144,7 +147,7 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
       JOIN change_set s ON s.id = v.change_set_id
       WHERE s.workspace_id = ${key.workspace_id} AND v.entity_id = ${key.entity_id}
         AND v.attribute_id = ${key.attribute_id} AND v.locale = ${key.locale}
-        AND v.channel = ${key.channel} AND v.source = ${key.source}
+        AND v.catalog = ${key.catalog} AND v.channel = ${key.channel} AND v.source = ${key.source}
     `.catch(normalizePostgresError);
     return row?.latest ?? null;
   }
@@ -153,15 +156,15 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
     workspaceId: string,
     entityIds: string[],
     attributeId: string,
-    locale: string,
-    channel: string
+    { locale, catalog, channel }: ValueScope
   ) {
     if (entityIds.length === 0) return 0;
     const rows = await this.sql<{ latest: number | null }[]>`
       SELECT MAX(change_set.sequence)::int AS latest FROM value_change
       JOIN change_set ON change_set.id = value_change.change_set_id
       WHERE change_set.workspace_id = ${workspaceId} AND value_change.attribute_id = ${attributeId}
-        AND value_change.locale = ${locale} AND value_change.channel IN ${this.sql([channel, ''])}
+        AND value_change.locale = ${locale} AND value_change.catalog IN (${catalog}, '')
+        AND value_change.channel IN (${channel}, '')
         AND value_change.entity_id IN ${this.sql(entityIds)}
     `.catch(normalizePostgresError);
     return rows[0]?.latest ?? 0;
@@ -197,16 +200,19 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
     `.catch(normalizePostgresError);
     await this.sql`
       INSERT INTO outdated_translation
-        (workspace_id, entity_id, root_id, attribute_id, locale, channel)
+        (workspace_id, entity_id, root_id, attribute_id, locale, catalog, channel)
       SELECT DISTINCT v.workspace_id, v.entity_id, ${rootId}::text, v.attribute_id, v.locale,
-        v.channel
+        v.catalog, v.channel
       FROM value_candidate v
+      LEFT JOIN channel ch ON ch.workspace_id = v.workspace_id AND ch.code = v.channel
       WHERE v.workspace_id = ${workspaceId} AND v.entity_id = ${entityId} AND v.state = 'active'
         AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
         AND EXISTS (SELECT 1 FROM value_change c
           JOIN change_set s ON s.id = c.change_set_id AND s.workspace_id = v.workspace_id
           WHERE c.entity_id IN ${this.sql([...chain])} AND c.attribute_id = v.attribute_id
-            AND c.locale = v.source_locale AND c.channel IN (v.channel, '')
+            AND c.locale = v.source_locale
+            AND c.catalog IN (COALESCE(ch.catalog_code, v.catalog), '')
+            AND c.channel IN (v.channel, '')
             AND s.sequence > v.source_sequence)
     `.catch(normalizePostgresError);
   }

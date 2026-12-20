@@ -2,7 +2,7 @@ import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
 import { localeCodeSchema } from './localesContract';
-import { scopeSchema } from './valuesContract';
+import { scopeSchema, unscoped } from './valuesContract';
 
 export const TRANSLATION_QUEUE_STATUSES = [
   'todo',
@@ -54,6 +54,7 @@ export const translationItemSchema = z.object({
     type: z.enum(['text', 'rich_text']),
     max_length: z.number().int().nullable().describe('The most characters the value may have')
   }),
+  catalog: scopeSchema,
   channel: scopeSchema,
   status: z.enum(['missing', 'outdated']),
   source: z.object({
@@ -177,6 +178,7 @@ export const translationJobDetailSchema = translationJobSchema.extend({
       z.object({
         entity_id: z.string(),
         attribute_id: z.string(),
+        catalog: scopeSchema,
         channel: scopeSchema,
         error: z.string().nullable()
       })
@@ -256,6 +258,8 @@ export const translationsContract = {
           capability: 'data.edit',
           entity: ['entity_id'],
           locale: 'locale',
+          catalog: 'catalog',
+          channel: 'channel',
           attribute: 'attribute_id'
         })
       )
@@ -270,6 +274,7 @@ export const translationsContract = {
         localeParams.extend({
           entity_id: z.string(),
           attribute_id: z.string(),
+          catalog: scopeSchema.default(unscoped),
           channel: scopeSchema,
           value: z.unknown()
         })
@@ -286,6 +291,8 @@ export const translationsContract = {
           capability: 'data.edit',
           entity: ['entity_id'],
           locale: 'locale',
+          catalog: 'catalog',
+          channel: 'channel',
           attribute: 'attribute_id'
         })
       )
@@ -300,6 +307,7 @@ export const translationsContract = {
         localeParams.extend({
           entity_id: z.string(),
           attribute_id: z.string(),
+          catalog: scopeSchema.default(unscoped),
           channel: scopeSchema
         })
       )
@@ -335,7 +343,12 @@ export const translationsContract = {
           entity_type_id: z.string().optional(),
           items: z
             .array(
-              z.object({ entity_id: z.string(), attribute_id: z.string(), channel: scopeSchema })
+              z.object({
+                entity_id: z.string(),
+                attribute_id: z.string(),
+                catalog: scopeSchema.default(unscoped),
+                channel: scopeSchema
+              })
             )
             .min(1)
             .max(MAX_TRANSLATION_JOB_VALUES)
@@ -403,6 +416,7 @@ export const translationsContract = {
           entity_id: z.string(),
           attribute_id: z.string(),
           locale: localeCodeSchema,
+          catalog: scopeSchema.default(unscoped),
           channel: scopeSchema
         })
       )

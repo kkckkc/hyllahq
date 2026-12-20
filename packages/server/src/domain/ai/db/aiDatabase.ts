@@ -23,6 +23,7 @@ export type AiProposalDb = {
   attribute_id: string;
   /** `''` when not localised or not channel specific, as in value candidates */
   locale: string;
+  catalog: string;
   channel: string;
   /** The code of the provider, without the `ai:` of its value source */
   provider: string;
@@ -46,7 +47,7 @@ export type AiProposalDb = {
 /** Where one provider proposes a value. */
 export type AiProposalKey = Pick<
   AiProposalDb,
-  'workspace_id' | 'entity_id' | 'attribute_id' | 'locale' | 'channel' | 'provider'
+  'workspace_id' | 'entity_id' | 'attribute_id' | 'locale' | 'catalog' | 'channel' | 'provider'
 >;
 
 export type AiProposalQuery = {

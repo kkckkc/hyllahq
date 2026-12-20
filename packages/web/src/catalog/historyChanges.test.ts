@@ -9,7 +9,7 @@ describe('describeChange', () => {
       describeChange(
         {
           kind: 'value',
-          target_key: 'a1|sv|web|ui',
+          target_key: 'a1|sv||web|ui',
           old_value: { state: 'active', value: 'Sko' },
           new_value: { state: 'proposed', value: 'Känga' }
         },
@@ -28,7 +28,7 @@ describe('describeChange', () => {
       describeChange(
         {
           kind: 'value',
-          target_key: 'a1|||ui',
+          target_key: 'a1||||ui',
           old_value: { state: 'active', value: '12' },
           new_value: { state: 'active', value: 12 }
         },
@@ -43,7 +43,7 @@ describe('describeChange', () => {
       describeChange(
         {
           kind: 'conflict',
-          target_key: 'a1|sv||import:erp',
+          target_key: 'a1|sv|se||import:erp',
           old_value: { status: 'open', ...values },
           new_value: { status: 'dismissed', ...values }
         },
@@ -51,7 +51,7 @@ describe('describeChange', () => {
       )
     ).toEqual({
       kind: 'conflict',
-      label: 'Conflict: Title (sv, import:erp)',
+      label: 'Conflict: Title (sv, Catalog: se, import:erp)',
       before: 'Open',
       after: 'Dismissed (set by hand: Sko, upstream: Känga)'
     });
@@ -61,7 +61,7 @@ describe('describeChange', () => {
     const created = describeChange(
       {
         kind: 'value',
-        target_key: 'a1|||ui',
+        target_key: 'a1||||ui',
         old_value: null,
         new_value: { state: 'active', value: 1 }
       },

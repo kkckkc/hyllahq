@@ -54,6 +54,9 @@ export type ColumnDraft = {
   link?: LinkDraft;
   /** `*` for an attribute that is not localizable; '' until a locale is picked. */
   locale: string;
+  /** `*` unless the column sets values for a catalog. */
+  catalog: string;
+  /** `*` when not for a channel; '' until a catalog or channel is picked. */
   channel: string;
   /** Upstream code to option code; undefined reads cells as option codes. */
   value_map?: Record<string, string>;
@@ -77,19 +80,25 @@ export const guessColumn = (
   const attribute =
     attributes.find(candidate => candidate.code.toLowerCase() === key) ??
     attributes.find(candidate => candidate.label.toLowerCase() === key);
-  if (!attribute) return { column, attribute_id: null, locale: '*', channel: '*' };
-  return withAttribute({ column, attribute_id: null, locale: '*', channel: '*' }, attribute, {
-    locale: locale?.trim() ?? '',
-    channel: channel?.trim() ?? ''
-  });
+  if (!attribute) return { column, attribute_id: null, locale: '*', catalog: '*', channel: '*' };
+  return withAttribute(
+    { column, attribute_id: null, locale: '*', catalog: '*', channel: '*' },
+    attribute,
+    {
+      locale: locale?.trim() ?? '',
+      catalog: '*',
+      channel: channel?.trim() ?? ''
+    }
+  );
 };
 
-/** The column mapped to another attribute, keeping a locale and channel that still apply. */
+/** The column mapped to another attribute, keeping a locale and scope that still apply. */
 export const withAttribute = (
   draft: ColumnDraft,
   attribute: MappableAttribute | null,
-  keep: { locale: string; channel: string } = {
+  keep: { locale: string; catalog: string; channel: string } = {
     locale: draft.locale,
+    catalog: draft.catalog,
     channel: draft.channel
   }
 ): ColumnDraft => ({
@@ -102,7 +111,9 @@ export const withAttribute = (
     : {}),
   attribute_id: attribute?.id ?? null,
   locale: attribute?.localizable ? (keep.locale === '*' ? '' : keep.locale) : '*',
-  channel: attribute?.scopable ? (keep.channel === '*' ? '' : keep.channel) : '*'
+  catalog: attribute?.scopable ? keep.catalog : '*',
+  channel:
+    attribute?.scopable && keep.catalog === '*' ? (keep.channel === '*' ? '' : keep.channel) : '*'
 });
 
 /** A guess at the identifier system of a column, e.g. `erp` for a column named ERP. */
@@ -165,6 +176,7 @@ export const toColumnMappings = (drafts: readonly ColumnDraft[]): ColumnMapping[
               column: draft.column,
               attribute_id: draft.attribute_id,
               locale: draft.locale,
+              catalog: draft.catalog,
               channel: draft.channel,
               ...(draft.value_map && Object.keys(draft.value_map).length > 0
                 ? { value_map: draft.value_map }
@@ -191,6 +203,7 @@ export const draftsFromSource = (
         column,
         attribute_id: null,
         locale: '*',
+        catalog: '*',
         channel: '*',
         link: link.kind === 'relation' ? { ...link, direction: link.direction ?? 'outgoing' } : link
       };
@@ -200,13 +213,14 @@ export const draftsFromSource = (
           column,
           attribute_id: mapping.attribute_id,
           locale: mapping.locale ?? '*',
+          catalog: mapping.catalog ?? '*',
           channel: mapping.channel ?? '*',
           ...(mapping.value_map ? { value_map: { ...mapping.value_map } } : {}),
           ...(mapping.reference_system !== undefined
             ? { reference_system: mapping.reference_system }
             : {})
         }
-      : { column, attribute_id: null, locale: '*', channel: '*' };
+      : { column, attribute_id: null, locale: '*', catalog: '*', channel: '*' };
   });
   const present = new Set(columns.map(column => column.trim()));
   const missing = [source.match.column, ...source.columns.map(mapping => mapping.column)].filter(
@@ -224,6 +238,7 @@ const canonical = (columns: readonly ColumnMapping[]) =>
               column: column.column.trim(),
               attribute_id: column.attribute_id,
               locale: column.locale ?? '*',
+              catalog: column.catalog ?? '*',
               channel: column.channel ?? '*',
               value_map: column.value_map ? Object.entries(column.value_map).sort() : null,
               reference_system: column.reference_system ?? null

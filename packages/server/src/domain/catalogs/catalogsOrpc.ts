@@ -55,7 +55,7 @@ const requireCatalog = async (db: DatabaseAdapter, workspace: string, code: stri
 
 const catalogInUse = () =>
   new ORPCError('CONFLICT', {
-    message: 'A channel, category tree, record or member still belongs to the catalog'
+    message: 'A channel, category tree, record, value or member still belongs to the catalog'
   });
 
 /** A user whose access is limited to some catalogs can only add records to, or take them from, those. */

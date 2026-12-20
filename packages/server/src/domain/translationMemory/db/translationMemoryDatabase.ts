@@ -1,9 +1,10 @@
-/** The latest translation of one value: a record, attribute, locale and channel. */
+/** The latest translation of one value: a record, attribute, locale, catalog and channel. */
 export type MemoryEntryDb = {
   workspace_id: string;
   entity_id: string;
   attribute_id: string;
   locale: string;
+  catalog: string;
   channel: string;
   source_locale: string;
   source_text: string;
@@ -31,6 +32,7 @@ export type TranslatedValueKey = {
   entity_id: string;
   attribute_id: string;
   locale: string;
+  catalog: string;
   channel: string;
   source: string;
 };

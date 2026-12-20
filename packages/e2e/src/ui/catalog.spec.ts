@@ -123,7 +123,7 @@ test('previews bulk find and replace with the selected channel scope', async ({ 
     await dialog.getByRole('button', { name: 'Find & replace' }).click();
     await dialog.getByRole('textbox', { name: 'Find', exact: true }).fill('Old');
 
-    const channel = dialog.getByRole('combobox', { name: 'Channel' });
+    const channel = dialog.getByRole('combobox', { name: 'Content for' });
     const previewChannels = async () => {
       const response = page.waitForResponse('**/bulk-actions/preview');
       await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
@@ -133,12 +133,12 @@ test('previews bulk find and replace with the selected channel scope', async ({ 
       return samples.map(sample => sample.channel).sort();
     };
 
-    await expect(channel).toHaveText('All channels');
+    await expect(channel).toHaveText('Everything: shared, catalogs and channels');
     expect(await previewChannels()).toEqual(['*', 'print', 'web']);
 
     await channel.click();
-    await page.getByRole('option', { name: 'Not channel specific' }).click();
-    await expect(channel).toHaveText('Not channel specific');
+    await page.getByRole('option', { name: 'Shared', exact: true }).click();
+    await expect(channel).toHaveText('Shared');
     expect(await previewChannels()).toEqual(['*']);
 
     await channel.click();
@@ -153,7 +153,7 @@ test('previews bulk find and replace with the selected channel scope', async ({ 
 test('starts bulk find and replace with the grid channel', async ({ page }) => {
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Bulk edit', exact: true }).click();
-  const gridChannel = page.getByRole('combobox', { name: 'Channel' });
+  const gridChannel = page.getByRole('combobox', { name: 'Content for' });
   const dialog = page.getByRole('dialog', { name: 'Bulk action' });
   const openFindReplace = async () => {
     await page.getByRole('button', { name: 'Bulk action', exact: true }).click();
@@ -161,11 +161,83 @@ test('starts bulk find and replace with the grid channel', async ({ page }) => {
   };
 
   await openFindReplace();
-  await expect(dialog.getByRole('combobox', { name: 'Channel' })).toHaveText('All channels');
+  await expect(dialog.getByRole('combobox', { name: 'Content for' })).toHaveText(
+    'Everything: shared, catalogs and channels'
+  );
   await dialog.getByRole('button', { name: 'Cancel' }).click();
 
   await gridChannel.click();
   await page.getByRole('option', { name: 'Web shop' }).click();
   await openFindReplace();
-  await expect(dialog.getByRole('combobox', { name: 'Channel' })).toHaveText('Web shop');
+  await expect(dialog.getByRole('combobox', { name: 'Content for' })).toHaveText('Web shop');
+});
+
+test('sets content for a catalog, which its channels show', async ({ page, browser }) => {
+  const base = '/api/workspaces/default';
+  const send = async <T = { id: string }>(
+    method: 'post' | 'put' | 'patch',
+    path: string,
+    data: unknown
+  ) => {
+    const response = await page.request[method](path, { data });
+    expect(response.ok(), `${method} ${path}`).toBe(true);
+    return (await response.json()) as T;
+  };
+  const entityTypeId = new URL(page.url()).pathname.split('/').at(-1);
+  const attributes = (await (await page.request.get(`${base}/attributes`)).json()) as {
+    code: string;
+    id: string;
+  }[];
+  const idOf = (code: string) => attributes.find(attribute => attribute.code === code)!.id;
+  const { id } = await send('post', `${base}/entities`, {
+    entity_type_id: entityTypeId,
+    catalog_codes: ['retail'],
+    values: [
+      { attribute_id: idOf('name'), locale: 'en', value: 'Catalog content fixture' },
+      { attribute_id: idOf('short_description'), locale: 'en', value: 'For everyone' }
+    ]
+  });
+  await send('patch', `${base}/channels/web`, { catalog_code: 'retail' });
+
+  try {
+    await page.goto(`/default/catalog/${entityTypeId}/${id}`);
+    const scope = page.getByRole('group', { name: 'Content for' });
+    const description = page.getByLabel('Short description', { exact: true });
+    await scope.getByRole('button', { name: 'Catalog: Retail' }).click();
+    await description.fill('For retail');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+
+    await scope.getByRole('button', { name: 'Web shop' }).click();
+    await expect(description).toHaveValue('For retail');
+    await expect(page.getByText('Shown from: en · Catalog: Retail.')).toBeVisible();
+    await scope.getByRole('button', { name: 'Print catalogue' }).click();
+    await expect(description).toHaveValue('For everyone');
+
+    // Someone limited to the catalog starts there, and only reads what others share
+    const credentials = { username: 'retail-editor', password: 'orange-kettle-42' };
+    const user = await send('post', '/api/users', credentials);
+    await send('put', `${base}/members/${user.id}`, {
+      scoped_roles: [{ role: 'editor', catalogs: ['retail'] }]
+    });
+    const limited = await browser.newPage({ storageState: { cookies: [], origins: [] } });
+    const login = await limited.request.post('/api/auth/login', { data: credentials });
+    expect(login.ok()).toBe(true);
+    await limited.goto(`/default/catalog/${entityTypeId}/${id}`);
+    await expect(limited.getByRole('button', { name: 'Catalog: Retail' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(limited.getByLabel('Short description', { exact: true })).toHaveValue(
+      'For retail'
+    );
+    await limited.getByRole('button', { name: 'Shared', exact: true }).click();
+    const shared = limited.getByLabel('Short description', { exact: true });
+    await expect(shared).toHaveValue('For everyone');
+    await expect(shared).not.toBeEditable();
+    await limited.close();
+  } finally {
+    await page.request.delete(`${base}/entities/${id}`);
+    await page.request.patch(`${base}/channels/web`, { data: { catalog_code: null } });
+  }
 });
