@@ -271,6 +271,8 @@ export type EntitiesDatabase = {
     facetIds: readonly string[]
   ): Promise<Record<string, FacetValue[]>>;
   getEntity(workspaceId: string, id: string): Promise<EntityDb | null>;
+  /** Reads the record under the transaction write lock. */
+  getEntityForUpdate(workspaceId: string, id: string): Promise<EntityDb | null>;
   /** The entities among these ids, in no particular order; unknown ids are left out. */
   getEntities(workspaceId: string, ids: readonly string[]): Promise<EntityDb[]>;
   /**

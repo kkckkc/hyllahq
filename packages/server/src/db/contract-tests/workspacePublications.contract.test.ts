@@ -61,6 +61,8 @@ const received = (overrides: Partial<ReceivedRecordDb> = {}): ReceivedRecordDb =
   withdrawn_at: null,
   status_before: null,
   detached: false,
+  received_family_id: 'family',
+  received_parent_id: null,
   links: null,
   relations: null,
   placements: null,
@@ -283,6 +285,7 @@ for (const { driver, create, skip } of databases) {
       for (const row of [first, second, other]) await db.workspacePublications.putReceived(row);
       const changed = received({
         hash: 'h',
+        received_parent_id: 'parent',
         withdrawn_at: later,
         status_before: 'active',
         role: 'dependency',
@@ -312,12 +315,16 @@ for (const { driver, create, skip } of databases) {
       await db.workspacePublications.moveReceived('default', 'e2', 'e1');
       expect(await db.workspacePublications.getReceived('default', 'hq', 'r2')).toEqual({
         ...second,
+        received_family_id: null,
+        received_parent_id: null,
         entity_id: 'e1',
         detached: true
       });
       // Nothing else of that workspace updates the record, so this still does
       expect(await db.workspacePublications.getReceived('default', 'other', 'r1')).toEqual({
         ...other,
+        received_family_id: null,
+        received_parent_id: null,
         entity_id: 'e1'
       });
     });

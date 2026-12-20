@@ -52,6 +52,22 @@ export const publicationVersionSchema = z.object({
 
 const titledRecordSchema = z.object({ id: z.string(), title: z.string().nullable() });
 
+export const publicationStructurePreviewSchema = z.object({
+  total: z.number().int(),
+  items: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string().nullable(),
+      field: z.enum(['family_id', 'parent_id']),
+      from: z.string().nullable(),
+      to: z.string().nullable(),
+      action: z.enum(['change', 'preserved', 'blocked'])
+    })
+  )
+});
+
+export type PublicationStructurePreview = z.infer<typeof publicationStructurePreviewSchema>;
+
 const publicationFields = {
   id: z.string(),
   name: z.string(),
@@ -179,7 +195,8 @@ export const workspacePublicationsContract = {
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/publications/{id}/preview',
-        description: 'What publishing now would add and withdraw, compared to the latest version'
+        description:
+          'What publishing now would add, withdraw or change structurally, compared to the latest version'
       })
       .input(params)
       .output(
@@ -187,7 +204,8 @@ export const workspacePublicationsContract = {
           records: z.number().int(),
           added: z.number().int(),
           withdrawn: z.number().int(),
-          withdrawn_records: z.array(titledRecordSchema)
+          withdrawn_records: z.array(titledRecordSchema),
+          structure_changes: publicationStructurePreviewSchema
         })
       ),
     publish: oc
@@ -305,6 +323,7 @@ export const workspacePublicationsContract = {
           existing: z.number().int(),
           withdrawn: z.number().int(),
           withdrawn_records: z.array(titledRecordSchema),
+          structure_changes: publicationStructurePreviewSchema,
           new_categories: z
             .number()
             .int()
@@ -327,6 +346,10 @@ export const workspacePublicationsContract = {
               .nullable()
               .describe('The record, or asset, in the upstream workspace'),
             entity_id: z.string().nullable().describe('The record here; null if not created'),
+            entity_type_id: z
+              .string()
+              .nullable()
+              .describe('The type of the record, if it exists here'),
             title: z.string().nullable(),
             field: z.string().nullable(),
             message: z.string()

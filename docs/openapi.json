@@ -106422,7 +106422,7 @@
     "/workspaces/{workspace}/publications/{id}/preview": {
       "get": {
         "operationId": "publications.preview",
-        "description": "What publishing now would add and withdraw, compared to the latest version\n\nAccess: `schema.edit` in the workspace.",
+        "description": "What publishing now would add, withdraw or change structurally, compared to the latest version\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -106488,13 +106488,92 @@
                           "title"
                         ]
                       }
+                    },
+                    "structure_changes": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "field": {
+                                "enum": [
+                                  "family_id",
+                                  "parent_id"
+                                ],
+                                "type": "string"
+                              },
+                              "from": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "to": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "action": {
+                                "enum": [
+                                  "change",
+                                  "preserved",
+                                  "blocked"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "field",
+                              "from",
+                              "to",
+                              "action"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "items"
+                      ]
                     }
                   },
                   "required": [
                     "records",
                     "added",
                     "withdrawn",
-                    "withdrawn_records"
+                    "withdrawn_records",
+                    "structure_changes"
                   ]
                 }
               }
@@ -110291,6 +110370,84 @@
                         ]
                       }
                     },
+                    "structure_changes": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "field": {
+                                "enum": [
+                                  "family_id",
+                                  "parent_id"
+                                ],
+                                "type": "string"
+                              },
+                              "from": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "to": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "action": {
+                                "enum": [
+                                  "change",
+                                  "preserved",
+                                  "blocked"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "field",
+                              "from",
+                              "to",
+                              "action"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "items"
+                      ]
+                    },
                     "new_categories": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -110306,6 +110463,7 @@
                     "existing",
                     "withdrawn",
                     "withdrawn_records",
+                    "structure_changes",
                     "new_categories"
                   ]
                 }
@@ -110380,6 +110538,17 @@
                         ],
                         "description": "The record here; null if not created"
                       },
+                      "entity_type_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The type of the record, if it exists here"
+                      },
                       "title": {
                         "anyOf": [
                           {
@@ -110407,6 +110576,7 @@
                     "required": [
                       "source_id",
                       "entity_id",
+                      "entity_type_id",
                       "title",
                       "field",
                       "message"

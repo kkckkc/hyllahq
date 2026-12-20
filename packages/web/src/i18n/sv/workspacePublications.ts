@@ -50,6 +50,12 @@ export const workspacePublications: Translation<typeof en.workspacePublications>
     '{{count, num}} post dras tillbaka och arkiveras i den mottagande arbetsytan:',
   previewWithdrawn_other:
     '{{count, num}} poster dras tillbaka och arkiveras i den mottagande arbetsytan:',
+  structureChanges: 'Strukturändringar ({{total, num}})',
+  structureFamily: 'Familj',
+  structureParent: 'Överordnad post',
+  structurePreserved: 'Det lokala valet behålls',
+  structureBlocked: 'Kan inte tillämpas här',
+  structureRoot: 'Rotpost',
   andMore_one: 'och {{count, num}} till',
   andMore_other: 'och {{count, num}} till',
   publish: 'Publicera',

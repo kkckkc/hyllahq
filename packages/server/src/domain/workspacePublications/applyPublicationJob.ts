@@ -12,6 +12,7 @@ import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { removeLocaleFiles } from '../assets/assetLocaleFiles';
 import { removeFiles } from '../assets/assetService';
 import { createRecord } from '../entities/createEntity';
+import { requireFamilyChange, saveEntityUpdate } from '../entities/changeFamily';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { recordEntityEvent } from '../entities/entityAudit';
 import { identifierChange } from '../externalIdentifiers/identifierHistory';
@@ -20,6 +21,7 @@ import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { onArchived } from '../listings/onArchived';
+import { moveVariant, orVariantError } from '../variants/variantTree';
 import { importModel } from '../modelTransfer/applyModel';
 import {
   OwnershipError,
@@ -48,6 +50,7 @@ import { receiveRelations } from './receiveRelations';
 import { discardStaged, receiveAsset, stageAsset, type StagedAsset } from './receiveAssets';
 import { localAsset, receiveLinks } from './receiveLinks';
 import { publicationApplyJobType } from './queueApply';
+import { structureChange } from './recordStructure';
 
 export const APPLY_CHUNK_RECORDS = 50;
 /** Fewer, as their files are copied between the chunks. */
@@ -69,6 +72,17 @@ const messageOf = (error: unknown) => {
     return error.message;
   }
   throw error;
+};
+
+/** Infrastructure failures retry the chunk; only invalid structural changes are record errors. */
+const structureFailureMessage = (error: unknown) => {
+  if (
+    error instanceof DatabaseError &&
+    !['unique', 'foreign', 'check', 'notnull'].includes(error.code)
+  ) {
+    throw error;
+  }
+  return messageOf(error);
 };
 
 /** The schema of the receiving workspace by code, as records are published. */
@@ -281,7 +295,7 @@ const receiveRecord = async (
   const received = await tx.workspacePublications.getReceived(workspace, upstream, item.source_id);
   if (received !== null) {
     if (received.role === item.role && received.withdrawn_at === null) return [];
-    const entity = await tx.entities.getEntity(workspace, received.entity_id);
+    const entity = await tx.entities.getEntityForUpdate(workspace, received.entity_id);
     if (entity !== null && received.withdrawn_at !== null && !received.detached) {
       await restore(tx, run, received, entity);
     }
@@ -373,6 +387,8 @@ const receiveRecord = async (
         withdrawn_at: null,
         status_before: null,
         detached: false,
+        received_family_id: created.family_id,
+        received_parent_id: created.parent_id,
         links: null,
         relations: null,
         placements: null
@@ -383,6 +399,81 @@ const receiveRecord = async (
   } catch (error) {
     return failed('create_failed', `The record could not be created: ${messageOf(error)}`);
   }
+};
+
+/** Synchronizes the fields whose local value still matches what this publication set. */
+const receiveStructure = async (
+  tx: DatabaseAdapter,
+  run: RunContext,
+  entity: EntityDb,
+  item: PublicationItemDb,
+  received: ReceivedRecordDb,
+  version: ReturnType<typeof recordVersion>,
+  fail: (field: string, code: string, message: string) => void
+) => {
+  const { workspace, publication, schema } = run;
+  const entityId = entity.id;
+  // Check structure even for a version whose content was already received. The baseline advances
+  // only with a successful change, so a failed move can be retried and a local choice is preserved.
+  const structure = {
+    received_family_id: received.received_family_id,
+    received_parent_id: received.received_parent_id
+  };
+  if (received.received_family_id === null) return structure;
+  const familyId = schema.families.get(`${item.data.entity_type}/${item.data.family}`);
+  if (structureChange(entity.family_id, received.received_family_id, familyId, true) === 'change') {
+    try {
+      structure.received_family_id = await version.inSavepoint(tx, async savepoint => {
+        if (familyId === undefined) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: `The family '${item.data.family}' does not exist here`
+          });
+        }
+        await requireFamilyChange(savepoint, entity, familyId);
+        await saveEntityUpdate(
+          savepoint,
+          { workspaceId: workspace, actor: run.userId, changeSet: await version.open(savepoint) },
+          entity,
+          { ...entity, family_id: familyId, updated_at: new Date() }
+        );
+        return familyId;
+      });
+    } catch (error) {
+      fail('family_id', 'family_change_failed', structureFailureMessage(error));
+    }
+  }
+  const parentMapping =
+    item.data.parent === null
+      ? null
+      : await tx.workspacePublications.getReceived(
+          workspace,
+          publication.workspace_id,
+          item.data.parent
+        );
+  const parentId = item.data.parent === null ? null : parentMapping?.entity_id;
+  if (structureChange(entity.parent_id, received.received_parent_id, parentId, true) === 'change') {
+    try {
+      structure.received_parent_id = await version.inSavepoint(tx, async savepoint => {
+        if (parentId === undefined || parentId === null) {
+          throw new ORPCError('BAD_REQUEST', { message: 'The new parent could not be received' });
+        }
+        const before = (await savepoint.entities.getEntity(workspace, entityId))!;
+        const changeSet = await version.open(savepoint);
+        const moved = await orVariantError(moveVariant(savepoint, workspace, entityId, parentId));
+        await recordEntityEvent(
+          savepoint,
+          { workspaceId: workspace, actor: run.userId, changeSet },
+          'move',
+          before,
+          moved
+        );
+        return parentId;
+      });
+    } catch (error) {
+      fail('parent_id', 'parent_change_failed', structureFailureMessage(error));
+    }
+  }
+  return structure;
 };
 
 type ItemResult = { errors: JobRecordErrorInput[]; changed: boolean; unchanged: boolean };
@@ -402,14 +493,18 @@ const receiveValues = async (
   );
   // Reported when it could not be made; deleted or merged here, it is no longer updated
   if (received === null) return { errors: [], changed: false, unchanged: false };
-  if (received.detached || received.hash === item.hash) return skipped;
+  if (received.detached) return skipped;
   const entityId = received.entity_id;
-  if ((await tx.entities.getEntity(workspace, entityId)) === null) return skipped;
+  const entity = await tx.entities.getEntityForUpdate(workspace, entityId);
+  if (entity === null) return skipped;
 
   const version = recordVersion(run);
   const errors: JobRecordErrorInput[] = [];
   const fail = (field: string | null, code: string, message: string) =>
     errors.push(errorOf(item.source_id, entityId, field, code, message));
+  const structure = await receiveStructure(tx, run, entity, item, received, version, fail);
+  if (received.hash === item.hash && !version.changed() && errors.length === 0) return skipped;
+
   const staleRecords = new Set<string>();
   const context: WriteContext = {
     workspaceId: workspace,
@@ -570,7 +665,7 @@ const receiveValues = async (
   for (const id of staleRecords) await rebuildProjection(record, workspace, id);
   // With errors it is applied again next time, so what failed is tried again
   const hash = errors.length === 0 ? item.hash : null;
-  const updated = { ...received, hash, links, relations, placements };
+  const updated = { ...received, ...structure, hash, links, relations, placements };
   if (!isDeepStrictEqual(received, updated)) {
     await tx.workspacePublications.putReceived(updated);
   }
@@ -580,7 +675,7 @@ const receiveValues = async (
 /** Archives a record that is no longer published. Its values, catalogs and history stay. */
 const withdraw = async (tx: DatabaseAdapter, run: RunContext, received: ReceivedRecordDb) => {
   const { workspace } = run;
-  const entity = await tx.entities.getEntity(workspace, received.entity_id);
+  const entity = await tx.entities.getEntityForUpdate(workspace, received.entity_id);
   const now = new Date();
   const archives = entity !== null && entity.status !== 'archived';
   if (archives) {

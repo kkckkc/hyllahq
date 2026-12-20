@@ -19,6 +19,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { publicationStatusLabel, selectionLabel } from './publicationFormat';
 import { publicationsKey, publicationVersionsQuery } from './publicationQueries';
 import { RecordTitles } from './RecordTitles';
+import { StructureChanges } from './StructureChanges';
 import styles from './SharedWorkspaces.module.css';
 import { VersionTable } from './VersionTable';
 
@@ -67,6 +68,7 @@ const PublishDialog = ({
             <>
               <p>{t('workspacePublications.previewRecords', { count: preview.data.records })}</p>
               <p>{t('workspacePublications.previewAdded', { total: preview.data.added })}</p>
+              <StructureChanges changes={preview.data.structure_changes} />
               {preview.data.withdrawn > 0 && (
                 <div>
                   <p>

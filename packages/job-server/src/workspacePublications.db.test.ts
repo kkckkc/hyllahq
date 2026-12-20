@@ -1,4 +1,5 @@
 import type {
+  PublicationStructurePreview,
   PublicationVersion,
   WorkspacePublication,
   WorkspaceSubscription
@@ -1074,4 +1075,192 @@ it('follows what is changed and removed upstream', async () => {
   await setMappings(id, {});
   await runJobs();
   expect(await shopBlurbs(shirt.id)).toEqual({ '/': 'Shared', 'store/': 'In retail' });
+});
+
+it('receives new families and their values, and preserves a family chosen locally', async () => {
+  const id = await connect([ids['cap']!], false);
+  await apply(id, await publish(id));
+  const cap = (await received(ids['cap']!))!;
+  const group = await post(`${hq}/attribute-groups`, { code: 'hat', label: 'Hat' });
+  const brim = await post(`${hq}/attributes`, {
+    code: 'brim',
+    label: 'Brim',
+    type: 'text',
+    config: {},
+    group_ids: [group.id]
+  });
+  const hat = await post(`${hq}/entity-types/${ids['product']}/families`, {
+    code: 'hat',
+    label: 'Hat',
+    group_ids: [group.id]
+  });
+  await json(call('PATCH', `${hq}/entities/${ids['cap']}`, { family_id: hat.id }));
+  await setValue(hq, ids['cap']!, brim.id, 'Wide');
+
+  const publishing = await json<{ structure_changes: PublicationStructurePreview }>(
+    call('GET', `${hq}/publications/${id}/preview`)
+  );
+  expect(publishing.structure_changes.items).toMatchObject([
+    { title: 'Cap', field: 'family_id', to: 'hat', action: 'change' }
+  ]);
+  await publish(id); // The receiver skips a version that already contains the change.
+  const number = await publish(id);
+  const preview = await json<{ structure_changes: PublicationStructurePreview }>(
+    call('GET', `${shop}/subscriptions/${id}/versions/${number}/preview`)
+  );
+  expect(preview.structure_changes.items).toMatchObject([
+    { id: cap.id, field: 'family_id', to: 'hat', action: 'change' }
+  ]);
+  expect((await received(ids['cap']!))!.family_id).toBe(cap.family_id);
+  expect((await apply(id, number)).apply.failed_records).toBe(0);
+  const updated = (await received(ids['cap']!))!;
+  expect(updated.id).toBe(cap.id);
+  expect(updated.family_id).not.toBe(cap.family_id);
+  expect(await shopValues(cap.id)).toMatchObject({ [`brim||${SOURCE}`]: 'Wide' });
+  const history = await db.history.listVersions('shop', [cap.id], 100, 0);
+  await apply(id, number);
+  expect((await db.history.listVersions('shop', [cap.id], 100, 0)).total).toBe(history.total);
+
+  await json(call('PATCH', `${shop}/entities/${cap.id}`, { family_id: cap.family_id }));
+  const other = await post(`${hq}/entity-types/${ids['product']}/families`, {
+    code: 'other',
+    label: 'Other'
+  });
+  await json(call('PATCH', `${hq}/entities/${ids['cap']}`, { family_id: other.id }));
+  const next = await publish(id);
+  const localPreview = await json<{ structure_changes: PublicationStructurePreview }>(
+    call('GET', `${shop}/subscriptions/${id}/versions/${next}/preview`)
+  );
+  expect(localPreview.structure_changes.items).toMatchObject([
+    { id: cap.id, field: 'family_id', to: 'other', action: 'preserved' }
+  ]);
+  expect((await apply(id, next)).apply.failed_records).toBe(0);
+  expect((await received(ids['cap']!))!.family_id).toBe(cap.family_id);
+});
+
+it('moves a variant and its subtree to a newly published parent and keeps a local move', async () => {
+  const shirt = (await db.entities.getEntity('default', ids['shirt']!))!;
+  const definition = await post(`${hq}/families/${shirt.family_id}/variant-definitions`, {
+    code: 'depth',
+    label: 'Depth',
+    levels: [
+      { axes: [ids['size']], attributes: [] },
+      { axes: [ids['note']], attributes: [] }
+    ]
+  });
+  const root = await create({
+    entity_type_id: ids['product'],
+    variant_definition_id: definition.id
+  });
+  await setValue(hq, root, ids['name']!, 'Original parent', 'en');
+  const child = await create({
+    entity_type_id: ids['product'],
+    parent_id: root,
+    axis_values: { [ids['size']!]: 'L' }
+  });
+  const leaf = await create({
+    entity_type_id: ids['product'],
+    parent_id: child,
+    axis_values: { [ids['note']!]: 'Long' }
+  });
+  const id = await connect([child], false);
+  await apply(id, await publish(id));
+  const receivedChild = (await received(child))!;
+  const receivedLeaf = (await received(leaf))!;
+  const name = await shopAttribute('name');
+  expect((await db.values.getResolved('shop', receivedLeaf.id))?.[name.id]).toMatchObject({
+    'en||': 'Original parent'
+  });
+  const newRoot = await create({
+    entity_type_id: ids['product'],
+    variant_definition_id: definition.id
+  });
+  await setValue(hq, newRoot, ids['name']!, 'New parent', 'en');
+  await post(`${hq}/entities/${child}/move`, { parent_id: newRoot });
+  const second = await publish(id);
+  const preview = await json<{ structure_changes: PublicationStructurePreview }>(
+    call('GET', `${shop}/subscriptions/${id}/versions/${second}/preview`)
+  );
+  expect(preview.structure_changes.items).toMatchObject([
+    { id: receivedChild.id, field: 'parent_id', to: newRoot, action: 'change' }
+  ]);
+  expect((await apply(id, second)).apply.failed_records).toBe(0);
+  expect(await received(child)).toMatchObject({
+    id: receivedChild.id,
+    parent_id: (await received(newRoot))!.id
+  });
+  expect(await received(leaf)).toMatchObject({ id: receivedLeaf.id, parent_id: receivedChild.id });
+
+  expect((await db.values.getResolved('shop', receivedLeaf.id))?.[name.id]).toMatchObject({
+    'en||': 'New parent'
+  });
+
+  // Move locally to a third root, then move upstream back to the original root.
+  const localRoot = await post(`${shop}/entities`, {
+    entity_type_id: receivedChild.entity_type_id,
+    variant_definition_id: receivedChild.variant_definition_id
+  });
+  await post(`${shop}/entities/${receivedChild.id}/move`, { parent_id: localRoot.id });
+  await post(`${hq}/entities/${child}/move`, { parent_id: root });
+  const third = await publish(id);
+  expect((await apply(id, third)).apply.failed_records).toBe(0);
+  expect(await received(child)).toMatchObject({ parent_id: localRoot.id });
+});
+
+it('reports a blocked move and retries it on the same version', async () => {
+  const shirt = (await db.entities.getEntity('default', ids['shirt']!))!;
+  const root = await create({
+    entity_type_id: ids['product'],
+    variant_definition_id: shirt.variant_definition_id
+  });
+  const id = await connect([ids['shirt']!, root], false);
+  await apply(id, await publish(id));
+  const localRoot = (await received(root))!;
+  const child = (await received(ids['shirtS']!))!;
+  const size = await shopAttribute('size');
+  const sibling = await post(`${shop}/entities`, {
+    entity_type_id: child.entity_type_id,
+    parent_id: localRoot.id,
+    axis_values: { [size.id]: 'S' }
+  });
+  await post(`${hq}/entities/${ids['shirtS']}/move`, { parent_id: root });
+  const number = await publish(id);
+  expect(
+    (
+      await json<{ structure_changes: PublicationStructurePreview }>(
+        call('GET', `${shop}/subscriptions/${id}/versions/${number}/preview`)
+      )
+    ).structure_changes.items
+  ).toMatchObject([{ id: child.id, field: 'parent_id', action: 'blocked' }]);
+  expect((await apply(id, number)).apply.failed_records).toBe(1);
+  expect(await received(ids['shirtS']!)).toMatchObject({ parent_id: child.parent_id });
+  expect(
+    await json(call('GET', `${shop}/subscriptions/${id}/versions/${number}/errors`))
+  ).toMatchObject([
+    { entity_id: child.id, entity_type_id: child.entity_type_id, field: 'parent_id' }
+  ]);
+  await json(call('DELETE', `${shop}/entities/${sibling.id}`));
+  expect((await apply(id, number)).apply.failed_records).toBe(0);
+  expect(await received(ids['shirtS']!)).toMatchObject({ parent_id: localRoot.id });
+});
+
+it('reports an upstream move to a parent that was deleted locally', async () => {
+  const shirt = (await db.entities.getEntity('default', ids['shirt']!))!;
+  const root = await create({
+    entity_type_id: ids['product'],
+    variant_definition_id: shirt.variant_definition_id
+  });
+  const id = await connect([ids['shirt']!, root], false);
+  await apply(id, await publish(id));
+  const child = (await received(ids['shirtS']!))!;
+  const destination = (await received(root))!;
+  await json(call('DELETE', `${shop}/entities/${destination.id}`));
+  await post(`${hq}/entities/${ids['shirtS']}/move`, { parent_id: root });
+  const number = await publish(id);
+  expect((await apply(id, number)).apply.failed_records).toBe(1);
+  expect(await received(root)).toBeNull();
+  expect(await received(ids['shirtS']!)).toMatchObject({ parent_id: child.parent_id });
+  expect(
+    await json(call('GET', `${shop}/subscriptions/${id}/versions/${number}/errors`))
+  ).toMatchObject([{ entity_id: child.id, field: 'parent_id' }]);
 });

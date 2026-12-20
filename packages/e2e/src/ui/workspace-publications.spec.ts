@@ -163,6 +163,57 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
     true
   );
 
+  const original = (await (await page.request.get(`${base}/entities/${entityId}`)).json()) as {
+    entity_type_id: string;
+    family_id: string;
+  };
+  const family = await page.request.post(
+    `${base}/entity-types/${original.entity_type_id}/families`,
+    {
+      data: { code: 'publication_test', label: 'Publication test' }
+    }
+  );
+  expect(family.ok()).toBe(true);
+  const familyId = ((await family.json()) as { id: string }).id;
+  expect(
+    (
+      await page.request.patch(`${base}/entities/${entityId}`, {
+        data: { family_id: familyId }
+      })
+    ).ok()
+  ).toBe(true);
+  await page.goto('/default/settings/shared-workspaces');
+  await publication.getByRole('button', { name: 'Publish new version' }).click();
+  const structuralPublish = page.getByRole('dialog', { name: /^Publish new version/ });
+  await expect(
+    structuralPublish.getByRole('heading', { name: 'Structural changes (1)' })
+  ).toBeVisible();
+  await expect(
+    structuralPublish.getByText(/Trail Backpack 30L.*Family.*publication_test/)
+  ).toBeVisible();
+  await structuralPublish.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(structuralPublish).toBeHidden();
+  await runJobs();
+  await page.goto('/franchise/settings/shared-workspaces');
+  const structuralApply = await apply();
+  await expect(
+    structuralApply.getByRole('heading', { name: 'Structural changes (1)' })
+  ).toBeVisible();
+  await expect(
+    structuralApply.getByText(/Trail Backpack 30L.*Family.*publication_test/)
+  ).toBeVisible();
+  await structuralApply.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(structuralApply).toBeHidden();
+  await runJobs();
+  await expect(subscription.getByRole('cell', { name: 'Applied', exact: true })).toHaveCount(2);
+  expect(
+    (
+      await page.request.patch(`${base}/entities/${entityId}`, {
+        data: { family_id: original.family_id }
+      })
+    ).ok()
+  ).toBe(true);
+
   const withdrawal = await chooseBackpack();
   await withdrawal.getByRole('radio', { name: 'Withdraw' }).check();
   await withdrawal.getByRole('button', { name: 'Save' }).click();
@@ -176,7 +227,7 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
   await second.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(second).toBeHidden();
   await runJobs();
-  await expect(subscription.getByRole('cell', { name: 'Applied', exact: true })).toHaveCount(2);
+  await expect(subscription.getByRole('cell', { name: 'Applied', exact: true })).toHaveCount(3);
 
   await page
     .getByRole('navigation', { name: 'Main' })

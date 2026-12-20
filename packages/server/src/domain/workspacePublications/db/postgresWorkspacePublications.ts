@@ -308,7 +308,8 @@ export class PostgresWorkspacePublicationsDatabase
       ON CONFLICT (workspace_id, source_workspace_id, source_id) DO UPDATE SET
         entity_id = excluded.entity_id, role = excluded.role, hash = excluded.hash,
         withdrawn_at = excluded.withdrawn_at, status_before = excluded.status_before,
-        detached = excluded.detached, links = excluded.links, relations = excluded.relations,
+        detached = excluded.detached, received_family_id = excluded.received_family_id,
+        received_parent_id = excluded.received_parent_id, links = excluded.links, relations = excluded.relations,
         placements = excluded.placements
     `.catch(normalizePostgresError);
   }
@@ -322,7 +323,8 @@ export class PostgresWorkspacePublicationsDatabase
 
   async moveReceived(workspaceId: string, from: string, to: string) {
     await this.sql`
-      UPDATE received_record SET entity_id = ${to}, detached = detached OR EXISTS (
+      UPDATE received_record SET entity_id = ${to}, received_family_id = NULL,
+        received_parent_id = NULL, detached = detached OR EXISTS (
         SELECT 1 FROM received_record other
         WHERE other.workspace_id = received_record.workspace_id
           AND other.source_workspace_id = received_record.source_workspace_id

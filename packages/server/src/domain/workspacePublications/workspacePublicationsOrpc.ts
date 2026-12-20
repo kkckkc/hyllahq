@@ -31,6 +31,7 @@ import { planSchema, previousModel } from './publicationSchema';
 import { publishedRecords } from './publishedRecords';
 import { planCategories } from './receivePlacements';
 import { queueApply } from './queueApply';
+import { publishingStructurePreview, receivingStructurePreview } from './structurePreview';
 
 type Context = { db: DatabaseAdapter; storage: FileStorage; event: AuthenticatedEvent };
 const base = implement(workspacePublicationsContract).$context<Context>().use(enforceAccess);
@@ -348,6 +349,13 @@ const router = base.router({
       const known = new Set(before);
       const withdrawn = before.filter(id => !records.has(id));
       return {
+        structure_changes: await publishingStructurePreview(
+          db,
+          row.workspace_id,
+          row.id,
+          latest,
+          records
+        ),
         records: records.size,
         added: [...records.keys()].filter(id => !known.has(id)).length,
         withdrawn: withdrawn.length,
@@ -518,7 +526,7 @@ const router = base.router({
       if (applied !== null && input.version < applied) {
         throw conflict('A newer version has been applied');
       }
-      const { report, mismatched } = await planSchema(
+      const { report, mismatched, document } = await planSchema(
         { db, event, storage, workspace: input.workspace },
         model,
         await previousModel(db, row, input.version)
@@ -532,6 +540,14 @@ const router = base.router({
       const added = items.filter(item => !known.has(item.source_id)).length;
       const withdrawn = withdrawnRecords(received, new Set(items.map(item => item.source_id)));
       return {
+        structure_changes: await receivingStructurePreview(
+          db,
+          input.workspace,
+          row.id,
+          input.version,
+          received,
+          document
+        ),
         schema_changes: report.changes,
         problems: report.problems,
         mismatched_attributes: mismatched,
@@ -571,9 +587,16 @@ const router = base.router({
       const titles = new Map(
         (await titled(db, input.workspace, ids)).map(record => [record.id, record.title])
       );
+      const types = new Map(
+        (await db.entities.getEntities(input.workspace, ids)).map(entity => [
+          entity.id,
+          entity.entity_type_id
+        ])
+      );
       return errors.map(error => ({
         source_id: error.record_key,
         entity_id: error.entity_id,
+        entity_type_id: error.entity_id === null ? null : (types.get(error.entity_id) ?? null),
         title: (error.entity_id !== null && titles.get(error.entity_id)) || null,
         field: error.field,
         message: error.message

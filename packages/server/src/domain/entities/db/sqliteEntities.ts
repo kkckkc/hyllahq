@@ -874,6 +874,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     );
   }
 
+  async getEntityForUpdate(workspaceId: string, id: string) {
+    return this.getEntity(workspaceId, id);
+  }
+
   async getEntities(workspaceId: string, ids: readonly string[]) {
     return this.all(
       'SELECT * FROM entity WHERE workspace_id = ? AND id IN (SELECT value FROM json_each(?))',
