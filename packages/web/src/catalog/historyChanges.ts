@@ -101,8 +101,14 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
       return {
         kind,
         label: t('catalog.catalog2', { key }),
-        before: present(old, t('catalog.inCatalog')),
-        after: present(next, t('catalog.inCatalog'))
+        before: present(
+          old,
+          old === false ? t('catalog.assortmentExclude') : t('catalog.inCatalog')
+        ),
+        after: present(
+          next,
+          next === false ? t('catalog.assortmentExclude') : t('catalog.inCatalog')
+        )
       };
     case 'relation':
       return {

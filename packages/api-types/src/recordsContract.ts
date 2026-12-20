@@ -36,7 +36,10 @@ const recordValueSchema = z.object({
 
 export const recordItemSchema = entitySchema.extend({
   identifiers: z.array(identifierSchema).optional(),
-  catalogs: z.array(z.string()).optional().describe('Catalog codes; empty for a variant'),
+  catalogs: z
+    .array(z.string())
+    .optional()
+    .describe('Effective catalog codes, including inherited memberships'),
   values: z
     .array(recordValueSchema)
     .optional()
@@ -164,15 +167,15 @@ export const recordsContract = {
           entity_type_id: z.string().optional(),
           ...entitySearchFilterShape,
           catalog: entitySearchFilterShape.catalog.describe(
-            'Only records whose root is in this catalog, including the root and its variants'
+            'Only records effectively in this catalog'
           ),
           parent_id: z.string().optional(),
           root_matches: z
             .enum(['true', 'false'])
             .optional()
             .describe(
-              'Filters pick root records as the record search does, and every variant of a match ' +
-                'comes with it. Needs entity_type_id; q, outdated_locale and completeness need this'
+              'Filters pick root records as the record search does, and include their visible variants within any ' +
+                'requested catalog or channel. Needs entity_type_id; q, outdated_locale and completeness need this'
             ),
           after: z.string().optional().describe('The `next` of the previous page'),
           limit: z.coerce.number().int().min(1).max(BULK_MAX_RECORDS).default(100),

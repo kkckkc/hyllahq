@@ -54,9 +54,9 @@ export type EntityFilter = {
   status?: EntityStatus;
   /** Only entities in this catalog. */
   catalog?: string;
-  /** Only entities whose root is in this catalog. Can be combined with in_catalogs. */
+  /** Only entities effectively in this catalog. Can be combined with in_catalogs. */
   root_catalog?: string;
-  /** Only entities, and variants below them, whose root is in one of these catalogs. */
+  /** Only entities effectively in one of these catalogs. */
   in_catalogs?: readonly string[];
   /** Only the roots this search matches, and every variant below them. */
   matching_roots?: EntityMatchFilter;
@@ -178,7 +178,7 @@ export const withoutFacet = (filter: EntityMatchFilter, facetId: string): Entity
 
 /**
  * The filter without the catalog checks on values that its records already satisfy: when the
- * records are held to catalogs a grant covers, every value of theirs is in the reach of that
+ * records are held to catalogs a grant covers, every value on that record itself is in the reach of that
  * grant. Checking it again for each value leads PostgreSQL to very slow plans.
  */
 export const withoutImpliedReach = (filter: EntityMatchFilter): EntityMatchFilter => {
@@ -256,7 +256,7 @@ export type EntitiesDatabase = {
   /**
    * The entities of any type and variant level that hold a matching text value or external
    * identifier, or have the id, each once with its best match: exact matches first, then
-   * prefixes, then the rest, root entities before variants. `in_catalogs` is about the root.
+   * prefixes, then the rest, root entities before variants. `in_catalogs` applies to each record.
    */
   quickSearchEntities(workspaceId: string, filter: QuickSearchFilter): Promise<QuickSearchRow[]>;
   /** The ids of every root entity the search matches, in id order. */

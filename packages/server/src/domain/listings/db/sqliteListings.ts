@@ -69,14 +69,19 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
     return this.all(
       `WITH RECURSIVE archived (id) AS (
          SELECT id FROM entity WHERE workspace_id = ? AND status = 'archived'
-         UNION SELECT e.id FROM entity e JOIN archived a ON e.parent_id = a.id
+         UNION SELECT e.id FROM entity e JOIN archived a ON e.parent_id = a.id WHERE e.workspace_id = ?
        )
        SELECT l.* FROM channel_listing l
        WHERE l.workspace_id = ? AND l.target_id = ? AND l.delisted_at IS NULL
          AND (l.entity_id IN (SELECT id FROM archived)
-           OR NOT EXISTS (SELECT 1 FROM entity e WHERE e.id = l.entity_id))
+           OR NOT EXISTS (SELECT 1 FROM entity e WHERE e.workspace_id = l.workspace_id AND e.id = l.entity_id)
+          OR EXISTS (
+            SELECT 1 FROM delivery_target t JOIN channel c ON c.workspace_id = t.workspace_id AND c.code = t.channel_code
+            WHERE t.id = l.target_id AND t.workspace_id = l.workspace_id AND c.catalog_code IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM effective_catalog_entity m WHERE m.workspace_id = l.workspace_id
+                AND m.catalog_code = c.catalog_code AND m.entity_id = l.entity_id)))
        ORDER BY l.entity_id`,
-      [workspaceId, workspaceId, targetId],
+      [workspaceId, workspaceId, workspaceId, targetId],
       toListing
     );
   }

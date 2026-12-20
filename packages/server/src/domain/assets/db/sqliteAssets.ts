@@ -92,15 +92,8 @@ const conditions = (filter: AssetFilter) => {
       catalogs === undefined
         ? ''
         : `AND l.entity_id IN (
-          WITH RECURSIVE visible(id) AS (
-            SELECT e.id FROM catalog_entity ce JOIN entity e
-              ON e.workspace_id = ce.workspace_id AND e.id = ce.entity_id
-            WHERE ce.workspace_id = ? AND e.parent_id IS NULL
-              AND ce.catalog_code IN (SELECT value FROM json_each(?))
-            UNION
-            SELECT e.id FROM entity e JOIN visible v ON e.parent_id = v.id
-            WHERE e.workspace_id = ?
-          ) SELECT id FROM visible)`;
+          SELECT ce.entity_id FROM effective_catalog_entity ce
+            WHERE ce.workspace_id = ? AND ce.catalog_code IN (SELECT value FROM json_each(?)))`;
     clauses.push(
       `EXISTS (SELECT 1 FROM asset_link l WHERE l.asset_id = a.id AND a.kind = 'image'
          AND NOT EXISTS (SELECT 1 FROM asset_link_alt t WHERE t.workspace_id = l.workspace_id
@@ -108,7 +101,7 @@ const conditions = (filter: AssetFilter) => {
     );
     params.push(filter.missingAltLocale);
     if (catalogs !== undefined) {
-      params.push(filter.workspaceId, JSON.stringify(catalogs), filter.workspaceId);
+      params.push(filter.workspaceId, JSON.stringify(catalogs));
     }
   }
   if (filter.rights !== undefined) {

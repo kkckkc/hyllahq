@@ -191,7 +191,7 @@ export const EntityDetailPage = ({
   }, [focus.catalog, focus.channel, focus.locale]);
 
   const channelList = channels.data ?? [];
-  // Editing and reading can be limited to the catalogs the record's root is in and to locales
+  // Editing and reading can be limited to the record's effective catalogs and to locales
   const catalogs = useQuery(entityCatalogsQuery(workspace, entityId));
   const catalogCodes = useMemo(
     () => (catalogs.data ?? []).map(catalog => catalog.code),

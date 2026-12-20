@@ -199,7 +199,10 @@ export const exportEntityValues = async (
  * A branch that ends above that level is exported at its last level. Entities above the level
  * that have variants are left out: their values reach the export through the variants.
  */
-export const entitiesAtLevel = (entities: readonly EntityDb[], level: number) => {
+export const entitiesAtLevel = (
+  entities: readonly (EntityDb & { has_variants?: boolean })[],
+  level: number
+) => {
   const byId = new Map(entities.map(entity => [entity.id, entity]));
   const parents = new Set(entities.flatMap(entity => (entity.parent_id ? [entity.parent_id] : [])));
   const rootOf = (id: string) => {
@@ -239,25 +242,32 @@ export const entitiesAtLevel = (entities: readonly EntityDb[], level: number) =>
 
   return entities.flatMap(entity => {
     const depth = depthOf(entity.id);
-    return isArchived(entity.id) || !isExportedAt(depth, level, parents.has(entity.id))
+    return isArchived(entity.id) ||
+      !isExportedAt(depth, level, entity.has_variants ?? parents.has(entity.id))
       ? []
       : [{ entity, depth, rootId: rootOf(entity.id) }];
   });
 };
 
-/** The channel's catalog and the caller's reach both apply to the root of each tree. */
-export const channelEntities = (
+/** The channel's catalog and the caller's reach apply to each record. */
+export const channelEntities = async (
   db: DatabaseAdapter,
   channel: ChannelDb,
   access?: Access,
   rootIds?: readonly string[]
 ) => {
   const reach = access === undefined ? 'all' : scopeOf(access, 'data.view');
-  return db.entities.listEntities(channel.workspace_id, {
+  const entities = await db.entities.listEntities(channel.workspace_id, {
     root_catalog: channel.catalog_code ?? undefined,
     in_catalogs: reach === 'all' ? undefined : reach,
     root_ids: rootIds
   });
+  if (channel.catalog_code === null && reach === 'all') return entities;
+  const roots = entities.filter(entity => entity.parent_id === null).map(entity => entity.id);
+  if (roots.length === 0) return [];
+  const fullTree = await db.entities.listEntities(channel.workspace_id, { root_ids: roots });
+  const parents = new Set(fullTree.map(entity => entity.parent_id));
+  return entities.map(entity => ({ ...entity, has_variants: parents.has(entity.id) }));
 };
 
 export const flattenToLevel = async (

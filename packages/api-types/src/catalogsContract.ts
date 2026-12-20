@@ -26,6 +26,15 @@ const entityParams = workspaceParam.extend({ id: z.string() });
  * Anyone with access to the workspace can read. Changing catalogs requires schema edit rights;
  * changing which catalogs a record is in requires data edit rights.
  */
+export const assortmentModeSchema = z.enum(['inherit', 'include', 'exclude']);
+export type AssortmentMode = z.infer<typeof assortmentModeSchema>;
+export const assortmentSettingSchema = catalogSchema.extend({
+  mode: assortmentModeSchema,
+  inherited: z.boolean(),
+  included: z.boolean(),
+  editable: z.boolean()
+});
+
 export const catalogsContract = {
   catalogs: {
     list: oc
@@ -77,18 +86,26 @@ export const catalogsContract = {
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/catalogs',
-        description:
-          'The catalogs a record is in. A variant is in the catalogs of the record at the root of its tree'
+        description: 'The effective catalogs a record is in, including inheritance and rollup'
       })
       .input(entityParams)
       .output(z.array(catalogSchema)),
+    settings: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/entities/{id}/catalog-assortment' })
+      .input(entityParams)
+      .output(z.array(assortmentSettingSchema)),
+    set: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
+      .route({ method: 'PUT', path: '/workspaces/{workspace}/entities/{id}/catalogs/{catalog}' })
+      .input(entityParams.extend({ catalog: codeSchema, mode: assortmentModeSchema }))
+      .output(ok),
     add: oc
       .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/catalogs',
-        description:
-          'Adds a record to a catalog; adding it again changes nothing. Only root records can be added, variants follow their root'
+        description: 'Sets explicit inclusion in a catalog; repeating the setting changes nothing'
       })
       .input(entityParams.extend({ catalog_code: codeSchema }))
       .output(catalogSchema),

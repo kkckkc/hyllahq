@@ -1,3 +1,5 @@
+import type { Access } from '@hyllahq/api-types/permissions';
+import { visibleTo } from '../workspace/recordAccess';
 import { randomUUID } from 'node:crypto';
 import type { GdsnItemStatus, GdsnResponseResult, GdsnStatus } from '@hyllahq/api-types/gdsn';
 import type { DatabaseAdapter } from '../../db/database';
@@ -122,9 +124,16 @@ export const applyGdsnResponse = async (
 export const gdsnStatusOf = async (
   db: DatabaseAdapter,
   workspaceId: string,
-  entityId: string
+  entityId: string,
+  access?: Access
 ): Promise<GdsnItemStatus[]> => {
-  const ids = await subtree(db, workspaceId, entityId);
+  const allIds = await subtree(db, workspaceId, entityId);
+  const ids =
+    access === undefined
+      ? allIds
+      : (await visibleTo(db, access, await db.entities.getEntities(workspaceId, allIds))).map(
+          entity => entity.id
+        );
   const items = await db.deliveries.listGdsnItemsOfEntities(workspaceId, ids);
   const statuses: GdsnItemStatus[] = [];
   for (const item of items) {

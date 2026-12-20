@@ -1,3 +1,4 @@
+import { authorize } from '@hyllahq/api-types/permissions';
 import { notifyRejections } from './rejectionNotifications';
 import { randomUUID } from 'node:crypto';
 import { readinessContract } from '@hyllahq/api-types/readinessContract';
@@ -9,7 +10,12 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { subtree } from '../values/valueService';
 import { exportEntityValues, loadExportShaping } from '../variants/flattenExport';
-import { isViewable, viewableLocales, viewableValues } from '../workspace/recordAccess';
+import {
+  isViewable,
+  requireRecordRight,
+  viewableLocales,
+  viewableValues
+} from '../workspace/recordAccess';
 import type { ChannelRejectionDb } from '../rejections/db/rejectionsDatabase';
 import { exportedOf, loadRecordTree, readinessOf, toApiRejection } from './readinessService';
 
@@ -50,16 +56,23 @@ const router = base.router({
       const channel = await requireChannel(db, input.workspace, input.channel);
       const tree = await loadRecordTree(db, input.workspace, input.id);
       const exported = exportedOf(tree, channel.syndication_level ?? 0);
-      const variant = input.variant ?? exported[0]!;
-      if (!exported.includes(variant)) {
+      const members = await db.catalogs.listEffectiveForEntities(input.workspace, exported);
+      const eligible = exported.filter(id => {
+        const catalogs = members.filter(row => row.entity_id === id).map(row => row.catalog_code);
+        return (
+          (channel.catalog_code === null || catalogs.includes(channel.catalog_code)) &&
+          authorize(access, 'data.view', { catalogs })
+        );
+      });
+      const variant = input.variant ?? eligible[0];
+      if (variant === undefined || !eligible.includes(variant)) {
         throw badRequest('The channel is not sent this record at its syndication level');
       }
-      if (
-        !isViewable(await viewableLocales(db, access, input.workspace, tree.rootId), input.locale)
-      ) {
+      await requireRecordRight(db, access, input.workspace, variant, 'data.view', true);
+      if (!isViewable(await viewableLocales(db, access, input.workspace, variant), input.locale)) {
         throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
       }
-      const readable = await viewableValues(db, access, input.workspace, tree.rootId);
+      const readable = await viewableValues(db, access, input.workspace, variant);
       const shaping = await loadExportShaping(db, channel, input.locale);
       return {
         entity_id: variant,
@@ -74,9 +87,17 @@ const router = base.router({
       // A rejection of any record of the tree, so one of an ancestor can be dismissed from below
       const ids = await subtree(db, input.workspace, tree.rootId);
       const rejections = await db.rejections.listRejections(input.workspace, ids);
-      found(
+      const rejection = found(
         rejections.find(rejection => rejection.id === input.rejection) ?? null,
         'Rejection not found'
+      );
+      await requireRecordRight(
+        db,
+        context.event.context.access!,
+        input.workspace,
+        rejection.entity_id,
+        'data.edit',
+        true
       );
       return { ok: await db.rejections.deleteRejection(input.workspace, input.rejection) };
     })

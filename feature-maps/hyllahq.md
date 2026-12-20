@@ -843,10 +843,13 @@
       An assigned channel prevents catalog deletion, including when its assignment completes during the delete request.
 
     - @id:hh.catalogs.assortment
-      Users with edit rights can add a record to any number of catalogs and remove it again; its variants follow the
-      record. A record shows its catalogs, the record list can be filtered by catalog, and a catalog that still has
+      Users with edit rights can add a record to any number of catalogs and remove it again. A record shows its catalogs, the record list can be filtered by catalog, and a catalog that still has
       records cannot be deleted. Repeated adds succeed, and only actual membership changes appear in the audit log
       and record history.
+      - @id:hh.catalogs.assortment.variant-overrides
+        Variants can inherit, explicitly join or be excluded from a catalog. Descendants inherit the nearest
+        setting, and each ancestor belongs to the catalog when any of its sellable variants belongs to it.
+        Permissions, filtered reads and channel exports use effective membership.
 
     - @id:hh.catalogs.scoped-content
       Attributes that vary by channel and catalog can hold a value for one catalog, per locale where localized, which
@@ -919,7 +922,7 @@
     - @id:hh.integration.bulk-read
       Other systems can read the whole catalogue page by page, or many records at once by id or external identifier:
       each record with its identifiers, catalogs and the values it sets itself, optionally narrowed to some locales.
-      A catalog filter includes the roots in that catalog and their variants at every level.
+      A catalog filter includes the records at every level that effectively belong to that catalog.
       A reader sees only what it may, and gets the change feed position to follow changes from after the read.
 
     - @id:hh.integration.bmecat-import
@@ -953,7 +956,7 @@
 
     - @id:hh.integration.channel-export
       A channel exports records the caller can see in its assigned catalog, or across the workspace if it has no
-      catalog. Variants follow their root record's catalog membership, and the export is flattened to the channel's
+      catalog. The export uses each record's effective catalog membership and is flattened to the channel's
       syndication level.
 
     - @id:hh.integration.channel-transformations

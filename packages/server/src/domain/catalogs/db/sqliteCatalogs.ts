@@ -86,11 +86,50 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
     // The transaction's BEGIN IMMEDIATE already serializes writes.
   }
 
+  async listEffectiveForEntities(workspaceId: string, entityIds: readonly string[]) {
+    return this.all(
+      `SELECT entity_id, catalog_code FROM effective_catalog_entity
+       WHERE workspace_id = ? AND entity_id IN (SELECT value FROM json_each(?))
+       ORDER BY entity_id, catalog_code`,
+      [workspaceId, JSON.stringify(entityIds)],
+      row => ({
+        entity_id: row['entity_id'] as string,
+        catalog_code: row['catalog_code'] as string
+      })
+    );
+  }
+
+  async listOverrides(workspaceId: string, entityIds: readonly string[]) {
+    return this.all(
+      `SELECT entity_id, catalog_code, included FROM catalog_entity
+       WHERE workspace_id = ? AND entity_id IN (SELECT value FROM json_each(?))
+       ORDER BY entity_id, catalog_code`,
+      [workspaceId, JSON.stringify(entityIds)],
+      row => ({
+        entity_id: row['entity_id'] as string,
+        catalog_code: row['catalog_code'] as string,
+        included: Boolean(row['included'])
+      })
+    );
+  }
+
+  async setOverride(workspaceId: string, entityId: string, code: string, included: boolean | null) {
+    if (included === null) return this.removeFromCatalog(workspaceId, entityId, code);
+    const result = this.run(
+      `INSERT INTO catalog_entity (workspace_id, entity_id, catalog_code, created_at, included)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (workspace_id, entity_id, catalog_code) DO UPDATE SET included = excluded.included
+       WHERE catalog_entity.included <> excluded.included`,
+      [workspaceId, entityId, code, new Date().toISOString(), Number(included)]
+    );
+    return result.changes > 0;
+  }
+
   async listForEntity(workspaceId: string, entityId: string) {
     return this.all(
       `SELECT c.* FROM catalog c
        JOIN catalog_entity ce ON ce.workspace_id = c.workspace_id AND ce.catalog_code = c.code
-       WHERE ce.workspace_id = ? AND ce.entity_id = ? ORDER BY c.code`,
+       WHERE ce.workspace_id = ? AND ce.entity_id = ? AND ce.included ORDER BY c.code`,
       [workspaceId, entityId],
       mapCatalog
     );
@@ -99,7 +138,7 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
   async listForEntities(workspaceId: string, entityIds: readonly string[]) {
     return this.all(
       `SELECT entity_id, catalog_code FROM catalog_entity
-       WHERE workspace_id = ? AND entity_id IN (SELECT value FROM json_each(?))
+       WHERE workspace_id = ? AND entity_id IN (SELECT value FROM json_each(?)) AND included
        ORDER BY entity_id, catalog_code`,
       [workspaceId, JSON.stringify(entityIds)],
       row => ({
@@ -111,7 +150,7 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
 
   async listEntityIds(workspaceId: string, code: string) {
     return this.all(
-      `SELECT entity_id FROM catalog_entity WHERE workspace_id = ? AND catalog_code = ?
+      `SELECT entity_id FROM effective_catalog_entity WHERE workspace_id = ? AND catalog_code = ?
        ORDER BY entity_id`,
       [workspaceId, code],
       row => row['entity_id'] as string
@@ -122,7 +161,7 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
     const result = this.run(
       `INSERT INTO catalog_entity (workspace_id, catalog_code, entity_id, created_at)
        VALUES (?, ?, ?, ?)
-       ON CONFLICT (workspace_id, entity_id, catalog_code) DO NOTHING`,
+       ON CONFLICT (workspace_id, entity_id, catalog_code) DO UPDATE SET included = TRUE WHERE NOT catalog_entity.included`,
       [workspaceId, code, entityId, createdAt.toISOString()]
     );
     return result.changes === 1;

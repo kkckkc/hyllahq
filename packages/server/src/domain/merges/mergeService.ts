@@ -59,8 +59,7 @@ const authorizeMerge = async (
 ) => {
   const inside = new Set([...snapshot.merged, ...snapshot.survivors].map(entity => entity.id));
   const ids = new Set([
-    snapshot.merged[0]!.id,
-    snapshot.survivors[0]!.id,
+    ...inside,
     ...changes.relations.changes.flatMap(({ before }) =>
       [before.source_entity_id, before.target_entity_id].filter(id => !inside.has(id))
     ),
@@ -90,7 +89,21 @@ const authorizeMerge = async (
     });
   }
   const reach = scopeOf(access, 'data.edit');
-  if (reach !== 'all' && changes.addedCatalogs.some(code => !reach.includes(code))) {
+  if (
+    reach !== 'all' &&
+    (changes.addedCatalogs.some(code => !reach.includes(code)) ||
+      snapshot.assortmentOverrides.some(row => {
+        const to = snapshot.tree.pairs.get(row.entity_id);
+        return (
+          to !== undefined &&
+          row.entity_id !== snapshot.merged[0]!.id &&
+          !reach.includes(row.catalog_code) &&
+          !snapshot.assortmentOverrides.some(
+            existing => existing.entity_id === to && existing.catalog_code === row.catalog_code
+          )
+        );
+      }))
+  ) {
     throw new ORPCError('FORBIDDEN', {
       message: 'The merge adds the record to a catalog you do not have access to'
     });
@@ -431,8 +444,7 @@ const removeMerged = async (
   tx: DatabaseAdapter,
   context: Context,
   snapshot: MergeSnapshot,
-  titles: ReadonlyMap<string, string | null>,
-  catalogCodes: string[]
+  titles: ReadonlyMap<string, string | null>
 ) => {
   const { pairs } = snapshot.tree;
   const gone = snapshot.merged.filter(entity => pairs.has(entity.id)).toReversed();
@@ -461,7 +473,15 @@ const removeMerged = async (
         label: entity.id,
         action: 'merge',
         entityId: entity.id,
-        old: entityState(entity, catalogCodes),
+        old: {
+          ...entityState(
+            entity,
+            snapshot.effectiveCatalogs
+              .filter(row => row.entity_id === entity.id)
+              .map(row => row.catalog_code)
+          ),
+          catalog_overrides: snapshot.assortmentOverrides.filter(row => row.entity_id === entity.id)
+        },
         new: { merged_into: target }
       }
     ]);
@@ -547,7 +567,27 @@ export const mergeEntities = (
     for (const code of changes.addedCatalogs) {
       await tx.catalogs.addToCatalog(workspaceId, survivorRoot.id, code, new Date());
     }
-    await removeMerged(tx, context, snapshot, titles, codesOf(mergedRoot.id));
+    for (const [from, to] of snapshot.tree.pairs) {
+      if (from === mergedRoot.id) continue;
+      const before = await tx.catalogs.listOverrides(workspaceId, [to]);
+      const incoming = snapshot.assortmentOverrides.filter(
+        row =>
+          row.entity_id === from &&
+          !before.some(existing => existing.catalog_code === row.catalog_code)
+      );
+      if (incoming.length === 0) continue;
+      const entity = (await tx.entities.getEntity(workspaceId, to))!;
+      for (const row of incoming)
+        await tx.catalogs.setOverride(workspaceId, to, row.catalog_code, row.included);
+      const after = await tx.catalogs.listOverrides(workspaceId, [to]);
+      await recordEntityEvent(tx, context, 'update', entity, entity, {
+        before: before.filter(row => row.included).map(row => row.catalog_code),
+        after: after.filter(row => row.included).map(row => row.catalog_code),
+        overridesBefore: before,
+        overridesAfter: after
+      });
+    }
+    await removeMerged(tx, context, snapshot, titles);
 
     const updated: EntityDb = { ...survivorRoot, updated_at: new Date() };
     await tx.entities.updateEntity(updated);

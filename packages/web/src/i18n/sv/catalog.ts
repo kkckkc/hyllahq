@@ -341,6 +341,13 @@ export const catalog: Translation<typeof en.catalog> = {
   editCount_other: '{{count, num}} ändringar',
   editsIn: '{{edits}} i {{records}}',
   dismissedConflict: 'Avfärdad (angivet för hand: {{manual}}, från källan: {{upstream}})',
+  assortmentInclude: 'Inkludera',
+  assortmentExclude: 'Exkludera',
+  assortmentInherit: 'Ärv',
+  assortmentNotIncluded: 'Utanför katalog',
+  assortmentInheritanceHelp:
+    'Varianter ärver närmaste förälders inställning om de inte har en egen. En förälder ingår när någon av dess säljbara varianter ingår.',
+  assortmentExplicitCatalogs: 'Inkludera uttryckligen i kataloger',
   inCatalog: 'I katalog',
   altTextLabel: 'Alt-text ({{locale}})',
   altTextLabelNamed: 'Alt-text ({{locale}}), {{name}}',

@@ -27,14 +27,29 @@ export type CatalogsDatabase = {
   deleteCatalog(workspaceId: string, code: string): Promise<boolean>;
   /** Locks this record's assortment until the transaction ends. Acquire before reading memberships or opening a change set. */
   lockAssortment(workspaceId: string, entityId: string): Promise<void>;
-  /** The catalogs the entity is directly in, by code. */
+  /** Effective memberships, including inheritance and rollup. */
+  listEffectiveForEntities(
+    workspaceId: string,
+    entityIds: readonly string[]
+  ): Promise<{ entity_id: string; catalog_code: string }[]>;
+  listOverrides(
+    workspaceId: string,
+    entityIds: readonly string[]
+  ): Promise<{ entity_id: string; catalog_code: string; included: boolean }[]>;
+  setOverride(
+    workspaceId: string,
+    entityId: string,
+    code: string,
+    included: boolean | null
+  ): Promise<boolean>;
+  /** The catalogs the entity is directly included in, by code. */
   listForEntity(workspaceId: string, entityId: string): Promise<CatalogDb[]>;
   /** The catalog codes each of these entities is in, ordered by entity and code. */
   listForEntities(
     workspaceId: string,
     entityIds: readonly string[]
   ): Promise<{ entity_id: string; catalog_code: string }[]>;
-  /** The ids of the entities directly in the catalog. */
+  /** The ids of all entities effectively in the catalog. */
   listEntityIds(workspaceId: string, code: string): Promise<string[]>;
   /** False when already a member. Throws a `foreign` DatabaseError for an unknown entity or catalog. */
   addToCatalog(

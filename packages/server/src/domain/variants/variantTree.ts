@@ -1,3 +1,5 @@
+import type { Access } from '@hyllahq/api-types/permissions';
+import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ValueReach } from '../workspace/recordAccess';
@@ -261,7 +263,8 @@ export const readTree = async (
   db: DatabaseAdapter,
   workspaceId: string,
   entityId: string,
-  readable: ValueReach = () => true
+  readable: ValueReach = () => true,
+  access?: Access
 ) => {
   const chain = await entityChain(db, workspaceId, entityId);
   const rootId = chain[chain.length - 1]!;
@@ -278,9 +281,19 @@ export const readTree = async (
     db.values.listCandidates(workspaceId, ids),
     db.attributes.listAttributes(workspaceId, true)
   ]);
-  // The tree shares the root's catalogs, so one reach covers it
-  const candidates = allCandidates.filter(candidate =>
-    readable(candidate.attribute_id, candidate.locale)
+  const visible =
+    access === undefined
+      ? [...entities.values()]
+      : await visibleTo(db, access, [...entities.values()]);
+  const visibleIds = new Set(visible.map(entity => entity.id));
+  const reaches =
+    access === undefined
+      ? undefined
+      : await valueReachesOf(db, access, workspaceId, [...visibleIds]);
+  const candidates = allCandidates.filter(
+    candidate =>
+      visibleIds.has(candidate.entity_id) &&
+      (reaches?.(candidate.entity_id) ?? readable)(candidate.attribute_id, candidate.locale)
   );
 
   const levelOf = (id: string) => {
@@ -296,36 +309,38 @@ export const readTree = async (
   );
   const active = candidates.filter(candidate => candidate.state === 'active');
 
-  const items = ids.map((id): TreeItem => {
-    const level = levelOf(id);
-    const axes = new Set(level === 0 ? [] : (definition?.levels[level - 1]?.axes ?? []));
-    const own = active.filter(candidate => candidate.entity_id === id);
-    const titles = own
-      .filter(candidate => typeof candidate.value === 'string')
-      .filter(candidate =>
-        attributes.some(
-          attribute => attribute.id === candidate.attribute_id && attribute.type === 'text'
+  const items = ids
+    .filter(id => visibleIds.has(id))
+    .map((id): TreeItem => {
+      const level = levelOf(id);
+      const axes = new Set(level === 0 ? [] : (definition?.levels[level - 1]?.axes ?? []));
+      const own = active.filter(candidate => candidate.entity_id === id);
+      const titles = own
+        .filter(candidate => typeof candidate.value === 'string')
+        .filter(candidate =>
+          attributes.some(
+            attribute => attribute.id === candidate.attribute_id && attribute.type === 'text'
+          )
         )
-      )
-      .sort(
-        (a, b) =>
-          Number(keyAttributes.has(b.attribute_id)) - Number(keyAttributes.has(a.attribute_id)) ||
-          (rank.get(a.attribute_id) ?? 0) - (rank.get(b.attribute_id) ?? 0) ||
-          compareTitleValues(a, b)
-      );
-    return {
-      id,
-      parent_id: entities.get(id)!.parent_id,
-      level,
-      status: entities.get(id)!.status,
-      title: (titles[0]?.value as string | undefined) ?? null,
-      axis_values: Object.fromEntries(
-        own
-          .filter(candidate => axes.has(candidate.attribute_id))
-          .map(candidate => [candidate.attribute_id, candidate.value])
-      )
-    };
-  });
+        .sort(
+          (a, b) =>
+            Number(keyAttributes.has(b.attribute_id)) - Number(keyAttributes.has(a.attribute_id)) ||
+            (rank.get(a.attribute_id) ?? 0) - (rank.get(b.attribute_id) ?? 0) ||
+            compareTitleValues(a, b)
+        );
+      return {
+        id,
+        parent_id: entities.get(id)!.parent_id,
+        level,
+        status: entities.get(id)!.status,
+        title: (titles[0]?.value as string | undefined) ?? null,
+        axis_values: Object.fromEntries(
+          own
+            .filter(candidate => axes.has(candidate.attribute_id))
+            .map(candidate => [candidate.attribute_id, candidate.value])
+        )
+      };
+    });
   return {
     root_id: rootId,
     variant_definition_id: root.variant_definition_id,

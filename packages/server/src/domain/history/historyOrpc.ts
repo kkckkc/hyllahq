@@ -1,3 +1,4 @@
+import { scopeOf } from '@hyllahq/api-types/permissions';
 import { historyContract, type HistoryVersion } from '@hyllahq/api-types/historyContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -156,6 +157,22 @@ const router = base.router({
                 'data.edit',
                 true,
                 { locale, catalog, channel, attributeGroups: groups.get(attributeId) ?? [] }
+              ),
+            async code => {
+              const reach = scopeOf(context.event.context.access!, 'data.edit');
+              if (reach !== 'all' && !reach.includes(code))
+                throw new ORPCError('FORBIDDEN', {
+                  message: 'You do not have access to that catalog'
+                });
+            },
+            id =>
+              requireRecordRight(
+                tx,
+                context.event.context.access!,
+                input.workspace,
+                id,
+                'data.edit',
+                true
               )
           );
         });

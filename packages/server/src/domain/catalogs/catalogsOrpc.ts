@@ -1,4 +1,8 @@
-import { type Catalog, catalogsContract } from '@hyllahq/api-types/catalogsContract';
+import {
+  type AssortmentMode,
+  type Catalog,
+  catalogsContract
+} from '@hyllahq/api-types/catalogsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -9,8 +13,8 @@ import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { recordEntityEvent } from '../entities/entityAudit';
 import { toEntity } from '../entities/entitiesOrpc';
-import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
-import { rootOf, visibleTo } from '../workspace/recordAccess';
+import { type Access, authorize, scopeOf } from '@hyllahq/api-types/permissions';
+import { recordCatalogs, requireRecordRight, rootOf, visibleTo } from '../workspace/recordAccess';
 import type { CatalogDb } from './db/catalogsDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -68,8 +72,46 @@ const requireCatalogReach = (access: Access, catalog: string) => {
   }
 };
 
-const codesOf = async (db: DatabaseAdapter, workspace: string, entityId: string) =>
-  (await db.catalogs.listForEntity(workspace, entityId)).map(catalog => catalog.code);
+const changeAssortment = async (
+  tx: DatabaseAdapter,
+  context: Context,
+  workspace: string,
+  id: string,
+  code: string,
+  mode: AssortmentMode,
+  requireExisting = false
+) => {
+  const entity = await requireEntity(tx, workspace, id);
+  const root = await rootOf(tx, entity);
+  await tx.catalogs.lockAssortment(workspace, root.id);
+  const access = context.event.context.access!;
+  await requireRecordRight(tx, access, workspace, id, 'data.edit', true);
+  requireCatalogReach(access, code);
+  const catalog = found(
+    await tx.catalogs.getCatalogForAssignment(workspace, code),
+    'Catalog not found'
+  );
+  const before = await tx.catalogs.listOverrides(workspace, [id]);
+  const old = before.find(row => row.catalog_code === code)?.included ?? null;
+  if (entity.parent_id === null && mode === 'inherit') {
+    throw new ORPCError('BAD_REQUEST', { message: 'A root record has no parent to inherit from' });
+  }
+  const next =
+    mode === 'include' ? true : mode === 'exclude' && entity.parent_id !== null ? false : null;
+  if (requireExisting && entity.parent_id === null && old === null) {
+    throw new ORPCError('NOT_FOUND', { message: 'The record is not in the catalog' });
+  }
+  if (old === next) return catalog;
+  await tx.catalogs.setOverride(workspace, id, code, next);
+  const after = await tx.catalogs.listOverrides(workspace, [id]);
+  await recordEntityEvent(tx, auditContextOf(context.event, workspace), 'update', entity, entity, {
+    before: before.filter(row => row.included).map(row => row.catalog_code),
+    after: after.filter(row => row.included).map(row => row.catalog_code),
+    overridesBefore: before,
+    overridesAfter: after
+  });
+  return catalog;
+};
 
 const router = base.router({
   catalogs: {
@@ -144,67 +186,74 @@ const router = base.router({
 
   assortment: {
     list: assortment.list.handler(async ({ input, context }) => {
-      const entity = await requireEntity(context.db, input.workspace, input.id);
-      const root = await rootOf(context.db, entity);
-      return (await context.db.catalogs.listForEntity(input.workspace, root.id)).map(toCatalog);
+      await requireEntity(context.db, input.workspace, input.id);
+      const codes = await recordCatalogs(context.db, input.workspace, input.id);
+      return (await context.db.catalogs.listCatalogs(input.workspace))
+        .filter(catalog => codes?.includes(catalog.code))
+        .map(toCatalog);
     }),
 
-    add: assortment.add.handler(({ input, context }) =>
-      context.db.core.transaction(async tx => {
-        await tx.catalogs.lockAssortment(input.workspace, input.id);
-        const entity = await requireEntity(tx, input.workspace, input.id);
-        if (entity.parent_id !== null) {
-          throw new ORPCError('BAD_REQUEST', {
-            message: 'A variant is in the catalogs of its root, so it cannot be added to a catalog'
-          });
-        }
-        const catalog = await requireCatalog(tx, input.workspace, input.catalog_code);
-        requireCatalogReach(context.event.context.access!, catalog.code);
-        const before = await codesOf(tx, input.workspace, entity.id);
-        const added = await tx.catalogs.addToCatalog(
-          input.workspace,
-          entity.id,
-          catalog.code,
-          new Date()
+    settings: assortment.settings.handler(async ({ input, context }) => {
+      const { db } = context;
+      const entity = await requireEntity(db, input.workspace, input.id);
+      const chain = [entity.id];
+      let parentId = entity.parent_id;
+      while (parentId !== null) {
+        const parent = await requireEntity(db, input.workspace, parentId);
+        chain.push(parent.id);
+        parentId = parent.parent_id;
+      }
+      const [catalogs, overrides, effective] = await Promise.all([
+        db.catalogs.listCatalogs(input.workspace),
+        db.catalogs.listOverrides(input.workspace, chain),
+        recordCatalogs(db, input.workspace, input.id)
+      ]);
+      const access = context.event.context.access!;
+      const reach = scopeOf(access, 'data.edit');
+      const editable = authorize(access, 'data.edit', { catalogs: effective ?? [] });
+      return catalogs.map(catalog => {
+        const byId = new Map(
+          overrides
+            .filter(row => row.catalog_code === catalog.code)
+            .map(row => [row.entity_id, row.included])
         );
-        if (added) {
-          await recordEntityEvent(
-            tx,
-            auditContextOf(context.event, input.workspace),
-            'update',
-            entity,
-            entity,
-            { before, after: [...before, catalog.code] }
-          );
-        }
-        return toCatalog(catalog);
-      })
-    ),
-
-    remove: assortment.remove.handler(async ({ input, context }) => {
-      await context.db.core.transaction(async tx => {
-        await tx.catalogs.lockAssortment(input.workspace, input.id);
-        const entity = await requireEntity(tx, input.workspace, input.id);
-        requireCatalogReach(context.event.context.access!, input.catalog);
-        const before = await codesOf(tx, input.workspace, entity.id);
-        const removed = await tx.catalogs.removeFromCatalog(
-          input.workspace,
-          entity.id,
-          input.catalog
-        );
-        if (!removed)
-          throw new ORPCError('NOT_FOUND', {
-            message: 'The record is not in the catalog'
-          });
-        await recordEntityEvent(
-          tx,
-          auditContextOf(context.event, input.workspace),
-          'update',
-          entity,
-          entity,
-          { before, after: before.filter(code => code !== input.catalog) }
-        );
+        const own = byId.get(entity.id);
+        const inherited =
+          chain
+            .slice(1)
+            .map(id => byId.get(id))
+            .find(value => value !== undefined) ?? false;
+        return {
+          ...toCatalog(catalog),
+          mode:
+            own === true
+              ? ('include' as const)
+              : own === false || entity.parent_id === null
+                ? ('exclude' as const)
+                : ('inherit' as const),
+          inherited,
+          included: effective?.includes(catalog.code) ?? false,
+          editable: editable && (reach === 'all' || reach.includes(catalog.code))
+        };
       });
+    }),
+    set: assortment.set.handler(async ({ input, context }) => {
+      await context.db.core.transaction(tx =>
+        changeAssortment(tx, context, input.workspace, input.id, input.catalog, input.mode)
+      );
+      return { ok: true };
+    }),
+    add: assortment.add.handler(async ({ input, context }) =>
+      toCatalog(
+        await context.db.core.transaction(tx =>
+          changeAssortment(tx, context, input.workspace, input.id, input.catalog_code, 'include')
+        )
+      )
+    ),
+    remove: assortment.remove.handler(async ({ input, context }) => {
+      await context.db.core.transaction(tx =>
+        changeAssortment(tx, context, input.workspace, input.id, input.catalog, 'exclude', true)
+      );
       return { ok: true };
     })
   }

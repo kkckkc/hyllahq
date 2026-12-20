@@ -24,11 +24,13 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityDb, EntityTypeDb, FamilyDb, GroupLinkDb } from './db/entitiesDatabase';
-import { projectValues } from '../values/valueService';
+import { projectValues, subtree } from '../values/valueService';
 import { moveVariant, orVariantError, readTree } from '../variants/variantTree';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
 import { attributeUsers, groupUsers } from '../attributes/scopeUsage';
 import {
+  requireRecordRight,
+  rootOf,
   valueReachOf,
   viewableAttributesAnywhere,
   viewableValues
@@ -683,14 +685,27 @@ const router = base.router({
         input.workspace,
         input.id
       );
-      return await readTree(context.db, input.workspace, input.id, readable);
+      return await readTree(
+        context.db,
+        input.workspace,
+        input.id,
+        readable,
+        context.event.context.access!
+      );
     }),
 
     create: entities.create.handler(async ({ input, context }) => {
       const { db } = context;
-      if (input.parent_id === null) requireEditableCatalogs(context.event.context.access!, input);
+      if (input.parent_id === null || input.catalog_codes.length > 0)
+        requireEditableCatalogs(context.event.context.access!, input);
       const { workspace, ...record } = input;
-      const created = await createRecord(db, auditContext(context, workspace), record);
+      const created = await createRecord(
+        db,
+        auditContext(context, workspace),
+        record,
+        undefined,
+        context.event.context.access!
+      );
       await refreshCompleteness(db, workspace, created.id);
       return toEntity(created);
     }),
@@ -701,6 +716,21 @@ const router = base.router({
           await tx.entities.getEntityForUpdate(input.workspace, input.id),
           'Entity not found'
         );
+        if (
+          (input.family_id !== undefined && input.family_id !== current.family_id) ||
+          (input.status === 'archived' && current.status !== 'archived')
+        ) {
+          for (const id of await subtree(tx, input.workspace, current.id)) {
+            await requireRecordRight(
+              tx,
+              context.event.context.access!,
+              input.workspace,
+              id,
+              'data.edit',
+              true
+            );
+          }
+        }
         if (input.family_id !== undefined) {
           await requireFamilyChange(tx, current, input.family_id);
         }
@@ -729,17 +759,25 @@ const router = base.router({
     delete: entities.delete.handler(async ({ input, context }) => {
       try {
         await context.db.core.transaction(async tx => {
-          await tx.catalogs.lockAssortment(input.workspace, input.id);
           const current = found(
             await tx.entities.getEntity(input.workspace, input.id),
             'Entity not found'
           );
+          await tx.catalogs.lockAssortment(input.workspace, (await rootOf(tx, current)).id);
+          await requireRecordRight(
+            tx,
+            context.event.context.access!,
+            input.workspace,
+            input.id,
+            'data.edit',
+            true
+          );
           const refusal = await deletionRefusal(tx, input.workspace, current);
           if (refusal !== null) throw new ORPCError('CONFLICT', { message: refusal });
-          const catalogs =
-            current.parent_id === null
-              ? (await tx.catalogs.listForEntity(input.workspace, input.id)).map(c => c.code)
-              : undefined;
+          const overrides = await tx.catalogs.listOverrides(input.workspace, [input.id]);
+          const catalogs = (
+            await tx.catalogs.listEffectiveForEntities(input.workspace, [input.id])
+          ).map(row => row.catalog_code);
           await tx.entities.deleteEntity(input.workspace, input.id);
           await recordEntityEvent(
             tx,
@@ -747,7 +785,7 @@ const router = base.router({
             'delete',
             current,
             undefined,
-            { before: catalogs }
+            { before: catalogs, overridesBefore: overrides }
           );
         });
       } catch (error) {
@@ -768,6 +806,16 @@ const router = base.router({
             await tx.entities.getEntityForUpdate(input.workspace, input.id),
             'Entity not found'
           );
+          for (const id of await subtree(tx, input.workspace, input.id)) {
+            await requireRecordRight(
+              tx,
+              context.event.context.access!,
+              input.workspace,
+              id,
+              'data.edit',
+              true
+            );
+          }
           const result = await moveVariant(tx, input.workspace, input.id, input.parent_id);
           await recordEntityEvent(
             tx,

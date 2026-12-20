@@ -170,19 +170,15 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     const rootConditions =
       filter.root_catalog === undefined && filter.in_catalogs === undefined
         ? this.sql``
-        : this.sql`AND EXISTS (WITH RECURSIVE a(id, parent_id) AS (
-          SELECT entity.id, entity.parent_id
-          UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
-            WHERE p.workspace_id = entity.workspace_id)
-          SELECT 1 FROM a WHERE a.parent_id IS NULL
-            AND (${filter.root_catalog ?? null}::text IS NULL OR EXISTS (
-              SELECT 1 FROM catalog_entity ce
-              WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = a.id
-                AND ce.catalog_code = ${filter.root_catalog ?? null}))
-            AND (${filter.in_catalogs === undefined} OR EXISTS (
-              SELECT 1 FROM catalog_entity ce
-              WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = a.id
-                AND ce.catalog_code = ANY(${[...(filter.in_catalogs ?? [])]}::text[]))))`;
+        : this.sql`
+          AND (${filter.root_catalog ?? null}::text IS NULL OR EXISTS (
+            SELECT 1 FROM effective_catalog_entity ce
+            WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = entity.id
+              AND ce.catalog_code = ${filter.root_catalog ?? null}))
+          AND (${filter.in_catalogs === undefined} OR EXISTS (
+            SELECT 1 FROM effective_catalog_entity ce
+            WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = entity.id
+              AND ce.catalog_code = ANY(${[...(filter.in_catalogs ?? [])]}::text[])))`;
     return this.sql`
       workspace_id = ${workspaceId}
         AND (${filter.entity_type_id ?? null}::text IS NULL
@@ -191,7 +187,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         AND (${filter.parent_id ?? null}::text IS NULL OR parent_id = ${filter.parent_id ?? null})
         AND (${filter.status ?? null}::text IS NULL OR status = ${filter.status ?? null})
         AND (${filter.catalog ?? null}::text IS NULL OR EXISTS (
-          SELECT 1 FROM catalog_entity ce
+          SELECT 1 FROM effective_catalog_entity ce
           WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = entity.id
             AND ce.catalog_code = ${filter.catalog ?? null}))
         ${rootConditions}
@@ -242,9 +238,39 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
 
   /**
    * The values the user may read, as a condition on `alias`. Values out of reach are left out of
-   * matching, counts and titles. `record` is the column with the id of the root record, whose
-   * catalogs the value is in.
+   * matching, counts and titles. Catalog reach applies to the record holding the value.
    */
+  private membershipCondition(
+    filter: Pick<EntityMatchFilter, 'in_catalogs' | 'catalog' | 'channel'>,
+    workspace: ReturnType<typeof this.sql>,
+    record: ReturnType<typeof this.sql>
+  ) {
+    return this.sql`
+      ${
+        filter.in_catalogs === undefined
+          ? this.sql``
+          : this.sql`AND EXISTS (
+        SELECT 1 FROM effective_catalog_entity m WHERE m.workspace_id = ${workspace}
+          AND m.entity_id = ${record} AND m.catalog_code = ANY(${[...filter.in_catalogs]}::text[]))`
+      }
+      ${
+        filter.catalog === undefined
+          ? this.sql``
+          : this.sql`AND EXISTS (
+        SELECT 1 FROM effective_catalog_entity m WHERE m.workspace_id = ${workspace}
+          AND m.entity_id = ${record} AND m.catalog_code = ${filter.catalog})`
+      }
+      ${
+        filter.channel === undefined
+          ? this.sql``
+          : this.sql`AND EXISTS (
+        SELECT 1 FROM channel h WHERE h.workspace_id = ${workspace} AND h.code = ${filter.channel}
+          AND (h.catalog_code IS NULL OR EXISTS (SELECT 1 FROM effective_catalog_entity m
+            WHERE m.workspace_id = h.workspace_id AND m.entity_id = ${record} AND m.catalog_code = h.catalog_code)))`
+      }
+    `;
+  }
+
   private reachFilter(
     filter: Pick<EntityMatchFilter, 'value_reach'>,
     alias: ReturnType<typeof this.sql>,
@@ -268,7 +294,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         ${
           grant.catalogs === undefined
             ? this.sql``
-            : this.sql`AND EXISTS (SELECT 1 FROM catalog_entity rc
+            : this.sql`AND EXISTS (SELECT 1 FROM effective_catalog_entity rc
           WHERE rc.workspace_id = ${alias}.workspace_id AND rc.entity_id = ${record}
             AND rc.catalog_code = ANY(${[...grant.catalogs]}::text[]))`
         })`
@@ -352,7 +378,8 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
               : this.sql`AND s.number <= ${atMost}`
         }
         ${this.scopeCondition(workspaceId, filter)}
-        ${this.reachFilter(filter, this.sql`s`, this.sql`s.root_id`)})
+        ${this.membershipCondition(filter, this.sql`s.workspace_id`, this.sql`s.entity_id`)}
+        ${this.reachFilter(filter, this.sql`s`, this.sql`s.entity_id`)})
       AND ${this.inFamily(attribute_id)}`;
   }
 
@@ -364,14 +391,20 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   private outdatedCondition(workspaceId: string, filter: EntityMatchFilter, locale: string) {
     return this.sql`AND e.id IN (SELECT o.root_id FROM outdated_translation o
       WHERE o.workspace_id = ${workspaceId} AND o.locale = ${locale}
-        ${this.reachFilter(filter, this.sql`o`, this.sql`o.root_id`)})`;
+        ${this.membershipCondition(filter, this.sql`o.workspace_id`, this.sql`o.entity_id`)}
+        ${this.reachFilter(filter, this.sql`o`, this.sql`o.entity_id`)})`;
   }
 
   /**
    * The latest value of the signal of each record and variant below it, as rows of `root_id`,
    * `value_number` and `value_text`, for the roots of the entity type.
    */
-  private signalRows(workspaceId: string, entityTypeId: string, signal: SignalSearch) {
+  private signalRows(
+    workspaceId: string,
+    entityTypeId: string,
+    signal: SignalSearch,
+    filter: EntityMatchFilter
+  ) {
     const none = this.sql``;
     const locale =
       signal.locale !== undefined
@@ -389,6 +422,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       FROM tree t JOIN channel_signal s ON s.workspace_id = ${workspaceId}
         AND s.entity_id = t.id AND s.channel_code = ${signal.channel} AND s.kind = ${signal.kind}
         ${locale}
+        ${this.membershipCondition(filter, this.sql`s.workspace_id`, this.sql`s.entity_id`)}
       WHERE s.date = (SELECT MAX(d.date) FROM channel_signal d
         WHERE d.workspace_id = s.workspace_id AND d.entity_id = s.entity_id
           AND d.channel_code = s.channel_code AND d.locale = s.locale AND d.kind = s.kind))`;
@@ -396,9 +430,13 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
 
   /** The conditions of a search over root entities, aliased `e`. */
   private searchConditions(workspaceId: string, asked: EntityMatchFilter) {
-    const filter = withoutImpliedReach(asked);
+    const filter = asked;
     // The records listed are roots, so a title is in the catalogs of the entity that holds it
-    const titled = this.reachFilter(filter, this.sql`v`, this.sql`v.entity_id`);
+    const titled = this.reachFilter(
+      withoutImpliedReach(filter),
+      this.sql`v`,
+      this.sql`v.entity_id`
+    );
     const pattern = filter.q === undefined || filter.q === '' ? null : likePattern(filter.q);
     // No row means nothing is required for the channel and locale, so the record is complete
     const scored =
@@ -411,7 +449,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       : this.sql`NULL`;
     const signal = signalSearchOf(filter);
     const signalRows =
-      signal === null ? null : this.signalRows(workspaceId, filter.entity_type_id, signal);
+      signal === null ? null : this.signalRows(workspaceId, filter.entity_type_id, signal, filter);
     const where = this.sql`
       e.workspace_id = ${workspaceId}
       AND e.entity_type_id = ${filter.entity_type_id}
@@ -421,14 +459,14 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       ${
         filter.in_catalogs === undefined
           ? this.sql``
-          : this.sql`AND EXISTS (SELECT 1 FROM catalog_entity ce
+          : this.sql`AND EXISTS (SELECT 1 FROM effective_catalog_entity ce
         WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id
           AND ce.catalog_code = ANY(${[...filter.in_catalogs]}::text[]))`
       }
       ${
         filter.catalog === undefined
           ? this.sql``
-          : this.sql`AND EXISTS (SELECT 1 FROM catalog_entity ce
+          : this.sql`AND EXISTS (SELECT 1 FROM effective_catalog_entity ce
         WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id
           AND ce.catalog_code = ${filter.catalog})`
       }
@@ -437,7 +475,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           ? this.sql``
           : this.sql`AND EXISTS (SELECT 1 FROM channel h
         WHERE h.workspace_id = e.workspace_id AND h.code = ${filter.channel}
-          AND (h.catalog_code IS NULL OR EXISTS (SELECT 1 FROM catalog_entity ce
+          AND (h.catalog_code IS NULL OR EXISTS (SELECT 1 FROM effective_catalog_entity ce
             WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id
               AND ce.catalog_code = h.catalog_code)))`
       }
@@ -451,6 +489,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           SELECT en.id, en.parent_id FROM entity_category ec
             JOIN entity en ON en.workspace_id = ec.workspace_id AND en.id = ec.entity_id
             WHERE ec.workspace_id = ${workspaceId} AND ec.category_id IN (SELECT id FROM c)
+            ${this.membershipCondition(filter, this.sql`en.workspace_id`, this.sql`en.id`)}
           UNION SELECT p.id, p.parent_id FROM entity p JOIN placed ON p.id = placed.parent_id
             WHERE p.workspace_id = ${workspaceId})
         SELECT id FROM placed WHERE parent_id IS NULL)`
@@ -503,7 +542,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   }
 
   async countFacets(workspaceId: string, asked: EntityMatchFilter, facetIds: readonly string[]) {
-    const filter = withoutImpliedReach(asked);
+    const filter = asked;
     // Each facet is a query of its own, so they are counted side by side
     const counted = await Promise.all(
       facetIds.map(async facetId => {
@@ -534,6 +573,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
             SELECT t.root_id, ec.category_id FROM tree t
               JOIN entity_category ec
                 ON ec.workspace_id = ${workspaceId} AND ec.entity_id = t.id
+              ${this.membershipCondition(filter, this.sql`ec.workspace_id`, this.sql`ec.entity_id`)}
             UNION SELECT p.root_id, k.parent_id FROM placed p
               JOIN category k ON k.workspace_id = ${workspaceId} AND k.id = p.category_id
               WHERE k.parent_id IS NOT NULL)
@@ -546,7 +586,8 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       WHERE s.workspace_id = ${workspaceId} AND s.attribute_id = ${facetId}
         AND s.value_key IS NOT NULL
         ${this.scopeCondition(workspaceId, filter)}
-        ${this.reachFilter(filter, this.sql`s`, this.sql`s.root_id`)}
+        ${this.membershipCondition(filter, this.sql`s.workspace_id`, this.sql`s.entity_id`)}
+        ${this.reachFilter(filter, this.sql`s`, this.sql`s.entity_id`)}
         AND s.root_id IN (SELECT e.id FROM entity e WHERE ${where} AND ${this.inFamily(facetId)})
       GROUP BY s.value_key ORDER BY count DESC, value
     `.catch(normalizePostgresError);
@@ -593,9 +634,8 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     const inCatalogs =
       filter.in_catalogs === undefined
         ? this.sql``
-        : this.sql`AND EXISTS (${ancestors}
-            SELECT 1 FROM a JOIN catalog_entity ce ON ce.entity_id = a.id
-            WHERE a.parent_id IS NULL AND ce.workspace_id = e.workspace_id
+        : this.sql`AND EXISTS (SELECT 1 FROM effective_catalog_entity ce
+            WHERE ce.entity_id = e.id AND ce.workspace_id = e.workspace_id
               AND ce.catalog_code = ANY(${[...filter.in_catalogs]}::text[]))`;
     const rows = await this.sql<
       {
@@ -613,7 +653,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         (SELECT s.entity_id, 'value', s.attribute_id, s.locale, s.text FROM search_value s
           JOIN attribute t ON t.workspace_id = s.workspace_id AND t.id = s.attribute_id
           WHERE s.workspace_id = ${workspaceId} AND s.text ILIKE ${pattern} AND NOT t.archived
-            ${this.reachFilter(filter, this.sql`s`, this.sql`s.root_id`)}
+            ${this.reachFilter(filter, this.sql`s`, this.sql`s.entity_id`)}
           LIMIT ${QUICK_SEARCH_CANDIDATES})
         UNION ALL
         SELECT x.entity_id, 'identifier', x.system, '', x.id FROM external_identifier x

@@ -13,7 +13,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { ValueScope } from '../values/valueScope';
 
-/** A variant is in the catalogs of the root of its tree. */
+/** The root of a variant tree. */
 export const rootOf = async (db: DatabaseAdapter, entity: EntityDb): Promise<EntityDb> => {
   let current = entity;
   while (current.parent_id !== null) {
@@ -24,7 +24,7 @@ export const rootOf = async (db: DatabaseAdapter, entity: EntityDb): Promise<Ent
   return current;
 };
 
-/** The catalogs a record is in, which are those of its root; null if there is no such record. */
+/** The effective catalogs a record is in; null if there is no such record. */
 export const recordCatalogs = async (
   db: DatabaseAdapter,
   workspace: string,
@@ -32,8 +32,7 @@ export const recordCatalogs = async (
 ): Promise<string[] | null> => {
   const entity = await db.entities.getEntity(workspace, id);
   if (entity === null) return null;
-  const root = await rootOf(db, entity);
-  return (await db.catalogs.listForEntity(workspace, root.id)).map(catalog => catalog.code);
+  return (await db.catalogs.listEffectiveForEntities(workspace, [id])).map(row => row.catalog_code);
 };
 
 export type RecordRight = 'allowed' | 'denied' | 'missing';
@@ -159,21 +158,17 @@ export const visibleTo = async (
   entities: EntityDb[]
 ): Promise<EntityDb[]> => {
   if (authorize(access, 'data.view')) return entities;
-  const byRoot = new Map<string, boolean>();
-  const visible: EntityDb[] = [];
-  for (const entity of entities) {
-    const root = await rootOf(db, entity);
-    let allowed = byRoot.get(root.id);
-    if (allowed === undefined) {
-      const catalogs = (await db.catalogs.listForEntity(entity.workspace_id, root.id)).map(
-        catalog => catalog.code
-      );
-      allowed = authorize(access, 'data.view', { catalogs });
-      byRoot.set(root.id, allowed);
-    }
-    if (allowed) visible.push(entity);
-  }
-  return visible;
+  if (entities.length === 0) return [];
+  const rows = await db.catalogs.listEffectiveForEntities(
+    entities[0]!.workspace_id,
+    entities.map(entity => entity.id)
+  );
+  const memberships = Map.groupBy(rows, row => row.entity_id);
+  return entities.filter(entity =>
+    authorize(access, 'data.view', {
+      catalogs: (memberships.get(entity.id) ?? []).map(row => row.catalog_code)
+    })
+  );
 };
 
 /** The locales at which the user can read the record's values, or 'all'. */

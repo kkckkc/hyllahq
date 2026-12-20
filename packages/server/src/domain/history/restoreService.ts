@@ -10,6 +10,7 @@ import {
 import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
 import { recordEntityEvent } from '../entities/entityAudit';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
+import { rootOf } from '../workspace/recordAccess';
 import type { RelationDb } from '../relations/db/relationsDatabase';
 import { recordRelationChange } from '../relations/relationHistory';
 import type { CandidateState } from '../values/db/valuesDatabase';
@@ -276,12 +277,14 @@ export const restoreEntity = async (
   context: Context,
   entityId: string,
   sequence: number,
-  authorizeValue?: (target: ReturnType<typeof parseValueTargetKey>) => Promise<void>
+  authorizeValue?: (target: ReturnType<typeof parseValueTargetKey>) => Promise<void>,
+  authorizeCatalog?: (code: string) => Promise<void>,
+  authorizeRecord?: (id: string) => Promise<void>
 ) => {
   const { workspaceId } = context;
-  await tx.catalogs.lockAssortment(workspaceId, entityId);
   const entity = await tx.entities.getEntity(workspaceId, entityId);
   if (!entity) throw new RestoreError('Entity not found');
+  await tx.catalogs.lockAssortment(workspaceId, (await rootOf(tx, entity)).id);
 
   const merges = await tx.merges.listMergedInto(workspaceId, entityId);
   if (merges.some(merge => merge.sequence > sequence)) {
@@ -319,6 +322,14 @@ export const restoreEntity = async (
     throw new RestoreError('The family of a tree with a variant definition cannot be changed');
   }
 
+  if (
+    authorizeRecord &&
+    (updated.family_id !== entity.family_id ||
+      (updated.status === 'archived' && entity.status !== 'archived'))
+  ) {
+    for (const id of await subtree(tx, workspaceId, entityId)) await authorizeRecord(id);
+  }
+
   const changeSet = await openChangeSet(tx, {
     workspaceId,
     actor: context.actor,
@@ -330,21 +341,20 @@ export const restoreEntity = async (
 
   const catalogChanges = net.filter(change => change.kind === 'catalog');
   if (fields.length > 0 || catalogChanges.length > 0) {
-    const before = (await tx.catalogs.listForEntity(workspaceId, entityId)).map(c => c.code);
-    const after = new Set(before);
+    const before = await tx.catalogs.listOverrides(workspaceId, [entityId]);
     for (const change of catalogChanges) {
-      if (change.old === null) after.delete(change.target_key);
-      else after.add(change.target_key);
-    }
-    for (const code of before.filter(code => !after.has(code))) {
-      await tx.catalogs.removeFromCatalog(workspaceId, entityId, code);
-    }
-    for (const code of [...after].filter(code => !before.includes(code))) {
-      if (!(await tx.catalogs.getCatalog(workspaceId, code))) {
-        throw new RestoreError(`Catalog '${code}' no longer exists`);
+      if (change.old !== null && !(await tx.catalogs.getCatalog(workspaceId, change.target_key))) {
+        throw new RestoreError(`Catalog '${change.target_key}' no longer exists`);
       }
-      await tx.catalogs.addToCatalog(workspaceId, entityId, code, new Date());
+      await authorizeCatalog?.(change.target_key);
+      await tx.catalogs.setOverride(
+        workspaceId,
+        entityId,
+        change.target_key,
+        change.old === null ? null : change.old === true
+      );
     }
+    const after = await tx.catalogs.listOverrides(workspaceId, [entityId]);
     if (fields.length > 0) {
       updated.updated_at = new Date();
       await tx.entities.updateEntity(updated);
@@ -352,14 +362,12 @@ export const restoreEntity = async (
         await onArchived(tx, workspaceId, entityId, context.actor);
       }
     }
-    await recordEntityEvent(
-      tx,
-      scoped,
-      'update',
-      entity,
-      updated,
-      entity.parent_id === null ? { before, after: [...after] } : {}
-    );
+    await recordEntityEvent(tx, scoped, 'update', entity, updated, {
+      before: before.filter(row => row.included).map(row => row.catalog_code),
+      after: after.filter(row => row.included).map(row => row.catalog_code),
+      overridesBefore: before,
+      overridesAfter: after
+    });
     if (updated.family_id !== entity.family_id) {
       for (const id of await subtree(tx, workspaceId, entityId)) {
         await rebuildProjection(tx, workspaceId, id);

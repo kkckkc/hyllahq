@@ -155,12 +155,10 @@ export class SqliteQualityDatabase extends SqliteDatabaseBase implements Quality
       const covered = filter.reach.map(scope => {
         const parts: string[] = [];
         if (scope.catalogs !== undefined) {
-          parts.push(`e.id IN (WITH RECURSIVE d(id) AS (
-            SELECT ce.entity_id FROM catalog_entity ce
+          parts.push(`e.id IN (SELECT ce.entity_id FROM effective_catalog_entity ce
               WHERE ce.workspace_id = ? AND ce.catalog_code IN (SELECT value FROM json_each(?))
-            UNION SELECT c.id FROM d CROSS JOIN entity c
-              WHERE c.parent_id = d.id AND c.workspace_id = ?) SELECT id FROM d)`);
-          params.push(workspaceId, JSON.stringify(scope.catalogs), workspaceId);
+    )`);
+          params.push(workspaceId, JSON.stringify(scope.catalogs));
         }
         if (scope.locales !== undefined) {
           parts.push("(q.locale = '' OR q.locale IN (SELECT value FROM json_each(?)))");
