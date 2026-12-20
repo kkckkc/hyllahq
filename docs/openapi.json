@@ -83524,6 +83524,56 @@
                           },
                           "updated_at": {
                             "type": "string"
+                          },
+                          "dam": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "connector": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "description": "The name of the DAM"
+                                  },
+                                  "external_id": {
+                                    "type": "string"
+                                  },
+                                  "synced_at": {
+                                    "type": "string",
+                                    "description": "When the asset was last brought up to date"
+                                  },
+                                  "missing": {
+                                    "type": "boolean",
+                                    "description": "The DAM no longer has it"
+                                  },
+                                  "error": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Why the last synchronisation failed"
+                                  }
+                                },
+                                "required": [
+                                  "connector",
+                                  "label",
+                                  "external_id",
+                                  "synced_at",
+                                  "missing",
+                                  "error"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
                           }
                         },
                         "required": [
@@ -83548,7 +83598,8 @@
                           "duplicate_of",
                           "created_by",
                           "created_at",
-                          "updated_at"
+                          "updated_at",
+                          "dam"
                         ]
                       }
                     },
@@ -83884,6 +83935,56 @@
                     "updated_at": {
                       "type": "string"
                     },
+                    "dam": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connector": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The name of the DAM"
+                            },
+                            "external_id": {
+                              "type": "string"
+                            },
+                            "synced_at": {
+                              "type": "string",
+                              "description": "When the asset was last brought up to date"
+                            },
+                            "missing": {
+                              "type": "boolean",
+                              "description": "The DAM no longer has it"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why the last synchronisation failed"
+                            }
+                          },
+                          "required": [
+                            "connector",
+                            "label",
+                            "external_id",
+                            "synced_at",
+                            "missing",
+                            "error"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
+                    },
                     "reused": {
                       "type": "boolean",
                       "description": "With reuse=exact: whether an asset that was there already is returned"
@@ -83911,7 +84012,8 @@
                     "duplicate_of",
                     "created_by",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "dam"
                   ]
                 }
               }
@@ -84205,6 +84307,56 @@
                     },
                     "updated_at": {
                       "type": "string"
+                    },
+                    "dam": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connector": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The name of the DAM"
+                            },
+                            "external_id": {
+                              "type": "string"
+                            },
+                            "synced_at": {
+                              "type": "string",
+                              "description": "When the asset was last brought up to date"
+                            },
+                            "missing": {
+                              "type": "boolean",
+                              "description": "The DAM no longer has it"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why the last synchronisation failed"
+                            }
+                          },
+                          "required": [
+                            "connector",
+                            "label",
+                            "external_id",
+                            "synced_at",
+                            "missing",
+                            "error"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
                     }
                   },
                   "required": [
@@ -84229,7 +84381,8 @@
                     "duplicate_of",
                     "created_by",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "dam"
                   ],
                   "description": "The original"
                 }
@@ -84505,6 +84658,56 @@
                     },
                     "updated_at": {
                       "type": "string"
+                    },
+                    "dam": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connector": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The name of the DAM"
+                            },
+                            "external_id": {
+                              "type": "string"
+                            },
+                            "synced_at": {
+                              "type": "string",
+                              "description": "When the asset was last brought up to date"
+                            },
+                            "missing": {
+                              "type": "boolean",
+                              "description": "The DAM no longer has it"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why the last synchronisation failed"
+                            }
+                          },
+                          "required": [
+                            "connector",
+                            "label",
+                            "external_id",
+                            "synced_at",
+                            "missing",
+                            "error"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
                     }
                   },
                   "required": [
@@ -84529,7 +84732,8 @@
                     "duplicate_of",
                     "created_by",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "dam"
                   ]
                 }
               }
@@ -84873,6 +85077,56 @@
                     },
                     "updated_at": {
                       "type": "string"
+                    },
+                    "dam": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connector": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The name of the DAM"
+                            },
+                            "external_id": {
+                              "type": "string"
+                            },
+                            "synced_at": {
+                              "type": "string",
+                              "description": "When the asset was last brought up to date"
+                            },
+                            "missing": {
+                              "type": "boolean",
+                              "description": "The DAM no longer has it"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why the last synchronisation failed"
+                            }
+                          },
+                          "required": [
+                            "connector",
+                            "label",
+                            "external_id",
+                            "synced_at",
+                            "missing",
+                            "error"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
                     }
                   },
                   "required": [
@@ -84897,7 +85151,8 @@
                     "duplicate_of",
                     "created_by",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "dam"
                   ]
                 }
               }
@@ -85246,6 +85501,56 @@
                     },
                     "updated_at": {
                       "type": "string"
+                    },
+                    "dam": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connector": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The name of the DAM"
+                            },
+                            "external_id": {
+                              "type": "string"
+                            },
+                            "synced_at": {
+                              "type": "string",
+                              "description": "When the asset was last brought up to date"
+                            },
+                            "missing": {
+                              "type": "boolean",
+                              "description": "The DAM no longer has it"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why the last synchronisation failed"
+                            }
+                          },
+                          "required": [
+                            "connector",
+                            "label",
+                            "external_id",
+                            "synced_at",
+                            "missing",
+                            "error"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
                     }
                   },
                   "required": [
@@ -85270,7 +85575,8 @@
                     "duplicate_of",
                     "created_by",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "dam"
                   ]
                 }
               }
@@ -85359,6 +85665,543 @@
                       "count"
                     ]
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/dams": {
+      "get": {
+        "operationId": "dams.list",
+        "description": "Access: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "description": "The full code of the connector, such as `example.dam`"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "preview": {
+                        "type": "boolean",
+                        "description": "Whether the preview endpoint has images"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "label",
+                      "preview"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/dams/{connector}/assets": {
+      "get": {
+        "operationId": "dams.search",
+        "description": "Access: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connector",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "What to search the DAM for"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "From the page before"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "external_id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "content_type": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "In bytes"
+                          },
+                          "asset_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The asset linked to it already, if any"
+                          }
+                        },
+                        "required": [
+                          "external_id",
+                          "name",
+                          "content_type",
+                          "size",
+                          "asset_id"
+                        ]
+                      }
+                    },
+                    "next_cursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/dams/{connector}/links": {
+      "post": {
+        "operationId": "dams.link",
+        "description": "Makes an asset that refers to one in the DAM. Its original stays in the DAM; its name, rights and file follow it. An asset linked to it already, or with the same file, is returned instead\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connector",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "external_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "external_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "image",
+                        "video",
+                        "document"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file name"
+                    },
+                    "content_type": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "In bytes"
+                    },
+                    "width": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of an image, in pixels"
+                    },
+                    "height": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of an image, in pixels"
+                    },
+                    "duration_ms": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of a video"
+                    },
+                    "has_thumbnail": {
+                      "type": "boolean",
+                      "description": "Whether the thumbnail endpoint has an image"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "source": {
+                      "enum": [
+                        "uploaded",
+                        "external_dam",
+                        "migrated"
+                      ],
+                      "type": "string",
+                      "description": "Where the asset comes from"
+                    },
+                    "licence": {
+                      "enum": [
+                        "owned",
+                        "licensed",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "Whether the workspace owns the asset or has a licence"
+                    },
+                    "licence_holder": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who owns the rights, when not the workspace"
+                    },
+                    "licence_note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Terms or a reference to the agreement"
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last day the asset may be used; for a document, when it is valid until"
+                    },
+                    "rights_status": {
+                      "enum": [
+                        "ok",
+                        "expiring",
+                        "expired",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence is unknown, otherwise `ok`"
+                    },
+                    "locale_files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "purpose": {
+                            "enum": [
+                              "caption",
+                              "version"
+                            ],
+                            "type": "string",
+                            "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "In bytes"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "locale",
+                          "size",
+                          "created_at"
+                        ]
+                      },
+                      "description": "The captions of a video and the language versions of a document"
+                    },
+                    "usage_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many links to records the asset has"
+                    },
+                    "duplicate_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "enum": [
+                                "exact",
+                                "near"
+                              ],
+                              "type": "string",
+                              "description": "`exact`: the same file; `near`: a similar image"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset this one most likely duplicates, until merged or marked as not a duplicate"
+                    },
+                    "created_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "display_name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "display_name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who uploaded it"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "dam": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connector": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The name of the DAM"
+                            },
+                            "external_id": {
+                              "type": "string"
+                            },
+                            "synced_at": {
+                              "type": "string",
+                              "description": "When the asset was last brought up to date"
+                            },
+                            "missing": {
+                              "type": "boolean",
+                              "description": "The DAM no longer has it"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why the last synchronisation failed"
+                            }
+                          },
+                          "required": [
+                            "connector",
+                            "label",
+                            "external_id",
+                            "synced_at",
+                            "missing",
+                            "error"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
+                    },
+                    "reused": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name",
+                    "content_type",
+                    "size",
+                    "width",
+                    "height",
+                    "duration_ms",
+                    "has_thumbnail",
+                    "tags",
+                    "source",
+                    "licence",
+                    "licence_holder",
+                    "licence_note",
+                    "expires_at",
+                    "rights_status",
+                    "locale_files",
+                    "usage_count",
+                    "duplicate_of",
+                    "created_by",
+                    "created_at",
+                    "updated_at",
+                    "dam",
+                    "reused"
+                  ]
                 }
               }
             }
@@ -86342,6 +87185,56 @@
                           },
                           "updated_at": {
                             "type": "string"
+                          },
+                          "dam": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "connector": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "description": "The name of the DAM"
+                                  },
+                                  "external_id": {
+                                    "type": "string"
+                                  },
+                                  "synced_at": {
+                                    "type": "string",
+                                    "description": "When the asset was last brought up to date"
+                                  },
+                                  "missing": {
+                                    "type": "boolean",
+                                    "description": "The DAM no longer has it"
+                                  },
+                                  "error": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Why the last synchronisation failed"
+                                  }
+                                },
+                                "required": [
+                                  "connector",
+                                  "label",
+                                  "external_id",
+                                  "synced_at",
+                                  "missing",
+                                  "error"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
                           }
                         },
                         "required": [
@@ -86366,7 +87259,8 @@
                           "duplicate_of",
                           "created_by",
                           "created_at",
-                          "updated_at"
+                          "updated_at",
+                          "dam"
                         ]
                       },
                       "role": {
@@ -87840,6 +88734,56 @@
                               },
                               "updated_at": {
                                 "type": "string"
+                              },
+                              "dam": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "connector": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "type": "string",
+                                        "description": "The name of the DAM"
+                                      },
+                                      "external_id": {
+                                        "type": "string"
+                                      },
+                                      "synced_at": {
+                                        "type": "string",
+                                        "description": "When the asset was last brought up to date"
+                                      },
+                                      "missing": {
+                                        "type": "boolean",
+                                        "description": "The DAM no longer has it"
+                                      },
+                                      "error": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "Why the last synchronisation failed"
+                                      }
+                                    },
+                                    "required": [
+                                      "connector",
+                                      "label",
+                                      "external_id",
+                                      "synced_at",
+                                      "missing",
+                                      "error"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
                               }
                             },
                             "required": [
@@ -87864,7 +88808,8 @@
                               "duplicate_of",
                               "created_by",
                               "created_at",
-                              "updated_at"
+                              "updated_at",
+                              "dam"
                             ]
                           },
                           "role": {
@@ -88881,6 +89826,56 @@
                     },
                     "updated_at": {
                       "type": "string"
+                    },
+                    "dam": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connector": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The name of the DAM"
+                            },
+                            "external_id": {
+                              "type": "string"
+                            },
+                            "synced_at": {
+                              "type": "string",
+                              "description": "When the asset was last brought up to date"
+                            },
+                            "missing": {
+                              "type": "boolean",
+                              "description": "The DAM no longer has it"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why the last synchronisation failed"
+                            }
+                          },
+                          "required": [
+                            "connector",
+                            "label",
+                            "external_id",
+                            "synced_at",
+                            "missing",
+                            "error"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
                     }
                   },
                   "required": [
@@ -88905,7 +89900,8 @@
                     "duplicate_of",
                     "created_by",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "dam"
                   ]
                 }
               }
@@ -88969,6 +89965,53 @@
             "schema": {
               "type": "string"
             }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "*/*"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/dams/{connector}/preview": {
+      "get": {
+        "operationId": "assetFiles.damPreview",
+        "description": "A small preview of an asset in a DAM; 404 when it has none\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connector",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {

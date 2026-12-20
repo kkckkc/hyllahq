@@ -113,7 +113,8 @@ const link = async (externalId: string) => {
   return (await response.json()) as Asset & { reused: boolean };
 };
 
-const get = async (id: string) => (await (await call('GET', `${base}/assets/${id}`)).json()) as Asset;
+const get = async (id: string) =>
+  (await (await call('GET', `${base}/assets/${id}`)).json()) as Asset;
 const row = async (id: string) => (await db.assets.getAsset('default', id))!;
 const sync = () => syncDamAssets(db, storage, MAX_BYTES);
 const download = (id: string) => call('GET', `${base}/assets/${id}/file`);
@@ -252,7 +253,16 @@ describe('linking from a DAM', () => {
       created_at: now
     });
     const response = await call('PUT', `${base}/channels/web/assets`, {
-      renditions: [{ code: 'small', max_width: 100, max_height: 100, format: 'webp', quality: 80, fit: 'inside' }],
+      renditions: [
+        {
+          code: 'small',
+          max_width: 100,
+          max_height: 100,
+          format: 'webp',
+          quality: 80,
+          fit: 'inside'
+        }
+      ],
       video: 'file',
       document: 'file',
       rules: []
