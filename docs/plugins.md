@@ -16,6 +16,12 @@ A plugin extends HyllaHQ without changing the core. It can add:
 A plugin is one package that is compiled into the server and the web app. There is no discovery or
 runtime loading: a plugin is added by listing it and rebuilding.
 
+> **Attribute types and their web widgets are always bundled and never sandboxed.** They are code of the
+> application: the server and the web app call them synchronously on every write, import, search and render, and
+> the web widget runs in the app's own origin with the session. A plugin that adds one is trusted like the rest of
+> the build, so install only plugins you have reviewed. Workspace administrators cannot upload them; the
+> [sandboxed bundles](#external-sandboxed-connectors) cover other extension kinds only.
+
 | Export         | Contents                            | Listed in                                  |
 | -------------- | ----------------------------------- | ------------------------------------------ |
 | `./definition` | The shared definitions of its types | imported by the two halves                 |
@@ -191,7 +197,7 @@ A workspace administrator can add a **pull** or **push** connector, a **translat
 JavaScript bundle. It is run in [QuickJS](https://github.com/justjake/quickjs-emscripten) in an executor
 process of its own, so the code of one workspace cannot reach the database, the file system, the
 environment or the credentials of the server, or the data of another workspace. Attribute types and browser widgets
-are still built in.
+cannot be uploaded: they have to be bundled with the application and run without a sandbox (see the top of this page).
 
 A bundle comes with a manifest:
 
