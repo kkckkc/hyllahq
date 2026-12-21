@@ -128,6 +128,13 @@
         A token can be limited to proposing changes: it reads what it may read, submits value changes for approval,
         and every direct write is refused.
 
+    - @id:hh.access.require-proposals
+      Workspace managers can require proposals: people and roles they choose propose changes for review instead of
+      saving them, and values of chosen attribute groups are proposed by everyone. The editor shows Propose instead of
+      Save, the API and background runs such as imports and bulk actions refuse direct writes, approvals are not
+      affected, and changes to the policy are recorded in the audit log. A policy cannot leave the workspace without
+      someone who can approve.
+
     - @id:hh.access.service-accounts
       Workspace administrators can create service accounts for systems such as an ERP or a webshop: members of the
       workspace that are not people, hold roles like any member, have no password and cannot sign in. Administrators

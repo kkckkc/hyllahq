@@ -12,6 +12,7 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { toAccess } from './access';
 import type { WorkspaceDb } from './db/workspaceDatabase';
 import { auditMember } from './membersOrpc';
+import { proposalsFor } from '../changePolicy/changePolicyService';
 import { orderRoleIds } from './roles';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -28,6 +29,7 @@ const toWorkspace = async (db: DatabaseAdapter, user: User, workspace: Workspace
   const held = await db.workspaces.listUserGrants(user.id, workspace.id);
   if (held.length === 0 && !user.is_admin) return null;
   const access = toAccess(user, held);
+  const proposals = await proposalsFor(db, workspace.id, user.id, held);
   return {
     id: workspace.id,
     name: workspace.name,
@@ -37,6 +39,11 @@ const toWorkspace = async (db: DatabaseAdapter, user: User, workspace: Workspace
       await db.workspaces.listRoles(workspace.id)
     ),
     capabilities: wholeWorkspace(access),
+    ...(proposals === undefined
+      ? {}
+      : {
+          must_propose: { all: proposals.all, attribute_groups: [...proposals.attributeGroups] }
+        }),
     // What the web needs to run the same check as the server. Administrators hold
     // everything, so they get one grant that says so.
     grants: user.is_admin

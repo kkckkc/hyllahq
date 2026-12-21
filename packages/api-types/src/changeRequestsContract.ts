@@ -90,7 +90,7 @@ const commentSchema = z.string().trim().max(2000);
 export const changeRequestsContract = {
   changeRequests: {
     preview: oc
-      .meta(access({ capability: 'data.edit' }))
+      .meta(access({ capability: 'data.edit', proposes: true }))
       .route({ method: 'POST', path: '/workspaces/{workspace}/entities/{entity_id}/edit-preview' })
       .input(workspaceParam.extend({ entity_id: z.string(), structural_changes: structuralSchema }))
       .output(structuralPreviewSchema),
@@ -154,7 +154,7 @@ export const changeRequestsContract = {
       .input(requestParam)
       .output(changeRequestSchema),
     create: oc
-      .meta(access({ capability: 'data.edit' }))
+      .meta(access({ capability: 'data.edit', proposes: true }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/change-requests',
@@ -176,7 +176,7 @@ export const changeRequestsContract = {
       )
       .output(changeRequestSchema),
     update: oc
-      .meta(access({ capability: 'data.edit' }))
+      .meta(access({ capability: 'data.edit', proposes: true }))
       .route({
         method: 'PATCH',
         path: '/workspaces/{workspace}/change-requests/{id}',
@@ -194,7 +194,7 @@ export const changeRequestsContract = {
       )
       .output(changeRequestSchema),
     submit: oc
-      .meta(access({ capability: 'data.edit' }))
+      .meta(access({ capability: 'data.edit', proposes: true }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/change-requests/{id}/submit',
@@ -203,7 +203,7 @@ export const changeRequestsContract = {
       .input(requestParam)
       .output(changeRequestSchema),
     withdraw: oc
-      .meta(access({ capability: 'data.edit' }))
+      .meta(access({ capability: 'data.edit', proposes: true }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/change-requests/{id}/withdraw',
@@ -214,7 +214,7 @@ export const changeRequestsContract = {
       .input(requestParam)
       .output(changeRequestSchema),
     reopen: oc
-      .meta(access({ capability: 'data.edit' }))
+      .meta(access({ capability: 'data.edit', proposes: true }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/change-requests/{id}/reopen',

@@ -164,6 +164,18 @@ export type Grant = {
 export type Access = {
   isAdmin: boolean;
   grants: readonly Grant[];
+  /** Set when the workspace's change policy makes this user propose instead of saving. */
+  proposals?: ProposalRequirement;
+};
+
+/**
+ * What a workspace's change policy requires of a user. `all` is set when the user is named by the
+ * policy or holds a named role: nothing is saved directly. Values of attributes in the groups
+ * must be proposed by everyone.
+ */
+export type ProposalRequirement = {
+  all: boolean;
+  attributeGroups: readonly string[];
 };
 
 /** The thing a check is about. Leave it out for workspace-level checks. */
@@ -411,7 +423,11 @@ export const narrowToOwner = (token: Grant, owner: Access): Access => {
       ...(Object.keys(scope).length > 0 ? { scope } : {})
     });
   }
-  return { isAdmin: false, grants };
+  return {
+    isAdmin: false,
+    grants,
+    ...(owner.proposals === undefined ? {} : { proposals: owner.proposals })
+  };
 };
 
 /**

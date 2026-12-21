@@ -35,6 +35,11 @@ export type AccessSpec =
       channel?: string;
       attribute?: string;
       session?: boolean;
+      /**
+       * The procedure proposes a change or works on a proposal, so a user the change policy makes
+       * propose may still call it. Without it, `data.edit` procedures refuse them.
+       */
+      proposes?: boolean;
     };
 
 export type AccessMeta = { access?: AccessSpec };

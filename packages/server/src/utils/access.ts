@@ -2,6 +2,7 @@ import type { AccessMeta, AccessSpec } from '@hyllahq/api-types/accessMeta';
 import { authorize, authorizeSomewhere, isScopable } from '@hyllahq/api-types/permissions';
 import { ORPCError, os } from '@orpc/server';
 import type { DatabaseAdapter } from '../db/database';
+import { requireDirectWrite } from '../domain/changePolicy/changePolicyService';
 import { requireUnmerged } from '../domain/merges/mergedRecords';
 import { groupsByAttribute, requireRecordRight } from '../domain/workspace/recordAccess';
 import { type AuthenticatedEvent, isTokenCall } from '../middleware/auth';
@@ -75,6 +76,22 @@ export const enforceAccess = os
 
     const { access } = context.event.context;
     const { capability, entity, locale: localeField, attribute: attributeField } = spec;
+    // A user the change policy makes propose may not save, whatever their grant allows
+    if (
+      capability === 'data.edit' &&
+      spec.proposes !== true &&
+      access !== undefined &&
+      access.proposals !== undefined
+    ) {
+      const values = (input ?? {}) as Record<string, unknown>;
+      const named = attributeField === undefined ? undefined : values[attributeField];
+      const workspace = values['workspace'];
+      const groups =
+        typeof named === 'string' && typeof workspace === 'string'
+          ? ((await groupsByAttribute(context.db, workspace)).get(named) ?? [])
+          : [];
+      requireDirectWrite(access, groups);
+    }
     // A write to a record that was merged away is refused with where it went
     if (entity !== undefined && access !== undefined && capability !== 'data.view') {
       const values = (input ?? {}) as Record<string, unknown>;

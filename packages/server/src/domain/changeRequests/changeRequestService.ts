@@ -23,6 +23,7 @@ import type {
 import { type Access, authorize, authorizeSomewhere } from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { requireDirectWrite } from '../changePolicy/changePolicyService';
 import { writeValues } from '../records/bulkWrite';
 import { applyTranslation } from '../translations/translationApply';
 import { readTitles } from '../variants/variantTree';
@@ -90,6 +91,12 @@ export const saveEdits = async (
 ) =>
   db.core.transaction(async tx => {
     requireItems(inputs, changes);
+    // A save is a direct write, which the change policy can have the actor propose instead
+    requireDirectWrite(actor.access);
+    const groups = await groupsByAttribute(tx, actor.workspaceId);
+    for (const input of inputs) {
+      requireDirectWrite(actor.access, groups.get(input.attribute_id) ?? []);
+    }
     await requireUnmerged(tx, actor.access, actor.workspaceId, entityId);
     const items = await stage(tx, actor, entityId, inputs, '');
     await requireStructuralRights(tx, actor, entityId, changes, 'data.edit');

@@ -96,6 +96,7 @@ export const catalog = {
   unsavedChanges: '{{pendingCount}} unsaved changes',
   someValuesWereRejected: 'Some values were rejected',
   propose: 'Propose…',
+  mustProposeHint: 'Changes here are reviewed by an approver before they take effect',
   holdTheChangesBackUntil: 'Hold the changes back until an approver accepts them',
   changeFamily: 'Change family…',
   moveToAnotherParent: 'Move to another parent…',

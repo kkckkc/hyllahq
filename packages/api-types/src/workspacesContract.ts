@@ -48,7 +48,16 @@ const workspaceSchema = z.object({
           .describe('Ids of attribute groups; empty when the grant covers all attributes')
       })
     )
-    .describe('What the current user holds, to run the same permission check as the server')
+    .describe('What the current user holds, to run the same permission check as the server'),
+  must_propose: z
+    .object({
+      all: z.boolean().describe('The user may not save, only propose, whatever they change'),
+      attribute_groups: z
+        .array(z.string())
+        .describe('Ids of attribute groups whose values must be proposed by everyone')
+    })
+    .optional()
+    .describe('Set when the change policy makes the user propose changes instead of saving them')
 });
 
 /**

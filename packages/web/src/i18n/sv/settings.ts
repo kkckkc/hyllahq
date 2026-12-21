@@ -2,6 +2,13 @@ import type { en } from '../en/messages';
 import type { Translation } from '../translation';
 
 export const settings: Translation<typeof en.settings> = {
+  requireProposals: 'Kräv förslag',
+  requireProposalsHelp:
+    'De personer och roller som väljs här föreslår ändringar för granskning i stället för att spara dem. Värden i valda attributgrupper föreslås av alla.',
+  requireProposalsSaved: 'Policyn sparades',
+  proposalRoles: 'Roller som måste föreslå',
+  proposalPeople: 'Personer som måste föreslå',
+  proposalAttributeGroups: 'Attributgrupper som alla måste föreslå ändringar i',
   tokenCreated: 'Token skapad',
   newApiToken: 'Ny API-token',
   newTokenFor: 'Ny token för {{account}}',

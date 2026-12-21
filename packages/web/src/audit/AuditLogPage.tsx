@@ -107,6 +107,15 @@ const KINDS: {
     }
   },
   {
+    value: 'change_policy',
+    get label() {
+      return t('settings.requireProposals');
+    },
+    get noun() {
+      return t('audit.nounChangePolicy');
+    }
+  },
+  {
     value: 'import_source',
     get label() {
       return t('common.importSources');
@@ -289,7 +298,7 @@ const whatOf = (entry: AuditEntry) =>
 const areaOf = (kind: AuditEntry['target_kind']) =>
   kind === 'security'
     ? { label: t('audit.security'), tone: 'info' }
-    : kind === 'member' || kind === 'role'
+    : kind === 'member' || kind === 'role' || kind === 'change_policy'
       ? { label: t('common.permissions'), tone: 'info' }
       : kind === 'entity' || kind === 'value'
         ? { label: t('common.products'), tone: 'muted' }
