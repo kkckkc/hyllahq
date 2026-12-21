@@ -6,6 +6,7 @@ import {
   loadJobServerConfig,
   loadServerConfig,
   loadStorageConfig,
+  loadExternalConnectorConfig,
   loadWebhookConfig
 } from './config';
 
@@ -334,5 +335,24 @@ describe('loadServerConfig with oidc', () => {
     expect(() => loadServerConfig({ ...insecure, NODE_ENV: 'production' })).toThrow(
       `${name} must use https`
     );
+  });
+});
+
+describe('loadExternalConnectorConfig', () => {
+  it('allows private networks outside production only, and reads the limits', () => {
+    expect(loadExternalConnectorConfig({})).toMatchObject({
+      allowPrivateNetworks: true,
+      cpuMs: 5_000,
+      memoryBytes: 64 * 1024 * 1024
+    });
+    expect(loadExternalConnectorConfig({ NODE_ENV: 'production' }).allowPrivateNetworks).toBe(
+      false
+    );
+    expect(
+      loadExternalConnectorConfig({
+        EXTERNAL_CONNECTOR_CPU_MS: '250',
+        EXTERNAL_CONNECTOR_MEMORY_MB: '8'
+      })
+    ).toMatchObject({ cpuMs: 250, memoryBytes: 8 * 1024 * 1024 });
   });
 });

@@ -106,7 +106,10 @@ const main = async () => {
       createTagJob(db, { config: config.ai, model: askModel, storage }),
       ...createAssetJobs(db, storage, config.assets),
       createViewWatchJob(db),
-      createConnectorJob(db),
+      createConnectorJob(db, {
+        config: config.externalConnectors,
+        encryption: config.ai.encryption
+      }),
       createApplyRuleJob(db),
       createAnomalyScanJob(db),
       createTranslationSendJob(db, { config: config.ai, model: askModel }),

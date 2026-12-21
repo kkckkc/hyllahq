@@ -62,7 +62,9 @@ const codePattern = /^[a-z][a-z0-9_]*$/;
 const MAX_SOURCE_NAME = 48;
 
 const checkCodes = (plugin: ServerPlugin) => {
-  if (!codePattern.test(plugin.code)) throw new Error(`Invalid plugin code '${plugin.code}'`);
+  if (!codePattern.test(plugin.code) || plugin.code === 'sandbox') {
+    throw new Error(`Invalid plugin code '${plugin.code}'`);
+  }
   for (const [kind, items] of [
     ['rule', plugin.rules],
     ['connector', plugin.connectors],

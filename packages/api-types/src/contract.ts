@@ -64,6 +64,7 @@ import { usersContract } from './usersContract';
 import { validationContract } from './validationContract';
 import { valuesContract } from './valuesContract';
 import { variantDefinitionsContract } from './variantDefinitionsContract';
+import { externalConnectorsContract } from './externalConnectorsContract';
 import { webhooksContract } from './webhooksContract';
 import { workspacePublicationsContract } from './workspacePublicationsContract';
 import { workspacesContract } from './workspacesContract';
@@ -131,6 +132,7 @@ export const protectedContract = {
   ...importSourcesContract,
   ...eventsContract,
   ...webhooksContract,
+  ...externalConnectorsContract,
   ...assetsContract,
   ...damContract,
   ...assetLinksContract,

@@ -368,20 +368,26 @@ job server (`import.csv-values`, `export.csv-values`). The Jobs page in the web 
 - A failed or cancelled run can be resumed and continues from its last checkpoint. Its record
   errors, error report and file are for the user who started it and workspace administrators.
 
-| Variable                           | Default   |
-| ---------------------------------- | --------- |
-| `JOB_SERVER_ID`, `JOB_SERVER_NAME` | host name |
-| `JOB_SERVER_MAX_CONCURRENCY`       | 2         |
-| `JOB_SERVER_POLL_INTERVAL_MS`      | 1000      |
-| `JOB_SERVER_LEASE_DURATION_MS`     | 30000     |
-| `JOB_SERVER_HEARTBEAT_INTERVAL_MS` | 5000      |
-| `JOB_SERVER_PING_INTERVAL_MS`      | 30000     |
-| `JOB_SERVER_JOB_TIMEOUT_MS`        | 600000    |
-| `JOB_SERVER_SHUTDOWN_TIMEOUT_MS`   | 30000     |
-| `WEBHOOK_POLL_INTERVAL_MS`         | 2000      |
-| `WEBHOOK_TIMEOUT_MS`               | 10000     |
-| `WEBHOOK_DISABLE_AFTER_HOURS`      | 72        |
-| `WEBHOOK_DELIVERY_RETENTION_DAYS`  | 30        |
+| Variable                                    | Default                 |
+| ------------------------------------------- | ----------------------- |
+| `JOB_SERVER_ID`, `JOB_SERVER_NAME`          | host name               |
+| `JOB_SERVER_MAX_CONCURRENCY`                | 2                       |
+| `JOB_SERVER_POLL_INTERVAL_MS`               | 1000                    |
+| `JOB_SERVER_LEASE_DURATION_MS`              | 30000                   |
+| `JOB_SERVER_HEARTBEAT_INTERVAL_MS`          | 5000                    |
+| `JOB_SERVER_PING_INTERVAL_MS`               | 30000                   |
+| `JOB_SERVER_JOB_TIMEOUT_MS`                 | 600000                  |
+| `JOB_SERVER_SHUTDOWN_TIMEOUT_MS`            | 30000                   |
+| `WEBHOOK_POLL_INTERVAL_MS`                  | 2000                    |
+| `WEBHOOK_TIMEOUT_MS`                        | 10000                   |
+| `WEBHOOK_DISABLE_AFTER_HOURS`               | 72                      |
+| `WEBHOOK_DELIVERY_RETENTION_DAYS`           | 30                      |
+| `EXTERNAL_CONNECTOR_CPU_MS`                 | 5000                    |
+| `EXTERNAL_CONNECTOR_WALL_CLOCK_MS`          | 60000                   |
+| `EXTERNAL_CONNECTOR_MEMORY_MB`              | 64                      |
+| `EXTERNAL_CONNECTOR_MAX_FETCHES`            | 20                      |
+| `EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES`      | 2000000                 |
+| `EXTERNAL_CONNECTOR_ALLOW_PRIVATE_NETWORKS` | true outside production |
 
 ### Change events and webhooks
 
@@ -517,7 +523,8 @@ Attributes are archived rather than deleted, and select options are retired rath
 stored values stay valid. Everyone signed in can read attributes; administrators manage them under
 `/api/workspaces/{workspace}/attributes` and `.../attribute-groups`, or in the web app. Plugins can
 add attribute types, attributes, groups, entity types, rules, connectors and AI providers under a
-namespaced code; see [docs/plugins.md](docs/plugins.md). Until
+namespaced code; workspaces can also upload sandboxed pull connectors. See
+[docs/plugins.md](docs/plugins.md). Until
 workspaces can be managed there is one, `default`, shared by all users. See `docs/data-model.md` for
 how products and their values will be stored.
 

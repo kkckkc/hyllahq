@@ -72,6 +72,7 @@ import { AiSettingsPage } from './ai/AiSettingsPage';
 import { ApiTokensPage } from './settings/ApiTokensPage';
 import { ChangePolicyPage } from './settings/ChangePolicyPage';
 import { ServiceAccountsPage } from './settings/ServiceAccountsPage';
+import { ExternalConnectorsPage } from './settings/ExternalConnectorsPage';
 import { WebhooksPage } from './settings/WebhooksPage';
 import { SuggestModelPage } from './modelProposals/SuggestModelPage';
 import { ModelTransferPage } from './modelTransfer/ModelTransferPage';
@@ -618,6 +619,13 @@ const webhooksRoute = createRoute({
   component: WebhooksPage
 });
 
+const externalConnectorsRoute = createRoute({
+  beforeLoad: requireCan('members.manage'),
+  getParentRoute: () => settingsRoute,
+  path: '/external-connectors',
+  component: ExternalConnectorsPage
+});
+
 const modelTransferRoute = createRoute({
   beforeLoad: requireCan('schema.edit'),
   getParentRoute: () => settingsRoute,
@@ -971,6 +979,7 @@ export const router = createRouter({
           usersRoute,
           apiTokensRoute,
           webhooksRoute,
+          externalConnectorsRoute,
           aiSettingsRoute,
           modelTransferRoute,
           sharedWorkspacesRoute,

@@ -185,6 +185,72 @@ and `{"direction": "push"}` or `"pull"`, and follows it with
 What a pull writes is treated as an import: it is subject to ownership, raises a conflict where it
 differs from a value set by hand, and runs rules.
 
+## External (sandboxed) connectors
+
+A workspace administrator can add a **pull** connector without rebuilding HyllaHQ, by uploading a
+JavaScript bundle. It is run in [QuickJS](https://github.com/justjake/quickjs-emscripten) in an executor
+process of its own, so the code of one workspace cannot reach the database, the file system, the
+environment or the credentials of the server, or the data of another workspace. Only pull connectors
+can be supplied this way; rules, attribute types, AI and translation providers, push and browser
+widgets are still built in.
+
+A bundle comes with a manifest:
+
+```json
+{
+  "manifest_version": 1,
+  "code": "json",
+  "label": "JSON over HTTP",
+  "version": "1.0.0",
+  "allowed_hosts": ["connector.example.com", "*.cdn.example.com"],
+  "config_fields": [{ "key": "url", "label": "Address", "required": true }]
+}
+```
+
+and defines `pull`, which gets the cursor of the last committed page and the settings of the
+installation, and returns the same page as a built-in pull connector (`{ records, cursor, done }`):
+
+```js
+globalThis.pull = async ({ cursor, config }) => {
+  const response = await host.fetch({ url: config.url + (cursor ? `?cursor=${cursor}` : '') });
+  return JSON.parse(response.body);
+};
+```
+
+`host.fetch({ url, method?, headers?, body? })` is the only thing the guest can call. It resolves to
+`{ status, headers, body }` with the body as text. `method` is `GET` or `POST`.
+
+The API is under `/api/workspaces/{workspace}/external-connectors`, for administrators
+(`members.manage`):
+
+- `POST .../bundles` stores a bundle. A bundle never changes and is pinned by the hash of its source;
+  uploading the same source again returns the stored bundle.
+- `PUT .../{code}` installs it: the pinned bundle, the **approved hosts** (a subset of the hosts the
+  manifest declares), the settings and an optional credential. `PATCH .../{code}` disables or enables
+  it, `DELETE` removes the installation.
+- A run is started like any connector, with the code `sandbox.<code>`
+  (`POST .../connectors/sandbox.json/runs`), and its pages are written by the same import path.
+
+**What the host enforces**
+
+- **Requests** go through the host: only https (http and private addresses only where
+  `EXTERNAL_CONNECTOR_ALLOW_PRIVATE_NETWORKS` allows it), only to approved hosts, never to a private
+  network, and redirects are not followed. The host adds `Authorization: Bearer <credential>`; a guest
+  cannot set `Authorization` or read the credential. A stored credential is encrypted with
+  `AI_ENCRYPTION_KEY`, never returned, and has to be entered again when the approved hosts change.
+- **Limits** per invocation: CPU time of the guest (`EXTERNAL_CONNECTOR_CPU_MS`, waiting for requests
+  does not count), wall-clock time (`..._WALL_CLOCK_MS`, after which the executor is killed), memory
+  (`..._MEMORY_MB`), number of requests (`..._MAX_FETCHES`) and the size of a request, a response and
+  the page (`..._MAX_PAYLOAD_BYTES`).
+- **The page** is validated before anything is written. A page that is invalid, a limit that is
+  exceeded, a refused request and an error of the guest fail the run at once. A broken connection is
+  tried again.
+- **Retries** run the bundle the run was started with, also if another version is pinned meanwhile,
+  and continue from the cursor of the last committed page.
+
+The example in `packages/plugin-example/external/json-connector.js` is the JSON connector above as a
+bundle.
+
 ## DAM connectors
 
 A DAM connector links assets of a digital asset management system, listed in the plugin's `dams`:

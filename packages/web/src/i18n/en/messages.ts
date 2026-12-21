@@ -29,6 +29,7 @@ import { readiness } from './readiness';
 import { conflicts } from './conflicts';
 import { dev } from './dev';
 import { entities } from './entities';
+import { externalConnectors } from './externalConnectors';
 import { jobs } from './jobs';
 import { lib } from './lib';
 import { locales } from './locales';
@@ -80,6 +81,7 @@ export const en = {
   conflicts,
   dev,
   entities,
+  externalConnectors,
   jobs,
   lib,
   locales,

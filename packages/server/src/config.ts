@@ -291,6 +291,7 @@ export type ServerConfig = {
   /** Where publicly delivered product image links start, when configured. */
   publicAppUrl?: string | undefined;
   webhooks: WebhookConfig;
+  externalConnectors: ExternalConnectorConfig;
   /** Replaces the hosts of Amazon's Selling Partner API, for tests. */
   amazonApiUrl?: string | undefined;
   /** Unset when the audit log keeps changes for good. */
@@ -370,6 +371,45 @@ export const loadAssetConfig = (env: Env): AssetConfig => {
     maxFileBytes: values.ASSET_MAX_FILE_BYTES,
     fetchAllowPrivateNetworks: values.ASSET_FETCH_ALLOW_PRIVATE_NETWORKS === 'true',
     fetchTimeoutMs: values.ASSET_FETCH_TIMEOUT_MS
+  };
+};
+
+const externalConnectorEnvSchema = z.object({
+  NODE_ENV: z.string().default('development'),
+  EXTERNAL_CONNECTOR_ALLOW_PRIVATE_NETWORKS: z.enum(['true', 'false']).optional(),
+  EXTERNAL_CONNECTOR_CPU_MS: positiveInt(5_000),
+  EXTERNAL_CONNECTOR_WALL_CLOCK_MS: positiveInt(60_000),
+  EXTERNAL_CONNECTOR_MEMORY_MB: positiveInt(64),
+  EXTERNAL_CONNECTOR_MAX_FETCHES: positiveInt(20),
+  EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES: positiveInt(2_000_000)
+});
+
+/** Limits and network rules of sandboxed external connectors; read by the API and job servers. */
+export type ExternalConnectorConfig = {
+  /** Whether connectors may reach loopback and private addresses, and use http. */
+  allowPrivateNetworks: boolean;
+  /** CPU time of the guest per invocation; time spent waiting for requests is not counted. */
+  cpuMs: number;
+  /** Wall-clock time of one invocation, requests included. */
+  wallClockMs: number;
+  memoryBytes: number;
+  /** Requests a guest may make in one invocation. */
+  maxFetches: number;
+  /** Bytes of one request body, one response body and the returned page. */
+  maxPayloadBytes: number;
+};
+
+export const loadExternalConnectorConfig = (env: Env): ExternalConnectorConfig => {
+  const values = parse(externalConnectorEnvSchema, withoutEmpty(env));
+  return {
+    allowPrivateNetworks: values.EXTERNAL_CONNECTOR_ALLOW_PRIVATE_NETWORKS
+      ? values.EXTERNAL_CONNECTOR_ALLOW_PRIVATE_NETWORKS === 'true'
+      : values.NODE_ENV !== 'production',
+    cpuMs: values.EXTERNAL_CONNECTOR_CPU_MS,
+    wallClockMs: values.EXTERNAL_CONNECTOR_WALL_CLOCK_MS,
+    memoryBytes: values.EXTERNAL_CONNECTOR_MEMORY_MB * 1024 * 1024,
+    maxFetches: values.EXTERNAL_CONNECTOR_MAX_FETCHES,
+    maxPayloadBytes: values.EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES
   };
 };
 
@@ -622,6 +662,7 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     assets: loadAssetConfig(env),
     publicAppUrl: loadPublicAppUrl(env),
     webhooks: loadWebhookConfig(env),
+    externalConnectors: loadExternalConnectorConfig(env),
     amazonApiUrl: loadAmazonApiUrl(env),
     auditRetentionDays: loadAuditRetentionDays(env),
     spellCheck: loadSpellCheckConfig(env),
@@ -666,6 +707,7 @@ export const loadJobServerConfig = (env: Env) => {
     auditRetentionDays: loadAuditRetentionDays(env),
     assets: loadAssetConfig(env),
     webhooks: loadWebhookConfig(env),
+    externalConnectors: loadExternalConnectorConfig(env),
     amazonApiUrl: loadAmazonApiUrl(env),
     spellCheck: loadSpellCheckConfig(env),
     email: loadEmailConfig(env),

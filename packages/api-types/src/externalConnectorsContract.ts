@@ -1,0 +1,152 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import { access } from './accessMeta';
+
+/** The only version of the manifest so far. */
+export const EXTERNAL_CONNECTOR_MANIFEST_VERSION = 1;
+
+/** The most JavaScript a bundle may hold. */
+export const EXTERNAL_CONNECTOR_MAX_SOURCE_BYTES = 500_000;
+
+const code = z
+  .string()
+  .regex(
+    /^[a-z][a-z0-9_]{0,31}$/,
+    'Use lower case letters, digits and underscores, starting with a letter'
+  );
+
+/** A host a connector may request, such as `api.example.com` or `*.example.com`. */
+const host = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(
+    /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$|^localhost$/,
+    'Give a host name without a scheme or a path'
+  );
+
+export const externalConnectorManifestSchema = z.object({
+  manifest_version: z.literal(EXTERNAL_CONNECTOR_MANIFEST_VERSION),
+  code,
+  label: z.string().trim().min(1).max(100),
+  version: z.string().trim().min(1).max(50).describe('Shown to administrators; pinned by content'),
+  allowed_hosts: z
+    .array(host)
+    .max(20)
+    .describe('The hosts the bundle may request; an installation approves some of them'),
+  config_fields: z
+    .array(
+      z.object({
+        key: z.string().regex(/^[a-z][a-zA-Z0-9_]{0,31}$/),
+        label: z.string().trim().min(1).max(100),
+        required: z.boolean().default(false)
+      })
+    )
+    .max(20)
+    .default([])
+    .describe('The settings of an installation, given to the bundle as text')
+});
+
+export type ExternalConnectorManifest = z.infer<typeof externalConnectorManifestSchema>;
+
+export const externalConnectorBundleSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  version: z.string(),
+  content_hash: z.string().describe('SHA-256 of the source; a version is pinned by it'),
+  manifest: externalConnectorManifestSchema,
+  created_at: z.string()
+});
+
+export type ExternalConnectorBundle = z.infer<typeof externalConnectorBundleSchema>;
+
+export const externalConnectorInstallationSchema = z.object({
+  code: z.string().describe('The code of the connector without prefix'),
+  connector: z.string().describe('The code to run it with, `sandbox.` and the code'),
+  label: z.string(),
+  bundle_id: z.string().describe('The pinned bundle'),
+  bundle_version: z.string(),
+  enabled: z.boolean(),
+  approved_hosts: z.array(z.string()),
+  config: z.record(z.string(), z.string()),
+  has_credential: z.boolean().describe('Whether a credential is stored; it cannot be read'),
+  created_at: z.string(),
+  updated_at: z.string()
+});
+
+export type ExternalConnectorInstallation = z.infer<typeof externalConnectorInstallationSchema>;
+
+const workspaceParam = z.object({ workspace: z.string() });
+const codeParams = workspaceParam.extend({ code });
+
+/**
+ * Pull connectors supplied by a workspace as JavaScript bundles, run in a sandbox. A bundle is
+ * immutable and pinned by its content; an installation chooses the bundle, the hosts it may
+ * request, its settings and its credential. Workspace administrators only.
+ */
+export const externalConnectorsContract = {
+  externalConnectors: {
+    listBundles: oc
+      .meta(access({ capability: 'members.manage' }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/external-connectors/bundles' })
+      .input(workspaceParam)
+      .output(z.array(externalConnectorBundleSchema)),
+    uploadBundle: oc
+      .meta(access({ capability: 'members.manage' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/external-connectors/bundles',
+        successStatus: 201,
+        description:
+          'The bundle defines `pull(request)`, called with `{ cursor, config }`, and may call `host.fetch`. Uploading the same source again returns the existing bundle'
+      })
+      .input(
+        workspaceParam.extend({
+          manifest: externalConnectorManifestSchema,
+          source: z.string().min(1).max(EXTERNAL_CONNECTOR_MAX_SOURCE_BYTES)
+        })
+      )
+      .output(externalConnectorBundleSchema),
+    list: oc
+      .meta(access({ capability: 'members.manage' }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/external-connectors' })
+      .input(workspaceParam)
+      .output(z.array(externalConnectorInstallationSchema)),
+    install: oc
+      .meta(access({ capability: 'members.manage' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/external-connectors/{code}',
+        description:
+          'Creates or changes the installation. Changing the approved hosts requires the credential to be given again, so it is only sent where it was saved for'
+      })
+      .input(
+        codeParams.extend({
+          bundle_id: z.string(),
+          enabled: z.boolean().default(true),
+          approved_hosts: z.array(host).max(20),
+          config: z.record(z.string(), z.string().max(2000)).default({}),
+          credential: z
+            .string()
+            .min(1)
+            .max(2000)
+            .nullable()
+            .optional()
+            .describe(
+              'Sent as a bearer token to approved hosts; left out keeps it, null removes it'
+            )
+        })
+      )
+      .output(externalConnectorInstallationSchema),
+    setEnabled: oc
+      .meta(access({ capability: 'members.manage' }))
+      .route({ method: 'PATCH', path: '/workspaces/{workspace}/external-connectors/{code}' })
+      .input(codeParams.extend({ enabled: z.boolean() }))
+      .output(externalConnectorInstallationSchema),
+    remove: oc
+      .meta(access({ capability: 'members.manage' }))
+      .route({ method: 'DELETE', path: '/workspaces/{workspace}/external-connectors/{code}' })
+      .input(codeParams)
+      .output(z.object({ ok: z.boolean() }))
+  }
+};
