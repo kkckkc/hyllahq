@@ -74,6 +74,28 @@ describe('runInSandbox rules', () => {
   });
 });
 
+describe('runInSandbox notify', () => {
+  it('calls notify with the message, including its idempotency key', async () => {
+    const result = await run(
+      'globalThis.notify = async ({ channel, message }) => ({ delivered: true, channel, key: message.idempotency_key });',
+      {
+        entry: 'notify',
+        input: { channel: 'team', message: { idempotency_key: 'n1:sandbox.chat.team' }, config: {} }
+      }
+    );
+    expect(result.page).toEqual({ delivered: true, channel: 'team', key: 'n1:sandbox.chat.team' });
+  });
+
+  it('fails permanently when notify throws', async () => {
+    const error = await run('globalThis.notify = async () => { throw new Error("down"); };', {
+      entry: 'notify',
+      input: {}
+    }).catch(e => e);
+    expect(error).toBeInstanceOf(SandboxError);
+    expect(error.retryable).toBe(false);
+  });
+});
+
 describe('runInSandbox', () => {
   it('returns the page of the guest', async () => {
     const { page } = await run(

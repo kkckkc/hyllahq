@@ -3,6 +3,8 @@ import {
   EMAIL_DIGEST_CHANNEL,
   IN_APP_CHANNEL
 } from '@hyllahq/api-types/notificationsContract';
+import type { DatabaseAdapter } from '../../db/database';
+import { listExternalChannels } from '../externalConnectors/externalConnector';
 import { listInstalledPlugins } from '../../plugins/serverPlugin';
 import type { PluginNotificationChannel } from '../../plugins/notificationChannels';
 
@@ -21,9 +23,11 @@ export type ExternalChannel = {
   label: string;
   /** Unset for email and the email digest, which the server sends itself */
   plugin?: { code: string; channel: PluginNotificationChannel };
+  /** A channel of a sandboxed bundle of the workspace */
+  sandbox?: true;
 };
 
-export const externalChannels = (): ExternalChannel[] => [
+const pluginChannels = (): ExternalChannel[] => [
   ...(emailAvailable
     ? [
         { code: EMAIL_CHANNEL, label: 'Email' },
@@ -39,8 +43,20 @@ export const externalChannels = (): ExternalChannel[] => [
   )
 ];
 
-/** Every channel a user can choose, the inbox first. */
-export const availableChannels = () => [
+/** The channels of a workspace: the server's, the plugins' and those of its sandboxed bundles. */
+export const externalChannels = async (
+  db: DatabaseAdapter,
+  workspaceId: string
+): Promise<ExternalChannel[]> => [
+  ...pluginChannels(),
+  ...(await listExternalChannels(db, workspaceId)).map(channel => ({
+    ...channel,
+    sandbox: true as const
+  }))
+];
+
+/** Every channel a user can choose in a workspace, the inbox first. */
+export const availableChannels = async (db: DatabaseAdapter, workspaceId: string) => [
   { code: IN_APP_CHANNEL, label: 'In app' },
-  ...externalChannels().map(({ code, label }) => ({ code, label }))
+  ...(await externalChannels(db, workspaceId)).map(({ code, label }) => ({ code, label }))
 ];

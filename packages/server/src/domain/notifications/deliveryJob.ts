@@ -8,6 +8,12 @@ import { canSeeThread } from '../comments/commentService';
 import type { EmailSender } from '../email/emailJobs';
 import { notificationEmail } from '../email/emailTemplates';
 import type { AnyJobDefinition, JobDefinition } from '../jobs/jobDefinition';
+import { loadExternalConnectorConfig } from '../../config';
+import {
+  isExternalConnector,
+  loadExternalNotifier,
+  type ExternalConnectorEnv
+} from '../externalConnectors/externalConnector';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { toAccess } from '../workspace/access';
 import { externalChannels } from './channels';
@@ -32,7 +38,8 @@ export const readerOf = async (db: DatabaseAdapter, notification: NotificationDb
 
 export const createNotificationDeliveryJob = (
   db: DatabaseAdapter,
-  email: EmailSender | undefined
+  email: EmailSender | undefined,
+  external: ExternalConnectorEnv = { config: loadExternalConnectorConfig({}) }
 ): AnyJobDefinition => {
   const job: JobDefinition<z.infer<typeof notificationDeliveryJob.payloadSchema>> = {
     ...notificationDeliveryJob,
@@ -42,7 +49,9 @@ export const createNotificationDeliveryJob = (
       const user = notification && (await readerOf(db, notification));
       if (!notification || !user) return { sent: false };
 
-      const channel = externalChannels().find(candidate => candidate.code === code);
+      const channel = (await externalChannels(db, notification.workspace_id)).find(
+        candidate => candidate.code === code
+      );
       const translator = translatorFor(user);
       const text = notification.params
         ? notificationText(notification.params, translator)
@@ -61,20 +70,27 @@ export const createNotificationDeliveryJob = (
         );
         return { sent: true };
       }
+      const message = {
+        recipient: { user_id: user.id, name: user.display_name, email: user.email },
+        workspace_id: notification.workspace_id,
+        language: translator.language,
+        ...text,
+        url,
+        idempotency_key: `${notification.id}:${code}`
+      };
+      if (isExternalConnector(code)) {
+        // Crashes are thrown and retried; limits and guest errors are permanent
+        const notifier = await loadExternalNotifier(db, external, notification.workspace_id, code);
+        await notifier.deliver(message, context.signal);
+        return { sent: true };
+      }
       if (!channel?.plugin) {
         throw new PermanentJobError(`The notification channel '${code}' is not installed`);
       }
-      await channel.plugin.channel.deliver(
-        {
-          recipient: { user_id: user.id, name: user.display_name, email: user.email },
-          workspace_id: notification.workspace_id,
-          language: translator.language,
-          ...text,
-          url,
-          idempotency_key: `${notification.id}:${code}`
-        },
-        { config: pluginConfig(channel.plugin.code), signal: context.signal }
-      );
+      await channel.plugin.channel.deliver(message, {
+        config: pluginConfig(channel.plugin.code),
+        signal: context.signal
+      });
       return { sent: true };
     }
   };

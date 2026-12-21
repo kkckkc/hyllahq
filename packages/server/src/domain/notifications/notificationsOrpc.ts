@@ -48,7 +48,7 @@ const toNotification = (row: NotificationDb, translator: Translator) => ({
 
 const preferencesOf = async (db: DatabaseAdapter, workspace: string, userId: string) => {
   const chosen = await db.notifications.listPreferences(workspace, userId);
-  const channels = availableChannels();
+  const channels = await availableChannels(db, workspace);
   return {
     channels,
     events: NOTIFICATION_EVENTS.map(event => ({
@@ -125,7 +125,9 @@ const router = base.router({
       }),
       update: base.notifications.preferences.update.handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
-        const channels = new Set(availableChannels().map(channel => channel.code));
+        const channels = new Set(
+          (await availableChannels(context.db, input.workspace)).map(channel => channel.code)
+        );
         const unknown = input.changes.find(change => !channels.has(change.channel));
         if (unknown) throw badRequest(`Unknown notification channel '${unknown.channel}'`);
         const userId = context.event.context.user.id;

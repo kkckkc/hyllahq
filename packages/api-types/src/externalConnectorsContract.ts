@@ -12,7 +12,14 @@ export const EXTERNAL_CONNECTOR_MAX_PUSH_BATCH = 100;
 export const EXTERNAL_CONNECTOR_MAX_TRANSLATE_BATCH = 100;
 
 /** The functions a bundle can define. */
-export const externalConnectorDirectionSchema = z.enum(['pull', 'push', 'translate', 'ai', 'rule']);
+export const externalConnectorDirectionSchema = z.enum([
+  'pull',
+  'push',
+  'translate',
+  'ai',
+  'rule',
+  'notify'
+]);
 
 /** The operations of an AI provider bundle: the functions it defines. */
 export const externalAiOperationSchema = z.enum(['suggest', 'classify', 'tag', 'describe']);
@@ -55,6 +62,17 @@ export const externalRuleDeclarationSchema = z.object({
 
 export type ExternalRuleDeclaration = z.infer<typeof externalRuleDeclarationSchema>;
 
+/** The most channels one bundle may declare. */
+export const EXTERNAL_CHANNELS_MAX = 5;
+
+/** A notification channel of a bundle; users choose it as `sandbox.<installation>.<code>`. */
+export const externalChannelDeclarationSchema = z.object({
+  code,
+  label: z.string().trim().min(1).max(100)
+});
+
+export type ExternalChannelDeclaration = z.infer<typeof externalChannelDeclarationSchema>;
+
 export const externalConnectorManifestSchema = z
   .object({
     manifest_version: z.literal(EXTERNAL_CONNECTOR_MANIFEST_VERSION),
@@ -69,10 +87,10 @@ export const externalConnectorManifestSchema = z
     directions: z
       .array(externalConnectorDirectionSchema)
       .min(1)
-      .max(5)
+      .max(6)
       .optional()
       .describe(
-        'What the bundle does, `pull`, `push`, `translate`, `ai` and/or `rule`; `pull` when left out'
+        'What the bundle does, `pull`, `push`, `translate`, `ai`, `rule` and/or `notify`; `pull` when left out'
       ),
     ai_operations: z
       .array(externalAiOperationSchema)
@@ -101,6 +119,11 @@ export const externalConnectorManifestSchema = z
       .max(EXTERNAL_RULES_MAX)
       .optional()
       .describe('The rules of a `rule` bundle; each is run by `derive` as the record changes'),
+    channels: z
+      .array(externalChannelDeclarationSchema)
+      .max(EXTERNAL_CHANNELS_MAX)
+      .optional()
+      .describe('The notification channels of a `notify` bundle; each is delivered by `notify`'),
     allowed_hosts: z
       .array(host)
       .max(20)
@@ -122,6 +145,12 @@ export const externalConnectorManifestSchema = z
       !(manifest.directions ?? []).includes('rule') ||
       (manifest.rules !== undefined && manifest.rules.length > 0),
     { message: 'A bundle with the direction `rule` declares its rules', path: ['rules'] }
+  )
+  .refine(
+    manifest =>
+      !(manifest.directions ?? []).includes('notify') ||
+      (manifest.channels !== undefined && manifest.channels.length > 0),
+    { message: 'A bundle with the direction `notify` declares its channels', path: ['channels'] }
   );
 
 export type ExternalConnectorManifest = z.infer<typeof externalConnectorManifestSchema>;
@@ -176,7 +205,7 @@ export const externalConnectorsContract = {
         path: '/workspaces/{workspace}/external-connectors/bundles',
         successStatus: 201,
         description:
-          "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. `translate({ source_locale, target_locale, segments, config })` returns `{ translations: [{ key, value, details? }] }`, one per segment key. An `ai` bundle defines `suggest`, `classify`, `tag` and/or `describe`, each called with `{ request, config }` and returning the answer with `model` and optionally `usage: { input_tokens, output_tokens, cost? }`; `host.emit(text)` streams partial text to the editor. Uploading the same source again returns the existing bundle"
+          "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. `translate({ source_locale, target_locale, segments, config })` returns `{ translations: [{ key, value, details? }] }`, one per segment key. An `ai` bundle defines `suggest`, `classify`, `tag` and/or `describe`, each called with `{ request, config }` and returning the answer with `model` and optionally `usage: { input_tokens, output_tokens, cost? }`; `host.emit(text)` streams partial text to the editor. A `notify` bundle defines `notify({ channel, message, config })`, called with the message to deliver (recipient, title, body, url, language and a stable `idempotency_key`) and returning an object when it is delivered; it may call `host.fetch`. Uploading the same source again returns the existing bundle"
       })
       .input(
         workspaceParam.extend({
