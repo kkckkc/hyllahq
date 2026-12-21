@@ -23,7 +23,9 @@ type Choice = { file: File; sheet?: string; header_row?: number };
  * Suggests a data model from a sample file. The suggestion is only held here: it is reviewed,
  * previewed and then created as a whole.
  */
-export const SuggestModelPage = () => {
+export const SuggestModelPage = () => <SuggestModelContent />;
+
+export const SuggestModelContent = ({ setup = false }: { setup?: boolean }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const fileId = useId();
@@ -110,13 +112,18 @@ export const SuggestModelPage = () => {
   };
 
   return (
-    <div className={styles.page}>
-      <PageHeader
-        eyebrow={t('common.model')}
-        title={t('modelProposals.title')}
-        subtitle={t('modelProposals.subtitle')}
-      />
+    <div className={styles.page} data-embedded={setup || undefined}>
+      {setup ? (
+        <p>{t('modelProposals.subtitle')}</p>
+      ) : (
+        <PageHeader
+          eyebrow={t('common.model')}
+          title={t('modelProposals.title')}
+          subtitle={t('modelProposals.subtitle')}
+        />
+      )}
 
+      {status.error && <p role="alert">{errorMessage(status.error)}</p>}
       {status.data && !available ? (
         <p>
           {t('modelProposals.noProvider')}{' '}
@@ -169,7 +176,7 @@ export const SuggestModelPage = () => {
             <Link to="/$workspace/entity-types" params={{ workspace }}>
               {t('modelProposals.openEntityTypes')}
             </Link>
-            {created.importSource && (
+            {created.importSource && !setup && (
               <>
                 {' · '}
                 <Link to="/$workspace/import" params={{ workspace }}>

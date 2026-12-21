@@ -34,8 +34,9 @@ export const NewWorkspacePage = () => {
           workspaces && [...workspaces, workspace].sort((a, b) => a.name.localeCompare(b.name))
       );
       await navigate({
-        to: '/$workspace',
-        params: { workspace: workspace.id }
+        to: '/$workspace/settings/setup',
+        params: { workspace: workspace.id },
+        search: {}
       });
     }
   });
@@ -52,6 +53,7 @@ export const NewWorkspacePage = () => {
           <div className={styles.brand}>
             <Brand />
           </div>
+          <p className={styles.subtitle}>{t('workspaces.identityStep')}</p>
           <h1 className={styles.title}>{t('workspaces.createAWorkspace')}</h1>
           <p className={styles.subtitle}>{t('workspaces.aWorkspaceHasItsOwn')}</p>
         </header>

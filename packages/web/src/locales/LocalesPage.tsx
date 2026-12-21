@@ -34,7 +34,9 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Dialogs = { locale: Locale | null } | null;
 
-export const LocalesPage = () => {
+export const LocalesPage = () => <LocalesContent />;
+
+export const LocalesContent = ({ setup = false }: { setup?: boolean }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const locales = useQuery(localesQuery(workspace));
@@ -60,17 +62,31 @@ export const LocalesPage = () => {
   const failure = locales.error ?? remove.error ?? toggle.error;
   const localeList = locales.data ?? [];
 
+  const baseLocales = localeList.filter(locale => locale.enabled && locale.fallback_code === null);
+  const addLanguage = canEdit && (
+    <Button disabled={!locales.data} onClick={() => setDialog({ locale: null })}>
+      {setup && localeList.length === 0
+        ? t('workspaces.addBaseLanguage')
+        : t('locales.addLanguage')}
+    </Button>
+  );
+
   return (
-    <div className={styles.page}>
-      <PageHeader
-        eyebrow={t('common.settings')}
-        title={t('common.languages')}
-        subtitle={t('locales.eachLanguageFallsBackAlong')}
-      >
-        {canEdit && (
-          <Button onClick={() => setDialog({ locale: null })}>{t('locales.addLanguage')}</Button>
-        )}
-      </PageHeader>
+    <div className={styles.page} data-embedded={setup || undefined}>
+      {setup ? (
+        <div>
+          <p>{t('locales.eachLanguageFallsBackAlong')}</p>
+          {addLanguage}
+        </div>
+      ) : (
+        <PageHeader
+          eyebrow={t('common.settings')}
+          title={t('common.languages')}
+          subtitle={t('locales.eachLanguageFallsBackAlong')}
+        >
+          {addLanguage}
+        </PageHeader>
+      )}
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {locales.data?.length === 0 && (
         <p className={styles.muted}>{t('locales.noLocalesYetAddThe')}</p>
@@ -172,6 +188,7 @@ export const LocalesPage = () => {
           key={dialog.locale?.code ?? 'new'}
           locale={dialog.locale}
           locales={localeList}
+          defaultFallback={setup && baseLocales.length === 1 ? baseLocales[0]?.code : undefined}
           onClose={() => setDialog(null)}
         />
       )}

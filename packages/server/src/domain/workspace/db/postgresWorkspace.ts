@@ -1,3 +1,4 @@
+import type { SetupStep, SetupStatus } from '@hyllahq/api-types/workspacesContract';
 import { randomUUID } from 'node:crypto';
 import { DatabaseError } from '../../../db/databaseError';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
@@ -55,6 +56,20 @@ export class PostgresWorkspaceDatabase extends PostgresDatabaseBase implements W
     await this.sql`
       INSERT INTO workspace (id, name, created_at)
       VALUES (${workspace.id}, ${workspace.name}, ${workspace.created_at})
+    `.catch(normalizePostgresError);
+  }
+
+  async listSetupSteps(workspaceId: string) {
+    return await this.sql<{ step: SetupStep; status: SetupStatus }[]>`
+      SELECT step, status FROM workspace_setup_step WHERE workspace_id = ${workspaceId}
+    `.catch(normalizePostgresError);
+  }
+
+  async setSetupStep(workspaceId: string, step: SetupStep, status: SetupStatus) {
+    await this.sql`
+      INSERT INTO workspace_setup_step (workspace_id, step, status)
+      VALUES (${workspaceId}, ${step}, ${status})
+      ON CONFLICT (workspace_id, step) DO UPDATE SET status = excluded.status
     `.catch(normalizePostgresError);
   }
 

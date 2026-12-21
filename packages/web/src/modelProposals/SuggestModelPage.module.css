@@ -144,3 +144,7 @@
   margin: 0;
   padding-inline-start: 1.125rem;
 }
+
+.page[data-embedded] {
+  padding: 0;
+}

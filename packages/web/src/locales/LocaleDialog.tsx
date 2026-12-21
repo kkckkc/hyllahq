@@ -15,7 +15,7 @@ import {
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
@@ -27,18 +27,23 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 export const LocaleDialog = ({
   locale,
   locales,
+  defaultFallback,
   onClose
 }: {
   /** Null to create a new locale */
   locale: Locale | null;
   locales: Locale[];
+  defaultFallback?: string;
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
+  const fallbackId = useId();
   const queryClient = useQueryClient();
   const [code, setCode] = useState(locale?.code ?? '');
   const [label, setLabel] = useState(locale?.label ?? '');
-  const [fallback, setFallback] = useState(locale?.fallback_code ?? '');
+  const [fallback, setFallback] = useState(
+    locale ? (locale.fallback_code ?? '') : (defaultFallback ?? '')
+  );
   const [review, setReview] = useState(locale?.review_translations ?? false);
   const [error, setError] = useState<unknown>(null);
   const problem = locale ? null : localeCodeProblem(code);
@@ -99,8 +104,11 @@ export const LocaleDialog = ({
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <Field>
-              <FieldLabel>{t('locales.fallbackTriedWhenThisLocale')}</FieldLabel>
+              <FieldLabel htmlFor={fallbackId}>
+                {t('locales.fallbackTriedWhenThisLocale')}
+              </FieldLabel>
               <select
+                id={fallbackId}
                 className={styles.select}
                 value={fallback}
                 onChange={event => setFallback(event.target.value)}

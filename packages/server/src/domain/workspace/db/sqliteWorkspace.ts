@@ -1,3 +1,4 @@
+import type { SetupStep, SetupStatus } from '@hyllahq/api-types/workspacesContract';
 import { randomUUID } from 'node:crypto';
 import { DatabaseError } from '../../../db/databaseError';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
@@ -77,6 +78,22 @@ export class SqliteWorkspaceDatabase extends SqliteDatabaseBase implements Works
       workspace.name,
       workspace.created_at.toISOString()
     ]);
+  }
+
+  async listSetupSteps(workspaceId: string) {
+    return this.all(
+      'SELECT step, status FROM workspace_setup_step WHERE workspace_id = ?',
+      [workspaceId],
+      row => ({ step: row['step'] as SetupStep, status: row['status'] as SetupStatus })
+    );
+  }
+
+  async setSetupStep(workspaceId: string, step: SetupStep, status: SetupStatus) {
+    this.run(
+      `INSERT INTO workspace_setup_step (workspace_id, step, status) VALUES (?, ?, ?)
+       ON CONFLICT (workspace_id, step) DO UPDATE SET status = excluded.status`,
+      [workspaceId, step, status]
+    );
   }
 
   async listRoles(workspaceId: string) {

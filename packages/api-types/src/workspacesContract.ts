@@ -60,6 +60,19 @@ const workspaceSchema = z.object({
     .describe('Set when the change policy makes the user propose changes instead of saving them')
 });
 
+export const setupStepSchema = z.enum([
+  'locales',
+  'erp_import',
+  'data_model',
+  'channels',
+  'invitations'
+]);
+export const setupStatusSchema = z.enum(['pending', 'completed', 'skipped']);
+export const setupProgressSchema = z.record(setupStepSchema, setupStatusSchema);
+export type SetupStep = z.infer<typeof setupStepSchema>;
+export type SetupStatus = z.infer<typeof setupStatusSchema>;
+export type SetupProgress = z.infer<typeof setupProgressSchema>;
+
 /**
  * The workspaces the current user can use: all for administrators, otherwise those they hold a
  * role in. Administrators create workspaces and become their workspace admin.
@@ -79,7 +92,33 @@ export const workspacesContract = {
           name: z.string().trim().min(1).max(100)
         })
       )
-      .output(workspaceSchema)
+      .output(workspaceSchema),
+    getSetup: oc
+      .meta(access({ capability: 'members.manage', session: true }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/setup',
+        description:
+          'Setup progress for the workspace. Requires schema editing and member management.'
+      })
+      .input(z.object({ workspace: z.string() }))
+      .output(setupProgressSchema),
+    setSetupStep: oc
+      .meta(access({ capability: 'members.manage', session: true }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/setup/{step}',
+        description:
+          'Marks an individual setup step completed or skipped. Requires schema editing and member management.'
+      })
+      .input(
+        z.object({
+          workspace: z.string(),
+          step: setupStepSchema,
+          status: z.enum(['completed', 'skipped'])
+        })
+      )
+      .output(z.object({ ok: z.boolean() }))
   }
 };
 

@@ -59,6 +59,21 @@ for (const { driver, create, skip } of databases) {
       ).rejects.toMatchObject({ code: 'unique' });
     });
 
+    it('stores and replaces setup steps independently for each workspace', async () => {
+      await db.workspaces.createWorkspace({ id: 'hemma', name: 'Hemma', created_at: at });
+      expect(await db.workspaces.listSetupSteps('hemma')).toEqual([]);
+      await db.workspaces.setSetupStep('hemma', 'locales', 'completed');
+      await db.workspaces.setSetupStep('hemma', 'erp_import', 'skipped');
+      await db.workspaces.setSetupStep('hemma', 'erp_import', 'completed');
+      expect(await db.workspaces.listSetupSteps('hemma')).toEqual(
+        expect.arrayContaining([
+          { step: 'locales', status: 'completed' },
+          { step: 'erp_import', status: 'completed' }
+        ])
+      );
+      expect(await db.workspaces.listSetupSteps('default')).toEqual([]);
+    });
+
     it('replaces the roles of a user, keeping the date of the ones that stay', async () => {
       await db.workspaces.setMemberRoles('default', userId, ['viewer'], at);
       await db.workspaces.setMemberRoles('default', userId, ['viewer', 'editor'], later);
