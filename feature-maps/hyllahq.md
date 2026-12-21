@@ -804,6 +804,11 @@
       Users who may edit assets can ask AI to suggest tags for an image, or for many selected images in
       a background job. Suggested tags are accepted or rejected on the asset or in the Suggested tags
       view of the Changes page, and only accepted ones are added.
+    - @id:hh.ai.image-alt-text
+      Users who may edit a record's images in a locale can ask AI to write the alt text of an image link
+      in that locale, in the Assets tab. The suggestion is shown under the field and sets the alt text
+      only when accepted. The model is told only what the user may read, and the alt text of the other
+      locales keeps the wording consistent.
     - @id:hh.ai.content-generation
       Administrators configure a tone of voice and character limits for titles, descriptions and bullet points
       per channel, mapping them to localizable, channel-scoped attributes. Users can generate any of those

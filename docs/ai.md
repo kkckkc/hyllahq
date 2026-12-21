@@ -98,6 +98,16 @@ type `bulk.ai_tag_assets`. The model is told the tags in use. Proposals are kept
 `ai_tag_proposal`, listed by `GET .../ai/tag-proposals`, and added to the asset only when accepted
 with `POST .../ai/tag-proposals/review`. Replacing the asset's file drops the open ones.
 
+## Image alt text
+
+`POST .../entities/{id}/assets/{link}/alt/{locale}/ai` asks for the alt text of an image link of the
+record in a locale, which needs the right to edit the record in that locale. The model is given the
+image, the file name, the title of the record and the alt text of the link in the other locales, each
+only as far as the caller may read it. The proposal is kept in `ai_alt_proposal`, one open per link,
+locale and provider, and listed by `GET .../entities/{id}/ai/alt-proposals`. It sets the alt text,
+through the same path as an edit by hand, only when accepted with
+`POST .../alt/{locale}/ai/{proposal}`. Unlinking the image drops its proposals.
+
 ## Classification
 
 Providers can also suggest the categories and the family of a record (#52). The built-in provider

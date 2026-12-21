@@ -119,6 +119,22 @@ export type AiTagProposalQuery = {
   limit: number;
 };
 
+export type AiAltProposalDb = {
+  id: string;
+  workspace_id: string;
+  link_id: string;
+  locale: string;
+  text: string;
+  provider: string;
+  model: string;
+  input: unknown;
+  status: AiProposalStatus;
+  requested_by: string | null;
+  created_at: Date;
+  decided_by: string | null;
+  decided_at: Date | null;
+};
+
 export type AiDatabase = {
   getConfig(workspaceId: string): Promise<AiConfigDb | null>;
   saveConfig(config: AiConfigDb): Promise<void>;
@@ -161,6 +177,20 @@ export type AiDatabase = {
     at: Date
   ): Promise<boolean>;
   countOpenTagProposals(workspaceId: string): Promise<number>;
+
+  /** Throws a `unique` DatabaseError when the provider already has an open proposal there. */
+  insertAltProposal(proposal: AiAltProposalDb): Promise<void>;
+  getAltProposal(workspaceId: string, id: string): Promise<AiAltProposalDb | null>;
+  /** The open proposals for the links, newest first. */
+  listOpenAltProposals(workspaceId: string, linkIds: readonly string[]): Promise<AiAltProposalDb[]>;
+  /** Decides an open proposal; false when it is no longer open. */
+  closeAltProposal(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiProposalStatus, 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ): Promise<boolean>;
 
   /** Throws a `unique` DatabaseError when the provider already proposes the same there. */
   insertClassification(classification: AiClassificationDb): Promise<void>;

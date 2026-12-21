@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type {
+  AiAltProposalDb,
   AiClassificationDb,
   AiConfigDb,
   AiProposalDb,
@@ -254,6 +255,61 @@ for (const { driver, create, skip } of databases) {
       expect(await db.ai.countOpenTagProposals('default')).toBe(1);
       await db.assets.deleteAsset('default', assetId);
       expect(await db.ai.getTagProposal('default', boot.id)).toBeNull();
+    });
+
+    it('keeps alt text proposals, one open per link, locale and provider', async () => {
+      const assetId = await asset();
+      const entityId = await record();
+      const link = (id: string) => ({
+        workspace_id: 'default',
+        id,
+        entity_id: entityId,
+        asset_id: assetId,
+        role_code: 'main',
+        sort_order: 0,
+        created_by: null,
+        created_at: at(0)
+      });
+      const linkId = randomUUID();
+      await db.assetLinks.createLink(link(linkId));
+      const alt = (overrides: Partial<AiAltProposalDb> = {}): AiAltProposalDb => ({
+        id: randomUUID(),
+        workspace_id: 'default',
+        link_id: linkId,
+        locale: 'en',
+        text: 'A red boot',
+        provider: 'llm',
+        model: 'model-1',
+        input: { prompt: 'Describe it' },
+        status: 'proposed',
+        requested_by: null,
+        created_at: at(1),
+        decided_by: null,
+        decided_at: null,
+        ...overrides
+      });
+      const english = alt();
+      const swedish = alt({ locale: 'sv-SE', created_at: at(2) });
+      await db.ai.insertAltProposal(english);
+      await db.ai.insertAltProposal(swedish);
+      await expect(db.ai.insertAltProposal(alt())).rejects.toMatchObject({ code: 'unique' });
+      expect(await db.ai.getAltProposal('default', english.id)).toEqual(english);
+      const open = async (...links: string[]) =>
+        (await db.ai.listOpenAltProposals('default', links)).map(row => row.id);
+      expect(await open(linkId)).toEqual([swedish.id, english.id]);
+      expect(await open('other')).toEqual([]);
+      expect(await open()).toEqual([]);
+      expect(await db.ai.closeAltProposal('default', english.id, 'rejected', null, at(3))).toBe(
+        true
+      );
+      expect(await db.ai.closeAltProposal('default', english.id, 'accepted', null, at(4))).toBe(
+        false
+      );
+      expect(await open(linkId)).toEqual([swedish.id]);
+      // A decided proposal no longer blocks a new one
+      await db.ai.insertAltProposal(alt({ created_at: at(5) }));
+      await db.assetLinks.deleteLink('default', linkId);
+      expect(await db.ai.getAltProposal('default', swedish.id)).toBeNull();
     });
 
     it('takes one open proposal of a provider for a value', async () => {

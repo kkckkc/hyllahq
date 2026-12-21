@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AiProposal, AiTagProposal } from '../../api-types/src/aiContract';
+import type { AiAltProposal, AiProposal, AiTagProposal } from '../../api-types/src/aiContract';
 import { createApp } from '@hyllahq/server/app';
 import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
 import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
@@ -54,6 +54,7 @@ type Extraction = {
 /** Tells a brand and weight from a document, and a brand and colour from an image. */
 const model = async (request: ModelRequest) => {
   asked.push(request);
+  if (request.system.includes('write alt text')) return '{"alt": "  A red leather boot  "}';
   if (request.system.includes('You tag images')) return '{"tags": ["Boot", "red", "a,b"]}';
   if (answered) return JSON.stringify({ values: answered });
   const values = request.images
@@ -396,5 +397,142 @@ describe('tagging images', () => {
     });
     const open = await json<{ items: AiTagProposal[] }>(call('GET', `${base}/ai/tag-proposals`));
     expect(open.items).toHaveLength(2);
+  });
+});
+
+describe('alt text for images', () => {
+  const alt = (linkId: string, locale: string, who = cookie) =>
+    app.request(`/api${base}/entities/${recordId}/assets/${linkId}/alt/${locale}/ai`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: who }
+    });
+
+  const decide = (
+    linkId: string,
+    locale: string,
+    proposal: string,
+    decision: 'accept' | 'reject'
+  ) =>
+    call('POST', `${base}/entities/${recordId}/assets/${linkId}/alt/${locale}/ai/${proposal}`, {
+      decision
+    });
+
+  const open = async () =>
+    (
+      await json<{ items: AiAltProposal[] }>(
+        call('GET', `${base}/entities/${recordId}/ai/alt-proposals`)
+      )
+    ).items;
+
+  const altOf = async () =>
+    (
+      await json<{ id: string; alt: Record<string, string> }[]>(
+        call('GET', `${base}/entities/${recordId}/assets`)
+      )
+    ).find(item => item.id === linkId)?.alt;
+
+  let linkId: string;
+
+  beforeEach(async () => {
+    for (const [code, label] of [
+      ['en', 'English'],
+      ['sv-SE', 'Swedish']
+    ]) {
+      await json(call('POST', `${base}/locales`, { code, label }));
+    }
+    linkId = (await link(await upload('boot.png', 'image/png', await photo()), 'main')).id;
+  });
+
+  it('proposes alt text in the locale, and sets it when accepted', async () => {
+    const response = await alt(linkId, 'sv-SE');
+    expect(response.status).toBe(200);
+    const proposal = (await response.json()) as AiAltProposal;
+    expect(proposal).toMatchObject({
+      link: linkId,
+      locale: 'sv-SE',
+      text: 'A red leather boot',
+      status: 'proposed',
+      can_review: true
+    });
+    const prompt = asked.at(-1)!;
+    expect(prompt.system).toContain('Swedish (sv-SE)');
+    expect(prompt.images).toHaveLength(1);
+    expect((await altOf()) ?? {}).toEqual({});
+
+    expect((await decide(linkId, 'sv-SE', proposal.id, 'accept')).status).toBe(200);
+    expect(await altOf()).toEqual({ 'sv-SE': 'A red leather boot' });
+    expect(await open()).toEqual([]);
+    expect((await decide(linkId, 'sv-SE', proposal.id, 'accept')).status).toBe(409);
+  });
+
+  it('leaves the alt text as it is when rejected', async () => {
+    await json(
+      call('PUT', `${base}/entities/${recordId}/assets/${linkId}/alt/en`, { text: 'Own' })
+    );
+    const proposal = (await (await alt(linkId, 'en')).json()) as AiAltProposal;
+    expect((await decide(linkId, 'en', proposal.id, 'reject')).status).toBe(200);
+    expect(await altOf()).toEqual({ en: 'Own' });
+  });
+
+  it('tells the model the alt text of other locales', async () => {
+    await json(
+      call('PUT', `${base}/entities/${recordId}/assets/${linkId}/alt/en`, { text: 'Own' })
+    );
+    await alt(linkId, 'sv-SE');
+    expect(asked.at(-1)!.prompt).toContain('{"en":"Own"}');
+  });
+
+  it('replaces the open proposal when asked again', async () => {
+    const first = (await (await alt(linkId, 'en')).json()) as AiAltProposal;
+    const second = (await (await alt(linkId, 'en')).json()) as AiAltProposal;
+    expect((await open()).map(item => item.id)).toEqual([second.id]);
+    expect((await decide(linkId, 'en', first.id, 'accept')).status).toBe(409);
+  });
+
+  it('refuses a document, an unknown locale and a proposal of another locale', async () => {
+    const sheet = (
+      await link(await upload('sheet.pdf', 'application/pdf', testPdf(['x'])), 'certificate')
+    ).id;
+    expect((await alt(sheet, 'en')).status).toBe(400);
+    expect((await alt(linkId, 'xx')).status).toBe(404);
+    const proposal = (await (await alt(linkId, 'en')).json()) as AiAltProposal;
+    expect((await decide(linkId, 'sv-SE', proposal.id, 'accept')).status).toBe(404);
+  });
+
+  it('is for those who may edit the locale', async () => {
+    const make = async (username: string, role: string, locales: string[]) => {
+      const user = await db.auth.createUser({
+        id: randomUUID(),
+        username,
+        email: null,
+        display_name: username,
+        auth_provider: 'local',
+        password_hash: await argon2PasswordHasher.hash(password),
+        is_active: true,
+        is_admin: false,
+        created_at: now,
+        updated_at: now
+      });
+      await db.workspaces.setMemberGrants(
+        'default',
+        user.id,
+        [{ role_id: role, catalogs: [], locales, attribute_groups: [] }],
+        now
+      );
+      const login = await app.request('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      return login.headers
+        .getSetCookie()
+        .map(c => c.split(';')[0])
+        .join('; ');
+    };
+    const translator = await make('translator', 'editor', ['sv-SE']);
+    const viewer = await make('viewer', 'viewer', []);
+    expect((await alt(linkId, 'en', translator)).status).toBe(403);
+    expect((await alt(linkId, 'sv-SE', viewer)).status).toBe(403);
+    expect((await alt(linkId, 'sv-SE', translator)).status).toBe(200);
   });
 });

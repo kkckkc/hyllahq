@@ -7,6 +7,7 @@ import type {
   AiProposalDb,
   AiProposalKey,
   AiProposalQuery,
+  AiAltProposalDb,
   AiTagProposalDb,
   AiTagProposalQuery
 } from './aiDatabase';
@@ -28,6 +29,13 @@ const mapProposal = (row: Record<string, unknown>): AiProposalDb => ({
 
 const mapTagProposal = (row: Record<string, unknown>): AiTagProposalDb => ({
   ...(row as unknown as AiTagProposalDb),
+  input: JSON.parse(row['input'] as string),
+  created_at: new Date(row['created_at'] as string),
+  decided_at: row['decided_at'] === null ? null : new Date(row['decided_at'] as string)
+});
+
+const mapAltProposal = (row: Record<string, unknown>): AiAltProposalDb => ({
+  ...(row as unknown as AiAltProposalDb),
   input: JSON.parse(row['input'] as string),
   created_at: new Date(row['created_at'] as string),
   decided_at: row['decided_at'] === null ? null : new Date(row['decided_at'] as string)
@@ -285,6 +293,64 @@ export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
       row => Number(row['count'])
     );
     return count ?? 0;
+  }
+
+  async insertAltProposal(proposal: AiAltProposalDb) {
+    this.run(
+      `INSERT INTO ai_alt_proposal (id, workspace_id, link_id, locale, text, provider, model, input,
+         status, requested_by, created_at, decided_by, decided_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        proposal.id,
+        proposal.workspace_id,
+        proposal.link_id,
+        proposal.locale,
+        proposal.text,
+        proposal.provider,
+        proposal.model,
+        JSON.stringify(proposal.input ?? null),
+        proposal.status,
+        proposal.requested_by,
+        proposal.created_at.toISOString(),
+        proposal.decided_by,
+        proposal.decided_at?.toISOString() ?? null
+      ]
+    );
+  }
+
+  async getAltProposal(workspaceId: string, id: string) {
+    return this.get(
+      'SELECT * FROM ai_alt_proposal WHERE workspace_id = ? AND id = ?',
+      [workspaceId, id],
+      mapAltProposal
+    );
+  }
+
+  async listOpenAltProposals(workspaceId: string, linkIds: readonly string[]) {
+    if (linkIds.length === 0) return [];
+    return this.all(
+      `SELECT * FROM ai_alt_proposal
+       WHERE workspace_id = ? AND status = 'proposed' AND link_id IN (${linkIds.map(() => '?').join(', ')})
+       ORDER BY created_at DESC, id DESC`,
+      [workspaceId, ...linkIds],
+      mapAltProposal
+    );
+  }
+
+  async closeAltProposal(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiAltProposalDb['status'], 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ) {
+    return (
+      this.run(
+        `UPDATE ai_alt_proposal SET status = ?, decided_by = ?, decided_at = ?
+         WHERE workspace_id = ? AND id = ? AND status = 'proposed'`,
+        [status, decidedBy, at.toISOString(), workspaceId, id]
+      ).changes === 1
+    );
   }
 
   async insertClassification(classification: AiClassificationDb) {
