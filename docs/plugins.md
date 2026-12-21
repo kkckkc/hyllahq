@@ -218,7 +218,7 @@ globalThis.pull = async ({ cursor, config }) => {
 };
 ```
 
-`directions` names the functions the bundle defines, `pull`, `push` and/or `translate` (`pull` when left out), and
+`directions` names what the bundle does, `pull`, `push`, `translate` and/or `ai` (`pull` when left out), and
 a run can only go in a direction the pinned bundle declares.
 
 A bundle that declares `push` defines `push`, which gets a batch of records and the settings, and
@@ -280,7 +280,36 @@ globalThis.translate = async ({ source_locale, target_locale, segments, config }
   time: `EXTERNAL_CONNECTOR_WARM_EXECUTORS` (default 2, 0 starts one per call) are kept waiting. An executor
   takes **one** invocation and is then ended, so the state of one run never reaches another.
 
-`host.fetch({ url, method?, headers?, body? })` is the only thing the guest can call. It resolves to
+A bundle that declares `ai` is an **AI provider**. `ai_operations` names the functions it defines, `suggest`,
+`classify`, `tag` and/or `describe` (alt text); all of them when left out. Each is called with
+`{ request, config }`, where `request` is what a plugin provider gets (see [AI providers](#ai-providers)); `tag`
+and `describe` also get the image as `{ mimeType, data }`, base64 encoded, and an image that does not fit in
+`EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES` fails the call. They return what the built-in provider produces, plus the
+`model` and optionally `input` and `usage`:
+
+```js
+globalThis.suggest = async ({ request, config }) => {
+  const response = await host.fetch({
+    url: config.url,
+    method: 'POST',
+    body: JSON.stringify(request)
+  });
+  const { value, model, usage } = JSON.parse(response.body);
+  host.emit(String(value)); // optional: shown in the editor while the value is made
+  return { value, model, usage }; // usage: { input_tokens, output_tokens, cost?: { amount, currency } }
+};
+```
+
+`suggest` returns `{ value }`, `classify` `{ categories, family }` (ids from the request; others are dropped),
+`tag` `{ tags }` and `describe` `{ text }`. The provider is offered as `sandbox.<code>` beside the others and its
+proposals are reviewed the same way. Every valid call is counted in the usage of the workspace, with the tokens and
+cost the guest reported, or none if it reported none; nothing is estimated. `GET .../ai/usage` totals the last 30
+days per provider and operation, and the page of sandboxed connectors shows them. The built-in model's usage is not
+recorded. `POST .../suggestions/stream` is `suggest` as a stream of events: `delta` for each `host.emit`, then
+`done` with the proposal, which the web app uses to show the text as it is written. Calls go to a warm executor
+(see below). The example is `packages/plugin-example/external/json-ai-provider.js`.
+
+`host.fetch({ url, method?, headers?, body? })` is the only thing the guest can call, besides `host.emit(text)`. It resolves to
 `{ status, headers, body }` with the body as text. `method` is `GET` or `POST`.
 
 The API is under `/api/workspaces/{workspace}/external-connectors`, for administrators

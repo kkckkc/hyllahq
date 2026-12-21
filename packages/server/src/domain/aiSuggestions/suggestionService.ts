@@ -73,13 +73,16 @@ export const askValue = async (
     readable,
     timeoutMs,
     signal,
-    transform
+    transform,
+    onDelta
   }: {
     instructions: string | null;
     readable: (attributeId: string, locale: string) => boolean;
     timeoutMs: number;
     signal?: AbortSignal;
     transform?: (value: unknown) => unknown;
+    /** Receives partial text while the provider writes */
+    onDelta?: (text: string) => void;
   }
 ): Promise<AiProposalDb> => {
   const { workspaceId } = context;
@@ -125,7 +128,8 @@ export const askValue = async (
     const timeout = AbortSignal.timeout(timeoutMs);
     suggestion = await provider.suggest(
       request,
-      signal ? AbortSignal.any([signal, timeout]) : timeout
+      signal ? AbortSignal.any([signal, timeout]) : timeout,
+      onDelta
     );
   } catch (error) {
     throw new SuggestionFailedError(`The provider '${provider.code}' could not suggest a value`, {

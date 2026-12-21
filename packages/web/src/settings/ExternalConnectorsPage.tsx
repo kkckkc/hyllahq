@@ -40,7 +40,7 @@ import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { externalConnectorsQuery } from './externalConnectorQueries';
+import { aiUsageQuery, externalConnectorsQuery } from './externalConnectorQueries';
 import styles from './ExternalConnectorsPage.module.css';
 import pageStyles from './WebhooksPage.module.css';
 
@@ -48,6 +48,7 @@ export const ExternalConnectorsPage = () => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const connectors = useQuery(externalConnectorsQuery(workspace));
+  const usage = useQuery(aiUsageQuery(workspace));
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<ExternalConnectorInstallation | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -133,8 +134,13 @@ export const ExternalConnectorsPage = () => {
                     {connector.directions.includes('translate') && (
                       <code className={pageStyles.chip}>{t('externalConnectors.translates')}</code>
                     )}
+                    {connector.directions.includes('ai') && (
+                      <code className={pageStyles.chip}>{t('externalConnectors.aiProvider')}</code>
+                    )}
                     {connector.directions
-                      .flatMap(direction => (direction === 'translate' ? [] : [direction]))
+                      .flatMap(direction =>
+                        direction === 'pull' || direction === 'push' ? [direction] : []
+                      )
                       .map(direction => (
                         <Button
                           key={direction}
@@ -190,6 +196,42 @@ export const ExternalConnectorsPage = () => {
             ))}
           </TableBody>
         </Table>
+      )}
+      {usage.data && usage.data.length > 0 && (
+        <>
+          <h2>{t('externalConnectors.usageTitle')}</h2>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('externalConnectors.connector')}</TableHead>
+                <TableHead>{t('externalConnectors.operation')}</TableHead>
+                <TableHead>{t('externalConnectors.calls')}</TableHead>
+                <TableHead>{t('externalConnectors.tokens')}</TableHead>
+                <TableHead>{t('externalConnectors.cost')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {usage.data.map(total => (
+                <TableRow
+                  key={`${total.provider}/${total.operation}/${total.cost?.currency ?? ''}`}
+                >
+                  <TableCell>{total.provider}</TableCell>
+                  <TableCell>{total.operation}</TableCell>
+                  <TableCell>{total.calls}</TableCell>
+                  <TableCell>
+                    {t('externalConnectors.tokensValue', {
+                      input: total.input_tokens,
+                      output: total.output_tokens
+                    })}
+                  </TableCell>
+                  <TableCell>
+                    {total.cost ? `${total.cost.amount.toFixed(4)} ${total.cost.currency}` : '–'}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
       )}
       {adding && <AddDialog onClose={() => setAdding(false)} />}
       <AlertDialog open={removing !== null} onOpenChange={open => !open && setRemoving(null)}>

@@ -38,6 +38,7 @@ import { SqliteAuditDatabase } from '../domain/audit/db/sqliteAudit';
 import { SqliteValuesDatabase } from '../domain/values/db/sqliteValues';
 import { SqliteVariantsDatabase } from '../domain/variants/db/sqliteVariants';
 import { SqliteEventsDatabase } from '../domain/events/db/sqliteEvents';
+import { SqliteAiUsageDatabase } from '../domain/ai/db/sqliteAiUsage';
 import { SqliteExternalConnectorsDatabase } from '../domain/externalConnectors/db/sqliteExternalConnectors';
 import { SqliteWebhooksDatabase } from '../domain/webhooks/db/sqliteWebhooks';
 import { SqliteNotificationsDatabase } from '../domain/notifications/db/sqliteNotifications';
@@ -91,6 +92,7 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   events: new SqliteEventsDatabase(db),
   webhooks: new SqliteWebhooksDatabase(db),
   externalConnectors: new SqliteExternalConnectorsDatabase(db),
+  aiUsage: new SqliteAiUsageDatabase(db),
   assets: new SqliteAssetsDatabase(db),
   assetLinks: new SqliteAssetLinksDatabase(db),
   assetDelivery: new SqliteAssetDeliveryDatabase(db),

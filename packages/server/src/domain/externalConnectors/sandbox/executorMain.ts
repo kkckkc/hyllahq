@@ -58,7 +58,8 @@ process.on('message', (message: HostToExecutor) => {
 // The guest sees `host.fetch(request)` returning a promise of the response, as JSON objects
 const prelude = `
 globalThis.host = Object.freeze({
-  fetch: request => __fetch(JSON.stringify(request)).then(JSON.parse)
+  fetch: request => __fetch(JSON.stringify(request)).then(JSON.parse),
+  emit: text => __emit(String(text))
 });
 globalThis.console = Object.freeze({
   log: (...args) => __log(args.map(String).join(' '))
@@ -158,6 +159,20 @@ const run = async (source: string, entry: SandboxEntry, input: unknown, limits: 
     });
     context.setProp(context.global, '__fetch', fetchFn);
     fetchFn.dispose();
+
+    let emitted = 0;
+    const emitFn = context.newFunction('__emit', (text: QuickJSHandle) => {
+      const chunk = context.getString(text);
+      emitted += chunk.length;
+      if (emitted > limits.maxPayloadBytes) {
+        failure ??= new Failure('limit', 'The connector streamed more than it may');
+        wake();
+        return;
+      }
+      send({ type: 'emit', chunk });
+    });
+    context.setProp(context.global, '__emit', emitFn);
+    emitFn.dispose();
 
     const logFn = context.newFunction('__log', (text: QuickJSHandle) => {
       if (logs.length < 100) logs.push(context.getString(text).slice(0, 1_000));

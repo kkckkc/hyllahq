@@ -6,6 +6,7 @@ import {
   type AiProposal,
   type AiTagProposal,
   AI_CLASSIFY_JOB_TYPE,
+  AI_USAGE_DAYS,
   AI_EXTRACT_JOB_TYPE,
   AI_TAG_JOB_TYPE,
   AI_GENERATE_CONTENT_JOB_TYPE,
@@ -82,7 +83,8 @@ type Context = AiDependencies & {
 export const aiDependencies = (deps: AppDependencies, storage: FileStorage): AiDependencies => ({
   config: deps.config.ai,
   model: deps.aiModel ?? askModel,
-  storage
+  storage,
+  external: { config: deps.config.externalConnectors, encryption: deps.config.ai.encryption }
 });
 
 const base = implement(aiContract).$context<Context>().use(enforceAccess);
@@ -494,6 +496,22 @@ const ai = base.ai;
 
 const router = base.router({
   ai: {
+    usage: ai.usage.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const since = new Date(Date.now() - AI_USAGE_DAYS * 24 * 60 * 60 * 1000);
+      return (await context.db.aiUsage.usageTotals(input.workspace, since)).map(total => ({
+        provider: total.provider,
+        operation: total.operation,
+        calls: total.calls,
+        input_tokens: total.input_tokens,
+        output_tokens: total.output_tokens,
+        cost:
+          total.cost_micros !== null && total.currency !== null
+            ? { amount: total.cost_micros / 1_000_000, currency: total.currency }
+            : null
+      }));
+    }),
+
     getConfig: ai.getConfig.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       return toApiConfig(await context.db.ai.getConfig(input.workspace), context.config);

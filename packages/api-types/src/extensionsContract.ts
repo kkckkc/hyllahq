@@ -1,4 +1,4 @@
-import { oc } from '@orpc/contract';
+import { eventIterator, oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
 import { scopeSchema } from './valuesContract';
@@ -54,6 +54,13 @@ export const suggestionSchema = z.object({
   value: z.unknown(),
   model: z.string().nullable()
 });
+
+export const suggestionEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('delta'), text: z.string() }),
+  z.object({ type: z.literal('done'), suggestion: suggestionSchema })
+]);
+
+export type SuggestionEvent = z.infer<typeof suggestionEventSchema>;
 
 const workspaceParam = z.object({ workspace: z.string() });
 
@@ -118,6 +125,21 @@ export const extensionsContract = {
         })
       )
       .output(suggestionSchema),
+    suggestStream: oc
+      .meta(editsValue)
+      .route({
+        method: 'POST',
+        path: `${valuePath}/suggestions/stream`,
+        description:
+          'Like `suggest`, as a stream of events: `delta` with the text a provider writes while it works, if it streams, then `done` with the stored proposal'
+      })
+      .input(
+        address.extend({
+          provider: z.string(),
+          instructions: z.string().max(2000).optional()
+        })
+      )
+      .output(eventIterator(suggestionEventSchema)),
     acceptSuggestion: oc
       .meta(editsValue)
       .route({ method: 'POST', path: `${valuePath}/suggestions/{provider}/accept` })

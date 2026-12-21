@@ -24,6 +24,8 @@ export type SandboxRun = {
   approvedHosts: readonly string[];
   credential: string | null;
   signal?: AbortSignal;
+  /** Receives the text the guest streams with `host.emit` */
+  onEmit?: (chunk: string) => void;
   /** Replaces the requests the host makes; for tests. */
   fetch?: (request: GuestFetchRequest, policy: HostFetchPolicy) => Promise<GuestFetchResponse>;
 };
@@ -157,6 +159,8 @@ export const runInSandbox = async (
       if (done) return;
       if (message.type === 'result') {
         finish(() => resolve({ page: message.page, logs: message.logs }));
+      } else if (message.type === 'emit') {
+        run.onEmit?.(message.chunk);
       } else if (message.type === 'failure') {
         // A guest that gave up after the network failed may succeed when run again
         const kind = message.kind === 'guest' && networkFailed ? 'crashed' : message.kind;

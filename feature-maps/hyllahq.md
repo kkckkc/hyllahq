@@ -1260,6 +1260,12 @@
       values of a job in the job itself with the glossary terms and earlier translations the sender may read, and
       returns one translation per value, which are written or submitted for review like those of other services. The
       editor can also ask it for a suggestion for one value, answered by an executor started ahead of time.
+    - @id:hh.extensibility.plugin-sandboxed-ai-providers @status:partial
+      A workspace administrator can install an AI provider as a sandboxed bundle with the same pinned version, approved
+      hosts and credential as a connector. It is offered beside the other providers for suggesting values, classifying
+      records, tagging images and writing alt text, its proposals are reviewed the same way, and a suggestion shows
+      the text as it is written. Tokens and cost the bundle reports are totalled per provider and operation for the
+      last 30 days.
     - @id:hh.extensibility.plugin-attribute-types @status:partial
       Plugins built into the server and web app can add attribute types with their own validation, search, CSV cells and
       input. Core types use the same contract.

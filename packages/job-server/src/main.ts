@@ -79,6 +79,7 @@ const main = async () => {
   const checker = createSpellChecker(config.spellCheck);
   const db = await createDatabase(loadDbConfig(process.env));
   const storage = await createStorage(loadStorageConfig(process.env));
+  const external = { config: config.externalConnectors, encryption: config.ai.encryption };
   await ensureSystemSchedules(db, [
     ...maintenanceSchedules,
     assetRightsSchedule,
@@ -105,23 +106,16 @@ const main = async () => {
       createTaxonomyImportJob(db),
       createAssetFetchJob(db, storage, config.assets),
       ...createBulkActionJobs(db),
-      createClassifyJob(db, { config: config.ai, model: askModel, storage }),
-      createGenerateContentJob(db, { config: config.ai, model: askModel, storage }),
-      createExtractJob(db, { config: config.ai, model: askModel, storage }),
-      createTagJob(db, { config: config.ai, model: askModel, storage }),
+      createClassifyJob(db, { config: config.ai, model: askModel, storage, external }),
+      createGenerateContentJob(db, { config: config.ai, model: askModel, storage, external }),
+      createExtractJob(db, { config: config.ai, model: askModel, storage, external }),
+      createTagJob(db, { config: config.ai, model: askModel, storage, external }),
       ...createAssetJobs(db, storage, config.assets),
       createViewWatchJob(db),
-      createConnectorJob(db, {
-        config: config.externalConnectors,
-        encryption: config.ai.encryption
-      }),
+      createConnectorJob(db, external),
       createApplyRuleJob(db),
       createAnomalyScanJob(db),
-      createTranslationSendJob(
-        db,
-        { config: config.ai, model: askModel },
-        { config: config.externalConnectors, encryption: config.ai.encryption }
-      ),
+      createTranslationSendJob(db, { config: config.ai, model: askModel }, external),
       createTranslationPollJob(db),
       createMemoryBackfillJob(db),
       createDeliveryJob(db, config),
