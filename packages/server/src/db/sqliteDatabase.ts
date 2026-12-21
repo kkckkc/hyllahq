@@ -109,7 +109,10 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
  * `image` (from {@link migratedSqliteImage}) opens an in-memory database from an already migrated
  * copy, which is much faster than migrating; `path` must then be `:memory:`.
  */
-export const createSqliteDatabase = (path: string, image?: Buffer): DatabaseAdapter => {
+export const createSqliteDatabase = (
+  path: string,
+  image?: Buffer
+): DatabaseAdapter & { serialize: () => Buffer } => {
   const db = image ? new Database(image) : new Database(path);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
@@ -152,8 +155,10 @@ export const createSqliteDatabase = (path: string, image?: Buffer): DatabaseAdap
     }
   };
 
-  const adapter: DatabaseAdapter = {
+  const adapter: DatabaseAdapter & { serialize: () => Buffer } = {
     ...repositories,
+    /** The current contents, to open copies of it with the `image` argument. */
+    serialize: () => db.serialize(),
     core: {
       driver: 'sqlite',
       close: async () => {

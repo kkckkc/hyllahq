@@ -9,6 +9,7 @@ import { createORPCClient } from '@orpc/client';
 import type { ContractRouterClient } from '@orpc/contract';
 import type { JsonifiedClient } from '@orpc/openapi-client';
 import { OpenAPILink } from '@orpc/openapi-client/fetch';
+import { inject } from 'vitest';
 
 export type Driver = 'sqlite' | 'postgres';
 export type Api = JsonifiedClient<ContractRouterClient<typeof contract>>;
@@ -56,7 +57,6 @@ export type RunningServer = {
   anonymous: Api;
   /** A client that signs in with this bearer token, such as an API token. */
   client: (token: string) => Api;
-  stop: () => Promise<void>;
 };
 
 const createClient = (url: string, token?: string): Api =>
@@ -71,8 +71,13 @@ const createClient = (url: string, token?: string): Api =>
     })
   );
 
-/** Seeds a fresh database with the demo data and starts the real server against it. */
-export const startServer = async (driver: Driver): Promise<RunningServer> => {
+/**
+ * Seeds a fresh database with the demo data and starts the real server against it. The global
+ * setup does this once per driver, so that the test files share the cost of starting the server.
+ */
+export const startServer = async (
+  driver: Driver
+): Promise<{ url: string; stop: () => Promise<void> }> => {
   const port = await freePort();
   const directory = mkdtempSync(join(tmpdir(), 'hyllahq-e2e-'));
   const env: Record<string, string> = {
@@ -114,18 +119,26 @@ export const startServer = async (driver: Driver): Promise<RunningServer> => {
     await new Promise(resolveWait => setTimeout(resolveWait, 250));
   }
 
-  const anonymous = createClient(url);
-  const tokens = await anonymous.auth.login({ username: adminUsername, password: adminPassword });
-
   return {
     url,
-    api: createClient(url, tokens.access_token),
-    anonymous,
-    client: token => createClient(url, token),
     stop: () =>
       new Promise<void>(resolveStop => {
         child.once('exit', () => resolveStop());
         child.kill();
       })
+  };
+};
+
+/** Connects to the server that the global setup started for the driver. */
+export const connectServer = async (driver: Driver): Promise<RunningServer> => {
+  const url = inject('serverUrls')[driver];
+  if (!url) throw new Error(`No server is running for ${driver}`);
+  const anonymous = createClient(url);
+  const tokens = await anonymous.auth.login({ username: adminUsername, password: adminPassword });
+  return {
+    url,
+    api: createClient(url, tokens.access_token),
+    anonymous,
+    client: token => createClient(url, token)
   };
 };

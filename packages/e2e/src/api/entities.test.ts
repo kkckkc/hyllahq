@@ -1,14 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { drivers, type RunningServer, startServer } from '../support/runningServer';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { drivers, type RunningServer, connectServer } from '../support/runningServer';
 
 describe.each(drivers)('API on $driver', ({ driver, skip }) => {
   let server: RunningServer;
 
   beforeAll(async () => {
-    if (!skip) server = await startServer(driver);
-  });
-  afterAll(async () => {
-    await server?.stop();
+    if (!skip) server = await connectServer(driver);
   });
 
   it.skipIf(skip)('serves health without signing in', async () => {

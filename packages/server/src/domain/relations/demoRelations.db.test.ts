@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseAdapter } from '../../db/database';
-import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
+import { seededTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { seedDemoAttributes } from '../attributes/demoAttributes';
 import { seedDemoEntities } from '../entities/demoEntities';
 import { seedDemoEntityTypes } from '../entities/demoEntityTypes';
@@ -9,12 +9,15 @@ import { seedDemoRelations } from './demoRelations';
 
 let db: DatabaseAdapter;
 
+const createDatabase = seededTestDatabase(async seeded => {
+  await seedDemoLocales(seeded);
+  await seedDemoAttributes(seeded);
+  await seedDemoEntityTypes(seeded);
+  await seedDemoEntities(seeded);
+});
+
 beforeEach(async () => {
-  db = await createTestDatabase();
-  await seedDemoLocales(db);
-  await seedDemoAttributes(db);
-  await seedDemoEntityTypes(db);
-  await seedDemoEntities(db);
+  db = await createDatabase();
 });
 
 afterEach(() => db.core.close());

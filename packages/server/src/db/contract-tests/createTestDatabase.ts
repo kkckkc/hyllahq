@@ -89,3 +89,25 @@ export const createTestDatabase = async (): Promise<DatabaseAdapter> => {
   const { db, dispose } = await createPostgresTestDatabase(url);
   return { ...db, core: { ...db.core, close: dispose } };
 };
+
+/**
+ * Like {@link createTestDatabase}, for tests that all start from the same seeded data. On SQLite the
+ * seed runs once per test file and later calls open a copy of the result; on PostgreSQL it runs
+ * every time.
+ */
+export const seededTestDatabase = (seed: (db: DatabaseAdapter) => Promise<void>) => {
+  let seeded: Buffer | undefined;
+  return async (): Promise<DatabaseAdapter> => {
+    if (process.env['TEST_DB_DRIVER'] === 'postgres') {
+      const db = await createTestDatabase();
+      await seed(db);
+      return db;
+    }
+    if (seeded) return createSqliteDatabase(':memory:', seeded);
+    sqliteImage ??= migratedSqliteImage();
+    const db = createSqliteDatabase(':memory:', sqliteImage);
+    await seed(db);
+    seeded = db.serialize();
+    return db;
+  };
+};

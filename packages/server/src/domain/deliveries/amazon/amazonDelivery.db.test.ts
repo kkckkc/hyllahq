@@ -5,7 +5,7 @@ import { argon2PasswordHasher } from '../../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../../auth/authProviderRegistry';
 import { createJwtTokenService } from '../../../auth/jwtTokenService';
 import { loadServerConfig } from '../../../config';
-import { createTestDatabase } from '../../../db/contract-tests/createTestDatabase';
+import { seededTestDatabase } from '../../../db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '../../../db/database';
 import { createAdminUser } from '../../auth/createAdminUser';
 import type { JobContext, JobDefinition } from '../../jobs/jobDefinition';
@@ -73,22 +73,20 @@ const sent = () => fake.calls.map(item => `${item.method} ${item.sku}`);
 
 const rejectionsOf = (entity: string) => db.rejections.listRejections('default', [entity], 'web');
 
-beforeEach(async () => {
-  fake = await startFakeSpApi();
-  config = loadServerConfig({
-    JWT_SECRET: 'x'.repeat(32),
-    AI_ENCRYPTION_KEY: 'k'.repeat(32),
-    AMAZON_SP_API_URL: fake.url
-  });
-  db = await createTestDatabase();
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password: 'correct horse' });
-  app = createApp({
+const createApplication = () =>
+  createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
     authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
     tokenService: createJwtTokenService(config.jwt)
   });
+
+// The setup is the same for every test, so SQLite copies what the first one built
+const createDatabase = seededTestDatabase(async seeded => {
+  db = seeded;
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password: 'correct horse' });
+  app = createApplication();
   const login = await app.request('/api/auth/login', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -231,6 +229,17 @@ beforeEach(async () => {
     }
   })) as { id: string };
   targetId = target.id;
+});
+
+beforeEach(async () => {
+  fake = await startFakeSpApi();
+  config = loadServerConfig({
+    JWT_SECRET: 'x'.repeat(32),
+    AI_ENCRYPTION_KEY: 'k'.repeat(32),
+    AMAZON_SP_API_URL: fake.url
+  });
+  db = await createDatabase();
+  app = createApplication();
 });
 
 afterEach(async () => {
