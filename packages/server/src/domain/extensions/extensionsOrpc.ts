@@ -155,11 +155,16 @@ const router = base.router({
         .flatMap(installation => {
           const bundle = bundles.get(installation.bundle_id);
           if (!bundle) return [];
+          const directions = directionsOf(bundle.manifest).filter(
+            (direction): direction is 'pull' | 'push' => direction !== 'translate'
+          );
+          // A bundle that only translates is not a connector
+          if (directions.length === 0) return [];
           return [
             {
               code: `${EXTERNAL_PREFIX}${installation.code}`,
               label: installation.code,
-              directions: [...directionsOf(bundle.manifest)]
+              directions
             }
           ];
         });

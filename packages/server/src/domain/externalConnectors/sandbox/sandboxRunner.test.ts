@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { ExternalConnectorConfig } from '../../../config';
 import { type HostFetchPolicy, hostFetch } from './hostFetch';
 import { HostFetchRefused, SandboxError } from './protocol';
-import { runInSandbox, type SandboxRun } from './sandboxRunner';
+import { runInSandbox, type SandboxRun, stopWarmExecutors } from './sandboxRunner';
 
 const config: ExternalConnectorConfig = {
   allowPrivateNetworks: true,
@@ -10,7 +10,8 @@ const config: ExternalConnectorConfig = {
   wallClockMs: 10_000,
   memoryBytes: 16 * 1024 * 1024,
   maxFetches: 3,
-  maxPayloadBytes: 10_000
+  maxPayloadBytes: 10_000,
+  warmExecutors: 0
 };
 
 const run = (source: string, rest: Partial<SandboxRun> = {}, limits = config) =>
@@ -138,6 +139,33 @@ describe('runInSandbox', () => {
       input: { records: [{ big: 'x'.repeat(20_000) }] }
     }).catch(e => e);
     expect(error).toMatchObject({ kind: 'limit' });
+  });
+});
+
+describe('runInSandbox with warm executors', () => {
+  const warm = { ...config, warmExecutors: 1 };
+
+  afterEach(() => stopWarmExecutors());
+
+  it('runs the translate entry, and every run gets an executor of its own', async () => {
+    const source = `
+      let calls = 0;
+      globalThis.translate = async ({ segments }) => ({
+        translations: segments.map(s => ({ key: s.key, value: s.source + ' ' + (++calls) }))
+      });`;
+    const input = { segments: [{ key: 'a', source: 'Tent' }] };
+    const first = await run(source, { entry: 'translate', input }, warm);
+    const second = await run(source, { entry: 'translate', input }, warm);
+    // The guest of the second run does not see what the first left behind
+    expect(first.page).toEqual({ translations: [{ key: 'a', value: 'Tent 1' }] });
+    expect(second.page).toEqual({ translations: [{ key: 'a', value: 'Tent 1' }] });
+  });
+
+  it('still refuses a host that is not approved', async () => {
+    const source = `globalThis.translate = async () => host.fetch({ url: 'https://other.example.com/' });`;
+    const error = await run(source, { entry: 'translate', input: {} }, warm).catch(e => e);
+    expect(error).toBeInstanceOf(SandboxError);
+    expect(error.kind).toBe('host_refused');
   });
 });
 

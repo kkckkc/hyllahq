@@ -31,6 +31,78 @@ export type SandboxRun = {
 const executorPath = fileURLToPath(new URL('./executorMain.ts', import.meta.url));
 const tsxLoader = import.meta.resolve('tsx');
 
+/** How long an executor waits for a run before it is ended. */
+const WARM_IDLE_MS = 10 * 60_000;
+
+const spawnExecutor = (config: ExternalConnectorConfig): ChildProcess =>
+  fork(executorPath, [], {
+    execArgv: [
+      '--import',
+      tsxLoader,
+      `--max-old-space-size=${Math.ceil(config.memoryBytes / 1024 / 1024) + 128}`
+    ],
+    env: {},
+    cwd: tmpdir(),
+    serialization: 'json',
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc']
+  });
+
+type Warm = { child: ChildProcess; expires: NodeJS.Timeout };
+const warm: Warm[] = [];
+
+/** Starts an executor that waits for a run. It never outlives its idle time or the process. */
+const startWarm = (config: ExternalConnectorConfig) => {
+  const child = spawnExecutor(config);
+  child.on('error', () => {});
+  child.unref();
+  child.channel?.unref();
+  const entry: Warm = {
+    child,
+    expires: setTimeout(() => {
+      forget(entry);
+      child.kill('SIGKILL');
+    }, WARM_IDLE_MS)
+  };
+  entry.expires.unref();
+  child.once('exit', () => forget(entry));
+  warm.push(entry);
+};
+
+const forget = (entry: Warm) => {
+  clearTimeout(entry.expires);
+  const index = warm.indexOf(entry);
+  if (index >= 0) warm.splice(index, 1);
+};
+
+/**
+ * An executor of the pool, or a new one. Every executor takes one run and ends, so a guest and its
+ * input never reach another run; the pool only saves the start of the process. It is filled again
+ * after each use, up to `warmExecutors`.
+ */
+const takeExecutor = (config: ExternalConnectorConfig): ChildProcess => {
+  const entry = warm.shift();
+  if (entry) {
+    clearTimeout(entry.expires);
+    entry.child.removeAllListeners('exit');
+    entry.child.ref();
+    entry.child.channel?.ref();
+  }
+  if (config.warmExecutors > 0) {
+    setImmediate(() => {
+      while (warm.length < config.warmExecutors) startWarm(config);
+    });
+  }
+  return entry?.child ?? spawnExecutor(config);
+};
+
+/** Ends the executors waiting in the pool. */
+export const stopWarmExecutors = () => {
+  for (const entry of warm.splice(0)) {
+    clearTimeout(entry.expires);
+    entry.child.kill('SIGKILL');
+  }
+};
+
 /**
  * Runs one invocation of a bundle in an executor process and returns the JSON the guest returned,
  * which the caller must validate. The process has an empty environment and is killed when the
@@ -46,17 +118,7 @@ export const runInSandbox = async (
     maxFetches: config.maxFetches,
     maxPayloadBytes: config.maxPayloadBytes
   };
-  const child = fork(executorPath, [], {
-    execArgv: [
-      '--import',
-      tsxLoader,
-      `--max-old-space-size=${Math.ceil(config.memoryBytes / 1024 / 1024) + 128}`
-    ],
-    env: {},
-    cwd: tmpdir(),
-    serialization: 'json',
-    stdio: ['ignore', 'ignore', 'ignore', 'ipc']
-  });
+  const child = takeExecutor(config);
   const fetchPolicy = (): HostFetchPolicy => ({
     approvedHosts: run.approvedHosts,
     credential: run.credential,

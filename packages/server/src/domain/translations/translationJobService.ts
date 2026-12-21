@@ -13,6 +13,11 @@ import { ORPCError } from '@orpc/server';
 import type { AiConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { findTranslationService, listTranslationServices } from '../../plugins/extensions';
+import { isExternalConnector } from '../externalConnectors/externalConnector';
+import {
+  findExternalTranslationService,
+  listExternalTranslationServices
+} from './externalTranslationServices';
 import { resolveModelSettings } from '../ai/aiModel';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { entityChain, readValues } from '../values/valueService';
@@ -24,7 +29,12 @@ import type {
   TranslationJobItemDb,
   TranslationWorkRow
 } from './db/translationsDatabase';
-import { finishTranslationJob, translationPollJob, translationSendJob } from './translationJobs';
+import {
+  finishTranslationJob,
+  isInlineService,
+  translationPollJob,
+  translationSendJob
+} from './translationJobs';
 import { editReachAt, requireTranslatable, scopeFor } from './translationService';
 
 const MAX_FAILED_ITEMS = 100;
@@ -46,7 +56,11 @@ export const listServices = async (db: DatabaseAdapter, workspace: string, ai: A
   ...((await hasModel(db, workspace, ai))
     ? [{ code: AI_TRANSLATION_SERVICE, label: AI_TRANSLATION_LABEL }]
     : []),
-  ...listTranslationServices().map(({ code, item }) => ({ code, label: item.label }))
+  ...listTranslationServices().map(({ code, item }) => ({ code, label: item.label })),
+  ...(await listExternalTranslationServices(db, workspace)).map(({ code, label }) => ({
+    code,
+    label
+  }))
 ];
 
 const serviceLabel = (code: string) =>
@@ -160,13 +174,19 @@ export const sendJob = async (
   }
 ): Promise<TranslationJob> => {
   const isAi = input.service === AI_TRANSLATION_SERVICE;
+  const external = isExternalConnector(input.service)
+    ? await findExternalTranslationService(db, workspace, input.service)
+    : undefined;
   const service = isAi
     ? (await hasModel(db, workspace, ai))
       ? { code: AI_TRANSLATION_SERVICE }
       : undefined
-    : findTranslationService(input.service);
+    : isExternalConnector(input.service)
+      ? external
+      : findTranslationService(input.service);
   if (!service) throw new ORPCError('NOT_FOUND', { message: 'Translation service not found' });
-  const most = isAi ? MAX_AI_TRANSLATION_JOB_VALUES : MAX_TRANSLATION_JOB_VALUES;
+  // The AI model and sandboxed services translate in the job itself
+  const most = isAi || external ? MAX_AI_TRANSLATION_JOB_VALUES : MAX_TRANSLATION_JOB_VALUES;
   if ((input.items?.length ?? 0) > most) {
     throw badRequest(`The service takes at most ${most} values in a job`);
   }
@@ -266,7 +286,12 @@ export const sendJob = async (
     await enqueueJob(
       tx,
       translationSendJob,
-      { workspace, job_id: jobId },
+      {
+        workspace,
+        job_id: jobId,
+        // Retries translate with the bundle pinned now
+        ...(external ? { bundle_id: external.bundleId } : {})
+      },
       { workspaceId: workspace, createdBy: userId, dedupeKey: `translation-send:${jobId}` }
     );
   });
@@ -353,7 +378,7 @@ export const checkJob = async (
 ) => {
   const job = await requireJob(db, access, workspace, id);
   // The AI model is not asked how it is getting on: the job that sends does the translating
-  if (job.status !== 'in_progress' || job.service === AI_TRANSLATION_SERVICE) {
+  if (job.status !== 'in_progress' || isInlineService(job.service)) {
     throw new ORPCError('CONFLICT', { message: 'The service is not working on the job' });
   }
   await enqueueJob(

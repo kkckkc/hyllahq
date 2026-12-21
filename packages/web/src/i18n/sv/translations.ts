@@ -91,5 +91,7 @@ export const translations: Translation<typeof en.translations> = {
   matchScore: '{{score, num}} % träff',
   matchOrigin: '{{record}} · {{attribute}}',
   deletedRecord: 'Raderad post',
-  useMatch: 'Använd den här översättningen'
+  useMatch: 'Använd den här översättningen',
+  suggestWith: 'Föreslå med {{service}}',
+  suggesting: 'Översätter…'
 };

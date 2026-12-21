@@ -312,6 +312,41 @@ export const translationsContract = {
         })
       )
       .output(translationAssistanceSchema),
+    suggest: oc
+      .meta(
+        access({
+          capability: 'data.edit',
+          entity: ['entity_id'],
+          locale: 'locale',
+          catalog: 'catalog',
+          channel: 'channel',
+          attribute: 'attribute_id'
+        })
+      )
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/translations/{locale}/suggest',
+        description:
+          'Translates one value now with a sandboxed translation service, for the editor to ' +
+          'accept or change. Nothing is saved. The service is given the glossary terms and ' +
+          'earlier translations the caller may read'
+      })
+      .input(
+        localeParams.extend({
+          service: z.string().describe('A sandboxed service: `sandbox.<code>`'),
+          entity_id: z.string(),
+          attribute_id: z.string(),
+          catalog: scopeSchema.default(unscoped),
+          channel: scopeSchema
+        })
+      )
+      .output(
+        z.object({
+          value: z.string(),
+          service_label: z.string(),
+          details: z.record(z.string(), z.unknown()).nullable()
+        })
+      ),
     services: oc
       .meta(access({ capability: 'data.edit' }))
       .route({
@@ -319,7 +354,8 @@ export const translationsContract = {
         path: '/workspaces/{workspace}/translations/services',
         description:
           'The translation services values can be sent to: `ai` when the workspace has an AI ' +
-          'model, and those that plugins add'
+          'model, those that plugins add and the sandboxed ones installed in the workspace ' +
+          '(`sandbox.<code>`)'
       })
       .input(workspaceParam)
       .output(z.array(translationServiceSchema)),

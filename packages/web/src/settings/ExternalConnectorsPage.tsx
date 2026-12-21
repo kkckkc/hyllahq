@@ -130,20 +130,25 @@ export const ExternalConnectorsPage = () => {
                 </TableCell>
                 <TableCell>
                   <span className={pageStyles.actions}>
-                    {connector.directions.map(direction => (
-                      <Button
-                        key={direction}
-                        variant="ghost"
-                        tone="neutral"
-                        size="sm"
-                        disabled={!connector.enabled}
-                        onClick={() =>
-                          act(() => run.mutate({ connector: connector.connector, direction }))
-                        }
-                      >
-                        {t(`externalConnectors.${direction}`)}
-                      </Button>
-                    ))}
+                    {connector.directions.includes('translate') && (
+                      <code className={pageStyles.chip}>{t('externalConnectors.translates')}</code>
+                    )}
+                    {connector.directions
+                      .flatMap(direction => (direction === 'translate' ? [] : [direction]))
+                      .map(direction => (
+                        <Button
+                          key={direction}
+                          variant="ghost"
+                          tone="neutral"
+                          size="sm"
+                          disabled={!connector.enabled}
+                          onClick={() =>
+                            act(() => run.mutate({ connector: connector.connector, direction }))
+                          }
+                        >
+                          {t(`externalConnectors.${direction}`)}
+                        </Button>
+                      ))}
                     <Menu>
                       <MenuTrigger
                         render={

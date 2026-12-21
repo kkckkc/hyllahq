@@ -1,7 +1,7 @@
 /** The messages between the host and the executor process that runs a guest in QuickJS. */
 
 /** The functions a bundle can define. */
-export type SandboxEntry = 'pull' | 'push';
+export type SandboxEntry = 'pull' | 'push' | 'translate';
 
 export type SandboxLimits = {
   /** CPU time of the guest; time waiting for requests is not counted. */

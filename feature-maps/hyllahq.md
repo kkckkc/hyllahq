@@ -1248,6 +1248,12 @@
       through the import path, and retries continue from the last committed page with the same version. A push bundle is
       sent the workspace's records in batches and answers for each record; refused records are reported on the run and
       a failed run resumes from the last committed chunk.
+    - @id:hh.extensibility.plugin-sandboxed-translation @status:partial
+      A workspace administrator can install a translation service as a sandboxed bundle with the same pinned version,
+      approved hosts and credential as a connector. It is listed with the other translation services, translates the
+      values of a job in the job itself with the glossary terms and earlier translations the sender may read, and
+      returns one translation per value, which are written or submitted for review like those of other services. The
+      editor can also ask it for a suggestion for one value, answered by an executor started ahead of time.
     - @id:hh.extensibility.plugin-attribute-types @status:partial
       Plugins built into the server and web app can add attribute types with their own validation, search, CSV cells and
       input. Core types use the same contract.

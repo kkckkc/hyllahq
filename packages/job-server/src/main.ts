@@ -112,7 +112,11 @@ const main = async () => {
       }),
       createApplyRuleJob(db),
       createAnomalyScanJob(db),
-      createTranslationSendJob(db, { config: config.ai, model: askModel }),
+      createTranslationSendJob(
+        db,
+        { config: config.ai, model: askModel },
+        { config: config.externalConnectors, encryption: config.ai.encryption }
+      ),
       createTranslationPollJob(db),
       createMemoryBackfillJob(db),
       createDeliveryJob(db, config),

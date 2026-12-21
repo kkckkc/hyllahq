@@ -4,7 +4,14 @@ import { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
 import { findTranslationService } from '../../plugins/extensions';
 import type { ReturnedTranslation, TranslationSegment } from '../../plugins/translationServices';
+import { loadExternalConnectorConfig } from '../../config';
 import { createLogger } from '../../utils/logger';
+import {
+  type ExternalConnectorEnv,
+  isExternalConnector,
+  loadExternalTranslationService
+} from '../externalConnectors/externalConnector';
+import { PermanentJobError } from '../jobs/jobRetry';
 import { resolveModelSettings } from '../ai/aiModel';
 import type { AiDependencies } from '../ai/aiProviders';
 import { createRequest, stage } from '../changeRequests/changeRequestService';
@@ -36,7 +43,12 @@ export const TRANSLATION_POLL_JOB_TYPE = 'translations.poll';
 /** How many returned translations are written in one transaction. */
 export const RETURN_CHUNK = 50;
 
-const sendPayloadSchema = z.object({ workspace: z.string(), job_id: z.string() });
+const sendPayloadSchema = z.object({
+  workspace: z.string(),
+  job_id: z.string(),
+  /** The bundle of a sandboxed service, so that a retry translates with the same version */
+  bundle_id: z.string().optional()
+});
 type SendPayload = z.infer<typeof sendPayloadSchema>;
 
 const pollPayloadSchema = z.object({
@@ -61,6 +73,10 @@ export const translationPollSchedule: SystemSchedule = {
   jobType: TRANSLATION_POLL_JOB_TYPE,
   recurrence: { type: 'interval', minutes: 5 }
 };
+
+/** Services the send job translates with itself, so that they are never polled. */
+export const isInlineService = (service: string) =>
+  service === AI_TRANSLATION_SERVICE || isExternalConnector(service);
 
 const serviceContext = (job: TranslationJobDb, config: unknown, signal: AbortSignal) => ({
   config,
@@ -487,19 +503,150 @@ const translateJob = async (
 };
 
 /**
+ * Translates the values of a job with a sandboxed service, a chunk at a time. What the service
+ * returns is written as for a polled service. A retried run goes on with the values not done,
+ * with the bundle the job started with. Returns how many it wrote.
+ */
+const translateInSandbox = async (
+  db: DatabaseAdapter,
+  external: ExternalConnectorEnv,
+  run: JobContext<SendPayload>,
+  job: TranslationJobDb
+): Promise<number> => {
+  if (job.status === 'sending') {
+    const saved = await db.translations.updateJob(
+      { ...job, status: 'in_progress', updated_at: new Date() },
+      'sending'
+    );
+    if (!saved) return 0;
+  } else if (job.status !== 'in_progress') {
+    return 0;
+  }
+  const current = { ...job, status: 'in_progress' as const };
+  const fail = async (message: string) => {
+    await finishTranslationJob(db, current, 'in_progress', 'failed', message);
+    return 0;
+  };
+  const locale = await db.locales.getLocale(job.workspace_id, job.locale);
+  if (locale === null) return fail(`Locale '${job.locale}' not found`);
+  let access: Awaited<ReturnType<typeof senderOf>>['access'];
+  try {
+    ({ access } = await senderOf(db, job));
+  } catch (error) {
+    if (!isRefusal(error)) throw error;
+    return fail(error.message);
+  }
+  let service: Awaited<ReturnType<typeof loadExternalTranslationService>>;
+  try {
+    service = await loadExternalTranslationService(
+      db,
+      external,
+      job.workspace_id,
+      job.service,
+      run.payload.bundle_id
+    );
+  } catch (error) {
+    if (!(error instanceof PermanentJobError)) throw error;
+    return fail(error.message);
+  }
+
+  const items = (await db.translations.listItems(job.id)).filter(item => item.status === 'sent');
+  const reaches = await valueReachesOf(db, access, job.workspace_id, [
+    ...new Set(items.map(item => item.entity_id))
+  ]);
+  const segments = await segmentsOf(db, job, items, access, reaches);
+
+  let written = 0;
+  for (let start = 0; start < segments.length; start += RETURN_CHUNK) {
+    run.signal.throwIfAborted();
+    // Cancelled meanwhile: the service is not asked for more
+    if ((await db.translations.getJob(job.workspace_id, job.id))?.status !== 'in_progress') break;
+    const chunk = segments.slice(start, start + RETURN_CHUNK);
+    let result: Awaited<ReturnType<typeof service.translate>>;
+    try {
+      result = await service.translate(
+        { source_locale: job.source_locale, target_locale: job.locale, segments: chunk },
+        run.signal
+      );
+    } catch (error) {
+      if (!(error instanceof PermanentJobError)) throw error;
+      return written + (await fail(error.message));
+    }
+    const byKey = new Map(result.translations.map(translation => [translation.key, translation]));
+    await run.commitChunk(async tx => {
+      const open = (
+        await tx.translations.getItems(
+          job.id,
+          chunk.map(s => s.key)
+        )
+      ).filter(item => item.status === 'sent');
+      const errors: JobRecordErrorInput[] = [];
+      for (const item of open) {
+        const returned = byKey.get(item.key);
+        const message =
+          returned === undefined
+            ? (result.errors.get(item.key) ?? 'The service did not translate the value')
+            : await returnItem(tx, job, locale, service.label, item, returned, run.runId);
+        if (message === null) continue;
+        if (returned === undefined) {
+          await tx.translations.updateItem({
+            ...item,
+            status: 'failed',
+            error: message,
+            returned_at: new Date()
+          });
+        }
+        errors.push(itemError(job, item, message));
+      }
+      written += open.length - errors.length;
+      return {
+        done: open.length,
+        changed: open.length - errors.length,
+        failed: errors.length,
+        errors,
+        checkpoint: null
+      };
+    });
+  }
+
+  const counts = await db.translations.countItems([job.id]);
+  const has = (status: string) => counts.some(c => c.status === status && c.count > 0);
+  const latest = await db.translations.getJob(job.workspace_id, job.id);
+  if (latest?.status === 'in_progress') {
+    // Nothing came through: say so on the job, rather than that it is done
+    if (has('failed') && !has('applied') && !has('submitted')) {
+      await finishTranslationJob(
+        db,
+        current,
+        'in_progress',
+        'failed',
+        'The service could not translate any of the values'
+      );
+    } else {
+      await finishTranslationJob(db, current, 'in_progress', 'completed', null);
+    }
+  }
+  return written;
+};
+
+/**
  * Sends a job to its service. A send that fails is tried again; the job id is given as the key
  * to send it once. A job cancelled while it was sent is cancelled at the service too. A job for
  * the AI model is translated here.
  */
 export const createTranslationSendJob = (
   db: DatabaseAdapter,
-  ai: Pick<AiDependencies, 'config' | 'model'>
+  ai: Pick<AiDependencies, 'config' | 'model'>,
+  external: ExternalConnectorEnv = { config: loadExternalConnectorConfig({}) }
 ): JobDefinition<SendPayload> => ({
   ...translationSendJob,
   handler: async run => {
     const job = await db.translations.getJob(run.payload.workspace, run.payload.job_id);
     if (job?.service === AI_TRANSLATION_SERVICE) {
       return { sent: await translateJob(db, ai, run, job) };
+    }
+    if (job && isExternalConnector(job.service)) {
+      return { sent: await translateInSandbox(db, external, run, job) };
     }
     if (job?.status !== 'sending') return { sent: 0 };
     const found = findTranslationService(job.service);
@@ -545,7 +692,7 @@ export const createTranslationSendJob = (
     const job = await db.translations.getJob(workspace, job_id);
     if (
       job?.status === 'sending' ||
-      (job?.status === 'in_progress' && job.service === AI_TRANSLATION_SERVICE)
+      (job?.status === 'in_progress' && isInlineService(job.service))
     ) {
       await finishTranslationJob(
         db,
@@ -650,10 +797,8 @@ export const createTranslationPollJob = (db: DatabaseAdapter): JobDefinition<Pol
         ? [await db.translations.getJob(workspace, job_id)].filter(
             (job): job is TranslationJobDb => job?.status === 'in_progress'
           )
-        : // Jobs for the AI model are done by the run that sends them
-          (await db.translations.listJobsInProgress()).filter(
-            job => job.service !== AI_TRANSLATION_SERVICE
-          );
+        : // Jobs for the AI model and sandboxed services are done by the run that sends them
+          (await db.translations.listJobsInProgress()).filter(job => !isInlineService(job.service));
     let written = 0;
     let unreachable = 0;
     for (const job of jobs) {

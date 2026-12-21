@@ -381,7 +381,8 @@ const externalConnectorEnvSchema = z.object({
   EXTERNAL_CONNECTOR_WALL_CLOCK_MS: positiveInt(60_000),
   EXTERNAL_CONNECTOR_MEMORY_MB: positiveInt(64),
   EXTERNAL_CONNECTOR_MAX_FETCHES: positiveInt(20),
-  EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES: positiveInt(2_000_000)
+  EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES: positiveInt(2_000_000),
+  EXTERNAL_CONNECTOR_WARM_EXECUTORS: z.coerce.number().int().min(0).max(16).default(2)
 });
 
 /** Limits and network rules of sandboxed external connectors; read by the API and job servers. */
@@ -397,6 +398,8 @@ export type ExternalConnectorConfig = {
   maxFetches: number;
   /** Bytes of one request body, one response body and the returned page. */
   maxPayloadBytes: number;
+  /** Executors kept started and waiting, so that an interactive call does not wait for one. 0 starts one per call. */
+  warmExecutors: number;
 };
 
 export const loadExternalConnectorConfig = (env: Env): ExternalConnectorConfig => {
@@ -409,7 +412,8 @@ export const loadExternalConnectorConfig = (env: Env): ExternalConnectorConfig =
     wallClockMs: values.EXTERNAL_CONNECTOR_WALL_CLOCK_MS,
     memoryBytes: values.EXTERNAL_CONNECTOR_MEMORY_MB * 1024 * 1024,
     maxFetches: values.EXTERNAL_CONNECTOR_MAX_FETCHES,
-    maxPayloadBytes: values.EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES
+    maxPayloadBytes: values.EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES,
+    warmExecutors: values.EXTERNAL_CONNECTOR_WARM_EXECUTORS
   };
 };
 

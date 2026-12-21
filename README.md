@@ -387,6 +387,7 @@ job server (`import.csv-values`, `export.csv-values`). The Jobs page in the web 
 | `EXTERNAL_CONNECTOR_MEMORY_MB`              | 64                      |
 | `EXTERNAL_CONNECTOR_MAX_FETCHES`            | 20                      |
 | `EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES`      | 2000000                 |
+| `EXTERNAL_CONNECTOR_WARM_EXECUTORS`         | 2                       |
 | `EXTERNAL_CONNECTOR_ALLOW_PRIVATE_NETWORKS` | true outside production |
 
 ### Change events and webhooks
@@ -523,7 +524,7 @@ Attributes are archived rather than deleted, and select options are retired rath
 stored values stay valid. Everyone signed in can read attributes; administrators manage them under
 `/api/workspaces/{workspace}/attributes` and `.../attribute-groups`, or in the web app. Plugins can
 add attribute types, attributes, groups, entity types, rules, connectors and AI providers under a
-namespaced code; workspaces can also upload sandboxed pull and push connectors. See
+namespaced code; workspaces can also upload sandboxed pull and push connectors and translation services. See
 [docs/plugins.md](docs/plugins.md). Until
 workspaces can be managed there is one, `default`, shared by all users. See `docs/data-model.md` for
 how products and their values will be stored.
