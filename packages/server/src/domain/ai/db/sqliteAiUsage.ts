@@ -29,7 +29,7 @@ export class SqliteAiUsageDatabase extends SqliteDatabaseBase implements AiUsage
          COALESCE(SUM(output_tokens), 0) AS output_tokens,
          SUM(cost_micros) AS cost_micros
        FROM ai_usage WHERE workspace_id = ? AND created_at >= ?
-       GROUP BY provider, operation, currency ORDER BY provider, operation, currency`,
+       GROUP BY provider, operation, currency ORDER BY provider, operation, currency NULLS FIRST`,
       [workspaceId, since.toISOString()],
       row => ({
         provider: row['provider'] as string,

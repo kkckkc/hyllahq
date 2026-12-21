@@ -29,7 +29,7 @@ export class PostgresAiUsageDatabase extends PostgresDatabaseBase implements AiU
         COALESCE(SUM(output_tokens), 0) AS output_tokens,
         SUM(cost_micros) AS cost_micros
       FROM ai_usage WHERE workspace_id = ${workspaceId} AND created_at >= ${since}
-      GROUP BY provider, operation, currency ORDER BY provider, operation, currency
+      GROUP BY provider, operation, currency ORDER BY provider, operation, currency NULLS FIRST
     `.catch(normalizePostgresError);
     return rows.map(
       (row): AiUsageTotals => ({
