@@ -15,6 +15,12 @@ export const parseAttributeFilters = (value: unknown): AttributeFilter[] =>
       })
     : [];
 
+/** The ids of a list in a URL; a single id, as older links hold, counts as a list of one. */
+export const parseIdList = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : [value]).filter(
+    (id): id is string => typeof id === 'string' && id !== ''
+  );
+
 /** The filters with one attribute's replaced, or removed when `next` says nothing about it. */
 export const withAttributeFilter = (
   filters: readonly AttributeFilter[],

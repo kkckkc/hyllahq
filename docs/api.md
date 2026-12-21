@@ -86,8 +86,9 @@ text is ranked among the first 5000 matching values only.
 | Parameter                                 | Keeps records                                                      |
 | ----------------------------------------- | ------------------------------------------------------------------ |
 | `q`                                       | whose id, external identifiers or own text values contain the text |
-| `status`, `family_id`, `catalog`          | with that status, family or catalog                                |
-| `category_id`                             | that, or whose variants, are in the category or one below it       |
+| `status`, `catalog`                       | with that status or catalog                                        |
+| `family_ids`                              | in any of the families                                             |
+| `category_ids`                            | that, or whose variants, are in any of the categories or below one |
 | `channel`                                 | in the channel's catalog; all of them when the channel has none    |
 | `attribute_filters`                       | where the record or a variant below it holds a matching value      |
 | `outdated_locale`                         | with an outdated translation into the locale                       |
@@ -101,6 +102,9 @@ Each entry of `attribute_filters` has an `attribute_id` and `values` (any of the
 attribute_filters[0][attribute_id]=…&attribute_filters[0][values][0]=red
 attribute_filters[1][attribute_id]=…&attribute_filters[1][min]=2
 ```
+
+`family_ids` and `category_ids` are lists, written in brackets like `family_ids[0]=…&family_ids[1]=…`;
+a record matches when it fits any of them.
 
 `q` takes at least 3 characters; a shorter one is refused with 400.
 
@@ -120,7 +124,7 @@ At most 500 records per call, and at most 10 000 values per write. Send more in 
 **Read.**
 
 - `GET /api/workspaces/{workspace}/records` pages through records, roots and variants, in id order.
-  It filters by `entity_type_id`, `family_id`, `parent_id`, `status` and `catalog`. The `catalog`
+  It filters by `entity_type_id`, `family_ids`, `parent_id`, `status` and `catalog`. The `catalog`
   filter matches the root's membership, so it includes the root and its variants at any depth.
 - With `root_matches=true` and an `entity_type_id`, the filters of the record search (see
   [Search and facets](#search-and-facets)) pick root records, and every variant of a match comes

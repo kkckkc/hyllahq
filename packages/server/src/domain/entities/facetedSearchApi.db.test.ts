@@ -253,9 +253,34 @@ describe('record search filters', () => {
   });
 
   it('filters by category, with the categories below it and the variants', async () => {
-    expect(await search({ category_id: chairs })).toEqual([chair]);
-    expect(await search({ category_id: armchairs })).toEqual([chair]);
-    expect(await search({ category_id: randomUUID() })).toEqual([]);
+    expect(await search({ category_ids: [chairs] })).toEqual([chair]);
+    expect(await search({ category_ids: [armchairs] })).toEqual([chair]);
+    expect(await search({ category_ids: [randomUUID()] })).toEqual([]);
+  });
+
+  it('matches any of several categories and families', async () => {
+    const tables = (
+      await send('POST', `${base}/category-trees/main/categories`, { code: 't', label: 'Tables' })
+    ).id;
+    await send('POST', `${base}/entities/${table}/categories`, { category_id: tables });
+    expect(await search({ category_ids: [tables] })).toEqual([table]);
+    expect(await search({ category_ids: [armchairs, tables] })).toEqual(sorted(chair, table));
+    expect(await search({ category_ids: [randomUUID(), tables] })).toEqual([table]);
+
+    const lamps = (
+      await send('POST', `${base}/entity-types/${typeId}/families`, {
+        code: 'lamps',
+        label: 'Lamps'
+      })
+    ).id;
+    await send('PATCH', `${base}/entities/${table}`, { family_id: lamps });
+    const defaultFamily = (await db.entities.getEntity('default', chair))!.family_id;
+    expect(await search({ family_ids: [lamps] })).toEqual([table]);
+    expect(await search({ family_ids: [defaultFamily] })).toEqual([chair]);
+    expect(await search({ family_ids: [lamps, defaultFamily] })).toEqual(sorted(chair, table));
+    expect(await facets(['family'], { family_ids: [lamps] })).toEqual({
+      family: { [lamps]: 1, [defaultFamily]: 1 }
+    });
   });
 
   it('narrows a channel to its catalog and reads the channel values', async () => {
@@ -324,7 +349,7 @@ describe('facet counts', () => {
       [attributes.color]: { red: 1, blue: 1 },
       [attributes.sizes]: { s: 1, m: 1 }
     });
-    expect(await facets([attributes.color, 'category'], { category_id: chairs })).toEqual({
+    expect(await facets([attributes.color, 'category'], { category_ids: [chairs] })).toEqual({
       [attributes.color]: { red: 1, blue: 1 },
       category: { [chairs]: 1, [armchairs]: 1 }
     });
@@ -384,7 +409,7 @@ describe('other reads with the same filters', () => {
   });
 
   it('keeps them in a saved view', async () => {
-    const query = { channel: 'web', category_id: chairs, ...only('color', 'red') };
+    const query = { channel: 'web', category_ids: [chairs], ...only('color', 'red') };
     const view = await send<{ query: unknown }>('POST', `${base}/saved-views`, {
       name: 'Red chairs',
       entity_type_id: typeId,

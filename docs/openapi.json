@@ -30461,12 +30461,19 @@
             "allowReserved": true
           },
           {
-            "name": "family_id",
+            "name": "family_ids",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              },
+              "description": "Only records in any of these families"
             },
+            "style": "deepObject",
+            "explode": true,
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -30482,13 +30489,19 @@
             "allowReserved": true
           },
           {
-            "name": "category_id",
+            "name": "category_ids",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "Only records that, or whose variants, are in this category or one below it"
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              },
+              "description": "Only records that, or whose variants, are in any of these categories or one below them"
             },
+            "style": "deepObject",
+            "explode": true,
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -30940,12 +30953,19 @@
             "allowReserved": true
           },
           {
-            "name": "family_id",
+            "name": "family_ids",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              },
+              "description": "Only records in any of these families"
             },
+            "style": "deepObject",
+            "explode": true,
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -30961,13 +30981,19 @@
             "allowReserved": true
           },
           {
-            "name": "category_id",
+            "name": "category_ids",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "description": "Only records that, or whose variants, are in this category or one below it"
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              },
+              "description": "Only records that, or whose variants, are in any of these categories or one below them"
             },
+            "style": "deepObject",
+            "explode": true,
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -32180,11 +32206,18 @@
             "allowReserved": true
           },
           {
-            "name": "family_id",
+            "name": "family_ids",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              },
+              "description": "Only records in any of these families"
             },
+            "style": "deepObject",
+            "explode": true,
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -32199,12 +32232,18 @@
             "allowReserved": true
           },
           {
-            "name": "category_id",
+            "name": "category_ids",
             "in": "query",
             "schema": {
-              "type": "string",
-              "description": "Only records that, or whose variants, are in this category or one below it"
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              },
+              "description": "Only records that, or whose variants, are in any of these categories or one below them"
             },
+            "style": "deepObject",
+            "explode": true,
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -47549,16 +47588,25 @@
                             ],
                             "type": "string"
                           },
-                          "family_id": {
-                            "type": "string"
+                          "family_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records in any of these families"
                           },
                           "catalog": {
                             "type": "string",
                             "description": "Only records in this catalog"
                           },
-                          "category_id": {
-                            "type": "string",
-                            "description": "Only records that, or whose variants, are in this category or one below it"
+                          "category_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
                           "channel": {
                             "type": "string",
@@ -47941,16 +47989,25 @@
                             ],
                             "type": "string"
                           },
-                          "family_id": {
-                            "type": "string"
+                          "family_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records in any of these families"
                           },
                           "catalog": {
                             "type": "string",
                             "description": "Only records in this catalog"
                           },
-                          "category_id": {
-                            "type": "string",
-                            "description": "Only records that, or whose variants, are in this category or one below it"
+                          "category_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
                           "channel": {
                             "type": "string",
@@ -62187,16 +62244,25 @@
                             ],
                             "type": "string"
                           },
-                          "family_id": {
-                            "type": "string"
+                          "family_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records in any of these families"
                           },
                           "catalog": {
                             "type": "string",
                             "description": "Only records in this catalog"
                           },
-                          "category_id": {
-                            "type": "string",
-                            "description": "Only records that, or whose variants, are in this category or one below it"
+                          "category_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
                           "channel": {
                             "type": "string",
@@ -85957,16 +86023,25 @@
                             ],
                             "type": "string"
                           },
-                          "family_id": {
-                            "type": "string"
+                          "family_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records in any of these families"
                           },
                           "catalog": {
                             "type": "string",
                             "description": "Only records in this catalog"
                           },
-                          "category_id": {
-                            "type": "string",
-                            "description": "Only records that, or whose variants, are in this category or one below it"
+                          "category_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
                           "channel": {
                             "type": "string",
@@ -86486,16 +86561,25 @@
                             ],
                             "type": "string"
                           },
-                          "family_id": {
-                            "type": "string"
+                          "family_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records in any of these families"
                           },
                           "catalog": {
                             "type": "string",
                             "description": "Only records in this catalog"
                           },
-                          "category_id": {
-                            "type": "string",
-                            "description": "Only records that, or whose variants, are in this category or one below it"
+                          "category_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
                           "channel": {
                             "type": "string",
@@ -98497,16 +98581,25 @@
                             ],
                             "type": "string"
                           },
-                          "family_id": {
-                            "type": "string"
+                          "family_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records in any of these families"
                           },
                           "catalog": {
                             "type": "string",
                             "description": "Only records in this catalog"
                           },
-                          "category_id": {
-                            "type": "string",
-                            "description": "Only records that, or whose variants, are in this category or one below it"
+                          "category_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
                           "channel": {
                             "type": "string",
@@ -98722,16 +98815,25 @@
                         ],
                         "type": "string"
                       },
-                      "family_id": {
-                        "type": "string"
+                      "family_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Only records in any of these families"
                       },
                       "catalog": {
                         "type": "string",
                         "description": "Only records in this catalog"
                       },
-                      "category_id": {
-                        "type": "string",
-                        "description": "Only records that, or whose variants, are in this category or one below it"
+                      "category_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Only records that, or whose variants, are in any of these categories or one below them"
                       },
                       "channel": {
                         "type": "string",
@@ -98908,16 +99010,25 @@
                           ],
                           "type": "string"
                         },
-                        "family_id": {
-                          "type": "string"
+                        "family_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only records in any of these families"
                         },
                         "catalog": {
                           "type": "string",
                           "description": "Only records in this catalog"
                         },
-                        "category_id": {
-                          "type": "string",
-                          "description": "Only records that, or whose variants, are in this category or one below it"
+                        "category_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only records that, or whose variants, are in any of these categories or one below them"
                         },
                         "channel": {
                           "type": "string",
@@ -99142,16 +99253,25 @@
                           ],
                           "type": "string"
                         },
-                        "family_id": {
-                          "type": "string"
+                        "family_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only records in any of these families"
                         },
                         "catalog": {
                           "type": "string",
                           "description": "Only records in this catalog"
                         },
-                        "category_id": {
-                          "type": "string",
-                          "description": "Only records that, or whose variants, are in this category or one below it"
+                        "category_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only records that, or whose variants, are in any of these categories or one below them"
                         },
                         "channel": {
                           "type": "string",
@@ -99370,16 +99490,25 @@
                         ],
                         "type": "string"
                       },
-                      "family_id": {
-                        "type": "string"
+                      "family_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Only records in any of these families"
                       },
                       "catalog": {
                         "type": "string",
                         "description": "Only records in this catalog"
                       },
-                      "category_id": {
-                        "type": "string",
-                        "description": "Only records that, or whose variants, are in this category or one below it"
+                      "category_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Only records that, or whose variants, are in any of these categories or one below them"
                       },
                       "channel": {
                         "type": "string",
@@ -99550,16 +99679,25 @@
                           ],
                           "type": "string"
                         },
-                        "family_id": {
-                          "type": "string"
+                        "family_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only records in any of these families"
                         },
                         "catalog": {
                           "type": "string",
                           "description": "Only records in this catalog"
                         },
-                        "category_id": {
-                          "type": "string",
-                          "description": "Only records that, or whose variants, are in this category or one below it"
+                        "category_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only records that, or whose variants, are in any of these categories or one below them"
                         },
                         "channel": {
                           "type": "string",
@@ -99826,16 +99964,25 @@
                           ],
                           "type": "string"
                         },
-                        "family_id": {
-                          "type": "string"
+                        "family_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only records in any of these families"
                         },
                         "catalog": {
                           "type": "string",
                           "description": "Only records in this catalog"
                         },
-                        "category_id": {
-                          "type": "string",
-                          "description": "Only records that, or whose variants, are in this category or one below it"
+                        "category_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only records that, or whose variants, are in any of these categories or one below them"
                         },
                         "channel": {
                           "type": "string",
@@ -100058,16 +100205,25 @@
                           ],
                           "type": "string"
                         },
-                        "family_id": {
-                          "type": "string"
+                        "family_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only records in any of these families"
                         },
                         "catalog": {
                           "type": "string",
                           "description": "Only records in this catalog"
                         },
-                        "category_id": {
-                          "type": "string",
-                          "description": "Only records that, or whose variants, are in this category or one below it"
+                        "category_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only records that, or whose variants, are in any of these categories or one below them"
                         },
                         "channel": {
                           "type": "string",
@@ -102001,16 +102157,25 @@
                             ],
                             "type": "string"
                           },
-                          "family_id": {
-                            "type": "string"
+                          "family_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records in any of these families"
                           },
                           "catalog": {
                             "type": "string",
                             "description": "Only records in this catalog"
                           },
-                          "category_id": {
-                            "type": "string",
-                            "description": "Only records that, or whose variants, are in this category or one below it"
+                          "category_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
                           "channel": {
                             "type": "string",
@@ -102811,16 +102976,25 @@
                             ],
                             "type": "string"
                           },
-                          "family_id": {
-                            "type": "string"
+                          "family_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records in any of these families"
                           },
                           "catalog": {
                             "type": "string",
                             "description": "Only records in this catalog"
                           },
-                          "category_id": {
-                            "type": "string",
-                            "description": "Only records that, or whose variants, are in this category or one below it"
+                          "category_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
                           "channel": {
                             "type": "string",
@@ -104085,16 +104259,25 @@
                             ],
                             "type": "string"
                           },
-                          "family_id": {
-                            "type": "string"
+                          "family_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records in any of these families"
                           },
                           "catalog": {
                             "type": "string",
                             "description": "Only records in this catalog"
                           },
-                          "category_id": {
-                            "type": "string",
-                            "description": "Only records that, or whose variants, are in this category or one below it"
+                          "category_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
                           "channel": {
                             "type": "string",
@@ -113335,16 +113518,25 @@
                                   ],
                                   "type": "string"
                                 },
-                                "family_id": {
-                                  "type": "string"
+                                "family_ids": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "Only records in any of these families"
                                 },
                                 "catalog": {
                                   "type": "string",
                                   "description": "Only records in this catalog"
                                 },
-                                "category_id": {
-                                  "type": "string",
-                                  "description": "Only records that, or whose variants, are in this category or one below it"
+                                "category_ids": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "Only records that, or whose variants, are in any of these categories or one below them"
                                 },
                                 "channel": {
                                   "type": "string",
@@ -113569,16 +113761,25 @@
                               ],
                               "type": "string"
                             },
-                            "family_id": {
-                              "type": "string"
+                            "family_ids": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Only records in any of these families"
                             },
                             "catalog": {
                               "type": "string",
                               "description": "Only records in this catalog"
                             },
-                            "category_id": {
-                              "type": "string",
-                              "description": "Only records that, or whose variants, are in this category or one below it"
+                            "category_ids": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Only records that, or whose variants, are in any of these categories or one below them"
                             },
                             "channel": {
                               "type": "string",
@@ -113938,16 +114139,25 @@
                                 ],
                                 "type": "string"
                               },
-                              "family_id": {
-                                "type": "string"
+                              "family_ids": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Only records in any of these families"
                               },
                               "catalog": {
                                 "type": "string",
                                 "description": "Only records in this catalog"
                               },
-                              "category_id": {
-                                "type": "string",
-                                "description": "Only records that, or whose variants, are in this category or one below it"
+                              "category_ids": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Only records that, or whose variants, are in any of these categories or one below them"
                               },
                               "channel": {
                                 "type": "string",
@@ -114176,16 +114386,25 @@
                               ],
                               "type": "string"
                             },
-                            "family_id": {
-                              "type": "string"
+                            "family_ids": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Only records in any of these families"
                             },
                             "catalog": {
                               "type": "string",
                               "description": "Only records in this catalog"
                             },
-                            "category_id": {
-                              "type": "string",
-                              "description": "Only records that, or whose variants, are in this category or one below it"
+                            "category_ids": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Only records that, or whose variants, are in any of these categories or one below them"
                             },
                             "channel": {
                               "type": "string",
@@ -114544,16 +114763,25 @@
                                 ],
                                 "type": "string"
                               },
-                              "family_id": {
-                                "type": "string"
+                              "family_ids": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Only records in any of these families"
                               },
                               "catalog": {
                                 "type": "string",
                                 "description": "Only records in this catalog"
                               },
-                              "category_id": {
-                                "type": "string",
-                                "description": "Only records that, or whose variants, are in this category or one below it"
+                              "category_ids": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Only records that, or whose variants, are in any of these categories or one below them"
                               },
                               "channel": {
                                 "type": "string",
@@ -115012,16 +115240,25 @@
                                 ],
                                 "type": "string"
                               },
-                              "family_id": {
-                                "type": "string"
+                              "family_ids": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Only records in any of these families"
                               },
                               "catalog": {
                                 "type": "string",
                                 "description": "Only records in this catalog"
                               },
-                              "category_id": {
-                                "type": "string",
-                                "description": "Only records that, or whose variants, are in this category or one below it"
+                              "category_ids": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Only records that, or whose variants, are in any of these categories or one below them"
                               },
                               "channel": {
                                 "type": "string",
@@ -115995,16 +116232,25 @@
                                 ],
                                 "type": "string"
                               },
-                              "family_id": {
-                                "type": "string"
+                              "family_ids": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Only records in any of these families"
                               },
                               "catalog": {
                                 "type": "string",
                                 "description": "Only records in this catalog"
                               },
-                              "category_id": {
-                                "type": "string",
-                                "description": "Only records that, or whose variants, are in this category or one below it"
+                              "category_ids": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Only records that, or whose variants, are in any of these categories or one below them"
                               },
                               "channel": {
                                 "type": "string",
@@ -116444,16 +116690,25 @@
                                 ],
                                 "type": "string"
                               },
-                              "family_id": {
-                                "type": "string"
+                              "family_ids": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Only records in any of these families"
                               },
                               "catalog": {
                                 "type": "string",
                                 "description": "Only records in this catalog"
                               },
-                              "category_id": {
-                                "type": "string",
-                                "description": "Only records that, or whose variants, are in this category or one below it"
+                              "category_ids": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Only records that, or whose variants, are in any of these categories or one below them"
                               },
                               "channel": {
                                 "type": "string",

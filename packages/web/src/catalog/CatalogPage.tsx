@@ -67,12 +67,12 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 export type CatalogSearch = {
   q?: string;
   status?: EntityStatus;
-  /** A family id: only records of that family */
-  family?: string;
+  /** Family ids: only records of any of those families */
+  families?: string[];
   /** A catalog code: only records in that catalog */
   catalog?: string;
-  /** A category id: only records in it or below it */
-  category?: string;
+  /** Category ids: only records in any of them or below them */
+  categories?: string[];
   /** A channel code: only records in its assortment, filtered on its values */
   channel?: string;
   /** The locale attribute filters read */
@@ -233,7 +233,7 @@ export const CatalogPage = ({
     attributes.data ?? [],
     entityType,
     families.data ?? [],
-    search.family
+    search.families
   );
   // Picking a channel also scores the records for it, in the first of its locales that is readable
   const chooseChannel = (code: string | undefined) => {
@@ -249,15 +249,17 @@ export const CatalogPage = ({
     });
   };
   const chips = [
-    ...(search.family === undefined
+    ...(search.families === undefined
       ? []
       : [
           {
             key: 'family',
             label: t('catalog.familyFilter', {
-              family: families.data?.find(one => one.id === search.family)?.label ?? '…'
+              family: format().list(
+                search.families.map(id => families.data?.find(one => one.id === id)?.label ?? '…')
+              )
             }),
-            next: { family: undefined }
+            next: { families: undefined }
           }
         ]),
     ...(search.catalog === undefined
@@ -269,9 +271,9 @@ export const CatalogPage = ({
             next: { catalog: undefined }
           }
         ]),
-    ...(search.category === undefined
+    ...(search.categories === undefined
       ? []
-      : [{ key: 'category', label: t('catalog.category'), next: { category: undefined } }]),
+      : [{ key: 'category', label: t('catalog.category'), next: { categories: undefined } }]),
     ...(search.signalChannel === undefined || search.signalKind === undefined
       ? []
       : [
@@ -312,8 +314,8 @@ export const CatalogPage = ({
     onSearchChange({
       ...search,
       view: undefined,
-      family: undefined,
-      category: undefined,
+      families: undefined,
+      categories: undefined,
       catalog: undefined,
       attributes: undefined,
       outdated: undefined,

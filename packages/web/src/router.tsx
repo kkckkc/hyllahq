@@ -63,7 +63,7 @@ import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import { ViewRedirect } from './catalog/views/ViewRedirect';
 import { ArchivedPage } from './catalog/ArchivedPage';
 import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
-import { parseAttributeFilters } from './catalog/facetFilters';
+import { parseAttributeFilters, parseIdList } from './catalog/facetFilters';
 import { parseSignalSearch } from './catalog/signalSearch';
 import { RecordGridPage } from './catalog/grid/RecordGridPage';
 import { EntityDetailPage } from './catalog/EntityDetailPage';
@@ -231,14 +231,14 @@ const catalogRoute = createRoute({
     return {
       ...(typeof search['q'] === 'string' && search['q'] !== '' ? { q: search['q'] } : {}),
       ...(status ? { status } : {}),
-      ...(typeof search['family'] === 'string' && search['family'] !== ''
-        ? { family: search['family'] }
+      ...(parseIdList(search['families'] ?? search['family']).length > 0
+        ? { families: parseIdList(search['families'] ?? search['family']) }
         : {}),
       ...(typeof search['catalog'] === 'string' && search['catalog'] !== ''
         ? { catalog: search['catalog'] }
         : {}),
-      ...(typeof search['category'] === 'string' && search['category'] !== ''
-        ? { category: search['category'] }
+      ...(parseIdList(search['categories'] ?? search['category']).length > 0
+        ? { categories: parseIdList(search['categories'] ?? search['category']) }
         : {}),
       ...(typeof search['channel'] === 'string' && search['channel'] !== ''
         ? { channel: search['channel'] }

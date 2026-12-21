@@ -151,7 +151,7 @@ export const CompletenessHeatmap = () => {
                               to="/$workspace/catalog/$entityTypeId"
                               params={{ workspace, entityTypeId }}
                               search={{
-                                family: row.id,
+                                families: [row.id],
                                 completenessChannel: cell.channel,
                                 completenessLocale: cell.locale,
                                 incomplete: true
