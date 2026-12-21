@@ -5,6 +5,12 @@ import { access } from './accessMeta';
 /** The only version of the manifest so far. */
 export const EXTERNAL_CONNECTOR_MANIFEST_VERSION = 1;
 
+/** The most records one call of `push` gets. */
+export const EXTERNAL_CONNECTOR_MAX_PUSH_BATCH = 100;
+
+/** The directions a bundle with no `directions` in its manifest supports. */
+export const EXTERNAL_CONNECTOR_DEFAULT_DIRECTIONS = ['pull'] as const;
+
 /** The most JavaScript a bundle may hold. */
 export const EXTERNAL_CONNECTOR_MAX_SOURCE_BYTES = 500_000;
 
@@ -30,6 +36,19 @@ export const externalConnectorManifestSchema = z.object({
   code,
   label: z.string().trim().min(1).max(100),
   version: z.string().trim().min(1).max(50).describe('Shown to administrators; pinned by content'),
+  directions: z
+    .array(z.enum(['pull', 'push']))
+    .min(1)
+    .max(2)
+    .optional()
+    .describe('The functions the bundle defines, `pull` and/or `push`; `pull` when left out'),
+  push_batch_size: z
+    .number()
+    .int()
+    .min(1)
+    .max(EXTERNAL_CONNECTOR_MAX_PUSH_BATCH)
+    .optional()
+    .describe('The most records one call of `push` gets; 100 when left out'),
   allowed_hosts: z
     .array(host)
     .max(20)
@@ -66,6 +85,7 @@ export const externalConnectorInstallationSchema = z.object({
   label: z.string(),
   bundle_id: z.string().describe('The pinned bundle'),
   bundle_version: z.string(),
+  directions: z.array(z.enum(['pull', 'push'])).describe('What the pinned bundle can run'),
   enabled: z.boolean(),
   approved_hosts: z.array(z.string()),
   config: z.record(z.string(), z.string()),
@@ -80,7 +100,7 @@ const workspaceParam = z.object({ workspace: z.string() });
 const codeParams = workspaceParam.extend({ code });
 
 /**
- * Pull connectors supplied by a workspace as JavaScript bundles, run in a sandbox. A bundle is
+ * Pull and push connectors supplied by a workspace as JavaScript bundles, run in a sandbox. A bundle is
  * immutable and pinned by its content; an installation chooses the bundle, the hosts it may
  * request, its settings and its credential. Workspace administrators only.
  */
@@ -98,7 +118,7 @@ export const externalConnectorsContract = {
         path: '/workspaces/{workspace}/external-connectors/bundles',
         successStatus: 201,
         description:
-          'The bundle defines `pull(request)`, called with `{ cursor, config }`, and may call `host.fetch`. Uploading the same source again returns the existing bundle'
+          "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. Uploading the same source again returns the existing bundle"
       })
       .input(
         workspaceParam.extend({

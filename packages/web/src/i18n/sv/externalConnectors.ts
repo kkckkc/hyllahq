@@ -4,7 +4,7 @@ import type { Translation } from '../translation';
 export const externalConnectors: Translation<typeof en.externalConnectors> = {
   title: 'Sandlådekopplingar',
   subtitle:
-    'Hämtkopplingar som levereras som JavaScript-paket. De körs i en sandlåda och kan bara anropa värdar du godkänner.',
+    'Kopplingar som hämtar eller skickar poster och levereras som JavaScript-paket. De körs i en sandlåda och kan bara anropa värdar du godkänner.',
   add: 'Lägg till koppling',
   none: 'Inga sandlådekopplingar är installerade.',
   connector: 'Koppling',
@@ -15,7 +15,8 @@ export const externalConnectors: Translation<typeof en.externalConnectors> = {
   notSet: 'Ingen',
   disabled: 'Avstängd',
   enabled: 'Påslagen',
-  run: 'Kör nu',
+  pull: 'Hämta nu',
+  push: 'Skicka nu',
   disable: 'Stäng av',
   enable: 'Slå på',
   remove: 'Ta bort',

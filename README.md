@@ -523,7 +523,7 @@ Attributes are archived rather than deleted, and select options are retired rath
 stored values stay valid. Everyone signed in can read attributes; administrators manage them under
 `/api/workspaces/{workspace}/attributes` and `.../attribute-groups`, or in the web app. Plugins can
 add attribute types, attributes, groups, entity types, rules, connectors and AI providers under a
-namespaced code; workspaces can also upload sandboxed pull connectors. See
+namespaced code; workspaces can also upload sandboxed pull and push connectors. See
 [docs/plugins.md](docs/plugins.md). Until
 workspaces can be managed there is one, `default`, shared by all users. See `docs/data-model.md` for
 how products and their values will be stored.

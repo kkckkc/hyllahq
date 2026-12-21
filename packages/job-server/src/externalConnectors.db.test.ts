@@ -34,9 +34,19 @@ let baseUrl: string;
 let requests: { cursor: string | null; authorization: string | undefined }[];
 let pages: Record<string, unknown>;
 let dropOnce: string | null;
+/** What the other system was sent by `push`, and how it answers: by default all records are accepted. */
+let pushed: { ids: string[]; authorization: string | undefined }[];
+let dropPushAt: number | null;
+let pushAnswer: (ids: string[]) => unknown;
 
 type Body = Record<string, unknown>;
-type Run = { id: string; status: string; error: string | null; progress: { done: number } };
+type Run = {
+  id: string;
+  status: string;
+  error: string | null;
+  progress: { done: number; changed: number; failed: number };
+  record_errors: { record_ref: string; code: string; message: string }[];
+};
 
 const call = (method: string, path: string, body?: unknown) =>
   app.request(`/api${path}`, {
@@ -112,8 +122,28 @@ const install = (bundleId: string, extra: Body = {}, workspace = 'default') =>
     })
   );
 
-const start = () =>
-  json<Run>(call('POST', `${base}/connectors/sandbox.json/runs`, { direction: 'pull' }));
+const start = (direction: 'pull' | 'push' = 'pull') =>
+  json<Run>(call('POST', `${base}/connectors/sandbox.json/runs`, { direction }));
+
+const pushBundle = `
+globalThis.push = async ({ records, config }) => {
+  const response = await host.fetch({
+    url: config.baseUrl + '/push',
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ids: records.map(record => record.id) })
+  });
+  if (response.status !== 200) throw new Error('The other system answered ' + response.status);
+  return JSON.parse(response.body);
+};`;
+
+/** Another record, so that a push has more than one to send. */
+const addItem = async () => {
+  const types = await json<{ id: string; code: string }[]>(call('GET', `${base}/entity-types`));
+  const typeId = types.find(type => type.code === 'ext.item')!.id;
+  return (await json<{ id: string }>(call('POST', `${base}/entities`, { entity_type_id: typeId })))
+    .id;
+};
 const status = (id: string) => json<Run>(call('GET', `${base}/connector-runs/${id}`));
 
 const values = (entries: Record<string, unknown>) =>
@@ -139,6 +169,9 @@ beforeEach(async () => {
   elapsed = 0;
   requests = [];
   dropOnce = null;
+  pushed = [];
+  dropPushAt = null;
+  pushAnswer = ids => ({ results: ids.map(id => ({ id, status: 'ok' })) });
   db = await createTestDatabase();
   await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
   await syncAllWorkspaces(db, [fixtureExtensionsPlugin]);
@@ -167,7 +200,21 @@ beforeEach(async () => {
     '': { records: [{ match: { id: item }, values: values({ a: 1 }) }], cursor: '1', done: false },
     '1': { records: [{ match: { id: item }, values: values({ b: 2 }) }], cursor: '2', done: true }
   };
-  stub = http.createServer((request, response) => {
+  stub = http.createServer(async (request, response) => {
+    if (request.method === 'POST' && request.url === '/push') {
+      let text = '';
+      for await (const chunk of request) text += String(chunk);
+      const { ids } = JSON.parse(text) as { ids: string[] };
+      pushed.push({ ids, authorization: request.headers.authorization });
+      if (dropPushAt === pushed.length) {
+        dropPushAt = null;
+        request.socket.destroy();
+        return;
+      }
+      response.setHeader('content-type', 'application/json');
+      response.end(JSON.stringify(pushAnswer(ids)));
+      return;
+    }
     const cursor = new URL(request.url!, 'http://stub').searchParams.get('cursor');
     requests.push({ cursor, authorization: request.headers.authorization });
     if (dropOnce === (cursor ?? '')) {
@@ -290,5 +337,140 @@ describe('an external pull connector', () => {
       direction: 'pull'
     });
     expect(run.status).toBe(404);
+  });
+});
+
+describe('an external push connector', () => {
+  const installPush = async (
+    source = pushBundle,
+    extra: Body = {},
+    install_: Body = {},
+    version = '1'
+  ) => {
+    const bundle = await upload('default', source, version, { directions: ['push'], ...extra });
+    await install(bundle.id, install_);
+    return bundle;
+  };
+
+  it('sends the records in batches, with the credential added by the host', async () => {
+    const second = await addItem();
+    await installPush(pushBundle, { push_batch_size: 1 }, { credential: 'token-1' });
+    const { id } = await start('push');
+    await runJobs();
+
+    expect(await status(id)).toMatchObject({
+      status: 'succeeded',
+      progress: { done: 2, changed: 2, failed: 0 }
+    });
+    expect(pushed.map(call => call.ids).sort()).toEqual([[item], [second]].sort());
+    expect(pushed.map(call => call.authorization)).toEqual(['Bearer token-1', 'Bearer token-1']);
+  });
+
+  it('reports the records the other system refuses and goes on', async () => {
+    const second = await addItem();
+    pushAnswer = ids => ({
+      results: ids.map(id =>
+        id === second ? { id, status: 'error', message: 'Unknown SKU' } : { id, status: 'ok' }
+      )
+    });
+    await installPush();
+    const { id } = await start('push');
+    await runJobs();
+
+    expect(await status(id)).toMatchObject({
+      status: 'succeeded',
+      progress: { done: 2, changed: 1, failed: 1 },
+      record_errors: [{ record_ref: second, code: 'rejected', message: 'Unknown SKU' }]
+    });
+  });
+
+  it('retries with the bundle it started with, from the last committed batch', async () => {
+    const second = await addItem();
+    await installPush(pushBundle, { push_batch_size: 1 });
+    // The connection breaks on the second request; the first record is committed by then
+    dropPushAt = 2;
+    const { id } = await start('push');
+    await runJobs();
+    expect(await status(id)).toMatchObject({ status: 'queued', progress: { done: 0 } });
+
+    // A newer version is pinned meanwhile; it would fail if the retry ran it
+    await installPush(`globalThis.push = async () => { throw new Error('v2'); };`, {}, {}, '2');
+    elapsed = 3_600_000;
+    await runJobs();
+
+    expect(await status(id)).toMatchObject({ status: 'succeeded', progress: { done: 2 } });
+    // Both records are sent in one chunk of the job, so the chunk is sent again as a whole
+    expect(pushed.map(call => call.ids)).toEqual([[item], [second], [item], [second]]);
+  });
+
+  it('fails a run that is over its CPU budget', async () => {
+    await installPush(`globalThis.push = async () => { for (;;) {} };`);
+    const { id } = await start('push');
+    await runJobs({ cpuMs: 300 });
+    expect(await status(id)).toMatchObject({ status: 'failed' });
+    expect((await status(id)).error).toContain('CPU');
+  });
+
+  it('fails a run whose results do not answer for each record', async () => {
+    await installPush();
+    for (const answer of [
+      () => ({ results: [] }),
+      (ids: string[]) => ({ results: [...ids, 'other'].map(id => ({ id, status: 'ok' })) }),
+      (ids: string[]) => ({ results: [...ids, ...ids].map(id => ({ id, status: 'ok' })) }),
+      () => ({ results: 'ok' })
+    ]) {
+      pushAnswer = answer;
+      const { id } = await start('push');
+      await runJobs();
+      expect(await status(id)).toMatchObject({ status: 'failed', progress: { done: 0 } });
+      expect((await status(id)).error).toContain('invalid result');
+    }
+  });
+
+  it('fails a run that requests a host that is not approved', async () => {
+    await installPush(
+      pushBundle,
+      { allowed_hosts: ['127.0.0.1', 'localhost'] },
+      { config: { baseUrl: baseUrl.replace('127.0.0.1', 'localhost') } }
+    );
+    const { id } = await start('push');
+    await runJobs();
+    expect(await status(id)).toMatchObject({ status: 'failed' });
+    expect((await status(id)).error).toContain('not approved');
+    expect(pushed).toEqual([]);
+  });
+
+  it('runs only the directions the bundle declares', async () => {
+    const bundle = await upload('default', jsonBundle);
+    await install(bundle.id);
+    const refused = await call('POST', `${base}/connectors/sandbox.json/runs`, {
+      direction: 'push'
+    });
+    expect(refused.status).toBe(400);
+
+    await installPush();
+    const listed = await json<{ connectors: { code: string; directions: string[] }[] }[]>(
+      call('GET', `${base}/extensions`)
+    );
+    expect(listed.flatMap(plugin => plugin.connectors)).toContainEqual(
+      expect.objectContaining({ code: 'sandbox.json', directions: ['push'] })
+    );
+    expect(
+      (await call('POST', `${base}/connectors/sandbox.json/runs`, { direction: 'pull' })).status
+    ).toBe(400);
+  });
+
+  it('gives the guest only the records of its own workspace', async () => {
+    await json(call('POST', '/workspaces', { id: 'shop', name: 'Shop' }));
+    await installPush();
+    const other = await call('POST', '/workspaces/shop/connectors/sandbox.json/runs', {
+      direction: 'push'
+    });
+    expect(other.status).toBe(404);
+
+    const { id } = await start('push');
+    await runJobs();
+    expect(await status(id)).toMatchObject({ status: 'succeeded' });
+    expect(pushed.flatMap(call => call.ids)).toEqual([item]);
   });
 });

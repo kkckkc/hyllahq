@@ -97,11 +97,23 @@ const push = async (
     job.signal.throwIfAborted();
     const ids = await db.entities.listEntityIdsAfter(workspaceId, {}, after, PUSH_CHUNK_RECORDS);
     if (ids.length === 0) return;
-    await connector.push(await toConnectorRecords(db, workspaceId, ids, codes), context);
+    const records = await toConnectorRecords(db, workspaceId, ids, codes);
+    const outcome = await connector.push(records, context);
+    // A push that reports nothing was accepted whole
+    const rejected = (outcome?.results ?? []).filter(result => result.status === 'error');
     after = ids.at(-1)!;
     await job.commitChunk(async () => ({
       done: ids.length,
-      changed: ids.length,
+      changed: ids.length - rejected.length,
+      failed: rejected.length,
+      errors: rejected.map(result => ({
+        entity_id: result.id,
+        field: null,
+        code: 'rejected',
+        message: result.message ?? 'The connector refused the record',
+        record_ref: result.id,
+        record_key: null
+      })),
       checkpoint: { after } satisfies PushCheckpoint
     }));
   }
@@ -237,9 +249,6 @@ export const createConnectorJob = (
     let connector: PluginConnector;
     let config: unknown;
     if (isExternalConnector(code)) {
-      if (direction !== 'pull') {
-        throw new PermanentJobError(`The connector '${code}' cannot ${direction}`);
-      }
       const loaded = await loadExternalConnector(
         db,
         external,

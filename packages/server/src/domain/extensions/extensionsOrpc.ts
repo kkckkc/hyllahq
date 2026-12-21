@@ -7,6 +7,7 @@ import type { FileStorage } from '../../storage/fileStorage';
 import { findConnector } from '../../plugins/extensions';
 import {
   EXTERNAL_PLUGIN_CODE,
+  directionsOf,
   EXTERNAL_PREFIX,
   externalCodeOf,
   isExternalConnector
@@ -146,13 +147,22 @@ const router = base.router({
   extensions: {
     list: extensions.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
+      const bundles = new Map(
+        (await context.db.externalConnectors.listBundles(input.workspace)).map(b => [b.id, b])
+      );
       const external = (await context.db.externalConnectors.listInstallations(input.workspace))
         .filter(installation => installation.enabled)
-        .map(installation => ({
-          code: `${EXTERNAL_PREFIX}${installation.code}`,
-          label: installation.code,
-          directions: ['pull' as const]
-        }));
+        .flatMap(installation => {
+          const bundle = bundles.get(installation.bundle_id);
+          if (!bundle) return [];
+          return [
+            {
+              code: `${EXTERNAL_PREFIX}${installation.code}`,
+              label: installation.code,
+              directions: [...directionsOf(bundle.manifest)]
+            }
+          ];
+        });
       const plugins = listInstalledPlugins().map(plugin => {
         const item = ({ code, label }: { code: string; label: string }) => ({
           code: `${plugin.code}.${code}`,
@@ -194,8 +204,14 @@ const router = base.router({
         if (!installation.enabled) {
           throw new ORPCError('BAD_REQUEST', { message: 'The connector is disabled' });
         }
-        if (input.direction !== 'pull') {
-          throw new ORPCError('BAD_REQUEST', { message: 'The connector cannot push' });
+        const bundle = found(
+          await context.db.externalConnectors.getBundle(input.workspace, installation.bundle_id),
+          'Connector not found'
+        );
+        if (!directionsOf(bundle.manifest).includes(input.direction)) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: `The connector cannot ${input.direction}`
+          });
         }
         // Retries of the run use this bundle, also when another is pinned meanwhile
         bundleId = installation.bundle_id;

@@ -91357,6 +91357,25 @@
                             "maxLength": 50,
                             "description": "Shown to administrators; pinned by content"
                           },
+                          "directions": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 2,
+                            "items": {
+                              "enum": [
+                                "pull",
+                                "push"
+                              ],
+                              "type": "string"
+                            },
+                            "description": "The functions the bundle defines, `pull` and/or `push`; `pull` when left out"
+                          },
+                          "push_batch_size": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "The most records one call of `push` gets; 100 when left out"
+                          },
                           "allowed_hosts": {
                             "type": "array",
                             "maxItems": 20,
@@ -91424,7 +91443,7 @@
       },
       "post": {
         "operationId": "externalConnectors.uploadBundle",
-        "description": "The bundle defines `pull(request)`, called with `{ cursor, config }`, and may call `host.fetch`. Uploading the same source again returns the existing bundle\n\nAccess: `members.manage` in the workspace.",
+        "description": "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. Uploading the same source again returns the existing bundle\n\nAccess: `members.manage` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -91462,6 +91481,25 @@
                         "minLength": 1,
                         "maxLength": 50,
                         "description": "Shown to administrators; pinned by content"
+                      },
+                      "directions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 2,
+                        "items": {
+                          "enum": [
+                            "pull",
+                            "push"
+                          ],
+                          "type": "string"
+                        },
+                        "description": "The functions the bundle defines, `pull` and/or `push`; `pull` when left out"
+                      },
+                      "push_batch_size": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100,
+                        "description": "The most records one call of `push` gets; 100 when left out"
                       },
                       "allowed_hosts": {
                         "type": "array",
@@ -91564,6 +91602,25 @@
                           "minLength": 1,
                           "maxLength": 50,
                           "description": "Shown to administrators; pinned by content"
+                        },
+                        "directions": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 2,
+                          "items": {
+                            "enum": [
+                              "pull",
+                              "push"
+                            ],
+                            "type": "string"
+                          },
+                          "description": "The functions the bundle defines, `pull` and/or `push`; `pull` when left out"
+                        },
+                        "push_batch_size": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "The most records one call of `push` gets; 100 when left out"
                         },
                         "allowed_hosts": {
                           "type": "array",
@@ -91672,6 +91729,17 @@
                       "bundle_version": {
                         "type": "string"
                       },
+                      "directions": {
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "pull",
+                            "push"
+                          ],
+                          "type": "string"
+                        },
+                        "description": "What the pinned bundle can run"
+                      },
                       "enabled": {
                         "type": "boolean"
                       },
@@ -91707,6 +91775,7 @@
                       "label",
                       "bundle_id",
                       "bundle_version",
+                      "directions",
                       "enabled",
                       "approved_hosts",
                       "config",
@@ -91826,6 +91895,17 @@
                     "bundle_version": {
                       "type": "string"
                     },
+                    "directions": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "pull",
+                          "push"
+                        ],
+                        "type": "string"
+                      },
+                      "description": "What the pinned bundle can run"
+                    },
                     "enabled": {
                       "type": "boolean"
                     },
@@ -91861,6 +91941,7 @@
                     "label",
                     "bundle_id",
                     "bundle_version",
+                    "directions",
                     "enabled",
                     "approved_hosts",
                     "config",
@@ -91940,6 +92021,17 @@
                     "bundle_version": {
                       "type": "string"
                     },
+                    "directions": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "pull",
+                          "push"
+                        ],
+                        "type": "string"
+                      },
+                      "description": "What the pinned bundle can run"
+                    },
                     "enabled": {
                       "type": "boolean"
                     },
@@ -91975,6 +92067,7 @@
                     "label",
                     "bundle_id",
                     "bundle_version",
+                    "directions",
                     "enabled",
                     "approved_hosts",
                     "config",

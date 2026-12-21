@@ -187,12 +187,12 @@ differs from a value set by hand, and runs rules.
 
 ## External (sandboxed) connectors
 
-A workspace administrator can add a **pull** connector without rebuilding HyllaHQ, by uploading a
+A workspace administrator can add a **pull** or **push** connector without rebuilding HyllaHQ, by uploading a
 JavaScript bundle. It is run in [QuickJS](https://github.com/justjake/quickjs-emscripten) in an executor
 process of its own, so the code of one workspace cannot reach the database, the file system, the
-environment or the credentials of the server, or the data of another workspace. Only pull connectors
-can be supplied this way; rules, attribute types, AI and translation providers, push and browser
-widgets are still built in.
+environment or the credentials of the server, or the data of another workspace. Only connectors
+can be supplied this way; rules, attribute types, AI and translation providers and browser widgets
+are still built in.
 
 A bundle comes with a manifest:
 
@@ -202,6 +202,7 @@ A bundle comes with a manifest:
   "code": "json",
   "label": "JSON over HTTP",
   "version": "1.0.0",
+  "directions": ["pull"],
   "allowed_hosts": ["connector.example.com", "*.cdn.example.com"],
   "config_fields": [{ "key": "url", "label": "Address", "required": true }]
 }
@@ -216,6 +217,36 @@ globalThis.pull = async ({ cursor, config }) => {
   return JSON.parse(response.body);
 };
 ```
+
+`directions` names the functions the bundle defines, `pull` and/or `push` (`pull` when left out), and
+a run can only go in a direction the pinned bundle declares.
+
+A bundle that declares `push` defines `push`, which gets a batch of records and the settings, and
+answers for **each** record:
+
+```js
+globalThis.push = async ({ records, config }) => {
+  const response = await host.fetch({
+    url: config.url,
+    method: 'POST',
+    body: JSON.stringify(records)
+  });
+  return { results: records.map(record => ({ id: record.id, status: 'ok' })) };
+};
+```
+
+- `records` are the records of a built-in push connector (`id`, `status`, `identifiers` and the
+  `values` the record shows). A run sends every record of the workspace, and never those of another.
+- `results` has one entry per record, by `id`: `{ id, status: 'ok' }` or `{ id, status: 'error',
+  message? }`. An `error` is a refusal that sending again would not change; it is reported on the
+  run for that record and the run goes on. A result that leaves out a record, repeats one or names
+  one that was not sent fails the run. A guest that throws, or a request that fails, fails the batch.
+- Batches are at most `push_batch_size` records (up to 100) and, as JSON, under the payload limit;
+  `push` is called once for each, in an executor of its own. A record that alone is over the limit
+  is reported as an error and not sent.
+- A run is in chunks of 100 records and its progress is committed after each chunk. After a failure
+  the chunk that was not committed is sent again, with the bundle the run started with, so the
+  other system must accept a record twice; use the record `id` as the key.
 
 `host.fetch({ url, method?, headers?, body? })` is the only thing the guest can call. It resolves to
 `{ status, headers, body }` with the body as text. `method` is `GET` or `POST`.
@@ -242,14 +273,14 @@ The API is under `/api/workspaces/{workspace}/external-connectors`, for administ
   does not count), wall-clock time (`..._WALL_CLOCK_MS`, after which the executor is killed), memory
   (`..._MEMORY_MB`), number of requests (`..._MAX_FETCHES`) and the size of a request, a response and
   the page (`..._MAX_PAYLOAD_BYTES`).
-- **The page** is validated before anything is written. A page that is invalid, a limit that is
-  exceeded, a refused request and an error of the guest fail the run at once. A broken connection is
+- **The page** (or, for a push, the results) is validated before anything is written. A page that is
+  invalid, a limit that is exceeded, a refused request and an error of the guest fail the run at once. A broken connection is
   tried again.
 - **Retries** run the bundle the run was started with, also if another version is pinned meanwhile,
   and continue from the cursor of the last committed page.
 
 The example in `packages/plugin-example/external/json-connector.js` is the JSON connector above as a
-bundle.
+bundle, and `json-push-connector.js` is a push connector.
 
 ## DAM connectors
 

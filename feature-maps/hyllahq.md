@@ -1237,10 +1237,12 @@
       Plugins built into the server can add entity types, attributes and groups under a namespaced code, which only the
       plugin changes.
     - @id:hh.extensibility.plugin-sandboxed-connectors @status:partial
-      A workspace administrator can upload a pull connector as a JavaScript bundle, pin an immutable version, approve the
+      A workspace administrator can upload a pull or push connector as a JavaScript bundle, pin an immutable version, approve the
       hosts it may request and give it a credential, then run it, disable it or remove it without rebuilding HyllaHQ.
       The bundle runs in a sandbox with limits on CPU, memory, time and payloads, its pages are validated and written
-      through the import path, and retries continue from the last committed page with the same version.
+      through the import path, and retries continue from the last committed page with the same version. A push bundle is
+      sent the workspace's records in batches and answers for each record; refused records are reported on the run and
+      a failed run resumes from the last committed chunk.
     - @id:hh.extensibility.plugin-attribute-types @status:partial
       Plugins built into the server and web app can add attribute types with their own validation, search, CSV cells and
       input. Core types use the same contract.
