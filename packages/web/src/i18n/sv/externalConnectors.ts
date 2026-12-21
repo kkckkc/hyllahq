@@ -17,6 +17,7 @@ export const externalConnectors: Translation<typeof en.externalConnectors> = {
   enabled: 'Påslagen',
   translates: 'Översättningstjänst',
   aiProvider: 'AI-leverantör',
+  rules: 'Regler',
   usageTitle: 'AI-användning, senaste 30 dagarna',
   operation: 'Åtgärd',
   calls: 'Anrop',

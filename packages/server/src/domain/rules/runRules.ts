@@ -6,6 +6,7 @@ import { listRules } from '../../plugins/extensions';
 import { createLogger } from '../../utils/logger';
 import { policiesByAttribute } from '../attributes/attributePolicy';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
+import { loadExternalSets, unitsOfExternalSets } from './externalRules';
 import { resolveValue } from '../values/resolveValue';
 import type * as values from '../values/valueService';
 import {
@@ -13,6 +14,7 @@ import {
   addressKey,
   orderUnits,
   RuleProblem,
+  RuleSkip,
   type RuleUnit,
   ruleSource,
   unitsOfPluginRule,
@@ -39,10 +41,13 @@ export type ValueFunctions = {
 const loadUnits = async (tx: DatabaseAdapter, workspaceId: string) => {
   const stored = (await tx.rules.listRules(workspaceId)).filter(rule => rule.enabled);
   const plugin = listRules();
-  if (stored.length === 0 && plugin.length === 0) return [];
+  const sets = await loadExternalSets(tx, workspaceId);
+  if (stored.length === 0 && plugin.length === 0 && sets.length === 0) return [];
   const attributes = await tx.attributes.listAttributes(workspaceId, true);
+  const external = unitsOfExternalSets(workspaceId, sets, attributes);
   return orderUnits([
     ...plugin.flatMap(rule => unitsOfPluginRule(rule, attributes)),
+    ...external,
     ...stored.flatMap(rule => unitsOfRule(rule, attributes))
   ]).ordered;
 };
@@ -151,10 +156,20 @@ const evaluate = async (
       !inherits()
     ) {
       try {
-        value = unit.compute(input =>
+        value = await unit.compute(input =>
           allowed.has(input.attributeId) ? shown(all, input)?.value : undefined
         );
       } catch (error) {
+        if (error instanceof RuleSkip) {
+          // The record keeps what the rule wrote before
+          problems.push({
+            rule: unit.code,
+            target: unit.target,
+            code: error.code,
+            message: error.message
+          });
+          continue;
+        }
         if (!(error instanceof RuleProblem)) {
           logger.error(`Rule '${unit.code}' failed on entity ${entityId}`, error);
           continue;

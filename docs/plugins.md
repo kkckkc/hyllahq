@@ -187,11 +187,10 @@ differs from a value set by hand, and runs rules.
 
 ## External (sandboxed) connectors
 
-A workspace administrator can add a **pull** or **push** connector, or a **translation service**, without rebuilding HyllaHQ, by uploading a
+A workspace administrator can add a **pull** or **push** connector, a **translation service**, an **AI provider** or **rules**, without rebuilding HyllaHQ, by uploading a
 JavaScript bundle. It is run in [QuickJS](https://github.com/justjake/quickjs-emscripten) in an executor
 process of its own, so the code of one workspace cannot reach the database, the file system, the
-environment or the credentials of the server, or the data of another workspace. Only connectors and translation services
-can be supplied this way; rules, attribute types, AI providers and browser widgets
+environment or the credentials of the server, or the data of another workspace. Attribute types and browser widgets
 are still built in.
 
 A bundle comes with a manifest:
@@ -279,6 +278,25 @@ globalThis.translate = async ({ source_locale, target_locale, segments, config }
   now, for the editor to accept; nothing is saved. To keep it quick, the executors are started ahead of
   time: `EXTERNAL_CONNECTOR_WARM_EXECUTORS` (default 2, 0 starts one per call) are kept waiting. An executor
   takes **one** invocation and is then ended, so the state of one run never reaches another.
+
+A bundle that declares `rule` defines **rules** that run inside a write, like the [rules of plugins](#rules). The manifest
+lists them: `"rules": [{ "code", "label", "inputs": [attribute codes], "target": attribute code }]`. The bundle defines
+`derive({ rule, values, config })`, where `values` holds only the inputs the record shows, and returns `{ value }` for
+the target, or `{}` for none, which removes the value the rule wrote. The rule runs as `sandbox.<installation>.<rule>`
+and writes as `rule:sandbox.<installation>.<rule>`; the host checks the value as it checks any other, and an
+attribute policy can leave it out. A rule is a pure function of its input:
+
+- It gets no `host.fetch`, no clock (`Date.now()` is always 0) and no `Math.random`, so the same input gives the same
+  answer. Each executor takes one call, from the same pool as other bundles.
+- It has a budget of its own, `EXTERNAL_RULE_CPU_MS` (default 50) and `EXTERNAL_RULE_WALL_CLOCK_MS` (default 250).
+- **A rule never fails the write.** On a timeout, a crash, a limit or a result that is not `{ value }`, the target keeps the
+  value it had, the write goes on, and the failure is logged and reported as a problem of the rule.
+  After 5 failures in a row an installation's rules are left alone for 60 seconds, so that a broken bundle does not
+  make every write wait. The answer for one input is reused within a write.
+- Rules of bundles read and write values without a locale or channel only, and run in the order their inputs and
+  targets require, among the other rules.
+
+An example is `packages/plugin-example/external/json-rule.js`.
 
 A bundle that declares `ai` is an **AI provider**. `ai_operations` names the functions it defines, `suggest`,
 `classify`, `tag` and/or `describe` (alt text); all of them when left out. Each is called with

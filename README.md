@@ -390,6 +390,8 @@ job server (`import.csv-values`, `export.csv-values`). The Jobs page in the web 
 | `EXTERNAL_CONNECTOR_MAX_FETCHES`            | 20                      |
 | `EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES`      | 2000000                 |
 | `EXTERNAL_CONNECTOR_WARM_EXECUTORS`         | 2                       |
+| `EXTERNAL_RULE_CPU_MS`                      | 50                      |
+| `EXTERNAL_RULE_WALL_CLOCK_MS`               | 250                     |
 | `EXTERNAL_CONNECTOR_ALLOW_PRIVATE_NETWORKS` | true outside production |
 
 ### Change events and webhooks

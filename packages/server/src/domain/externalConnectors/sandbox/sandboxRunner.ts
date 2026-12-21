@@ -24,6 +24,8 @@ export type SandboxRun = {
   approvedHosts: readonly string[];
   credential: string | null;
   signal?: AbortSignal;
+  /** Tighter budgets than the configured ones, as for a rule in a write; `maxFetches: 0` gives no requests. */
+  budget?: { cpuMs?: number; wallClockMs?: number; maxFetches?: number };
   /** Receives the text the guest streams with `host.emit` */
   onEmit?: (chunk: string) => void;
   /** Replaces the requests the host makes; for tests. */
@@ -114,10 +116,11 @@ export const runInSandbox = async (
   run: SandboxRun,
   config: ExternalConnectorConfig
 ): Promise<{ page: unknown; logs: string[] }> => {
+  const wallClockMs = run.budget?.wallClockMs ?? config.wallClockMs;
   const limits: SandboxLimits = {
-    cpuMs: config.cpuMs,
+    cpuMs: run.budget?.cpuMs ?? config.cpuMs,
     memoryBytes: config.memoryBytes,
-    maxFetches: config.maxFetches,
+    maxFetches: run.budget?.maxFetches ?? config.maxFetches,
     maxPayloadBytes: config.maxPayloadBytes
   };
   const child = takeExecutor(config);
@@ -125,7 +128,7 @@ export const runInSandbox = async (
     approvedHosts: run.approvedHosts,
     credential: run.credential,
     allowPrivateNetworks: config.allowPrivateNetworks,
-    timeoutMs: Math.min(config.wallClockMs, 30_000),
+    timeoutMs: Math.min(wallClockMs, 30_000),
     maxResponseBytes: config.maxPayloadBytes,
     maxRequestBytes: config.maxPayloadBytes,
     ...(run.signal ? { signal: run.signal } : {})
@@ -145,11 +148,9 @@ export const runInSandbox = async (
     const timer = setTimeout(
       () =>
         finish(() =>
-          reject(
-            new SandboxError('timeout', `The connector ran longer than ${config.wallClockMs} ms`)
-          )
+          reject(new SandboxError('timeout', `The connector ran longer than ${wallClockMs} ms`))
         ),
-      config.wallClockMs
+      wallClockMs
     );
     const onAbort = () =>
       finish(() => reject(run.signal?.reason ?? new Error('The run was aborted')));

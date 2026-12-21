@@ -12,7 +12,7 @@ export const EXTERNAL_CONNECTOR_MAX_PUSH_BATCH = 100;
 export const EXTERNAL_CONNECTOR_MAX_TRANSLATE_BATCH = 100;
 
 /** The functions a bundle can define. */
-export const externalConnectorDirectionSchema = z.enum(['pull', 'push', 'translate', 'ai']);
+export const externalConnectorDirectionSchema = z.enum(['pull', 'push', 'translate', 'ai', 'rule']);
 
 /** The operations of an AI provider bundle: the functions it defines. */
 export const externalAiOperationSchema = z.enum(['suggest', 'classify', 'tag', 'describe']);
@@ -42,57 +42,87 @@ const host = z
     'Give a host name without a scheme or a path'
   );
 
-export const externalConnectorManifestSchema = z.object({
-  manifest_version: z.literal(EXTERNAL_CONNECTOR_MANIFEST_VERSION),
+/** The most rules one bundle may declare. */
+export const EXTERNAL_RULES_MAX = 10;
+
+/** A rule of a bundle: it reads the inputs and sets the target, all given by attribute code. */
+export const externalRuleDeclarationSchema = z.object({
   code,
   label: z.string().trim().min(1).max(100),
-  version: z.string().trim().min(1).max(50).describe('Shown to administrators; pinned by content'),
-  directions: z
-    .array(externalConnectorDirectionSchema)
-    .min(1)
-    .max(4)
-    .optional()
-    .describe(
-      'What the bundle does, `pull`, `push`, `translate` and/or `ai`; `pull` when left out'
-    ),
-  ai_operations: z
-    .array(externalAiOperationSchema)
-    .min(1)
-    .max(4)
-    .optional()
-    .describe(
-      'The functions of an `ai` bundle, `suggest`, `classify`, `tag` and/or `describe`; all of them when left out'
-    ),
-  translate_batch_size: z
-    .number()
-    .int()
-    .min(1)
-    .max(EXTERNAL_CONNECTOR_MAX_TRANSLATE_BATCH)
-    .optional()
-    .describe('The most segments one call of `translate` gets; 50 when left out'),
-  push_batch_size: z
-    .number()
-    .int()
-    .min(1)
-    .max(EXTERNAL_CONNECTOR_MAX_PUSH_BATCH)
-    .optional()
-    .describe('The most records one call of `push` gets; 100 when left out'),
-  allowed_hosts: z
-    .array(host)
-    .max(20)
-    .describe('The hosts the bundle may request; an installation approves some of them'),
-  config_fields: z
-    .array(
-      z.object({
-        key: z.string().regex(/^[a-z][a-zA-Z0-9_]{0,31}$/),
-        label: z.string().trim().min(1).max(100),
-        required: z.boolean().default(false)
-      })
-    )
-    .max(20)
-    .default([])
-    .describe('The settings of an installation, given to the bundle as text')
+  inputs: z.array(z.string().min(1).max(100)).min(1).max(10),
+  target: z.string().min(1).max(100)
 });
+
+export type ExternalRuleDeclaration = z.infer<typeof externalRuleDeclarationSchema>;
+
+export const externalConnectorManifestSchema = z
+  .object({
+    manifest_version: z.literal(EXTERNAL_CONNECTOR_MANIFEST_VERSION),
+    code,
+    label: z.string().trim().min(1).max(100),
+    version: z
+      .string()
+      .trim()
+      .min(1)
+      .max(50)
+      .describe('Shown to administrators; pinned by content'),
+    directions: z
+      .array(externalConnectorDirectionSchema)
+      .min(1)
+      .max(5)
+      .optional()
+      .describe(
+        'What the bundle does, `pull`, `push`, `translate`, `ai` and/or `rule`; `pull` when left out'
+      ),
+    ai_operations: z
+      .array(externalAiOperationSchema)
+      .min(1)
+      .max(4)
+      .optional()
+      .describe(
+        'The functions of an `ai` bundle, `suggest`, `classify`, `tag` and/or `describe`; all of them when left out'
+      ),
+    translate_batch_size: z
+      .number()
+      .int()
+      .min(1)
+      .max(EXTERNAL_CONNECTOR_MAX_TRANSLATE_BATCH)
+      .optional()
+      .describe('The most segments one call of `translate` gets; 50 when left out'),
+    push_batch_size: z
+      .number()
+      .int()
+      .min(1)
+      .max(EXTERNAL_CONNECTOR_MAX_PUSH_BATCH)
+      .optional()
+      .describe('The most records one call of `push` gets; 100 when left out'),
+    rules: z
+      .array(externalRuleDeclarationSchema)
+      .max(EXTERNAL_RULES_MAX)
+      .optional()
+      .describe('The rules of a `rule` bundle; each is run by `derive` as the record changes'),
+    allowed_hosts: z
+      .array(host)
+      .max(20)
+      .describe('The hosts the bundle may request; an installation approves some of them'),
+    config_fields: z
+      .array(
+        z.object({
+          key: z.string().regex(/^[a-z][a-zA-Z0-9_]{0,31}$/),
+          label: z.string().trim().min(1).max(100),
+          required: z.boolean().default(false)
+        })
+      )
+      .max(20)
+      .default([])
+      .describe('The settings of an installation, given to the bundle as text')
+  })
+  .refine(
+    manifest =>
+      !(manifest.directions ?? []).includes('rule') ||
+      (manifest.rules !== undefined && manifest.rules.length > 0),
+    { message: 'A bundle with the direction `rule` declares its rules', path: ['rules'] }
+  );
 
 export type ExternalConnectorManifest = z.infer<typeof externalConnectorManifestSchema>;
 

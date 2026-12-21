@@ -1266,6 +1266,11 @@
       records, tagging images and writing alt text, its proposals are reviewed the same way, and a suggestion shows
       the text as it is written. Tokens and cost the bundle reports are totalled per provider and operation for the
       last 30 days.
+    - @id:hh.extensibility.plugin-sandboxed-rules @status:partial
+      A workspace administrator can install rules as a sandboxed bundle with the same pinned version. They derive
+      values from other values inside the write that changed an input, like rules of plugins, with a small time budget,
+      no network and no clock. A rule that fails or is too slow leaves the value as it was and never fails the write; an
+      installation that keeps failing is paused for a minute.
     - @id:hh.extensibility.plugin-attribute-types @status:partial
       Plugins built into the server and web app can add attribute types with their own validation, search, CSV cells and
       input. Core types use the same contract.

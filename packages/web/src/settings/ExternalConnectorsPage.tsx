@@ -137,6 +137,9 @@ export const ExternalConnectorsPage = () => {
                     {connector.directions.includes('ai') && (
                       <code className={pageStyles.chip}>{t('externalConnectors.aiProvider')}</code>
                     )}
+                    {connector.directions.includes('rule') && (
+                      <code className={pageStyles.chip}>{t('externalConnectors.rules')}</code>
+                    )}
                     {connector.directions
                       .flatMap(direction =>
                         direction === 'pull' || direction === 'push' ? [direction] : []
