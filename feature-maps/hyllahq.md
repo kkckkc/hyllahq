@@ -1068,7 +1068,9 @@
       A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every
       record the channel is sent at its syndication level: required values that are missing (a value a fallback locale
       supplies only warns), values that break a rule, missing alt text, asset rules that are not met, required
-      documents that are missing or expired and rejections the channel reported. Issues shared by several variants are listed once, each links to where it is fixed, and a
+      documents that are missing or expired, components of a bundle or kit (a relation of an acyclic type) that are
+      archived, and rejections the channel reported. The archive dialog warns about the bundles and kits that hold the
+      record. Issues shared by several variants are listed once, each links to where it is fixed, and a
       colour × size grid or list shows which variants are ready. A preview shows what the channel receives of a chosen
       variant and locale, exactly as its export holds it.
 

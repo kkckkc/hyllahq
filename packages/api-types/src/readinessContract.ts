@@ -11,7 +11,8 @@ export type ReadinessStatus = z.infer<typeof readinessStatusSchema>;
  * missing in the locale but a fallback locale supplies it; invalid: a value breaks a rule;
  * rule_warning: a value breaks a rule that only warns; asset_rule: the assets do not meet a rule
  * of the channel; alt_text: an image lacks alt text; document: a required document is missing,
- * expired or expires soon; rejected: the channel refused the record.
+ * expired or expires soon; rejected: the channel refused the record; archived_component: a bundle
+ * or kit holds an archived record.
  */
 export const READINESS_ISSUE_CODES = [
   'required',
@@ -21,7 +22,8 @@ export const READINESS_ISSUE_CODES = [
   'asset_rule',
   'alt_text',
   'document',
-  'rejected'
+  'rejected',
+  'archived_component'
 ] as const;
 export const readinessIssueCodeSchema = z.enum(READINESS_ISSUE_CODES);
 export type ReadinessIssueCode = z.infer<typeof readinessIssueCodeSchema>;
@@ -68,7 +70,15 @@ export const readinessIssueSchema = z.object({
     .string()
     .nullable()
     .describe('For document: the last day of use of the document, YYYY-MM-DD, when it has one'),
-  rejection: rejectionSchema.nullable()
+  rejection: rejectionSchema.nullable(),
+  component_id: z
+    .string()
+    .nullable()
+    .describe('For archived_component: the archived record the bundle or kit holds'),
+  component_title: z
+    .string()
+    .nullable()
+    .describe('For archived_component: its title; null when it has none or cannot be read')
 });
 export type ReadinessIssue = z.infer<typeof readinessIssueSchema>;
 

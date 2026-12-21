@@ -18,6 +18,7 @@ export const archive = {
   affected: 'Also affected',
   nothingAffected: 'Nothing else is affected.',
   relation: '{{type}}: {{title}}',
+  bundle: '{{title}} ({{type}}) cannot be sent to a channel until the component is restored.',
   reviews_one: '{{count, num}} open review is closed.',
   reviews_other: '{{count, num}} open reviews are closed.',
   translationValues_one: '{{count, num}} value at a translation service is cancelled.',

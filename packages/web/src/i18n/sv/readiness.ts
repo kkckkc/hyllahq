@@ -50,6 +50,11 @@ export const readiness: Translation<typeof en.readiness> = {
     'Sista användningsdag var {{date}}. Länka ett giltigt dokument för att släppa den.',
   documentExpiringDetail: 'Sista användningsdag är {{date}}. Länka ett nytt dokument före dess.',
   sourceDocuments: 'Dokument',
+  archivedComponent: 'Innehåller {{title}}, som är arkiverad',
+  archivedComponentUntitled: 'en arkiverad post',
+  archivedComponentDetail:
+    'En bundle eller ett kit skickas inte medan en komponent är arkiverad. Återställ komponenten eller ta bort den från bundlen.',
+  sourceBundle: 'Bundle',
   rejected: 'Avvisad av kanalen',
   rejectedField: 'Avvisad av kanalen: {{field}}',
   reportedAt: 'rapporterad {{date}}',

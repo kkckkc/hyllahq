@@ -21,6 +21,7 @@ export const archive: Translation<typeof en.archive> = {
   affected: 'Påverkas också',
   nothingAffected: 'Inget annat påverkas.',
   relation: '{{type}}: {{title}}',
+  bundle: '{{title}} ({{type}}) kan inte skickas till en kanal förrän komponenten är återställd.',
   reviews_one: '{{count, num}} öppen granskning stängs.',
   reviews_other: '{{count, num}} öppna granskningar stängs.',
   translationValues_one: '{{count, num}} värde hos en översättningstjänst avbryts.',

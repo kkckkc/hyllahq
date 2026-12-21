@@ -14,6 +14,14 @@ const redirectUrl = z
   .max(2000)
   .describe('Where a web shop should send visitors of the product page');
 
+const impactRelationSchema = z.object({
+  id: z.string(),
+  type_label: z.string(),
+  entity_id: z.string().describe('The record at the other end'),
+  entity_type_id: z.string(),
+  title: z.string()
+});
+
 export const archiveImpactSchema = z.object({
   variants: z.number().int().describe('Records below this one, which are archived with it'),
   targets: z.array(
@@ -28,15 +36,12 @@ export const archiveImpactSchema = z.object({
         .describe('What the target gets: a feed without the record, unpublish rows, or nothing')
     })
   ),
-  relations: z.array(
-    z.object({
-      id: z.string(),
-      type_label: z.string(),
-      entity_id: z.string().describe('The record at the other end'),
-      entity_type_id: z.string(),
-      title: z.string()
-    })
-  ),
+  relations: z.array(impactRelationSchema),
+  bundles: z
+    .array(impactRelationSchema)
+    .describe(
+      'Bundles and kits that hold the record; they cannot be sent to a channel while it is archived'
+    ),
   change_requests: z.number().int().describe('Open reviews, which archiving closes'),
   translations: z.number().int().describe('Values at a translation service, which are cancelled'),
   releases: z

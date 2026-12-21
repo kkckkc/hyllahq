@@ -21,6 +21,8 @@ export const issueOf = (
   document_status: null,
   document_expires: null,
   rejection: null,
+  component_id: null,
+  component_title: null,
   ...issue
 });
 

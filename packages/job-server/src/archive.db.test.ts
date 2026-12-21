@@ -221,6 +221,34 @@ describe('delisting', () => {
   });
 });
 
+describe('bundles', () => {
+  it('are listed apart from other relations when they hold the record', async () => {
+    await post(`${base}/relation-types`, { code: 'kit', label: 'Kit', acyclic: true });
+    await post(`${base}/relation-types`, { code: 'accessory', label: 'Accessory' });
+    const other = (
+      await post<{ id: string }>(`${base}/entities`, { entity_type_id: typeId, status: 'active' })
+    ).id;
+    await setName(other, 'Bundle');
+    await post(`${base}/relations`, { type_code: 'kit', source_id: other, target_id: gone });
+    await post(`${base}/relations`, { type_code: 'accessory', source_id: kept, target_id: gone });
+
+    const impact = await json<ArchiveImpact>(
+      call('GET', `${base}/entities/${gone}/archive-impact`)
+    );
+    expect(impact.bundles).toMatchObject([
+      { type_label: 'Kit', entity_id: other, title: 'Bundle' }
+    ]);
+    expect(impact.relations).toMatchObject([{ type_label: 'Accessory', entity_id: kept }]);
+
+    // The bundle's own components are not what holds it
+    const bundle = await json<ArchiveImpact>(
+      call('GET', `${base}/entities/${other}/archive-impact`)
+    );
+    expect(bundle.bundles).toEqual([]);
+    expect(bundle.relations).toMatchObject([{ type_label: 'Kit', entity_id: gone }]);
+  });
+});
+
 describe('deleting', () => {
   it('is free for a record that was never released', async () => {
     expect((await remove(gone)).status).toBe(200);

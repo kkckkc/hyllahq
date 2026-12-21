@@ -69,6 +69,9 @@ export const ArchiveDialog = ({
 
   const affected = impact.data
     ? [
+        ...impact.data.bundles.map(bundle =>
+          t('archive.bundle', { type: bundle.type_label, title: bundle.title })
+        ),
         ...impact.data.relations.map(relation =>
           t('archive.relation', { type: relation.type_label, title: relation.title })
         ),

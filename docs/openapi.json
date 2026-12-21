@@ -64350,7 +64350,8 @@
                                           "asset_rule",
                                           "alt_text",
                                           "document",
-                                          "rejected"
+                                          "rejected",
+                                          "archived_component"
                                         ],
                                         "type": "string"
                                       },
@@ -64527,6 +64528,28 @@
                                             "type": "null"
                                           }
                                         ]
+                                      },
+                                      "component_id": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "For archived_component: the archived record the bundle or kit holds"
+                                      },
+                                      "component_title": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "For archived_component: its title; null when it has none or cannot be read"
                                       }
                                     },
                                     "required": [
@@ -64542,7 +64565,9 @@
                                       "document_role",
                                       "document_status",
                                       "document_expires",
-                                      "rejection"
+                                      "rejection",
+                                      "component_id",
+                                      "component_title"
                                     ]
                                   }
                                 },
@@ -67612,6 +67637,38 @@
                         ]
                       }
                     },
+                    "bundles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "type_label": {
+                            "type": "string"
+                          },
+                          "entity_id": {
+                            "type": "string",
+                            "description": "The record at the other end"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type_label",
+                          "entity_id",
+                          "entity_type_id",
+                          "title"
+                        ]
+                      },
+                      "description": "Bundles and kits that hold the record; they cannot be sent to a channel while it is archived"
+                    },
                     "change_requests": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -67652,6 +67709,7 @@
                     "variants",
                     "targets",
                     "relations",
+                    "bundles",
                     "change_requests",
                     "translations",
                     "releases"
@@ -74585,7 +74643,8 @@
                                     "asset_rule",
                                     "alt_text",
                                     "document",
-                                    "rejected"
+                                    "rejected",
+                                    "archived_component"
                                   ],
                                   "type": "string"
                                 },
@@ -74762,6 +74821,28 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "component_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "For archived_component: the archived record the bundle or kit holds"
+                                },
+                                "component_title": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "For archived_component: its title; null when it has none or cannot be read"
                                 }
                               },
                               "required": [
@@ -74777,7 +74858,9 @@
                                 "document_role",
                                 "document_status",
                                 "document_expires",
-                                "rejection"
+                                "rejection",
+                                "component_id",
+                                "component_title"
                               ]
                             },
                             "description": "Blocking issues first"
