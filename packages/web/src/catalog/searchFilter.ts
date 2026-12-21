@@ -17,9 +17,9 @@ export const filterOf = (search: CatalogSearch): EntitySearchFilterInput =>
     withoutUnset({
       q: search.q,
       status: search.status,
-      family_id: search.family,
+      family_ids: search.families,
       catalog: search.catalog,
-      category_id: search.category,
+      category_ids: search.categories,
       channel: search.channel,
       locale: search.locale,
       attribute_filters: search.attributes,
@@ -45,9 +45,9 @@ export const searchOf = (
   withoutUnset({
     q: filter.q,
     status: filter.status,
-    family: filter.family_id,
+    families: filter.family_ids,
     catalog: filter.catalog,
-    category: filter.category_id,
+    categories: filter.category_ids,
     channel: filter.channel,
     locale: filter.locale,
     attributes: filter.attribute_filters,

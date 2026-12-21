@@ -47,14 +47,13 @@ export const facetAttributesOf = (
   attributes: readonly Attribute[],
   entityType: Pick<EntityType, 'id' | 'base_group_ids'>,
   families: readonly Pick<Family, 'id' | 'group_ids'>[],
-  familyId?: string
+  familyIds: readonly string[] = []
 ) => {
-  const selected = families.find(family => family.id === familyId);
-  const groupIds = new Set(
-    selected
-      ? [...entityType.base_group_ids, ...selected.group_ids]
-      : [...entityType.base_group_ids, ...families.flatMap(family => family.group_ids)]
-  );
+  const selected = families.filter(family => familyIds.includes(family.id));
+  const groupIds = new Set([
+    ...entityType.base_group_ids,
+    ...(selected.length > 0 ? selected : families).flatMap(family => family.group_ids)
+  ]);
   return attributes.filter(
     attribute =>
       !attribute.archived &&
@@ -180,6 +179,12 @@ const Choice = ({
 const countOf = (values: readonly FacetValue[] | undefined, value: string) =>
   values?.find(candidate => candidate.value === value)?.count ?? 0;
 
+/** The chosen ids with one added or taken away; none left is undefined, so the filter is off. */
+const withChoice = (chosen: readonly string[], id: string, on: boolean) => {
+  const next = on ? [...chosen.filter(other => other !== id), id] : chosen.filter(o => o !== id);
+  return next.length === 0 ? undefined : next;
+};
+
 const Families = ({
   families,
   chosen,
@@ -187,8 +192,8 @@ const Families = ({
   ...facet
 }: FacetProps & {
   families: readonly { id: string; label: string }[];
-  chosen: string | undefined;
-  onChoose: (family: string | undefined) => void;
+  chosen: readonly string[];
+  onChoose: (families: string[] | undefined) => void;
 }) => {
   const counts = useFacet(facet, 'family');
   return (
@@ -198,8 +203,8 @@ const Families = ({
           key={family.id}
           label={family.label}
           count={countOf(counts.data, family.id)}
-          chosen={chosen === family.id}
-          onChoose={next => onChoose(next ? family.id : undefined)}
+          chosen={chosen.includes(family.id)}
+          onChoose={next => onChoose(withChoice(chosen, family.id, next))}
         />
       ))}
     </div>
@@ -212,8 +217,8 @@ const Categories = ({
   onChoose,
   ...facet
 }: FacetProps & {
-  chosen: string | undefined;
-  onChoose: (category: string | undefined) => void;
+  chosen: readonly string[];
+  onChoose: (categories: string[] | undefined) => void;
 }) => {
   const workspace = useWorkspaceId();
   const trees = useQuery(categoryTreesQuery(workspace));
@@ -225,8 +230,8 @@ const Categories = ({
   const counts = useFacet(facet, 'category');
   const [picked, setPicked] = useState<string>();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const holdingChosen = treeList.findIndex(
-    (_, index) => chosen !== undefined && categories[index]?.data?.some(one => one.id === chosen)
+  const holdingChosen = treeList.findIndex((_, index) =>
+    categories[index]?.data?.some(one => chosen.includes(one.id))
   );
   const index = Math.max(
     0,
@@ -237,12 +242,12 @@ const Categories = ({
   // are the categories above it, which keep it reachable
   const wanted = new Set(
     all
-      .filter(category => countOf(counts.data, category.id) > 0 || category.id === chosen)
+      .filter(category => countOf(counts.data, category.id) > 0 || chosen.includes(category.id))
       .flatMap(category => categoryPathIds(all, category.id))
   );
   const listed = all.filter(category => wanted.has(category.id));
-  // The way down to the chosen category is open
-  const open = new Set([...expanded, ...categoryPathIds(all, chosen).slice(1)]);
+  // The way down to each chosen category is open
+  const open = new Set([...expanded, ...chosen.flatMap(id => categoryPathIds(all, id).slice(1))]);
   const rows = visibleCategories(listed, open);
   const parents = new Set(listed.map(category => category.parent_id));
   const toggle = (id: string) => {
@@ -298,14 +303,14 @@ const Categories = ({
               <Choice
                 label={category.label}
                 count={countOf(counts.data, category.id)}
-                chosen={chosen === category.id}
-                onChoose={next => onChoose(next ? category.id : undefined)}
+                chosen={chosen.includes(category.id)}
+                onChoose={next => onChoose(withChoice(chosen, category.id, next))}
               />
             </div>
           ))}
         </div>
       )}
-      {chosen !== undefined && (
+      {chosen.length > 0 && (
         <span className={styles.note}>{t('catalog.categoryIncludesBelow')}</span>
       )}
     </>
@@ -772,14 +777,14 @@ export const FacetPanel = ({
         title={t('common.family')}
         defaultOpen
         forceOpen={needle !== ''}
-        selected={search.family !== undefined}
-        onClear={() => change({ family: undefined })}
+        selected={search.families !== undefined}
+        onClear={() => change({ families: undefined })}
       >
         <Families
           {...facet}
           families={families}
-          chosen={search.family}
-          onChoose={family => change({ family })}
+          chosen={search.families ?? []}
+          onChoose={chosenFamilies => change({ families: chosenFamilies })}
         />
       </Facet>
     ),
@@ -810,13 +815,13 @@ export const FacetPanel = ({
         title={t('catalog.category')}
         defaultOpen
         forceOpen={needle !== ''}
-        selected={search.category !== undefined}
-        onClear={() => change({ category: undefined })}
+        selected={search.categories !== undefined}
+        onClear={() => change({ categories: undefined })}
       >
         <Categories
           {...facet}
-          chosen={search.category}
-          onChoose={category => change({ category })}
+          chosen={search.categories ?? []}
+          onChoose={chosenCategories => change({ categories: chosenCategories })}
         />
       </Facet>
     )

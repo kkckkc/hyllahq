@@ -258,6 +258,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         params.push(value);
       }
     }
+    if (filter.family_ids !== undefined) {
+      conditions.push('family_id IN (SELECT value FROM json_each(?))');
+      params.push(JSON.stringify(filter.family_ids));
+    }
     if (filter.catalog !== undefined) {
       conditions.push(`EXISTS (SELECT 1 FROM effective_catalog_entity ce
         WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = entity.id
@@ -546,9 +550,9 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       conditions.push('e.status = ?');
       params.push(filter.status);
     }
-    if (filter.family_id !== undefined) {
-      conditions.push('e.family_id = ?');
-      params.push(filter.family_id);
+    if (filter.family_ids !== undefined) {
+      conditions.push('e.family_id IN (SELECT value FROM json_each(?))');
+      params.push(JSON.stringify(filter.family_ids));
     }
     if (filter.catalog !== undefined) {
       conditions.push(`EXISTS (SELECT 1 FROM effective_catalog_entity ce
@@ -568,10 +572,11 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
             AND ce.entity_id = e.id AND ce.catalog_code = h.catalog_code)))`);
       params.push(filter.channel);
     }
-    if (filter.category_id !== undefined) {
+    if (filter.category_ids !== undefined) {
       const membership = this.membershipCondition(filter, 'en.workspace_id', 'en.id');
       conditions.push(`e.id IN (WITH RECURSIVE
-        c(id) AS (SELECT ? UNION SELECT k.id FROM category k JOIN c ON k.parent_id = c.id
+        c(id) AS (SELECT value FROM json_each(?)
+          UNION SELECT k.id FROM category k JOIN c ON k.parent_id = c.id
           WHERE k.workspace_id = ?),
         placed(id, parent_id) AS (
           SELECT en.id, en.parent_id FROM entity_category ec
@@ -580,7 +585,13 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
           UNION SELECT p.id, p.parent_id FROM entity p JOIN placed ON p.id = placed.parent_id
             WHERE p.workspace_id = ?)
         SELECT id FROM placed WHERE parent_id IS NULL)`);
-      params.push(filter.category_id, workspaceId, workspaceId, ...membership.params, workspaceId);
+      params.push(
+        JSON.stringify(filter.category_ids),
+        workspaceId,
+        workspaceId,
+        ...membership.params,
+        workspaceId
+      );
     }
     for (const attributeFilter of filter.attribute_filters ?? []) {
       const condition = this.attributeCondition(workspaceId, filter, attributeFilter);

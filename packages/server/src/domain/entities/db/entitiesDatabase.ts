@@ -50,6 +50,8 @@ export type EntityDb = {
 export type EntityFilter = {
   entity_type_id?: string;
   family_id?: string;
+  /** Only entities in one of these families. */
+  family_ids?: readonly string[];
   parent_id?: string;
   status?: EntityStatus;
   /** Only entities in this catalog. */
@@ -79,13 +81,14 @@ export type EntityMatchFilter = {
   /** Matches the id, external identifiers and active text values, ignoring case. */
   q?: string;
   status?: EntityStatus;
-  family_id?: string;
+  /** Only entities in one of these families. */
+  family_ids?: readonly string[];
   /** Only entities in this catalog. */
   catalog?: string;
   /** Only entities that are in one of these catalogs. */
   in_catalogs?: readonly string[];
-  /** Only entities that, or whose variants, are in this category or one below it. */
-  category_id?: string;
+  /** Only entities that, or whose variants, are in one of these categories or one below them. */
+  category_ids?: readonly string[];
   /**
    * Only entities in the channel's catalog; also the channel `attribute_filters` read, with the
    * values for its catalog where it has none of its own.
@@ -168,8 +171,8 @@ export type QuickSearchRow = {
 /** The filter a facet is counted with: every one but its own. */
 export const withoutFacet = (filter: EntityMatchFilter, facetId: string): EntityMatchFilter => {
   if (facetId === 'status') return { ...filter, status: undefined };
-  if (facetId === 'family') return { ...filter, family_id: undefined };
-  if (facetId === 'category') return { ...filter, category_id: undefined };
+  if (facetId === 'family') return { ...filter, family_ids: undefined };
+  if (facetId === 'category') return { ...filter, category_ids: undefined };
   return {
     ...filter,
     attribute_filters: filter.attribute_filters?.filter(one => one.attribute_id !== facetId)

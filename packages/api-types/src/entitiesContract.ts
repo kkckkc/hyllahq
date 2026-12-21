@@ -119,12 +119,19 @@ export const entitySearchFilterShape = {
       `Matches id, external identifiers and text values; at least ${MIN_SEARCH_LENGTH} characters`
     ),
   status: entityStatusSchema.optional(),
-  family_id: z.string().optional(),
-  catalog: z.string().optional().describe('Only records in this catalog'),
-  category_id: z
-    .string()
+  family_ids: z
+    .array(z.string())
+    .min(1)
     .optional()
-    .describe('Only records that, or whose variants, are in this category or one below it'),
+    .describe('Only records in any of these families'),
+  catalog: z.string().optional().describe('Only records in this catalog'),
+  category_ids: z
+    .array(z.string())
+    .min(1)
+    .optional()
+    .describe(
+      'Only records that, or whose variants, are in any of these categories or one below them'
+    ),
   channel: z
     .string()
     .optional()

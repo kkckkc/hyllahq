@@ -6,11 +6,20 @@ import {
   flattenCategories,
   fromBaseAmount,
   parseAttributeFilters,
+  parseIdList,
   shownFacetAttributes,
   toBaseAmount,
   visibleCategories,
   withAttributeFilter
 } from './facetFilters';
+
+describe('id lists in the list URL', () => {
+  it('reads a list, and a single id of an older link, and drops the rest', () => {
+    expect(parseIdList(['a', '', 3, 'b'])).toEqual(['a', 'b']);
+    expect(parseIdList('a')).toEqual(['a']);
+    expect(parseIdList(undefined)).toEqual([]);
+  });
+});
 
 describe('attribute filters in the list URL', () => {
   it('keeps what is a filter and drops the rest', () => {
@@ -80,19 +89,20 @@ describe('facetAttributesOf', () => {
     expect(result.map(a => a.id)).toEqual(['launch_date', 'color', 'width']);
   });
 
-  it('narrows to the selected family groups when familyId is given', () => {
+  it('narrows to the groups of the selected families when familyIds are given', () => {
     const baseAttr = attribute('launch_date', 'date', ['group-base']);
     const apparelAttr = attribute('color', 'select', ['group-apparel']);
     const dimAttr = attribute('width', 'measurement', ['group-dimensions']);
+    const all = [baseAttr, apparelAttr, dimAttr];
 
-    const result = facetAttributesOf(
-      [baseAttr, apparelAttr, dimAttr],
-      entityType,
-      families,
-      'family-clothing'
-    );
-
-    expect(result.map(a => a.id)).toEqual(['launch_date', 'color']);
+    expect(
+      facetAttributesOf(all, entityType, families, ['family-clothing']).map(a => a.id)
+    ).toEqual(['launch_date', 'color']);
+    expect(
+      facetAttributesOf(all, entityType, families, ['family-clothing', 'family-furniture']).map(
+        a => a.id
+      )
+    ).toEqual(['launch_date', 'color', 'width']);
   });
 
   it('ignores attributes scoped to another entity type', () => {

@@ -587,7 +587,12 @@ for (const { driver, create, skip } of databases) {
 
       // Filters
       expect(await ids({ status: 'active' })).toEqual([trousers.id]);
-      expect(await ids({ family_id: second.id })).toEqual([trousers.id]);
+      expect(await ids({ family_ids: [second.id] })).toEqual([trousers.id]);
+      expect(await ids({ family_ids: [second.id, shirt.family_id] })).toEqual([
+        shirt.id,
+        trousers.id,
+        bare.id
+      ]);
 
       // Completeness: no row, or nothing required, counts as complete
       const scored = (id: string, filled: number, required: number) =>

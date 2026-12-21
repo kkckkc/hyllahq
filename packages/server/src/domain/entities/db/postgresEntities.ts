@@ -184,6 +184,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         AND (${filter.entity_type_id ?? null}::text IS NULL
           OR entity_type_id = ${filter.entity_type_id ?? null})
         AND (${filter.family_id ?? null}::text IS NULL OR family_id = ${filter.family_id ?? null})
+        AND (${filter.family_ids === undefined} OR family_id = ANY(${[...(filter.family_ids ?? [])]}::text[]))
         AND (${filter.parent_id ?? null}::text IS NULL OR parent_id = ${filter.parent_id ?? null})
         AND (${filter.status ?? null}::text IS NULL OR status = ${filter.status ?? null})
         AND (${filter.catalog ?? null}::text IS NULL OR EXISTS (
@@ -455,7 +456,11 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       AND e.entity_type_id = ${filter.entity_type_id}
       AND e.parent_id IS NULL
       ${filter.status === undefined ? this.sql`` : this.sql`AND e.status = ${filter.status}`}
-      ${filter.family_id === undefined ? this.sql`` : this.sql`AND e.family_id = ${filter.family_id}`}
+      ${
+        filter.family_ids === undefined
+          ? this.sql``
+          : this.sql`AND e.family_id = ANY(${[...filter.family_ids]}::text[])`
+      }
       ${
         filter.in_catalogs === undefined
           ? this.sql``
@@ -480,10 +485,11 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
               AND ce.catalog_code = h.catalog_code)))`
       }
       ${
-        filter.category_id === undefined
+        filter.category_ids === undefined
           ? this.sql``
           : this.sql`AND e.id IN (WITH RECURSIVE
-        c(id) AS (SELECT ${filter.category_id}::text UNION SELECT k.id FROM category k
+        c(id) AS (SELECT unnest(${[...filter.category_ids]}::text[])
+          UNION SELECT k.id FROM category k
           JOIN c ON k.parent_id = c.id WHERE k.workspace_id = ${workspaceId}),
         placed(id, parent_id) AS (
           SELECT en.id, en.parent_id FROM entity_category ec
