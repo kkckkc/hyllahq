@@ -10,6 +10,7 @@ import type {
   GuestFetchRequest,
   GuestFetchResponse,
   HostToExecutor,
+  SandboxEntry,
   SandboxLimits
 } from './protocol';
 
@@ -34,7 +35,7 @@ let afterReply: () => void = () => {};
 
 process.on('message', (message: HostToExecutor) => {
   if (message.type === 'run') {
-    run(message.source, message.input, message.limits).catch(error =>
+    run(message.source, message.entry, message.input, message.limits).catch(error =>
       send({ type: 'failure', kind: 'guest', message: String(error), logs: [] })
     );
     return;
@@ -60,7 +61,7 @@ globalThis.console = Object.freeze({
 });
 `;
 
-const run = async (source: string, input: unknown, limits: SandboxLimits) => {
+const run = async (source: string, entry: SandboxEntry, input: unknown, limits: SandboxLimits) => {
   const quickJs = await getQuickJS();
   const runtime = quickJs.newRuntime();
   const logs: string[] = [];
@@ -169,15 +170,19 @@ const run = async (source: string, input: unknown, limits: SandboxLimits) => {
     evaluate(prelude, 'prelude').dispose();
     evaluate(source, 'bundle').dispose();
 
-    const inputHandle = context.newString(JSON.stringify(input));
+    const inputJson = JSON.stringify(input);
+    if (inputJson.length > limits.maxPayloadBytes) {
+      throw new Failure('limit', 'The input of the connector is too large');
+    }
+    const inputHandle = context.newString(inputJson);
     context.setProp(context.global, '__input', inputHandle);
     inputHandle.dispose();
 
     const resultHandle = evaluate(
       `(async () => {
-        if (typeof globalThis.pull !== 'function') throw new Error('The bundle does not define pull');
-        const page = await globalThis.pull(JSON.parse(__input));
-        return JSON.stringify(page);
+        const entry = globalThis[${JSON.stringify(entry)}];
+        if (typeof entry !== 'function') throw new Error('The bundle does not define ${entry}');
+        return JSON.stringify(await entry(JSON.parse(__input)));
       })()`,
       'invocation'
     );
@@ -201,7 +206,7 @@ const run = async (source: string, input: unknown, limits: SandboxLimits) => {
     const json = context.getString(value);
     value.dispose();
     if (json.length > limits.maxPayloadBytes) {
-      throw new Failure('limit', 'The page of the connector is too large');
+      throw new Failure('limit', 'The result of the connector is too large');
     }
     send({ type: 'result', page: JSON.parse(json), logs });
   } catch (error) {

@@ -64,8 +64,8 @@ export const ExternalConnectorsPage = () => {
     onSuccess: refresh
   });
   const run = useMutation({
-    mutationFn: (connector: string) =>
-      api.extensions.runConnector({ workspace, connector, direction: 'pull' }),
+    mutationFn: (input: { connector: string; direction: 'pull' | 'push' }) =>
+      api.extensions.runConnector({ workspace, ...input }),
     onSuccess: ({ connector }) => setNotice(t('externalConnectors.runStarted', { connector }))
   });
 
@@ -130,15 +130,20 @@ export const ExternalConnectorsPage = () => {
                 </TableCell>
                 <TableCell>
                   <span className={pageStyles.actions}>
-                    <Button
-                      variant="ghost"
-                      tone="neutral"
-                      size="sm"
-                      disabled={!connector.enabled}
-                      onClick={() => act(() => run.mutate(connector.connector))}
-                    >
-                      {t('externalConnectors.run')}
-                    </Button>
+                    {connector.directions.map(direction => (
+                      <Button
+                        key={direction}
+                        variant="ghost"
+                        tone="neutral"
+                        size="sm"
+                        disabled={!connector.enabled}
+                        onClick={() =>
+                          act(() => run.mutate({ connector: connector.connector, direction }))
+                        }
+                      >
+                        {t(`externalConnectors.${direction}`)}
+                      </Button>
+                    ))}
                     <Menu>
                       <MenuTrigger
                         render={

@@ -111,6 +111,34 @@ describe('runInSandbox', () => {
     );
     expect(error).toMatchObject({ kind: 'limit' });
   });
+
+  it('calls push with the records it is given', async () => {
+    const { page } = await run(
+      `globalThis.push = async ({ records }) => ({
+        results: records.map(record => ({ id: record.id, status: 'ok' }))
+      });`,
+      { entry: 'push', input: { records: [{ id: 'a' }, { id: 'b' }], config: {} } }
+    );
+    expect(page).toEqual({
+      results: [
+        { id: 'a', status: 'ok' },
+        { id: 'b', status: 'ok' }
+      ]
+    });
+  });
+
+  it('fails when the bundle does not define the entry it is called by', async () => {
+    const error = await run(`globalThis.pull = async () => ({});`, { entry: 'push' }).catch(e => e);
+    expect(error).toMatchObject({ kind: 'guest', message: expect.stringContaining('push') });
+  });
+
+  it('refuses an input that is too large', async () => {
+    const error = await run(`globalThis.push = async () => ({ results: [] });`, {
+      entry: 'push',
+      input: { records: [{ big: 'x'.repeat(20_000) }] }
+    }).catch(e => e);
+    expect(error).toMatchObject({ kind: 'limit' });
+  });
 });
 
 describe('hostFetch', () => {

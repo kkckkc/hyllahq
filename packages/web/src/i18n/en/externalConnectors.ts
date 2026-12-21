@@ -1,7 +1,7 @@
 export const externalConnectors = {
   title: 'Sandboxed connectors',
   subtitle:
-    'Pull connectors supplied as JavaScript bundles. They run in a sandbox, and can only request the hosts you approve.',
+    'Connectors that pull or push records, supplied as JavaScript bundles. They run in a sandbox, and can only request the hosts you approve.',
   add: 'Add connector',
   none: 'No sandboxed connectors are installed.',
   connector: 'Connector',
@@ -12,7 +12,8 @@ export const externalConnectors = {
   notSet: 'None',
   disabled: 'Disabled',
   enabled: 'Enabled',
-  run: 'Run now',
+  pull: 'Pull now',
+  push: 'Push now',
   disable: 'Disable',
   enable: 'Enable',
   remove: 'Remove',

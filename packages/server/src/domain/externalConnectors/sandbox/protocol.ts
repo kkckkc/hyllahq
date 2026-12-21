@@ -1,12 +1,15 @@
 /** The messages between the host and the executor process that runs a guest in QuickJS. */
 
+/** The functions a bundle can define. */
+export type SandboxEntry = 'pull' | 'push';
+
 export type SandboxLimits = {
   /** CPU time of the guest; time waiting for requests is not counted. */
   cpuMs: number;
   memoryBytes: number;
   /** Requests the guest may make. */
   maxFetches: number;
-  /** Bytes of one request body, one response body and the returned page. */
+  /** Bytes of the input, one request body, one response body and the returned result. */
   maxPayloadBytes: number;
 };
 
@@ -28,7 +31,9 @@ export type HostToExecutor =
   | {
       type: 'run';
       source: string;
-      /** Given to `pull` as JSON: the only input of the guest. */
+      /** The function of the bundle to call. */
+      entry: SandboxEntry;
+      /** Given to the entry as JSON: the only input of the guest. */
       input: unknown;
       limits: SandboxLimits;
     }

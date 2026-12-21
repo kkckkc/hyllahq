@@ -29,6 +29,17 @@ export type PulledPage = {
   done: boolean;
 };
 
+/** What a connector says about one record it was sent. */
+export type PushRecordResult = {
+  id: string;
+  /** `error` is a refusal that sending again would not change; the run goes on without the record */
+  status: 'ok' | 'error';
+  message?: string;
+};
+
+/** The answer of a push that reports on its records; a push that returns nothing accepted all. */
+export type PushOutcome = { results: PushRecordResult[] };
+
 export type ConnectorContext<Config = unknown> = {
   config: Config;
   workspaceId: string;
@@ -46,7 +57,10 @@ export type PluginConnector<Config = unknown> = {
   code: string;
   label: string;
   /** Sends records to the other system */
-  push?(records: ConnectorRecord[], context: ConnectorContext<Config>): Promise<void>;
+  push?(
+    records: ConnectorRecord[],
+    context: ConnectorContext<Config>
+  ): Promise<PushOutcome> | Promise<void>;
   /** Reads changes from the other system; the values are written as source `import:<plugin>.<code>` */
   pull?(cursor: unknown, context: ConnectorContext<Config>): Promise<PulledPage>;
 };

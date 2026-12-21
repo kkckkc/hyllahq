@@ -9,14 +9,17 @@ import {
   type GuestFetchResponse,
   HostFetchFailed,
   HostFetchRefused,
+  type SandboxEntry,
   SandboxError,
   type SandboxLimits
 } from './protocol';
 
 export type SandboxRun = {
-  /** The JavaScript of the bundle; it defines `pull`. */
+  /** The JavaScript of the bundle; it defines the entry. */
   source: string;
-  /** The only input of the guest: the cursor and the settings of the installation. */
+  /** The function of the bundle to call; `pull` when left out. */
+  entry?: SandboxEntry;
+  /** The only input of the guest: the cursor or records, and the settings of the installation. */
   input: unknown;
   approvedHosts: readonly string[];
   credential: string | null;
@@ -134,6 +137,12 @@ export const runInSandbox = async (
       );
     };
 
-    child.send({ type: 'run', source: run.source, input: run.input, limits });
+    child.send({
+      type: 'run',
+      source: run.source,
+      entry: run.entry ?? 'pull',
+      input: run.input,
+      limits
+    });
   });
 };

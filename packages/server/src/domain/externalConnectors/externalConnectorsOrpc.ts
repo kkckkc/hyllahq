@@ -17,7 +17,7 @@ import type {
   ExternalConnectorBundleDb,
   ExternalConnectorInstallationDb
 } from './db/externalConnectorsDatabase';
-import { EXTERNAL_PREFIX } from './externalConnector';
+import { directionsOf, EXTERNAL_PREFIX } from './externalConnector';
 
 type Context = AppDependencies & { event: AuthenticatedEvent };
 
@@ -41,6 +41,7 @@ const toInstallation = (
   code: installation.code,
   connector: `${EXTERNAL_PREFIX}${installation.code}`,
   label: bundle.manifest.label,
+  directions: [...directionsOf(bundle.manifest)],
   bundle_id: installation.bundle_id,
   bundle_version: bundle.version,
   enabled: installation.enabled,
