@@ -384,14 +384,16 @@ describe('an external push connector', () => {
     });
   });
 
-  it('retries with the bundle it started with, from the last committed batch', async () => {
+  it('retries with the bundle it started with, resending the uncommitted chunk', async () => {
     const second = await addItem();
     await installPush(pushBundle, { push_batch_size: 1 });
-    // The connection breaks on the second request; the first record is committed by then
+    // The connection breaks on the second request, before the job commits the chunk
     dropPushAt = 2;
     const { id } = await start('push');
     await runJobs();
     expect(await status(id)).toMatchObject({ status: 'queued', progress: { done: 0 } });
+    const firstAttempt = pushed.map(call => call.ids);
+    expect(firstAttempt.toSorted()).toEqual([[item], [second]].sort());
 
     // A newer version is pinned meanwhile; it would fail if the retry ran it
     await installPush(`globalThis.push = async () => { throw new Error('v2'); };`, {}, {}, '2');
@@ -400,7 +402,7 @@ describe('an external push connector', () => {
 
     expect(await status(id)).toMatchObject({ status: 'succeeded', progress: { done: 2 } });
     // Both records are sent in one chunk of the job, so the chunk is sent again as a whole
-    expect(pushed.map(call => call.ids)).toEqual([[item], [second], [item], [second]]);
+    expect(pushed.map(call => call.ids)).toEqual([...firstAttempt, ...firstAttempt]);
   });
 
   it('fails a run that is over its CPU budget', async () => {
