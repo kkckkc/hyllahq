@@ -170,6 +170,8 @@ test('creates a workspace and switches between workspaces', async ({ page }) => 
   await expect(page.getByLabel('Identifier')).toHaveValue(id);
   await page.getByRole('button', { name: 'Create workspace' }).click();
 
+  await expect(page).toHaveURL(new RegExp(`/${id}/settings/setup$`));
+  await page.getByRole('button', { name: 'Finish later' }).click();
   await expect(page).toHaveURL(new RegExp(`/${id}$`));
   await expect(
     page.getByRole('button', { name: `Switch workspace, current: ${name}` })
@@ -178,4 +180,137 @@ test('creates a workspace and switches between workspaces', async ({ page }) => 
   await page.getByRole('button', { name: /Switch workspace/ }).click();
   await page.getByRole('menuitemradio', { name: /Default/ }).click();
   await expect(page).toHaveURL(/\/default$/);
+});
+
+test('configures a workspace and resumes skipped setup steps', async ({ page }) => {
+  const id = `setup-${Date.now()}`;
+  await page.goto('/workspaces/new');
+  await page.getByLabel('Name').fill(id);
+  await page.getByRole('button', { name: 'Create workspace' }).click();
+  const setupPath = `/${id}/settings/setup`;
+  await expect(page.getByRole('heading', { name: 'Languages', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add base language' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Code (for example sv-SE)', { exact: false }).fill('en');
+  await dialog.getByLabel('Name').fill('English');
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Add language', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Code (for example sv-SE)', { exact: false }).fill('sv-SE');
+  await dialog.getByLabel('Name').fill('Swedish');
+  await expect(dialog.getByLabel('Fallback, tried when this locale has no value')).toHaveValue(
+    'en'
+  );
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'ERP import', exact: true })).toBeVisible();
+
+  await page.getByLabel('Sample file').setInputFiles({
+    name: 'articles.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('SKU,Title,Colour,Note\nA-1,Runner,Red,first\nA-2,Walker,Blue,second')
+  });
+  await page.getByRole('button', { name: 'Suggest model' }).click();
+  await expect(page.getByRole('heading', { name: 'Review the suggestion' })).toBeVisible();
+  await page.getByRole('button', { name: 'Preview changes' }).click();
+  await page.getByRole('button', { name: 'Create model' }).click();
+  await expect(page.getByText('The model was created.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open record import' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+
+  await expect(page.getByRole('heading', { name: 'Data model', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.getByRole('button', { name: 'New channel' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill('Webshop');
+  await dialog.getByRole('checkbox', { name: 'English' }).check();
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Invitations', exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Email is not set up on this server', { exact: false })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Setup summary' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open workspace' }).click();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Settings', exact: true })
+    .click();
+  await page.getByRole('link', { name: 'Workspace setup', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${setupPath}$`));
+  await expect(page.getByRole('button', { name: 'Data model Skipped' })).toBeVisible();
+  await page.getByRole('button', { name: 'Data model Skipped' }).click();
+  await page.getByRole('button', { name: 'New entity type' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill('Spare part');
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('link', { name: 'Spare part' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Data model Completed' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Data model Completed' })).toBeVisible();
+  const response = await page.request.get(`/api/workspaces/${id}/setup`);
+  expect(await response.json()).toEqual({
+    locales: 'completed',
+    erp_import: 'completed',
+    data_model: 'completed',
+    channels: 'completed',
+    invitations: 'skipped'
+  });
+});
+
+test('offers supported setup actions according to AI and email availability', async ({ page }) => {
+  const id = `setup-services-${Date.now()}`;
+  expect((await page.request.post('/api/workspaces', { data: { id, name: id } })).ok()).toBe(true);
+  await page.route(`**/api/workspaces/${id}/ai/status`, route =>
+    route.fulfill({ json: { providers: [] } })
+  );
+  await page.route('**/api/auth/config', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), email_enabled: true } });
+  });
+  await page.goto(`/${id}/settings/setup?step=erp_import`);
+  await expect(page.getByRole('link', { name: 'Open the AI settings' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Suggest model', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Invitations Pending' }).click();
+  await expect(page.getByRole('button', { name: 'Invite by email' })).toBeVisible();
+
+  await page.route(`**/api/workspaces/${id}/invites`, async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await route.fulfill({
+      status: 201,
+      json: {
+        id: 'test-invite',
+        email: 'colleague@example.com',
+        roles: ['viewer'],
+        scoped_roles: [],
+        status: 'pending',
+        invited_by: 'Admin',
+        created_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + 86400000).toISOString(),
+        sent_at: null,
+        send_failed: false
+      }
+    });
+  });
+  await page.getByRole('button', { name: 'Invite by email' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Email').fill('colleague@example.com');
+  const sent = page.waitForRequest(
+    request =>
+      request.method() === 'POST' && request.url().endsWith(`/api/workspaces/${id}/invites`)
+  );
+  await dialog.getByRole('button', { name: 'Send invite' }).click();
+  expect((await sent).postDataJSON()).toMatchObject({
+    email: 'colleague@example.com',
+    roles: ['viewer']
+  });
+  await expect(dialog).toHaveCount(0);
 });

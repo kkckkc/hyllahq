@@ -59,6 +59,11 @@
       Platform administrators create workspaces with a name and a permanent URL identifier (suggested from the name);
       a new workspace starts empty and its creator becomes its workspace admin.
 
+    - @id:hh.access.workspace-setup
+      A guided setup helps workspace administrators configure languages and fallbacks, draft a model from an ERP
+      export with AI, manage the data model and channels, and invite colleagues. Optional steps can be skipped,
+      and progress is saved per workspace so administrators can return from Settings.
+
     - @id:hh.access.workspace-members
       Workspace administrators add existing users to a workspace and give them roles (workspace admin, editor,
       viewer) that determine what they can see and change; changes to who has access are recorded in the audit log.

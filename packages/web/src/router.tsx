@@ -48,7 +48,12 @@ import { requireCan } from './auth/routeGuards';
 import { currentUserQuery } from './auth/session';
 import { queryClient } from './lib/queryClient';
 import { AppShell } from './routes/AppShell';
-import type { Workspace } from '@hyllahq/api-types/workspacesContract';
+import {
+  setupStepSchema,
+  type SetupStep,
+  type Workspace
+} from '@hyllahq/api-types/workspacesContract';
+import { WorkspaceSetupPage } from './workspaces/WorkspaceSetupPage';
 import { workspacesQuery } from './auth/workspaceAccess';
 import { lastWorkspace, pickWorkspace } from './workspaces/pickWorkspace';
 import { NewWorkspacePage } from './workspaces/NewWorkspacePage';
@@ -513,6 +518,29 @@ const settingsIndexRoute = createRoute({
   }
 });
 
+const workspaceSetupRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: '/setup',
+  beforeLoad: async context => {
+    await requireCan('members.manage')(context);
+    await requireCan('schema.edit')(context);
+  },
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { step?: 'identity' | 'summary' | SetupStep } => {
+    const step = search['step'];
+    return {
+      step: step === 'identity' || step === 'summary' ? step : setupStepSchema.safeParse(step).data
+    };
+  },
+  component: () => (
+    <WorkspaceSetupPage
+      key={workspaceSetupRoute.useParams().workspace}
+      step={workspaceSetupRoute.useSearch().step}
+    />
+  )
+});
+
 const localesRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: '/locales',
@@ -932,6 +960,7 @@ export const router = createRouter({
         tasksRoute,
         settingsRoute.addChildren([
           settingsIndexRoute,
+          workspaceSetupRoute,
           localesRoute,
           glossaryRoute,
           membersRoute,

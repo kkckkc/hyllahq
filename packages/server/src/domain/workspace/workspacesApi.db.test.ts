@@ -129,3 +129,68 @@ describe('creating workspaces', () => {
     expect((await call('GET', '/workspaces/hemma/locales', undefined, editor)).status).toBe(403);
   });
 });
+
+describe('workspace setup', () => {
+  it('saves individual steps and keeps progress isolated by workspace', async () => {
+    await call('POST', '/workspaces', { id: 'hemma', name: 'Hemma' });
+    const path = '/workspaces/hemma/setup';
+    const initial = {
+      locales: 'pending',
+      erp_import: 'pending',
+      data_model: 'pending',
+      channels: 'pending',
+      invitations: 'pending'
+    };
+    expect(await (await call('GET', path)).json()).toEqual(initial);
+    const results = await Promise.all([
+      call('PUT', `${path}/locales`, { status: 'completed' }),
+      call('PUT', `${path}/erp_import`, { status: 'skipped' })
+    ]);
+    expect(results.map(response => response.status)).toEqual([200, 200]);
+    expect(await (await call('GET', path)).json()).toEqual({
+      ...initial,
+      locales: 'completed',
+      erp_import: 'skipped'
+    });
+    expect((await call('PUT', `${path}/erp_import`, { status: 'completed' })).status).toBe(200);
+    expect(await (await call('GET', path)).json()).toEqual({
+      ...initial,
+      locales: 'completed',
+      erp_import: 'completed'
+    });
+    expect(await (await call('GET', '/workspaces/default/setup')).json()).toEqual(initial);
+    expect((await call('PUT', `${path}/identity`, { status: 'completed' })).status).toBe(400);
+    expect((await call('PUT', `${path}/channels`, { status: 'invalid' })).status).toBe(400);
+  });
+
+  it('requires workspace schema and member management permissions', async () => {
+    const editor = await createEditor();
+    const path = '/workspaces/default/setup';
+    expect((await call('GET', path, undefined, editor)).status).toBe(403);
+    expect((await call('PUT', `${path}/locales`, { status: 'completed' }, editor)).status).toBe(
+      403
+    );
+    const user = (await db.auth.getUserByUsername('jane'))!;
+    const roleId = randomUUID();
+    await db.workspaces.createRole({
+      id: roleId,
+      workspace_id: 'default',
+      label: 'Member manager',
+      description: '',
+      is_system: false,
+      capabilities: ['workspace.view', 'members.manage'],
+      member_count: 0,
+      created_at: new Date()
+    });
+    await db.workspaces.setMemberRoles('default', user.id, [roleId], new Date());
+    expect((await call('GET', path, undefined, editor)).status).toBe(403);
+    expect((await call('PUT', `${path}/locales`, { status: 'completed' }, editor)).status).toBe(
+      403
+    );
+    await db.workspaces.setMemberRoles('default', user.id, ['workspace_admin'], new Date());
+    expect((await call('GET', path, undefined, editor)).status).toBe(200);
+    expect((await call('PUT', `${path}/locales`, { status: 'completed' }, editor)).status).toBe(
+      200
+    );
+  });
+});

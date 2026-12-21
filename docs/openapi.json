@@ -3331,6 +3331,125 @@
         }
       }
     },
+    "/workspaces/{workspace}/setup": {
+      "get": {
+        "operationId": "workspaces.getSetup",
+        "description": "Setup progress for the workspace. Requires schema editing and member management.\n\nAccess: `members.manage` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "propertyNames": {
+                    "enum": [
+                      "locales",
+                      "erp_import",
+                      "data_model",
+                      "channels",
+                      "invitations"
+                    ],
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "enum": [
+                      "pending",
+                      "completed",
+                      "skipped"
+                    ],
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/setup/{step}": {
+      "put": {
+        "operationId": "workspaces.setSetupStep",
+        "description": "Marks an individual setup step completed or skipped. Requires schema editing and member management.\n\nAccess: `members.manage` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "locales",
+                "erp_import",
+                "data_model",
+                "channels",
+                "invitations"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "completed",
+                      "skipped"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/members": {
       "get": {
         "operationId": "members.list",

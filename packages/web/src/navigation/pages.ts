@@ -310,6 +310,18 @@ export const PAGES = [
     to: '/$workspace/settings'
   },
   {
+    id: 'workspace-setup',
+    get label() {
+      return t('workspaces.setup');
+    },
+    section: 'settings',
+    to: '/$workspace/settings/setup',
+    visible: ({ access }: NavContext) =>
+      access !== undefined &&
+      authorize(access, 'schema.edit') &&
+      authorize(access, 'members.manage')
+  },
+  {
     id: 'languages',
     get label() {
       return t('common.languages');

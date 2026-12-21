@@ -2,7 +2,7 @@ import { listInstalledPlugins } from '../../plugins/serverPlugin';
 import { syncPlugins } from '../../plugins/syncPlugins';
 import { seedAssetRoles } from '../assets/defaultAssetRoles';
 import { type Access, authorize, CAPABILITIES } from '@hyllahq/api-types/permissions';
-import { workspacesContract } from '@hyllahq/api-types/workspacesContract';
+import { type SetupProgress, workspacesContract } from '@hyllahq/api-types/workspacesContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -64,6 +64,14 @@ const toWorkspace = async (db: DatabaseAdapter, user: User, workspace: Workspace
   };
 };
 
+// Setup spans both schema and member management.
+const requireSetupAccess = (context: Context) => {
+  const access = context.event.context.access;
+  if (!access || !authorize(access, 'schema.edit')) {
+    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to do this' });
+  }
+};
+
 const router = base.router({
   workspaces: {
     list: base.workspaces.list.handler(async ({ context }) => {
@@ -108,6 +116,27 @@ const router = base.router({
       const created = await toWorkspace(db, user, workspace);
       if (created === null) throw new Error('The creator cannot see the new workspace');
       return created;
+    }),
+
+    getSetup: base.workspaces.getSetup.handler(async ({ input, context }) => {
+      requireSetupAccess(context);
+      const progress: SetupProgress = {
+        locales: 'pending',
+        erp_import: 'pending',
+        data_model: 'pending',
+        channels: 'pending',
+        invitations: 'pending'
+      };
+      for (const { step, status } of await context.db.workspaces.listSetupSteps(input.workspace)) {
+        progress[step] = status;
+      }
+      return progress;
+    }),
+
+    setSetupStep: base.workspaces.setSetupStep.handler(async ({ input, context }) => {
+      requireSetupAccess(context);
+      await context.db.workspaces.setSetupStep(input.workspace, input.step, input.status);
+      return { ok: true };
     })
   }
 });

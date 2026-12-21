@@ -1,3 +1,5 @@
+import type { SetupStep, SetupStatus } from '@hyllahq/api-types/workspacesContract';
+
 export type WorkspaceDb = {
   id: string;
   name: string;
@@ -55,6 +57,9 @@ export type WorkspaceDatabase = {
   createWorkspace(workspace: WorkspaceDb): Promise<void>;
 
   /** The standard roles and the workspace's own, with how many hold each there. */
+  listSetupSteps(workspaceId: string): Promise<{ step: SetupStep; status: SetupStatus }[]>;
+  setSetupStep(workspaceId: string, step: SetupStep, status: SetupStatus): Promise<void>;
+
   listRoles(workspaceId: string): Promise<RoleDb[]>;
   /** A standard role or one of the workspace's own. */
   getRole(workspaceId: string, id: string): Promise<RoleDb | null>;
