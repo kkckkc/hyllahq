@@ -384,7 +384,12 @@ const externalConnectorEnvSchema = z.object({
   EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES: positiveInt(2_000_000),
   EXTERNAL_RULE_CPU_MS: positiveInt(50),
   EXTERNAL_RULE_WALL_CLOCK_MS: positiveInt(250),
-  EXTERNAL_CONNECTOR_WARM_EXECUTORS: z.coerce.number().int().min(0).max(16).default(2)
+  EXTERNAL_CONNECTOR_WARM_EXECUTORS: z.coerce.number().int().min(0).max(16).default(2),
+  EXTERNAL_CONNECTOR_MAX_CONCURRENT: positiveInt(8),
+  EXTERNAL_CONNECTOR_MAX_CONCURRENT_PER_WORKSPACE: positiveInt(2),
+  EXTERNAL_CONNECTOR_QUEUE_TIMEOUT_MS: positiveInt(30_000),
+  EXTERNAL_CONNECTOR_MAX_RUNS_PER_MINUTE: positiveInt(600),
+  EXTERNAL_CONNECTOR_MAX_BUSY_MS_PER_MINUTE: positiveInt(120_000)
 });
 
 /** Limits and network rules of sandboxed external connectors; read by the API and job servers. */
@@ -402,6 +407,16 @@ export type ExternalConnectorConfig = {
   maxPayloadBytes: number;
   /** Executors kept started and waiting, so that an interactive call does not wait for one. 0 starts one per call. */
   warmExecutors: number;
+  /** Executors running at once in one process; further runs wait for a free one. */
+  maxConcurrent: number;
+  /** Executors running at once for one workspace, so that it cannot starve the others. */
+  maxConcurrentPerWorkspace: number;
+  /** How long a background run waits for a free executor before it fails and is retried. */
+  queueTimeoutMs: number;
+  /** Runs one workspace may start in a minute. */
+  maxRunsPerMinute: number;
+  /** Time the executors of one workspace may be busy in a minute. */
+  maxBusyMsPerMinute: number;
   /** Budgets of a rule, which runs inside a write and so gets far less than a connector. */
   rule: { cpuMs: number; wallClockMs: number };
 };
@@ -418,6 +433,11 @@ export const loadExternalConnectorConfig = (env: Env): ExternalConnectorConfig =
     maxFetches: values.EXTERNAL_CONNECTOR_MAX_FETCHES,
     maxPayloadBytes: values.EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES,
     warmExecutors: values.EXTERNAL_CONNECTOR_WARM_EXECUTORS,
+    maxConcurrent: values.EXTERNAL_CONNECTOR_MAX_CONCURRENT,
+    maxConcurrentPerWorkspace: values.EXTERNAL_CONNECTOR_MAX_CONCURRENT_PER_WORKSPACE,
+    queueTimeoutMs: values.EXTERNAL_CONNECTOR_QUEUE_TIMEOUT_MS,
+    maxRunsPerMinute: values.EXTERNAL_CONNECTOR_MAX_RUNS_PER_MINUTE,
+    maxBusyMsPerMinute: values.EXTERNAL_CONNECTOR_MAX_BUSY_MS_PER_MINUTE,
     rule: { cpuMs: values.EXTERNAL_RULE_CPU_MS, wallClockMs: values.EXTERNAL_RULE_WALL_CLOCK_MS }
   };
 };

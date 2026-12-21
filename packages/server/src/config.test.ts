@@ -355,4 +355,25 @@ describe('loadExternalConnectorConfig', () => {
       })
     ).toMatchObject({ cpuMs: 250, memoryBytes: 8 * 1024 * 1024 });
   });
+
+  it('reads the concurrency limits and quotas of a workspace', () => {
+    expect(loadExternalConnectorConfig({})).toMatchObject({
+      maxConcurrent: 8,
+      maxConcurrentPerWorkspace: 2,
+      queueTimeoutMs: 30_000
+    });
+    expect(
+      loadExternalConnectorConfig({
+        EXTERNAL_CONNECTOR_MAX_CONCURRENT: '3',
+        EXTERNAL_CONNECTOR_MAX_CONCURRENT_PER_WORKSPACE: '1',
+        EXTERNAL_CONNECTOR_MAX_RUNS_PER_MINUTE: '10',
+        EXTERNAL_CONNECTOR_MAX_BUSY_MS_PER_MINUTE: '5000'
+      })
+    ).toMatchObject({
+      maxConcurrent: 3,
+      maxConcurrentPerWorkspace: 1,
+      maxRunsPerMinute: 10,
+      maxBusyMsPerMinute: 5_000
+    });
+  });
 });

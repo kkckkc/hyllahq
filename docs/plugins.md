@@ -352,6 +352,13 @@ The API is under `/api/workspaces/{workspace}/external-connectors`, for administ
   does not count), wall-clock time (`..._WALL_CLOCK_MS`, after which the executor is killed), memory
   (`..._MEMORY_MB`), number of requests (`..._MAX_FETCHES`) and the size of a request, a response and
   the page (`..._MAX_PAYLOAD_BYTES`).
+- **Shares of the sandbox**: a process runs at most `..._MAX_CONCURRENT` executors at once and a workspace at most
+  `..._MAX_CONCURRENT_PER_WORKSPACE`, so one workspace cannot starve the others. A run that finds no free executor waits
+  up to `..._QUEUE_TIMEOUT_MS`, calls someone waits for (suggestions, rules) before jobs, and the workspaces are served in
+  turn. A rule in a write never waits: it is skipped with `external_busy`, which does not count towards pausing it. A
+  workspace may also start `..._MAX_RUNS_PER_MINUTE` runs and keep executors busy for `..._MAX_BUSY_MS_PER_MINUTE` in a
+  minute. A run that is turned away is retried like a broken connection. The counts are kept in memory, so the API server
+  and the job server each apply them to their own executors. See [sandbox isolation](sandbox-isolation.md).
 - **The page** (or, for a push, the results) is validated before anything is written. A page that is
   invalid, a limit that is exceeded, a refused request and an error of the guest fail the run at once. A broken connection is
   tried again.

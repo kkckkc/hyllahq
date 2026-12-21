@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ExternalConnectorConfig } from '../../../config';
 import { type HostFetchPolicy, hostFetch } from './hostFetch';
 import { HostFetchRefused, SandboxError } from './protocol';
@@ -12,6 +12,11 @@ const config: ExternalConnectorConfig = {
   maxFetches: 3,
   maxPayloadBytes: 10_000,
   warmExecutors: 0,
+  maxConcurrent: 8,
+  maxConcurrentPerWorkspace: 8,
+  queueTimeoutMs: 5_000,
+  maxRunsPerMinute: 1_000,
+  maxBusyMsPerMinute: 1_000_000,
   rule: { cpuMs: 50, wallClockMs: 250 }
 };
 
@@ -19,6 +24,7 @@ const run = (source: string, rest: Partial<SandboxRun> = {}, limits = config) =>
   runInSandbox(
     {
       source,
+      workspaceId: 'w1',
       input: { cursor: null, config: {} },
       approvedHosts: ['api.example.com'],
       credential: null,
@@ -208,6 +214,53 @@ describe('runInSandbox with warm executors', () => {
     const error = await run(source, { entry: 'translate', input: {} }, warm).catch(e => e);
     expect(error).toBeInstanceOf(SandboxError);
     expect(error.kind).toBe('host_refused');
+  });
+});
+
+describe('runInSandbox concurrency', () => {
+  const limited = { ...config, maxConcurrentPerWorkspace: 1 };
+  const slow = `globalThis.pull = async () => { await host.fetch({ url: 'https://api.example.com/' }); return {}; };`;
+  const delayed = (ms: number) => async () => {
+    await new Promise(resolve => setTimeout(resolve, ms));
+    return { status: 200, headers: {}, body: '{}' };
+  };
+
+  it('runs the calls of one workspace one at a time and leaves the others alone', async () => {
+    const started: string[] = [];
+    const fetch = (workspace: string) => async () => {
+      started.push(workspace);
+      return delayed(150)();
+    };
+    const first = run(slow, { workspaceId: 'w1', fetch: fetch('w1a') }, limited);
+    const second = run(slow, { workspaceId: 'w1', fetch: fetch('w1b') }, limited);
+    const other = run(slow, { workspaceId: 'w2', fetch: fetch('w2') }, limited);
+    // Starting an executor takes a while
+    await vi.waitFor(() => expect(started).toContain('w2'), { timeout: 5_000 });
+    // w1b waits for w1a; w2 is not held back
+    expect(started).toContain('w1a');
+    expect(started).not.toContain('w1b');
+    await Promise.all([first, second, other]);
+    expect(started).toContain('w1b');
+  });
+
+  it('fails a run that may not wait when its workspace is full', async () => {
+    let started = false;
+    const first = run(
+      slow,
+      {
+        workspaceId: 'w1',
+        fetch: async () => {
+          started = true;
+          return delayed(300)();
+        }
+      },
+      limited
+    );
+    await vi.waitFor(() => expect(started).toBe(true), { timeout: 5_000 });
+    await expect(run(slow, { workspaceId: 'w1', maxQueueMs: 0 }, limited)).rejects.toMatchObject({
+      kind: 'busy'
+    });
+    await first;
   });
 });
 

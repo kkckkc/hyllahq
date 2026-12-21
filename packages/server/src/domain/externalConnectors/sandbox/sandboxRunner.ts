@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import type { ExternalConnectorConfig } from '../../../config';
 import { hostFetch, type HostFetchPolicy } from './hostFetch';
+import { sandboxScheduler, type SandboxLane } from './sandboxScheduler';
 import {
   type ExecutorToHost,
   type GuestFetchRequest,
@@ -21,6 +22,12 @@ export type SandboxRun = {
   entry?: SandboxEntry;
   /** The only input of the guest: the cursor or records, and the settings of the installation. */
   input: unknown;
+  /** Whose run it is: each workspace has its own share of the executors */
+  workspaceId: string;
+  /** `background` when left out; interactive runs are started first */
+  lane?: SandboxLane;
+  /** How long to wait for a free executor; the configured queue time when left out, 0 fails at once */
+  maxQueueMs?: number;
   approvedHosts: readonly string[];
   credential: string | null;
   signal?: AbortSignal;
@@ -123,7 +130,22 @@ export const runInSandbox = async (
     maxFetches: run.budget?.maxFetches ?? config.maxFetches,
     maxPayloadBytes: config.maxPayloadBytes
   };
-  const child = takeExecutor(config);
+  const release = await sandboxScheduler.acquire(
+    {
+      workspaceId: run.workspaceId,
+      lane: run.lane ?? 'background',
+      maxQueueMs: run.maxQueueMs ?? config.queueTimeoutMs,
+      signal: run.signal
+    },
+    config
+  );
+  let child: ChildProcess;
+  try {
+    child = takeExecutor(config);
+  } catch (error) {
+    release();
+    throw error;
+  }
   const fetchPolicy = (): HostFetchPolicy => ({
     approvedHosts: run.approvedHosts,
     credential: run.credential,
@@ -143,6 +165,7 @@ export const runInSandbox = async (
       clearTimeout(timer);
       run.signal?.removeEventListener('abort', onAbort);
       child.kill('SIGKILL');
+      release();
       settle();
     };
     const timer = setTimeout(

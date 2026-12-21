@@ -59,6 +59,14 @@ export type ExternalConnectorEnv = {
   run?: (run: SandboxRun, config: ExternalConnectorConfig) => ReturnType<typeof runInSandbox>;
 };
 
+const INTERACTIVE_ENTRIES: ReadonlySet<SandboxEntry> = new Set([
+  'suggest',
+  'classify',
+  'tag',
+  'describe',
+  'derive'
+]);
+
 /** What a bundle can run; manifests stored before push was supported name none. */
 export const directionsOf = (
   manifest: ExternalConnectorManifest
@@ -131,6 +139,9 @@ const loadExternalInstallation = async (
             source: bundle.source,
             entry,
             input,
+            workspaceId,
+            // Calls someone waits for go before the jobs
+            lane: INTERACTIVE_ENTRIES.has(entry) ? 'interactive' : 'background',
             approvedHosts,
             credential,
             signal,
@@ -510,7 +521,7 @@ export const loadExternalAiProvider = async (
 
 /** Why a rule of a bundle gave no value; the write it ran in goes on without it. */
 export type ExternalRuleFailure = {
-  code: 'external_failed' | 'external_timeout' | 'external_invalid';
+  code: 'external_failed' | 'external_timeout' | 'external_invalid' | 'external_busy';
   message: string;
 };
 
@@ -555,6 +566,10 @@ export const loadExternalRules = async (
               source: bundle.source,
               entry: 'derive',
               input: { rule, values, config: installation.config },
+              workspaceId,
+              lane: 'interactive',
+              // A write cannot wait for an executor, and a rule that is skipped is skipped the same way every time
+              maxQueueMs: 0,
               approvedHosts: [],
               credential: null,
               budget: {
@@ -577,11 +592,16 @@ export const loadExternalRules = async (
           }
           return { ok: true, value: parsed.data.value ?? undefined };
         } catch (error) {
-          const timeout = error instanceof SandboxError && error.kind === 'timeout';
+          const kind = error instanceof SandboxError ? error.kind : null;
           return {
             ok: false,
             failure: {
-              code: timeout ? 'external_timeout' : 'external_failed',
+              code:
+                kind === 'timeout'
+                  ? 'external_timeout'
+                  : kind === 'busy'
+                    ? 'external_busy'
+                    : 'external_failed',
               message: error instanceof Error ? error.message : String(error)
             }
           };
