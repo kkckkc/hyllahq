@@ -39,6 +39,7 @@ import { createLocalesHandler } from './domain/locales/localesOrpc';
 import { createRelationsHandler } from './domain/relations/relationsOrpc';
 import { createAuditHandler } from './domain/audit/auditOrpc';
 import { createHistoryHandler } from './domain/history/historyOrpc';
+import { createChangePolicyHandler } from './domain/changePolicy/changePolicyOrpc';
 import { createRulesHandler } from './domain/rules/rulesOrpc';
 import { createRequirementsHandler } from './domain/requirements/requirementsOrpc';
 import { createExternalIdentifiersHandler } from './domain/externalIdentifiers/externalIdentifiersOrpc';
@@ -184,6 +185,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createRelationsHandler(deps.db));
   app.use(createRequirementsHandler(deps.db));
   app.use(createRulesHandler(deps.db));
+  app.use(createChangePolicyHandler(deps.db));
   app.use(createAuditHandler(deps.db, deps.config.auditRetentionDays));
   app.use(createHistoryHandler(deps.db));
   app.use(createVariantsHandler(deps.db));

@@ -22,7 +22,8 @@ export const AUDIT_KINDS = [
   'category',
   'rule',
   'glossary_term',
-  'workspace_publication'
+  'workspace_publication',
+  'change_policy'
 ] as const;
 
 export type AuditKind = (typeof AUDIT_KINDS)[number];

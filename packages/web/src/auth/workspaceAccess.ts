@@ -43,6 +43,19 @@ export const useCan = (capability: Capability, resource?: Resource) => {
   return access !== undefined && authorize(access, capability, resource);
 };
 
+/**
+ * What the workspace's change policy requires of the signed in user: `all` when they may only
+ * propose, and the attribute groups whose values everyone must propose. The server refuses a
+ * direct write either way; this is for showing Propose instead of Save.
+ */
+export const useMustPropose = () => {
+  const required = useCurrentWorkspace()?.must_propose;
+  return {
+    all: required?.all ?? false,
+    attributeGroups: required?.attribute_groups ?? []
+  };
+};
+
 /** Whether the user holds the capability for the workspace or for any part of its data. */
 export const useCanSomewhere = (capability: Capability) => {
   const access = useAccess();

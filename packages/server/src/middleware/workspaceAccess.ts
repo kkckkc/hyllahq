@@ -1,6 +1,7 @@
 import { authorize, narrowToOwner } from '@hyllahq/api-types/permissions';
 import { defineHandler, HTTPError } from 'h3';
 import type { DatabaseAdapter } from '../db/database';
+import { withProposals } from '../domain/changePolicy/changePolicyService';
 import { toAccess } from '../domain/workspace/access';
 import type { AuthenticatedEvent } from './auth';
 
@@ -29,7 +30,8 @@ export const createWorkspaceAccessMiddleware = (db: DatabaseAdapter) =>
       throw new HTTPError({ status: 404, message: 'Workspace not found' });
     }
 
-    const owned = toAccess(user, await db.workspaces.listUserGrants(user.id, workspaceId));
+    const grants = await db.workspaces.listUserGrants(user.id, workspaceId);
+    const owned = await withProposals(db, workspaceId, user.id, grants, toAccess(user, grants));
     const access = principal?.kind === 'token' ? narrowToOwner(principal.grant, owned) : owned;
     if (!authorize(access, 'workspace.view')) {
       throw new HTTPError({

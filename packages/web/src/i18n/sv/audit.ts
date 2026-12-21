@@ -41,6 +41,7 @@ export const audit: Translation<typeof en.audit> = {
   nounValue: 'värde',
   nounMember: 'medlem',
   nounRole: 'roll',
+  nounChangePolicy: 'förslagspolicy',
   nounImportSource: 'importkälla',
   nounChannel: 'kanal',
   nounLocale: 'språk',

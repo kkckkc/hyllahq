@@ -38,6 +38,7 @@ export const audit = {
   nounValue: 'value',
   nounMember: 'member',
   nounRole: 'role',
+  nounChangePolicy: 'proposal policy',
   nounImportSource: 'import source',
   nounChannel: 'channel',
   nounLocale: 'locale',

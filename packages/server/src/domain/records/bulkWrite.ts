@@ -1,3 +1,4 @@
+import { requireDirectWrite } from '../changePolicy/changePolicyService';
 import { requireUnmerged } from '../merges/mergedRecords';
 import type { Access } from '@hyllahq/api-types/permissions';
 import {
@@ -67,6 +68,7 @@ const requireValueRights = async (
   groups: Map<string, string[]>
 ) => {
   for (const value of values) {
+    requireDirectWrite(access, groups.get(value.attribute_id) ?? []);
     await requireRecordRight(db, access, workspace, entityId, 'data.edit', true, {
       locale: toStored(value.locale),
       catalog: toStored(value.catalog),

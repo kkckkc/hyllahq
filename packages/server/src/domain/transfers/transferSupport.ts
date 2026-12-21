@@ -12,6 +12,7 @@ import type { ImportPayload } from '@hyllahq/api-types/transfersContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { JobFileDb, JobFileKind } from '../jobFiles/db/jobFilesDatabase';
 import { PermanentJobError } from '../jobs/jobRetry';
+import { mustPropose, withProposals } from '../changePolicy/changePolicyService';
 import { capabilitiesOf, toAccess } from '../workspace/access';
 import { recordCatalogs } from '../workspace/recordAccess';
 
@@ -94,14 +95,16 @@ export const runAccess = async (
   if (!user?.is_active) {
     throw new PermanentJobError('The user who started the run is no longer active');
   }
-  const owned = toAccess(user, await db.workspaces.listUserGrants(user.id, workspaceId));
+  const grants = await db.workspaces.listUserGrants(user.id, workspaceId);
+  const owned = await withProposals(db, workspaceId, user.id, grants, toAccess(user, grants));
   const limits = payload.reach ?? (payload.token_grant === null ? null : [payload.token_grant]);
   const access =
     limits === null
       ? owned
       : {
           isAdmin: false,
-          grants: limits.flatMap(limit => narrowToOwner(toRunGrant(limit), owned).grants)
+          grants: limits.flatMap(limit => narrowToOwner(toRunGrant(limit), owned).grants),
+          ...(owned.proposals === undefined ? {} : { proposals: owned.proposals })
         };
   return { workspaceId, userId, access };
 };
@@ -117,16 +120,23 @@ export const recordRights = async (
   entityId: string,
   capability: Capability
 ) => {
+  // What the change policy has the user propose is never in reach of a run that writes
+  const proposes = capability === 'data.edit' && access.proposals !== undefined;
   if (authorize(access, capability)) {
-    return { record: true, value: () => true };
+    return {
+      record: !(proposes && access.proposals?.all),
+      value: (_scope?: ValueScope, attributeGroups: readonly string[] = []) =>
+        !(proposes && mustPropose(access, attributeGroups))
+    };
   }
   const catalogs = (await recordCatalogs(db, workspaceId, entityId)) ?? [];
   const catalogOf = await loadCatalogOf(db, workspaceId);
   return {
     /** Whether the record itself is in reach. */
-    record: authorize(access, capability, { catalogs }),
+    record: !(proposes && access.proposals?.all) && authorize(access, capability, { catalogs }),
     /** Whether a value at the scope of an attribute in the groups is. */
     value: (scope: ValueScope, attributeGroups: readonly string[]) =>
+      !(proposes && mustPropose(access, attributeGroups)) &&
       authorize(access, capability, {
         catalogs,
         locale: scope.locale,

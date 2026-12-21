@@ -3135,6 +3135,27 @@
                           ]
                         },
                         "description": "What the current user holds, to run the same permission check as the server"
+                      },
+                      "must_propose": {
+                        "type": "object",
+                        "properties": {
+                          "all": {
+                            "type": "boolean",
+                            "description": "The user may not save, only propose, whatever they change"
+                          },
+                          "attribute_groups": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Ids of attribute groups whose values must be proposed by everyone"
+                          }
+                        },
+                        "required": [
+                          "all",
+                          "attribute_groups"
+                        ],
+                        "description": "Set when the change policy makes the user propose changes instead of saving them"
                       }
                     },
                     "required": [
@@ -3272,6 +3293,27 @@
                         ]
                       },
                       "description": "What the current user holds, to run the same permission check as the server"
+                    },
+                    "must_propose": {
+                      "type": "object",
+                      "properties": {
+                        "all": {
+                          "type": "boolean",
+                          "description": "The user may not save, only propose, whatever they change"
+                        },
+                        "attribute_groups": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Ids of attribute groups whose values must be proposed by everyone"
+                        }
+                      },
+                      "required": [
+                        "all",
+                        "attribute_groups"
+                      ],
+                      "description": "Set when the change policy makes the user propose changes instead of saving them"
                     }
                   },
                   "required": [
@@ -72924,6 +72966,172 @@
         }
       }
     },
+    "/workspaces/{workspace}/change-policy": {
+      "get": {
+        "operationId": "changePolicy.get",
+        "description": "Access: `members.manage` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "role_ids": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "Users with one of these roles must propose"
+                    },
+                    "user_ids": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "These users must propose"
+                    },
+                    "attribute_group_ids": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "Changes to values of attributes in these groups must be proposed by everyone"
+                    }
+                  },
+                  "required": [
+                    "role_ids",
+                    "user_ids",
+                    "attribute_group_ids"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "changePolicy.set",
+        "description": "Replaces who must propose changes. Direct writes by them are refused with 403 and they propose through change requests instead. Refused when nobody would be left to approve.\n\nAccess: `members.manage` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role_ids": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "Users with one of these roles must propose"
+                  },
+                  "user_ids": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "These users must propose"
+                  },
+                  "attribute_group_ids": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "Changes to values of attributes in these groups must be proposed by everyone"
+                  }
+                },
+                "required": [
+                  "role_ids",
+                  "user_ids",
+                  "attribute_group_ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "role_ids": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "Users with one of these roles must propose"
+                    },
+                    "user_ids": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "These users must propose"
+                    },
+                    "attribute_group_ids": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "Changes to values of attributes in these groups must be proposed by everyone"
+                    }
+                  },
+                  "required": [
+                    "role_ids",
+                    "user_ids",
+                    "attribute_group_ids"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entities/{id}/validation": {
       "get": {
         "operationId": "validation.check",
@@ -80633,6 +80841,7 @@
                 "rule",
                 "glossary_term",
                 "workspace_publication",
+                "change_policy",
                 "security"
               ],
               "type": "string"
@@ -80841,6 +81050,7 @@
                               "rule",
                               "glossary_term",
                               "workspace_publication",
+                              "change_policy",
                               "security"
                             ],
                             "type": "string"
@@ -81050,6 +81260,7 @@
                 "rule",
                 "glossary_term",
                 "workspace_publication",
+                "change_policy",
                 "security"
               ],
               "type": "string"
@@ -81204,6 +81415,7 @@
                       "rule",
                       "glossary_term",
                       "workspace_publication",
+                      "change_policy",
                       "security"
                     ],
                     "type": "string"

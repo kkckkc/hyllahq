@@ -99,6 +99,7 @@ export const catalog: Translation<typeof en.catalog> = {
   unsavedChanges: '{{pendingCount}} osparade ändringar',
   someValuesWereRejected: 'Vissa värden avvisades',
   propose: 'Föreslå…',
+  mustProposeHint: 'Ändringar här granskas av en granskare innan de börjar gälla',
   holdTheChangesBackUntil: 'Håll tillbaka ändringarna tills en granskare godkänner dem',
   changeFamily: 'Byt familj…',
   moveToAnotherParent: 'Flytta till en annan överordnad post…',

@@ -1,5 +1,6 @@
 import { type Access, narrowToOwner } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
+import { withProposals } from '../changePolicy/changePolicyService';
 import { capabilitiesOf, scopeOf, toAccess } from './access';
 
 /**
@@ -13,7 +14,8 @@ export const currentAccess = async (
 ): Promise<Access | null> => {
   const user = await db.auth.getUser(userId);
   if (!user?.is_active) return null;
-  const owned = toAccess(user, await db.workspaces.listUserGrants(userId, workspaceId));
+  const grants = await db.workspaces.listUserGrants(userId, workspaceId);
+  const owned = await withProposals(db, workspaceId, userId, grants, toAccess(user, grants));
   if (tokenId === null) return owned;
   const token = await db.apiTokens.getToken(tokenId);
   if (

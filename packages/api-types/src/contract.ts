@@ -51,6 +51,7 @@ import { etimContract } from './etimContract';
 import { lotsContract } from './lotsContract';
 import { relationsContract } from './relationsContract';
 import { rolesContract } from './rolesContract';
+import { changePolicyContract } from './changePolicyContract';
 import { rulesContract } from './rulesContract';
 import { savedViewsContract } from './savedViewsContract';
 import { serviceAccountsContract } from './serviceAccountsContract';
@@ -112,6 +113,7 @@ export const protectedContract = {
   ...relationsContract,
   ...requirementsContract,
   ...rulesContract,
+  ...changePolicyContract,
   ...validationContract,
   ...completenessContract,
   ...homeContract,

@@ -32,4 +32,4 @@ export type EventsDatabase = {
 };
 
 /** Audit kinds that the feed does not read from the audit log. */
-export const AUDIT_KINDS_NOT_IN_FEED = ['value', 'member', 'role'] as const;
+export const AUDIT_KINDS_NOT_IN_FEED = ['value', 'member', 'role', 'change_policy'] as const;

@@ -47,7 +47,7 @@ import {
   errorMessage
 } from '../attributes/attributeQueries';
 import { authorize, localesOf } from '@hyllahq/api-types/permissions';
-import { useAccess, useCan } from '../auth/workspaceAccess';
+import { useAccess, useCan, useMustPropose } from '../auth/workspaceAccess';
 import { entityCatalogsQuery } from './entityClassificationQueries';
 import {
   channelsQuery,
@@ -292,6 +292,13 @@ export const EntityDetailPage = ({
       void structural.refresh(changes).catch(error => setErrors({ page: errorMessage(error) }));
   }, [draftRequest.data, attributes.data, entityId, structural]);
   const pendingCount = Object.keys(pending).length + structural.changes.length;
+  // The change policy has some users propose everything, and everyone propose some attributes
+  const policy = useMustPropose();
+  const mustPropose =
+    policy.all ||
+    Object.values(pending).some(edit =>
+      edit.attribute.group_ids.some(group => policy.attributeGroups.includes(group))
+    );
   const proposalItems = () =>
     itemsFromEdits(
       Object.values(pending).map(edit => ({
@@ -780,24 +787,27 @@ export const EntityDetailPage = ({
               {t('common.discard')}
             </Button>
             <Button
-              variant="outline"
-              tone="neutral"
+              {...(mustPropose ? {} : { variant: 'outline' as const, tone: 'neutral' as const })}
               disabled={pendingCount === 0 || save.isPending || structural.busy}
-              title={t('catalog.holdTheChangesBackUntil')}
+              title={
+                mustPropose ? t('catalog.mustProposeHint') : t('catalog.holdTheChangesBackUntil')
+              }
               onClick={() => setDialog('propose')}
             >
               {t('catalog.propose')}
             </Button>
-            <Button
-              disabled={pendingCount === 0 || save.isPending || structural.busy}
-              onClick={() => (editingDraft ? setDialog('propose') : save.mutate())}
-            >
-              {save.isPending
-                ? t('common.saving')
-                : editingDraft
-                  ? t('changes.saveAsDraft')
-                  : t('common.save')}
-            </Button>
+            {!mustPropose && (
+              <Button
+                disabled={pendingCount === 0 || save.isPending || structural.busy}
+                onClick={() => (editingDraft ? setDialog('propose') : save.mutate())}
+              >
+                {save.isPending
+                  ? t('common.saving')
+                  : editingDraft
+                    ? t('changes.saveAsDraft')
+                    : t('common.save')}
+              </Button>
+            )}
             <Menu>
               <MenuTrigger
                 render={

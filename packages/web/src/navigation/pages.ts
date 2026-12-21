@@ -345,6 +345,15 @@ export const PAGES = [
     }
   },
   {
+    id: 'change-policy',
+    get label() {
+      return t('settings.requireProposals');
+    },
+    section: 'settings',
+    to: '/$workspace/settings/change-policy',
+    visible: canManageMembers
+  },
+  {
     id: 'service-accounts',
     get label() {
       return t('common.serviceAccounts');

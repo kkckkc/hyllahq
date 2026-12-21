@@ -17,6 +17,7 @@ import type { PassportDatabase } from '../domain/passports/db/passportDatabase';
 import type { EtimDatabase } from '../domain/etim/db/etimDatabase';
 import type { LotsDatabase } from '../domain/lots/db/lotsDatabase';
 import type { RequirementsDatabase } from '../domain/requirements/db/requirementsDatabase';
+import type { ChangePolicyDatabase } from '../domain/changePolicy/db/changePolicyDatabase';
 import type { RulesDatabase } from '../domain/rules/db/rulesDatabase';
 import type { MergesDatabase } from '../domain/merges/db/mergesDatabase';
 import type { RelationsDatabase } from '../domain/relations/db/relationsDatabase';
@@ -94,6 +95,7 @@ export type DatabaseAdapter = {
   lots: LotsDatabase;
   etim: EtimDatabase;
   rules: RulesDatabase;
+  changePolicy: ChangePolicyDatabase;
   anomalies: AnomaliesDatabase;
   completeness: CompletenessDatabase;
   quality: QualityDatabase;
