@@ -357,6 +357,18 @@ export const PAGES = [
     }
   },
   {
+    id: 'workspace-appearance',
+    get label() {
+      return t('workspaces.appearance');
+    },
+    section: 'settings',
+    to: '/$workspace/settings/appearance',
+    visible: canManageMembers,
+    get keywords() {
+      return t('workspaces.appearanceKeywords');
+    }
+  },
+  {
     id: 'change-policy',
     get label() {
       return t('settings.requireProposals');

@@ -3062,6 +3062,43 @@
                       "created_at": {
                         "type": "string"
                       },
+                      "environment": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "production",
+                              "staging",
+                              "demo"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "What the workspace is for; null when it is not marked"
+                      },
+                      "avatar_colour": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "red",
+                              "orange",
+                              "amber",
+                              "green",
+                              "teal",
+                              "blue",
+                              "purple",
+                              "pink"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Colour of the avatar; null when it gets one from the identifier"
+                      },
                       "roles": {
                         "type": "array",
                         "items": {
@@ -3162,6 +3199,8 @@
                       "id",
                       "name",
                       "created_at",
+                      "environment",
+                      "avatar_colour",
                       "roles",
                       "capabilities",
                       "grants"
@@ -3192,6 +3231,41 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
+                  },
+                  "environment": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "production",
+                          "staging",
+                          "demo"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "avatar_colour": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "red",
+                          "orange",
+                          "amber",
+                          "green",
+                          "teal",
+                          "blue",
+                          "purple",
+                          "pink"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -3219,6 +3293,43 @@
                     },
                     "created_at": {
                       "type": "string"
+                    },
+                    "environment": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "production",
+                            "staging",
+                            "demo"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What the workspace is for; null when it is not marked"
+                    },
+                    "avatar_colour": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "red",
+                            "orange",
+                            "amber",
+                            "green",
+                            "teal",
+                            "blue",
+                            "purple",
+                            "pink"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Colour of the avatar; null when it gets one from the identifier"
                     },
                     "roles": {
                       "type": "array",
@@ -3320,6 +3431,237 @@
                     "id",
                     "name",
                     "created_at",
+                    "environment",
+                    "avatar_colour",
+                    "roles",
+                    "capabilities",
+                    "grants"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}": {
+      "patch": {
+        "operationId": "workspaces.update",
+        "description": "Marks the workspace as production, staging or demo and sets the colour of its avatar. Fields left out are kept; null clears one. Requires member management.\n\nAccess: `members.manage` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "environment": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "production",
+                          "staging",
+                          "demo"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "avatar_colour": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "red",
+                          "orange",
+                          "amber",
+                          "green",
+                          "teal",
+                          "blue",
+                          "purple",
+                          "pink"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Stable identifier, used in API paths"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "environment": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "production",
+                            "staging",
+                            "demo"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What the workspace is for; null when it is not marked"
+                    },
+                    "avatar_colour": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "red",
+                            "orange",
+                            "amber",
+                            "green",
+                            "teal",
+                            "blue",
+                            "purple",
+                            "pink"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Colour of the avatar; null when it gets one from the identifier"
+                    },
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Ids of the roles the current user holds here"
+                    },
+                    "capabilities": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "workspace.view",
+                          "data.view",
+                          "data.edit",
+                          "data.approve",
+                          "schema.edit",
+                          "members.manage",
+                          "audit.view"
+                        ],
+                        "type": "string"
+                      },
+                      "description": "What the current user may do in the workspace as a whole"
+                    },
+                    "grants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "capabilities": {
+                            "type": "array",
+                            "items": {
+                              "enum": [
+                                "workspace.view",
+                                "data.view",
+                                "data.edit",
+                                "data.approve",
+                                "schema.edit",
+                                "members.manage",
+                                "audit.view"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "catalogs": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Empty when the grant covers the whole workspace"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Empty when the grant covers all locales"
+                          },
+                          "attribute_groups": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Ids of attribute groups; empty when the grant covers all attributes"
+                          }
+                        },
+                        "required": [
+                          "capabilities",
+                          "catalogs",
+                          "locales",
+                          "attribute_groups"
+                        ]
+                      },
+                      "description": "What the current user holds, to run the same permission check as the server"
+                    },
+                    "must_propose": {
+                      "type": "object",
+                      "properties": {
+                        "all": {
+                          "type": "boolean",
+                          "description": "The user may not save, only propose, whatever they change"
+                        },
+                        "attribute_groups": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Ids of attribute groups whose values must be proposed by everyone"
+                        }
+                      },
+                      "required": [
+                        "all",
+                        "attribute_groups"
+                      ],
+                      "description": "Set when the change policy makes the user propose changes instead of saving them"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "created_at",
+                    "environment",
+                    "avatar_colour",
                     "roles",
                     "capabilities",
                     "grants"

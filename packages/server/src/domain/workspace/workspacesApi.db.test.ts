@@ -130,6 +130,54 @@ describe('creating workspaces', () => {
   });
 });
 
+describe('workspace environment and avatar colour', () => {
+  it('lets an administrator mark a workspace when creating and changing it', async () => {
+    const created = await call('POST', '/workspaces', {
+      id: 'hemma',
+      name: 'Hemma',
+      environment: 'staging',
+      avatar_colour: 'teal'
+    });
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ environment: 'staging', avatar_colour: 'teal' });
+
+    const changed = await call('PATCH', '/workspaces/hemma', { environment: 'production' });
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toMatchObject({
+      environment: 'production',
+      avatar_colour: 'teal'
+    });
+
+    const cleared = await call('PATCH', '/workspaces/hemma', { avatar_colour: null });
+    expect(await cleared.json()).toMatchObject({ environment: 'production', avatar_colour: null });
+
+    const listed = (await (await call('GET', '/workspaces')).json()) as {
+      id: string;
+      environment: string | null;
+    }[];
+    expect(listed.map(workspace => [workspace.id, workspace.environment])).toEqual([
+      ['default', null],
+      ['hemma', 'production']
+    ]);
+  });
+
+  it('refuses unknown values and people who do not manage the workspace', async () => {
+    expect(
+      (await call('POST', '/workspaces', { id: 'hemma', name: 'Hemma', environment: 'test' }))
+        .status
+    ).toBe(400);
+    expect((await call('PATCH', '/workspaces/default', { avatar_colour: 'beige' })).status).toBe(
+      400
+    );
+
+    const editor = await createEditor();
+    expect(
+      (await call('PATCH', '/workspaces/default', { environment: 'demo' }, editor)).status
+    ).toBe(403);
+    expect((await db.workspaces.getWorkspace('default'))?.environment).toBeNull();
+  });
+});
+
 describe('workspace setup', () => {
   it('saves individual steps and keeps progress isolated by workspace', async () => {
     await call('POST', '/workspaces', { id: 'hemma', name: 'Hemma' });

@@ -1,6 +1,10 @@
 import { rich } from '../i18n/rich';
 import { t } from '../i18n/i18n';
-import { workspaceIdSchema } from '@hyllahq/api-types/workspacesContract';
+import {
+  type WorkspaceColour,
+  type WorkspaceEnvironment,
+  workspaceIdSchema
+} from '@hyllahq/api-types/workspacesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Form, FormActions } from '@hyllahq/components/Form';
@@ -13,6 +17,7 @@ import { workspacesQuery } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { Brand } from '../routes/Brand';
 import { workspaceIdFromName } from './pickWorkspace';
+import { WorkspaceAppearanceFields } from './WorkspaceAppearanceFields';
 import styles from './WorkspacesPage.module.css';
 
 /** Creates an empty workspace, for platform administrators, and opens it. */
@@ -22,11 +27,13 @@ export const NewWorkspacePage = () => {
   const [name, setName] = useState('');
   // Suggested from the name until the user types an id of their own
   const [typedId, setTypedId] = useState<string | null>(null);
+  const [environment, setEnvironment] = useState<WorkspaceEnvironment | null>(null);
+  const [colour, setColour] = useState<WorkspaceColour | null>(null);
   const id = typedId ?? workspaceIdFromName(name);
   const idProblem = id === '' ? null : workspaceIdSchema.safeParse(id).error?.issues[0]?.message;
 
   const create = useMutation({
-    mutationFn: () => api.workspaces.create({ id, name }),
+    mutationFn: () => api.workspaces.create({ id, name, environment, avatar_colour: colour }),
     onSuccess: async workspace => {
       queryClient.setQueryData(
         workspacesQuery.queryKey,
@@ -87,6 +94,12 @@ export const NewWorkspacePage = () => {
                 })}
             </FieldDescription>
           </Field>
+          <WorkspaceAppearanceFields
+            environment={environment}
+            colour={colour}
+            onEnvironmentChange={setEnvironment}
+            onColourChange={setColour}
+          />
           {create.error && (
             <p className={styles.error} role="alert">
               {errorMessage(create.error)}

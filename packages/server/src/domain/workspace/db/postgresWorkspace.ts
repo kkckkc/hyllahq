@@ -5,8 +5,10 @@ import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgr
 import type {
   GrantDb,
   GrantInput,
+  NewWorkspace,
   RoleChanges,
   RoleDb,
+  WorkspaceChanges,
   WorkspaceDatabase,
   WorkspaceDb
 } from './workspaceDatabase';
@@ -41,22 +43,35 @@ const mapGrant = (row: GrantRow): GrantDb => ({
 export class PostgresWorkspaceDatabase extends PostgresDatabaseBase implements WorkspaceDatabase {
   async listWorkspaces() {
     return await this.sql<WorkspaceDb[]>`
-      SELECT id, name, created_at FROM workspace ORDER BY name, id
+      SELECT id, name, created_at, environment, avatar_colour FROM workspace ORDER BY name, id
     `.catch(normalizePostgresError);
   }
 
   async getWorkspace(id: string) {
     const rows = await this.sql<WorkspaceDb[]>`
-      SELECT id, name, created_at FROM workspace WHERE id = ${id}
+      SELECT id, name, created_at, environment, avatar_colour FROM workspace WHERE id = ${id}
     `.catch(normalizePostgresError);
     return rows[0] ?? null;
   }
 
-  async createWorkspace(workspace: WorkspaceDb) {
+  async createWorkspace(workspace: NewWorkspace) {
     await this.sql`
-      INSERT INTO workspace (id, name, created_at)
-      VALUES (${workspace.id}, ${workspace.name}, ${workspace.created_at})
+      INSERT INTO workspace (id, name, created_at, environment, avatar_colour)
+      VALUES (${workspace.id}, ${workspace.name}, ${workspace.created_at},
+        ${workspace.environment ?? null}, ${workspace.avatar_colour ?? null})
     `.catch(normalizePostgresError);
+  }
+
+  async updateWorkspace(id: string, changes: WorkspaceChanges) {
+    const current = await this.getWorkspace(id);
+    if (current === null) return false;
+    await this.sql`
+      UPDATE workspace SET
+        environment = ${changes.environment === undefined ? current.environment : changes.environment},
+        avatar_colour = ${changes.avatar_colour === undefined ? current.avatar_colour : changes.avatar_colour}
+      WHERE id = ${id}
+    `.catch(normalizePostgresError);
+    return true;
   }
 
   async listSetupSteps(workspaceId: string) {

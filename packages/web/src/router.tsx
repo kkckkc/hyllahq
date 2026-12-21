@@ -71,6 +71,7 @@ import { NewEntityPage } from './catalog/NewEntityPage';
 import { AiSettingsPage } from './ai/AiSettingsPage';
 import { ApiTokensPage } from './settings/ApiTokensPage';
 import { ChangePolicyPage } from './settings/ChangePolicyPage';
+import { WorkspaceAppearancePage } from './workspaces/WorkspaceAppearancePage';
 import { ServiceAccountsPage } from './settings/ServiceAccountsPage';
 import { WebhooksPage } from './settings/WebhooksPage';
 import { SuggestModelPage } from './modelProposals/SuggestModelPage';
@@ -575,6 +576,13 @@ const supplierRoute = createRoute({
   component: () => <SupplierPage supplierId={supplierRoute.useParams().supplierId} />
 });
 
+const workspaceAppearanceRoute = createRoute({
+  beforeLoad: requireCan('members.manage'),
+  getParentRoute: () => settingsRoute,
+  path: '/appearance',
+  component: WorkspaceAppearancePage
+});
+
 const changePolicyRoute = createRoute({
   beforeLoad: requireCan('members.manage'),
   getParentRoute: () => settingsRoute,
@@ -967,6 +975,7 @@ export const router = createRouter({
           suppliersRoute,
           supplierRoute,
           serviceAccountsRoute,
+          workspaceAppearanceRoute,
           changePolicyRoute,
           usersRoute,
           apiTokensRoute,

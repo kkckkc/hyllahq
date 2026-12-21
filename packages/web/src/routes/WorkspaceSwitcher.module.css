@@ -46,6 +46,11 @@
   font-size: 0.72rem;
 }
 
+.tag {
+  display: flex;
+  flex: none;
+}
+
 .chevrons {
   display: grid;
   color: var(--color-foreground-muted);
@@ -73,6 +78,7 @@
   width: auto;
 
   & .text,
+  & .tag,
   & .chevrons {
     display: none;
   }
