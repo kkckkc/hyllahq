@@ -24,6 +24,7 @@ import {
   viewableLocales,
   viewableValues
 } from '../workspace/recordAccess';
+import { archivedComponentFinder } from './archivedComponents';
 import { documentStatus, requiredDocumentRoles } from './documentRequirements';
 import {
   appliesToLocale,
@@ -158,6 +159,8 @@ export const readinessOf = async (
     checked.set(key, result);
     return result;
   };
+
+  const archivedComponentsOf = archivedComponentFinder(db, workspaceId, access);
 
   const result: ChannelReadiness[] = [];
   for (const channel of context.channels.toSorted((a, b) => a.label.localeCompare(b.label))) {
@@ -299,6 +302,19 @@ export const readinessOf = async (
             })
           );
         }
+      }
+
+      // A bundle or kit cannot go out while it holds an archived record
+      for (const component of await archivedComponentsOf(entityId)) {
+        issues.push(
+          issueOf({
+            severity: 'blocking',
+            code: 'archived_component',
+            entity_id: entityId,
+            component_id: component.id,
+            component_title: component.title
+          })
+        );
       }
 
       // Rules the values that would be sent break

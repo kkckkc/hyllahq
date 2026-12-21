@@ -288,11 +288,16 @@ const Issues = ({
         return issue.rejection?.field
           ? t('readiness.rejectedField', { field: issue.rejection.field })
           : t('readiness.rejected');
+      case 'archived_component':
+        return t('readiness.archivedComponent', {
+          title: issue.component_title ?? t('readiness.archivedComponentUntitled')
+        });
     }
   };
 
   const issueDetail = (issue: ReadinessIssue) => {
     if (issue.code === 'required') return t('readiness.requiredDetail');
+    if (issue.code === 'archived_component') return t('readiness.archivedComponentDetail');
     if (issue.code === 'fallback') {
       return t('readiness.fallbackDetail', { locale: issue.fallback_locale ?? '' });
     }
@@ -329,9 +334,11 @@ const Issues = ({
         ? t('readiness.sourceAssets')
         : issue.code === 'document'
           ? t('readiness.sourceDocuments')
-          : issue.code === 'invalid' || issue.code === 'rule_warning'
-            ? t('readiness.sourceRule')
-            : t('readiness.sourceRequirement');
+          : issue.code === 'archived_component'
+            ? t('readiness.sourceBundle')
+            : issue.code === 'invalid' || issue.code === 'rule_warning'
+              ? t('readiness.sourceRule')
+              : t('readiness.sourceRequirement');
 
   const action = (fix: FixAction) => {
     switch (fix.kind) {
@@ -404,6 +411,7 @@ const Issues = ({
                 issue.asset_rule_id,
                 issue.document_role,
                 issue.document_expires,
+                issue.component_id,
                 issue.rejection?.id
               ])}
               className={styles.issue}

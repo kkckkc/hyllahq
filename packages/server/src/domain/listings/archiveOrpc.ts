@@ -92,8 +92,14 @@ const router = base.router({
             : ('unpublish' as const)
       }));
 
-      // Each relation is named by the record at the other end, when that one can be seen
-      const relations = new Map<string, { id: string; type: string; other: string }>();
+      // Each relation is named by the record at the other end, when that one can be seen. A bundle
+      // or kit that holds the record is told apart, as it cannot be sent while it holds it.
+      const relationTypes = await db.relations.listTypes(workspace);
+      const holding = new Set(relationTypes.filter(type => type.acyclic).map(type => type.code));
+      const relations = new Map<
+        string,
+        { id: string; type: string; other: string; bundle: boolean }
+      >();
       for (const entityId of ids) {
         for (const relation of await db.relations.listForEntity(workspace, entityId)) {
           const other =
@@ -101,7 +107,12 @@ const router = base.router({
               ? relation.target_entity_id
               : relation.source_entity_id;
           if (!inTree.has(other)) {
-            relations.set(relation.id, { id: relation.id, type: relation.type_code, other });
+            relations.set(relation.id, {
+              id: relation.id,
+              type: relation.type_code,
+              other,
+              bundle: relation.target_entity_id === entityId && holding.has(relation.type_code)
+            });
           }
         }
       }
@@ -115,28 +126,31 @@ const router = base.router({
       const otherIds = others.map(entity => entity.id);
       const reaches = await valueReachesOf(db, access, workspace, otherIds);
       const titles = await readTitles(db, workspace, otherIds, reaches);
-      const types = new Map(
-        (await db.relations.listTypes(workspace)).map(type => [type.code, type.label])
-      );
+      const types = new Map(relationTypes.map(type => [type.code, type.label]));
       const byId = new Map(others.map(entity => [entity.id, entity]));
+      const described = (bundle: boolean) =>
+        [...relations.values()]
+          .filter(relation => relation.bundle === bundle)
+          .flatMap(relation => {
+            const other = byId.get(relation.other);
+            return other
+              ? [
+                  {
+                    id: relation.id,
+                    type_label: types.get(relation.type) ?? relation.type,
+                    entity_id: other.id,
+                    entity_type_id: other.entity_type_id,
+                    title: titles.get(other.id) ?? other.id
+                  }
+                ]
+              : [];
+          });
 
       return {
         variants: ids.length - 1,
         targets,
-        relations: [...relations.values()].flatMap(relation => {
-          const other = byId.get(relation.other);
-          return other
-            ? [
-                {
-                  id: relation.id,
-                  type_label: types.get(relation.type) ?? relation.type,
-                  entity_id: other.id,
-                  entity_type_id: other.entity_type_id,
-                  title: titles.get(other.id) ?? other.id
-                }
-              ]
-            : [];
-        }),
+        relations: described(false),
+        bundles: described(true),
         change_requests: (await db.changeRequests.listOpen(workspace, ids)).length,
         translations: await db.translations.countSentItems(workspace, ids),
         releases: await releasesHolding(db, workspace, inTree)

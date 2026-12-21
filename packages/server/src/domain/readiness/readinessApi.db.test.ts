@@ -183,6 +183,8 @@ type Issue = {
   entity_ids: string[];
   message: string | null;
   rejection: { id: string; reason: string } | null;
+  component_id: string | null;
+  component_title: string | null;
 };
 type Readiness = {
   channel: string;

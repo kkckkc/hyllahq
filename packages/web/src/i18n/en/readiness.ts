@@ -47,6 +47,11 @@ export const readiness = {
   documentExpiredDetail: 'The last day of use was {{date}}. Link a valid document to release it.',
   documentExpiringDetail: 'The last day of use is {{date}}. Link a new document before then.',
   sourceDocuments: 'Documents',
+  archivedComponent: 'Holds {{title}}, which is archived',
+  archivedComponentUntitled: 'an archived record',
+  archivedComponentDetail:
+    'A bundle or kit is not sent while a component is archived. Restore the component or remove it from the bundle.',
+  sourceBundle: 'Bundle',
   rejected: 'Rejected by the channel',
   rejectedField: 'Rejected by the channel: {{field}}',
   reportedAt: 'reported {{date}}',
