@@ -2,6 +2,7 @@ import {
   aiContract,
   type AiClassification,
   type AiConfigInput,
+  type AiAltProposal,
   type AiProposal,
   type AiTagProposal,
   AI_CLASSIFY_JOB_TYPE,
@@ -12,7 +13,7 @@ import {
   AI_MODEL_PROVIDERS,
   confidenceLevel
 } from '@hyllahq/api-types/aiContract';
-import { authorize } from '@hyllahq/api-types/permissions';
+import { authorize, localesOf } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { AppDependencies } from '../../app';
 import type { AiConfig } from '../../config';
@@ -32,6 +33,7 @@ import { classifyPayloadSchema } from '../aiSuggestions/classifyJob';
 import { extractPayloadSchema } from '../aiSuggestions/extractJob';
 import { extractValues } from '../aiSuggestions/extractionService';
 import { tagPayloadSchema } from '../aiSuggestions/tagJob';
+import { askAlt, reviewAlt, storeAlt } from '../aiSuggestions/altService';
 import { askTags, reviewTag, storeTags } from '../aiSuggestions/tagService';
 import { orSuggestionHttpError, suggestionHttpError } from '../aiSuggestions/suggestionErrors';
 import { bulkLabelText } from '../bulkActions/bulkLabel';
@@ -50,8 +52,11 @@ import { toApi } from '../values/valuesOrpc';
 import { readTitles } from '../variants/variantTree';
 import {
   groupsByAttribute,
+  isViewable,
+  recordCatalogs,
   rightOnRecord,
   valueReachesOf,
+  viewableLocales,
   viewableValues,
   visibleTo
 } from '../workspace/recordAccess';
@@ -60,6 +65,7 @@ import { askModel, baseUrlProblem, defaultProvider, resolveModelSettings } from 
 import { availableProviders, type AiDependencies, type AvailableProvider } from './aiProviders';
 import type {
   AiClassificationDb,
+  AiAltProposalDb,
   AiConfigDb,
   AiProposalDb,
   AiTagProposalDb
@@ -389,6 +395,55 @@ const toApiTagProposals = async (
   return result;
 };
 
+const toApiAltProposals = async (
+  context: Context,
+  workspace: string,
+  entityId: string,
+  rows: AiAltProposalDb[]
+): Promise<AiAltProposal[]> => {
+  const { db } = context;
+  const access = context.event.context.access!;
+  const viewable = await viewableLocales(db, access, workspace, entityId);
+  const editable = authorize(access, 'data.edit')
+    ? 'all'
+    : localesOf(access, 'data.edit', {
+        catalogs: (await recordCatalogs(db, workspace, entityId)) ?? []
+      });
+  const names = new Map<string, string>();
+  const person = async (id: string | null) => {
+    if (id === null) return null;
+    if (!names.has(id)) names.set(id, (await db.auth.getUser(id))?.display_name ?? id);
+    return { id, name: names.get(id)! };
+  };
+  const result: AiAltProposal[] = [];
+  for (const row of rows) {
+    if (!isViewable(viewable, row.locale)) continue;
+    result.push({
+      id: row.id,
+      link: row.link_id,
+      locale: row.locale,
+      text: row.text,
+      provider: row.provider,
+      model: row.model,
+      input: row.input,
+      status: row.status,
+      can_review: row.status === 'proposed' && isViewable(editable, row.locale),
+      requested_by: await person(row.requested_by),
+      created_at: row.created_at.toISOString()
+    });
+  }
+  return result;
+};
+
+/** The link of the record itself, which is the only one whose alt text it can change. */
+const requireOwnLink = async (db: Context['db'], workspace: string, id: string, link: string) => {
+  const row = await db.assetLinks.getLink(workspace, link);
+  if (row === null || row.entity_id !== id) {
+    throw new ORPCError('NOT_FOUND', { message: 'Asset link not found' });
+  }
+  return row;
+};
+
 /** The built-in provider, which is the one that reads files. */
 const fileProvider = async (context: Context, workspace: string) => {
   const provider = (await availableProviders(context.db, workspace, context)).find(
@@ -457,14 +512,17 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       const providers = await availableProviders(context.db, input.workspace, context);
       return {
-        providers: providers.map(({ code, label, types, classify, extract, proposeModel }) => ({
-          code,
-          label,
-          types: types === null ? null : [...types],
-          classifies: classify !== undefined,
-          extracts: extract !== undefined,
-          models: proposeModel !== undefined
-        }))
+        providers: providers.map(
+          ({ code, label, types, classify, extract, describe, proposeModel }) => ({
+            code,
+            label,
+            types: types === null ? null : [...types],
+            classifies: classify !== undefined,
+            extracts: extract !== undefined,
+            describes: describe !== undefined,
+            models: proposeModel !== undefined
+          })
+        )
       };
     }),
 
@@ -846,6 +904,73 @@ const router = base.router({
         context.db.core.transaction(tx => storeTags(tx, writer, id, provider.code, rows))
       );
       return { items: await toApiTagProposals(context, workspace, rows) };
+    }),
+
+    suggestAlt: ai.suggestAlt.handler(async ({ input, context }) => {
+      const { workspace, id, link: linkId, locale: code } = input;
+      await requireWorkspace(context.db, workspace);
+      const { db, event } = context;
+      const link = await requireOwnLink(db, workspace, id, linkId);
+      const asset = found(await db.assets.getAsset(workspace, link.asset_id), 'Asset not found');
+      if (asset.kind !== 'image') throw badRequest('Only an image has alt text');
+      const locale = found(await db.locales.getLocale(workspace, code), 'Locale not found');
+      if (!locale.enabled) throw badRequest(`Locale '${code}' is not enabled`);
+      const provider = await fileProvider(context, workspace);
+      if (!provider.describe) throw badRequest('The AI model cannot write alt text');
+
+      // What the model is told is limited to what the caller may read
+      const access = event.context.access!;
+      const [viewable, reaches, alts] = await Promise.all([
+        viewableLocales(db, access, workspace, id),
+        valueReachesOf(db, access, workspace, [id]),
+        db.assetLinks.listAlt(workspace, [link.id])
+      ]);
+      const title = (await readTitles(db, workspace, [id], reaches)).get(id) ?? '';
+      const existing = Object.fromEntries(
+        alts
+          .filter(alt => alt.locale !== code && isViewable(viewable, alt.locale))
+          .map(alt => [alt.locale, alt.text])
+      );
+
+      const writer = { workspaceId: workspace, actor: event.context.user.id };
+      const proposal = await orSuggestionHttpError(
+        askAlt(
+          writer,
+          provider,
+          { link, asset, record: title, locale: { code, name: locale.label }, existing },
+          { storage: context.storage, timeoutMs: context.config.timeoutMs }
+        )
+      );
+      await orSuggestionHttpError(db.core.transaction(tx => storeAlt(tx, writer, proposal)));
+      const [item] = await toApiAltProposals(context, workspace, id, [proposal]);
+      return item!;
+    }),
+
+    listAltProposals: ai.listAltProposals.handler(async ({ input, context }) => {
+      const { workspace, id } = input;
+      await requireWorkspace(context.db, workspace);
+      found(await context.db.entities.getEntity(workspace, id), 'Entity not found');
+      const links = await context.db.assetLinks.listLinks(workspace, [id]);
+      const rows = await context.db.ai.listOpenAltProposals(
+        workspace,
+        links.map(link => link.id)
+      );
+      return { items: await toApiAltProposals(context, workspace, id, rows) };
+    }),
+
+    reviewAltProposal: ai.reviewAltProposal.handler(async ({ input, context }) => {
+      const { workspace, id, link, locale, proposal, decision } = input;
+      await requireWorkspace(context.db, workspace);
+      await requireOwnLink(context.db, workspace, id, link);
+      await orSuggestionHttpError(
+        reviewAlt(
+          context.db,
+          { workspaceId: workspace, actor: context.event.context.user.id },
+          { link, locale, proposal },
+          decision
+        )
+      );
+      return { ok: true };
     }),
 
     suggestTagsMany: ai.suggestTagsMany.handler(async ({ input, context }) => {

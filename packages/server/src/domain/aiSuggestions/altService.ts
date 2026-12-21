@@ -1,0 +1,138 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseAdapter } from '../../db/database';
+import { DatabaseError } from '../../db/databaseError';
+import type { FileStorage } from '../../storage/fileStorage';
+import type { AvailableProvider } from '../ai/aiProviders';
+import type { AiAltProposalDb } from '../ai/db/aiDatabase';
+import { readFileContent, UnreadableFileError } from '../ai/fileContent';
+import type { AltText } from '../ai/llmAltWriter';
+import { setAlt } from '../assets/assetLinkService';
+import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
+import type { AssetRowDb } from '../assets/db/assetsDatabase';
+import { refreshCompletenessBelow } from '../completeness/completenessService';
+import { openChangeSet } from '../history/historyService';
+import type { WriteContext } from '../values/valueService';
+import {
+  SuggestionFailedError,
+  SuggestionNotFoundError,
+  SuggestionStateError
+} from './suggestionService';
+
+/** Asks a provider for the alt text of an image link in a locale and prepares a proposal to store. */
+export const askAlt = async (
+  context: WriteContext,
+  provider: AvailableProvider,
+  request: {
+    link: AssetLinkDb;
+    asset: AssetRowDb;
+    /** The title of the record, when the caller may read it */
+    record: string;
+    locale: { code: string; name: string | null };
+    /** The alt text of the link in other locales that the caller may read */
+    existing: Record<string, string>;
+  },
+  { storage, timeoutMs, signal }: { storage: FileStorage; timeoutMs: number; signal?: AbortSignal }
+): Promise<AiAltProposalDb> => {
+  const { workspaceId } = context;
+  const { link, asset, record, locale, existing } = request;
+  if (!provider.describe) {
+    throw new SuggestionStateError(`The provider '${provider.code}' cannot write alt text`);
+  }
+  if (asset.kind !== 'image') {
+    throw new UnreadableFileError('unsupported', 'Only images have alt text');
+  }
+  const content = await readFileContent(storage, workspaceId, asset);
+  if (content.kind !== 'image') {
+    throw new UnreadableFileError('unsupported', 'Only images have alt text');
+  }
+
+  let alt: AltText;
+  try {
+    const timeout = AbortSignal.timeout(timeoutMs);
+    alt = await provider.describe(
+      { name: asset.name, record, image: content.image, locale, existing },
+      signal ? AbortSignal.any([signal, timeout]) : timeout
+    );
+  } catch (error) {
+    throw new SuggestionFailedError(`The provider '${provider.code}' could not suggest alt text`, {
+      cause: error
+    });
+  }
+
+  return {
+    id: randomUUID(),
+    workspace_id: workspaceId,
+    link_id: link.id,
+    locale: locale.code,
+    text: alt.text,
+    provider: provider.code,
+    model: alt.model,
+    input: { sent: alt.input },
+    status: 'proposed',
+    requested_by: context.actor ?? null,
+    created_at: new Date(),
+    decided_by: null,
+    decided_at: null
+  };
+};
+
+/** Replaces the open proposal of the provider for the link and locale. Run inside a transaction. */
+export const storeAlt = async (
+  tx: DatabaseAdapter,
+  context: WriteContext,
+  proposal: AiAltProposalDb
+) => {
+  const { workspaceId } = context;
+  const open = await tx.ai.listOpenAltProposals(workspaceId, [proposal.link_id]);
+  for (const earlier of open.filter(
+    candidate => candidate.locale === proposal.locale && candidate.provider === proposal.provider
+  )) {
+    await tx.ai.closeAltProposal(
+      workspaceId,
+      earlier.id,
+      'replaced',
+      context.actor ?? null,
+      new Date()
+    );
+  }
+  try {
+    await tx.ai.insertAltProposal(proposal);
+  } catch (error) {
+    if (!(error instanceof DatabaseError) || error.code !== 'unique') throw error;
+    throw new SuggestionStateError('Alt text for the link was suggested at the same time');
+  }
+};
+
+/** Accepts or rejects an open alt text proposal; accepting sets the alt text of the link. */
+export const reviewAlt = async (
+  db: DatabaseAdapter,
+  context: WriteContext & { actor: string },
+  target: { link: string; locale: string; proposal: string },
+  decision: 'accept' | 'reject'
+) =>
+  db.core.transaction(async tx => {
+    const { workspaceId, actor } = context;
+    // Under the workspace write lock, so that no other change of the alt text is lost
+    const changeSet = await openChangeSet(tx, { workspaceId, actor });
+    const proposal = await tx.ai.getAltProposal(workspaceId, target.proposal);
+    if (!proposal || proposal.link_id !== target.link || proposal.locale !== target.locale) {
+      throw new SuggestionNotFoundError('Suggestion not found');
+    }
+    const claimed = await tx.ai.closeAltProposal(
+      workspaceId,
+      proposal.id,
+      decision === 'accept' ? 'accepted' : 'rejected',
+      actor,
+      new Date()
+    );
+    if (!claimed) throw new SuggestionStateError('The suggestion has already been decided');
+    if (decision === 'reject') return;
+    const link = await tx.assetLinks.getLink(workspaceId, proposal.link_id);
+    if (!link) throw new SuggestionNotFoundError('Asset link not found');
+    if (!(await tx.locales.getLocale(workspaceId, proposal.locale))) {
+      throw new SuggestionNotFoundError('Locale not found');
+    }
+    await setAlt(tx, { workspaceId, actor, changeSet }, link, proposal.locale, proposal.text);
+    // Alt text can be required by a role, which completeness depends on
+    await refreshCompletenessBelow(tx, workspaceId, [link.entity_id]);
+  });

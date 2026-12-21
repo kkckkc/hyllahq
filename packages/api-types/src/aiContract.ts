@@ -77,6 +77,7 @@ export const aiProviderSchema = z.object({
     .describe('The attribute types it can write; null when it does not say'),
   classifies: z.boolean().describe('Whether it can propose categories and families'),
   extracts: z.boolean().describe('Whether it can read files: values of records and tags of images'),
+  describes: z.boolean().describe('Whether it can write alt text for images'),
   models: z.boolean().describe('Whether it can propose a data model from a sample file')
 });
 export type AiProviderInfo = z.infer<typeof aiProviderSchema>;
@@ -268,7 +269,27 @@ export const aiTagProposalSchema = z.object({
 });
 export type AiTagProposal = z.infer<typeof aiTagProposalSchema>;
 
+export const aiAltProposalSchema = z.object({
+  id: z.string(),
+  link: z.string().describe('The asset link of the record the alt text is proposed for'),
+  locale: z.string(),
+  text: z.string(),
+  provider: z.string(),
+  model: z.string(),
+  input: z.unknown().describe('What the model was given'),
+  status: aiProposalStatusSchema,
+  can_review: z.boolean().describe('Whether the caller may accept or reject it'),
+  requested_by: z.object({ id: z.string(), name: z.string() }).nullable(),
+  created_at: z.string()
+});
+export type AiAltProposal = z.infer<typeof aiAltProposalSchema>;
+
 const workspaceParam = z.object({ workspace: z.string() });
+const altLinkParams = workspaceParam.extend({
+  id: z.string().describe('The record'),
+  link: z.string(),
+  locale: z.string()
+});
 
 /** AI settings, and the values AI providers propose for people to review. */
 export const aiContract = {
@@ -453,6 +474,36 @@ export const aiContract = {
       .output(
         z.object({ items: z.array(aiTagProposalSchema), next_cursor: z.string().nullable() })
       ),
+    suggestAlt: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'], locale: 'locale' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}/ai',
+        description:
+          'Asks for alt text of an image link of the record in a locale, stored as a proposal to review. Replaces the earlier open one of the link and locale'
+      })
+      .input(altLinkParams)
+      .output(aiAltProposalSchema),
+    listAltProposals: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/ai/alt-proposals',
+        description:
+          'The open alt text proposals of the image links the record has itself, in the locales the caller may see'
+      })
+      .input(workspaceParam.extend({ id: z.string() }))
+      .output(z.object({ items: z.array(aiAltProposalSchema) })),
+    reviewAltProposal: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'], locale: 'locale' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}/ai/{proposal}',
+        description:
+          'Accepts or rejects a proposed alt text. Accepting sets the alt text of the link in the locale'
+      })
+      .input(altLinkParams.extend({ proposal: z.string(), decision: z.enum(['accept', 'reject']) }))
+      .output(z.object({ ok: z.boolean() })),
     reviewTagProposals: oc
       .meta(access({ capability: 'data.edit' }))
       .route({

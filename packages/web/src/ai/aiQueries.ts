@@ -6,6 +6,7 @@ import {
   useMutation,
   useQueryClient
 } from '@tanstack/react-query';
+import { invalidateAssetData } from '../assets/assetCache';
 import { api } from '../lib/apiClient';
 import { transfersKey } from '../transfers/transferQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -240,5 +241,42 @@ export const useReviewTags = () => {
       api.ai.reviewTagProposals({ workspace, ...input }),
     // Accepting changes the tags of assets
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['assets', workspace] })
+  });
+};
+
+// Alt text proposals are keyed under the assets of the record, so that a change to them refreshes the proposals
+const altProposalsKey = (workspace: string, entityId: string) =>
+  ['entityAssets', workspace, entityId, 'ai-alt'] as const;
+
+/** The open alt text proposals of the image links a record has itself. */
+export const entityAltProposalsQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: altProposalsKey(workspace, entityId),
+    queryFn: () => api.ai.listAltProposals({ workspace, id: entityId })
+  });
+
+export const useSuggestAlt = (entityId: string) => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { link: string; locale: string }) =>
+      api.ai.suggestAlt({ workspace, id: entityId, ...input }),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: altProposalsKey(workspace, entityId) })
+  });
+};
+
+export const useReviewAlt = (entityId: string) => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      link: string;
+      locale: string;
+      proposal: string;
+      decision: 'accept' | 'reject';
+    }) => api.ai.reviewAltProposal({ workspace, id: entityId, ...input }),
+    // Accepting changes the alt text of the link, and what depends on it
+    onSettled: () => invalidateAssetData(queryClient, workspace)
   });
 };

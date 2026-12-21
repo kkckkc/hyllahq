@@ -102820,6 +102820,10 @@
                             "type": "boolean",
                             "description": "Whether it can read files: values of records and tags of images"
                           },
+                          "describes": {
+                            "type": "boolean",
+                            "description": "Whether it can write alt text for images"
+                          },
                           "models": {
                             "type": "boolean",
                             "description": "Whether it can propose a data model from a sample file"
@@ -102831,6 +102835,7 @@
                           "types",
                           "classifies",
                           "extracts",
+                          "describes",
                           "models"
                         ]
                       }
@@ -106491,6 +106496,345 @@
                   "required": [
                     "items",
                     "next_cursor"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}/ai": {
+      "post": {
+        "operationId": "ai.suggestAlt",
+        "description": "Asks for alt text of an image link of the record in a locale, stored as a proposal to review. Replaces the earlier open one of the link and locale\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "link": {
+                      "type": "string",
+                      "description": "The asset link of the record the alt text is proposed for"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "string"
+                    },
+                    "input": {
+                      "description": "What the model was given"
+                    },
+                    "status": {
+                      "enum": [
+                        "proposed",
+                        "accepted",
+                        "rejected",
+                        "replaced"
+                      ],
+                      "type": "string"
+                    },
+                    "can_review": {
+                      "type": "boolean",
+                      "description": "Whether the caller may accept or reject it"
+                    },
+                    "requested_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "link",
+                    "locale",
+                    "text",
+                    "provider",
+                    "model",
+                    "status",
+                    "can_review",
+                    "requested_by",
+                    "created_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/ai/alt-proposals": {
+      "get": {
+        "operationId": "ai.listAltProposals",
+        "description": "The open alt text proposals of the image links the record has itself, in the locales the caller may see\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "string",
+                            "description": "The asset link of the record the alt text is proposed for"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "provider": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "input": {
+                            "description": "What the model was given"
+                          },
+                          "status": {
+                            "enum": [
+                              "proposed",
+                              "accepted",
+                              "rejected",
+                              "replaced"
+                            ],
+                            "type": "string"
+                          },
+                          "can_review": {
+                            "type": "boolean",
+                            "description": "Whether the caller may accept or reject it"
+                          },
+                          "requested_by": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "link",
+                          "locale",
+                          "text",
+                          "provider",
+                          "model",
+                          "status",
+                          "can_review",
+                          "requested_by",
+                          "created_at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}/ai/{proposal}": {
+      "post": {
+        "operationId": "ai.reviewAltProposal",
+        "description": "Accepts or rejects a proposed alt text. Accepting sets the alt text of the link in the locale\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "proposal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }

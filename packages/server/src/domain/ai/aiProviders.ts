@@ -13,6 +13,7 @@ import { llmClassifier, MAX_PROMPT_CATEGORIES } from './llmClassifier';
 import { type Extraction, type ExtractionRequest, llmExtractor } from './llmExtractor';
 import { llmProvider } from './llmProvider';
 import { llmModeller, type Modelling, type ModellingRequest } from '../modelProposals/llmModeller';
+import { type AltRequest, type AltText, llmAltWriter } from './llmAltWriter';
 import { llmTagger, type Tagging, type TaggingRequest } from './llmTagger';
 
 export type AiDependencies = { config: AiConfig; model: AiModel; storage: FileStorage };
@@ -32,6 +33,8 @@ export type AvailableProvider = {
   extract?: (request: ExtractionRequest, signal: AbortSignal) => Promise<Extraction>;
   /** Present when it can tag images */
   tag?: (request: TaggingRequest, signal: AbortSignal) => Promise<Tagging>;
+  /** Present when it can write alt text for images */
+  describe?: (request: AltRequest, signal: AbortSignal) => Promise<AltText>;
   /** Present when it can propose a data model from a sample file */
   proposeModel?: (request: ModellingRequest, signal: AbortSignal) => Promise<Modelling>;
 };
@@ -52,6 +55,7 @@ export const availableProviders = async (
             maxCategories: MAX_PROMPT_CATEGORIES,
             extract: llmExtractor(settings, model),
             tag: llmTagger(settings, model),
+            describe: llmAltWriter(settings, model),
             proposeModel: llmModeller(settings, model)
           }
         ]

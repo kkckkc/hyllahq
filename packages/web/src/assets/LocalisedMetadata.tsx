@@ -8,8 +8,16 @@ import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
 import { useToast } from '@hyllahq/components/Toast';
 import { useQuery } from '@tanstack/react-query';
+import type { AiAltProposal } from '@hyllahq/api-types/aiContract';
 import { useRef } from 'react';
+import {
+  aiStatusQuery,
+  entityAltProposalsQuery,
+  useReviewAlt,
+  useSuggestAlt
+} from '../ai/aiQueries';
 import { errorMessage } from '../attributes/attributeQueries';
+import { useStructuralEdits } from '../changes/structuralEdits';
 import { localesQuery } from '../locales/localeQueries';
 import { fallbackChainOf } from '../locales/localeDraft';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -119,17 +127,25 @@ const AltRow = ({
   locale,
   chain,
   canEdit,
+  canSuggest,
+  proposal,
   entityId
 }: {
   item: EntityAsset;
   locale: string;
   chain: readonly string[];
   canEdit: boolean;
+  /** Whether AI can be asked for the alt text, which it is where it can be edited */
+  canSuggest: boolean;
+  /** The open AI proposal for the link in this locale */
+  proposal: AiAltProposal | undefined;
   entityId: string;
 }) => {
   const workspace = useWorkspaceId();
   const toasts = useToast();
   const setAlt = useSetAlt(workspace, entityId);
+  const suggest = useSuggestAlt(entityId);
+  const review = useReviewAlt(entityId);
   const own = item.alt[locale] ?? '';
   const fallback = altFor(item.alt, locale, chain);
 
@@ -161,7 +177,65 @@ const AltRow = ({
             );
           }}
         />
+        {canSuggest && (
+          <Button
+            size="sm"
+            variant="ghost"
+            tone="neutral"
+            disabled={suggest.isPending}
+            aria-label={t('assets.suggestAltTextFor', { locale, name: item.asset.name })}
+            onClick={() =>
+              suggest.mutate(
+                { link: item.id, locale },
+                {
+                  onError: error =>
+                    toasts.add({
+                      title: t('assets.couldNotSuggestAltText'),
+                      description: errorMessage(error),
+                      type: 'danger'
+                    })
+                }
+              )
+            }
+          >
+            {suggest.isPending ? t('ai.suggesting') : t('ai.suggest')}
+          </Button>
+        )}
       </div>
+      {proposal && (
+        <div className={styles.proposal} data-testid="alt-proposal">
+          <span className={styles.proposalText}>{proposal.text}</span>
+          {proposal.can_review &&
+            (['accept', 'reject'] as const).map(decision => (
+              <Button
+                key={decision}
+                size="sm"
+                variant="ghost"
+                tone={decision === 'reject' ? 'neutral' : undefined}
+                disabled={review.isPending}
+                aria-label={t(
+                  decision === 'accept' ? 'assets.acceptAltTextFor' : 'assets.rejectAltTextFor',
+                  { locale, name: item.asset.name }
+                )}
+                onClick={() =>
+                  review.mutate(
+                    { link: item.id, locale, proposal: proposal.id, decision },
+                    {
+                      onError: error =>
+                        toasts.add({
+                          title: t('ai.couldNotReview'),
+                          description: errorMessage(error),
+                          type: 'danger'
+                        })
+                    }
+                  )
+                }
+              >
+                {t(decision === 'accept' ? 'ai.accept' : 'ai.reject')}
+              </Button>
+            ))}
+        </div>
+      )}
       {own === '' && fallback.from !== null && (
         <span className={styles.hint}>{t('assets.showsTheTextOf', { from: fallback.from })}</span>
       )}
@@ -190,6 +264,17 @@ export const LocalisedMetadata = ({
   const access = useAccess();
   const catalogs = useQuery(entityCatalogsQuery(workspace, entityId));
   const catalogCodes = (catalogs.data ?? []).map(catalog => catalog.code);
+  // Suggestions are applied on their own, so they are not offered while edits are staged
+  const staging = useStructuralEdits() !== null;
+  const status = useQuery({
+    ...aiStatusQuery(workspace),
+    enabled: item.asset.kind === 'image' && !item.inherited && !staging
+  });
+  const proposals = useQuery({
+    ...entityAltProposalsQuery(workspace, entityId),
+    enabled: item.asset.kind === 'image' && !item.inherited && !staging
+  });
+  const aiWrites = (status.data?.providers ?? []).some(provider => provider.describes);
   const enabled = (locales.data ?? []).filter(locale => locale.enabled);
   const codes = enabled
     .map(locale => locale.code)
@@ -232,6 +317,10 @@ export const LocalisedMetadata = ({
               locale={code}
               chain={fallbackChainOf(enabled, code).filter(fallback => codes.includes(fallback))}
               canEdit={editable(code)}
+              canSuggest={aiWrites && !staging && editable(code)}
+              proposal={(proposals.data?.items ?? []).find(
+                candidate => candidate.link === item.id && candidate.locale === code
+              )}
               entityId={entityId}
             />
           ) : (
