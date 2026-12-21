@@ -16,6 +16,12 @@ A plugin extends HyllaHQ without changing the core. It can add:
 A plugin is one package that is compiled into the server and the web app. There is no discovery or
 runtime loading: a plugin is added by listing it and rebuilding.
 
+> **Attribute types and their web widgets are always bundled and never sandboxed.** They are code of the
+> application: the server and the web app call them synchronously on every write, import, search and render, and
+> the web widget runs in the app's own origin with the session. A plugin that adds one is trusted like the rest of
+> the build, so install only plugins you have reviewed. Workspace administrators cannot upload them; the
+> [sandboxed bundles](#external-sandboxed-connectors) cover other extension kinds only.
+
 | Export         | Contents                            | Listed in                                  |
 | -------------- | ----------------------------------- | ------------------------------------------ |
 | `./definition` | The shared definitions of its types | imported by the two halves                 |
@@ -191,7 +197,7 @@ A workspace administrator can add a **pull** or **push** connector, a **translat
 JavaScript bundle. It is run in [QuickJS](https://github.com/justjake/quickjs-emscripten) in an executor
 process of its own, so the code of one workspace cannot reach the database, the file system, the
 environment or the credentials of the server, or the data of another workspace. Attribute types and browser widgets
-are still built in.
+cannot be uploaded: they have to be bundled with the application and run without a sandbox (see the top of this page).
 
 A bundle comes with a manifest:
 
@@ -352,6 +358,13 @@ The API is under `/api/workspaces/{workspace}/external-connectors`, for administ
   does not count), wall-clock time (`..._WALL_CLOCK_MS`, after which the executor is killed), memory
   (`..._MEMORY_MB`), number of requests (`..._MAX_FETCHES`) and the size of a request, a response and
   the page (`..._MAX_PAYLOAD_BYTES`).
+- **Shares of the sandbox**: a process runs at most `..._MAX_CONCURRENT` executors at once and a workspace at most
+  `..._MAX_CONCURRENT_PER_WORKSPACE`, so one workspace cannot starve the others. A run that finds no free executor waits
+  up to `..._QUEUE_TIMEOUT_MS`, calls someone waits for (suggestions, rules) before jobs, and the workspaces are served in
+  turn. A rule in a write never waits: it is skipped with `external_busy`, which does not count towards pausing it. A
+  workspace may also start `..._MAX_RUNS_PER_MINUTE` runs and keep executors busy for `..._MAX_BUSY_MS_PER_MINUTE` in a
+  minute. A run that is turned away is retried like a broken connection. The counts are kept in memory, so the API server
+  and the job server each apply them to their own executors. See [sandbox isolation](sandbox-isolation.md).
 - **The page** (or, for a push, the results) is validated before anything is written. A page that is
   invalid, a limit that is exceeded, a refused request and an error of the guest fail the run at once. A broken connection is
   tried again.

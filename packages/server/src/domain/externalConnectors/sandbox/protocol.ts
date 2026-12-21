@@ -55,10 +55,13 @@ export type ExecutorToHost =
   | { type: 'result'; page: unknown; logs: string[] }
   | { type: 'failure'; kind: ExecutorFailureKind; message: string; logs: string[] };
 
-/** A failure of a run in the sandbox; limits and guest errors are not retried. */
+/**
+ * A failure of a run in the sandbox; limits and guest errors are not retried. `busy` means the run
+ * never started because the sandbox or the workspace's share of it was full.
+ */
 export class SandboxError extends Error {
   constructor(
-    readonly kind: ExecutorFailureKind | 'timeout' | 'crashed',
+    readonly kind: ExecutorFailureKind | 'timeout' | 'crashed' | 'busy',
     message: string,
     readonly logs: string[] = []
   ) {
@@ -67,7 +70,7 @@ export class SandboxError extends Error {
 
   /** Whether running the same bundle again with the same input can succeed. */
   get retryable() {
-    return this.kind === 'crashed';
+    return this.kind === 'crashed' || this.kind === 'busy';
   }
 }
 

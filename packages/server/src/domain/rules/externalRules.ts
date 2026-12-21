@@ -96,7 +96,8 @@ const unitsOfSet = (
           let answer = memo.get(key);
           if (!answer) {
             answer = set.derive(rule.code, values).then(result => {
-              trip(breaker, result.ok);
+              // A full sandbox says nothing about the rule, so it does not count towards pausing it
+              if (result.ok || result.failure.code !== 'external_busy') trip(breaker, result.ok);
               if (!result.ok) {
                 logger.warn(`Rule '${code}' failed: ${result.failure.message}`);
                 throw new RuleSkip(result.failure.code, result.failure.message);

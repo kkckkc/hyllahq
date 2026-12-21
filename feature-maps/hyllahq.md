@@ -1271,6 +1271,10 @@
       values from other values inside the write that changed an input, like rules of plugins, with a small time budget,
       no network and no clock. A rule that fails or is too slow leaves the value as it was and never fails the write; an
       installation that keeps failing is paused for a minute.
+    - @id:hh.extensibility.plugin-sandbox-quotas
+      Sandboxed bundles share the server fairly: a cap on how many run at once, a smaller cap for each workspace, a quota of
+      runs and busy time per minute, and calls someone waits for go before background jobs. A rule in a write is skipped
+      rather than made to wait.
     - @id:hh.extensibility.plugin-attribute-types @status:partial
       Plugins built into the server and web app can add attribute types with their own validation, search, CSV cells and
       input. Core types use the same contract.

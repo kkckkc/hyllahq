@@ -370,29 +370,34 @@ job server (`import.csv-values`, `export.csv-values`). The Jobs page in the web 
 - A failed or cancelled run can be resumed and continues from its last checkpoint. Its record
   errors, error report and file are for the user who started it and workspace administrators.
 
-| Variable                                    | Default                 |
-| ------------------------------------------- | ----------------------- |
-| `JOB_SERVER_ID`, `JOB_SERVER_NAME`          | host name               |
-| `JOB_SERVER_MAX_CONCURRENCY`                | 2                       |
-| `JOB_SERVER_POLL_INTERVAL_MS`               | 1000                    |
-| `JOB_SERVER_LEASE_DURATION_MS`              | 30000                   |
-| `JOB_SERVER_HEARTBEAT_INTERVAL_MS`          | 5000                    |
-| `JOB_SERVER_PING_INTERVAL_MS`               | 30000                   |
-| `JOB_SERVER_JOB_TIMEOUT_MS`                 | 600000                  |
-| `JOB_SERVER_SHUTDOWN_TIMEOUT_MS`            | 30000                   |
-| `WEBHOOK_POLL_INTERVAL_MS`                  | 2000                    |
-| `WEBHOOK_TIMEOUT_MS`                        | 10000                   |
-| `WEBHOOK_DISABLE_AFTER_HOURS`               | 72                      |
-| `WEBHOOK_DELIVERY_RETENTION_DAYS`           | 30                      |
-| `EXTERNAL_CONNECTOR_CPU_MS`                 | 5000                    |
-| `EXTERNAL_CONNECTOR_WALL_CLOCK_MS`          | 60000                   |
-| `EXTERNAL_CONNECTOR_MEMORY_MB`              | 64                      |
-| `EXTERNAL_CONNECTOR_MAX_FETCHES`            | 20                      |
-| `EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES`      | 2000000                 |
-| `EXTERNAL_CONNECTOR_WARM_EXECUTORS`         | 2                       |
-| `EXTERNAL_RULE_CPU_MS`                      | 50                      |
-| `EXTERNAL_RULE_WALL_CLOCK_MS`               | 250                     |
-| `EXTERNAL_CONNECTOR_ALLOW_PRIVATE_NETWORKS` | true outside production |
+| Variable                                          | Default                 |
+| ------------------------------------------------- | ----------------------- |
+| `JOB_SERVER_ID`, `JOB_SERVER_NAME`                | host name               |
+| `JOB_SERVER_MAX_CONCURRENCY`                      | 2                       |
+| `JOB_SERVER_POLL_INTERVAL_MS`                     | 1000                    |
+| `JOB_SERVER_LEASE_DURATION_MS`                    | 30000                   |
+| `JOB_SERVER_HEARTBEAT_INTERVAL_MS`                | 5000                    |
+| `JOB_SERVER_PING_INTERVAL_MS`                     | 30000                   |
+| `JOB_SERVER_JOB_TIMEOUT_MS`                       | 600000                  |
+| `JOB_SERVER_SHUTDOWN_TIMEOUT_MS`                  | 30000                   |
+| `WEBHOOK_POLL_INTERVAL_MS`                        | 2000                    |
+| `WEBHOOK_TIMEOUT_MS`                              | 10000                   |
+| `WEBHOOK_DISABLE_AFTER_HOURS`                     | 72                      |
+| `WEBHOOK_DELIVERY_RETENTION_DAYS`                 | 30                      |
+| `EXTERNAL_CONNECTOR_CPU_MS`                       | 5000                    |
+| `EXTERNAL_CONNECTOR_WALL_CLOCK_MS`                | 60000                   |
+| `EXTERNAL_CONNECTOR_MEMORY_MB`                    | 64                      |
+| `EXTERNAL_CONNECTOR_MAX_FETCHES`                  | 20                      |
+| `EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES`            | 2000000                 |
+| `EXTERNAL_CONNECTOR_WARM_EXECUTORS`               | 2                       |
+| `EXTERNAL_CONNECTOR_MAX_CONCURRENT`               | 8                       |
+| `EXTERNAL_CONNECTOR_MAX_CONCURRENT_PER_WORKSPACE` | 2                       |
+| `EXTERNAL_CONNECTOR_QUEUE_TIMEOUT_MS`             | 30000                   |
+| `EXTERNAL_CONNECTOR_MAX_RUNS_PER_MINUTE`          | 600                     |
+| `EXTERNAL_CONNECTOR_MAX_BUSY_MS_PER_MINUTE`       | 120000                  |
+| `EXTERNAL_RULE_CPU_MS`                            | 50                      |
+| `EXTERNAL_RULE_WALL_CLOCK_MS`                     | 250                     |
+| `EXTERNAL_CONNECTOR_ALLOW_PRIVATE_NETWORKS`       | true outside production |
 
 ### Change events and webhooks
 
