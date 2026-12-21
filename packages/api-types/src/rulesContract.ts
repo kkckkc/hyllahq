@@ -5,7 +5,7 @@ import { scopeSchema } from './valuesContract';
 
 export const RULES_APPLY_JOB_TYPE = 'rules.apply';
 
-export const ruleKinds = ['default', 'copy', 'derive'] as const;
+export const ruleKinds = ['default', 'copy', 'derive', 'calculate'] as const;
 export type RuleKind = (typeof ruleKinds)[number];
 
 export const ruleModes = ['fill_empty', 'keep_in_sync'] as const;
@@ -56,6 +56,20 @@ export const ruleActionSchema = z.discriminatedUnion('kind', [
       .max(2000)
       .describe('Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty'),
     mode: modeSchema
+  }),
+  z.object({
+    kind: z.literal('calculate'),
+    formula: z
+      .string()
+      .min(1)
+      .max(2000)
+      .describe(
+        'Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; ' +
+          '`{attribute_code}` reads a number or a measurement (in the unit of a measurement ' +
+          'target of the same family, else its default unit), `{code:unit}` a measurement in ' +
+          'that unit and `{code:EUR}` the amount of a price in that currency'
+      ),
+    mode: modeSchema
   })
 ]);
 
@@ -79,6 +93,43 @@ export const ruleSchema = z.object({
     .nullable()
     .describe('Why the rule cannot be applied as it is, such as a removed locale')
 });
+
+const rulePreviewChangeSchema = z.object({
+  attribute_id: z.string(),
+  locale: scopeSchema,
+  channel: scopeSchema,
+  before: z.unknown().describe('The value shown before, or null'),
+  after: z.unknown().describe('The value shown after, or null')
+});
+
+export const rulePreviewSchema = z.object({
+  problem: z
+    .string()
+    .nullable()
+    .describe('Why the rule cannot be applied as it is; then no records are tried'),
+  records: z.array(
+    z.object({
+      entity_id: z.string(),
+      name: z.string(),
+      changes: z.array(rulePreviewChangeSchema).describe('The values the rule would change'),
+      errors: z
+        .array(
+          z.object({
+            attribute_id: z.string(),
+            locale: scopeSchema,
+            channel: scopeSchema,
+            code: z.string().describe('missing_input, division_by_zero, invalid_result or refused'),
+            message: z.string()
+          })
+        )
+        .describe('Where the rule could not write a value')
+    })
+  )
+});
+
+export type RulePreview = z.infer<typeof rulePreviewSchema>;
+
+export const RULE_PREVIEW_SAMPLE = 10;
 
 const workspaceParam = z.object({ workspace: z.string() });
 const ruleParam = workspaceParam.extend({ id: z.string() });
@@ -106,6 +157,30 @@ export const rulesContract = {
         })
       )
       .output(ruleSchema),
+    preview: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/rules/preview',
+        description:
+          'Runs a rule that is not saved, or the changes to one, on some records and saves nothing'
+      })
+      .input(
+        workspaceParam.extend({
+          entity_type_id: z.string(),
+          rule: ruleInputSchema,
+          id: z.string().optional().describe('The rule being edited, if any'),
+          code: ruleCodeSchema.optional().describe('The code of a new rule, if it has one yet'),
+          entity_ids: z
+            .array(z.string())
+            .max(20)
+            .optional()
+            .describe(
+              `The records to try; by default the first ${RULE_PREVIEW_SAMPLE} the rule applies to`
+            )
+        })
+      )
+      .output(rulePreviewSchema),
     update: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({

@@ -1,4 +1,17 @@
 import { parseTemplate, renderTemplate } from '@hyllahq/api-types/channelTemplate';
+import {
+  convertMeasurement,
+  isUnitInFamily,
+  type MeasurementFamily
+} from '@hyllahq/api-types/measurementUnits';
+import {
+  evaluateFormula,
+  FormulaEvaluationError,
+  type FormulaInput,
+  formulaInputs,
+  parseFormula,
+  roundTo
+} from '@hyllahq/api-types/ruleFormula';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import type { Installed } from '../../plugins/extensions';
 import type { PluginRule } from '../../plugins/rules';
@@ -29,6 +42,69 @@ export type RuleUnit = {
 };
 
 export const ruleSource = (code: string) => `rule:${code}`;
+
+/** Why a rule has no value for one record, such as a missing input; reported, not only logged. */
+export class RuleProblem extends Error {
+  constructor(
+    readonly code: string,
+    message: string
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * The number a formula reads from a value of a number, measurement or price attribute. Without a
+ * unit, a measurement is read in `unit` when it is of the same family, else in its default unit.
+ */
+export const formulaNumber = (
+  value: unknown,
+  attribute: Pick<AttributeDb, 'type' | 'config'>,
+  qualifier: string | undefined,
+  unit?: string
+): number | undefined => {
+  if (value === undefined || value === null) return undefined;
+  if (attribute.type === 'number') return typeof value === 'number' ? value : undefined;
+  if (attribute.type === 'measurement') {
+    const { amount, unit: from } = value as { amount: number; unit: string };
+    const { family, default_unit } = attribute.config as {
+      family: MeasurementFamily;
+      default_unit: string;
+    };
+    const to =
+      qualifier ?? (unit !== undefined && isUnitInFamily(family, unit) ? unit : default_unit);
+    if (!isUnitInFamily(family, from) || !isUnitInFamily(family, to)) return undefined;
+    return convertMeasurement(family, amount, from, to);
+  }
+  if (attribute.type === 'price' && Array.isArray(value)) {
+    const price = (value as { amount: string; currency: string }[]).find(
+      item => item.currency === qualifier
+    );
+    return price === undefined ? undefined : Number(price.amount);
+  }
+  return undefined;
+};
+
+const parsedFormula = (text: string) => {
+  try {
+    return parseFormula(text);
+  } catch {
+    return null;
+  }
+};
+
+/** The value of a number or measurement attribute for the result of a formula. */
+const calculatedValue = (result: number, attribute: AttributeDb) => {
+  const { decimals } = attribute.config as { decimals?: number };
+  if (attribute.type === 'measurement') {
+    const { default_unit } = attribute.config as { default_unit: string };
+    return {
+      amount: decimals === undefined ? result : roundTo(result, decimals),
+      unit: default_unit
+    };
+  }
+  return roundTo(result, decimals ?? 0);
+};
 
 const stored = (scope: string) => (scope === unscoped ? '' : scope);
 
@@ -80,20 +156,52 @@ export const unitsOfRule = (
         return [unit(address, [from], fillEmpty, read => read(from))];
       }
 
+      /** Where an input of the target's address is read */
+      const inputAddress = (attribute: AttributeDb): Address => ({
+        attributeId: attribute.id,
+        locale: attribute.localizable ? address.locale : '',
+        channel: attribute.scopable ? address.channel : ''
+      });
+
+      if (action.kind === 'calculate') {
+        const formula = parsedFormula(action.formula);
+        if (!formula) return [];
+        const inputs = new Map<string, { attribute: AttributeDb; address: Address }>();
+        for (const { code } of formulaInputs(formula)) {
+          const attribute = usable.find(candidate => candidate.code === code);
+          if (!attribute) return [];
+          inputs.set(code, { attribute, address: inputAddress(attribute) });
+        }
+        const targetUnit =
+          targetAttribute.type === 'measurement'
+            ? (targetAttribute.config as { default_unit: string }).default_unit
+            : undefined;
+        const addresses = new Map(
+          [...inputs.values()].map(input => [addressKey(input.address), input.address])
+        );
+        return [
+          unit(address, [...addresses.values()], fillEmpty, read => {
+            const numberOf = ({ code, qualifier }: FormulaInput) => {
+              const input = inputs.get(code)!;
+              return formulaNumber(read(input.address), input.attribute, qualifier, targetUnit);
+            };
+            try {
+              return calculatedValue(evaluateFormula(formula, numberOf), targetAttribute);
+            } catch (error) {
+              if (!(error instanceof FormulaEvaluationError)) throw error;
+              throw new RuleProblem(error.code, error.message);
+            }
+          })
+        ];
+      }
+
       const nodes = parseTemplate(action.template);
       const inputs = new Map<string, { attribute: AttributeDb; address: Address }>();
       for (const node of nodes.flatMap(n => (n.kind === 'optional' ? n.parts : [n]))) {
         if (node.kind !== 'value') continue;
         const attribute = usable.find(candidate => candidate.code === node.code);
         if (!attribute) return [];
-        inputs.set(node.code, {
-          attribute,
-          address: {
-            attributeId: attribute.id,
-            locale: attribute.localizable ? address.locale : '',
-            channel: attribute.scopable ? address.channel : ''
-          }
-        });
+        inputs.set(node.code, { attribute, address: inputAddress(attribute) });
       }
       const required = nodes.flatMap(node => (node.kind === 'value' ? [node.code] : []));
       return [

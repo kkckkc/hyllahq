@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import {
   type Rule,
   type RuleInput,
@@ -17,6 +17,7 @@ import { enqueueJob } from '../jobs/enqueueJob';
 import { parseForAttribute } from '../values/valueService';
 import type { RuleDb, RuleDefinition } from './db/rulesDatabase';
 import { applyRulePayloadSchema } from './rulesJob';
+import { previewRule } from './rulePreview';
 import { ruleProblem } from './ruleValidation';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -48,7 +49,11 @@ const checked = async (db: DatabaseAdapter, rule: RuleDb, previous?: RuleDb) => 
   if (!rule.enabled && unchanged) return rule;
   const problem = await ruleProblem(db, rule);
   if (problem !== null) throw new ORPCError('BAD_REQUEST', { message: problem });
+  return withParsedDefault(db, rule);
+};
 
+/** The rule with its default value as the attribute stores it. Give it a rule without problems. */
+const withParsedDefault = async (db: DatabaseAdapter, rule: RuleDb): Promise<RuleDb> => {
   const { action, target } = rule.definition;
   if (action.kind !== 'default') return rule;
   const attribute = (await db.attributes.getAttribute(rule.workspace_id, target.attribute_id))!;
@@ -118,6 +123,54 @@ export const rulesRouter = base.router({
       });
       await save(context, input.workspace, undefined, rule);
       return toApi(rule, null);
+    }),
+
+    preview: base.rules.preview.handler(async ({ input, context }) => {
+      const { db } = context;
+      await requireWorkspace(db, input.workspace);
+      found(
+        await db.entities.getEntityType(input.workspace, input.entity_type_id),
+        'Entity type not found'
+      );
+      const existing =
+        input.id === undefined
+          ? null
+          : found(await db.rules.getRule(input.workspace, input.id), 'Rule not found');
+      if (existing && existing.entity_type_id !== input.entity_type_id) {
+        throw new ORPCError('BAD_REQUEST', { message: 'The rule is for another entity type' });
+      }
+      const now = new Date();
+      // A code that is taken is refused when the rule is saved; the preview tries it under another
+      const taken = (await db.rules.listRules(input.workspace)).some(
+        other => other.code === input.code
+      );
+      const code =
+        existing?.code ??
+        (input.code !== undefined && !taken
+          ? input.code
+          : `preview_${randomBytes(6).toString('hex')}`);
+      // A preview tries the rule as if it were on, also when it is saved turned off
+      const rule: RuleDb = {
+        id: existing?.id ?? randomUUID(),
+        workspace_id: input.workspace,
+        entity_type_id: input.entity_type_id,
+        code,
+        name: input.rule.name,
+        enabled: true,
+        definition: definitionOf(input.rule),
+        created_at: existing?.created_at ?? now,
+        updated_at: now
+      };
+      const problem = await ruleProblem(db, rule);
+      if (problem !== null) return { problem, records: [] };
+      const records = await previewRule(
+        db,
+        context.event.context.access!,
+        await withParsedDefault(db, rule),
+        existing,
+        input.entity_ids
+      );
+      return { problem: null, records };
     }),
 
     update: base.rules.update.handler(async ({ input, context }) => {

@@ -1,5 +1,6 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { NON_TEMPLATE_TYPES } from '@hyllahq/api-types/channelMappings';
+import { FormulaError, parseFormula } from '@hyllahq/api-types/ruleFormula';
 import { type Rule, ruleKinds, type RuleMode, ruleModes } from '@hyllahq/api-types/rulesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -29,12 +30,47 @@ import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { draftOf, emptyDraft, type RuleDraft, ruleOf } from './ruleDraft';
+import { RulePreview } from './RulePreview';
+
+const TARGET_TYPES: Partial<Record<RuleDraft['kind'], string[]>> = {
+  derive: ['text', 'rich_text'],
+  calculate: ['number', 'measurement']
+};
+
+/** How a formula reads each attribute it can use */
+const formulaInputOf = (attribute: Attribute) => {
+  if (attribute.type === 'number') return `{${attribute.code}}`;
+  if (attribute.type === 'measurement') {
+    const unit = (attribute.config as { default_unit?: string }).default_unit;
+    return unit === undefined ? `{${attribute.code}}` : `{${attribute.code}:${unit}}`;
+  }
+  if (attribute.type === 'price') {
+    const currencies = (attribute.config as { currencies?: string[] }).currencies;
+    return `{${attribute.code}:${currencies?.[0] ?? 'EUR'}}`;
+  }
+  return null;
+};
+
+/** Where the formula cannot be read, or null when it can */
+const formulaError = (formula: string) => {
+  if (formula.trim() === '') return null;
+  try {
+    parseFormula(formula);
+    return null;
+  } catch (error) {
+    if (error instanceof FormulaError) {
+      return t('rules.formulaInvalid', { position: error.position + 1 });
+    }
+    throw error;
+  }
+};
 
 const kindLabel = (kind: (typeof ruleKinds)[number]) =>
   ({
     default: t('rules.kindDefault'),
     copy: t('rules.kindCopy'),
-    derive: t('rules.kindDerive')
+    derive: t('rules.kindDerive'),
+    calculate: t('rules.kindCalculate')
   })[kind];
 
 const modeLabel = (mode: RuleMode) =>
@@ -133,15 +169,17 @@ const RuleForm = ({
 
   const usable = attributes.filter(attribute => !attribute.archived);
   const target = attributes.find(attribute => attribute.id === draft.attributeId);
-  const targets =
-    draft.kind === 'derive'
-      ? usable.filter(attribute => ['text', 'rich_text'].includes(attribute.type))
-      : usable;
+  const targetTypes = TARGET_TYPES[draft.kind];
+  const targets = targetTypes
+    ? usable.filter(attribute => targetTypes.includes(attribute.type))
+    : usable;
   const sources = usable.filter(attribute => attribute.type === target?.type);
   const from = attributes.find(attribute => attribute.id === draft.fromAttributeId);
   const placeholders = usable
     .filter(attribute => !NON_TEMPLATE_TYPES.includes(attribute.type))
     .map(attribute => `{${attribute.code}}`);
+  const formulaInputs = usable.flatMap(attribute => formulaInputOf(attribute) ?? []);
+  const formulaProblem = draft.kind === 'calculate' ? formulaError(draft.formula) : null;
 
   const save = useMutation({
     mutationFn: () =>
@@ -290,6 +328,25 @@ const RuleForm = ({
             </FieldDescription>
           </Field>
         )}
+        {draft.kind === 'calculate' && (
+          <Field>
+            <FieldLabel>{t('rules.formula')}</FieldLabel>
+            <Input
+              value={draft.formula}
+              aria-invalid={formulaProblem !== null}
+              placeholder="round({cost:EUR} * 1.25, 2)"
+              onChange={event => change({ formula: event.target.value })}
+            />
+            <FieldDescription>
+              {t('rules.formulaHint', { codes: formulaInputs.join(' ') })}
+            </FieldDescription>
+            {formulaProblem && (
+              <p className={dialogStyles.error} role="alert">
+                {formulaProblem}
+              </p>
+            )}
+          </Field>
+        )}
         {draft.kind !== 'default' && (
           <Choice
             label={t('rules.when')}
@@ -302,6 +359,14 @@ const RuleForm = ({
           {t('rules.enabled')}
         </Checkbox>
         {draft.kind !== 'default' && <p>{t('rules.permissionNote')}</p>}
+        <RulePreview
+          key={JSON.stringify(input)}
+          input={input}
+          entityTypeId={draft.entityTypeId}
+          ruleId={rule?.id}
+          code={draft.code}
+          attributes={attributes}
+        />
         {save.error && (
           <p className={dialogStyles.error} role="alert">
             {errorMessage(save.error)}
