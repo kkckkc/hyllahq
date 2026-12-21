@@ -140,6 +140,9 @@ export const ExternalConnectorsPage = () => {
                     {connector.directions.includes('rule') && (
                       <code className={pageStyles.chip}>{t('externalConnectors.rules')}</code>
                     )}
+                    {connector.directions.includes('notify') && (
+                      <code className={pageStyles.chip}>{t('externalConnectors.notifies')}</code>
+                    )}
                     {connector.directions
                       .flatMap(direction =>
                         direction === 'pull' || direction === 'push' ? [direction] : []

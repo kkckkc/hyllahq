@@ -530,6 +530,14 @@ title and body in the reader's language, a link into the app (null unless email 
 idempotency key that stays the same between attempts. The job server calls `deliver`, and retries
 a call that throws. The plugin's settings come from `PLUGIN_CONFIG`.
 
+A bundle that declares `notify` in a workspace is a **notification channel** delivered in the sandbox. Its manifest
+lists `channels` (up to 5, each with a `code` and a `label`), and users of the workspace see each as
+`sandbox.<installation>.<channel>` in their notification settings, off until they turn it on. `notify({ channel, message, config })`
+gets the same `message` as a plugin channel, including the `idempotency_key` that stays the same between attempts, and
+returns an object when it delivered. It may call `host.fetch` to the approved hosts with the installation's credential.
+A crash or a full sandbox is retried like a plugin channel that throws; a limit, an error of the bundle, or an
+installation that is disabled or removed is not retried. The example is `packages/plugin-example/external/json-notify.js`.
+
 ## Spell checkers
 
 A checker is added next to the built-in `none` and `languagetool`, and is chosen for the whole

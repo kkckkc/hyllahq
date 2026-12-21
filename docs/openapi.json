@@ -91470,18 +91470,19 @@
                           "directions": {
                             "type": "array",
                             "minItems": 1,
-                            "maxItems": 5,
+                            "maxItems": 6,
                             "items": {
                               "enum": [
                                 "pull",
                                 "push",
                                 "translate",
                                 "ai",
-                                "rule"
+                                "rule",
+                                "notify"
                               ],
                               "type": "string"
                             },
-                            "description": "What the bundle does, `pull`, `push`, `translate`, `ai` and/or `rule`; `pull` when left out"
+                            "description": "What the bundle does, `pull`, `push`, `translate`, `ai`, `rule` and/or `notify`; `pull` when left out"
                           },
                           "ai_operations": {
                             "type": "array",
@@ -91550,6 +91551,29 @@
                             },
                             "description": "The rules of a `rule` bundle; each is run by `derive` as the record changes"
                           },
+                          "channels": {
+                            "type": "array",
+                            "maxItems": 5,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "label"
+                              ]
+                            },
+                            "description": "The notification channels of a `notify` bundle; each is delivered by `notify`"
+                          },
                           "allowed_hosts": {
                             "type": "array",
                             "maxItems": 20,
@@ -91617,7 +91641,7 @@
       },
       "post": {
         "operationId": "externalConnectors.uploadBundle",
-        "description": "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. `translate({ source_locale, target_locale, segments, config })` returns `{ translations: [{ key, value, details? }] }`, one per segment key. An `ai` bundle defines `suggest`, `classify`, `tag` and/or `describe`, each called with `{ request, config }` and returning the answer with `model` and optionally `usage: { input_tokens, output_tokens, cost? }`; `host.emit(text)` streams partial text to the editor. Uploading the same source again returns the existing bundle\n\nAccess: `members.manage` in the workspace.",
+        "description": "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. `translate({ source_locale, target_locale, segments, config })` returns `{ translations: [{ key, value, details? }] }`, one per segment key. An `ai` bundle defines `suggest`, `classify`, `tag` and/or `describe`, each called with `{ request, config }` and returning the answer with `model` and optionally `usage: { input_tokens, output_tokens, cost? }`; `host.emit(text)` streams partial text to the editor. A `notify` bundle defines `notify({ channel, message, config })`, called with the message to deliver (recipient, title, body, url, language and a stable `idempotency_key`) and returning an object when it is delivered; it may call `host.fetch`. Uploading the same source again returns the existing bundle\n\nAccess: `members.manage` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -91659,18 +91683,19 @@
                       "directions": {
                         "type": "array",
                         "minItems": 1,
-                        "maxItems": 5,
+                        "maxItems": 6,
                         "items": {
                           "enum": [
                             "pull",
                             "push",
                             "translate",
                             "ai",
-                            "rule"
+                            "rule",
+                            "notify"
                           ],
                           "type": "string"
                         },
-                        "description": "What the bundle does, `pull`, `push`, `translate`, `ai` and/or `rule`; `pull` when left out"
+                        "description": "What the bundle does, `pull`, `push`, `translate`, `ai`, `rule` and/or `notify`; `pull` when left out"
                       },
                       "ai_operations": {
                         "type": "array",
@@ -91738,6 +91763,29 @@
                           ]
                         },
                         "description": "The rules of a `rule` bundle; each is run by `derive` as the record changes"
+                      },
+                      "channels": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "label"
+                          ]
+                        },
+                        "description": "The notification channels of a `notify` bundle; each is delivered by `notify`"
                       },
                       "allowed_hosts": {
                         "type": "array",
@@ -91844,18 +91892,19 @@
                         "directions": {
                           "type": "array",
                           "minItems": 1,
-                          "maxItems": 5,
+                          "maxItems": 6,
                           "items": {
                             "enum": [
                               "pull",
                               "push",
                               "translate",
                               "ai",
-                              "rule"
+                              "rule",
+                              "notify"
                             ],
                             "type": "string"
                           },
-                          "description": "What the bundle does, `pull`, `push`, `translate`, `ai` and/or `rule`; `pull` when left out"
+                          "description": "What the bundle does, `pull`, `push`, `translate`, `ai`, `rule` and/or `notify`; `pull` when left out"
                         },
                         "ai_operations": {
                           "type": "array",
@@ -91923,6 +91972,29 @@
                             ]
                           },
                           "description": "The rules of a `rule` bundle; each is run by `derive` as the record changes"
+                        },
+                        "channels": {
+                          "type": "array",
+                          "maxItems": 5,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          },
+                          "description": "The notification channels of a `notify` bundle; each is delivered by `notify`"
                         },
                         "allowed_hosts": {
                           "type": "array",
@@ -92039,7 +92111,8 @@
                             "push",
                             "translate",
                             "ai",
-                            "rule"
+                            "rule",
+                            "notify"
                           ],
                           "type": "string"
                         },
@@ -92208,7 +92281,8 @@
                           "push",
                           "translate",
                           "ai",
-                          "rule"
+                          "rule",
+                          "notify"
                         ],
                         "type": "string"
                       },
@@ -92337,7 +92411,8 @@
                           "push",
                           "translate",
                           "ai",
-                          "rule"
+                          "rule",
+                          "notify"
                         ],
                         "type": "string"
                       },

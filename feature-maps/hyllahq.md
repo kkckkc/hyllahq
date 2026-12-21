@@ -1271,6 +1271,11 @@
       values from other values inside the write that changed an input, like rules of plugins, with a small time budget,
       no network and no clock. A rule that fails or is too slow leaves the value as it was and never fails the write; an
       installation that keeps failing is paused for a minute.
+    - @id:hh.extensibility.plugin-sandboxed-notification-channels @status:partial
+      A workspace administrator can install notification channels as a sandboxed bundle with the same pinned version,
+      approved hosts and credential as a connector. Users of the workspace can turn each channel on in their
+      notification settings, and a delivery that crashes is retried with the same idempotency key while one that hits a
+      limit or fails in the bundle is not.
     - @id:hh.extensibility.plugin-sandbox-quotas
       Sandboxed bundles share the server fairly: a cap on how many run at once, a smaller cap for each workspace, a quota of
       runs and busy time per minute, and calls someone waits for go before background jobs. A rule in a write is skipped

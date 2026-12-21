@@ -25,7 +25,9 @@ export const notify = (db: DatabaseAdapter, notification: NotificationDb): Promi
       chosen.find(preference => preference.channel === channel)?.enabled ??
       deliveredByDefault(event, channel);
 
-    const channels = externalChannels().map(({ code }) => code);
+    const channels = (await externalChannels(tx, notification.workspace_id)).map(
+      ({ code }) => code
+    );
     // Email as it happens wins over the digest of a user who somehow chose both
     const digest =
       channels.includes(EMAIL_DIGEST_CHANNEL) &&

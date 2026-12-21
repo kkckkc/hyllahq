@@ -15,6 +15,7 @@ export const externalConnectors = {
   translates: 'Translation service',
   aiProvider: 'AI provider',
   rules: 'Rules',
+  notifies: 'Notifications',
   usageTitle: 'AI usage, last 30 days',
   operation: 'Operation',
   calls: 'Calls',

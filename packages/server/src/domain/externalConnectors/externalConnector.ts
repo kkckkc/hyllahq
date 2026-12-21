@@ -42,6 +42,7 @@ import { decryptSecret, type EncryptionSecret } from '../ai/aiEncryption';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { runInSandbox, type SandboxRun } from './sandbox/sandboxRunner';
 import { SandboxError, type SandboxEntry } from './sandbox/protocol';
+import type { NotificationMessage } from '../../plugins/notificationChannels';
 import type { ExternalConnectorBundleDb } from './db/externalConnectorsDatabase';
 
 /** Connectors of bundles are run as `sandbox.<code>`; no plugin may have the code `sandbox`. */
@@ -70,7 +71,7 @@ const INTERACTIVE_ENTRIES: ReadonlySet<SandboxEntry> = new Set([
 /** What a bundle can run; manifests stored before push was supported name none. */
 export const directionsOf = (
   manifest: ExternalConnectorManifest
-): readonly ('pull' | 'push' | 'translate' | 'ai' | 'rule')[] =>
+): readonly ('pull' | 'push' | 'translate' | 'ai' | 'rule' | 'notify')[] =>
   manifest.directions ?? EXTERNAL_CONNECTOR_DEFAULT_DIRECTIONS;
 
 /** The hosts a run may request: approved by the installation and declared by the bundle. */
@@ -610,4 +611,77 @@ export const loadExternalRules = async (
     });
   }
   return sets;
+};
+
+/** A channel of an enabled installation, as users choose it: `sandbox.<installation>.<channel>`. */
+export type ExternalChannelListing = { code: string; label: string };
+
+/** The channels of the enabled installations of a workspace whose pinned bundle has `notify`. */
+export const listExternalChannels = async (
+  db: DatabaseAdapter,
+  workspaceId: string
+): Promise<ExternalChannelListing[]> => {
+  const installations = (await db.externalConnectors.listInstallations(workspaceId)).filter(
+    installation => installation.enabled
+  );
+  if (installations.length === 0) return [];
+  const bundles = new Map(
+    (await db.externalConnectors.listBundles(workspaceId)).map(bundle => [bundle.id, bundle])
+  );
+  return installations.flatMap(installation => {
+    const manifest = bundles.get(installation.bundle_id)?.manifest;
+    if (!manifest || !directionsOf(manifest).includes('notify')) return [];
+    return (manifest.channels ?? []).map(channel => ({
+      code: `${EXTERNAL_PREFIX}${installation.code}.${channel.code}`,
+      label: channel.label
+    }));
+  });
+};
+
+/** Splits `sandbox.<installation>.<channel>`; null when it is not shaped like one. */
+export const parseExternalChannel = (code: string) => {
+  if (!isExternalConnector(code)) return null;
+  const [installation, channel, ...rest] = externalCodeOf(code).split('.');
+  return installation && channel && rest.length === 0 ? { installation, channel } : null;
+};
+
+export type ExternalNotifier = {
+  bundleId: string;
+  /** Delivers one message; a crash is thrown to be retried, anything else is permanent. */
+  deliver: (message: NotificationMessage, signal: AbortSignal) => Promise<void>;
+};
+
+/**
+ * The notifier of one channel of an installation whose bundle has the direction `notify`. The
+ * message carries the same `idempotency_key` on every attempt.
+ */
+export const loadExternalNotifier = async (
+  db: DatabaseAdapter,
+  env: ExternalConnectorEnv,
+  workspaceId: string,
+  channelCode: string,
+  pinnedBundleId?: string
+): Promise<ExternalNotifier> => {
+  const parsed = parseExternalChannel(channelCode);
+  if (!parsed) throw new PermanentJobError(`The channel '${channelCode}' is not valid`);
+  const connector = `${EXTERNAL_PREFIX}${parsed.installation}`;
+  const { bundle, config, invoke } = await loadExternalInstallation(
+    db,
+    env,
+    workspaceId,
+    connector,
+    pinnedBundleId
+  );
+  if (
+    !directionsOf(bundle.manifest).includes('notify') ||
+    !(bundle.manifest.channels ?? []).some(channel => channel.code === parsed.channel)
+  ) {
+    throw new PermanentJobError(`The notification channel '${channelCode}' is not installed`);
+  }
+  return {
+    bundleId: bundle.id,
+    deliver: async (message, signal) => {
+      await invoke('notify', { channel: parsed.channel, message, config }, signal);
+    }
+  };
 };

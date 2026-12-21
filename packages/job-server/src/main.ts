@@ -130,7 +130,7 @@ const main = async () => {
       createPublicationJob(db),
       createPublicationSweep(db),
       ...createEmailJobs(db, emailSender),
-      createNotificationDeliveryJob(db, emailSender),
+      createNotificationDeliveryJob(db, emailSender, external),
       createNotificationDigestJob(db, emailSender)
     ]
   });
