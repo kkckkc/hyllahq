@@ -8,6 +8,8 @@ const exclude = ['**/node_modules/**', '**/contract-tests/**', 'packages/e2e/**'
 
 export default defineConfig({
   test: {
+    // Worker threads start faster than forked processes; each file still gets its own isolated module graph
+    pool: 'threads',
     coverage: {
       provider: 'v8',
       include: ['packages/*/src/**/*.{ts,tsx}'],
