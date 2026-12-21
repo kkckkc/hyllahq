@@ -299,6 +299,11 @@ const router = base.router({
       );
       const deltas: string[] = [];
       let wake: () => void = () => {};
+      let finished = false;
+      const finish = () => {
+        finished = true;
+        wake();
+      };
       const run = orSuggestionHttpError(
         suggestValue(
           context.db,
@@ -317,12 +322,8 @@ const router = base.router({
             }
           }
         )
-      ).finally(() => wake());
-      let finished = false;
-      void run.then(
-        () => (finished = true),
-        () => (finished = true)
       );
+      void run.then(finish, finish);
       while (!finished || deltas.length > 0) {
         const text = deltas.shift();
         if (text !== undefined) {

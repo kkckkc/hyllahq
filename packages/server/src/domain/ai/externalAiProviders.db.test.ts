@@ -62,7 +62,7 @@ globalThis.suggest = async ({ request, config }) => {
   return answer;
 };`;
 
-const install = async (extra: Record<string, unknown> = {}) => {
+const install = async (extra: Record<string, unknown> = {}, bundleSource = source) => {
   const bundle = await ok<{ id: string }>('POST', `${base}/external-connectors/bundles`, {
     manifest: {
       manifest_version: 1,
@@ -75,7 +75,7 @@ const install = async (extra: Record<string, unknown> = {}) => {
       config_fields: [{ key: 'baseUrl', label: 'Base URL', required: true }],
       ...extra
     },
-    source
+    source: bundleSource
   });
   await ok('PUT', `${base}/external-connectors/ai`, {
     bundle_id: bundle.id,
@@ -228,5 +228,19 @@ describe('external AI providers', () => {
     const text = await response.text();
     expect(text).toContain('Writing ');
     expect(text.indexOf('"delta"')).toBeLessThan(text.indexOf('"done"'));
+  });
+
+  it('finishes the stream when the guest does not emit any text', async () => {
+    await install({}, `globalThis.suggest = () => ({ value: 'A tent for two', model: 'tiny-1' });`);
+    const response = await call(
+      'POST',
+      `${base}/entities/${record}/values/${pitchId}/*/*/*/suggestions/stream`,
+      { provider: 'sandbox.ai' }
+    );
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(text).toContain('"done"');
+    expect(text).toContain('A tent for two');
+    expect(text).not.toContain('"delta"');
   });
 });
