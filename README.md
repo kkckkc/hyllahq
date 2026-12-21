@@ -835,7 +835,7 @@ its values, identifiers, category links and relations, keeps its change history,
 
 ### S3-compatible file storage
 
-`STORAGE_DRIVER=s3` keeps files in an S3-compatible bucket (AWS S3, MinIO, Cloudflare R2), so the
+`STORAGE_DRIVER=s3` keeps files in an S3-compatible bucket (AWS S3, Cloudflare R2 or another S3-compatible provider), so the
 app and job servers can run on several hosts without a shared volume. The bucket must exist.
 Objects are stored as `<prefix>/<workspace>/<scope>/<name>`.
 
@@ -843,29 +843,27 @@ Objects are stored as `<prefix>/<workspace>/<scope>/<name>`.
 | ---------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
 | `STORAGE_S3_BUCKET`                                        | none                    | Required                                                                                     |
 | `STORAGE_S3_REGION`                                        | `us-east-1`             | Use `auto` for R2                                                                            |
-| `STORAGE_S3_ENDPOINT`                                      | none                    | Set for MinIO and R2; leave unset for AWS S3                                                 |
+| `STORAGE_S3_ENDPOINT`                                      | none                    | Set for R2 and other providers; leave unset for AWS S3                                       |
 | `STORAGE_S3_KEY_PREFIX`                                    | none                    | Lets several installations share a bucket                                                    |
 | `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY` | none                    | Both or neither; without them the AWS default credential chain (such as an IAM role) is used |
-| `STORAGE_S3_FORCE_PATH_STYLE`                              | `true` with an endpoint | Path-style addressing, needed by MinIO                                                       |
+| `STORAGE_S3_FORCE_PATH_STYLE`                              | `true` with an endpoint | Path-style addressing, needed by many providers                                              |
 | `STORAGE_S3_PRESIGN_DOWNLOADS`                             | `false`                 | Redirect downloads to pre-signed URLs instead of streaming them                              |
 | `STORAGE_S3_PRESIGN_TTL`                                   | `5m`                    | How long a pre-signed URL is valid                                                           |
 
 With pre-signed downloads the browser fetches asset and locale files straight from the bucket
 (thumbnails are still served by the app), so the endpoint must be reachable from users' browsers
-and, for MinIO, published or proxied. Access is still checked by the app before it hands out a URL.
+and, for a self-hosted server, published or proxied. Access is still checked by the app before it hands out a URL.
 
-To try it with the bundled MinIO, use the `s3` profile of the compose example, which also creates the
-bucket:
+The compose example does not bundle an S3 server; point it at your provider:
 
 ```sh
 # in .env.deploy
 STORAGE_DRIVER=s3
 STORAGE_S3_BUCKET=hyllahq
-STORAGE_S3_ENDPOINT=http://minio:9000
-STORAGE_S3_ACCESS_KEY_ID=hyllahq
-STORAGE_S3_SECRET_ACCESS_KEY=change-me   # at least 8 characters
-
-docker compose -f docker-compose.deploy.yml --env-file .env.deploy --profile s3 up -d --build
+STORAGE_S3_ACCESS_KEY_ID=<access key>
+STORAGE_S3_SECRET_ACCESS_KEY=<secret key>
+STORAGE_S3_REGION=<region>
+# STORAGE_S3_ENDPOINT=<provider endpoint>   # not for AWS S3
 ```
 
 For development, `docker compose up -d s3mock` starts [S3Mock](https://github.com/adobe/S3Mock) on port 9090

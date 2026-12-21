@@ -640,7 +640,7 @@
     - @id:hh.assets.manage
       Users with edit rights can rename and tag an asset, replace its file, and delete it, which removes the file
       from storage. Anyone who can view data can download an asset's file. Files can be kept on disk or in
-      S3-compatible storage (AWS S3, MinIO, R2), where downloads can be served directly from the bucket. A file of
+      S3-compatible storage (AWS S3, R2 and other providers), where downloads can be served directly from the bucket. A file of
       a kind that a role of the asset's links does not take cannot replace the current one.
 
     - @id:hh.assets.links
