@@ -1,14 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { drivers, type RunningServer, startServer } from '../support/runningServer';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { drivers, type RunningServer, connectServer } from '../support/runningServer';
 
 describe.each(drivers)('change feed on $driver', ({ driver, skip }) => {
   let server: RunningServer;
 
   beforeAll(async () => {
-    if (!skip) server = await startServer(driver);
-  });
-  afterAll(async () => {
-    await server?.stop();
+    if (!skip) server = await connectServer(driver);
   });
 
   it.skipIf(skip)('lists what changed after a position, and nothing more', async () => {
