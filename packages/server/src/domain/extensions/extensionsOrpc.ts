@@ -150,25 +150,35 @@ const router = base.router({
       const bundles = new Map(
         (await context.db.externalConnectors.listBundles(input.workspace)).map(b => [b.id, b])
       );
-      const external = (await context.db.externalConnectors.listInstallations(input.workspace))
-        .filter(installation => installation.enabled)
-        .flatMap(installation => {
-          const bundle = bundles.get(installation.bundle_id);
-          if (!bundle) return [];
-          const directions = directionsOf(bundle.manifest).filter(
-            (direction): direction is 'pull' | 'push' =>
-              direction === 'pull' || direction === 'push'
-          );
-          // A bundle that only translates or answers AI requests is not a connector
-          if (directions.length === 0) return [];
-          return [
-            {
-              code: `${EXTERNAL_PREFIX}${installation.code}`,
-              label: installation.code,
-              directions
-            }
-          ];
-        });
+      const installations = (
+        await context.db.externalConnectors.listInstallations(input.workspace)
+      ).filter(installation => installation.enabled);
+      const externalRules = installations.flatMap(installation => {
+        const manifest = bundles.get(installation.bundle_id)?.manifest;
+        if (!manifest || !directionsOf(manifest).includes('rule')) return [];
+        return (manifest.rules ?? []).map(rule => ({
+          code: `${EXTERNAL_PREFIX}${installation.code}.${rule.code}`,
+          label: rule.label,
+          inputs: rule.inputs,
+          target: rule.target
+        }));
+      });
+      const external = installations.flatMap(installation => {
+        const bundle = bundles.get(installation.bundle_id);
+        if (!bundle) return [];
+        const directions = directionsOf(bundle.manifest).filter(
+          (direction): direction is 'pull' | 'push' => direction === 'pull' || direction === 'push'
+        );
+        // A bundle that only translates or answers AI requests is not a connector
+        if (directions.length === 0) return [];
+        return [
+          {
+            code: `${EXTERNAL_PREFIX}${installation.code}`,
+            label: installation.code,
+            directions
+          }
+        ];
+      });
       const plugins = listInstalledPlugins().map(plugin => {
         const item = ({ code, label }: { code: string; label: string }) => ({
           code: `${plugin.code}.${code}`,
@@ -188,11 +198,16 @@ const router = base.router({
           ai_providers: (plugin.aiProviders ?? []).map(item)
         };
       });
-      return external.length === 0
+      return external.length === 0 && externalRules.length === 0
         ? plugins
         : [
             ...plugins,
-            { code: EXTERNAL_PLUGIN_CODE, rules: [], connectors: external, ai_providers: [] }
+            {
+              code: EXTERNAL_PLUGIN_CODE,
+              rules: externalRules,
+              connectors: external,
+              ai_providers: []
+            }
           ];
     }),
 

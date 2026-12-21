@@ -38,7 +38,7 @@ export type RuleUnit = {
   /** Writes only where no other source has a value */
   fillEmpty: boolean;
   /** The value of the target, or undefined for none. `read` gives what is shown at an input. */
-  compute: (read: (address: Address) => unknown) => unknown;
+  compute: (read: (address: Address) => unknown) => unknown | Promise<unknown>;
 };
 
 export const ruleSource = (code: string) => `rule:${code}`;
@@ -52,6 +52,12 @@ export class RuleProblem extends Error {
     super(message);
   }
 }
+
+/**
+ * A rule that gave no answer this time, such as a sandboxed one that failed: the record keeps
+ * what the rule wrote before, and the reason is reported.
+ */
+export class RuleSkip extends RuleProblem {}
 
 /**
  * The number a formula reads from a value of a number, measurement or price attribute. Without a

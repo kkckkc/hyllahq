@@ -1,3 +1,4 @@
+import { configureExternalRules } from './domain/rules/externalRules';
 import { setEmailAvailable } from './domain/notifications/channels';
 import { H3, HTTPError } from 'h3';
 import type { AuthProvider } from './auth/authProvider';
@@ -117,6 +118,10 @@ export type AppDependencies = {
 };
 
 export const createApp = (deps: AppDependencies) => {
+  configureExternalRules({
+    config: deps.config.externalConnectors,
+    encryption: deps.config.ai.encryption
+  });
   const app = new H3({
     onError: error => {
       if (!HTTPError.isError(error) || (error.status ?? 500) >= 500) {

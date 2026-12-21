@@ -66,6 +66,21 @@ globalThis.console = Object.freeze({
 });
 `;
 
+// A rule is a pure function of its input: no clock and no randomness, so the same input gives the
+// same answer
+const deterministicPrelude = `
+{
+  const fixed = 0;
+  const RealDate = Date;
+  const FrozenDate = class extends RealDate {
+    constructor(...args) { super(...(args.length === 0 ? [fixed] : args)); }
+    static now() { return fixed; }
+  };
+  globalThis.Date = FrozenDate;
+  Math.random = () => { throw new Error('Math.random is not available to a rule'); };
+}
+`;
+
 const run = async (source: string, entry: SandboxEntry, input: unknown, limits: SandboxLimits) => {
   const quickJs = await getQuickJS();
   const runtime = quickJs.newRuntime();
@@ -187,6 +202,7 @@ const run = async (source: string, entry: SandboxEntry, input: unknown, limits: 
       );
 
     evaluate(prelude, 'prelude').dispose();
+    if (entry === 'derive') evaluate(deterministicPrelude, 'deterministic').dispose();
     evaluate(source, 'bundle').dispose();
 
     const inputJson = JSON.stringify(input);

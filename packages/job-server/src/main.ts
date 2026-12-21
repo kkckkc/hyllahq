@@ -10,6 +10,7 @@ import {
   loadPluginConfig,
   loadStorageConfig
 } from '@hyllahq/server/config';
+import { configureExternalRules } from '@hyllahq/server/domain/rules/externalRules';
 import { createDatabase } from '@hyllahq/server/db/factory';
 import { plugins } from '@hyllahq/server/plugins/installed';
 import { installPlugins } from '@hyllahq/server/plugins/serverPlugin';
@@ -80,6 +81,7 @@ const main = async () => {
   const db = await createDatabase(loadDbConfig(process.env));
   const storage = await createStorage(loadStorageConfig(process.env));
   const external = { config: config.externalConnectors, encryption: config.ai.encryption };
+  configureExternalRules(external);
   await ensureSystemSchedules(db, [
     ...maintenanceSchedules,
     assetRightsSchedule,

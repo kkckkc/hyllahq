@@ -1,7 +1,8 @@
 import {
   EXTERNAL_CONNECTOR_DEFAULT_DIRECTIONS,
   EXTERNAL_CONNECTOR_MAX_PUSH_BATCH,
-  type ExternalConnectorManifest
+  type ExternalConnectorManifest,
+  type ExternalRuleDeclaration
 } from '@hyllahq/api-types/externalConnectorsContract';
 import type { ExternalConnectorConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
@@ -28,6 +29,7 @@ import type {
 } from '../../plugins/aiProviders';
 import type { AltRequest, AltText } from '../ai/llmAltWriter';
 import type { TaggingRequest, Tagging } from '../ai/llmTagger';
+import { ruleResultSchema } from '../../plugins/ruleOutcome';
 import { pulledPageSchema } from '../../plugins/pulledPage';
 import { outcomeProblem, pushOutcomeSchema } from '../../plugins/pushOutcome';
 import {
@@ -60,7 +62,7 @@ export type ExternalConnectorEnv = {
 /** What a bundle can run; manifests stored before push was supported name none. */
 export const directionsOf = (
   manifest: ExternalConnectorManifest
-): readonly ('pull' | 'push' | 'translate' | 'ai')[] =>
+): readonly ('pull' | 'push' | 'translate' | 'ai' | 'rule')[] =>
   manifest.directions ?? EXTERNAL_CONNECTOR_DEFAULT_DIRECTIONS;
 
 /** The hosts a run may request: approved by the installation and declared by the bundle. */
@@ -504,4 +506,88 @@ export const loadExternalAiProvider = async (
         }
       : {})
   };
+};
+
+/** Why a rule of a bundle gave no value; the write it ran in goes on without it. */
+export type ExternalRuleFailure = {
+  code: 'external_failed' | 'external_timeout' | 'external_invalid';
+  message: string;
+};
+
+export type ExternalRuleSet = {
+  /** The installation code; rules run as `sandbox.<installation>.<rule>` */
+  installation: string;
+  bundleId: string;
+  rules: ExternalRuleDeclaration[];
+  /** The value of the target; `undefined` for none. Never throws: a failure is returned. */
+  derive: (
+    rule: string,
+    values: Record<string, unknown>
+  ) => Promise<{ ok: true; value: unknown } | { ok: false; failure: ExternalRuleFailure }>;
+};
+
+/**
+ * The rules of the enabled installations of a workspace whose pinned bundle has the direction
+ * `rule`. A rule runs in a write, so it is given the budget of a rule, no requests and no
+ * credential, and a failure is returned, not thrown.
+ */
+export const loadExternalRules = async (
+  db: DatabaseAdapter,
+  env: ExternalConnectorEnv,
+  workspaceId: string
+): Promise<ExternalRuleSet[]> => {
+  const installations = (await db.externalConnectors.listInstallations(workspaceId)).filter(
+    installation => installation.enabled
+  );
+  const sets: ExternalRuleSet[] = [];
+  for (const installation of installations) {
+    const bundle = await db.externalConnectors.getBundle(workspaceId, installation.bundle_id);
+    if (!bundle || !directionsOf(bundle.manifest).includes('rule')) continue;
+    const run = env.run ?? runInSandbox;
+    sets.push({
+      installation: installation.code,
+      bundleId: bundle.id,
+      rules: bundle.manifest.rules ?? [],
+      derive: async (rule, values) => {
+        try {
+          const result = await run(
+            {
+              source: bundle.source,
+              entry: 'derive',
+              input: { rule, values, config: installation.config },
+              approvedHosts: [],
+              credential: null,
+              budget: {
+                cpuMs: env.config.rule.cpuMs,
+                wallClockMs: env.config.rule.wallClockMs,
+                maxFetches: 0
+              }
+            },
+            env.config
+          );
+          const parsed = ruleResultSchema.safeParse(result.page);
+          if (!parsed.success) {
+            return {
+              ok: false,
+              failure: {
+                code: 'external_invalid',
+                message: 'The rule did not return an object with a `value`'
+              }
+            };
+          }
+          return { ok: true, value: parsed.data.value ?? undefined };
+        } catch (error) {
+          const timeout = error instanceof SandboxError && error.kind === 'timeout';
+          return {
+            ok: false,
+            failure: {
+              code: timeout ? 'external_timeout' : 'external_failed',
+              message: error instanceof Error ? error.message : String(error)
+            }
+          };
+        }
+      }
+    });
+  }
+  return sets;
 };

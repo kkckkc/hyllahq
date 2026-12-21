@@ -382,6 +382,8 @@ const externalConnectorEnvSchema = z.object({
   EXTERNAL_CONNECTOR_MEMORY_MB: positiveInt(64),
   EXTERNAL_CONNECTOR_MAX_FETCHES: positiveInt(20),
   EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES: positiveInt(2_000_000),
+  EXTERNAL_RULE_CPU_MS: positiveInt(50),
+  EXTERNAL_RULE_WALL_CLOCK_MS: positiveInt(250),
   EXTERNAL_CONNECTOR_WARM_EXECUTORS: z.coerce.number().int().min(0).max(16).default(2)
 });
 
@@ -400,6 +402,8 @@ export type ExternalConnectorConfig = {
   maxPayloadBytes: number;
   /** Executors kept started and waiting, so that an interactive call does not wait for one. 0 starts one per call. */
   warmExecutors: number;
+  /** Budgets of a rule, which runs inside a write and so gets far less than a connector. */
+  rule: { cpuMs: number; wallClockMs: number };
 };
 
 export const loadExternalConnectorConfig = (env: Env): ExternalConnectorConfig => {
@@ -413,7 +417,8 @@ export const loadExternalConnectorConfig = (env: Env): ExternalConnectorConfig =
     memoryBytes: values.EXTERNAL_CONNECTOR_MEMORY_MB * 1024 * 1024,
     maxFetches: values.EXTERNAL_CONNECTOR_MAX_FETCHES,
     maxPayloadBytes: values.EXTERNAL_CONNECTOR_MAX_PAYLOAD_BYTES,
-    warmExecutors: values.EXTERNAL_CONNECTOR_WARM_EXECUTORS
+    warmExecutors: values.EXTERNAL_CONNECTOR_WARM_EXECUTORS,
+    rule: { cpuMs: values.EXTERNAL_RULE_CPU_MS, wallClockMs: values.EXTERNAL_RULE_WALL_CLOCK_MS }
   };
 };
 

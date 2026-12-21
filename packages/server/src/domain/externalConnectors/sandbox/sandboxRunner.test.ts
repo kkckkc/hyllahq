@@ -11,7 +11,8 @@ const config: ExternalConnectorConfig = {
   memoryBytes: 16 * 1024 * 1024,
   maxFetches: 3,
   maxPayloadBytes: 10_000,
-  warmExecutors: 0
+  warmExecutors: 0,
+  rule: { cpuMs: 50, wallClockMs: 250 }
 };
 
 const run = (source: string, rest: Partial<SandboxRun> = {}, limits = config) =>
@@ -25,6 +26,47 @@ const run = (source: string, rest: Partial<SandboxRun> = {}, limits = config) =>
     },
     limits
   );
+
+describe('runInSandbox rules', () => {
+  const derive = (body: string, rest: Partial<SandboxRun> = {}) =>
+    run(`globalThis.derive = async input => { ${body} };`, {
+      entry: 'derive',
+      input: { rule: 'r', values: { a: 2 }, config: {} },
+      budget: { cpuMs: 200, wallClockMs: 2_000, maxFetches: 0 },
+      ...rest
+    });
+
+  it('derives a value from the values given', async () => {
+    const result = await derive('return { value: input.values.a * 2 };');
+    expect(result.page).toEqual({ value: 4 });
+  });
+
+  it('gives the same answer for the same input: no clock and no randomness', async () => {
+    const result = await derive('return { value: [Date.now(), new Date().getTime()] };');
+    expect(result.page).toEqual({ value: [0, 0] });
+    await expect(derive('return { value: Math.random() };')).rejects.toBeInstanceOf(SandboxError);
+  });
+
+  it('allows no requests', async () => {
+    await expect(
+      derive("await host.fetch({ url: 'https://api.example.com/x' }); return { value: 1 };")
+    ).rejects.toMatchObject({ kind: 'limit' });
+  });
+
+  it('stops a rule that uses more CPU than its budget', async () => {
+    await expect(
+      derive('for (;;) {}', { budget: { cpuMs: 30, wallClockMs: 2_000, maxFetches: 0 } })
+    ).rejects.toMatchObject({ kind: 'limit' });
+  });
+
+  it('ends a rule that runs longer than its wall-clock budget', async () => {
+    await expect(
+      derive('await new Promise(() => {});', {
+        budget: { cpuMs: 200, wallClockMs: 100, maxFetches: 0 }
+      })
+    ).rejects.toMatchObject({ kind: 'timeout' });
+  });
+});
 
 describe('runInSandbox', () => {
   it('returns the page of the guest', async () => {

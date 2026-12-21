@@ -2,7 +2,7 @@
 
 /** The functions a bundle can define. */
 export type SandboxEntry =
-  'pull' | 'push' | 'translate' | 'suggest' | 'classify' | 'tag' | 'describe';
+  'pull' | 'push' | 'translate' | 'suggest' | 'classify' | 'tag' | 'describe' | 'derive';
 
 export type SandboxLimits = {
   /** CPU time of the guest; time waiting for requests is not counted. */
