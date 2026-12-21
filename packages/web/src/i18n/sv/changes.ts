@@ -2,6 +2,16 @@ import type { en } from '../en/messages';
 import type { Translation } from '../translation';
 
 export const changes: Translation<typeof en.changes> = {
+  editRelation: 'Redigera relation',
+  relationOrder: 'Sorteringsordning',
+  invalidOrder: 'Ange ett heltal för sorteringsordningen',
+  change: 'Ändring',
+  assetVisibility: 'Synlighet för tillgång',
+  structuralStale:
+    'Ändringarna har blivit inaktuella. Be författaren uppdatera utkastet och skicka in det igen.',
+  editDraft: 'Redigera utkast',
+  refreshStructuralEdits: 'Uppdatera väntande ändringar',
+  undoStructuralEdit: 'Ångra senaste strukturella ändring',
   changedSinceItWasProposed: 'Ändrat sedan det föreslogs',
   removeTheValue: 'Ta bort värdet',
   couldNotUpdateTheRequest: 'Kunde inte uppdatera förslaget',

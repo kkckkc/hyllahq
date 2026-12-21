@@ -51,7 +51,7 @@ const mappingSchema = z.object({
 });
 export type CategoryMapping = z.infer<typeof mappingSchema>;
 
-const channelCategorySchema = z.object({
+export const channelCategorySchema = z.object({
   tree_code: z.string(),
   category: categoryRefSchema,
   origin: z

@@ -1,3 +1,7 @@
+import type {
+  StructuralChange,
+  StructuralDiff
+} from '@hyllahq/api-types/structuralChangesContract';
 import type { ValueScope } from '../../values/valueScope';
 import type { ChangeRequestStatus } from '@hyllahq/api-types/changeRequestsContract';
 
@@ -42,7 +46,15 @@ export type ChangeRequestFilter = {
 };
 
 /** Proposed changes to values. No method opens a transaction. */
+export type StoredStructure = {
+  changes: StructuralChange[];
+  diffs: StructuralDiff[];
+  entities: string[];
+};
+
 export type ChangeRequestsDatabase = {
+  getStructure(requestId: string): Promise<StoredStructure | null>;
+  setStructure(requestId: string, structure: StoredStructure | null): Promise<void>;
   /** The pending requests that would change what the channel of the catalog shows. */
   countPending(
     workspace: string,

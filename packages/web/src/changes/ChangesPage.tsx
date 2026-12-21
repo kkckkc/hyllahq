@@ -1,3 +1,4 @@
+import type { StructuralDiff } from '@hyllahq/api-types/structuralChangesContract';
 import { format, t } from '../i18n/i18n';
 import type { ChangeRequest, ChangeRequestItem } from '@hyllahq/api-types/changeRequestsContract';
 import { Button } from '@hyllahq/components/Button';
@@ -34,7 +35,7 @@ import {
 } from './changeRequestQueries';
 import styles from './ChangesPage.module.css';
 
-const ItemRow = ({ item }: { item: ChangeRequestItem }) => {
+const ItemRow = ({ item, decided }: { item: ChangeRequestItem; decided: boolean }) => {
   const scope = itemScope(item);
   return (
     <TableRow>
@@ -43,7 +44,7 @@ const ItemRow = ({ item }: { item: ChangeRequestItem }) => {
         {scope && <span className={styles.muted}> · {scope}</span>}
       </TableCell>
       <TableCell className={styles.value}>
-        {displayValue(item.current_value) || (
+        {displayValue(decided ? item.base_value : item.current_value) || (
           <span className={styles.muted}>{t('common.noValue')}</span>
         )}
         {item.stale && (
@@ -58,6 +59,72 @@ const ItemRow = ({ item }: { item: ChangeRequestItem }) => {
         )}
         {item.error && <span className={styles.flag}>{item.error}</span>}
       </TableCell>
+    </TableRow>
+  );
+};
+
+const StructuralRow = ({ diff }: { diff: StructuralDiff }) => {
+  const labels = {
+    category: t('common.categories'),
+    relation: t('catalog.relations'),
+    asset: t('common.assets'),
+    asset_hidden: t('changes.assetVisibility'),
+    asset_alt: t('assets.nounAltText')
+  };
+  const render = (value: unknown) => {
+    if (value === null) return <span className={styles.muted}>{t('common.noValue')}</span>;
+    if (typeof value !== 'object') return displayValue(value);
+    const state = value as Record<string, unknown>;
+    if (diff.kind === 'category') return diff.label ?? displayValue(value);
+    if (diff.kind === 'relation')
+      return (
+        <div>
+          <div>
+            {diff.source_title} → {diff.target_title}
+          </div>
+          {Object.entries((state['data'] ?? {}) as Record<string, unknown>).map(([key, entry]) => (
+            <div key={key}>
+              {key} · {displayValue(entry)}
+            </div>
+          ))}
+          <div>
+            {t('changes.relationOrder')} · {displayValue(state['sort_order'])}
+          </div>
+        </div>
+      );
+    if (diff.kind === 'asset_alt')
+      return (
+        <div>
+          {displayValue(state['locale'])} · {displayValue(state['text'])}
+        </div>
+      );
+    if (diff.kind === 'asset_hidden') return <span>{t('assets.hideHere')}</span>;
+    return (
+      <div>
+        <div>
+          {displayValue(state['asset_name'])} · {displayValue(state['role'])}
+        </div>
+        <div>
+          {t('changes.relationOrder')} · {displayValue(state['sort_order'])}
+        </div>
+        <div>
+          {t('common.channels')} ·{' '}
+          {Array.isArray(state['channels']) && state['channels'].length === 0
+            ? t('common.allChannels')
+            : displayValue(state['channels'])}
+        </div>
+      </div>
+    );
+  };
+  return (
+    <TableRow>
+      <TableCell>
+        {labels[diff.kind]}
+        {diff.label && <div>{diff.label}</div>}
+        {diff.record_title && <div className={styles.muted}>{diff.record_title}</div>}
+      </TableCell>
+      <TableCell className={styles.value}>{render(diff.before)}</TableCell>
+      <TableCell className={styles.value}>{render(diff.after)}</TableCell>
     </TableRow>
   );
 };
@@ -80,7 +147,7 @@ const RequestReview = ({
 
   if (request.error) return <p role="alert">{errorMessage(request.error)}</p>;
   if (!request.data) return null;
-  const { status, items = [] } = request.data;
+  const { status, items = [], structural } = request.data;
   const state = reviewState(request.data);
 
   const run = (input: Parameters<typeof act.mutate>[0], done: string) =>
@@ -102,7 +169,7 @@ const RequestReview = ({
       <Table aria-label={t('changes.proposedChanges')}>
         <TableHeader>
           <TableRow>
-            <TableHead>{t('common.attribute')}</TableHead>
+            <TableHead>{t('changes.change')}</TableHead>
             <TableHead>{status === 'approved' ? t('changes.before') : t('common.now')}</TableHead>
             <TableHead>{t('changes.proposed')}</TableHead>
           </TableRow>
@@ -112,10 +179,24 @@ const RequestReview = ({
             <ItemRow
               key={`${item.attribute_id}:${item.locale}:${item.catalog}:${item.channel}`}
               item={item}
+              decided={status !== 'draft' && status !== 'pending'}
             />
+          ))}
+          {structural?.diffs.map(diff => (
+            <StructuralRow key={`${diff.entity_id}:${diff.kind}:${diff.target_key}`} diff={diff} />
           ))}
         </TableBody>
       </Table>
+      {structural?.stale && (
+        <p role="alert" className={styles.flag}>
+          {t('changes.structuralStale')}
+        </p>
+      )}
+      {structural?.error && (
+        <p role="alert" className={styles.flag}>
+          {structural.error}
+        </p>
+      )}
       {(request.data.decision_comment || request.data.decision_token) && (
         <p className={styles.decision}>
           {request.data.decided_by?.name ?? t('changes.anApprover')}
@@ -125,7 +206,7 @@ const RequestReview = ({
           {request.data.decision_comment ? `: ${request.data.decision_comment}` : ''}
         </p>
       )}
-      {status === 'pending' && canApprove && (
+      {status === 'pending' && canApprove && request.data.may_approve !== false && (
         <>
           <textarea
             className={styles.comment}
@@ -147,7 +228,12 @@ const RequestReview = ({
               {t('changes.reject')}
             </Button>
             <Button
-              disabled={act.isPending || state.refused > 0}
+              disabled={
+                act.isPending ||
+                state.refused > 0 ||
+                structural?.stale === true ||
+                Boolean(structural?.error)
+              }
               onClick={() =>
                 run(
                   {
@@ -168,8 +254,21 @@ const RequestReview = ({
       {isAuthor && (
         <div className={styles.actions}>
           {status === 'draft' && (
+            <Link
+              to="/$workspace/catalog/$entityTypeId/$entityId"
+              params={{
+                workspace,
+                entityTypeId: request.data.entity.entity_type_id,
+                entityId: request.data.entity.id
+              }}
+              search={{ draft: id }}
+            >
+              {t('changes.editDraft')}
+            </Link>
+          )}
+          {status === 'draft' && (
             <Button
-              disabled={act.isPending}
+              disabled={act.isPending || structural?.stale === true || Boolean(structural?.error)}
               onClick={() => run({ id, action: 'submit' }, t('changes.sentForApproval'))}
             >
               {t('changes.submitForApproval')}

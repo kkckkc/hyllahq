@@ -1,12 +1,17 @@
-import { recordRelationChange } from './relationHistory';
-import { createRelationChecked, RelationRuleError } from './relationService';
+import { openChangeSet } from '../history/historyService';
+import {
+  createRelationChecked,
+  deleteRelationChecked,
+  updateRelationChecked,
+  RelationRuleError
+} from './relationService';
 import { relationsContract } from '@hyllahq/api-types/relationsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
-import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
+import { requireRecordRight, valueReachesOf, visibleTo } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
@@ -63,6 +68,45 @@ const orForeign = async <T>(promise: Promise<T>, error: ORPCError<string, unknow
     if (caught instanceof DatabaseError && caught.code === 'foreign') throw error;
     throw caught;
   }
+};
+
+export const listEntityRelations = async (
+  db: DatabaseAdapter,
+  access: import('@hyllahq/api-types/permissions').Access,
+  workspace: string,
+  id: string
+) => {
+  const relations = await db.relations.listForEntity(workspace, id);
+  const otherIds = relations.map(relation =>
+    relation.source_entity_id === id ? relation.target_entity_id : relation.source_entity_id
+  );
+  const loaded = await Promise.all(otherIds.map(id => db.entities.getEntity(workspace, id)));
+  const present = loaded.flatMap(entity => (entity ? [entity] : []));
+  const seen = new Set((await visibleTo(db, access, present)).map(e => e.id));
+  const titled = otherIds.filter(id => seen.has(id));
+  const titles = await readTitles(
+    db,
+    workspace,
+    titled,
+    await valueReachesOf(db, access, workspace, titled)
+  );
+  const result = [];
+  for (const relation of relations) {
+    const outgoing = relation.source_entity_id === id;
+    const otherId = outgoing ? relation.target_entity_id : relation.source_entity_id;
+    const other = found(await db.entities.getEntity(workspace, otherId), 'Entity not found');
+    // The other end is out of reach: that the relation exists is shown, not what it points to
+    const restricted = !seen.has(otherId);
+    result.push({
+      relation: toRelation(relation),
+      direction: outgoing ? ('outgoing' as const) : ('incoming' as const),
+      other_id: otherId,
+      restricted,
+      other: restricted ? null : toEntity(other),
+      other_title: restricted ? '' : (titles.get(otherId) ?? other.id)
+    });
+  }
+  return result;
 };
 
 const router = base.router({
@@ -128,45 +172,12 @@ const router = base.router({
     listForEntity: base.relations.listForEntity.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found');
-      const relations = await context.db.relations.listForEntity(input.workspace, input.id);
-      const otherIds = relations.map(relation =>
-        relation.source_entity_id === input.id
-          ? relation.target_entity_id
-          : relation.source_entity_id
-      );
-      const { access } = context.event.context;
-      const loaded = await Promise.all(
-        otherIds.map(id => context.db.entities.getEntity(input.workspace, id))
-      );
-      const present = loaded.flatMap(entity => (entity ? [entity] : []));
-      const seen = new Set((await visibleTo(context.db, access!, present)).map(e => e.id));
-      const titled = otherIds.filter(id => seen.has(id));
-      const titles = await readTitles(
+      return listEntityRelations(
         context.db,
+        context.event.context.access!,
         input.workspace,
-        titled,
-        await valueReachesOf(context.db, access!, input.workspace, titled)
+        input.id
       );
-      const result = [];
-      for (const relation of relations) {
-        const outgoing = relation.source_entity_id === input.id;
-        const otherId = outgoing ? relation.target_entity_id : relation.source_entity_id;
-        const other = found(
-          await context.db.entities.getEntity(input.workspace, otherId),
-          'Entity not found'
-        );
-        // The other end is out of reach: that the relation exists is shown, not what it points to
-        const restricted = !seen.has(otherId);
-        result.push({
-          relation: toRelation(relation),
-          direction: outgoing ? ('outgoing' as const) : ('incoming' as const),
-          other_id: otherId,
-          restricted,
-          other: restricted ? null : toEntity(other),
-          other_title: restricted ? '' : (titles.get(otherId) ?? other.id)
-        });
-      }
-      return result;
     }),
 
     create: base.relations.create.handler(async ({ input, context }) => {
@@ -180,7 +191,15 @@ const router = base.router({
       return context.db.core.transaction(async db => {
         try {
           return toRelation(
-            await createRelationChecked(db, historyContext(context, input.workspace), type, input)
+            await createRelationChecked(
+              db,
+              {
+                ...historyContext(context, input.workspace),
+                changeSet: await openChangeSet(db, historyContext(context, input.workspace))
+              },
+              type,
+              input
+            )
           );
         } catch (error) {
           if (!(error instanceof RelationRuleError)) throw error;
@@ -193,40 +212,53 @@ const router = base.router({
       });
     }),
 
-    update: base.relations.update.handler(async ({ input, context }) => {
-      const existing = await requireRelation(context.db, input.workspace, input.id);
-      const type = found(
-        await context.db.relations.getType(input.workspace, existing.type_code),
-        'Relation type not found'
-      );
-      const data = input.data ?? existing.data;
-      const invalid = validateRelationData(type.fields, data);
-      if (invalid) throw badRequest(invalid);
-      const updated = {
-        ...existing,
-        data,
-        sort_order: input.sort_order ?? existing.sort_order
-      };
-      await context.db.core.transaction(async tx => {
-        await tx.relations.updateRelation(updated);
-        await recordRelationChange(tx, historyContext(context, input.workspace), existing, updated);
-      });
-      return toRelation(updated);
-    }),
+    update: base.relations.update.handler(async ({ input, context }) =>
+      context.db.core.transaction(async tx => {
+        const writer = historyContext(context, input.workspace);
+        const changeSet = await openChangeSet(tx, writer);
+        const existing = await requireRelation(tx, input.workspace, input.id);
+        for (const id of [existing.source_entity_id, existing.target_entity_id]) {
+          await requireRecordRight(
+            tx,
+            context.event.context.access!,
+            input.workspace,
+            id,
+            'data.edit',
+            true
+          );
+        }
+        try {
+          return toRelation(
+            await updateRelationChecked(tx, { ...writer, changeSet }, existing, input)
+          );
+        } catch (error) {
+          if (!(error instanceof RelationRuleError)) throw error;
+          throw error.kind === 'not_found'
+            ? new ORPCError('NOT_FOUND', { message: error.message })
+            : badRequest(error.message);
+        }
+      })
+    ),
 
-    delete: base.relations.delete.handler(async ({ input, context }) => {
-      const existing = await requireRelation(context.db, input.workspace, input.id);
-      await context.db.core.transaction(async tx => {
-        await tx.relations.deleteRelation(input.workspace, input.id);
-        await recordRelationChange(
-          tx,
-          historyContext(context, input.workspace),
-          existing,
-          undefined
-        );
-      });
-      return { ok: true };
-    })
+    delete: base.relations.delete.handler(async ({ input, context }) =>
+      context.db.core.transaction(async tx => {
+        const writer = historyContext(context, input.workspace);
+        const changeSet = await openChangeSet(tx, writer);
+        const existing = await requireRelation(tx, input.workspace, input.id);
+        for (const id of [existing.source_entity_id, existing.target_entity_id]) {
+          await requireRecordRight(
+            tx,
+            context.event.context.access!,
+            input.workspace,
+            id,
+            'data.edit',
+            true
+          );
+        }
+        await deleteRelationChecked(tx, { ...writer, changeSet }, existing);
+        return { ok: true };
+      })
+    )
   }
 });
 

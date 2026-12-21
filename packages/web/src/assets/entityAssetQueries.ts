@@ -1,3 +1,4 @@
+import { useStructuralEdits } from '../changes/structuralEdits';
 import type { LocaleFilePurpose } from '@hyllahq/api-types/assetsContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
@@ -33,62 +34,110 @@ const useRefreshAfterLinks = (workspace: string) => {
 };
 
 export const useLinkAsset = (workspace: string) => {
+  const structural = useStructuralEdits();
   const refresh = useRefreshAfterLinks(workspace);
   return useMutation({
-    mutationFn: (link: { entityId: string; assetId: string; role: string }) =>
-      api.entityAssets.link({
-        workspace,
-        id: link.entityId,
-        asset_id: link.assetId,
-        role: link.role
-      }),
-    onSettled: refresh
+    mutationFn: async (link: { entityId: string; assetId: string; role: string }) => {
+      if (structural)
+        await structural.stage({
+          kind: 'asset.link',
+          entity_id: link.entityId,
+          asset_id: link.assetId,
+          role: link.role,
+          link_id: crypto.randomUUID()
+        });
+      else
+        await api.entityAssets.link({
+          workspace,
+          id: link.entityId,
+          asset_id: link.assetId,
+          role: link.role
+        });
+    },
+    onSettled: structural ? undefined : refresh
   });
 };
 
 export const useMoveLink = (workspace: string, entityId: string) => {
+  const structural = useStructuralEdits();
   const refresh = useRefreshAfterLinks(workspace);
   return useMutation({
-    mutationFn: (change: { link: string; role: string }) =>
-      api.entityAssets.update({ workspace, id: entityId, ...change }),
-    onSettled: refresh
+    mutationFn: async (change: { link: string; role: string }) => {
+      if (structural)
+        await structural.stage({
+          kind: 'asset.move',
+          entity_id: entityId,
+          link_id: change.link,
+          role: change.role
+        });
+      else await api.entityAssets.update({ workspace, id: entityId, ...change });
+    },
+    onSettled: structural ? undefined : refresh
   });
 };
 
 export const useUnlink = (workspace: string, entityId: string) => {
+  const structural = useStructuralEdits();
   const refresh = useRefreshAfterLinks(workspace);
   return useMutation({
-    mutationFn: (link: string) => api.entityAssets.unlink({ workspace, id: entityId, link }),
-    onSettled: refresh
+    mutationFn: async (link: string) => {
+      if (structural)
+        await structural.stage({ kind: 'asset.unlink', entity_id: entityId, link_id: link });
+      else await api.entityAssets.unlink({ workspace, id: entityId, link });
+    },
+    onSettled: structural ? undefined : refresh
   });
 };
 
 export const useReorderLinks = (workspace: string, entityId: string) => {
+  const structural = useStructuralEdits();
   const refresh = useRefreshAfterLinks(workspace);
   return useMutation({
-    mutationFn: (order: { role: string; links: string[] }) =>
-      api.entityAssets.reorder({ workspace, id: entityId, ...order }),
-    onSettled: refresh
+    mutationFn: async (order: { role: string; links: string[] }) => {
+      if (structural)
+        await structural.stage({ kind: 'asset.order', entity_id: entityId, ...order });
+      else await api.entityAssets.reorder({ workspace, id: entityId, ...order });
+    },
+    onSettled: structural ? undefined : refresh
   });
 };
 
 export const useHideLink = (workspace: string, entityId: string) => {
+  const structural = useStructuralEdits();
   const refresh = useRefreshAfterLinks(workspace);
   return useMutation({
-    mutationFn: (change: { link: string; hidden: boolean }) =>
-      change.hidden
-        ? api.entityAssets.hide({ workspace, id: entityId, link: change.link })
-        : api.entityAssets.show({ workspace, id: entityId, link: change.link }),
-    onSettled: refresh
+    mutationFn: async (change: { link: string; hidden: boolean }) => {
+      if (structural)
+        await structural.stage({
+          kind: 'asset.hide',
+          entity_id: entityId,
+          link_id: change.link,
+          hidden: change.hidden
+        });
+      else if (change.hidden)
+        await api.entityAssets.hide({ workspace, id: entityId, link: change.link });
+      else await api.entityAssets.show({ workspace, id: entityId, link: change.link });
+    },
+    onSettled: structural ? undefined : refresh
   });
 };
 
 export const useSetAlt = (workspace: string, entityId: string) => {
+  const structural = useStructuralEdits();
   const refresh = useRefreshAfterLinks(workspace);
   return useMutation({
-    mutationFn: (change: { link: string; locale: string; text: string | null }) =>
-      api.entityAssets.setAlt({ workspace, id: entityId, ...change }),
-    onSettled: refresh
+    mutationFn: async (change: { link: string; locale: string; text: string | null }) => {
+      if (structural)
+        await structural.stage({
+          kind: 'asset.alt',
+          entity_id: entityId,
+          link_id: change.link,
+          locale: change.locale,
+          text: change.text
+        });
+      else await api.entityAssets.setAlt({ workspace, id: entityId, ...change });
+    },
+    onSettled: structural ? undefined : refresh
   });
 };
 

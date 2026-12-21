@@ -1,3 +1,5 @@
+import type { StructuralChange } from '@hyllahq/api-types/structuralChangesContract';
+import { invalidateAssetData } from '../assets/assetCache';
 import type { ChangeRequestItemInput } from '@hyllahq/api-types/changeRequestsContract';
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
@@ -78,12 +80,27 @@ export const useProposeChanges = () => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: {
+    mutationFn: async (input: {
       entity_id: string;
       title: string;
       items: ChangeRequestItemInput[];
+      structural_changes?: StructuralChange[];
+      expected_structure?: string;
       submit: boolean;
-    }) => api.changeRequests.create({ workspace, ...input }),
+      draftId?: string;
+    }) => {
+      const { draftId, ...body } = input;
+      if (!draftId) return api.changeRequests.create({ workspace, ...body });
+      const draft = await api.changeRequests.update({
+        workspace,
+        id: draftId,
+        title: body.title,
+        items: body.items,
+        ...(body.structural_changes ? { structural_changes: body.structural_changes } : {}),
+        ...(body.expected_structure ? { expected_structure: body.expected_structure } : {})
+      });
+      return body.submit ? api.changeRequests.submit({ workspace, id: draft.id }) : draft;
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: changeRequestsKey(workspace) })
   });
 };
@@ -123,7 +140,9 @@ export const useChangeRequestAction = () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: changeRequestsKey(workspace) }),
         queryClient.invalidateQueries({ queryKey: ['values', workspace] }),
-        queryClient.invalidateQueries({ queryKey: ['notifications', workspace] })
+        queryClient.invalidateQueries({ queryKey: ['notifications', workspace] }),
+        queryClient.invalidateQueries({ queryKey: ['entities'] }),
+        invalidateAssetData(queryClient, workspace)
       ]);
     }
   });

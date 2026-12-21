@@ -1,6 +1,11 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
+import {
+  structuralChangeSchema,
+  structuralReviewSchema,
+  structuralPreviewSchema
+} from './structuralChangesContract';
 import { scopeSchema, unscoped } from './valuesContract';
 
 export const CHANGE_REQUEST_STATUSES = [
@@ -13,7 +18,7 @@ export const CHANGE_REQUEST_STATUSES = [
 export const changeRequestStatusSchema = z.enum(CHANGE_REQUEST_STATUSES);
 export type ChangeRequestStatus = z.infer<typeof changeRequestStatusSchema>;
 
-/** The most values one change request holds. */
+/** The most changes one request holds. */
 export const CHANGE_REQUEST_MAX_ITEMS = 500;
 
 export const changeRequestItemInputSchema = z.object({
@@ -61,9 +66,11 @@ export const changeRequestSchema = z
     decision_comment: z.string().nullable(),
     created_at: z.string(),
     updated_at: z.string(),
-    items: z.array(changeRequestItemSchema).optional().describe('Left out of lists')
+    items: z.array(changeRequestItemSchema).optional().describe('Left out of lists'),
+    structural: structuralReviewSchema.optional(),
+    may_approve: z.boolean().optional()
   })
-  .describe('Proposed changes to the values of a record, held until they are approved');
+  .describe('Proposed changes to a record, held until they are approved');
 
 export type ChangeRequest = z.infer<typeof changeRequestSchema>;
 
@@ -71,7 +78,8 @@ const workspaceParam = z.object({ workspace: z.string() });
 const requestParam = workspaceParam.extend({ id: z.string() });
 
 const titleSchema = z.string().trim().min(1).max(200);
-const itemsSchema = z.array(changeRequestItemInputSchema).min(1).max(CHANGE_REQUEST_MAX_ITEMS);
+const itemsSchema = z.array(changeRequestItemInputSchema).max(CHANGE_REQUEST_MAX_ITEMS);
+const structuralSchema = z.array(structuralChangeSchema).max(CHANGE_REQUEST_MAX_ITEMS);
 const commentSchema = z.string().trim().max(2000);
 
 /**
@@ -81,6 +89,23 @@ const commentSchema = z.string().trim().max(2000);
  */
 export const changeRequestsContract = {
   changeRequests: {
+    preview: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({ method: 'POST', path: '/workspaces/{workspace}/entities/{entity_id}/edit-preview' })
+      .input(workspaceParam.extend({ entity_id: z.string(), structural_changes: structuralSchema }))
+      .output(structuralPreviewSchema),
+    apply: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({ method: 'POST', path: '/workspaces/{workspace}/entities/{entity_id}/edits' })
+      .input(
+        workspaceParam.extend({
+          entity_id: z.string(),
+          items: itemsSchema.default([]),
+          structural_changes: structuralSchema,
+          expected_structure: z.string().optional()
+        })
+      )
+      .output(z.object({ ok: z.boolean() })),
     list: oc
       .meta(access({ capability: 'data.view' }))
       .route({
@@ -129,21 +154,23 @@ export const changeRequestsContract = {
       .input(requestParam)
       .output(changeRequestSchema),
     create: oc
-      .meta(access({ capability: 'data.edit', entity: ['entity_id'] }))
+      .meta(access({ capability: 'data.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/change-requests',
         successStatus: 201,
         description:
-          'Proposes values for a record without changing it. The values are checked as for a ' +
-          'real save and a value that would be refused is rejected. With `submit` the request ' +
+          'Proposes changes for a record without changing it. They are checked as for a ' +
+          'real save and a change that would be refused is rejected. With `submit` the request ' +
           'goes to the approvers at once, otherwise it stays a draft'
       })
       .input(
         workspaceParam.extend({
           entity_id: z.string(),
           title: titleSchema,
-          items: itemsSchema,
+          items: itemsSchema.default([]),
+          structural_changes: structuralSchema.optional(),
+          expected_structure: z.string().optional(),
           submit: z.boolean().default(false)
         })
       )
@@ -154,13 +181,15 @@ export const changeRequestsContract = {
         method: 'PATCH',
         path: '/workspaces/{workspace}/change-requests/{id}',
         description:
-          'Changes the title or replaces the items of a draft; only its author may, with edit ' +
-          'access to every value it holds and every replacement'
+          'Changes the title, values or structural operations of a draft; only its author may, with edit ' +
+          'access to every change it holds and every replacement'
       })
       .input(
         requestParam.extend({
           title: titleSchema.optional(),
-          items: itemsSchema.optional()
+          items: itemsSchema.optional(),
+          structural_changes: structuralSchema.optional(),
+          expected_structure: z.string().optional()
         })
       )
       .output(changeRequestSchema),
@@ -203,7 +232,7 @@ export const changeRequestsContract = {
         description:
           'Applies a pending request as one version of the record, by the author, and tells ' +
           'the author. Refused with 409 when a value set by hand changed since it was proposed, ' +
-          'unless `overwrite_stale` is set; refused with 400, applying nothing, when a value ' +
+          'unless `overwrite_stale` is set. Stale structural changes always require resubmission; refused with 400, applying nothing, when a value ' +
           'would be refused now'
       })
       .input(

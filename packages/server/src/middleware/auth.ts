@@ -57,6 +57,7 @@ const extractToken = (event: H3Event) => {
 const PROPOSING_WRITES: readonly [method: string, path: RegExp][] = [
   ['POST', /^\/api\/workspaces\/[^/]+\/mcp$/],
   ['POST', /^\/api\/workspaces\/[^/]+\/records\/lookup$/],
+  ['POST', /^\/api\/workspaces\/[^/]+\/entities\/[^/]+\/edit-preview$/],
   ['POST', /^\/api\/workspaces\/[^/]+\/change-requests$/],
   ['PATCH', /^\/api\/workspaces\/[^/]+\/change-requests\/[^/]+$/],
   ['POST', /^\/api\/workspaces\/[^/]+\/change-requests\/[^/]+\/(submit|withdraw|reopen)$/]

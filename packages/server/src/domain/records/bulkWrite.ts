@@ -32,6 +32,7 @@ import { onArchived } from '../listings/onArchived';
 type Outcome = Pick<BulkResult, 'status' | 'id' | 'changes'>;
 
 type ValueWriter = RecordWriter & {
+  changeSet?: ChangeSetHandle;
   /** When applying a proposal, the version identifies the approver and the values retain their author. */
   valueProvenance?: Required<Pick<WriteContext, 'actor' | 'token'>>;
 };
@@ -91,7 +92,7 @@ const updateRecord = async (
   const changed = await db.core.transaction(async tx => {
     let changeSet: ChangeSetHandle | undefined;
     const lazyChangeSet = async (inner: DatabaseAdapter) => {
-      changeSet ??= await openChangeSet(inner, writer);
+      changeSet ??= writer.changeSet ?? (await openChangeSet(inner, writer));
       return changeSet;
     };
 

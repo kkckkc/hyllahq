@@ -1,7 +1,6 @@
 import { recordAudit, snapshot } from '../audit/auditService';
-import { recordChanges } from '../history/historyService';
-import { categoryChange } from './categoryHistory';
-import { assignCategory } from './classificationService';
+import { openChangeSet } from '../history/historyService';
+import { assignCategory, removeCategory } from './classificationService';
 import { randomUUID } from 'node:crypto';
 import { categoriesContract } from '@hyllahq/api-types/categoriesContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -76,7 +75,7 @@ const toTree = ({ workspace_id, created_at, source_hash: _, ...tree }: CategoryT
   created_at: created_at.toISOString()
 });
 
-const toCategory = ({ workspace_id, created_at, retired_at, ...category }: CategoryDb) => ({
+export const toCategory = ({ workspace_id, created_at, retired_at, ...category }: CategoryDb) => ({
   ...category,
   workspace: workspace_id,
   retired: retired_at !== null,
@@ -380,7 +379,9 @@ const router = base.router({
       await requireEntity(context.db, input.workspace, input.id);
       const category = await requireCategory(context.db, input.workspace, input.category_id);
       await context.db.core.transaction(async tx => {
-        await assignCategory(tx, historyContext(context, input.workspace), input.id, category);
+        const writer = historyContext(context, input.workspace);
+        const changeSet = await openChangeSet(tx, writer);
+        await assignCategory(tx, { ...writer, changeSet }, input.id, category);
       });
       return toCategory(category);
     }),
@@ -388,21 +389,9 @@ const router = base.router({
     remove: base.classification.remove.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
       await context.db.core.transaction(async tx => {
-        const category = await tx.categories.getCategory(input.workspace, input.category_id);
-        const removed = await tx.categories.removeFromCategory(
-          input.workspace,
-          input.id,
-          input.category_id
-        );
-        if (!removed)
-          throw new ORPCError('NOT_FOUND', {
-            message: 'The entity is not in the category'
-          });
-        if (category) {
-          await recordChanges(tx, historyContext(context, input.workspace), [
-            categoryChange(input.id, category, true)
-          ]);
-        }
+        const writer = historyContext(context, input.workspace);
+        const changeSet = await openChangeSet(tx, writer);
+        await removeCategory(tx, { ...writer, changeSet }, input.id, input.category_id);
       });
       return { ok: true };
     })

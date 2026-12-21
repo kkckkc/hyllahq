@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type {
   ChangeRequestDb,
-  ChangeRequestItemDb
+  ChangeRequestItemDb,
+  StoredStructure
 } from '../../domain/changeRequests/db/changeRequestsDatabase';
 import type { EntityDb } from '../../domain/entities/db/entitiesDatabase';
 import type { DatabaseAdapter } from '../database';
@@ -128,6 +129,43 @@ for (const { driver, create, skip } of databases) {
         item(saved.id),
         item(saved.id, { attribute_id: 'a2', locale: '', value: null, base_value: 'Old' })
       ]);
+    });
+
+    it('stores structural proposals and counts them for every affected record', async () => {
+      const entityId = await entity();
+      const other = await entity();
+      const author = await user('ann');
+      const saved = request(entityId, author, { status: 'pending' });
+      await db.changeRequests.insertRequest(saved, []);
+      const structure: StoredStructure = {
+        changes: [
+          {
+            kind: 'relation.create',
+            entity_id: entityId,
+            source_id: entityId,
+            target_id: other,
+            relation_id: randomUUID(),
+            type_code: 'accessory',
+            data: {},
+            sort_order: 0
+          }
+        ],
+        diffs: [],
+        entities: [entityId, other]
+      };
+      expect(await db.changeRequests.getStructure(saved.id)).toBeNull();
+      await db.changeRequests.setStructure(saved.id, structure);
+      expect(await db.changeRequests.getStructure(saved.id)).toEqual(structure);
+      const scope = { catalog: '', channel: '' };
+      expect(await db.changeRequests.countPending('default', [other], scope, [''])).toBe(1);
+      expect(await db.changeRequests.countPending('default', [entityId, other], scope, [''])).toBe(
+        1
+      );
+      await db.changeRequests.setStructure(saved.id, null);
+      expect(await db.changeRequests.countPending('default', [other], scope, [''])).toBe(0);
+      await db.changeRequests.setStructure(saved.id, structure);
+      await db.entities.deleteEntity('default', entityId);
+      expect(await db.changeRequests.getStructure(saved.id)).toBeNull();
     });
 
     it('updates the request and replaces its items', async () => {

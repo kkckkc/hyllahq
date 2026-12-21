@@ -35,3 +35,17 @@ export const assignCategory = async (
   if (!already) await recordChanges(tx, context, [categoryChange(entityId, category, false)]);
   return !already;
 };
+
+/** Removes a placement and records the change in the enclosing version. */
+export const removeCategory = async (
+  tx: DatabaseAdapter,
+  context: { workspaceId: string; actor: string; changeSet?: ChangeSetHandle },
+  entityId: string,
+  categoryId: string
+) => {
+  const category = await tx.categories.getCategory(context.workspaceId, categoryId);
+  if (!(await tx.categories.removeFromCategory(context.workspaceId, entityId, categoryId))) {
+    throw new ORPCError('NOT_FOUND', { message: 'The entity is not in the category' });
+  }
+  if (category) await recordChanges(tx, context, [categoryChange(entityId, category, true)]);
+};

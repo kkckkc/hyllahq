@@ -2,7 +2,14 @@ import {
   changeRequestsContract,
   type ChangeRequest
 } from '@hyllahq/api-types/changeRequestsContract';
-import { implement } from '@orpc/server';
+import {
+  mayStructure,
+  rehearseStructure,
+  requireStructuralRights,
+  sameStructure,
+  visibleDiffs
+} from './structuralChangeService';
+import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
@@ -22,6 +29,7 @@ import {
   reopenRequest,
   type RequestRow,
   staleItems,
+  saveEdits,
   submitRequest,
   updateDraft,
   withdrawRequest
@@ -70,6 +78,7 @@ const toApiRequests = async (
   const result: ChangeRequest[] = [];
   for (const { request, items = [] } of rows) {
     let apiItems: ChangeRequest['items'];
+    let structural: ChangeRequest['structural'];
     if (withItems) {
       const open = request.status === 'draft' || request.status === 'pending';
       const stale = open ? await staleItems(db, request, items) : new Set<string>();
@@ -126,6 +135,41 @@ const toApiRequests = async (
         });
       }
     }
+    if (withItems) {
+      const held = await db.changeRequests.getStructure(request.id);
+      if (held) {
+        const permitted = await mayStructure(
+          db,
+          actor,
+          request.entity_id,
+          held.changes,
+          'data.view'
+        );
+        let stale = false;
+        let error: string | null = null;
+        if (permitted && (request.status === 'draft' || request.status === 'pending')) {
+          try {
+            const { structure } = await rehearseStructure(
+              db,
+              actor,
+              request.entity_id,
+              held.changes
+            );
+            stale = !sameStructure(held, structure);
+          } catch (caught) {
+            if (!(caught instanceof ORPCError)) throw caught;
+            stale = true;
+            error = caught.message;
+          }
+        }
+        structural = {
+          changes: permitted ? held.changes : [],
+          diffs: permitted ? await visibleDiffs(db, actor, held.diffs) : [],
+          stale,
+          error
+        };
+      }
+    }
     result.push({
       id: request.id,
       entity: {
@@ -143,7 +187,10 @@ const toApiRequests = async (
       decision_comment: request.decision_comment,
       created_at: request.created_at.toISOString(),
       updated_at: request.updated_at.toISOString(),
-      ...(apiItems === undefined ? {} : { items: apiItems })
+      ...(apiItems === undefined
+        ? {}
+        : { items: apiItems, may_approve: await mayApprove(db, actor, request, items, groups) }),
+      ...(structural === undefined ? {} : { structural })
     });
   }
   return result;
@@ -192,6 +239,29 @@ export const visibleRequests = async (
 
 const router = base.router({
   changeRequests: {
+    preview: base.changeRequests.preview.handler(async ({ input, context }) => {
+      const actor = actorOf(context, input.workspace);
+      await requireStructuralRights(
+        context.db,
+        actor,
+        input.entity_id,
+        input.structural_changes,
+        'data.edit'
+      );
+      return (
+        await rehearseStructure(context.db, actor, input.entity_id, input.structural_changes, true)
+      ).projection!;
+    }),
+    apply: base.changeRequests.apply.handler(async ({ input, context }) =>
+      saveEdits(
+        context.db,
+        actorOf(context, input.workspace),
+        input.entity_id,
+        input.items,
+        input.structural_changes,
+        input.expected_structure
+      )
+    ),
     list: base.changeRequests.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const actor = actorOf(context, input.workspace);

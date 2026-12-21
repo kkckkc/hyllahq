@@ -40,6 +40,14 @@ const altVisibility = (locales: 'all' | readonly string[]) =>
       };
 
 export class SqliteHistoryDatabase extends SqliteDatabaseBase implements HistoryDatabase {
+  async listChangeSet(workspaceId: string, id: string) {
+    return this.all(
+      'SELECT * FROM entity_change WHERE workspace_id = ? AND change_set_id = ? ORDER BY ordinal',
+      [workspaceId, id],
+      mapChange
+    );
+  }
+
   async insertChanges(changes: EntityChangeDb[]) {
     for (const change of changes) {
       this.run(

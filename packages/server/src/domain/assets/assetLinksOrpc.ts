@@ -16,12 +16,10 @@ import {
   refreshCompletenessBelow
 } from '../completeness/completenessService';
 import { openChangeSet } from '../history/historyService';
-import { entityChain } from '../values/valueService';
 import { entityDepth, readTitles } from '../variants/variantTree';
 import { valueReachesOf, viewableLocales, visibleTo } from '../workspace/recordAccess';
 import { recordRights } from '../transfers/transferSupport';
 import { matchFileName } from './assetFileMatch';
-import { recordHiddenChange, recordLinkChange } from './assetLinkHistory';
 import {
   LinkConflict,
   LinkRefused,
@@ -29,8 +27,10 @@ import {
   linkIfAbsent,
   listEntityAssets,
   moveLink,
+  orderLinks,
   removeLink,
   setAlt,
+  setLinkHidden,
   type LinkContext
 } from './assetLinkService';
 import type { AssetLinkDb, AssetRoleDb } from './db/assetLinksDatabase';
@@ -127,7 +127,6 @@ const requireRole = async (db: DatabaseAdapter, workspace: string, code: string)
   return found(await db.assetLinks.getRole(workspace, code), 'Asset role not found');
 };
 
-/** A link on the record: one of another record, or one that is not there, is not found. */
 const requireOwnLink = async (db: DatabaseAdapter, workspace: string, id: string, link: string) => {
   const found_ = await db.assetLinks.getLink(workspace, link);
   if (found_ === null || found_.entity_id !== id) {
@@ -459,17 +458,19 @@ const router = base.router({
 
     setAlt: base.entityAssets.setAlt.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      const existing = await requireOwnLink(context.db, input.workspace, input.id, input.link);
-      const asset = found(
-        await context.db.assets.getAsset(input.workspace, existing.asset_id),
-        'Asset not found'
-      );
-      if (asset.kind !== 'image') throw badRequest('Only an image has alt text');
-      found(await context.db.locales.getLocale(input.workspace, input.locale), 'Locale not found');
       await writing(
         context,
         input.workspace,
-        (tx, link) => setAlt(tx, link, existing, input.locale, input.text),
+        async (tx, link) => {
+          const existing = await requireOwnLink(tx, input.workspace, input.id, input.link);
+          const asset = found(
+            await tx.assets.getAsset(input.workspace, existing.asset_id),
+            'Asset not found'
+          );
+          if (asset.kind !== 'image') throw badRequest('Only an image has alt text');
+          found(await tx.locales.getLocale(input.workspace, input.locale), 'Locale not found');
+          await setAlt(tx, link, existing, input.locale, input.text);
+        },
         input.id
       );
       return { ok: true };
@@ -477,11 +478,13 @@ const router = base.router({
 
     unlink: base.entityAssets.unlink.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      const existing = await requireOwnLink(context.db, input.workspace, input.id, input.link);
       await writing(
         context,
         input.workspace,
-        (tx, link) => removeLink(tx, link, existing),
+        async (tx, link) => {
+          const existing = await requireOwnLink(tx, input.workspace, input.id, input.link);
+          await removeLink(tx, link, existing);
+        },
         input.id
       );
       return { ok: true };
@@ -489,49 +492,23 @@ const router = base.router({
 
     reorder: base.entityAssets.reorder.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      await requireRole(context.db, input.workspace, input.role);
-      const own = (await context.db.assetLinks.listLinks(input.workspace, [input.id])).filter(
-        link => link.role_code === input.role
+      await writing(context, input.workspace, (tx, link) =>
+        orderLinks(tx, link, input.id, input.role, input.links)
       );
-      const ordered = new Set(input.links);
-      if (
-        ordered.size !== input.links.length ||
-        ordered.size !== own.length ||
-        !own.every(link => ordered.has(link.id))
-      ) {
-        throw badRequest('Name every link the record has in the role, once each');
-      }
-      const byId = new Map(own.map(link => [link.id, link]));
-      await writing(context, input.workspace, async (tx, link) => {
-        for (const [index, id] of input.links.entries()) {
-          const before = byId.get(id)!;
-          if (before.sort_order === index) continue;
-          const after = { ...before, sort_order: index };
-          await tx.assetLinks.updateLink(after);
-          await recordLinkChange(tx, link, before, after);
-        }
-      });
       return { ok: true };
     }),
 
     hide: base.entityAssets.hide.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      const link = found(
-        await context.db.assetLinks.getLink(input.workspace, input.link),
-        'Asset link not found'
-      );
-      const chain = await entityChain(context.db, input.workspace, input.id);
-      if (link.entity_id === input.id || !chain.includes(link.entity_id)) {
-        throw badRequest('Only a link of a record above can be hidden; unlink your own');
-      }
-      const hidden = await context.db.assetLinks.listHidden(input.workspace, [input.id]);
-      if (hidden.some(entry => entry.link_id === link.id)) return { ok: true };
       await writing(
         context,
         input.workspace,
         async (tx, changes) => {
-          await tx.assetLinks.hide(input.workspace, input.id, link.id, new Date());
-          await recordHiddenChange(tx, changes, input.id, link, true);
+          const link = found(
+            await tx.assetLinks.getLink(input.workspace, input.link),
+            'Asset link not found'
+          );
+          await setLinkHidden(tx, changes, input.id, link, true);
         },
         input.id
       );
@@ -540,17 +517,15 @@ const router = base.router({
 
     show: base.entityAssets.show.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      const link = found(
-        await context.db.assetLinks.getLink(input.workspace, input.link),
-        'Asset link not found'
-      );
       await writing(
         context,
         input.workspace,
         async (tx, changes) => {
-          if (await tx.assetLinks.show(input.workspace, input.id, link.id)) {
-            await recordHiddenChange(tx, changes, input.id, link, false);
-          }
+          const link = found(
+            await tx.assetLinks.getLink(input.workspace, input.link),
+            'Asset link not found'
+          );
+          await setLinkHidden(tx, changes, input.id, link, false);
         },
         input.id
       );

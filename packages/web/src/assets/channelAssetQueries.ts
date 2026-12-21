@@ -1,3 +1,4 @@
+import { useStructuralEdits } from '../changes/structuralEdits';
 import type { ChannelAssetConfig } from '@hyllahq/api-types/assetDeliveryContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
@@ -36,10 +37,19 @@ export const useSaveChannelAssets = (workspace: string, channel: string) => {
 };
 
 export const useSetLinkChannels = (workspace: string, entityId: string) => {
+  const structural = useStructuralEdits();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (change: { link: string; channels: string[] }) =>
-      api.assetLinkChannels.set({ workspace, id: entityId, ...change }),
-    onSettled: () => invalidateAssetData(queryClient, workspace)
+    mutationFn: async (change: { link: string; channels: string[] }) => {
+      if (structural)
+        await structural.stage({
+          kind: 'asset.channels',
+          entity_id: entityId,
+          link_id: change.link,
+          channels: change.channels
+        });
+      else await api.assetLinkChannels.set({ workspace, id: entityId, ...change });
+    },
+    onSettled: () => (structural ? undefined : invalidateAssetData(queryClient, workspace))
   });
 };

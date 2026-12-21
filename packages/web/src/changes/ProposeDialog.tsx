@@ -1,3 +1,4 @@
+import type { StructuralChange } from '@hyllahq/api-types/structuralChangesContract';
 import { t } from '../i18n/i18n';
 import type { ChangeRequestItemInput } from '@hyllahq/api-types/changeRequestsContract';
 import { Button } from '@hyllahq/components/Button';
@@ -26,24 +27,38 @@ import { useProposeChanges } from './changeRequestQueries';
 export const ProposeDialog = ({
   entityId,
   items,
+  structuralChanges = [],
+  expectedStructure,
+  draft,
   onProposed,
   onClose
 }: {
   entityId: string;
   items: ChangeRequestItemInput[];
+  structuralChanges?: StructuralChange[];
+  expectedStructure?: string | undefined;
+  draft?: { id: string; title: string } | undefined;
   /** Called once the request is made, so the edits can be put away. */
   onProposed: () => void;
   onClose: () => void;
 }) => {
   const toasts = useToast();
   const propose = useProposeChanges();
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(draft?.title ?? '');
   const [error, setError] = useState<unknown>(null);
 
   const send = (submit: boolean) => {
     setError(null);
     propose.mutate(
-      { entity_id: entityId, title: title.trim(), items, submit },
+      {
+        entity_id: entityId,
+        title: title.trim(),
+        items,
+        structural_changes: structuralChanges,
+        ...(expectedStructure ? { expected_structure: expectedStructure } : {}),
+        submit,
+        ...(draft ? { draftId: draft.id } : {})
+      },
       {
         onSuccess: () => {
           toasts.add({
@@ -70,7 +85,9 @@ export const ProposeDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('changes.proposeChanges')}</DialogTitle>
-          <DialogDescription>{t('changes.heldBack', { count: items.length })}</DialogDescription>
+          <DialogDescription>
+            {t('changes.heldBack', { count: items.length + structuralChanges.length })}
+          </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>

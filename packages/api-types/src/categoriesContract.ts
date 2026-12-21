@@ -36,7 +36,7 @@ const categoryTreeSchema = z.object({
   created_at: z.string()
 });
 
-const categorySchema = z.object({
+export const categorySchema = z.object({
   id: z.string(),
   workspace: z.string(),
   tree_code: z.string(),

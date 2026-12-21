@@ -1243,3 +1243,68 @@ const rowOf = async (id: string) => {
   } = (await db.assets.getAsset('default', id))!;
   return row;
 };
+
+describe('asset link proposals', () => {
+  it('approves role, order, channels, localized alt text and inherited visibility together', async () => {
+    await create(`${base}/locales`, { code: 'en', label: 'English' });
+    const inherited = await linked(model.id, (await assetNamed('inherited.jpg')).id, 'gallery');
+    const first = await linked(moss.id, (await assetNamed('first.jpg')).id, 'gallery');
+    const second = await linked(moss.id, (await assetNamed('second.jpg')).id, 'detail');
+    await create(`${base}/channels`, { code: 'proposal_channel', label: 'Proposal channel' });
+    const structural_changes = [
+      { kind: 'asset.move', entity_id: moss.id, link_id: second.id, role: 'gallery' },
+      { kind: 'asset.order', entity_id: moss.id, role: 'gallery', links: [second.id, first.id] },
+      {
+        kind: 'asset.channels',
+        entity_id: moss.id,
+        link_id: first.id,
+        channels: ['proposal_channel']
+      },
+      {
+        kind: 'asset.alt',
+        entity_id: moss.id,
+        link_id: first.id,
+        locale: 'en',
+        text: 'First image'
+      },
+      { kind: 'asset.hide', entity_id: moss.id, link_id: inherited.id, hidden: true }
+    ];
+    const before = await list(moss.id);
+    const request = await create(`${base}/change-requests`, {
+      entity_id: moss.id,
+      title: 'Update assets',
+      structural_changes,
+      submit: true
+    });
+    expect(await list(moss.id)).toEqual(before);
+    const result = await call('POST', `${base}/change-requests/${request.id}/approve`, {});
+    expect(result.status, await result.clone().text()).toBe(200);
+    expect(await list(moss.id)).toMatchObject([
+      { id: second.id, role: 'gallery', sort_order: 0 },
+      {
+        id: first.id,
+        role: 'gallery',
+        sort_order: 1,
+        channels: ['proposal_channel'],
+        alt: { en: 'First image' }
+      },
+      { id: inherited.id, hidden_here: true, effective: false }
+    ]);
+    const restore = await create(`${base}/change-requests`, {
+      entity_id: moss.id,
+      title: 'Restore inherited link',
+      structural_changes: [
+        { kind: 'asset.unlink', entity_id: moss.id, link_id: first.id },
+        { kind: 'asset.hide', entity_id: moss.id, link_id: inherited.id, hidden: false }
+      ],
+      submit: true
+    });
+    expect((await call('POST', `${base}/change-requests/${restore.id}/approve`, {})).status).toBe(
+      200
+    );
+    expect(await list(moss.id)).toMatchObject([
+      { id: second.id },
+      { id: inherited.id, hidden_here: false, effective: true }
+    ]);
+  });
+});

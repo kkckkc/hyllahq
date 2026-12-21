@@ -1,10 +1,18 @@
+import { ORPCError } from '@orpc/server';
+import { found } from '../../utils/orpcHelpers';
 import { randomUUID } from 'node:crypto';
 import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChangeSetHandle } from '../history/historyService';
 import { entityChain } from '../values/valueService';
 import { isViewable } from '../workspace/recordAccess';
-import { recordAltChange, recordHiddenChange, recordLinkChange } from './assetLinkHistory';
+import {
+  channelsOf,
+  recordAltChange,
+  recordChannelChange,
+  recordHiddenChange,
+  recordLinkChange
+} from './assetLinkHistory';
 import { toAssets } from './assetService';
 import type { AssetLinkDb, AssetRoleDb } from './db/assetLinksDatabase';
 import { resolveAssets } from './resolveAssets';
@@ -112,7 +120,8 @@ export const linkAsset = async (
   context: LinkContext,
   entityId: string,
   assetId: string,
-  role: AssetRoleDb
+  role: AssetRoleDb,
+  id: string = randomUUID()
 ) => {
   const roles = new Map((await tx.assetLinks.listRoles(context.workspaceId)).map(r => [r.code, r]));
   const own = await tx.assetLinks.listLinks(context.workspaceId, [entityId]);
@@ -122,7 +131,7 @@ export const linkAsset = async (
   const remaining = await makeRoom(tx, context, own, role, roles);
   const link: AssetLinkDb = {
     workspace_id: context.workspaceId,
-    id: randomUUID(),
+    id,
     entity_id: entityId,
     asset_id: assetId,
     role_code: role.code,
@@ -261,4 +270,78 @@ export const listEntityAssets = async (
           }
         ];
   });
+};
+
+/** Reorders a complete role under the record write lock. */
+export const orderLinks = async (
+  tx: DatabaseAdapter,
+  context: LinkContext,
+  entityId: string,
+  role: string,
+  links: string[]
+) => {
+  const workspace = context.workspaceId;
+  found(await tx.assetLinks.getRole(workspace, role), 'Asset role not found');
+  const own = (await tx.assetLinks.listLinks(workspace, [entityId])).filter(
+    link => link.role_code === role
+  );
+  const byId = new Map(own.map(link => [link.id, link]));
+  if (
+    new Set(links).size !== links.length ||
+    links.length !== own.length ||
+    !links.every(id => byId.has(id))
+  ) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Name every link the record has in the role, once each'
+    });
+  }
+  for (const [index, id] of links.entries()) {
+    const before = byId.get(id)!;
+    if (before.sort_order === index) continue;
+    const after = { ...before, sort_order: index };
+    await tx.assetLinks.updateLink(after);
+    await recordLinkChange(tx, context, before, after);
+  }
+};
+
+export const setLinkHidden = async (
+  tx: DatabaseAdapter,
+  context: LinkContext,
+  entityId: string,
+  link: AssetLinkDb,
+  hidden: boolean
+) => {
+  const workspace = context.workspaceId;
+  if (hidden) {
+    if (
+      link.entity_id === entityId ||
+      !(await entityChain(tx, workspace, entityId)).includes(link.entity_id)
+    ) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'Only a link of a record above can be hidden; unlink your own'
+      });
+    }
+    const existing = await tx.assetLinks.listHidden(workspace, [entityId]);
+    if (existing.some(entry => entry.link_id === link.id)) return;
+    await tx.assetLinks.hide(workspace, entityId, link.id, new Date());
+  } else if (!(await tx.assetLinks.show(workspace, entityId, link.id))) return;
+  await recordHiddenChange(tx, context, entityId, link, hidden);
+};
+
+export const setLinkChannels = async (
+  tx: DatabaseAdapter,
+  context: LinkContext,
+  link: AssetLinkDb,
+  selected: string[]
+) => {
+  const workspace = context.workspaceId;
+  const channels = [...new Set(selected)];
+  const known = new Set((await tx.locales.listChannels(workspace)).map(channel => channel.code));
+  for (const code of channels) {
+    if (!known.has(code))
+      throw new ORPCError('BAD_REQUEST', { message: `Channel '${code}' not found` });
+  }
+  const before = await channelsOf(tx, link);
+  await tx.assetDelivery.setLinkChannels(workspace, link.id, channels);
+  await recordChannelChange(tx, context, link, before, channels);
 };

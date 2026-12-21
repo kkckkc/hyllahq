@@ -548,9 +548,9 @@
       shown as a column. Saved views keep the signal filter.
 
     - @id:hh.catalog.change-requests
-      Users who may edit a record can propose their edits to its values instead of saving them: the edits are kept
+      Users who may edit a record can propose edits to its values, categories, relations and asset links. The edits are kept
       as a draft that only the author sees, or submitted for approval, and the record stays as it is meanwhile.
-      Values are checked as for a real save when proposed. The author can edit a draft, withdraw a request, and
+      Changes are checked as for a real save when proposed. The author can edit a draft, withdraw a request, and
       reopen a rejected or withdrawn one as a draft, as long as they may still edit every value on the request. A
       record shows how many changes are proposed for it, and a Changes page lists requests waiting for the user's
       approval, the user's own, or all of them. Record titles in change requests and inbox notifications use
@@ -563,7 +563,10 @@
       the approver and any API token used. The request keeps the approval attribution even when no values change.
       A value set by hand that changed since it was proposed is flagged and needs an explicit overwrite. Approvers
       are told of submitted requests and authors of decisions in the inbox.
-      Only values can be proposed; relations, categories, catalogs, identifiers and assets are changed directly.
+      Users can also propose category assignments, relations and asset links, including roles, order, visibility,
+      channels and localized alt text. Edits across tabs can be saved or proposed together. The review shows
+      automatic replacements and stale structural requests must be refreshed and resubmitted by their author.
+      Catalogs and identifiers are changed directly.
 
     - @id:hh.catalog.change-history
       Changes to records are kept, including after a record is deleted.

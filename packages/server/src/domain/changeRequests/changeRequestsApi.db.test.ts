@@ -733,3 +733,263 @@ describe('record titles in change requests', () => {
     ]);
   });
 });
+
+describe('structural change requests', () => {
+  const category = async (label: string) => {
+    const tree = 'proposal_categories';
+    if (!(await db.categories.getTree('default', tree))) {
+      expect(
+        (await call('POST', `${base}/category-trees`, { code: tree, label: tree, kind: 'channel' }))
+          .status
+      ).toBe(201);
+    }
+    const response = await call('POST', `${base}/category-trees/${tree}/categories`, {
+      code: label,
+      label
+    });
+    expect(response.status).toBe(201);
+    const { id } = (await response.json()) as { id: string };
+    return id;
+  };
+  const otherRecord = async () => {
+    const entity = (await db.entities.getEntity('default', model))!;
+    const id = randomUUID();
+    await db.entities.createEntity({ ...entity, id });
+    return id;
+  };
+  const image = async (name: string) => {
+    const id = randomUUID();
+    await db.assets.createAsset({
+      id,
+      workspace_id: 'default',
+      kind: 'image',
+      name,
+      content_type: 'image/jpeg',
+      size: 1000,
+      sha256: 'a'.repeat(64),
+      file_key: randomUUID(),
+      width: null,
+      height: null,
+      duration_ms: null,
+      has_thumbnail: false,
+      tags: [],
+      source: 'uploaded',
+      licence: 'unknown',
+      licence_holder: null,
+      licence_note: null,
+      expires_at: null,
+      phash: null,
+      duplicate_of: null,
+      duplicate_kind: null,
+      duplicate_dismissed: false,
+      created_by: null,
+      updated_by: null,
+      created_at: now,
+      updated_at: now
+    });
+    return id;
+  };
+
+  it('previews and approves mixed changes together, including automatic asset demotion', async () => {
+    const categoryId = await category('outdoor');
+    const target = await otherRecord();
+    expect(
+      (
+        await call('POST', `${base}/relation-types`, {
+          code: 'accessory',
+          label: 'Accessory',
+          unique_endpoint_pair: true
+        })
+      ).status
+    ).toBe(201);
+    const oldAsset = await image('old.jpg');
+    const newAsset = await image('new.jpg');
+    const old = await call('POST', `${base}/entities/${model}/assets`, {
+      asset_id: oldAsset,
+      role: 'main'
+    });
+    expect(old.status).toBe(201);
+    const link_id = randomUUID();
+    const relation_id = randomUUID();
+    const structural_changes = [
+      { kind: 'category.add', entity_id: model, category_id: categoryId },
+      {
+        kind: 'relation.create',
+        entity_id: model,
+        source_id: model,
+        target_id: target,
+        relation_id,
+        type_code: 'accessory',
+        data: {},
+        sort_order: 0
+      },
+      { kind: 'asset.link', entity_id: model, link_id, asset_id: newAsset, role: 'main' },
+      { kind: 'asset.alt', entity_id: model, link_id, locale: 'en', text: 'New image' }
+    ];
+    const preview = await call(
+      'POST',
+      `${base}/entities/${model}/edit-preview`,
+      { structural_changes },
+      editor
+    );
+    expect(preview.status).toBe(200);
+    expect(await preview.json()).toMatchObject({
+      assets: expect.arrayContaining([
+        expect.objectContaining({ id: link_id, role: 'main', alt: { en: 'New image' } }),
+        expect.objectContaining({ role: 'gallery' })
+      ])
+    });
+    const request = await proposed('NEW', { structural_changes });
+    expect(await db.categories.listForEntity('default', model)).toEqual([]);
+    expect(await db.relations.getRelation('default', relation_id)).toBeNull();
+    expect(await db.assetLinks.getLink('default', link_id)).toBeNull();
+    expect(await live()).not.toBe('NEW');
+    expect((await act(request.id, 'submit')).status).toBe(200);
+    expect(
+      await db.changeRequests.countPending('default', [target], { catalog: '', channel: '' }, [
+        '',
+        'en'
+      ])
+    ).toBe(1);
+    expect((await act(request.id, 'approve', {}, editor)).status).toBe(403);
+    const before = (await recordHistory()).length;
+    const approved = await act(request.id, 'approve', {}, approver);
+    expect(approved.status).toBe(200);
+    expect(((await approved.json()) as ChangeRequest).structural?.diffs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'category' }),
+        expect.objectContaining({ kind: 'asset_alt' })
+      ])
+    );
+    expect(await live()).toBe('NEW');
+    expect(await db.assetLinks.getLink('default', link_id)).toMatchObject({
+      asset_id: newAsset,
+      role_code: 'main',
+      created_by: editorId
+    });
+    expect(await db.categories.listForEntity('default', model)).toMatchObject([{ id: categoryId }]);
+    expect(await db.relations.getRelation('default', relation_id)).toMatchObject({
+      target_entity_id: target
+    });
+    expect((await recordHistory()).length).toBe(before + 1);
+  });
+
+  it('requires refresh and resubmission when a structural proposal becomes stale', async () => {
+    const categoryId = await category('stale');
+    const structural_changes = [
+      { kind: 'category.add', entity_id: model, category_id: categoryId }
+    ];
+    const request = await proposed('ignored', { items: [], structural_changes, submit: true });
+    expect(
+      (await call('POST', `${base}/entities/${model}/categories`, { category_id: categoryId }))
+        .status
+    ).toBe(200);
+    const review = await call('GET', `${base}/change-requests/${request.id}`);
+    expect(((await review.json()) as ChangeRequest).structural?.stale).toBe(true);
+    expect((await act(request.id, 'approve', { overwrite_stale: true }, approver)).status).toBe(
+      409
+    );
+    expect((await act(request.id, 'withdraw')).status).toBe(200);
+    expect((await act(request.id, 'reopen')).status).toBe(200);
+    expect(
+      (await call('PATCH', `${base}/change-requests/${request.id}`, { structural_changes }, editor))
+        .status
+    ).toBe(200);
+    expect((await act(request.id, 'submit')).status).toBe(200);
+    expect((await act(request.id, 'approve', {}, approver)).status).toBe(200);
+  });
+
+  it('holds structural proposals and decisions to record-level and locale-specific grants', async () => {
+    const categoryId = await category('permission');
+    const changes = [{ kind: 'category.add', entity_id: model, category_id: categoryId }];
+    const request = await proposed('ignored', {
+      items: [],
+      structural_changes: changes,
+      submit: true
+    });
+    const limit = (userId: string, role_id: string) =>
+      db.workspaces.setMemberGrants(
+        'default',
+        userId,
+        [{ role_id, catalogs: [], locales: ['en'], attribute_groups: [] }],
+        now
+      );
+    await limit(editorId, 'editor');
+    expect((await propose('ignored', { items: [], structural_changes: changes })).status).toBe(403);
+    await limit(approverId, approverRole);
+    expect((await act(request.id, 'approve', {}, approver)).status).toBe(403);
+    expect((await act(request.id, 'reject', { comment: 'no' }, approver)).status).toBe(403);
+    expect(
+      await (await call('GET', `${base}/change-requests/count`, undefined, approver)).json()
+    ).toMatchObject({ awaiting_me: 0 });
+    const asset = await image('alt.jpg');
+    const linked = await call('POST', `${base}/entities/${model}/assets`, {
+      asset_id: asset,
+      role: 'main'
+    });
+    const { id } = (await linked.json()) as { id: string };
+    const alt = await proposed('ignored', {
+      items: [],
+      structural_changes: [
+        { kind: 'asset.alt', entity_id: model, link_id: id, locale: 'en', text: 'English' }
+      ],
+      submit: true
+    });
+    expect((await act(alt.id, 'approve', {}, approver)).status).toBe(200);
+    expect(await db.assetLinks.listAlt('default', [id])).toMatchObject([
+      { locale: 'en', text: 'English' }
+    ]);
+  });
+
+  it('rejects a save or proposal when the preview changed', async () => {
+    const categoryId = await category('preview');
+    const structural_changes = [
+      { kind: 'category.add', entity_id: model, category_id: categoryId }
+    ];
+    const preview = await call(
+      'POST',
+      `${base}/entities/${model}/edit-preview`,
+      { structural_changes },
+      editor
+    );
+    expect(preview.status).toBe(200);
+    const { revision } = (await preview.json()) as { revision: string };
+    expect(
+      (await call('POST', `${base}/entities/${model}/categories`, { category_id: categoryId }))
+        .status
+    ).toBe(200);
+    expect(
+      (await propose('ignored', { items: [], structural_changes, expected_structure: revision }))
+        .status
+    ).toBe(409);
+    expect(
+      (
+        await call(
+          'POST',
+          `${base}/entities/${model}/edits`,
+          { items: [], structural_changes, expected_structure: revision },
+          editor
+        )
+      ).status
+    ).toBe(409);
+  });
+
+  it('rolls back a mixed direct save when any operation is invalid', async () => {
+    const categoryId = await category('rollback');
+    const response = await call(
+      'POST',
+      `${base}/entities/${model}/edits`,
+      {
+        items: [{ attribute_id: sku, locale: '*', channel: '*', value: 'ROLLBACK' }],
+        structural_changes: [
+          { kind: 'category.add', entity_id: model, category_id: categoryId },
+          { kind: 'asset.unlink', entity_id: model, link_id: randomUUID() }
+        ]
+      },
+      editor
+    );
+    expect(response.status).toBe(404);
+    expect(await live()).not.toBe('ROLLBACK');
+    expect(await db.categories.listForEntity('default', model)).toEqual([]);
+  });
+});

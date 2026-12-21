@@ -1,6 +1,7 @@
+import { useStructuralEdits } from '../changes/structuralEdits';
 import { t } from '../i18n/i18n';
 import { isSearchable } from '@hyllahq/api-types/entitiesContract';
-import type { RelationType } from '@hyllahq/api-types/relationsContract';
+import type { EntityRelation, RelationType } from '@hyllahq/api-types/relationsContract';
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
@@ -37,6 +38,7 @@ export const AddRelationDialog = ({
   entityTypeCode,
   types,
   initial,
+  editing,
   onClose
 }: {
   entityId: string;
@@ -44,19 +46,34 @@ export const AddRelationDialog = ({
   entityTypeCode: string;
   types: RelationType[];
   initial?: { typeCode: string; direction: RelationOption['direction'] } | undefined;
+  editing?: EntityRelation | undefined;
   onClose: () => void;
 }) => {
+  const structural = useStructuralEdits();
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const entityTypes = useQuery(entityTypesQuery(workspace));
   const options = relationOptions(types, entityTypeCode);
   const [optionKey, setOptionKey] = useState<string | null>(
-    initial ? `${initial.typeCode}:${initial.direction}` : null
+    editing
+      ? `${editing.relation.type_code}:${editing.direction}`
+      : initial
+        ? `${initial.typeCode}:${initial.direction}`
+        : null
   );
-  const [otherTypeId, setOtherTypeId] = useState<string | null>(null);
+  const [otherTypeId, setOtherTypeId] = useState<string | null>(
+    editing?.other?.entity_type_id ?? null
+  );
   const [q, setQ] = useState('');
-  const [picked, setPicked] = useState<Picked | null>(null);
-  const [fieldDrafts, setFieldDrafts] = useState<Record<string, string>>({});
+  const [picked, setPicked] = useState<Picked | null>(
+    editing ? { id: editing.other_id, title: editing.other_title, typeLabel: '' } : null
+  );
+  const [fieldDrafts, setFieldDrafts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      Object.entries(editing?.relation.data ?? {}).map(([key, value]) => [key, String(value)])
+    )
+  );
+  const [sortOrder, setSortOrder] = useState(String(editing?.relation.sort_order ?? 0));
   const [error, setError] = useState<unknown>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -84,15 +101,38 @@ export const AddRelationDialog = ({
   const candidates = (search.data?.items ?? []).filter(item => item.entity.id !== entityId);
 
   const create = useMutation({
-    mutationFn: (data: Record<string, number | string | boolean>) =>
-      api.relations.create({
+    mutationFn: async (data: Record<string, number | string | boolean>) => {
+      const input = {
         workspace,
         type_code: option!.type.code,
         source_id: option!.direction === 'outgoing' ? entityId : picked!.id,
         target_id: option!.direction === 'outgoing' ? picked!.id : entityId,
         data,
         sort_order: 0
-      }),
+      };
+      if (editing) {
+        const sort_order = Number(sortOrder);
+        if (!Number.isInteger(sort_order)) throw new Error(t('changes.invalidOrder'));
+        if (structural)
+          await structural.stage({
+            kind: 'relation.update',
+            entity_id: entityId,
+            relation_id: editing.relation.id,
+            source_id: editing.relation.source_id,
+            target_id: editing.relation.target_id,
+            data,
+            sort_order
+          });
+        else await api.relations.update({ workspace, id: editing.relation.id, data, sort_order });
+      } else if (structural)
+        await structural.stage({
+          ...input,
+          kind: 'relation.create',
+          entity_id: entityId,
+          relation_id: crypto.randomUUID()
+        });
+      else await api.relations.create(input);
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: ['entities', 'relations', workspace]
@@ -130,7 +170,9 @@ export const AddRelationDialog = ({
       <DialogContent>
         <DialogHeader>
           <span className={styles.eyebrow}>{entityTitle}</span>
-          <DialogTitle>{t('catalog.addRelation')}</DialogTitle>
+          <DialogTitle>
+            {editing ? t('changes.editRelation') : t('catalog.addRelation')}
+          </DialogTitle>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
@@ -143,6 +185,7 @@ export const AddRelationDialog = ({
                   label: `${item.label} (${item.type.label})`
                 }))}
                 value={optionKey}
+                disabled={Boolean(editing)}
                 onValueChange={value => {
                   setOptionKey(String(value));
                   setOtherTypeId(null);
@@ -173,6 +216,7 @@ export const AddRelationDialog = ({
                     label: type.label
                   }))}
                   value={otherType?.id ?? null}
+                  disabled={Boolean(editing)}
                   onValueChange={value => {
                     setOtherTypeId(String(value));
                     setPicked(null);
@@ -205,6 +249,7 @@ export const AddRelationDialog = ({
                       type="button"
                       className={styles.textButton}
                       data-accent=""
+                      disabled={Boolean(editing)}
                       onClick={() => setPicked(null)}
                     >
                       {t('common.change')}
@@ -315,6 +360,17 @@ export const AddRelationDialog = ({
                 <span className={styles.hint}>{t('catalog.required')}</span>
               </>
             )}
+            {editing && (
+              <Field>
+                <FieldLabel>{t('changes.relationOrder')}</FieldLabel>
+                <Input
+                  aria-label={t('changes.relationOrder')}
+                  inputMode="numeric"
+                  value={sortOrder}
+                  onChange={event => setSortOrder(event.target.value)}
+                />
+              </Field>
+            )}
             {problem !== null && (
               <p className={styles.dialogError} role="alert">
                 <AlertIcon />
@@ -327,7 +383,13 @@ export const AddRelationDialog = ({
               {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={create.isPending || !option || picked === null}>
-              {create.isPending ? t('common.adding') : t('catalog.addRelation')}
+              {editing
+                ? create.isPending
+                  ? t('common.saving')
+                  : t('common.save')
+                : create.isPending
+                  ? t('common.adding')
+                  : t('catalog.addRelation')}
             </Button>
           </DialogActions>
         </DialogForm>
