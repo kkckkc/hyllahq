@@ -31555,7 +31555,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "Comma separated: status, family, category, and ids of select, multi select and yes/no attributes"
+              "description": "Comma separated: status, family, category, and ids of select, multi select, yes/no and entity reference attributes"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -31588,6 +31588,10 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
                               "description": "Records, counting a record with its variants once"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "For a reference attribute: the title of the referenced record, when it has one"
                             }
                           },
                           "required": [

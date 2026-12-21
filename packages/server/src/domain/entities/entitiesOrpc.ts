@@ -624,12 +624,38 @@ const router = base.router({
       }
       const attributeReach = await viewableAttributesAnywhere(db, access, workspace);
       const builtIn: readonly string[] = BUILT_IN_FACETS;
+      const reached = await reachedSearch(db, access, workspace, filter);
+      const counted = await db.entities.countFacets(
+        workspace,
+        reached,
+        [...new Set(facet_ids)].filter(id => builtIn.includes(id) || attributeReach(id))
+      );
+      // The values of a reference attribute are record ids, which are named by their titles
+      const references = new Set(
+        (await db.attributes.listAttributes(workspace, true))
+          .filter(attribute => attribute.type === 'entity_reference')
+          .map(attribute => attribute.id)
+      );
+      const referenced = Object.entries(counted).filter(([id]) => references.has(id));
+      if (referenced.length === 0) return { facets: counted };
+      const titles = await db.entities.entityTitles(
+        workspace,
+        [...new Set(referenced.flatMap(([, values]) => values.map(({ value }) => value)))],
+        reached
+      );
       return {
-        facets: await db.entities.countFacets(
-          workspace,
-          await reachedSearch(db, access, workspace, filter),
-          [...new Set(facet_ids)].filter(id => builtIn.includes(id) || attributeReach(id))
-        )
+        facets: {
+          ...counted,
+          ...Object.fromEntries(
+            referenced.map(([id, values]) => [
+              id,
+              values.map(entry => {
+                const label = titles.get(entry.value);
+                return label === undefined ? entry : { ...entry, label };
+              })
+            ])
+          )
+        }
       };
     }),
 

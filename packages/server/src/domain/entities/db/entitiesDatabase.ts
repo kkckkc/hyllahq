@@ -273,6 +273,15 @@ export type EntitiesDatabase = {
     filter: EntityMatchFilter,
     facetIds: readonly string[]
   ): Promise<Record<string, FacetValue[]>>;
+  /**
+   * The title of each of these records that has one: its first active text value, key attributes
+   * first. `value_reach` limits the values read.
+   */
+  entityTitles(
+    workspaceId: string,
+    ids: readonly string[],
+    filter: Pick<EntityMatchFilter, 'value_reach'>
+  ): Promise<Map<string, string>>;
   getEntity(workspaceId: string, id: string): Promise<EntityDb | null>;
   /** Reads the record under the transaction write lock. */
   getEntityForUpdate(workspaceId: string, id: string): Promise<EntityDb | null>;

@@ -418,3 +418,44 @@ describe('other reads with the same filters', () => {
     expect(view.query).toEqual(query);
   });
 });
+
+describe('relation facets', () => {
+  it('counts the records per referenced record and names them by title', async () => {
+    const brandType = (
+      await send('POST', `${base}/entity-types`, {
+        code: 'brand',
+        label: 'Brand',
+        base_group_ids: [group]
+      })
+    ).id;
+    const brand = async (name: string) => {
+      const id = (await send('POST', `${base}/entities`, { entity_type_id: brandType })).id;
+      await put(id, attributes.name, name, 'en');
+      return id;
+    };
+    const nordic = await brand('Nordic');
+    const attribute = (
+      await send('POST', `${base}/attributes`, {
+        code: 'brand',
+        label: 'Brand',
+        type: 'entity_reference',
+        group_ids: [group],
+        config: { entity_types: ['brand'], multiple: false }
+      })
+    ).id;
+    await put(chair, attribute, nordic);
+    await put(table, attribute, nordic);
+
+    const response = await call(
+      'GET',
+      `${base}/entities/facets?${queryOf({ entity_type_id: typeId, facet_ids: attribute })}`
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      facets: { [attribute]: [{ value: nordic, count: 2, label: 'Nordic' }] }
+    });
+    expect(
+      await search({ attribute_filters: [{ attribute_id: attribute, values: [nordic] }] })
+    ).toEqual(sorted(chair, table));
+  });
+});

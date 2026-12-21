@@ -203,7 +203,11 @@ export const BUILT_IN_FACETS = ['status', 'family', 'category'] as const;
 
 export const facetValueSchema = z.object({
   value: z.string().describe('A status, family id, category id, option code, `true` or `false`'),
-  count: z.number().int().describe('Records, counting a record with its variants once')
+  count: z.number().int().describe('Records, counting a record with its variants once'),
+  label: z
+    .string()
+    .optional()
+    .describe('For a reference attribute: the title of the referenced record, when it has one')
 });
 
 export type FacetValue = z.infer<typeof facetValueSchema>;
@@ -393,8 +397,8 @@ export const entitiesContract = {
             .transform(splitList)
             .pipe(z.array(z.string()).max(MAX_ATTRIBUTE_FILTERS + BUILT_IN_FACETS.length))
             .describe(
-              `Comma separated: ${BUILT_IN_FACETS.join(', ')}, and ids of select, multi select ` +
-                'and yes/no attributes'
+              `Comma separated: ${BUILT_IN_FACETS.join(', ')}, and ids of select, multi select, ` +
+                'yes/no and entity reference attributes'
             )
         })
       )
