@@ -1,3 +1,5 @@
+import { StructuralEditContext, useStructuralDraft } from '../changes/structuralEdits';
+import { invalidateAssetData } from '../assets/assetCache';
 import {
   catalogScope,
   channelScope,
@@ -136,7 +138,8 @@ export const EntityDetailPage = ({
   tab,
   focus = {},
   comments,
-  thread
+  thread,
+  draftId
 }: {
   entityTypeId: string;
   entityId: string;
@@ -147,6 +150,7 @@ export const EntityDetailPage = ({
   comments?: string | undefined;
   /** The comment thread to show, such as from the inbox. */
   thread?: string | undefined;
+  draftId?: string | undefined;
 }) => {
   const workspace = useWorkspaceId();
   const entity = useQuery(entityQuery(workspace, entityId));
@@ -249,7 +253,55 @@ export const EntityDetailPage = ({
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<Record<string, CellEdit>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const pendingCount = Object.keys(pending).length;
+  const structural = useStructuralDraft(workspace, entityId);
+  const displayedAssets = structural.preview?.assets ?? assetLinks.data;
+  const [editingDraft, setEditingDraft] = useState<{ id: string; title: string } | null>(null);
+  const loadedDraft = useRef<string | null>(null);
+  const draftRequest = useQuery({
+    queryKey: ['change-requests', workspace, 'one', draftId],
+    queryFn: () => api.changeRequests.get({ workspace, id: draftId! }),
+    enabled: draftId !== undefined
+  });
+  useEffect(() => {
+    const request = draftRequest.data;
+    if (
+      !request ||
+      !attributes.data ||
+      request.status !== 'draft' ||
+      request.entity.id !== entityId ||
+      loadedDraft.current === request.id
+    )
+      return;
+    loadedDraft.current = request.id;
+    setEditingDraft({ id: request.id, title: request.title });
+    const edits: Record<string, CellEdit> = {};
+    for (const item of request.items ?? []) {
+      const attribute = attributes.data.find(candidate => candidate.id === item.attribute_id);
+      if (!attribute) continue;
+      const cell = { locale: item.locale, catalog: item.catalog, channel: item.channel };
+      edits[editKey(attribute.id, cell)] = {
+        ...cell,
+        attribute,
+        draft: draftFromValue(attribute, item.value)
+      };
+    }
+    setPending(edits);
+    const changes = request.structural?.changes ?? [];
+    structural.replace(changes);
+    if (changes.length)
+      void structural.refresh(changes).catch(error => setErrors({ page: errorMessage(error) }));
+  }, [draftRequest.data, attributes.data, entityId, structural]);
+  const pendingCount = Object.keys(pending).length + structural.changes.length;
+  const proposalItems = () =>
+    itemsFromEdits(
+      Object.values(pending).map(edit => ({
+        attributeId: edit.attribute.id,
+        locale: edit.locale,
+        catalog: edit.catalog,
+        channel: edit.channel,
+        change: changeFromDraft(edit.attribute, edit.draft)
+      }))
+    );
 
   const markCurrent = useMutation({
     mutationFn: (address: ContentScope & { attribute_id: string; locale: string }) =>
@@ -267,6 +319,16 @@ export const EntityDetailPage = ({
   const save = useMutation({
     // One at a time: each write is a change set of the same record
     mutationFn: async () => {
+      if (structural.changes.length > 0) {
+        await api.changeRequests.apply({
+          workspace,
+          entity_id: entityId,
+          items: proposalItems(),
+          structural_changes: structural.changes,
+          ...(structural.preview ? { expected_structure: structural.preview.revision } : {})
+        });
+        return {};
+      }
       const failed: Record<string, string> = {};
       for (const [key, edit] of Object.entries(pending)) {
         const change = changeFromDraft(edit.attribute, edit.draft);
@@ -293,6 +355,11 @@ export const EntityDetailPage = ({
         Object.fromEntries(Object.entries(current).filter(([key]) => key in failed))
       );
       setErrors(failed);
+      if (structural.changes.length > 0) {
+        structural.replace([]);
+        await invalidateAssetData(queryClient, workspace);
+        await queryClient.invalidateQueries({ queryKey: ['entities'] });
+      }
       await queryClient.invalidateQueries({
         queryKey: ['values', workspace, entityId]
       });
@@ -390,6 +457,7 @@ export const EntityDetailPage = ({
     onSuccess: async () => {
       // The attributes depend on the family, so unsaved edits are dropped
       setPending({});
+      structural.replace([]);
       setErrors({});
       setNextFamily(null);
       await refreshEntity();
@@ -648,12 +716,46 @@ export const EntityDetailPage = ({
         {canEditValues && (
           <>
             <span className={styles.saveState}>
+              {editingDraft && <span>{editingDraft.title} · </span>}
               {pendingCount === 0
                 ? t('catalog.noUnsavedChanges')
                 : pendingCount === 1
                   ? t('catalog.text1UnsavedChange')
                   : t('catalog.unsavedChanges', { pendingCount })}
             </span>
+            {structural.changes.length > 0 && (
+              <Button
+                variant="ghost"
+                tone="neutral"
+                disabled={structural.busy || save.isPending}
+                onClick={() => {
+                  const remaining = structural.changes.slice(0, -1);
+                  structural.replace(remaining);
+                  setErrors({});
+                  if (remaining.length)
+                    void structural
+                      .refresh(remaining)
+                      .catch(error => setErrors({ page: errorMessage(error) }));
+                }}
+              >
+                {t('changes.undoStructuralEdit')}
+              </Button>
+            )}
+            {structural.changes.length > 0 && (
+              <Button
+                variant="ghost"
+                tone="neutral"
+                disabled={structural.busy || save.isPending}
+                onClick={() => {
+                  setErrors({});
+                  void structural
+                    .refresh(structural.changes)
+                    .catch(error => setErrors({ page: errorMessage(error) }));
+                }}
+              >
+                {t('changes.refreshStructuralEdits')}
+              </Button>
+            )}
             {errors['page'] && (
               <span role="alert" className={styles.saveError}>
                 {errors['page']}
@@ -667,9 +769,11 @@ export const EntityDetailPage = ({
             <Button
               variant="ghost"
               tone="neutral"
-              disabled={pendingCount === 0 || save.isPending}
+              disabled={pendingCount === 0 || save.isPending || structural.busy}
               onClick={() => {
+                setEditingDraft(null);
                 setPending({});
+                structural.replace([]);
                 setErrors({});
               }}
             >
@@ -678,14 +782,21 @@ export const EntityDetailPage = ({
             <Button
               variant="outline"
               tone="neutral"
-              disabled={pendingCount === 0 || save.isPending}
+              disabled={pendingCount === 0 || save.isPending || structural.busy}
               title={t('catalog.holdTheChangesBackUntil')}
               onClick={() => setDialog('propose')}
             >
               {t('catalog.propose')}
             </Button>
-            <Button disabled={pendingCount === 0 || save.isPending} onClick={() => save.mutate()}>
-              {save.isPending ? t('common.saving') : t('common.save')}
+            <Button
+              disabled={pendingCount === 0 || save.isPending || structural.busy}
+              onClick={() => (editingDraft ? setDialog('propose') : save.mutate())}
+            >
+              {save.isPending
+                ? t('common.saving')
+                : editingDraft
+                  ? t('changes.saveAsDraft')
+                  : t('common.save')}
             </Button>
             <Menu>
               <MenuTrigger
@@ -852,9 +963,9 @@ export const EntityDetailPage = ({
             aria-current={tab === 'assets' ? 'page' : undefined}
           >
             {t('common.assets')}{' '}
-            {assetLinks.data && (
+            {displayedAssets && (
               <span className={styles.muted}>
-                {assetLinks.data.filter(link => link.effective).length}
+                {displayedAssets.filter(link => link.effective).length}
               </span>
             )}
           </Link>
@@ -978,21 +1089,25 @@ export const EntityDetailPage = ({
               channels={channelList}
             />
           ) : tab === 'assets' ? (
-            <EntityAssetsPanel
-              entityId={entityId}
-              treeItems={inTree ? treeItems : []}
-              attributes={attributes.data ?? []}
-              canEdit={canEdit}
-              readableLocales={readableLocales}
-            />
+            <StructuralEditContext.Provider value={structural}>
+              <EntityAssetsPanel
+                entityId={entityId}
+                treeItems={inTree ? treeItems : []}
+                attributes={attributes.data ?? []}
+                canEdit={canEdit}
+                readableLocales={readableLocales}
+              />
+            </StructuralEditContext.Provider>
           ) : tab === 'classification' ? (
-            <ClassificationPanel
-              entityId={entityId}
-              entityTitle={title}
-              entityTypeCode={entityType?.code ?? ''}
-              canEdit={canEdit}
-              isVariant={(entity.data?.parent_id ?? null) !== null}
-            />
+            <StructuralEditContext.Provider value={structural}>
+              <ClassificationPanel
+                entityId={entityId}
+                entityTitle={title}
+                entityTypeCode={entityType?.code ?? ''}
+                canEdit={canEdit}
+                isVariant={(entity.data?.parent_id ?? null) !== null}
+              />
+            </StructuralEditContext.Provider>
           ) : tab === 'variants' && inTree && tree.data && definition ? (
             <VariantsPanel
               entityTypeId={entityTypeId}
@@ -1240,8 +1355,13 @@ export const EntityDetailPage = ({
               change: changeFromDraft(edit.attribute, edit.draft)
             }))
           )}
+          structuralChanges={structural.changes}
+          expectedStructure={structural.preview?.revision}
+          draft={editingDraft ?? undefined}
           onProposed={() => {
+            setEditingDraft(null);
             setPending({});
+            structural.replace([]);
             setErrors({});
           }}
           onClose={() => setDialog(null)}

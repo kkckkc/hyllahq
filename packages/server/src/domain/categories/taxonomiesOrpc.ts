@@ -68,6 +68,32 @@ const summarize = (update: TaxonomyUpdateDb, open: number) => ({
   open
 });
 
+export const listChannelCategories = async (db: DatabaseAdapter, workspace: string, id: string) => {
+  let entity = found(await db.entities.getEntity(workspace, id), 'Entity not found');
+  const chain = [entity.id];
+  while (entity.parent_id !== null && !chain.includes(entity.parent_id)) {
+    entity = (await db.entities.getEntity(workspace, entity.parent_id))!;
+    chain.push(entity.id);
+  }
+  const trees = await db.categories.listTrees(workspace);
+  if (!trees.some(tree => tree.source !== null)) return [];
+  const sources = await loadSources(db, workspace, chain);
+  const ref = (categoryId: string) => categoryRef(db, workspace, categoryId);
+  const result = [];
+  for (const tree of trees.filter(item => item.source !== null)) {
+    const data = await loadResolver(db, workspace, tree, sources, chain);
+    const resolved = resolveCategory(data, chain);
+    if (!resolved) continue;
+    result.push({
+      tree_code: tree.code,
+      category: await ref(resolved.categoryId),
+      origin: resolved.origin,
+      from: resolved.fromId === null ? null : await ref(resolved.fromId)
+    });
+  }
+  return result;
+};
+
 export const createTaxonomiesRouter = (db: DatabaseAdapter, maxFileBytes: number) => {
   const importJob = createTaxonomyImportJob(db);
 
@@ -208,29 +234,7 @@ export const createTaxonomiesRouter = (db: DatabaseAdapter, maxFileBytes: number
       list: base.channelCategories.list.handler(async ({ input, context }) => {
         const { workspace, id } = input;
         await requireWorkspace(context.db, workspace);
-        let entity = found(await context.db.entities.getEntity(workspace, id), 'Entity not found');
-        const chain = [entity.id];
-        while (entity.parent_id !== null && !chain.includes(entity.parent_id)) {
-          entity = (await context.db.entities.getEntity(workspace, entity.parent_id))!;
-          chain.push(entity.id);
-        }
-        const trees = await context.db.categories.listTrees(workspace);
-        if (!trees.some(tree => tree.source !== null)) return [];
-        const sources = await loadSources(context.db, workspace, chain);
-        const ref = (categoryId: string) => categoryRef(context.db, workspace, categoryId);
-        const result = [];
-        for (const tree of trees.filter(item => item.source !== null)) {
-          const data = await loadResolver(context.db, workspace, tree, sources, chain);
-          const resolved = resolveCategory(data, chain);
-          if (!resolved) continue;
-          result.push({
-            tree_code: tree.code,
-            category: await ref(resolved.categoryId),
-            origin: resolved.origin,
-            from: resolved.fromId === null ? null : await ref(resolved.fromId)
-          });
-        }
-        return result;
+        return listChannelCategories(context.db, workspace, id);
       })
     },
 

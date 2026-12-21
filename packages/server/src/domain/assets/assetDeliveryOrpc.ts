@@ -12,7 +12,7 @@ import {
 } from '../completeness/completenessService';
 import { openChangeSet } from '../history/historyService';
 import { isViewable, viewableLocales } from '../workspace/recordAccess';
-import { channelsOf, recordChannelChange } from './assetLinkHistory';
+import { setLinkChannels } from './assetLinkService';
 import { enqueueRenditions } from './assetRenditionStore';
 import { loadChannelDelivery, toRule } from './channelAssetService';
 import type { ChannelAssetConfigDb } from './db/assetDeliveryDatabase';
@@ -166,13 +166,6 @@ const router = base.router({
       const { workspace, id, link: linkId } = input;
       await requireWorkspace(context.db, workspace);
       found(await context.db.entities.getEntity(workspace, id), 'Entity not found');
-      const known = new Set(
-        (await context.db.locales.listChannels(workspace)).map(channel => channel.code)
-      );
-      const channels = [...new Set(input.channels)];
-      for (const code of channels) {
-        if (!known.has(code)) throw badRequest(`Channel '${code}' not found`);
-      }
       const actor = context.event.context.user.id;
       await context.db.core.transaction(async tx => {
         // Take the workspace write lock before reading the channels the history starts from
@@ -181,14 +174,11 @@ const router = base.router({
         if (link === null || link.entity_id !== id) {
           throw new ORPCError('NOT_FOUND', { message: 'Asset link not found' });
         }
-        const before = await channelsOf(tx, link);
-        await tx.assetDelivery.setLinkChannels(workspace, linkId, channels);
-        await recordChannelChange(
+        await setLinkChannels(
           tx,
           { workspaceId: workspace, actor, changeSet },
           link,
-          before,
-          channels
+          input.channels
         );
         // What a channel is delivered counts towards its rules, for the record and below it
         await refreshCompletenessBelow(tx, workspace, [id]);

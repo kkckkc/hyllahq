@@ -18,6 +18,14 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
       AND substr(e.target_key, strpos(e.target_key, '|') + 1) = ANY(${[...locales]}::text[])))`;
   }
 
+  async listChangeSet(workspaceId: string, id: string) {
+    return [
+      ...(await this.sql<
+        EntityChangeDb[]
+      >`SELECT * FROM entity_change WHERE workspace_id = ${workspaceId} AND change_set_id = ${id} ORDER BY ordinal`)
+    ];
+  }
+
   async insertChanges(changes: EntityChangeDb[]) {
     for (const change of changes) {
       await this.sql`

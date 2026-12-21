@@ -1,3 +1,4 @@
+import { useStructuralEdits } from '../changes/structuralEdits';
 import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { CloseIcon, ChevronDownIcon, PlusIcon } from '@hyllahq/components/icons';
@@ -17,6 +18,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** The categories a record is assigned to, as chips per tree, with a picker for more. */
 export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEdit: boolean }) => {
+  const structural = useStructuralEdits();
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const toasts = useToast();
@@ -44,7 +46,15 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
   });
 
   const add = useMutation({
-    mutationFn: (categoryId: string) => api.classification.add(address(categoryId)),
+    mutationFn: async (categoryId: string) => {
+      if (structural)
+        await structural.stage({
+          kind: 'category.add',
+          entity_id: entityId,
+          category_id: categoryId
+        });
+      else await api.classification.add(address(categoryId));
+    },
     onSuccess: () => {
       setFailure(null);
       return refresh();
@@ -56,7 +66,15 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
       })
   });
   const remove = useMutation({
-    mutationFn: (categoryId: string) => api.classification.remove(address(categoryId))
+    mutationFn: async (categoryId: string) => {
+      if (structural)
+        await structural.stage({
+          kind: 'category.remove',
+          entity_id: entityId,
+          category_id: categoryId
+        });
+      else await api.classification.remove(address(categoryId));
+    }
   });
 
   const removeWithUndo = async (categoryId: string, path: string) => {
@@ -74,6 +92,7 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
       return;
     }
     await refresh();
+    if (structural) return;
     toasts.add({
       title: t('catalog.removed', { path }),
       actionProps: {
@@ -83,8 +102,16 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
     });
   };
 
-  const groups = groupCategories(assigned.data ?? [], ownTrees, all);
-  const options = assignableCategories(assigned.data ?? [], ownTrees, all);
+  const groups = groupCategories(
+    structural?.preview?.categories ?? assigned.data ?? [],
+    ownTrees,
+    all
+  );
+  const options = assignableCategories(
+    structural?.preview?.categories ?? assigned.data ?? [],
+    ownTrees,
+    all
+  );
   const total = groups.reduce((sum, group) => sum + group.categories.length, 0);
   const loadFailure = assigned.error ?? trees.error ?? perTree.find(result => result.error)?.error;
 

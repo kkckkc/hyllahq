@@ -1,3 +1,4 @@
+import { useStructuralEdits } from '../changes/structuralEdits';
 import { rich } from '../i18n/rich';
 import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
@@ -318,7 +319,8 @@ export const EntityAssetsPanel = ({
     entityId
   ].map(id => ({ id, label: levelName(id) }));
   const here = levelName(entityId);
-  const items = links.data ?? [];
+  const structural = useStructuralEdits();
+  const items = structural?.preview?.assets ?? links.data ?? [];
   const roleList = roles.data ?? [];
 
   if (links.isPending || roles.isPending)

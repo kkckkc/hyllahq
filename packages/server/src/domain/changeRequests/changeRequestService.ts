@@ -1,3 +1,15 @@
+import type { StructuralChange } from '@hyllahq/api-types/structuralChangesContract';
+import { CHANGE_REQUEST_MAX_ITEMS } from '@hyllahq/api-types/changeRequestsContract';
+import {
+  applyStructure,
+  mayStructure,
+  rehearseStructure,
+  requireStructuralRights,
+  requireStructureRevision,
+  sameStructure
+} from './structuralChangeService';
+import { openChangeSet } from '../history/historyService';
+import { requireUnmerged } from '../merges/mergedRecords';
 import { notify } from '../notifications/notify';
 import { english } from '../../i18n/translator';
 import { type NotificationParams, notificationText } from '../notifications/notificationParams';
@@ -8,7 +20,7 @@ import type {
   ChangeRequestItemInput,
   ChangeRequestStatus
 } from '@hyllahq/api-types/changeRequestsContract';
-import { type Access, authorize } from '@hyllahq/api-types/permissions';
+import { type Access, authorize, authorizeSomewhere } from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { writeValues } from '../records/bulkWrite';
@@ -37,6 +49,74 @@ export type Actor = {
 
 const notFound = () => new ORPCError('NOT_FOUND', { message: 'Change request not found' });
 const wrongState = (message: string) => new ORPCError('CONFLICT', { message });
+const requireItems = (items: readonly unknown[], changes: readonly unknown[]) => {
+  const count = items.length + changes.length;
+  if (count < 1 || count > CHANGE_REQUEST_MAX_ITEMS)
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'A request must have between 1 and 500 changes'
+    });
+};
+
+const stageStructure = async (
+  db: DatabaseAdapter,
+  actor: Actor,
+  entityId: string,
+  changes: readonly StructuralChange[]
+) => {
+  if (changes.length === 0) return null;
+  await requireStructuralRights(db, actor, entityId, changes, 'data.edit');
+  return (await rehearseStructure(db, actor, entityId, changes)).structure;
+};
+
+const requireHeldStructure = async (
+  db: DatabaseAdapter,
+  actor: Actor,
+  request: ChangeRequestDb,
+  capability: 'data.edit' | 'data.approve'
+) => {
+  const held = await db.changeRequests.getStructure(request.id);
+  if (held)
+    await requireStructuralRights(db, actor, request.entity_id, held.changes, capability, true);
+  return held;
+};
+
+export const saveEdits = async (
+  db: DatabaseAdapter,
+  actor: Actor,
+  entityId: string,
+  inputs: readonly ChangeRequestItemInput[],
+  changes: readonly StructuralChange[],
+  expectedStructure?: string
+) =>
+  db.core.transaction(async tx => {
+    requireItems(inputs, changes);
+    await requireUnmerged(tx, actor.access, actor.workspaceId, entityId);
+    const items = await stage(tx, actor, entityId, inputs, '');
+    await requireStructuralRights(tx, actor, entityId, changes, 'data.edit');
+    const changeSet = await openChangeSet(tx, {
+      workspaceId: actor.workspaceId,
+      actor: actor.userId,
+      token: actor.token ?? null,
+      source: actor.source ?? 'ui'
+    });
+    if (items.length)
+      await writeValues(
+        tx,
+        {
+          workspaceId: actor.workspaceId,
+          actor: actor.userId,
+          token: actor.token ?? null,
+          source: actor.source ?? 'ui',
+          changeSet
+        },
+        entityId,
+        toValues(items),
+        false
+      );
+    const applied = await applyStructure(tx, actor, entityId, changes, changeSet);
+    await requireStructureRevision(tx, actor, applied, expectedStructure);
+    return { ok: true };
+  });
 
 const valueKey = (
   item: Pick<ChangeRequestItemDb, 'attribute_id' | 'locale' | 'catalog' | 'channel'>
@@ -122,6 +202,7 @@ export const stage = async (
   inputs: readonly ChangeRequestItemInput[],
   requestId: string
 ): Promise<ChangeRequestItemDb[]> => {
+  await requireUnmerged(db, actor.access, actor.workspaceId, entityId);
   const seen = new Set<string>();
   const items: ChangeRequestItemDb[] = [];
   for (const input of inputs) {
@@ -209,6 +290,7 @@ const loadOwnRequest = async (
     row.items,
     'data.edit'
   );
+  await requireHeldStructure(db, actor, row.request, 'data.edit');
   return row;
 };
 
@@ -249,17 +331,8 @@ const notifyApprovers = async (
     const user = await db.auth.getUser(userId);
     if (!user?.is_active) continue;
     const access = toAccess(user, await db.workspaces.listUserGrants(userId, workspace));
-    let may = true;
-    for (const item of items) {
-      const right = await rightOnRecord(db, access, workspace, request.entity_id, 'data.approve', {
-        locale: item.locale,
-        catalog: item.catalog,
-        channel: item.channel,
-        attributeGroups: groups.get(item.attribute_id) ?? []
-      });
-      if (right !== 'allowed') may = false;
-    }
-    if (!may) continue;
+    if (!(await mayApprove(db, { workspaceId: workspace, userId, access }, request, items, groups)))
+      continue;
     const record = await recordName(db, access, workspace, request.entity_id);
     const params: NotificationParams = {
       type: 'change.submitted',
@@ -330,13 +403,23 @@ export const createRequest = async (
     entity_id: string;
     title: string;
     items: readonly ChangeRequestItemInput[];
+    structural_changes?: readonly StructuralChange[] | undefined;
+    expected_structure?: string | undefined;
     submit: boolean;
   }
 ): Promise<RequestRow> =>
   db.core.transaction(async tx => {
     const entity = await tx.entities.getEntity(actor.workspaceId, input.entity_id);
     if (entity === null) throw new ORPCError('NOT_FOUND', { message: 'Entity not found' });
+    requireItems(input.items, input.structural_changes ?? []);
     const id = randomUUID();
+    const structure = await stageStructure(
+      tx,
+      actor,
+      input.entity_id,
+      input.structural_changes ?? []
+    );
+    await requireStructureRevision(tx, actor, structure, input.expected_structure);
     const items = await stage(tx, actor, input.entity_id, input.items, id);
     const now = new Date();
     const request: ChangeRequestDb = {
@@ -355,6 +438,7 @@ export const createRequest = async (
       updated_at: now
     };
     await tx.changeRequests.insertRequest(request, items);
+    if (structure) await tx.changeRequests.setStructure(id, structure);
     if (input.submit) await notifyApprovers(tx, request, items);
     return { request, items };
   });
@@ -363,7 +447,12 @@ export const updateDraft = async (
   db: DatabaseAdapter,
   actor: Actor,
   id: string,
-  input: { title?: string | undefined; items?: readonly ChangeRequestItemInput[] | undefined }
+  input: {
+    title?: string | undefined;
+    items?: readonly ChangeRequestItemInput[] | undefined;
+    structural_changes?: readonly StructuralChange[] | undefined;
+    expected_structure?: string | undefined;
+  }
 ): Promise<RequestRow> =>
   db.core.transaction(async tx => {
     const { request, items } = await loadOwnRequest(tx, actor, id, 'draft');
@@ -372,6 +461,13 @@ export const updateDraft = async (
       held = await stage(tx, actor, request.entity_id, input.items, id);
       await tx.changeRequests.replaceItems(id, held);
     }
+    const structure =
+      input.structural_changes === undefined
+        ? await tx.changeRequests.getStructure(id)
+        : await stageStructure(tx, actor, request.entity_id, input.structural_changes);
+    await requireStructureRevision(tx, actor, structure, input.expected_structure);
+    requireItems(held, structure?.changes ?? []);
+    if (input.structural_changes !== undefined) await tx.changeRequests.setStructure(id, structure);
     const updated = await save(
       tx,
       request,
@@ -387,6 +483,12 @@ export const submitRequest = async (
 ): Promise<RequestRow> =>
   db.core.transaction(async tx => {
     const { request, items } = await loadOwnRequest(tx, actor, id, 'draft');
+    const structure = await tx.changeRequests.getStructure(id);
+    if (structure) {
+      const current = await stageStructure(tx, actor, request.entity_id, structure.changes);
+      if (!current || !sameStructure(structure, current))
+        throw wrongState('Structural changes are stale. Refresh the draft before submitting.');
+    }
     const now = new Date();
     const updated = await save(tx, request, { status: 'pending', submitted_at: now });
     await notifyApprovers(tx, updated, items);
@@ -454,6 +556,49 @@ export const approveRequest = async (
       items,
       'data.approve'
     );
+    const structure = await requireHeldStructure(tx, actor, request, 'data.approve');
+    const approver = await tx.auth.getUser(actor.userId);
+    const note = input.comment === undefined || input.comment === '' ? '' : `: ${input.comment}`;
+    const token = actor.token ?? null;
+    const message = `Approved by ${approver?.display_name ?? actor.userId} — ${request.title}${note}`;
+    const changeSet = structure
+      ? await openChangeSet(tx, {
+          workspaceId: actor.workspaceId,
+          actor: actor.userId,
+          token: actor.token ?? null,
+          source: actor.source ?? 'ui',
+          message
+        })
+      : undefined;
+    if (structure && changeSet) {
+      await requireStructuralRights(
+        tx,
+        actor,
+        request.entity_id,
+        structure.changes,
+        'data.approve'
+      );
+      try {
+        const applied = await applyStructure(
+          tx,
+          actor,
+          request.entity_id,
+          structure.changes,
+          changeSet,
+          request.author ?? actor.userId
+        );
+        if (!sameStructure(structure, applied))
+          throw wrongState('Structural changes are stale. Refresh and resubmit the request.');
+      } catch (error) {
+        if (
+          error instanceof ORPCError &&
+          ['BAD_REQUEST', 'NOT_FOUND', 'CONFLICT'].includes(error.code)
+        ) {
+          throw wrongState('Structural changes are stale. Refresh and resubmit the request.');
+        }
+        throw error;
+      }
+    }
     if (!input.overwrite_stale) {
       const stale = await staleItems(tx, request, items);
       if (stale.size > 0) {
@@ -462,10 +607,6 @@ export const approveRequest = async (
         );
       }
     }
-    const approver = await tx.auth.getUser(actor.userId);
-    const note = input.comment === undefined || input.comment === '' ? '' : `: ${input.comment}`;
-    const token = actor.token ?? null;
-    const message = `Approved by ${approver?.display_name ?? actor.userId} — ${request.title}${note}`;
     // Translations a service returned are written as its source, with their provenance
     const translated = await tx.translations.listItemsOfRequest(actor.workspaceId, request.id);
     const rest: ChangeRequestItemDb[] = [];
@@ -481,7 +622,12 @@ export const approveRequest = async (
       try {
         await applyTranslation(
           tx,
-          { actor: request.author ?? actor.userId, token, message },
+          {
+            actor: request.author ?? actor.userId,
+            token,
+            message,
+            ...(changeSet ? { lazyChangeSet: async () => changeSet } : {})
+          },
           job,
           returned,
           item.value
@@ -501,7 +647,8 @@ export const approveRequest = async (
           token,
           source: actor.source ?? 'ui',
           valueProvenance: { actor: request.author ?? actor.userId, token: null },
-          message
+          message,
+          ...(changeSet ? { changeSet } : {})
         },
         request.entity_id,
         toValues(rest),
@@ -536,6 +683,7 @@ export const rejectRequest = async (
       items,
       'data.approve'
     );
+    await requireHeldStructure(tx, actor, request, 'data.approve');
     const updated = await save(tx, request, {
       status: 'rejected',
       decided_by: actor.userId,
@@ -554,7 +702,15 @@ export const mayApprove = async (
   items: readonly ChangeRequestItemDb[],
   groups: Map<string, string[]>
 ) => {
+  if (!authorizeSomewhere(actor.access, 'data.approve')) return false;
+  const structure = await db.changeRequests.getStructure(request.id);
+  if (
+    structure &&
+    !(await mayStructure(db, actor, request.entity_id, structure.changes, 'data.approve'))
+  )
+    return false;
   if (authorize(actor.access, 'data.approve')) return true;
+  if (items.length === 0 && !structure) return false;
   for (const item of items) {
     const right = await rightOnRecord(
       db,

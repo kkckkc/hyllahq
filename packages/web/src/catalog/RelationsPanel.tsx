@@ -1,4 +1,6 @@
+import { useStructuralEdits } from '../changes/structuralEdits';
 import { t } from '../i18n/i18n';
+import type { EntityRelation } from '@hyllahq/api-types/relationsContract';
 import type { RelationOption } from './relationGroups';
 import { Button } from '@hyllahq/components/Button';
 import { CloseIcon, PlusIcon } from '@hyllahq/components/icons';
@@ -29,12 +31,14 @@ export const RelationsPanel = ({
   entityTypeCode: string;
   canEdit: boolean;
 }) => {
+  const structural = useStructuralEdits();
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const toasts = useToast();
   const relations = useQuery(entityRelationsQuery(workspace, entityId));
   const types = useQuery(relationTypesQuery(workspace));
   const entityTypes = useQuery(entityTypesQuery(workspace));
+  const [editing, setEditing] = useState<EntityRelation | null>(null);
   const [adding, setAdding] = useState<
     { typeCode: string; direction: RelationOption['direction'] } | 'any' | null
   >(null);
@@ -50,7 +54,17 @@ export const RelationsPanel = ({
 
   type Item = NonNullable<typeof relations.data>[number];
   const remove = useMutation({
-    mutationFn: (item: Item) => api.relations.delete({ workspace, id: item.relation.id })
+    mutationFn: async (item: Item) => {
+      if (structural)
+        await structural.stage({
+          kind: 'relation.delete',
+          entity_id: entityId,
+          relation_id: item.relation.id,
+          source_id: item.relation.source_id,
+          target_id: item.relation.target_id
+        });
+      else await api.relations.delete({ workspace, id: item.relation.id });
+    }
   });
 
   const removeWithUndo = async (item: Item) => {
@@ -68,6 +82,7 @@ export const RelationsPanel = ({
       return;
     }
     await refresh();
+    if (structural) return;
     const { relation } = item;
     toasts.add({
       title: t('catalog.removedRelationTo', { other_title: item.other_title }),
@@ -97,7 +112,10 @@ export const RelationsPanel = ({
     });
   };
 
-  const groups = groupRelations(relations.data ?? [], types.data ?? []);
+  const groups = groupRelations(
+    structural?.preview?.relations ?? relations.data ?? [],
+    types.data ?? []
+  );
   const typeLabel = (id: string) => entityTypes.data?.find(type => type.id === id)?.label ?? '';
   const loadFailure = relations.error ?? types.error;
 
@@ -106,7 +124,9 @@ export const RelationsPanel = ({
       id="relations-heading"
       icon={<RelationsIcon />}
       title={t('catalog.relations')}
-      count={t('catalog.relationCount', { count: relations.data?.length ?? 0 })}
+      count={t('catalog.relationCount', {
+        count: (structural?.preview?.relations ?? relations.data)?.length ?? 0
+      })}
       actions={
         canEdit && (
           <Button
@@ -181,6 +201,11 @@ export const RelationsPanel = ({
                   </span>
                 </span>
                 {canEdit && !item.restricted && (
+                  <Button size="sm" tone="neutral" variant="ghost" onClick={() => setEditing(item)}>
+                    {t('common.edit')}
+                  </Button>
+                )}
+                {canEdit && !item.restricted && (
                   <button
                     type="button"
                     className={`${styles.iconButton} ${styles.relationRemove}`}
@@ -215,14 +240,18 @@ export const RelationsPanel = ({
       {groups.length === 0 && !relations.isPending && (
         <p className={styles.empty}>{t('catalog.thisRecordHasNoRelations')}</p>
       )}
-      {adding !== null && (
+      {(adding !== null || editing !== null) && (
         <AddRelationDialog
           entityId={entityId}
           entityTitle={entityTitle}
           entityTypeCode={entityTypeCode}
           types={types.data ?? []}
-          initial={adding === 'any' ? undefined : adding}
-          onClose={() => setAdding(null)}
+          initial={adding === 'any' || adding === null ? undefined : adding}
+          editing={editing ?? undefined}
+          onClose={() => {
+            setAdding(null);
+            setEditing(null);
+          }}
         />
       )}
     </ClassificationSection>

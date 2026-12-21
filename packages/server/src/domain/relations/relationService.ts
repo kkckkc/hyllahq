@@ -38,6 +38,7 @@ export const createRelationChecked = async (
   context: { workspaceId: string; actor: string; changeSet?: ChangeSetHandle },
   type: RelationTypeDb,
   input: {
+    id?: string;
     source_id: string;
     target_id: string;
     data: RelationDb['data'];
@@ -85,7 +86,7 @@ export const createRelationChecked = async (
 
   const relation: RelationDb = {
     workspace_id: workspace,
-    id: randomUUID(),
+    id: input.id ?? randomUUID(),
     type_code: type.code,
     source_entity_id: input.source_id,
     target_entity_id: input.target_id,
@@ -96,4 +97,30 @@ export const createRelationChecked = async (
   await db.relations.createRelation(relation);
   await recordRelationChange(db, context, undefined, relation);
   return relation;
+};
+
+export const updateRelationChecked = async (
+  db: DatabaseAdapter,
+  context: { workspaceId: string; actor: string; changeSet?: ChangeSetHandle },
+  existing: RelationDb,
+  input: { data?: RelationDb['data'] | undefined; sort_order?: number | undefined }
+) => {
+  const type = await db.relations.getType(context.workspaceId, existing.type_code);
+  if (!type) throw new RelationRuleError('not_found', 'Relation type not found');
+  const data = input.data ?? existing.data;
+  const invalid = validateRelationData(type.fields, data);
+  if (invalid) throw new RelationRuleError('invalid', invalid);
+  const updated = { ...existing, data, sort_order: input.sort_order ?? existing.sort_order };
+  await db.relations.updateRelation(updated);
+  await recordRelationChange(db, context, existing, updated);
+  return updated;
+};
+
+export const deleteRelationChecked = async (
+  db: DatabaseAdapter,
+  context: { workspaceId: string; actor: string; changeSet?: ChangeSetHandle },
+  existing: RelationDb
+) => {
+  await db.relations.deleteRelation(context.workspaceId, existing.id);
+  await recordRelationChange(db, context, existing, undefined);
 };

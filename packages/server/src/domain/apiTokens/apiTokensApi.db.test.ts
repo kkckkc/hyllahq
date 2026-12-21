@@ -178,6 +178,7 @@ describe('API tokens', () => {
       ['POST', '/entities'],
       ['POST', '/records/bulk'],
       ['POST', '/assets'],
+      ['POST', '/entities/e1/edits'],
       ['POST', '/change-requests/c1/approve']
     ] as const) {
       const refused = await post(method, path);
@@ -185,7 +186,7 @@ describe('API tokens', () => {
       expect(((await refused.json()) as { message: string }).message).toContain('only propose');
     }
     // Let through to the handler, which finds the empty body wanting
-    for (const path of ['/records/lookup', '/change-requests']) {
+    for (const path of ['/records/lookup', '/change-requests', '/entities/e1/edit-preview']) {
       expect((await post('POST', path)).status, path).toBe(400);
     }
   });

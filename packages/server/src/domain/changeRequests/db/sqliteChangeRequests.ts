@@ -4,7 +4,8 @@ import type {
   ChangeRequestDb,
   ChangeRequestFilter,
   ChangeRequestItemDb,
-  ChangeRequestsDatabase
+  ChangeRequestsDatabase,
+  StoredStructure
 } from './changeRequestsDatabase';
 
 const date = (value: unknown) => (value == null ? null : new Date(value as string));
@@ -70,6 +71,23 @@ export class SqliteChangeRequestsDatabase
     this.insertItems(request.id, items);
   }
 
+  async getStructure(requestId: string) {
+    const row = this.get<{ payload: string }>(
+      'SELECT payload FROM change_request_structure WHERE request_id = ?',
+      [requestId]
+    );
+    return row ? (JSON.parse(row.payload) as StoredStructure) : null;
+  }
+
+  async setStructure(requestId: string, structure: StoredStructure | null) {
+    this.run('DELETE FROM change_request_structure WHERE request_id = ?', [requestId]);
+    if (structure)
+      this.run('INSERT INTO change_request_structure (request_id, payload) VALUES (?, ?)', [
+        requestId,
+        JSON.stringify(structure)
+      ]);
+  }
+
   async countPending(
     workspace: string,
     entities: readonly string[],
@@ -78,10 +96,17 @@ export class SqliteChangeRequestsDatabase
   ) {
     const row = this.get<{ count: number }>(
       `SELECT count(*) AS count FROM change_request r WHERE r.workspace_id = ? AND r.status = 'pending'
-       AND r.entity_id IN (SELECT value FROM json_each(?))
+       AND ((r.entity_id IN (SELECT value FROM json_each(?))
        AND EXISTS (SELECT 1 FROM change_request_item i WHERE i.request_id = r.id
-         AND i.catalog IN ('', ?) AND i.channel IN ('', ?) AND i.locale IN (SELECT value FROM json_each(?)))`,
-      [workspace, JSON.stringify(entities), catalog, channel, JSON.stringify(locales)]
+         AND i.catalog IN ('', ?) AND i.channel IN ('', ?) AND i.locale IN (SELECT value FROM json_each(?)))) OR EXISTS (SELECT 1 FROM change_request_structure s, json_each(s.payload, '$.entities') e WHERE s.request_id = r.id AND e.value IN (SELECT value FROM json_each(?))))`,
+      [
+        workspace,
+        JSON.stringify(entities),
+        catalog,
+        channel,
+        JSON.stringify(locales),
+        JSON.stringify(entities)
+      ]
     );
     return row!.count;
   }

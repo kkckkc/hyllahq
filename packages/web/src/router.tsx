@@ -314,6 +314,7 @@ const newEntityRoute = createRoute({
 
 /** The tab of a record, and for the content tab the scope, locale and attribute to open at. */
 type EntitySearch = {
+  draft?: string;
   tab?: 'variants' | 'classification' | 'assets' | 'readiness' | 'signals' | 'history';
   catalog?: string;
   channel?: string;
@@ -330,7 +331,7 @@ const entityRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): EntitySearch => {
     const tab = search['tab'];
     const text = (
-      key: 'catalog' | 'channel' | 'locale' | 'attribute' | 'comments' | 'thread'
+      key: 'catalog' | 'channel' | 'locale' | 'attribute' | 'comments' | 'thread' | 'draft'
     ): EntitySearch => {
       const value = search[key];
       return typeof value === 'string' && value !== '' ? { [key]: value } : {};
@@ -349,12 +350,13 @@ const entityRoute = createRoute({
       ...text('locale'),
       ...text('attribute'),
       ...text('comments'),
-      ...text('thread')
+      ...text('thread'),
+      ...text('draft')
     };
   },
   component: () => {
     const { entityTypeId, entityId } = entityRoute.useParams();
-    const { tab, comments, thread, ...focus } = entityRoute.useSearch();
+    const { tab, comments, thread, draft, ...focus } = entityRoute.useSearch();
     return (
       <EntityDetailPage
         key={entityId}
@@ -364,6 +366,7 @@ const entityRoute = createRoute({
         focus={focus}
         comments={comments}
         thread={thread}
+        draftId={draft}
       />
     );
   }

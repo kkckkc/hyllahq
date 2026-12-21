@@ -44,6 +44,7 @@ export type ChangeCursor = { sequence: number; ordinal: number };
 
 export type HistoryDatabase = {
   /** Appends changes to an existing change set. */
+  listChangeSet(workspaceId: string, id: string): Promise<EntityChangeDb[]>;
   insertChanges(changes: EntityChangeDb[]): Promise<void>;
   /**
    * The versions of one record, newest first, after applying any alt-text locale limit. The first

@@ -1,3 +1,4 @@
+import { useStructuralEdits } from '../changes/structuralEdits';
 import { Button } from '@hyllahq/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -19,6 +20,7 @@ export const ChannelCategories = ({
   entityId: string;
   canEdit: boolean;
 }) => {
+  const structural = useStructuralEdits();
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const trees = useQuery(categoryTreesQuery(workspace));
@@ -32,7 +34,13 @@ export const ChannelCategories = ({
   const save = useMutation({
     mutationFn: async ({ category, remove }: { category: string; remove: boolean }) => {
       const address = { workspace, id: entityId, category_id: category };
-      if (remove) await api.classification.remove(address);
+      if (structural)
+        await structural.stage({
+          kind: remove ? 'category.remove' : 'category.add',
+          entity_id: entityId,
+          category_id: category
+        });
+      else if (remove) await api.classification.remove(address);
       else await api.classification.add(address);
     },
     onSuccess: async () => {
@@ -70,7 +78,9 @@ export const ChannelCategories = ({
   return (trees.data ?? [])
     .filter(tree => tree.source !== null)
     .map(tree => {
-      const item = effective.data?.find(candidate => candidate.tree_code === tree.code);
+      const item = (structural?.preview?.channel_categories ?? effective.data)?.find(
+        candidate => candidate.tree_code === tree.code
+      );
       const origin =
         item === undefined
           ? null
@@ -116,19 +126,22 @@ export const ChannelCategories = ({
                 {t('catalog.clearChannelCategory', { tree: tree.label })}
               </Button>
             )}
-            {canEdit && tree.source === 'etim' && item?.category.external_id?.startsWith('EC') && (
-              <Button
-                variant="ghost"
-                tone="neutral"
-                size="sm"
-                disabled={applyEtim.isPending}
-                onClick={() =>
-                  applyEtim.mutate({ tree: tree.code, classCode: item.category.external_id! })
-                }
-              >
-                {t('catalog.useEtimFeatures')}
-              </Button>
-            )}
+            {canEdit &&
+              !structural?.changes.length &&
+              tree.source === 'etim' &&
+              item?.category.external_id?.startsWith('EC') && (
+                <Button
+                  variant="ghost"
+                  tone="neutral"
+                  size="sm"
+                  disabled={applyEtim.isPending}
+                  onClick={() =>
+                    applyEtim.mutate({ tree: tree.code, classCode: item.category.external_id! })
+                  }
+                >
+                  {t('catalog.useEtimFeatures')}
+                </Button>
+              )}
             {applyEtim.error && tree.source === 'etim' && (
               <span role="alert">{errorMessage(applyEtim.error)}</span>
             )}

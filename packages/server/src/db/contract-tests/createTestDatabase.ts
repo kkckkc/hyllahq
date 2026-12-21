@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import type { DatabaseAdapter } from '../database';
 import { createDatabase } from '../factory';
+import { createSqliteDatabase, migratedSqliteImage } from '../sqliteDatabase';
 import {
   createPostgresDatabase,
   resetPostgresDatabase,
@@ -14,6 +15,9 @@ export type TestDatabase = {
   dispose: () => Promise<void>;
   postgresConnection?: { url: string; schema?: string };
 };
+
+/** Migrated once per test file (Vitest isolates modules), then copied for each test. */
+let sqliteImage: Buffer | undefined;
 
 /** Clones that no test is using. Vitest isolates modules, so each test file has its own. */
 const idle: string[] = [];
@@ -75,7 +79,8 @@ export const createPostgresTestDatabase = async (url: string): Promise<TestDatab
  */
 export const createTestDatabase = async (): Promise<DatabaseAdapter> => {
   if (process.env['TEST_DB_DRIVER'] !== 'postgres') {
-    return createDatabase({ driver: 'sqlite', path: ':memory:' });
+    sqliteImage ??= migratedSqliteImage();
+    return createSqliteDatabase(':memory:', sqliteImage);
   }
 
   const url = process.env['TEST_DATABASE_URL'];

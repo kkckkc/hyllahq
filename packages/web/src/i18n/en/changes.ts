@@ -1,4 +1,15 @@
 export const changes = {
+  editRelation: 'Edit relation',
+  relationOrder: 'Sort order',
+  invalidOrder: 'Enter a whole number for sort order',
+  change: 'Change',
+  assetVisibility: 'Asset visibility',
+  structuralStale:
+    'The structural changes have changed since proposal. Ask the author to refresh and resubmit the draft.',
+  editDraft: 'Edit draft',
+  refreshStructuralEdits: 'Refresh pending edits',
+  undoStructuralEdit: 'Undo last structural edit',
+
   changedSinceItWasProposed: 'Changed since it was proposed',
   removeTheValue: 'Remove the value',
   couldNotUpdateTheRequest: 'Could not update the request',

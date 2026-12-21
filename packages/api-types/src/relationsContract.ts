@@ -54,7 +54,7 @@ const relationSchema = z.object({
   created_at: z.string()
 });
 
-const entityRelationSchema = z.object({
+export const entityRelationSchema = z.object({
   relation: relationSchema,
   direction: z.enum(['outgoing', 'incoming']).describe('Seen from the entity that was asked for'),
   other_id: z.string().describe('The entity at the other end'),

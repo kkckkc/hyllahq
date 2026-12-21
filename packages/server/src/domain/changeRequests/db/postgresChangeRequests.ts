@@ -4,7 +4,8 @@ import type {
   ChangeRequestDb,
   ChangeRequestFilter,
   ChangeRequestItemDb,
-  ChangeRequestsDatabase
+  ChangeRequestsDatabase,
+  StoredStructure
 } from './changeRequestsDatabase';
 
 export class PostgresChangeRequestsDatabase
@@ -35,6 +36,20 @@ export class PostgresChangeRequestsDatabase
     await this.insertItems(request.id, items);
   }
 
+  async getStructure(requestId: string) {
+    const [row] = await this.sql<
+      { payload: StoredStructure }[]
+    >`SELECT payload FROM change_request_structure WHERE request_id = ${requestId}`;
+    return row?.payload ?? null;
+  }
+
+  async setStructure(requestId: string, structure: StoredStructure | null) {
+    await this.sql`DELETE FROM change_request_structure WHERE request_id = ${requestId}`;
+    if (structure)
+      await this
+        .sql`INSERT INTO change_request_structure (request_id, payload) VALUES (${requestId}, ${this.json(structure)})`;
+  }
+
   async countPending(
     workspace: string,
     entities: readonly string[],
@@ -43,9 +58,9 @@ export class PostgresChangeRequestsDatabase
   ) {
     const [row] = await this.sql<{ count: number }[]>`
       SELECT count(*)::int AS count FROM change_request r
-      WHERE r.workspace_id = ${workspace} AND r.status = 'pending' AND r.entity_id = ANY(${[...entities]}::text[])
+      WHERE r.workspace_id = ${workspace} AND r.status = 'pending' AND ((r.entity_id = ANY(${[...entities]}::text[])
         AND EXISTS (SELECT 1 FROM change_request_item i WHERE i.request_id = r.id
-          AND i.catalog IN ('', ${catalog}) AND i.channel IN ('', ${channel}) AND i.locale = ANY(${[...locales]}::text[]))
+          AND i.catalog IN ('', ${catalog}) AND i.channel IN ('', ${channel}) AND i.locale = ANY(${[...locales]}::text[]))) OR EXISTS (SELECT 1 FROM change_request_structure s, jsonb_array_elements_text(s.payload->'entities') e(id) WHERE s.request_id = r.id AND e.id = ANY(${[...entities]}::text[])))
     `.catch(normalizePostgresError);
     return row!.count;
   }

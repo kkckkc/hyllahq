@@ -1,3 +1,6 @@
+import { authorize } from '@hyllahq/api-types/permissions';
+import { useAccess } from '../auth/workspaceAccess';
+import { entityCatalogsQuery } from '../catalog/entityClassificationQueries';
 import { t } from '../i18n/i18n';
 import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { LocaleFilePurpose } from '@hyllahq/api-types/assetsContract';
@@ -184,6 +187,9 @@ export const LocalisedMetadata = ({
 }) => {
   const workspace = useWorkspaceId();
   const locales = useQuery(localesQuery(workspace));
+  const access = useAccess();
+  const catalogs = useQuery(entityCatalogsQuery(workspace, entityId));
+  const catalogCodes = (catalogs.data ?? []).map(catalog => catalog.code);
   const enabled = (locales.data ?? []).filter(locale => locale.enabled);
   const codes = enabled
     .map(locale => locale.code)
@@ -195,7 +201,15 @@ export const LocalisedMetadata = ({
   const missing = missingLocalesOf(item, codes);
   const noun = LOCALISED_NOUN[item.asset.kind];
   // Alt text is the link's own, so only the level that holds the link can change it
-  const editable = canEdit && !item.inherited;
+  const editable = (locale: string) =>
+    !item.inherited &&
+    access !== undefined &&
+    authorize(access, 'data.edit', {
+      catalogs: catalogCodes,
+      locale,
+      valueCatalog: '',
+      attributeGroups: []
+    });
 
   return (
     <details className={styles.root}>
@@ -217,7 +231,7 @@ export const LocalisedMetadata = ({
               item={item}
               locale={code}
               chain={fallbackChainOf(enabled, code).filter(fallback => codes.includes(fallback))}
-              canEdit={editable}
+              canEdit={editable(code)}
               entityId={entityId}
             />
           ) : (

@@ -103,12 +103,16 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   listings: new SqliteListingsDatabase(db)
 });
 
-export const createSqliteDatabase = (path: string): DatabaseAdapter => {
-  const db = new Database(path);
+/**
+ * `image` (from {@link migratedSqliteImage}) opens an in-memory database from an already migrated
+ * copy, which is much faster than migrating; `path` must then be `:memory:`.
+ */
+export const createSqliteDatabase = (path: string, image?: Buffer): DatabaseAdapter => {
+  const db = image ? new Database(image) : new Database(path);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
-  runSqliteMigrations(db);
+  if (!image) runSqliteMigrations(db);
 
   const repositories = sqliteRepositories(db);
 
@@ -204,4 +208,16 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     }
   };
   return adapter;
+};
+
+/** A serialized, fully migrated empty in-memory database, for {@link createSqliteDatabase}. */
+export const migratedSqliteImage = (): Buffer => {
+  const db = new Database(':memory:');
+  try {
+    db.pragma('foreign_keys = ON');
+    runSqliteMigrations(db);
+    return db.serialize();
+  } finally {
+    db.close();
+  }
 };
