@@ -187,11 +187,11 @@ differs from a value set by hand, and runs rules.
 
 ## External (sandboxed) connectors
 
-A workspace administrator can add a **pull** or **push** connector without rebuilding HyllaHQ, by uploading a
+A workspace administrator can add a **pull** or **push** connector, or a **translation service**, without rebuilding HyllaHQ, by uploading a
 JavaScript bundle. It is run in [QuickJS](https://github.com/justjake/quickjs-emscripten) in an executor
 process of its own, so the code of one workspace cannot reach the database, the file system, the
-environment or the credentials of the server, or the data of another workspace. Only connectors
-can be supplied this way; rules, attribute types, AI and translation providers and browser widgets
+environment or the credentials of the server, or the data of another workspace. Only connectors and translation services
+can be supplied this way; rules, attribute types, AI providers and browser widgets
 are still built in.
 
 A bundle comes with a manifest:
@@ -218,7 +218,7 @@ globalThis.pull = async ({ cursor, config }) => {
 };
 ```
 
-`directions` names the functions the bundle defines, `pull` and/or `push` (`pull` when left out), and
+`directions` names the functions the bundle defines, `pull`, `push` and/or `translate` (`pull` when left out), and
 a run can only go in a direction the pinned bundle declares.
 
 A bundle that declares `push` defines `push`, which gets a batch of records and the settings, and
@@ -247,6 +247,38 @@ globalThis.push = async ({ records, config }) => {
 - A run is in chunks of 100 records and its progress is committed after each chunk. After a failure
   the chunk that was not committed is sent again, with the bundle the run started with, so the
   other system must accept a record twice; use the record `id` as the key.
+
+A bundle that declares `translate` is a **translation service**. It defines `translate`, which gets a
+batch of segments and answers for **each** one:
+
+```js
+globalThis.translate = async ({ source_locale, target_locale, segments, config }) => {
+  const response = await host.fetch({
+    url: config.url,
+    method: 'POST',
+    body: JSON.stringify(segments)
+  });
+  return { translations: JSON.parse(response.body).map(t => ({ key: t.key, value: t.text })) };
+};
+```
+
+- A segment is `{ key, type, max_length, source, context, glossary?, memory? }` as for a built-in
+  translation service, without the ids of the record and the attribute. `glossary` and `memory` hold only
+  what the person who sent the job may read.
+- `translations` has one entry per `key`: `{ key, value, details? }`, `details` being kept as the
+  provenance. A key that was not sent, or one answered twice, fails the call. A segment left out, with a
+  value that is not text or longer than `max_length` fails only that value, which is reported on the job.
+- Segments come in batches of at most `translate_batch_size` (up to 100, 50 when left out) and under
+  the payload limit.
+- The service is listed with the others (`GET .../translations/services`) as `sandbox.<code>`, and a job
+  is sent to it like any other. The send job calls `translate` itself, a chunk at a time, instead of
+  submitting and polling; values are written (or submitted for review) like those a polled service
+  returns, as source `translation:sandbox.<code>`, and a retry translates with the bundle the job started with.
+  A job takes as many values as one for the AI model.
+- `POST .../translations/{locale}/suggest` with `{ service, entity_id, attribute_id }` translates one value
+  now, for the editor to accept; nothing is saved. To keep it quick, the executors are started ahead of
+  time: `EXTERNAL_CONNECTOR_WARM_EXECUTORS` (default 2, 0 starts one per call) are kept waiting. An executor
+  takes **one** invocation and is then ended, so the state of one run never reaches another.
 
 `host.fetch({ url, method?, headers?, body? })` is the only thing the guest can call. It resolves to
 `{ status, headers, body }` with the body as text. `method` is `GET` or `POST`.
@@ -280,7 +312,7 @@ The API is under `/api/workspaces/{workspace}/external-connectors`, for administ
   and continue from the cursor of the last committed page.
 
 The example in `packages/plugin-example/external/json-connector.js` is the JSON connector above as a
-bundle, and `json-push-connector.js` is a push connector.
+bundle, `json-push-connector.js` is a push connector and `json-translation-service.js` a translation service.
 
 ## DAM connectors
 

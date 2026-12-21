@@ -168,7 +168,12 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createRecordsHandler(deps.db));
   app.use(createValuesHandler(deps.db));
   app.use(createChangeRequestsHandler(deps.db));
-  app.use(createTranslationsHandler(deps.db, deps.config.ai));
+  app.use(
+    createTranslationsHandler(deps.db, deps.config.ai, {
+      config: deps.config.externalConnectors,
+      encryption: deps.config.ai.encryption
+    })
+  );
   app.use(createGlossaryHandler(deps.db));
   app.use(createConflictsHandler(deps.db));
   app.use(createValidationHandler(deps.db));

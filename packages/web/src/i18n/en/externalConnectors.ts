@@ -12,6 +12,7 @@ export const externalConnectors = {
   notSet: 'None',
   disabled: 'Disabled',
   enabled: 'Enabled',
+  translates: 'Translation service',
   pull: 'Pull now',
   push: 'Push now',
   disable: 'Disable',

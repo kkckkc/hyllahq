@@ -8,6 +8,12 @@ export const EXTERNAL_CONNECTOR_MANIFEST_VERSION = 1;
 /** The most records one call of `push` gets. */
 export const EXTERNAL_CONNECTOR_MAX_PUSH_BATCH = 100;
 
+/** The most segments one call of `translate` gets. */
+export const EXTERNAL_CONNECTOR_MAX_TRANSLATE_BATCH = 100;
+
+/** The functions a bundle can define. */
+export const externalConnectorDirectionSchema = z.enum(['pull', 'push', 'translate']);
+
 /** The directions a bundle with no `directions` in its manifest supports. */
 export const EXTERNAL_CONNECTOR_DEFAULT_DIRECTIONS = ['pull'] as const;
 
@@ -37,11 +43,20 @@ export const externalConnectorManifestSchema = z.object({
   label: z.string().trim().min(1).max(100),
   version: z.string().trim().min(1).max(50).describe('Shown to administrators; pinned by content'),
   directions: z
-    .array(z.enum(['pull', 'push']))
+    .array(externalConnectorDirectionSchema)
     .min(1)
-    .max(2)
+    .max(3)
     .optional()
-    .describe('The functions the bundle defines, `pull` and/or `push`; `pull` when left out'),
+    .describe(
+      'The functions the bundle defines, `pull`, `push` and/or `translate`; `pull` when left out'
+    ),
+  translate_batch_size: z
+    .number()
+    .int()
+    .min(1)
+    .max(EXTERNAL_CONNECTOR_MAX_TRANSLATE_BATCH)
+    .optional()
+    .describe('The most segments one call of `translate` gets; 50 when left out'),
   push_batch_size: z
     .number()
     .int()
@@ -85,7 +100,7 @@ export const externalConnectorInstallationSchema = z.object({
   label: z.string(),
   bundle_id: z.string().describe('The pinned bundle'),
   bundle_version: z.string(),
-  directions: z.array(z.enum(['pull', 'push'])).describe('What the pinned bundle can run'),
+  directions: z.array(externalConnectorDirectionSchema).describe('What the pinned bundle can run'),
   enabled: z.boolean(),
   approved_hosts: z.array(z.string()),
   config: z.record(z.string(), z.string()),
@@ -118,7 +133,7 @@ export const externalConnectorsContract = {
         path: '/workspaces/{workspace}/external-connectors/bundles',
         successStatus: 201,
         description:
-          "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. Uploading the same source again returns the existing bundle"
+          "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. `translate({ source_locale, target_locale, segments, config })` returns `{ translations: [{ key, value, details? }] }`, one per segment key. Uploading the same source again returns the existing bundle"
       })
       .input(
         workspaceParam.extend({

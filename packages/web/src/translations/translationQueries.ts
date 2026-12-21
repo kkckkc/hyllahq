@@ -66,6 +66,15 @@ export const translationAssistanceQuery = (
       api.translations.assistance({ workspace, locale, entity_id, attribute_id, catalog, channel })
   });
 
+/** Translates one value now with a sandboxed service; nothing is saved. */
+export const useSuggestTranslation = () => {
+  const workspace = useWorkspaceId();
+  return useMutation({
+    mutationFn: ({ service, ...address }: TranslationAddress & { service: string }) =>
+      api.translations.suggest({ workspace, service, ...address })
+  });
+};
+
 /** Saves a translation, or submits it for review when the language needs it. */
 export const useSaveTranslation = () => {
   const workspace = useWorkspaceId();

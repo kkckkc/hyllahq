@@ -88,5 +88,7 @@ export const translations = {
   matchScore: '{{score, num}}% match',
   matchOrigin: '{{record}} · {{attribute}}',
   deletedRecord: 'Deleted record',
-  useMatch: 'Use this translation'
+  useMatch: 'Use this translation',
+  suggestWith: 'Suggest with {{service}}',
+  suggesting: 'Translating…'
 };

@@ -3,6 +3,7 @@ import { implement } from '@orpc/server';
 import type { AiConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
+import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { requireWorkspace } from '../../utils/orpcHelpers';
@@ -17,6 +18,7 @@ import {
   sendJob,
   translationProvenance
 } from './translationJobService';
+import { suggestTranslation } from './translationSuggest';
 import {
   listLanguages,
   listQueue,
@@ -24,7 +26,12 @@ import {
   translationAssistance
 } from './translationService';
 
-type Context = { db: DatabaseAdapter; ai: AiConfig; event: AuthenticatedEvent };
+type Context = {
+  db: DatabaseAdapter;
+  ai: AiConfig;
+  external: ExternalConnectorEnv;
+  event: AuthenticatedEvent;
+};
 
 const base = implement(translationsContract).$context<Context>().use(enforceAccess);
 
@@ -64,6 +71,17 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       return translationAssistance(
         context.db,
+        context.event.context.access!,
+        input.workspace,
+        input
+      );
+    }),
+
+    suggest: base.translations.suggest.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return suggestTranslation(
+        context.db,
+        context.external,
         context.event.context.access!,
         input.workspace,
         input
@@ -120,5 +138,8 @@ const router = base.router({
   }
 });
 
-export const createTranslationsHandler = (db: DatabaseAdapter, ai: AiConfig) =>
-  createOrpcHandler(router, event => ({ db, ai, event: event as AuthenticatedEvent }));
+export const createTranslationsHandler = (
+  db: DatabaseAdapter,
+  ai: AiConfig,
+  external: ExternalConnectorEnv
+) => createOrpcHandler(router, event => ({ db, ai, external, event: event as AuthenticatedEvent }));

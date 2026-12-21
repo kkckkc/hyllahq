@@ -15,6 +15,7 @@ export const externalConnectors: Translation<typeof en.externalConnectors> = {
   notSet: 'Ingen',
   disabled: 'Avstängd',
   enabled: 'Påslagen',
+  translates: 'Översättningstjänst',
   pull: 'Hämta nu',
   push: 'Skicka nu',
   disable: 'Stäng av',

@@ -16,6 +16,10 @@ import type {
 
 const send = (message: ExecutorToHost) => process.send?.(message);
 
+// An executor that waits for a run ends with its parent; start the WebAssembly module meanwhile
+process.on('disconnect', () => process.exit(0));
+void getQuickJS();
+
 class Failure extends Error {
   constructor(
     readonly kind: ExecutorFailureKind,
