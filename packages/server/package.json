@@ -39,6 +39,7 @@
     "openid-client": "^6.9.1",
     "postgres": "^4.3.0",
     "qrcode-generator": "^2.0.4",
+    "quickjs-emscripten": "^0.32.0",
     "resend": "^6.44.0",
     "saxes": "^6.0.0",
     "sharp": "^0.35.6",

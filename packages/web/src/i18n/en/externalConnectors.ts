@@ -1,0 +1,35 @@
+export const externalConnectors = {
+  title: 'Sandboxed connectors',
+  subtitle:
+    'Pull connectors supplied as JavaScript bundles. They run in a sandbox, and can only request the hosts you approve.',
+  add: 'Add connector',
+  none: 'No sandboxed connectors are installed.',
+  connector: 'Connector',
+  version: 'Version',
+  hosts: 'Approved hosts',
+  credential: 'Credential',
+  stored: 'Stored',
+  notSet: 'None',
+  disabled: 'Disabled',
+  enabled: 'Enabled',
+  run: 'Run now',
+  disable: 'Disable',
+  enable: 'Enable',
+  remove: 'Remove',
+  actionsFor: 'Actions for {{connector}}',
+  runStarted: 'The run of {{connector}} was queued.',
+  removeTitle: 'Remove {{connector}}?',
+  removeDescription:
+    'The installation and its credential are deleted. Uploaded versions are kept, and runs already queued fail.',
+  dialogTitle: 'Add a connector',
+  uploadDescription:
+    'Paste the manifest and the source of the bundle. A version is pinned by its content and cannot change.',
+  installDescription: 'Choose what this workspace allows the connector to do.',
+  manifest: 'Manifest (JSON)',
+  source: 'Source',
+  upload: 'Upload bundle',
+  approvedHosts: 'Approved hosts, one per line',
+  declaredHosts: 'The bundle declares: {{hosts}}',
+  credentialHint: 'Sent as a bearer token to the approved hosts. It cannot be read afterwards.',
+  invalidManifest: 'The manifest is not valid JSON'
+};

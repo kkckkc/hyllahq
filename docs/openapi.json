@@ -91299,6 +91299,739 @@
         }
       }
     },
+    "/workspaces/{workspace}/external-connectors/bundles": {
+      "get": {
+        "operationId": "externalConnectors.listBundles",
+        "description": "Access: `members.manage` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      },
+                      "content_hash": {
+                        "type": "string",
+                        "description": "SHA-256 of the source; a version is pinned by it"
+                      },
+                      "manifest": {
+                        "type": "object",
+                        "properties": {
+                          "manifest_version": {
+                            "const": 1
+                          },
+                          "code": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "version": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50,
+                            "description": "Shown to administrators; pinned by content"
+                          },
+                          "allowed_hosts": {
+                            "type": "array",
+                            "maxItems": 20,
+                            "items": {
+                              "type": "string",
+                              "pattern": "^(\\*\\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$|^localhost$"
+                            },
+                            "description": "The hosts the bundle may request; an installation approves some of them"
+                          },
+                          "config_fields": {
+                            "type": "array",
+                            "maxItems": 20,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-zA-Z0-9_]{0,31}$"
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "required": {
+                                  "type": "boolean",
+                                  "default": false
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "label"
+                              ]
+                            },
+                            "default": [],
+                            "description": "The settings of an installation, given to the bundle as text"
+                          }
+                        },
+                        "required": [
+                          "manifest_version",
+                          "code",
+                          "label",
+                          "version",
+                          "allowed_hosts"
+                        ]
+                      },
+                      "created_at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "code",
+                      "version",
+                      "content_hash",
+                      "manifest",
+                      "created_at"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "externalConnectors.uploadBundle",
+        "description": "The bundle defines `pull(request)`, called with `{ cursor, config }`, and may call `host.fetch`. Uploading the same source again returns the existing bundle\n\nAccess: `members.manage` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "manifest": {
+                    "type": "object",
+                    "properties": {
+                      "manifest_version": {
+                        "const": 1
+                      },
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "version": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 50,
+                        "description": "Shown to administrators; pinned by content"
+                      },
+                      "allowed_hosts": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "type": "string",
+                          "pattern": "^(\\*\\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$|^localhost$"
+                        },
+                        "description": "The hosts the bundle may request; an installation approves some of them"
+                      },
+                      "config_fields": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-zA-Z0-9_]{0,31}$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "required": {
+                              "type": "boolean",
+                              "default": false
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "label"
+                          ]
+                        },
+                        "default": [],
+                        "description": "The settings of an installation, given to the bundle as text"
+                      }
+                    },
+                    "required": [
+                      "manifest_version",
+                      "code",
+                      "label",
+                      "version",
+                      "allowed_hosts"
+                    ]
+                  },
+                  "source": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500000
+                  }
+                },
+                "required": [
+                  "manifest",
+                  "source"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "content_hash": {
+                      "type": "string",
+                      "description": "SHA-256 of the source; a version is pinned by it"
+                    },
+                    "manifest": {
+                      "type": "object",
+                      "properties": {
+                        "manifest_version": {
+                          "const": 1
+                        },
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "version": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 50,
+                          "description": "Shown to administrators; pinned by content"
+                        },
+                        "allowed_hosts": {
+                          "type": "array",
+                          "maxItems": 20,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^(\\*\\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$|^localhost$"
+                          },
+                          "description": "The hosts the bundle may request; an installation approves some of them"
+                        },
+                        "config_fields": {
+                          "type": "array",
+                          "maxItems": 20,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-zA-Z0-9_]{0,31}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "required": {
+                                "type": "boolean",
+                                "default": false
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label"
+                            ]
+                          },
+                          "default": [],
+                          "description": "The settings of an installation, given to the bundle as text"
+                        }
+                      },
+                      "required": [
+                        "manifest_version",
+                        "code",
+                        "label",
+                        "version",
+                        "allowed_hosts"
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "version",
+                    "content_hash",
+                    "manifest",
+                    "created_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/external-connectors": {
+      "get": {
+        "operationId": "externalConnectors.list",
+        "description": "Access: `members.manage` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "description": "The code of the connector without prefix"
+                      },
+                      "connector": {
+                        "type": "string",
+                        "description": "The code to run it with, `sandbox.` and the code"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "bundle_id": {
+                        "type": "string",
+                        "description": "The pinned bundle"
+                      },
+                      "bundle_version": {
+                        "type": "string"
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "approved_hosts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "config": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      },
+                      "has_credential": {
+                        "type": "boolean",
+                        "description": "Whether a credential is stored; it cannot be read"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "updated_at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "connector",
+                      "label",
+                      "bundle_id",
+                      "bundle_version",
+                      "enabled",
+                      "approved_hosts",
+                      "config",
+                      "has_credential",
+                      "created_at",
+                      "updated_at"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/external-connectors/{code}": {
+      "put": {
+        "operationId": "externalConnectors.install",
+        "description": "Creates or changes the installation. Changing the approved hosts requires the credential to be given again, so it is only sent where it was saved for\n\nAccess: `members.manage` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,31}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "bundle_id": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "approved_hosts": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^(\\*\\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$|^localhost$"
+                    }
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "default": {}
+                  },
+                  "credential": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Sent as a bearer token to approved hosts; left out keeps it, null removes it"
+                  }
+                },
+                "required": [
+                  "bundle_id",
+                  "approved_hosts"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The code of the connector without prefix"
+                    },
+                    "connector": {
+                      "type": "string",
+                      "description": "The code to run it with, `sandbox.` and the code"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "bundle_id": {
+                      "type": "string",
+                      "description": "The pinned bundle"
+                    },
+                    "bundle_version": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "approved_hosts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "config": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "has_credential": {
+                      "type": "boolean",
+                      "description": "Whether a credential is stored; it cannot be read"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "connector",
+                    "label",
+                    "bundle_id",
+                    "bundle_version",
+                    "enabled",
+                    "approved_hosts",
+                    "config",
+                    "has_credential",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "externalConnectors.setEnabled",
+        "description": "Access: `members.manage` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,31}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "The code of the connector without prefix"
+                    },
+                    "connector": {
+                      "type": "string",
+                      "description": "The code to run it with, `sandbox.` and the code"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "bundle_id": {
+                      "type": "string",
+                      "description": "The pinned bundle"
+                    },
+                    "bundle_version": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "approved_hosts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "config": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "has_credential": {
+                      "type": "boolean",
+                      "description": "Whether a credential is stored; it cannot be read"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "connector",
+                    "label",
+                    "bundle_id",
+                    "bundle_version",
+                    "enabled",
+                    "approved_hosts",
+                    "config",
+                    "has_credential",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "externalConnectors.remove",
+        "description": "Access: `members.manage` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,31}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/assets": {
       "get": {
         "operationId": "assets.list",

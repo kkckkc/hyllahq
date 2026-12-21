@@ -412,6 +412,15 @@ export const PAGES = [
     to: '/$workspace/settings/webhooks'
   },
   {
+    id: 'external-connectors',
+    get label() {
+      return t('externalConnectors.title');
+    },
+    section: 'settings',
+    to: '/$workspace/settings/external-connectors',
+    visible: canManageMembers
+  },
+  {
     id: 'suppliers',
     get label() {
       return t('suppliers.title');

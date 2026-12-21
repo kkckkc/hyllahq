@@ -44,6 +44,7 @@ import { PostgresSavedViewsDatabase } from '../domain/savedViews/db/postgresSave
 import { PostgresAssetDeliveryDatabase } from '../domain/assets/db/postgresAssetDelivery';
 import { PostgresAssetLinksDatabase } from '../domain/assets/db/postgresAssetLinks';
 import { PostgresAssetsDatabase } from '../domain/assets/db/postgresAssets';
+import { PostgresExternalConnectorsDatabase } from '../domain/externalConnectors/db/postgresExternalConnectors';
 import { PostgresWebhooksDatabase } from '../domain/webhooks/db/postgresWebhooks';
 import { PostgresWorkspacePublicationsDatabase } from '../domain/workspacePublications/db/postgresWorkspacePublications';
 import { PostgresWorkspaceDatabase } from '../domain/workspace/db/postgresWorkspace';
@@ -94,6 +95,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   history: new PostgresHistoryDatabase(sql),
   events: new PostgresEventsDatabase(sql),
   webhooks: new PostgresWebhooksDatabase(sql),
+  externalConnectors: new PostgresExternalConnectorsDatabase(sql),
   assets: new PostgresAssetsDatabase(sql),
   assetLinks: new PostgresAssetLinksDatabase(sql),
   assetDelivery: new PostgresAssetDeliveryDatabase(sql),
@@ -186,6 +188,7 @@ export const createPostgresDatabase = async (
     history: new PostgresHistoryDatabase(sql),
     events: new PostgresEventsDatabase(sql),
     webhooks: new PostgresWebhooksDatabase(sql),
+    externalConnectors: new PostgresExternalConnectorsDatabase(sql),
     assets: new PostgresAssetsDatabase(sql),
     assetLinks: new PostgresAssetLinksDatabase(sql),
     assetDelivery: new PostgresAssetDeliveryDatabase(sql),

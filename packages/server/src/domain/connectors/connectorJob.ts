@@ -10,6 +10,12 @@ import type {
   PulledRecord
 } from '../../plugins/connectors';
 import { findConnector } from '../../plugins/extensions';
+import {
+  type ExternalConnectorEnv,
+  isExternalConnector,
+  loadExternalConnector
+} from '../externalConnectors/externalConnector';
+import { loadExternalConnectorConfig } from '../../config';
 import { type ChangeSetHandle, openChangeSet } from '../history/historyService';
 import type { JobContext, JobDefinition } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
@@ -25,7 +31,9 @@ export const PUSH_CHUNK_RECORDS = 100;
 
 export const connectorPayloadSchema = z.object({
   connector: z.string(),
-  direction: z.enum(['push', 'pull'])
+  direction: z.enum(['push', 'pull']),
+  /** The bundle an external connector runs, fixed when the run is queued so that retries use it */
+  bundle_id: z.string().optional()
 });
 
 export type ConnectorPayload = z.infer<typeof connectorPayloadSchema>;
@@ -217,20 +225,41 @@ const pull = async (
  * push that fails is sent again from the last committed records, and a pull continues from the
  * cursor of the last committed page.
  */
-export const createConnectorJob = (db: DatabaseAdapter): JobDefinition<ConnectorPayload> => ({
+export const createConnectorJob = (
+  db: DatabaseAdapter,
+  external: ExternalConnectorEnv = { config: loadExternalConnectorConfig({}) }
+): JobDefinition<ConnectorPayload> => ({
   type: CONNECTOR_JOB_TYPE,
   payloadSchema: connectorPayloadSchema,
   handler: async job => {
     const { connector: code, direction } = job.payload;
-    const found = findConnector(code);
-    if (!found) throw new PermanentJobError(`The connector '${code}' is not installed`);
     if (job.workspaceId === null) throw new PermanentJobError('The run has no workspace');
+    let connector: PluginConnector;
+    let config: unknown;
+    if (isExternalConnector(code)) {
+      if (direction !== 'pull') {
+        throw new PermanentJobError(`The connector '${code}' cannot ${direction}`);
+      }
+      const loaded = await loadExternalConnector(
+        db,
+        external,
+        job.workspaceId,
+        code,
+        job.payload.bundle_id
+      );
+      connector = loaded.connector;
+      config = loaded.config;
+    } else {
+      const found = findConnector(code);
+      if (!found) throw new PermanentJobError(`The connector '${code}' is not installed`);
+      connector = found.item;
+      config = found.config;
+    }
     const context: ConnectorContext = {
-      config: found.config,
+      config,
       workspaceId: job.workspaceId,
       signal: job.signal
     };
-    const connector = found.item;
     if (direction === 'push' && connector.push) {
       await push(db, job, { push: connector.push.bind(connector) }, context);
     } else if (direction === 'pull' && connector.pull) {

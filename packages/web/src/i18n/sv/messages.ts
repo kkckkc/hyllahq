@@ -26,6 +26,7 @@ import { conflicts } from './conflicts';
 import { criteria } from './criteria';
 import { dev } from './dev';
 import { entities } from './entities';
+import { externalConnectors } from './externalConnectors';
 import { jobs } from './jobs';
 import { lib } from './lib';
 import { locales } from './locales';
@@ -80,6 +81,7 @@ export const sv = {
   criteria,
   dev,
   entities,
+  externalConnectors,
   jobs,
   lib,
   locales,

@@ -20,6 +20,7 @@ import { createOidcHandler } from './domain/auth/oidcRoutes';
 import { createCatalogsHandler } from './domain/catalogs/catalogsOrpc';
 import { createBulkActionsHandler } from './domain/bulkActions/bulkActionsOrpc';
 import { createTransfersHandler } from './domain/transfers/transfersOrpc';
+import { createExternalConnectorsHandler } from './domain/externalConnectors/externalConnectorsOrpc';
 import { createExtensionsHandler } from './domain/extensions/extensionsOrpc';
 import { createModelProposalsHandler } from './domain/modelProposals/modelProposalsOrpc';
 import { createModelTransferHandler } from './domain/modelTransfer/modelTransferOrpc';
@@ -201,6 +202,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createImportSourcesHandler(deps.db));
   app.use(createEventsHandler(deps.db));
   app.use(createWebhooksHandler(deps));
+  app.use(createExternalConnectorsHandler(deps));
   app.use(createDeliveriesHandler(deps));
   app.use(createReleasesHandler(deps.db));
   app.use(createArchiveHandler(deps.db));

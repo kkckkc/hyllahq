@@ -5,6 +5,12 @@ import type { AppDependencies } from '../../app';
 import type { DatabaseAdapter } from '../../db/database';
 import type { FileStorage } from '../../storage/fileStorage';
 import { findConnector } from '../../plugins/extensions';
+import {
+  EXTERNAL_PLUGIN_CODE,
+  EXTERNAL_PREFIX,
+  externalCodeOf,
+  isExternalConnector
+} from '../externalConnectors/externalConnector';
 import { listInstalledPlugins } from '../../plugins/serverPlugin';
 import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
@@ -140,7 +146,14 @@ const router = base.router({
   extensions: {
     list: extensions.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      return listInstalledPlugins().map(plugin => {
+      const external = (await context.db.externalConnectors.listInstallations(input.workspace))
+        .filter(installation => installation.enabled)
+        .map(installation => ({
+          code: `${EXTERNAL_PREFIX}${installation.code}`,
+          label: installation.code,
+          directions: ['pull' as const]
+        }));
+      const plugins = listInstalledPlugins().map(plugin => {
         const item = ({ code, label }: { code: string; label: string }) => ({
           code: `${plugin.code}.${code}`,
           label
@@ -159,20 +172,49 @@ const router = base.router({
           ai_providers: (plugin.aiProviders ?? []).map(item)
         };
       });
+      return external.length === 0
+        ? plugins
+        : [
+            ...plugins,
+            { code: EXTERNAL_PLUGIN_CODE, rules: [], connectors: external, ai_providers: [] }
+          ];
     }),
 
     runConnector: extensions.runConnector.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      const connector = found(findConnector(input.connector) ?? null, 'Connector not found');
-      if (!connector.item[input.direction]) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: `The connector cannot ${input.direction}`
-        });
+      let bundleId: string | undefined;
+      if (isExternalConnector(input.connector)) {
+        const installation = found(
+          await context.db.externalConnectors.getInstallation(
+            input.workspace,
+            externalCodeOf(input.connector)
+          ),
+          'Connector not found'
+        );
+        if (!installation.enabled) {
+          throw new ORPCError('BAD_REQUEST', { message: 'The connector is disabled' });
+        }
+        if (input.direction !== 'pull') {
+          throw new ORPCError('BAD_REQUEST', { message: 'The connector cannot push' });
+        }
+        // Retries of the run use this bundle, also when another is pinned meanwhile
+        bundleId = installation.bundle_id;
+      } else {
+        const connector = found(findConnector(input.connector) ?? null, 'Connector not found');
+        if (!connector.item[input.direction]) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: `The connector cannot ${input.direction}`
+          });
+        }
       }
       const run = await enqueueJob(
         context.db,
         createConnectorJob(context.db),
-        { connector: input.connector, direction: input.direction },
+        {
+          connector: input.connector,
+          direction: input.direction,
+          ...(bundleId === undefined ? {} : { bundle_id: bundleId })
+        },
         { workspaceId: input.workspace, createdBy: context.event.context.user.id }
       );
       return toRun(context.db, run);
