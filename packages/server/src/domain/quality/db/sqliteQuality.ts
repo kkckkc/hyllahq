@@ -284,6 +284,24 @@ export class SqliteQualityDatabase extends SqliteDatabaseBase implements Quality
       .changes;
   }
 
+  async getSpellChecker(workspaceId: string) {
+    return (
+      this.get(
+        'SELECT spell_checker FROM quality_setting WHERE workspace_id = ?',
+        [workspaceId],
+        row => row['spell_checker'] as string | null
+      ) ?? null
+    );
+  }
+
+  async saveSpellChecker(workspaceId: string, code: string | null) {
+    this.run(
+      `INSERT INTO quality_setting (workspace_id, spell_checker) VALUES (?, ?)
+       ON CONFLICT (workspace_id) DO UPDATE SET spell_checker = excluded.spell_checker`,
+      [workspaceId, code]
+    );
+  }
+
   async listIgnoredWords(workspaceId: string) {
     return this.all<IgnoredWordDb>(
       'SELECT * FROM quality_ignored_word WHERE workspace_id = ? ORDER BY lower(word), locale',

@@ -29,6 +29,19 @@ export const imageCountConfigSchema = z.object({
   role_code: z.string().optional().describe('Count only images in this role')
 });
 
+export const qualitySettingsSchema = z.object({
+  spell_checker: z
+    .string()
+    .nullable()
+    .describe('Null to use the checker the server is set up with'),
+  default_spell_checker: z
+    .string()
+    .describe("The checker of the server; 'none' when there is none"),
+  options: z
+    .array(z.object({ code: z.string(), label: z.string() }))
+    .describe('The `sandbox.<installation>` checkers of the workspace that can be chosen')
+});
+
 export const spellingConfigSchema = z.object({
   attribute_ids: z.array(z.string()).describe('Empty for every localizable text attribute')
 });
@@ -202,6 +215,21 @@ export const qualityContract = {
       .route({ method: 'DELETE', path: '/workspaces/{workspace}/quality/ignored-words/{id}' })
       .input(workspaceParam.extend({ id: z.string() }))
       .output(z.object({ success: z.literal(true) })),
+    getSettings: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/quality/settings' })
+      .input(workspaceParam)
+      .output(qualitySettingsSchema),
+    updateSettings: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/quality/settings',
+        description:
+          'Chooses the spell checker of the workspace and queues every entity to be scored again'
+      })
+      .input(workspaceParam.extend({ spell_checker: z.string().nullable() }))
+      .output(qualitySettingsSchema),
     recheck: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({

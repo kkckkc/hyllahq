@@ -19,6 +19,7 @@ export const externalConnectors: Translation<typeof en.externalConnectors> = {
   aiProvider: 'AI-leverantör',
   rules: 'Regler',
   notifies: 'Notiser',
+  spellchecks: 'Stavningskontroll',
   usageTitle: 'AI-användning, senaste 30 dagarna',
   operation: 'Åtgärd',
   calls: 'Anrop',

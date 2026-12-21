@@ -430,7 +430,7 @@
       shows it with the criteria that lower it.
     - @id:hh.quality.spelling @status:partial
       Localizable texts are spell-checked in the language of each locale, with suggestions on the record page.
-      It needs a spell checker to be configured (LanguageTool, or one a plugin adds), and only covers the
+      It needs a spell checker to be configured (LanguageTool, one a plugin adds, or a sandboxed one a workspace chooses), and only covers the
       languages that checker knows. A text the checker refuses as too long is skipped, and the record page
       says why, while the other texts and locales are still checked.
     - @id:hh.quality.dictionary
@@ -1276,6 +1276,11 @@
       approved hosts and credential as a connector. Users of the workspace can turn each channel on in their
       notification settings, and a delivery that crashes is retried with the same idempotency key while one that hits a
       limit or fails in the bundle is not.
+    - @id:hh.extensibility.plugin-sandboxed-spell-checkers @status:partial
+      A workspace administrator can install a spell checker as a sandboxed bundle with the same pinned version, approved
+      hosts and credential as a connector, and choose it as the workspace's spell checker instead of the one the server is
+      set up with. The host validates what it reports, and a checker that crashes or fails is tried again later instead of
+      the text counting as correct.
     - @id:hh.extensibility.plugin-sandbox-quotas
       Sandboxed bundles share the server fairly: a cap on how many run at once, a smaller cap for each workspace, a quota of
       runs and busy time per minute, and calls someone waits for go before background jobs. A rule in a write is skipped

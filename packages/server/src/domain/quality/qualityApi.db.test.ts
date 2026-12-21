@@ -10,6 +10,10 @@ import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '../../db/database';
 import type { SpellChecker } from '../../spellcheck/spellChecker';
 import { createAdminUser } from '../auth/createAdminUser';
+import { loadExternalConnectorConfig } from '../../config';
+import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
+import { SandboxError } from '../externalConnectors/sandbox/protocol';
+import type { SandboxRun } from '../externalConnectors/sandbox/sandboxRunner';
 import { createQualityEvaluator } from './qualityEvaluator';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -29,6 +33,50 @@ let calls: number;
 let clock: Date;
 /** Runs inside a check, to change things while an entity is being scored. */
 let during: (() => Promise<unknown>) | undefined;
+
+let sandboxRuns: SandboxRun[];
+let sandboxAnswer: () => unknown;
+const externalEnv: ExternalConnectorEnv = {
+  config: loadExternalConnectorConfig({}),
+  run: async run => {
+    sandboxRuns.push(run);
+    return { page: sandboxAnswer(), logs: [] } as never;
+  }
+};
+
+const installChecker = async (enabled = true) => {
+  const bundleId = randomUUID();
+  await db.externalConnectors.insertBundle({
+    id: bundleId,
+    workspace_id: 'default',
+    code: 'words',
+    version: '1',
+    content_hash: randomUUID(),
+    manifest: {
+      manifest_version: 1,
+      code: 'words',
+      label: 'Words',
+      version: '1',
+      directions: ['spellcheck'],
+      allowed_hosts: [],
+      config_fields: []
+    },
+    source: 'globalThis.spellcheck = async () => ({});',
+    created_at: now
+  });
+  await db.externalConnectors.saveInstallation({
+    id: randomUUID(),
+    workspace_id: 'default',
+    code: 'words',
+    bundle_id: bundleId,
+    enabled,
+    approved_hosts: [],
+    config: {},
+    credential_encrypted: null,
+    created_at: now,
+    updated_at: now
+  });
+};
 
 const mistakes = ['teh', 'shrit', 'Hylla'];
 
@@ -82,6 +130,7 @@ const score = async () => {
   const evaluator = createQualityEvaluator({
     db,
     checker,
+    external: externalEnv,
     pollIntervalMs: 10,
     now: () => clock
   });
@@ -141,6 +190,8 @@ const reader = async (username: string, grants: { catalogs?: string[]; locales?:
 
 beforeEach(async () => {
   down = false;
+  sandboxRuns = [];
+  sandboxAnswer = () => ({ status: 'checked', issues: [] });
   calls = 0;
   clock = new Date();
   during = undefined;
@@ -589,6 +640,86 @@ describe('quality API', () => {
       ]);
       expect(await lowest('en', cookie)).toEqual([product, other].toSorted());
       expect(await lowest('sv-SE', cookie)).toEqual([product, other].toSorted());
+    });
+  });
+
+  describe('sandboxed spell checker', () => {
+    it('lists the installed checkers and refuses others', async () => {
+      expect(await json('GET', `${base}/quality/settings`)).toEqual({
+        spell_checker: null,
+        default_spell_checker: 'none',
+        options: []
+      });
+      const refused = await call('PUT', `${base}/quality/settings`, {
+        spell_checker: 'sandbox.words'
+      });
+      expect(refused.status).toBe(400);
+      await installChecker();
+      expect(await json('GET', `${base}/quality/settings`)).toMatchObject({
+        options: [{ code: 'sandbox.words', label: 'Words' }]
+      });
+    });
+
+    it('scores with the chosen checker, from the offsets it reports', async () => {
+      await installChecker();
+      await addSpelling();
+      await put(name, 'en', 'Blue shrit');
+      await score();
+      expect((await quality()).spell_checker).toBe('none');
+      const calledBefore = calls;
+
+      sandboxAnswer = () => ({
+        status: 'checked',
+        issues: [{ offset: 5, length: 5, suggestions: ['shirt'] }]
+      });
+      await json('PUT', `${base}/quality/settings`, { spell_checker: 'sandbox.words' });
+      expect((await quality()).pending).toBe(true);
+      await score();
+
+      expect(calls).toBe(calledBefore);
+      expect(sandboxRuns[0]).toMatchObject({
+        entry: 'spellcheck',
+        input: { text: 'Blue shrit', locale: 'en' }
+      });
+      expect((await quality()).spell_checker).toBe('sandbox.words');
+      expect(await cell('en')).toMatchObject({
+        spelling: [{ words: [{ word: 'shrit', suggestions: ['shirt'] }] }]
+      });
+    });
+
+    it('tries again after a crash and after an invalid answer, and never reports no issues', async () => {
+      await installChecker();
+      await addSpelling();
+      await put(name, 'en', 'teh');
+      await json('PUT', `${base}/quality/settings`, { spell_checker: 'sandbox.words' });
+      sandboxAnswer = () => {
+        throw new SandboxError('crashed', 'The sandbox crashed');
+      };
+      await score();
+      expect((await quality()).pending).toBe(true);
+      expect(
+        await db.quality.getSpellResult({
+          workspaceId: 'default',
+          checker: 'sandbox.words',
+          locale: 'en',
+          textHash: ''
+        })
+      ).toBeNull();
+
+      sandboxAnswer = () => ({
+        status: 'checked',
+        issues: [{ offset: 2, length: 9, suggestions: [] }]
+      });
+      clock = new Date(Date.now() + 2 * 60 * 60_000);
+      await score();
+      expect((await quality()).pending).toBe(true);
+    });
+
+    it('is not chosen again once uninstalled', async () => {
+      await installChecker();
+      await json('PUT', `${base}/quality/settings`, { spell_checker: 'sandbox.words' });
+      await json('PUT', `${base}/quality/settings`, { spell_checker: null });
+      expect(await db.quality.getSpellChecker('default')).toBeNull();
     });
   });
 });

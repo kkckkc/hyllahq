@@ -44,3 +44,9 @@ export const ignoredWordsQuery = (workspace: string) =>
     queryKey: ['quality', workspace, 'ignoredWords'],
     queryFn: () => api.quality.listIgnoredWords({ workspace })
   });
+
+export const qualitySettingsQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: ['quality', workspace, 'settings'],
+    queryFn: () => api.quality.getSettings({ workspace })
+  });

@@ -15,6 +15,7 @@ import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { inheritedTitles } from '../entities/inheritedTitles';
 import { isViewable, viewableLocales, viewableValues } from '../workspace/recordAccess';
 import type { QualityCriterionDb, QualityFilter } from './db/qualityDatabase';
+import { listExternalSpellCheckers } from '../externalConnectors/externalConnector';
 import { markQualityStale } from './markStale';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent; spellChecker: string };
@@ -30,6 +31,12 @@ const toApi = (criterion: QualityCriterionDb) =>
     weight: criterion.weight,
     config: criterion.config
   }) as QualityCriterion;
+
+const loadSettings = async (db: DatabaseAdapter, workspace: string, fallback: string) => ({
+  spell_checker: await db.quality.getSpellChecker(workspace),
+  default_spell_checker: fallback,
+  options: await listExternalSpellCheckers(db, workspace)
+});
 
 const invalid = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
@@ -156,7 +163,7 @@ const router = base.router({
       const pending = await db.quality.isStale(input.workspace, input.id);
       const rows = await db.quality.listScores(input.workspace, input.id);
       return {
-        spell_checker: context.spellChecker,
+        spell_checker: (await db.quality.getSpellChecker(input.workspace)) ?? context.spellChecker,
         pending,
         cells: rows
           .filter(row => isViewable(locales, row.locale))
@@ -245,6 +252,26 @@ const router = base.router({
         await markQualityStale(tx, input.workspace);
       });
       return { success: true as const };
+    }),
+
+    getSettings: base.quality.getSettings.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return loadSettings(context.db, input.workspace, context.spellChecker);
+    }),
+
+    updateSettings: base.quality.updateSettings.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      if (input.spell_checker !== null) {
+        const options = await listExternalSpellCheckers(context.db, input.workspace);
+        if (!options.some(option => option.code === input.spell_checker)) {
+          throw invalid(`Spell checker '${input.spell_checker}' is not installed`);
+        }
+      }
+      await context.db.core.transaction(async tx => {
+        await tx.quality.saveSpellChecker(input.workspace, input.spell_checker);
+        await markQualityStale(tx, input.workspace);
+      });
+      return loadSettings(context.db, input.workspace, context.spellChecker);
     }),
 
     recheck: base.quality.recheck.handler(async ({ input, context }) => {

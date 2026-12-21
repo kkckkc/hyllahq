@@ -126,6 +126,10 @@ export type QualityDatabase = {
   saveSpellResult(key: SpellKey, issues: Misspelling[], now: Date): Promise<void>;
   deleteSpellResultsBefore(before: Date): Promise<number>;
 
+  /** The spell checker chosen for the workspace; null when it uses the server's. */
+  getSpellChecker(workspaceId: string): Promise<string | null>;
+  saveSpellChecker(workspaceId: string, code: string | null): Promise<void>;
+
   listIgnoredWords(workspaceId: string): Promise<IgnoredWordDb[]>;
   /** Fails as not unique when the locale already ignores the word, in any case. */
   addIgnoredWord(word: IgnoredWordDb): Promise<void>;

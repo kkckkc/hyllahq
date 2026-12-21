@@ -235,5 +235,13 @@ for (const { driver, create, skip } of databases) {
       expect(await db.quality.listIgnoredWords('default')).toEqual([word]);
       expect(await db.quality.deleteIgnoredWord('default', word.id)).toBe(true);
     });
+
+    it('keeps the spell checker a workspace chose', async () => {
+      expect(await db.quality.getSpellChecker('default')).toBeNull();
+      await db.quality.saveSpellChecker('default', 'sandbox.lt');
+      expect(await db.quality.getSpellChecker('default')).toBe('sandbox.lt');
+      await db.quality.saveSpellChecker('default', null);
+      expect(await db.quality.getSpellChecker('default')).toBeNull();
+    });
   });
 }

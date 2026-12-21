@@ -254,6 +254,20 @@ export class PostgresQualityDatabase extends PostgresDatabaseBase implements Qua
     return result.count;
   }
 
+  async getSpellChecker(workspaceId: string) {
+    const [row] = await this.sql<{ spell_checker: string | null }[]>`
+      SELECT spell_checker FROM quality_setting WHERE workspace_id = ${workspaceId}
+    `.catch(normalizePostgresError);
+    return row?.spell_checker ?? null;
+  }
+
+  async saveSpellChecker(workspaceId: string, code: string | null) {
+    await this.sql`
+      INSERT INTO quality_setting (workspace_id, spell_checker) VALUES (${workspaceId}, ${code})
+      ON CONFLICT (workspace_id) DO UPDATE SET spell_checker = excluded.spell_checker
+    `.catch(normalizePostgresError);
+  }
+
   async listIgnoredWords(workspaceId: string) {
     const rows = await this.sql<IgnoredWordDb[]>`
       SELECT * FROM quality_ignored_word WHERE workspace_id = ${workspaceId}

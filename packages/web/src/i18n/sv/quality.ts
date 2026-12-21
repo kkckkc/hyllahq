@@ -60,5 +60,7 @@ export const quality: Translation<typeof en.quality> = {
   rangeAtMost: 'högst {{value}}',
   allText: '{{label}}: all text',
   minImages: '{{label}}: minst {{min}}',
-  minImagesInRole: '{{label}}: minst {{min}} i {{role}}'
+  minImagesInRole: '{{label}}: minst {{min}} i {{role}}',
+  spellChecker: 'Stavningskontroll',
+  serverSpellChecker: '{{code}} (serverns standard)'
 };

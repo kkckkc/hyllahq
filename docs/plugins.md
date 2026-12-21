@@ -538,6 +538,15 @@ returns an object when it delivered. It may call `host.fetch` to the approved ho
 A crash or a full sandbox is retried like a plugin channel that throws; a limit, an error of the bundle, or an
 installation that is disabled or removed is not retried. The example is `packages/plugin-example/external/json-notify.js`.
 
+A bundle that declares `spellcheck` in a workspace is a **spell checker** run in the sandbox. A workspace
+administrator chooses it as `sandbox.<installation>` under Quality (the checker of the server stays the default), which queues
+every record to be scored again; results are cached under that code. `spellcheck({ text, locale, config })` returns
+`{ status: 'unsupported' }`, `{ status: 'too_long' }` or `{ status: 'checked', issues: [{ offset, length, suggestions }] }`.
+The host checks that each issue lies inside the text and keeps at most 5 suggestions, and takes the word from the text.
+It may call `host.fetch` to the approved hosts. A crash or a full sandbox is retried later with a growing delay; a limit,
+an error or an invalid answer is never taken for a text without misspellings, and the record is tried again later too.
+The example is `packages/plugin-example/external/json-spellcheck.js`.
+
 ## Spell checkers
 
 A checker is added next to the built-in `none` and `languagetool`, and is chosen for the whole
