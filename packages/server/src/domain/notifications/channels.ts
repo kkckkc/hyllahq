@@ -1,4 +1,8 @@
-import { EMAIL_CHANNEL, IN_APP_CHANNEL } from '@hyllahq/api-types/notificationsContract';
+import {
+  EMAIL_CHANNEL,
+  EMAIL_DIGEST_CHANNEL,
+  IN_APP_CHANNEL
+} from '@hyllahq/api-types/notificationsContract';
 import { listInstalledPlugins } from '../../plugins/serverPlugin';
 import type { PluginNotificationChannel } from '../../plugins/notificationChannels';
 
@@ -15,12 +19,17 @@ export const setEmailAvailable = (available: boolean) => {
 export type ExternalChannel = {
   code: string;
   label: string;
-  /** Unset for email, which the server sends itself */
+  /** Unset for email and the email digest, which the server sends itself */
   plugin?: { code: string; channel: PluginNotificationChannel };
 };
 
 export const externalChannels = (): ExternalChannel[] => [
-  ...(emailAvailable ? [{ code: EMAIL_CHANNEL, label: 'Email' }] : []),
+  ...(emailAvailable
+    ? [
+        { code: EMAIL_CHANNEL, label: 'Email' },
+        { code: EMAIL_DIGEST_CHANNEL, label: 'Daily digest' }
+      ]
+    : []),
   ...listInstalledPlugins().flatMap(plugin =>
     (plugin.notificationChannels ?? []).map(channel => ({
       code: `${plugin.code}.${channel.code}`,

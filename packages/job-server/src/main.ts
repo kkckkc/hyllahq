@@ -1,6 +1,10 @@
 import { setEmailAvailable } from '@hyllahq/server/domain/notifications/channels';
 import { createNotificationDeliveryJob } from '@hyllahq/server/domain/notifications/deliveryJob';
 import {
+  createNotificationDigestJob,
+  notificationDigestSchedule
+} from '@hyllahq/server/domain/notifications/digestJob';
+import {
   loadDbConfig,
   loadJobServerConfig,
   loadPluginConfig,
@@ -84,7 +88,8 @@ const main = async () => {
     translationPollSchedule,
     memoryBackfillSchedule,
     publicationSchedule,
-    anomalyScanSchedule
+    anomalyScanSchedule,
+    notificationDigestSchedule
   ]);
 
   setEmailAvailable(config.email !== undefined);
@@ -125,7 +130,8 @@ const main = async () => {
       createPublicationJob(db),
       createPublicationSweep(db),
       ...createEmailJobs(db, emailSender),
-      createNotificationDeliveryJob(db, emailSender)
+      createNotificationDeliveryJob(db, emailSender),
+      createNotificationDigestJob(db, emailSender)
     ]
   });
 

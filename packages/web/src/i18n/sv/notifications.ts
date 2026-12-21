@@ -33,6 +33,7 @@ export const notifications: Translation<typeof en.notifications> = {
   notifyMeAbout: 'Meddela mig när',
   event: 'Händelse',
   channelInApp: 'I appen',
+  channelEmailDigest: 'Daglig sammanfattning',
   eventMentions: 'Någon nämner mig',
   eventReviewAssigned: 'Ändringar föreslås för mig att granska',
   eventJobFailed: 'Ett jobb som jag har startat misslyckas',

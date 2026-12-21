@@ -7,6 +7,8 @@ import { PermanentJobError } from '@hyllahq/server/domain/jobs/jobRetry';
 import { setEmailAvailable } from '@hyllahq/server/domain/notifications/channels';
 import type { NotificationDb } from '@hyllahq/server/domain/notifications/db/notificationsDatabase';
 import { createNotificationDeliveryJob } from '@hyllahq/server/domain/notifications/deliveryJob';
+import { createNotificationDigestJob } from '@hyllahq/server/domain/notifications/digestJob';
+import { notificationDigestJob } from '@hyllahq/server/domain/notifications/deliveryPayload';
 import { notify } from '@hyllahq/server/domain/notifications/notify';
 import { notifyRejections } from '@hyllahq/server/domain/readiness/rejectionNotifications';
 import {
@@ -33,17 +35,24 @@ const failing: JobDefinition<Record<string, unknown>> = {
   }
 };
 
+const sender = {
+  publicAppUrl: 'https://pim.example',
+  send: async (
+    _context: unknown,
+    to: string,
+    content: { subject: string; text: string; html: string }
+  ) => {
+    emails.push({ to, ...content });
+  }
+};
+
 const runJobs = async () => {
   const server = createJobServer({
     db,
     definitions: [
       failing,
-      createNotificationDeliveryJob(db, {
-        publicAppUrl: 'https://pim.example',
-        send: async (_context, to, content) => {
-          emails.push({ to, ...content });
-        }
-      })
+      createNotificationDeliveryJob(db, sender),
+      createNotificationDigestJob(db, sender)
     ],
     id: 'worker',
     name: 'Worker',
@@ -212,5 +221,83 @@ describe('notification delivery', () => {
     await runJobs();
 
     expect(emails.map(email => email.subject)).toEqual(['Web shop rejected 2 records']);
+  });
+});
+
+describe('daily digest', () => {
+  const digestOn = () =>
+    db.notifications.setPreferences('default', anna, [
+      { event: 'review_assigned', channel: 'email', enabled: false },
+      { event: 'review_assigned', channel: 'email_digest', enabled: true }
+    ]);
+  const digest = () => enqueueJob(db, notificationDigestJob, {}).then(() => runJobs());
+
+  it('bundles what a user chose into one email instead of one each', async () => {
+    await digestOn();
+    await notify(
+      db,
+      note({ params: { type: 'change.submitted', user: 'Bo', record: 'Jacket', request: '' } })
+    );
+    await notify(
+      db,
+      note({ params: { type: 'change.submitted', user: 'Bo', record: 'Hat', request: '' } })
+    );
+    // Chosen as it happens: not in the digest
+    await notify(db, note({ kind: 'job.failed', params: null, title: 'Export failed' }));
+    await runJobs();
+    expect(emails.map(email => email.subject)).toEqual(['Export failed']);
+
+    await digest();
+    expect(emails).toHaveLength(2);
+    expect(emails[1]).toMatchObject({
+      to: 'anna@example.com',
+      subject: 'Your daily digest: 2 notifications in Default'
+    });
+    expect(emails[1]!.text).toContain('Bo proposed changes to Jacket');
+    expect(emails[1]!.text).toContain('Bo proposed changes to Hat');
+    expect(emails[1]!.text).toContain('https://pim.example/default/inbox');
+    expect(emails[1]!.text).not.toContain('Export failed');
+
+    // Sent once
+    await digest();
+    expect(emails).toHaveLength(2);
+    expect(await db.notifications.listDigestRecipients()).toEqual([]);
+  });
+
+  it('still shows it in the inbox', async () => {
+    await digestOn();
+    await notify(db, note());
+    expect((await inbox()).items).toHaveLength(1);
+  });
+
+  it('drops what the reader can no longer see', async () => {
+    await digestOn();
+    await notify(db, note());
+    await db.workspaces.setMemberGrants('default', anna, [], now);
+    await digest();
+    expect(emails).toEqual([]);
+    expect(await db.notifications.listDigestRecipients()).toEqual([]);
+  });
+
+  it('keeps what waits while email is not set up', async () => {
+    await digestOn();
+    await notify(db, note());
+    const server = createJobServer({
+      db,
+      definitions: [createNotificationDigestJob(db, undefined)],
+      id: 'worker',
+      name: 'Worker',
+      maxConcurrency: 5,
+      pollIntervalMs: 5,
+      leaseDurationMs: 60_000,
+      heartbeatIntervalMs: 1_000,
+      pingIntervalMs: 60_000,
+      jobTimeoutMs: 60_000,
+      shutdownTimeoutMs: 1_000
+    });
+    await enqueueJob(db, notificationDigestJob, {});
+    await server.poll();
+    await server.idle();
+    expect(await db.notifications.listDigestRecipients()).toHaveLength(1);
   });
 });

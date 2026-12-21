@@ -10,7 +10,8 @@ const mapNotification = (row: Record<string, unknown>): NotificationDb => ({
   params: row['params'] === null ? null : JSON.parse(row['params'] as string),
   read_at: row['read_at'] === null ? null : new Date(row['read_at'] as string),
   created_at: new Date(row['created_at'] as string),
-  in_app: row['in_app'] === 1
+  in_app: row['in_app'] === 1,
+  digest_pending: row['digest_pending'] === 1
 });
 
 export class SqliteNotificationsDatabase
@@ -22,8 +23,8 @@ export class SqliteNotificationsDatabase
       this.run(
         `INSERT INTO notification (id, workspace_id, user_id, kind, asset_id,
            change_request_id, view_id, job_run_id, title, body, params, dedupe_key, read_at, created_at, release_channel, release_id,
-           comment_thread_id, in_app, entity_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           comment_thread_id, in_app, entity_id, digest_pending)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
         [
           notification.id,
@@ -44,7 +45,8 @@ export class SqliteNotificationsDatabase
           notification.release_id ?? null,
           notification.comment_thread_id ?? null,
           (notification.in_app ?? true) ? 1 : 0,
-          notification.entity_id ?? null
+          notification.entity_id ?? null,
+          (notification.digest_pending ?? false) ? 1 : 0
         ]
       ).changes === 1
     );
@@ -88,6 +90,32 @@ export class SqliteNotificationsDatabase
          ${ids === undefined ? '' : `AND id IN (${ids.map(() => '?').join(', ')})`}`,
       [at.toISOString(), workspaceId, userId, ...(ids ?? [])]
     ).changes;
+  }
+
+  async listDigestRecipients() {
+    return this.all(
+      `SELECT DISTINCT workspace_id, user_id FROM notification WHERE digest_pending = 1
+       ORDER BY workspace_id, user_id`,
+      [],
+      row => ({ workspace_id: row['workspace_id'] as string, user_id: row['user_id'] as string })
+    );
+  }
+
+  async listDigestNotifications(workspaceId: string, userId: string) {
+    return this.all(
+      `SELECT * FROM notification WHERE workspace_id = ? AND user_id = ? AND digest_pending = 1
+       ORDER BY created_at, id`,
+      [workspaceId, userId],
+      mapNotification
+    );
+  }
+
+  async clearDigest(ids: readonly string[]) {
+    if (ids.length === 0) return;
+    this.run(
+      `UPDATE notification SET digest_pending = 0 WHERE id IN (${ids.map(() => '?').join(', ')})`,
+      [...ids]
+    );
   }
 
   async listPreferences(workspaceId: string, userId: string) {

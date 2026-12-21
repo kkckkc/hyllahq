@@ -134,6 +134,33 @@ for (const { driver, create, skip } of databases) {
       expect((await db.notifications.getNotification(hidden.id))?.in_app).toBe(false);
     });
 
+    it('lists what waits for a digest until it is cleared', async () => {
+      const first = note({ digest_pending: true, created_at: at(1) });
+      const second = note({ digest_pending: true, created_at: at(2) });
+      await db.notifications.createNotification(second);
+      await db.notifications.createNotification(first);
+      await db.notifications.createNotification(note());
+      await db.notifications.createNotification(note({ digest_pending: true, user_id: bo }));
+
+      const recipients = await db.notifications.listDigestRecipients();
+      expect(recipients).toHaveLength(2);
+      expect(recipients).toEqual(
+        expect.arrayContaining([
+          { workspace_id: 'default', user_id: anna },
+          { workspace_id: 'default', user_id: bo }
+        ])
+      );
+      const waiting = await db.notifications.listDigestNotifications('default', anna);
+      expect(waiting.map(item => item.id)).toEqual([first.id, second.id]);
+
+      await db.notifications.clearDigest([]);
+      await db.notifications.clearDigest([first.id, second.id]);
+      expect(await db.notifications.listDigestNotifications('default', anna)).toEqual([]);
+      expect(await db.notifications.listDigestRecipients()).toEqual([
+        { workspace_id: 'default', user_id: bo }
+      ]);
+    });
+
     it("saves and replaces a user's preferences", async () => {
       const preference = { event: 'mentions' as const, channel: 'email' };
       await db.notifications.setPreferences('default', anna, [{ ...preference, enabled: false }]);

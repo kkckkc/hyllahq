@@ -30,6 +30,7 @@ export const notifications = {
   notifyMeAbout: 'Notify me about',
   event: 'Event',
   channelInApp: 'In app',
+  channelEmailDigest: 'Daily digest',
   eventMentions: 'Someone mentions me',
   eventReviewAssigned: 'Changes are proposed for me to review',
   eventJobFailed: 'A job I started fails',
