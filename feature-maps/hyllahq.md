@@ -480,7 +480,8 @@
       Beside the record list, users can narrow records by one or several families, catalog, one or several categories
       (with the categories below them, one category tree at a time; a record matches any of those chosen), completeness
       for a channel and locale, outdated translations, and attribute values:
-      choices for select, multi-select and yes/no attributes, and ranges for numbers, measurements and dates. Users
+      choices for select, multi-select, yes/no and reference attributes (such as a product's brand, named by the
+      referenced record's title), and ranges for numbers, measurements and dates. Users
       add the attributes they filter by from a searchable list; the list is remembered per browser and record type.
       The filter panel can be hidden into a Filters button that shows how many filters are set. Values can be read in
       one locale and channel. A product matches when it or one of its variants does. Status, family, category and

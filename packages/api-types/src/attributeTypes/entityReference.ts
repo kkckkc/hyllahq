@@ -7,6 +7,7 @@ export const entityReferenceType = defineAttributeType({
   label: 'Entity reference',
   hint: 'Points at records',
   configSchema: attributeConfigSchemas.entity_reference,
+  filter: 'choice',
   configChangeProblem: (current, next) =>
     next.multiple === current.multiple
       ? undefined

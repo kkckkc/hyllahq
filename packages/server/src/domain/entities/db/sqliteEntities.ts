@@ -773,6 +773,14 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     return titles;
   }
 
+  async entityTitles(
+    workspaceId: string,
+    ids: readonly string[],
+    filter: Pick<EntityMatchFilter, 'value_reach'>
+  ) {
+    return this.titlesOf(workspaceId, ids, this.reachCondition(filter, 'v', 'v.entity_id'));
+  }
+
   async quickSearchEntities(workspaceId: string, filter: QuickSearchFilter) {
     const pattern = likePattern(filter.q);
     const reach = this.reachCondition(filter, 's', 's.entity_id');

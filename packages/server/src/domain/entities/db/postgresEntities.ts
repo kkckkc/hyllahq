@@ -630,6 +630,18 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     return titles;
   }
 
+  async entityTitles(
+    workspaceId: string,
+    ids: readonly string[],
+    filter: Pick<EntityMatchFilter, 'value_reach'>
+  ) {
+    return this.titlesOf(
+      workspaceId,
+      ids,
+      this.reachFilter(filter, this.sql`v`, this.sql`v.entity_id`)
+    );
+  }
+
   async quickSearchEntities(workspaceId: string, filter: QuickSearchFilter) {
     const pattern = likePattern(filter.q);
     // From the entity `e` up to its root

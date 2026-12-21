@@ -330,7 +330,7 @@ const Options = ({
   const counts = useFacet(facet, attribute.id);
   const [all, setAll] = useState(false);
   // Chosen values stay listed when nothing has them any more
-  const values = [
+  const values: FacetValue[] = [
     ...(counts.data ?? []),
     ...chosen.filter(value => countOf(counts.data, value) === 0).map(value => ({ value, count: 0 }))
   ];
@@ -367,7 +367,7 @@ const Options = ({
   );
   return (
     <div className={styles.values}>
-      {listed.map(({ value, count }) => (
+      {listed.map(({ value, count, label }) => (
         <div
           key={value}
           className={styles.value}
@@ -383,7 +383,7 @@ const Options = ({
               )
             }
           >
-            {facetLabel(attribute, value)}
+            {label ?? facetLabel(attribute, value)}
           </Checkbox>
           <span className={styles.count}>{format().number(count)}</span>
         </div>

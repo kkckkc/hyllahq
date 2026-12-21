@@ -24,7 +24,7 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -175,6 +175,27 @@ export const CatalogPage = ({
     entitySearchQuery(workspace, { entityTypeId, filter, attributeIds: search.columns, page })
   );
   const statusCounts = useQuery(entityFacetQuery(workspace, entityTypeId, filter, 'status'));
+  // Chips name the records a reference filter holds, which the facet knows the titles of
+  const referenceFilters = (search.attributes ?? []).filter(
+    one =>
+      attributes.data?.find(attribute => attribute.id === one.attribute_id)?.type ===
+      'entity_reference'
+  );
+  const referenceLabels = useQueries({
+    queries: referenceFilters.map(one =>
+      entityFacetQuery(workspace, entityTypeId, filter, one.attribute_id)
+    ),
+    combine: results =>
+      new Map(
+        results.flatMap((result, index) =>
+          (result.data ?? []).flatMap(({ value, label }) =>
+            label === undefined
+              ? []
+              : [[`${referenceFilters[index]!.attribute_id}:${value}`, label] as const]
+          )
+        )
+      )
+  });
 
   // The box keeps what is typed; the URL, and so the query, follows after a pause
   const [typed, setTyped] = useState(q);
@@ -298,7 +319,13 @@ export const CatalogPage = ({
           : t('catalog.rangeTo', { max: fromBaseAmount(filter.max, measure) })
       ];
       const text = filter.values
-        ? filter.values.map(value => (attribute ? facetLabel(attribute, value) : value)).join(', ')
+        ? filter.values
+            .map(
+              value =>
+                referenceLabels.get(`${filter.attribute_id}:${value}`) ??
+                (attribute ? facetLabel(attribute, value) : value)
+            )
+            .join(', ')
         : [...bounds, measure?.unit ?? ''].filter(Boolean).join(' ');
       return {
         key: filter.attribute_id,
