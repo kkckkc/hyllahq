@@ -292,8 +292,35 @@ const altLinkParams = workspaceParam.extend({
 });
 
 /** AI settings, and the values AI providers propose for people to review. */
+/** Days a summary of the usage of external AI providers covers. */
+export const AI_USAGE_DAYS = 30;
+
+export const aiUsageTotalsSchema = z.object({
+  provider: z.string().describe('`sandbox.` and the code of the installation'),
+  operation: z.string(),
+  calls: z.number().int(),
+  input_tokens: z
+    .number()
+    .int()
+    .describe('As the provider reported them; calls that reported none add nothing'),
+  output_tokens: z.number().int(),
+  cost: z
+    .object({ amount: z.number(), currency: z.string() })
+    .nullable()
+    .describe('Null when no call reported a cost; one row per currency otherwise')
+});
+
 export const aiContract = {
   ai: {
+    usage: oc
+      .meta(access({ capability: 'members.manage', session: true }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/ai/usage',
+        description: `What calls of external AI providers used in the last ${AI_USAGE_DAYS} days, as the providers reported it`
+      })
+      .input(workspaceParam)
+      .output(z.array(aiUsageTotalsSchema)),
     getConfig: oc
       .meta(access({ capability: 'members.manage', session: true }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/ai/config' })

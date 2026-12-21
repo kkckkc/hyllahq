@@ -197,6 +197,11 @@ export const AiFieldSuggestions = ({
                   value={instructions}
                   onChange={event => setInstructions(event.target.value)}
                 />
+                {suggest.isPending && suggest.partial !== '' && (
+                  <p role="status" aria-live="polite">
+                    {suggest.partial}
+                  </p>
+                )}
                 <div className={styles.actions}>
                   <Button size="sm" disabled={suggest.isPending} onClick={ask}>
                     {suggest.isPending ? t('ai.suggesting') : t('ai.suggest')}

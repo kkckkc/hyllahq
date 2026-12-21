@@ -1,7 +1,8 @@
 /** The messages between the host and the executor process that runs a guest in QuickJS. */
 
 /** The functions a bundle can define. */
-export type SandboxEntry = 'pull' | 'push' | 'translate';
+export type SandboxEntry =
+  'pull' | 'push' | 'translate' | 'suggest' | 'classify' | 'tag' | 'describe';
 
 export type SandboxLimits = {
   /** CPU time of the guest; time waiting for requests is not counted. */
@@ -50,6 +51,7 @@ export type ExecutorFailureKind =
 
 export type ExecutorToHost =
   | { type: 'fetch'; id: number; request: GuestFetchRequest }
+  | { type: 'emit'; chunk: string }
   | { type: 'result'; page: unknown; logs: string[] }
   | { type: 'failure'; kind: ExecutorFailureKind; message: string; logs: string[] };
 

@@ -73,6 +73,52 @@ for (const { driver, create, skip } of databases) {
       ).rejects.toThrow();
     });
 
+    it('totals the usage of AI providers per provider and operation since a time', async () => {
+      const usage = (overrides: Record<string, unknown> = {}) => ({
+        id: randomUUID(),
+        workspace_id: 'default',
+        provider: 'sandbox.ai',
+        operation: 'suggest',
+        model: 'tiny',
+        input_tokens: 100,
+        output_tokens: 10,
+        cost_micros: 1_500,
+        currency: 'USD',
+        created_at: now,
+        ...overrides
+      });
+      await db.aiUsage.insertUsage(usage());
+      await db.aiUsage.insertUsage(usage());
+      await db.aiUsage.insertUsage(
+        usage({ input_tokens: null, output_tokens: null, cost_micros: null, currency: null })
+      );
+      await db.aiUsage.insertUsage(usage({ created_at: new Date('2025-01-01T00:00:00.000Z') }));
+      await db.aiUsage.insertUsage(usage({ workspace_id: 'other' }));
+
+      expect(await db.aiUsage.usageTotals('default', new Date('2026-01-01T00:00:00.000Z'))).toEqual(
+        [
+          {
+            provider: 'sandbox.ai',
+            operation: 'suggest',
+            calls: 1,
+            input_tokens: 0,
+            output_tokens: 0,
+            cost_micros: null,
+            currency: null
+          },
+          {
+            provider: 'sandbox.ai',
+            operation: 'suggest',
+            calls: 2,
+            input_tokens: 200,
+            output_tokens: 20,
+            cost_micros: 3_000,
+            currency: 'USD'
+          }
+        ]
+      );
+    });
+
     it('keeps the bundles and installations of a workspace to itself', async () => {
       const stored = bundle();
       await db.externalConnectors.insertBundle(stored);

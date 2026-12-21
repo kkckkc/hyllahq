@@ -156,9 +156,10 @@ const router = base.router({
           const bundle = bundles.get(installation.bundle_id);
           if (!bundle) return [];
           const directions = directionsOf(bundle.manifest).filter(
-            (direction): direction is 'pull' | 'push' => direction !== 'translate'
+            (direction): direction is 'pull' | 'push' =>
+              direction === 'pull' || direction === 'push'
           );
-          // A bundle that only translates is not a connector
+          // A bundle that only translates or answers AI requests is not a connector
           if (directions.length === 0) return [];
           return [
             {
@@ -280,6 +281,60 @@ const router = base.router({
           )
         )
       );
+    }),
+
+    suggestStream: extensions.suggestStream.handler(async function* ({ input, context, signal }) {
+      const { attribute, address } = await requireAddress(context.db, input);
+      const provider = found(
+        (await availableProviders(context.db, input.workspace, context)).find(
+          candidate => candidate.code === input.provider
+        ) ?? null,
+        'AI provider not found'
+      );
+      const readable = await viewableValues(
+        context.db,
+        context.event.context.access!,
+        input.workspace,
+        input.id
+      );
+      const deltas: string[] = [];
+      let wake: () => void = () => {};
+      const run = orSuggestionHttpError(
+        suggestValue(
+          context.db,
+          writeContext(context, input.workspace),
+          provider,
+          attribute,
+          address,
+          {
+            instructions: input.instructions ?? null,
+            readable,
+            timeoutMs: context.config.timeoutMs,
+            ...(signal ? { signal } : {}),
+            onDelta: text => {
+              deltas.push(text);
+              wake();
+            }
+          }
+        )
+      ).finally(() => wake());
+      let finished = false;
+      void run.then(
+        () => (finished = true),
+        () => (finished = true)
+      );
+      while (!finished || deltas.length > 0) {
+        const text = deltas.shift();
+        if (text !== undefined) {
+          yield { type: 'delta' as const, text };
+          continue;
+        }
+        await new Promise<void>(resolve => {
+          wake = resolve;
+          if (finished || deltas.length > 0) resolve();
+        });
+      }
+      yield { type: 'done' as const, suggestion: toSuggestion(await run) };
     }),
 
     acceptSuggestion: extensions.acceptSuggestion.handler(({ input, context }) =>

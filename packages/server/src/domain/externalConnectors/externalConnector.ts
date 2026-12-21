@@ -11,6 +11,23 @@ import type {
   PluginConnector,
   PushOutcome
 } from '../../plugins/connectors';
+import {
+  checkClassification,
+  checkTags,
+  classifyResultSchema,
+  describeResultSchema,
+  suggestResultSchema,
+  tagResultSchema,
+  type ReportedUsage
+} from '../../plugins/aiOutcome';
+import type {
+  Classification,
+  ClassificationRequest,
+  Suggestion,
+  SuggestionRequest
+} from '../../plugins/aiProviders';
+import type { AltRequest, AltText } from '../ai/llmAltWriter';
+import type { TaggingRequest, Tagging } from '../ai/llmTagger';
 import { pulledPageSchema } from '../../plugins/pulledPage';
 import { outcomeProblem, pushOutcomeSchema } from '../../plugins/pushOutcome';
 import {
@@ -43,7 +60,7 @@ export type ExternalConnectorEnv = {
 /** What a bundle can run; manifests stored before push was supported name none. */
 export const directionsOf = (
   manifest: ExternalConnectorManifest
-): readonly ('pull' | 'push' | 'translate')[] =>
+): readonly ('pull' | 'push' | 'translate' | 'ai')[] =>
   manifest.directions ?? EXTERNAL_CONNECTOR_DEFAULT_DIRECTIONS;
 
 /** The hosts a run may request: approved by the installation and declared by the bundle. */
@@ -57,7 +74,8 @@ type LoadedInstallation = {
   invoke: (
     entry: SandboxEntry,
     input: unknown,
-    signal: AbortSignal
+    signal: AbortSignal,
+    onEmit?: (chunk: string) => void
   ) => ReturnType<typeof runInSandbox>;
 };
 
@@ -104,10 +122,18 @@ const loadExternalInstallation = async (
   return {
     bundle,
     config: installation.config,
-    invoke: async (entry, input, signal) => {
+    invoke: async (entry, input, signal, onEmit) => {
       try {
         return await run(
-          { source: bundle.source, entry, input, approvedHosts, credential, signal },
+          {
+            source: bundle.source,
+            entry,
+            input,
+            approvedHosts,
+            credential,
+            signal,
+            ...(onEmit ? { onEmit } : {})
+          },
           env.config
         );
       } catch (error) {
@@ -344,3 +370,138 @@ export const splitForTranslate = (
     maxPayloadBytes,
     segment => JSON.stringify(guestSegmentOf(segment)).length
   ).map(({ items, tooLarge }) => ({ segments: items, tooLarge }));
+
+/** What a call of an AI provider used, as the guest reported it; null when it did not. */
+export type AiCallRecord = {
+  operation: 'suggest' | 'classify' | 'tag' | 'describe';
+  model: string;
+  usage: ReportedUsage | null;
+};
+
+export type ExternalAiHooks = {
+  /** Called after each call that returned a valid result, to account for it */
+  record?: (call: AiCallRecord) => Promise<void>;
+};
+
+export type ExternalAiProvider = {
+  bundleId: string;
+  label: string;
+  suggest?: (
+    request: SuggestionRequest,
+    signal: AbortSignal,
+    onDelta?: (text: string) => void
+  ) => Promise<Suggestion>;
+  classify?: (request: ClassificationRequest, signal: AbortSignal) => Promise<Classification>;
+  tag?: (request: TaggingRequest, signal: AbortSignal) => Promise<Tagging>;
+  describe?: (request: AltRequest, signal: AbortSignal) => Promise<AltText>;
+};
+
+/** The functions of an `ai` bundle; all of them when its manifest does not name any. */
+export const aiOperationsOf = (manifest: ExternalConnectorManifest) =>
+  manifest.ai_operations ?? (['suggest', 'classify', 'tag', 'describe'] as const);
+
+/**
+ * The AI provider of an installation whose bundle has the direction `ai`. A result that does not
+ * have the shape of an answer fails the run permanently, as for the other directions.
+ */
+export const loadExternalAiProvider = async (
+  db: DatabaseAdapter,
+  env: ExternalConnectorEnv,
+  workspaceId: string,
+  connector: string,
+  pinnedBundleId: string | undefined,
+  hooks: ExternalAiHooks = {}
+): Promise<ExternalAiProvider> => {
+  const { bundle, config, invoke } = await loadExternalInstallation(
+    db,
+    env,
+    workspaceId,
+    connector,
+    pinnedBundleId
+  );
+  if (!directionsOf(bundle.manifest).includes('ai')) {
+    throw new PermanentJobError(`The connector '${connector}' is not an AI provider`);
+  }
+  const operations = new Set<string>(aiOperationsOf(bundle.manifest));
+
+  const call = async <T extends { model: string; usage?: ReportedUsage | undefined }>(
+    operation: AiCallRecord['operation'],
+    schema: { safeParse: (value: unknown) => { success: boolean; data?: T } },
+    request: unknown,
+    signal: AbortSignal,
+    onEmit?: (chunk: string) => void
+  ): Promise<T> => {
+    const result = await invoke(operation, { request, config }, signal, onEmit);
+    const parsed = schema.safeParse(result.page);
+    if (!parsed.success || parsed.data === undefined) {
+      throw new PermanentJobError(
+        `${connector} returned an invalid result: it does not have the shape of a result`
+      );
+    }
+    await hooks.record?.({
+      operation,
+      model: parsed.data.model,
+      usage: parsed.data.usage ?? null
+    });
+    return parsed.data;
+  };
+
+  return {
+    bundleId: bundle.id,
+    label: bundle.manifest.label,
+    ...(operations.has('suggest')
+      ? {
+          suggest: async (request, signal, onDelta) => {
+            const result = await call<{
+              value: unknown;
+              model: string;
+              input?: unknown;
+              usage?: ReportedUsage | undefined;
+            }>('suggest', suggestResultSchema, request, signal, onDelta);
+            if (result.value === undefined || result.value === null) {
+              throw new PermanentJobError(`${connector} gave no value`);
+            }
+            return {
+              value: result.value,
+              model: result.model,
+              ...(result.input !== undefined ? { input: result.input } : {})
+            };
+          }
+        }
+      : {}),
+    ...(operations.has('classify')
+      ? {
+          classify: async (request, signal) => {
+            const result = await call('classify', classifyResultSchema, request, signal);
+            return {
+              ...checkClassification(result, request),
+              model: result.model,
+              ...(result.input !== undefined ? { input: result.input } : {})
+            };
+          }
+        }
+      : {}),
+    ...(operations.has('tag')
+      ? {
+          tag: async (request, signal) => {
+            const result = await call('tag', tagResultSchema, request, signal);
+            return {
+              tags: checkTags(result.tags, request.tags, 10),
+              model: result.model,
+              input: result.input ?? null
+            };
+          }
+        }
+      : {}),
+    ...(operations.has('describe')
+      ? {
+          describe: async (request, signal) => {
+            const result = await call('describe', describeResultSchema, request, signal);
+            const text = result.text.trim().slice(0, 1000);
+            if (text === '') throw new PermanentJobError(`${connector} gave no alt text`);
+            return { text, model: result.model, input: result.input ?? null };
+          }
+        }
+      : {})
+  };
+};

@@ -43,6 +43,7 @@ import type { TranslationMemoryDatabase } from '../domain/translationMemory/db/t
 import type { TranslationsDatabase } from '../domain/translations/db/translationsDatabase';
 import type { ValuesDatabase } from '../domain/values/db/valuesDatabase';
 import type { EventsDatabase } from '../domain/events/db/eventsDatabase';
+import type { AiUsageDatabase } from '../domain/ai/db/aiUsageDatabase';
 import type { ExternalConnectorsDatabase } from '../domain/externalConnectors/db/externalConnectorsDatabase';
 import type { WebhooksDatabase } from '../domain/webhooks/db/webhooksDatabase';
 import type { WorkspacePublicationsDatabase } from '../domain/workspacePublications/db/workspacePublicationsDatabase';
@@ -105,6 +106,7 @@ export type DatabaseAdapter = {
   events: EventsDatabase;
   webhooks: WebhooksDatabase;
   externalConnectors: ExternalConnectorsDatabase;
+  aiUsage: AiUsageDatabase;
   assets: AssetsDatabase;
   assetLinks: AssetLinksDatabase;
   assetDelivery: AssetDeliveryDatabase;

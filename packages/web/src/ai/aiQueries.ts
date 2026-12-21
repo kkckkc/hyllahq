@@ -1,5 +1,6 @@
 import type { AiClassificationKind, AiProposalStatus } from '@hyllahq/api-types/aiContract';
 import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
+import { useState } from 'react';
 import {
   infiniteQueryOptions,
   queryOptions,
@@ -60,21 +61,36 @@ export const proposalQueueQuery = (workspace: string) =>
     getNextPageParam: page => page.next_cursor
   });
 
+type SuggestInput = {
+  id: string;
+  attribute_id: string;
+  locale: string;
+  catalog: string;
+  channel: string;
+  provider: string;
+  instructions?: string;
+};
+
+/** Asks for a value as a stream, so the text a provider writes shows while it works. */
 export const useSuggestValue = () => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: {
-      id: string;
-      attribute_id: string;
-      locale: string;
-      catalog: string;
-      channel: string;
-      provider: string;
-      instructions?: string;
-    }) => api.extensions.suggest({ workspace, ...input }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: proposalsKey(workspace) })
+  const [partial, setPartial] = useState('');
+  const mutation = useMutation({
+    mutationFn: async (input: SuggestInput) => {
+      setPartial('');
+      for await (const event of await api.extensions.suggestStream({ workspace, ...input })) {
+        if (event.type === 'delta') setPartial(shown => shown + event.text);
+        else return event.suggestion;
+      }
+      throw new Error('The suggestion ended without a result');
+    },
+    onSettled: () => {
+      setPartial('');
+      return queryClient.invalidateQueries({ queryKey: proposalsKey(workspace) });
+    }
   });
+  return { ...mutation, partial };
 };
 
 export const useReviewProposals = () => {

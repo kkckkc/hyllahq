@@ -6,7 +6,9 @@ AI output is never applied directly: it is stored as a proposal, and a person ac
 
 The built-in provider `llm` asks a language model. It writes text, rich text, number, measurement, yes/no, select
 and multi-select values. Plugins add their own providers (see [plugins](plugins.md#ai-providers));
-their codes have a dot, so the two never clash.
+their codes have a dot, so the two never clash. Workspaces can also install an AI provider as a sandboxed
+bundle (see [plugins](plugins.md#external-sandboxed-connectors)), which is offered as `sandbox.<code>`, reports
+the tokens and cost of its calls, and can stream a suggestion to the editor.
 
 ## Configuration
 

@@ -91466,16 +91466,32 @@
                           "directions": {
                             "type": "array",
                             "minItems": 1,
-                            "maxItems": 3,
+                            "maxItems": 4,
                             "items": {
                               "enum": [
                                 "pull",
                                 "push",
-                                "translate"
+                                "translate",
+                                "ai"
                               ],
                               "type": "string"
                             },
-                            "description": "The functions the bundle defines, `pull`, `push` and/or `translate`; `pull` when left out"
+                            "description": "What the bundle does, `pull`, `push`, `translate` and/or `ai`; `pull` when left out"
+                          },
+                          "ai_operations": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 4,
+                            "items": {
+                              "enum": [
+                                "suggest",
+                                "classify",
+                                "tag",
+                                "describe"
+                              ],
+                              "type": "string"
+                            },
+                            "description": "The functions of an `ai` bundle, `suggest`, `classify`, `tag` and/or `describe`; all of them when left out"
                           },
                           "translate_batch_size": {
                             "type": "integer",
@@ -91556,7 +91572,7 @@
       },
       "post": {
         "operationId": "externalConnectors.uploadBundle",
-        "description": "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. `translate({ source_locale, target_locale, segments, config })` returns `{ translations: [{ key, value, details? }] }`, one per segment key. Uploading the same source again returns the existing bundle\n\nAccess: `members.manage` in the workspace.",
+        "description": "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. `translate({ source_locale, target_locale, segments, config })` returns `{ translations: [{ key, value, details? }] }`, one per segment key. An `ai` bundle defines `suggest`, `classify`, `tag` and/or `describe`, each called with `{ request, config }` and returning the answer with `model` and optionally `usage: { input_tokens, output_tokens, cost? }`; `host.emit(text)` streams partial text to the editor. Uploading the same source again returns the existing bundle\n\nAccess: `members.manage` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -91598,16 +91614,32 @@
                       "directions": {
                         "type": "array",
                         "minItems": 1,
-                        "maxItems": 3,
+                        "maxItems": 4,
                         "items": {
                           "enum": [
                             "pull",
                             "push",
-                            "translate"
+                            "translate",
+                            "ai"
                           ],
                           "type": "string"
                         },
-                        "description": "The functions the bundle defines, `pull`, `push` and/or `translate`; `pull` when left out"
+                        "description": "What the bundle does, `pull`, `push`, `translate` and/or `ai`; `pull` when left out"
+                      },
+                      "ai_operations": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 4,
+                        "items": {
+                          "enum": [
+                            "suggest",
+                            "classify",
+                            "tag",
+                            "describe"
+                          ],
+                          "type": "string"
+                        },
+                        "description": "The functions of an `ai` bundle, `suggest`, `classify`, `tag` and/or `describe`; all of them when left out"
                       },
                       "translate_batch_size": {
                         "type": "integer",
@@ -91726,16 +91758,32 @@
                         "directions": {
                           "type": "array",
                           "minItems": 1,
-                          "maxItems": 3,
+                          "maxItems": 4,
                           "items": {
                             "enum": [
                               "pull",
                               "push",
-                              "translate"
+                              "translate",
+                              "ai"
                             ],
                             "type": "string"
                           },
-                          "description": "The functions the bundle defines, `pull`, `push` and/or `translate`; `pull` when left out"
+                          "description": "What the bundle does, `pull`, `push`, `translate` and/or `ai`; `pull` when left out"
+                        },
+                        "ai_operations": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 4,
+                          "items": {
+                            "enum": [
+                              "suggest",
+                              "classify",
+                              "tag",
+                              "describe"
+                            ],
+                            "type": "string"
+                          },
+                          "description": "The functions of an `ai` bundle, `suggest`, `classify`, `tag` and/or `describe`; all of them when left out"
                         },
                         "translate_batch_size": {
                           "type": "integer",
@@ -91862,7 +91910,8 @@
                           "enum": [
                             "pull",
                             "push",
-                            "translate"
+                            "translate",
+                            "ai"
                           ],
                           "type": "string"
                         },
@@ -92029,7 +92078,8 @@
                         "enum": [
                           "pull",
                           "push",
-                          "translate"
+                          "translate",
+                          "ai"
                         ],
                         "type": "string"
                       },
@@ -92156,7 +92206,8 @@
                         "enum": [
                           "pull",
                           "push",
-                          "translate"
+                          "translate",
+                          "ai"
                         ],
                         "type": "string"
                       },
@@ -102362,6 +102413,255 @@
         }
       }
     },
+    "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}/suggestions/stream": {
+      "post": {
+        "operationId": "extensions.suggestStream",
+        "description": "Like `suggest`, as a stream of events: `delta` with the text a provider writes while it works, if it streams, then `done` with the stored proposal\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The entity"
+            }
+          },
+          {
+            "name": "attribute_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "catalog",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "provider"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "event": {
+                          "const": "message"
+                        },
+                        "data": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "const": "delta"
+                                },
+                                "text": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "text"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "const": "done"
+                                },
+                                "suggestion": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "description": "The proposal"
+                                    },
+                                    "attribute_id": {
+                                      "type": "string"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                    },
+                                    "catalog": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                    },
+                                    "source": {
+                                      "type": "string",
+                                      "description": "`ai:` and the code of the provider"
+                                    },
+                                    "state": {
+                                      "enum": [
+                                        "active",
+                                        "proposed",
+                                        "rejected"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "value": {},
+                                    "model": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "attribute_id",
+                                    "locale",
+                                    "catalog",
+                                    "channel",
+                                    "source",
+                                    "state",
+                                    "model"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "suggestion"
+                              ]
+                            }
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "retry": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "event",
+                        "data"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "event": {
+                          "const": "done"
+                        },
+                        "data": {},
+                        "id": {
+                          "type": "string"
+                        },
+                        "retry": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "event"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "event": {
+                          "const": "error"
+                        },
+                        "data": {},
+                        "id": {
+                          "type": "string"
+                        },
+                        "retry": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "event"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}/suggestions/{provider}/accept": {
       "post": {
         "operationId": "extensions.acceptSuggestion",
@@ -102663,6 +102963,93 @@
                     "state",
                     "model"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/ai/usage": {
+      "get": {
+        "operationId": "ai.usage",
+        "description": "What calls of external AI providers used in the last 30 days, as the providers reported it\n\nAccess: `members.manage` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "description": "`sandbox.` and the code of the installation"
+                      },
+                      "operation": {
+                        "type": "string"
+                      },
+                      "calls": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "input_tokens": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "As the provider reported them; calls that reported none add nothing"
+                      },
+                      "output_tokens": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "cost": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "amount": {
+                                "type": "number"
+                              },
+                              "currency": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "amount",
+                              "currency"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Null when no call reported a cost; one row per currency otherwise"
+                      }
+                    },
+                    "required": [
+                      "provider",
+                      "operation",
+                      "calls",
+                      "input_tokens",
+                      "output_tokens",
+                      "cost"
+                    ]
+                  }
                 }
               }
             }

@@ -12,7 +12,12 @@ export const EXTERNAL_CONNECTOR_MAX_PUSH_BATCH = 100;
 export const EXTERNAL_CONNECTOR_MAX_TRANSLATE_BATCH = 100;
 
 /** The functions a bundle can define. */
-export const externalConnectorDirectionSchema = z.enum(['pull', 'push', 'translate']);
+export const externalConnectorDirectionSchema = z.enum(['pull', 'push', 'translate', 'ai']);
+
+/** The operations of an AI provider bundle: the functions it defines. */
+export const externalAiOperationSchema = z.enum(['suggest', 'classify', 'tag', 'describe']);
+
+export type ExternalAiOperation = z.infer<typeof externalAiOperationSchema>;
 
 /** The directions a bundle with no `directions` in its manifest supports. */
 export const EXTERNAL_CONNECTOR_DEFAULT_DIRECTIONS = ['pull'] as const;
@@ -45,10 +50,18 @@ export const externalConnectorManifestSchema = z.object({
   directions: z
     .array(externalConnectorDirectionSchema)
     .min(1)
-    .max(3)
+    .max(4)
     .optional()
     .describe(
-      'The functions the bundle defines, `pull`, `push` and/or `translate`; `pull` when left out'
+      'What the bundle does, `pull`, `push`, `translate` and/or `ai`; `pull` when left out'
+    ),
+  ai_operations: z
+    .array(externalAiOperationSchema)
+    .min(1)
+    .max(4)
+    .optional()
+    .describe(
+      'The functions of an `ai` bundle, `suggest`, `classify`, `tag` and/or `describe`; all of them when left out'
     ),
   translate_batch_size: z
     .number()
@@ -133,7 +146,7 @@ export const externalConnectorsContract = {
         path: '/workspaces/{workspace}/external-connectors/bundles',
         successStatus: 201,
         description:
-          "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. `translate({ source_locale, target_locale, segments, config })` returns `{ translations: [{ key, value, details? }] }`, one per segment key. Uploading the same source again returns the existing bundle"
+          "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. `translate({ source_locale, target_locale, segments, config })` returns `{ translations: [{ key, value, details? }] }`, one per segment key. An `ai` bundle defines `suggest`, `classify`, `tag` and/or `describe`, each called with `{ request, config }` and returning the answer with `model` and optionally `usage: { input_tokens, output_tokens, cost? }`; `host.emit(text)` streams partial text to the editor. Uploading the same source again returns the existing bundle"
       })
       .input(
         workspaceParam.extend({
