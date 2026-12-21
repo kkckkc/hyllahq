@@ -1,5 +1,6 @@
 import { sameScope, type ValueScope } from '../values/valueScope';
 import { effectivePolicy } from '@hyllahq/api-types/attributeOwnership';
+import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import type { DatabaseAdapter } from '../../db/database';
 import { listRules } from '../../plugins/extensions';
 import { createLogger } from '../../utils/logger';
@@ -11,6 +12,7 @@ import {
   type Address,
   addressKey,
   orderUnits,
+  RuleProblem,
   type RuleUnit,
   ruleSource,
   unitsOfPluginRule,
@@ -53,16 +55,50 @@ type Evaluation = {
   forced?: string;
 };
 
+type Policies = Awaited<ReturnType<typeof policiesByAttribute>>;
+
+/** The candidates at exactly the address, so that neither a fallback nor a wider scope counts */
+const candidatesAt = (all: ValueCandidateDb[], { attributeId, locale, channel }: Address) =>
+  all.filter(
+    candidate =>
+      candidate.attribute_id === attributeId &&
+      sameScope(candidate, { locale, catalog: '', channel })
+  );
+
+/** What a record shows at the address, as rules read it: without fallbacks. */
+export const shownAt = (
+  ancestry: string[],
+  all: ValueCandidateDb[],
+  address: Address,
+  policies: Policies
+) =>
+  resolveValue({
+    chain: ancestry,
+    candidates: candidatesAt(all, address),
+    locale: address.locale,
+    catalog: '',
+    channel: address.channel,
+    fallbacks: [],
+    sources: (policies.get(address.attributeId) ?? effectivePolicy(null, [])).sources
+  });
+
+/** Where a rule could not write a value for a record, and why. */
+export type RuleUnitProblem = { rule: string; target: Address; code: string; message: string };
+
+/** What evaluating the rules on a record did. */
+export type RuleOutcome = { written: boolean; problems: RuleUnitProblem[] };
+
 const evaluate = async (
   tx: DatabaseAdapter,
   context: values.WriteContext,
   entityId: string,
   { units, changed, forced }: Evaluation,
   { set, remove, chain, familyIds, isRefusal }: ValueFunctions
-) => {
+): Promise<RuleOutcome> => {
   const { workspaceId } = context;
+  const problems: RuleUnitProblem[] = [];
   const entity = await tx.entities.getEntity(workspaceId, entityId);
-  if (!entity) return false;
+  if (!entity) return { written: false, problems };
   let written = false;
   const ancestry = await chain(tx, workspaceId, entityId);
   const allowed = await familyIds(tx, workspaceId, entityId);
@@ -73,23 +109,9 @@ const evaluate = async (
     return loaded;
   };
 
-  /** The candidates at exactly the address, so that neither a fallback nor a wider scope counts */
-  const at = (all: ValueCandidateDb[], { attributeId, locale, channel }: Address) =>
-    all.filter(
-      candidate =>
-        candidate.attribute_id === attributeId &&
-        sameScope(candidate, { locale, catalog: '', channel })
-    );
+  const at = candidatesAt;
   const shown = (all: ValueCandidateDb[], address: Address) =>
-    resolveValue({
-      chain: ancestry,
-      candidates: at(all, address),
-      locale: address.locale,
-      catalog: '',
-      channel: address.channel,
-      fallbacks: [],
-      sources: (policies.get(address.attributeId) ?? effectivePolicy(null, [])).sources
-    });
+    shownAt(ancestry, all, address, policies);
 
   for (const unit of units) {
     const triggered =
@@ -133,8 +155,18 @@ const evaluate = async (
           allowed.has(input.attributeId) ? shown(all, input)?.value : undefined
         );
       } catch (error) {
-        logger.error(`Rule '${unit.code}' failed on entity ${entityId}`, error);
-        continue;
+        if (!(error instanceof RuleProblem)) {
+          logger.error(`Rule '${unit.code}' failed on entity ${entityId}`, error);
+          continue;
+        }
+        // No value, as for a missing input of a template, but the reason is told
+        problems.push({
+          rule: unit.code,
+          target: unit.target,
+          code: error.code,
+          message: error.message
+        });
+        value = undefined;
       }
     }
 
@@ -152,10 +184,20 @@ const evaluate = async (
     } catch (error) {
       // Such as a policy that leaves the rule out, or a variant level that inherits the value
       if (!isRefusal(error)) throw error;
+      // A value the attribute does not accept is a fault of the rule; other refusals, such as a
+      // policy that leaves the rule out, are how it is meant to be
+      if (error instanceof AttributeValueError) {
+        problems.push({
+          rule: unit.code,
+          target: unit.target,
+          code: 'refused',
+          message: error.message
+        });
+      }
       logger.debug(`Rule '${unit.code}' left entity ${entityId} alone: ${error.message}`);
     }
   }
-  return written;
+  return { written, problems };
 };
 
 /**
@@ -199,7 +241,7 @@ export const runAllRules = async (
  * Brings one record in line with a rule as it is now, also when it was changed, disabled or
  * deleted: values of it at addresses it no longer writes are removed, it is run, and then what
  * reads its target. Variants are not included, so call it for parents before their variants.
- * Returns whether anything was written.
+ * Returns whether anything was written, and where the rule could not write a value.
  */
 export const reconcileRule = async (
   tx: DatabaseAdapter,
@@ -207,7 +249,7 @@ export const reconcileRule = async (
   entityId: string,
   code: string,
   functions: ValueFunctions
-) => {
+): Promise<RuleOutcome> => {
   const units = await loadUnits(tx, context.workspaceId);
   const targets = new Set(
     units.filter(unit => unit.code === code).map(unit => addressKey(unit.target))
@@ -226,6 +268,15 @@ export const reconcileRule = async (
     changed.add(addressKey(address));
   }
   const removed = changed.size > 0;
-  const wrote = await evaluate(tx, context, entityId, { units, changed, forced: code }, functions);
-  return removed || wrote;
+  const { written, problems } = await evaluate(
+    tx,
+    context,
+    entityId,
+    { units, changed, forced: code },
+    functions
+  );
+  return {
+    written: removed || written,
+    problems: problems.filter(problem => problem.rule === code)
+  };
 };

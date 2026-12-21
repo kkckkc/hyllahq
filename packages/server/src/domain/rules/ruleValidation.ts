@@ -2,6 +2,13 @@ import { mayWrite } from '@hyllahq/api-types/attributeOwnership';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { NON_TEMPLATE_TYPES } from '@hyllahq/api-types/channelMappings';
 import { parseTemplate, placeholdersOf, TemplateError } from '@hyllahq/api-types/channelTemplate';
+import { isUnitInFamily, type MeasurementFamily } from '@hyllahq/api-types/measurementUnits';
+import {
+  FormulaError,
+  type FormulaInput,
+  formulaInputs,
+  parseFormula
+} from '@hyllahq/api-types/ruleFormula';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { listRules } from '../../plugins/extensions';
@@ -12,6 +19,8 @@ import type { RuleDb } from './db/rulesDatabase';
 import { addressKey, orderUnits, ruleSource, unitsOfPluginRule, unitsOfRule } from './ruleUnits';
 
 const TEMPLATE_TARGETS = ['text', 'rich_text'];
+const CALCULATED_TARGETS = ['number', 'measurement'];
+const CURRENCY = /^[A-Z]{3}$/;
 
 type Scopes = { locales: Set<string>; channels: Set<string> };
 
@@ -35,6 +44,51 @@ const scopeProblem = (
   return missing === undefined
     ? null
     : `${kind === 'locale' ? 'Locale' : 'Channel'} '${missing}' not found`;
+};
+
+/** Why an input of a template or formula cannot be read at every address of the target. */
+const inputScopeProblem = (input: AttributeDb, target: AttributeDb) =>
+  (input.localizable && !target.localizable) || (input.scopable && !target.scopable)
+    ? `Attribute '${input.code}' varies by locale or channel, and '${target.code}' does not`
+    : null;
+
+/** Why a formula cannot be worked out for the target, or null when it can. */
+const formulaProblem = (
+  formula: string,
+  target: AttributeDb,
+  attributes: readonly AttributeDb[]
+): string | null => {
+  if (!CALCULATED_TARGETS.includes(target.type)) {
+    return 'A calculation can only write a number or a measurement';
+  }
+  let inputs: FormulaInput[];
+  try {
+    inputs = formulaInputs(parseFormula(formula));
+  } catch (error) {
+    if (!(error instanceof FormulaError)) throw error;
+    return error.message;
+  }
+  for (const { code, qualifier } of inputs) {
+    const input = attributes.find(attribute => attribute.code === code && !attribute.archived);
+    if (!input) return `Attribute '${code}' not found`;
+    if (input.type === 'number') {
+      if (qualifier !== undefined) return `{${code}} is a number and takes no unit or currency`;
+    } else if (input.type === 'measurement') {
+      const { family } = input.config as { family: MeasurementFamily };
+      if (qualifier !== undefined && !isUnitInFamily(family, qualifier)) {
+        return `'${qualifier}' is not a ${family} unit, as {${code}} needs`;
+      }
+    } else if (input.type === 'price') {
+      if (qualifier === undefined || !CURRENCY.test(qualifier)) {
+        return `{${code}} is a price; name the currency, such as {${code}:EUR}`;
+      }
+    } else {
+      return `Attribute '${code}' is not a number, measurement or price`;
+    }
+    const problem = inputScopeProblem(input, target);
+    if (problem !== null) return problem;
+  }
+  return null;
 };
 
 const actionProblem = async (
@@ -67,6 +121,8 @@ const actionProblem = async (
     );
   }
 
+  if (action.kind === 'calculate') return formulaProblem(action.formula, target, attributes);
+
   if (!TEMPLATE_TARGETS.includes(target.type)) return 'A template can only write text';
   let codes: string[];
   try {
@@ -81,9 +137,8 @@ const actionProblem = async (
     if (NON_TEMPLATE_TYPES.includes(input.type)) {
       return `Attribute '${code}' cannot be used in a template`;
     }
-    if ((input.localizable && !target.localizable) || (input.scopable && !target.scopable)) {
-      return `Attribute '${code}' varies by locale or channel, and '${target.code}' does not`;
-    }
+    const problem = inputScopeProblem(input, target);
+    if (problem !== null) return problem;
   }
   return null;
 };

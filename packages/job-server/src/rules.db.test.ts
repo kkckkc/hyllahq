@@ -515,3 +515,171 @@ describe('saving a rule', () => {
     });
   });
 });
+
+describe('calculated rules', () => {
+  let cost: string;
+  let price: string;
+  let weightG: string;
+  let weightKg: string;
+
+  beforeEach(async () => {
+    const attribute = async (code: string, type: string, config: Body) =>
+      (
+        await json('POST', '/attributes', {
+          code,
+          label: code,
+          type,
+          config,
+          group_ids: [group]
+        })
+      ).id;
+    cost = await attribute('cost', 'price', {});
+    price = await attribute('sales_price', 'number', { decimals: 2 });
+    weightG = await attribute('weight_g', 'measurement', { family: 'weight', default_unit: 'g' });
+    weightKg = await attribute('weight_kg', 'measurement', {
+      family: 'weight',
+      default_unit: 'kg',
+      decimals: 3
+    });
+  });
+
+  const calculate = (target: string, formula: string, mode = 'keep_in_sync') =>
+    rule(target, { kind: 'calculate', formula, mode });
+
+  /** The record errors of the last rule run. */
+  const runErrors = async () => {
+    const { items } = await db.jobs.listRuns({ jobType: 'rules.apply', limit: 1, offset: 0 });
+    return db.jobs.listRecordErrors(items[0]!.id, 0, 100);
+  };
+
+  it('works out a number from a price and keeps it in sync', async () => {
+    await createRule('margin', calculate(price, '{cost:EUR} * 1.25'));
+    const record = await product({ [cost]: [{ amount: '9.99', currency: 'EUR' }] });
+    expect(await shown(record, price)).toEqual({ value: 12.49, source: 'rule:margin' });
+
+    await set(record, cost, [{ amount: '20.00', currency: 'EUR' }]);
+    expect((await shown(record, price))?.value).toBe(25);
+
+    // Without the currency there is no value
+    await set(record, cost, [{ amount: '20.00', currency: 'SEK' }]);
+    expect(await shown(record, price)).toBeNull();
+  });
+
+  it('converts a measurement into the unit of the target', async () => {
+    await createRule('in_kg', calculate(weightKg, '{weight_g}'));
+    const record = await product({ [weightG]: { amount: 1234.5, unit: 'g' } });
+    expect((await shown(record, weightKg))?.value).toEqual({ amount: 1.235, unit: 'kg' });
+    // An input in another unit is read in the unit the formula names
+    await runJobs();
+    await createRule('back', calculate(price, '{weight_kg:g} / 1000'));
+    await runJobs();
+    expect((await shown(record, price))?.value).toBe(1.24);
+  });
+
+  it('builds on other rules', async () => {
+    await createRule('double', calculate(price, '{cost:EUR} * 2'));
+    await createRule('weight', calculate(weightKg, '{sales_price} / 10'));
+    const record = await product({ [cost]: [{ amount: '5', currency: 'EUR' }] });
+    expect((await shown(record, weightKg))?.value).toEqual({ amount: 1, unit: 'kg' });
+  });
+
+  it('lists the records it cannot work out a value for', async () => {
+    const missing = await product();
+    const zero = await product({ [cost]: [{ amount: '0', currency: 'EUR' }] });
+    const fine = await product({ [cost]: [{ amount: '2', currency: 'EUR' }] });
+    await createRule('ratio', calculate(price, '10 / {cost:EUR}'));
+    await runJobs();
+    expect((await shown(fine, price))?.value).toBe(5);
+    expect(await shown(zero, price)).toBeNull();
+    const errors = await runErrors();
+    expect(errors.map(error => [error.entity_id, error.code, error.field]).toSorted()).toEqual(
+      [
+        [missing, 'missing_input', `${price}::`],
+        [zero, 'division_by_zero', `${price}::`]
+      ].toSorted()
+    );
+    expect(errors.find(error => error.entity_id === missing)?.message).toContain('{cost:EUR}');
+    const [run] = (await db.jobs.listRuns({ jobType: 'rules.apply', limit: 1, offset: 0 })).items;
+    expect(run!.progress_failed).toBe(2);
+  });
+
+  it('refuses what cannot be worked out', async () => {
+    expect(await refused('b', calculate(title, '1 + 1'))).toContain('number or a measurement');
+    expect(await refused('b', calculate(price, '{cost}'))).toContain('name the currency');
+    expect(await refused('b', calculate(price, '{weight_g:m}'))).toContain('not a weight unit');
+    expect(await refused('b', calculate(price, '{brand} * 2'))).toContain('not a number');
+    expect(await refused('b', calculate(price, '2 +'))).toContain('ends too early');
+    expect(await refused('b', calculate(price, '{sales_price} + 1'))).toContain('reads what');
+  });
+});
+
+describe('previewing a rule', () => {
+  const preview = (definition: Body, extra: Body = {}) =>
+    json<{
+      problem: string | null;
+      records: {
+        entity_id: string;
+        name: string;
+        changes: { attribute_id: string; before: unknown; after: unknown }[];
+        errors: { code: string; message: string }[];
+      }[];
+    }>('POST', '/rules/preview', { entity_type_id: typeId, rule: definition, ...extra });
+
+  it('shows what a rule would change on each record, and saves nothing', async () => {
+    const first = await product({ [brand]: 'Acme', [model]: 'One' });
+    const second = await product({ [brand]: 'Acme' });
+    const result = await preview(
+      rule(title, { kind: 'derive', template: '{brand} {model}', mode: 'keep_in_sync' })
+    );
+    expect(result.problem).toBeNull();
+    const byId = new Map(result.records.map(record => [record.entity_id, record]));
+    expect(byId.get(first)!.changes).toEqual([
+      { attribute_id: title, locale: '*', channel: '*', before: null, after: 'Acme One' }
+    ]);
+    expect(byId.get(second)!.changes).toEqual([]);
+
+    expect(await shown(first, title)).toBeNull();
+    expect(await json<unknown[]>('GET', '/rules')).toEqual([]);
+    const { total } = await db.jobs.listRuns({ limit: 10, offset: 0 });
+    expect(total).toBe(0);
+  });
+
+  it('shows the errors of a calculation and the changes to a saved rule', async () => {
+    const number = (
+      await json('POST', '/attributes', {
+        code: 'amount',
+        label: 'amount',
+        type: 'number',
+        config: { decimals: 2 },
+        group_ids: [group]
+      })
+    ).id;
+    const half = (
+      await json('POST', '/attributes', {
+        code: 'half',
+        label: 'half',
+        type: 'number',
+        config: { decimals: 2 },
+        group_ids: [group]
+      })
+    ).id;
+    const zero = await product({ [number]: 0 });
+    const four = await product({ [number]: 4 });
+    const calculation = (formula: string) =>
+      rule(half, { kind: 'calculate', formula, mode: 'keep_in_sync' });
+    const saved = await createRule('half', calculation('{amount} / 2'));
+    await runJobs();
+    expect((await shown(four, half))?.value).toBe(2);
+
+    const result = await preview(calculation('8 / {amount}'), { id: saved.id });
+    const byId = new Map(result.records.map(record => [record.entity_id, record]));
+    // 8 / 4 is still 2
+    expect(byId.get(four)!.changes).toEqual([]);
+    expect(byId.get(zero)!.errors.map(error => error.code)).toEqual(['division_by_zero']);
+    expect(byId.get(zero)!.changes).toMatchObject([{ before: 0, after: null }]);
+    // The saved rule is left as it was
+    expect((await shown(four, half))?.value).toBe(2);
+
+    expect((await preview(calculation('{nope}'))).problem).toContain("'nope' not found");
+  });
+});

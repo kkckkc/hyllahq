@@ -47,4 +47,22 @@ describe('ruleOf', () => {
       action: { kind: 'default', value: 'x' }
     });
   });
+
+  it('gives a calculation back as it was read, and needs a formula', () => {
+    const rule: Rule = {
+      id: '1',
+      code: 'sales_price',
+      entity_type_id: 'product',
+      name: 'Sales price',
+      enabled: true,
+      family_ids: [],
+      target: { attribute_id: 'season', locales: ['*'], channels: ['*'] },
+      action: { kind: 'calculate', formula: 'round({cost:EUR} * 1.25, 2)', mode: 'keep_in_sync' },
+      problem: null
+    };
+    const { id, code, entity_type_id, problem, ...input } = rule;
+    const draft = draftOf(rule, attributes);
+    expect(ruleOf(draft, attributes)).toEqual(input);
+    expect(ruleOf({ ...draft, formula: '  ' }, attributes)).toBeNull();
+  });
 });

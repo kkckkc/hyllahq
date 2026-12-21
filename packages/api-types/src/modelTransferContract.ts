@@ -193,7 +193,8 @@ export const modelSectionSchemas = {
         from: z.object({ attribute: code, locale: z.string(), channel: z.string() }),
         mode: z.enum(ruleModes)
       }),
-      z.object({ kind: z.literal('derive'), template: z.string(), mode: z.enum(ruleModes) })
+      z.object({ kind: z.literal('derive'), template: z.string(), mode: z.enum(ruleModes) }),
+      z.object({ kind: z.literal('calculate'), formula: z.string(), mode: z.enum(ruleModes) })
     ])
   }),
   import_sources: z.object({
