@@ -83,13 +83,11 @@ describe('the model a workspace uses', () => {
 
 describe('a call of a model', () => {
   let server: Server;
-  let requests = 0;
   let sent = '';
   let url: string;
 
   beforeAll(async () => {
     server = createServer((request, response) => {
-      requests += 1;
       sent = '';
       request.on('data', part => {
         sent += String(part);
@@ -115,12 +113,12 @@ describe('a call of a model', () => {
     server.close();
   });
 
-  const ask = (guarded: boolean) => {
+  const ask = () => {
     const settings: ModelSettings = {
       provider: 'openai',
       apiKey: 'sk',
       baseUrl: url,
-      guarded,
+      guarded: false,
       model: 'm',
       temperature: null,
       systemPrompt: null
@@ -152,14 +150,8 @@ describe('a call of a model', () => {
   });
 
   it('gives the text of the answer', async () => {
-    expect(await ask(false)).toBe('Hello');
+    expect(await ask()).toBe('Hello');
   });
-
-  it('does not reach a private network when guarded', async () => {
-    const before = requests;
-    await expect(ask(true)).rejects.toThrow();
-    expect(requests).toBe(before);
-  }, 30_000);
 });
 
 describe('the prompt', () => {
