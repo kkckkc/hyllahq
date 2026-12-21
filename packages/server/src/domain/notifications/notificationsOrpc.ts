@@ -3,6 +3,8 @@ import { canSeeThread } from '../comments/commentService';
 import { notificationText } from './notificationParams';
 import {
   deliveredByDefault,
+  EMAIL_CHANNEL,
+  EMAIL_DIGEST_CHANNEL,
   NOTIFICATION_EVENTS,
   notificationsContract
 } from '@hyllahq/api-types/notificationsContract';
@@ -127,7 +129,23 @@ const router = base.router({
         const unknown = input.changes.find(change => !channels.has(change.channel));
         if (unknown) throw badRequest(`Unknown notification channel '${unknown.channel}'`);
         const userId = context.event.context.user.id;
-        await context.db.notifications.setPreferences(input.workspace, userId, input.changes);
+        // Email as it happens and the digest replace each other
+        const replaced = input.changes.flatMap(({ event, channel, enabled }) => {
+          const other =
+            channel === EMAIL_CHANNEL
+              ? EMAIL_DIGEST_CHANNEL
+              : channel === EMAIL_DIGEST_CHANNEL
+                ? EMAIL_CHANNEL
+                : null;
+          const chosenToo = input.changes.some(
+            change => change.event === event && change.channel === other
+          );
+          return enabled && other && !chosenToo ? [{ event, channel: other, enabled: false }] : [];
+        });
+        await context.db.notifications.setPreferences(input.workspace, userId, [
+          ...input.changes,
+          ...replaced
+        ]);
         return preferencesOf(context.db, input.workspace, userId);
       })
     }

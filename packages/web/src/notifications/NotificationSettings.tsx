@@ -1,5 +1,6 @@
 import {
   EMAIL_CHANNEL,
+  EMAIL_DIGEST_CHANNEL,
   IN_APP_CHANNEL,
   type NotificationEvent,
   type NotificationPreferences
@@ -38,6 +39,7 @@ const eventLabels: Record<NotificationEvent, () => string> = {
 /** Plugins name their own channels. */
 const channelLabel = ({ code, label }: NotificationPreferences['channels'][number]) => {
   if (code === IN_APP_CHANNEL) return t('notifications.channelInApp');
+  if (code === EMAIL_DIGEST_CHANNEL) return t('notifications.channelEmailDigest');
   return code === EMAIL_CHANNEL ? t('common.email') : label;
 };
 

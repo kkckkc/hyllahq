@@ -167,8 +167,10 @@ Under Settings in the inbox, users choose for each kind of event whether they ar
 by email or both, per workspace. Email is offered when the server can send it (see above), and is on
 by default for mentions, proposals to review, failed jobs and rejections from watched channels. This
 applies to existing users as soon as `EMAIL_PROVIDER` is set. Each notification is one email, sent
-by the job server; the API server needs the same email variables to offer the choice. Plugins can
-add other channels, see [plugins](docs/plugins.md#notification-channels).
+by the job server; the API server needs the same email variables to offer the choice. Instead of
+email as it happens, users can choose the daily digest for an event: one email per workspace with
+what has come in, sent by the job server at 06:30 UTC. Plugins can add other channels, see
+[plugins](docs/plugins.md#notification-channels).
 
 ### Single sign-on (OIDC)
 

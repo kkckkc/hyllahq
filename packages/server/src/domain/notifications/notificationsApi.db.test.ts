@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../auth/authProviderRegistry';
@@ -7,6 +7,7 @@ import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
+import { setEmailAvailable } from './channels';
 import { createMemoryStorage } from '../../storage/memoryStorage';
 import { createAdminUser } from '../auth/createAdminUser';
 
@@ -197,6 +198,34 @@ describe('notification preferences', () => {
     expect(await inApp(updated)).toBe(false);
     expect(await inApp(await call('GET', path))).toBe(false);
     expect(await inApp(await call('GET', path, undefined, admin))).toBe(true);
+  });
+
+  describe('with email', () => {
+    beforeEach(() => setEmailAvailable(true));
+    afterEach(() => setEmailAvailable(false));
+
+    const chosen = async (response: Response) =>
+      ((await response.json()) as Preferences).events.find(row => row.event === 'mentions')!
+        .channels;
+
+    it('offers the daily digest, off until chosen', async () => {
+      expect(await chosen(await call('GET', path))).toMatchObject({
+        email: true,
+        email_digest: false
+      });
+    });
+
+    it('replaces email as it happens by the digest, and back', async () => {
+      const digest = await call('PATCH', path, {
+        changes: [{ event: 'mentions', channel: 'email_digest', enabled: true }]
+      });
+      expect(await chosen(digest)).toMatchObject({ email: false, email_digest: true });
+
+      const email = await call('PATCH', path, {
+        changes: [{ event: 'mentions', channel: 'email', enabled: true }]
+      });
+      expect(await chosen(email)).toMatchObject({ email: true, email_digest: false });
+    });
   });
 
   it('refuses a channel that is not available', async () => {

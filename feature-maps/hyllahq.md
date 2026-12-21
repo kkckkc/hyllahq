@@ -869,6 +869,11 @@
       When email is set up, notifications are emailed in the reader's language with a link to the inbox; by default
       mentions, proposals to review, failed jobs, channel rejections and signal alerts are. Nothing is sent to someone who can no
       longer see what it is about. Plugins can add other delivery channels.
+    - @id:hh.notifications.daily-digest
+      When email is set up, users can choose per kind of event to get it bundled into one email a day per workspace,
+      sent in the early morning (UTC), instead of one email each. A kind of event is emailed as it happens or in
+      the digest, not both; the inbox is unaffected. What the reader can no longer see is left out, and a long
+      digest lists the first 50 and counts the rest.
 
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.

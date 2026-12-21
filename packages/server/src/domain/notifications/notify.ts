@@ -1,5 +1,7 @@
 import {
   deliveredByDefault,
+  EMAIL_CHANNEL,
+  EMAIL_DIGEST_CHANNEL,
   eventOfKind,
   IN_APP_CHANNEL
 } from '@hyllahq/api-types/notificationsContract';
@@ -23,13 +25,22 @@ export const notify = (db: DatabaseAdapter, notification: NotificationDb): Promi
       chosen.find(preference => preference.channel === channel)?.enabled ??
       deliveredByDefault(event, channel);
 
+    const channels = externalChannels().map(({ code }) => code);
+    // Email as it happens wins over the digest of a user who somehow chose both
+    const digest =
+      channels.includes(EMAIL_DIGEST_CHANNEL) &&
+      wants(EMAIL_DIGEST_CHANNEL) &&
+      !(channels.includes(EMAIL_CHANNEL) && wants(EMAIL_CHANNEL));
+
     const saved = await tx.notifications.createNotification({
       ...notification,
-      in_app: wants(IN_APP_CHANNEL)
+      in_app: wants(IN_APP_CHANNEL),
+      digest_pending: digest
     });
     if (!saved) return false;
-    for (const { code } of externalChannels()) {
-      if (!wants(code)) continue;
+    for (const code of channels) {
+      // The digest job sends what waits for it
+      if (code === EMAIL_DIGEST_CHANNEL || !wants(code)) continue;
       // No creator, so that a delivery that fails is not itself news
       await enqueueJob(
         tx,

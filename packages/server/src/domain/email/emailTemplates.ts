@@ -80,3 +80,27 @@ export const notificationEmail = (
     action: { label: t('email.notification.action'), url: notification.url }
   });
 };
+
+export const notificationDigestEmail = (
+  translator: Translator,
+  digest: {
+    workspace: string;
+    notifications: { title: string; body: string }[];
+    /** How many more there are than those listed */
+    more: number;
+    url: string;
+  }
+) => {
+  const { t } = translator;
+  const { workspace, notifications, more } = digest;
+  return render(translator, {
+    subject: t('email.digest.subject', { count: notifications.length + more, workspace }),
+    title: t('email.digest.title', { workspace }),
+    paragraphs: [
+      ...notifications.map(({ title, body }) => (body ? `${title}: ${body}` : title)),
+      ...(more > 0 ? [t('email.digest.more', { count: more })] : []),
+      t('email.notification.why')
+    ],
+    action: { label: t('email.digest.action'), url: digest.url }
+  });
+};

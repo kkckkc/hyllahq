@@ -16,7 +16,7 @@ import { notificationDeliveryJob } from './deliveryPayload';
 import { notificationText } from './notificationParams';
 
 /** The reader, if they may still be told: what they can see may have changed since it was made. */
-const readerOf = async (db: DatabaseAdapter, notification: NotificationDb) => {
+export const readerOf = async (db: DatabaseAdapter, notification: NotificationDb) => {
   const { workspace_id: workspaceId, user_id: userId } = notification;
   const user = await db.auth.getUser(userId);
   if (!user?.is_active) return null;

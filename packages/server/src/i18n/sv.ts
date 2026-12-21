@@ -22,6 +22,14 @@ export const sv: Translation<typeof en> = {
       why: 'Du får detta på grund av dina aviseringsinställningar. Ändra dem i din inkorg.',
       action: 'Öppna i HyllaHQ'
     },
+    digest: {
+      subject_one: 'Din dagliga sammanfattning: {{count, num}} avisering i {{workspace}}',
+      subject_other: 'Din dagliga sammanfattning: {{count, num}} aviseringar i {{workspace}}',
+      title: 'Vad som hänt i {{workspace}}',
+      more_one: 'Och {{count, num}} avisering till i din inkorg.',
+      more_other: 'Och {{count, num}} aviseringar till i din inkorg.',
+      action: 'Öppna din inkorg'
+    },
     changed: {
       subject: 'Ditt lösenord för HyllaHQ har ändrats',
       title: 'Ditt lösenord har ändrats',

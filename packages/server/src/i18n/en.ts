@@ -20,6 +20,14 @@ export const en = {
       why: 'You get this because of your notification settings. Change them in your inbox.',
       action: 'Open in HyllaHQ'
     },
+    digest: {
+      subject_one: 'Your daily digest: {{count, num}} notification in {{workspace}}',
+      subject_other: 'Your daily digest: {{count, num}} notifications in {{workspace}}',
+      title: 'What happened in {{workspace}}',
+      more_one: 'And {{count, num}} more notification in your inbox.',
+      more_other: 'And {{count, num}} more notifications in your inbox.',
+      action: 'Open your inbox'
+    },
     changed: {
       subject: 'Your HyllaHQ password was changed',
       title: 'Your password was changed',

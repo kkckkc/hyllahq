@@ -68,6 +68,8 @@ export const eventOfKind = (kind: NotificationKind) => KIND_EVENTS[kind];
 /** The inbox. The other channels are email and those that plugins add. */
 export const IN_APP_CHANNEL = 'in_app';
 export const EMAIL_CHANNEL = 'email';
+/** Email bundled into one message a day; a user gets an event by it or by email, not both. */
+export const EMAIL_DIGEST_CHANNEL = 'email_digest';
 
 const EMAILED_BY_DEFAULT: readonly NotificationEvent[] = [
   'mentions',
