@@ -1,10 +1,25 @@
-import type { SetupStep, SetupStatus } from '@hyllahq/api-types/workspacesContract';
+import type {
+  SetupStep,
+  SetupStatus,
+  WorkspaceColour,
+  WorkspaceEnvironment
+} from '@hyllahq/api-types/workspacesContract';
 
 export type WorkspaceDb = {
   id: string;
   name: string;
   created_at: Date;
+  /** What the workspace is for; null when it is not marked. */
+  environment: WorkspaceEnvironment | null;
+  /** Colour of the avatar; null when it gets one from the id. */
+  avatar_colour: WorkspaceColour | null;
 };
+
+/** A workspace to create; it is unmarked and gets a colour from its id unless these are given. */
+export type NewWorkspace = Omit<WorkspaceDb, 'environment' | 'avatar_colour'> &
+  Partial<Pick<WorkspaceDb, 'environment' | 'avatar_colour'>>;
+
+export type WorkspaceChanges = Partial<Pick<WorkspaceDb, 'environment' | 'avatar_colour'>>;
 
 /** A role: a named set of capabilities. Standard roles belong to no workspace. */
 export type RoleDb = {
@@ -54,7 +69,9 @@ export type WorkspaceDatabase = {
   listWorkspaces(): Promise<WorkspaceDb[]>;
   getWorkspace(id: string): Promise<WorkspaceDb | null>;
   /** Throws a DatabaseError with code `unique` when the id is taken. */
-  createWorkspace(workspace: WorkspaceDb): Promise<void>;
+  createWorkspace(workspace: NewWorkspace): Promise<void>;
+  /** Changes the fields given and keeps the others. False for an unknown workspace. */
+  updateWorkspace(id: string, changes: WorkspaceChanges): Promise<boolean>;
 
   /** The standard roles and the workspace's own, with how many hold each there. */
   listSetupSteps(workspaceId: string): Promise<{ step: SetupStep; status: SetupStatus }[]>;

@@ -5,8 +5,10 @@ import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   GrantDb,
   GrantInput,
+  NewWorkspace,
   RoleChanges,
   RoleDb,
+  WorkspaceChanges,
   WorkspaceDatabase,
   WorkspaceDb
 } from './workspaceDatabase';
@@ -14,7 +16,9 @@ import type {
 const mapWorkspace = (row: Record<string, unknown>): WorkspaceDb => ({
   id: row['id'] as string,
   name: row['name'] as string,
-  created_at: new Date(row['created_at'] as string)
+  created_at: new Date(row['created_at'] as string),
+  environment: row['environment'] as WorkspaceDb['environment'],
+  avatar_colour: row['avatar_colour'] as WorkspaceDb['avatar_colour']
 });
 
 const sorted = (json: unknown) => (JSON.parse(json as string) as string[]).sort();
@@ -72,12 +76,28 @@ export class SqliteWorkspaceDatabase extends SqliteDatabaseBase implements Works
     return this.get('SELECT * FROM workspace WHERE id = ?', [id], mapWorkspace);
   }
 
-  async createWorkspace(workspace: WorkspaceDb) {
-    this.run('INSERT INTO workspace (id, name, created_at) VALUES (?, ?, ?)', [
-      workspace.id,
-      workspace.name,
-      workspace.created_at.toISOString()
+  async createWorkspace(workspace: NewWorkspace) {
+    this.run(
+      'INSERT INTO workspace (id, name, created_at, environment, avatar_colour) VALUES (?, ?, ?, ?, ?)',
+      [
+        workspace.id,
+        workspace.name,
+        workspace.created_at.toISOString(),
+        workspace.environment ?? null,
+        workspace.avatar_colour ?? null
+      ]
+    );
+  }
+
+  async updateWorkspace(id: string, changes: WorkspaceChanges) {
+    const current = await this.getWorkspace(id);
+    if (current === null) return false;
+    this.run('UPDATE workspace SET environment = ?, avatar_colour = ? WHERE id = ?', [
+      changes.environment === undefined ? current.environment : changes.environment,
+      changes.avatar_colour === undefined ? current.avatar_colour : changes.avatar_colour,
+      id
     ]);
+    return true;
   }
 
   async listSetupSteps(workspaceId: string) {

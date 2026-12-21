@@ -8,7 +8,7 @@ import { DevUserSwitcher } from '../dev/DevUserSwitcher';
 import { devConfigQuery } from '../dev/devQueries';
 import { api } from '../lib/apiClient';
 import { Brand } from '../routes/Brand';
-import { roleSummary, WorkspaceAvatar } from './WorkspaceAvatar';
+import { EnvironmentTag, roleSummary, WorkspaceAvatar } from './WorkspaceAvatar';
 import styles from './WorkspacesPage.module.css';
 
 const ChevronIcon = () => (
@@ -72,7 +72,12 @@ export const WorkspacesPage = () => {
                 params={{ workspace: workspace.id }}
                 className={styles.workspace}
               >
-                <WorkspaceAvatar id={workspace.id} name={workspace.name} size="lg" />
+                <WorkspaceAvatar
+                  id={workspace.id}
+                  name={workspace.name}
+                  colour={workspace.avatar_colour}
+                  size="lg"
+                />
                 <span className={styles.text}>
                   <span className={styles.name}>{workspace.name}</span>
                   <span className={styles.meta}>
@@ -81,6 +86,7 @@ export const WorkspacesPage = () => {
                       .join(' · ')}
                   </span>
                 </span>
+                <EnvironmentTag environment={workspace.environment} />
                 <ChevronIcon />
               </Link>
             </li>

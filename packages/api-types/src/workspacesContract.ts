@@ -29,10 +29,35 @@ export const workspaceIdSchema = z
     'This identifier is reserved'
   );
 
+/** What a workspace is for, shown beside its name so that people do not mix them up. */
+export const WORKSPACE_ENVIRONMENTS = ['production', 'staging', 'demo'] as const;
+export const workspaceEnvironmentSchema = z.enum(WORKSPACE_ENVIRONMENTS);
+export type WorkspaceEnvironment = z.infer<typeof workspaceEnvironmentSchema>;
+
+/** The colours an avatar can be given. */
+export const WORKSPACE_COLOURS = [
+  'red',
+  'orange',
+  'amber',
+  'green',
+  'teal',
+  'blue',
+  'purple',
+  'pink'
+] as const;
+export const workspaceColourSchema = z.enum(WORKSPACE_COLOURS);
+export type WorkspaceColour = z.infer<typeof workspaceColourSchema>;
+
 const workspaceSchema = z.object({
   id: z.string().describe('Stable identifier, used in API paths'),
   name: z.string(),
   created_at: z.string(),
+  environment: workspaceEnvironmentSchema
+    .nullable()
+    .describe('What the workspace is for; null when it is not marked'),
+  avatar_colour: workspaceColourSchema
+    .nullable()
+    .describe('Colour of the avatar; null when it gets one from the identifier'),
   roles: z.array(z.string()).describe('Ids of the roles the current user holds here'),
   capabilities: z
     .array(capabilitySchema)
@@ -89,7 +114,25 @@ export const workspacesContract = {
       .input(
         z.object({
           id: workspaceIdSchema.describe('Becomes the first segment of the workspace URLs'),
-          name: z.string().trim().min(1).max(100)
+          name: z.string().trim().min(1).max(100),
+          environment: workspaceEnvironmentSchema.nullish(),
+          avatar_colour: workspaceColourSchema.nullish()
+        })
+      )
+      .output(workspaceSchema),
+    update: oc
+      .meta(access({ capability: 'members.manage', session: true }))
+      .route({
+        method: 'PATCH',
+        path: '/workspaces/{workspace}',
+        description:
+          'Marks the workspace as production, staging or demo and sets the colour of its avatar. Fields left out are kept; null clears one. Requires member management.'
+      })
+      .input(
+        z.object({
+          workspace: z.string(),
+          environment: workspaceEnvironmentSchema.nullish(),
+          avatar_colour: workspaceColourSchema.nullish()
         })
       )
       .output(workspaceSchema),

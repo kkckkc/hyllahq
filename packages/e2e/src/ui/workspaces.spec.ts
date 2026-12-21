@@ -314,3 +314,26 @@ test('offers supported setup actions according to AI and email availability', as
   });
   await expect(dialog).toHaveCount(0);
 });
+
+test('marks a workspace with an environment and an avatar colour', async ({ page }) => {
+  const id = `marked-${Date.now()}`;
+  await page.goto('/workspaces/new');
+  await page.getByLabel('Name').fill(id);
+  await page.getByRole('combobox', { name: 'Environment' }).click();
+  await page.getByRole('option', { name: 'Staging' }).click();
+  await page.getByRole('radio', { name: 'Teal' }).click();
+  await page.getByRole('button', { name: 'Create workspace' }).click();
+  await expect(page).toHaveURL(new RegExp(`/${id}/settings/setup$`));
+
+  await page.goto(`/${id}`);
+  await expect(page.getByRole('button', { name: /Switch workspace/ })).toContainText('Staging');
+
+  await page.goto(`/${id}/settings/appearance`);
+  await page.getByRole('combobox', { name: 'Environment' }).click();
+  await page.getByRole('option', { name: 'Production' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('The appearance of the workspace has been saved.')).toBeVisible();
+
+  await page.goto('/workspaces');
+  await expect(page.getByRole('link', { name: new RegExp(id) })).toContainText('Production');
+});

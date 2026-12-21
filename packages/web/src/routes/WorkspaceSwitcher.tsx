@@ -15,7 +15,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { currentUserQuery } from '../auth/session';
 import { useCan, useCurrentWorkspace, workspacesQuery } from '../auth/workspaceAccess';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { roleSummary, WorkspaceAvatar } from '../workspaces/WorkspaceAvatar';
+import { EnvironmentTag, roleSummary, WorkspaceAvatar } from '../workspaces/WorkspaceAvatar';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
 import styles from './WorkspaceSwitcher.module.css';
 
@@ -54,10 +54,13 @@ export const WorkspaceSwitcher = () => {
         data-collapsed={collapsed ? 'true' : undefined}
         aria-label={t('routes.switchWorkspaceCurrent', { name })}
       >
-        <WorkspaceAvatar id={workspace} name={name} />
+        <WorkspaceAvatar id={workspace} name={name} colour={current?.avatar_colour} />
         <span className={styles.text}>
           <span className={styles.name}>{name}</span>
           <span className={styles.product}>{t('routes.hyllahq')}</span>
+        </span>
+        <span className={styles.tag}>
+          <EnvironmentTag environment={current?.environment} />
         </span>
         <span className={styles.chevrons}>
           <ChevronsIcon />
@@ -76,13 +79,14 @@ export const WorkspaceSwitcher = () => {
             {workspaces.map(entry => (
               <MenuRadioItem key={entry.id} value={entry.id} closeOnClick>
                 <span className={styles.entry}>
-                  <WorkspaceAvatar id={entry.id} name={entry.name} />
+                  <WorkspaceAvatar id={entry.id} name={entry.name} colour={entry.avatar_colour} />
                   <span className={styles.text}>
                     <span className={styles.name}>{entry.name}</span>
                     <span className={styles.meta}>
                       {roleSummary(entry.roles, user?.is_admin ?? false)}
                     </span>
                   </span>
+                  <EnvironmentTag environment={entry.environment} />
                 </span>
               </MenuRadioItem>
             ))}

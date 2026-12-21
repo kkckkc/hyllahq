@@ -59,6 +59,10 @@
       Platform administrators create workspaces with a name and a permanent URL identifier (suggested from the name);
       a new workspace starts empty and its creator becomes its workspace admin.
 
+    - @id:hh.access.workspace-appearance
+      Workspace administrators can mark a workspace as production, staging or demo and give its avatar a colour,
+      when creating it or later from Settings. Both show in the workspace switcher and the list of workspaces.
+
     - @id:hh.access.workspace-setup
       A guided setup helps workspace administrators configure languages and fallbacks, draft a model from an ERP
       export with AI, manage the data model and channels, and invite colleagues. Optional steps can be skipped,

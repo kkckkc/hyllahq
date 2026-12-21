@@ -44,7 +44,9 @@ for (const { driver, create, skip } of databases) {
       expect(await db.workspaces.getWorkspace('hemma')).toEqual({
         id: 'hemma',
         name: 'Hemma',
-        created_at: at
+        created_at: at,
+        environment: null,
+        avatar_colour: null
       });
       expect((await db.workspaces.listWorkspaces()).map(workspace => workspace.id)).toEqual([
         'default',
@@ -57,6 +59,37 @@ for (const { driver, create, skip } of databases) {
           created_at: at
         })
       ).rejects.toMatchObject({ code: 'unique' });
+    });
+
+    it('marks a workspace with an environment and an avatar colour', async () => {
+      await db.workspaces.createWorkspace({
+        id: 'hemma',
+        name: 'Hemma',
+        created_at: at,
+        environment: 'staging',
+        avatar_colour: 'teal'
+      });
+      expect(await db.workspaces.getWorkspace('hemma')).toMatchObject({
+        environment: 'staging',
+        avatar_colour: 'teal'
+      });
+
+      expect(await db.workspaces.updateWorkspace('hemma', { environment: 'demo' })).toBe(true);
+      expect(await db.workspaces.getWorkspace('hemma')).toMatchObject({
+        environment: 'demo',
+        avatar_colour: 'teal'
+      });
+
+      await db.workspaces.updateWorkspace('hemma', { environment: null, avatar_colour: 'pink' });
+      expect(await db.workspaces.getWorkspace('hemma')).toMatchObject({
+        environment: null,
+        avatar_colour: 'pink'
+      });
+      expect(await db.workspaces.getWorkspace('default')).toMatchObject({
+        environment: null,
+        avatar_colour: null
+      });
+      expect(await db.workspaces.updateWorkspace('missing', { environment: 'demo' })).toBe(false);
     });
 
     it('stores and replaces setup steps independently for each workspace', async () => {

@@ -34,6 +34,8 @@ const toWorkspace = async (db: DatabaseAdapter, user: User, workspace: Workspace
     id: workspace.id,
     name: workspace.name,
     created_at: workspace.created_at.toISOString(),
+    environment: workspace.environment,
+    avatar_colour: workspace.avatar_colour,
     roles: orderRoleIds(
       held.map(grant => grant.role_id),
       await db.workspaces.listRoles(workspace.id)
@@ -89,7 +91,9 @@ const router = base.router({
       const workspace = {
         id: input.id,
         name: input.name,
-        created_at: new Date()
+        created_at: new Date(),
+        environment: input.environment ?? null,
+        avatar_colour: input.avatar_colour ?? null
       };
       try {
         await db.core.transaction(async tx => {
@@ -116,6 +120,23 @@ const router = base.router({
       const created = await toWorkspace(db, user, workspace);
       if (created === null) throw new Error('The creator cannot see the new workspace');
       return created;
+    }),
+
+    update: base.workspaces.update.handler(async ({ input, context }) => {
+      const { db } = context;
+      const { user } = context.event.context;
+      const { environment, avatar_colour } = input;
+      const changes = {
+        ...(environment === undefined ? {} : { environment }),
+        ...(avatar_colour === undefined ? {} : { avatar_colour })
+      };
+      if (!(await db.workspaces.updateWorkspace(input.workspace, changes))) {
+        throw new ORPCError('NOT_FOUND', { message: 'Workspace not found' });
+      }
+      const workspace = await db.workspaces.getWorkspace(input.workspace);
+      const updated = workspace && (await toWorkspace(db, user, workspace));
+      if (!updated) throw new ORPCError('NOT_FOUND', { message: 'Workspace not found' });
+      return updated;
     }),
 
     getSetup: base.workspaces.getSetup.handler(async ({ input, context }) => {
