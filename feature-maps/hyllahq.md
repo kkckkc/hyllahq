@@ -307,6 +307,10 @@
       - @id:hh.model.external-taxonomies.migration
         Administrators can move broken mappings, and the products placed directly, to suggested or chosen
         replacements.
+      - @id:hh.model.external-taxonomies.ai-replacements
+        When AI is configured, administrators can request ranked replacement categories for a changed category,
+        combining name and path matching with AI recommendations. They review and apply each mapping or placement
+        decision on the taxonomy update page.
 
   - @id:hh.localization
     Values can differ by language and sales channel.

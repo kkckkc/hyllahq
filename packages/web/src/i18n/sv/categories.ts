@@ -79,6 +79,13 @@ export const categories: Translation<typeof en.categories> = {
   productCount_one: '{{count}} post',
   productCount_other: '{{count}} poster',
   match: '{{percent}} % träff',
+  suggestAi: 'Föreslå med AI',
+  suggestAiFor: 'Föreslå med AI för {{category}}',
+  suggestingAi: 'Söker efter ersättare…',
+  aiRecommended: 'Rekommenderad av AI',
+  suggestAiFailed:
+    'AI kunde inte föreslå ersättare. Du kan försöka igen eller välja en kategori nedan.',
+  noAiReplacements: 'AI hittade ingen lämplig ersättare.',
   keep: 'Behåll {{category}}',
   pickAnother: 'Välj en annan kategori',
   onlyAffected: 'Endast ändringar som kräver beslut',

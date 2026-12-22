@@ -192,7 +192,14 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createQualityHandler(deps.db, deps.config.spellCheck.provider));
   app.use(createExternalIdentifiersHandler(deps.db));
   app.use(createCategoriesHandler(deps.db));
-  app.use(createTaxonomiesHandler(deps.db, deps.config.transfers.maxFileBytes));
+  app.use(
+    createTaxonomiesHandler(
+      deps.db,
+      deps.config.transfers.maxFileBytes,
+      deps.config.ai,
+      deps.aiModel
+    )
+  );
   app.use(createRelationsHandler(deps.db));
   app.use(createRequirementsHandler(deps.db));
   app.use(createRulesHandler(deps.db));

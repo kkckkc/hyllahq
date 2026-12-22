@@ -11,7 +11,7 @@ import type { IndexedCategory } from './taxonomyIndex';
 export const keptKey = (categoryId: string, sourceId: string | null) =>
   `${categoryId}:${sourceId ?? ''}`;
 
-const asIndexed = (category: CategoryDb): IndexedCategory => ({
+export const asIndexed = (category: CategoryDb): IndexedCategory => ({
   id: category.id,
   externalId: category.external_id!,
   parentId: category.parent_id,
@@ -28,7 +28,8 @@ type Affected = TaxonomyAffected & { changeId: string };
 export const openDecisions = async (
   db: DatabaseAdapter,
   workspace: string,
-  update: TaxonomyUpdateDb
+  update: TaxonomyUpdateDb,
+  only?: { changeId: string; categoryId: string }
 ) => {
   const tree = (await db.categories.getTree(workspace, update.tree_code))!;
   const { categories, ref } = await loadCategoryRefs(db, workspace);
@@ -51,41 +52,43 @@ export const openDecisions = async (
     inTree.filter(c => c.retired_at === null).map(asIndexed)
   );
 
-  const items: (TaxonomyChange & { affected: TaxonomyAffected[] })[] = update.changes.map(
-    change => {
-      const affected: Affected[] = [];
-      if (change.kind === 'split' || change.kind === 'merged' || change.kind === 'removed') {
-        for (const { id } of change.before) {
-          const category = categories.get(id);
-          if (!category) continue;
-          const mapped = [...data.mappings]
-            .filter(([, target]) => target === id)
-            .map(([source]) => source);
-          const pointing: (string | null)[] = [...mapped, ...(chosen.has(id) ? [null] : [])];
-          const open = pointing.filter(
-            source =>
-              category.retired_at !== null ||
-              (change.kind === 'split' && !kept.has(keptKey(id, source)))
-          );
-          if (open.length === 0) continue;
-          const suggestions = suggest(
-            id,
-            change.after.map(after => after.id)
-          ).map(suggestion => ({ category: ref(suggestion.id), score: suggestion.score }));
-          for (const source of open) {
-            affected.push({
-              changeId: change.id,
-              category: ref(id),
-              source: source === null ? null : ref(source),
-              products: source === null ? chosen.get(id)! : (through.get(source) ?? 0),
-              suggestions
-            });
-          }
+  const changes = only
+    ? update.changes.filter(change => change.id === only.changeId)
+    : update.changes;
+  const items: (TaxonomyChange & { affected: TaxonomyAffected[] })[] = changes.map(change => {
+    const affected: Affected[] = [];
+    if (change.kind === 'split' || change.kind === 'merged' || change.kind === 'removed') {
+      for (const { id } of change.before) {
+        if (only && id !== only.categoryId) continue;
+        const category = categories.get(id);
+        if (!category) continue;
+        const mapped = [...data.mappings]
+          .filter(([, target]) => target === id)
+          .map(([source]) => source);
+        const pointing: (string | null)[] = [...mapped, ...(chosen.has(id) ? [null] : [])];
+        const open = pointing.filter(
+          source =>
+            category.retired_at !== null ||
+            (change.kind === 'split' && !kept.has(keptKey(id, source)))
+        );
+        if (open.length === 0) continue;
+        const suggestions = suggest(
+          id,
+          change.after.map(after => after.id)
+        ).map(suggestion => ({ category: ref(suggestion.id), score: suggestion.score }));
+        for (const source of open) {
+          affected.push({
+            changeId: change.id,
+            category: ref(id),
+            source: source === null ? null : ref(source),
+            products: source === null ? chosen.get(id)! : (through.get(source) ?? 0),
+            suggestions
+          });
         }
       }
-      return { ...change, affected: affected.map(({ changeId: _, ...item }) => item) };
     }
-  );
+    return { ...change, affected: affected.map(({ changeId: _, ...item }) => item) };
+  });
   const open = items.reduce((sum, item) => sum + item.affected.length, 0);
-  return { items, open };
+  return { items, open, tree, inTree, ref };
 };

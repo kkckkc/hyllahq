@@ -56,6 +56,12 @@ const answerTo = body => {
     });
   }
   if (text.includes('You tag images')) return '{"tags": ["stub-tag"]}';
+  if (text.includes('You rank replacement categories')) {
+    const replacement = text
+      .split('\n')
+      .find(line => /^c\d+\t/.test(line) && line.includes('Leg Protectors'));
+    return JSON.stringify({ categories: replacement ? [replacement.split('\t')[0]] : [] });
+  }
   if (!text.includes('You classify records')) return '{"value": "Stub value"}';
   const first = text.split('\n').find(line => /^c\d+\t/.test(line));
   return JSON.stringify({

@@ -14,7 +14,13 @@ const file = (version: number, ...lines: string[]) => ({
 });
 
 const V1 = file(1, '1 - Apparel', '2 - Apparel > Gaiters', '3 - Apparel > Socks');
-const V2 = file(2, '1 - Apparel', '3 - Apparel > Socks', '4 - Apparel > Gaiter Covers');
+const V2 = file(
+  2,
+  '1 - Apparel',
+  '3 - Apparel > Socks',
+  '4 - Apparel > Gaiter Covers',
+  '5 - Leg Protectors'
+);
 
 /** Runs the queued import while the dialog waits for it. */
 const runImport = async (page: Page) => {
@@ -77,12 +83,19 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   await next.getByRole('button', { name: 'Import', exact: true }).click();
   await runImport(page);
   await page.getByRole('link', { name: '1 → 2' }).click();
+  await expect(page.getByRole('radio', { name: /Leg Protectors/ })).toHaveCount(0);
   await page.getByRole('radio', { name: /Gaiter Covers/ }).check();
+  await page.getByRole('button', { name: 'Suggest with AI for Apparel › Gaiters' }).click();
+  const recommendation = page.getByRole('radio', { name: /Leg Protectors.*AI recommended/ });
+  await expect(recommendation).toBeVisible();
+  await expect(recommendation).not.toBeChecked();
+  await expect(page.getByRole('radio', { name: /Gaiter Covers/ })).toBeChecked();
+  await recommendation.check();
   await page.getByRole('button', { name: 'Apply 1 decision' }).click();
   await expect(page.getByText('Nothing to decide')).toBeVisible();
 
   await page.goto(`/default/category-trees/${master.code}/${category.id}`);
   await expect(
-    page.getByRole('region', { name: 'Channel mappings' }).getByText('Apparel › Gaiter Covers (4)')
+    page.getByRole('region', { name: 'Channel mappings' }).getByText('Leg Protectors (5)')
   ).toBeVisible();
 });
