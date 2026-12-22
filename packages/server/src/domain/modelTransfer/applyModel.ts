@@ -31,6 +31,12 @@ import { createModelApi, type ModelApi } from './modelApi';
 
 type ValueLoss = ModelImportReport['value_losses'][number];
 
+// Databases and incoming documents can list object keys in different orders.
+const sortKeys = (_key: string, value: unknown) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1)))
+    : value;
+
 /** What one step works with: the adapter of its savepoint and the API on top of it. */
 type Scope = {
   db: DatabaseAdapter;
@@ -962,12 +968,12 @@ export const importModel = async ({
     });
 
     const report: ModelImportReport = {
-      changes: changes.map(({ skip: _skip, ...change }) => change),
+      changes: changes.map(({ skip: _skip, before: _before, after: _after, ...change }) => change),
       problems,
       value_losses: losses,
       notes,
       plan_hash: createHash('sha256')
-        .update(JSON.stringify([changes, losses]))
+        .update(JSON.stringify([remove, changes, losses], sortKeys))
         .digest('hex')
     };
     const allowed =

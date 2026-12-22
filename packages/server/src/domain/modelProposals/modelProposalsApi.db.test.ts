@@ -113,7 +113,8 @@ const sample = (content = SAMPLE, fields: Record<string, string> = {}) => {
   return form;
 };
 
-const propose = () => send<Proposal>('POST', `${base}/model-proposals`, sample());
+const propose = (content = SAMPLE) =>
+  send<Proposal>('POST', `${base}/model-proposals`, sample(content));
 const preview = (draft: ModelDraft) =>
   send<ModelProposalReport>('POST', `${base}/model-proposals/preview`, { draft });
 const apply = (draft: ModelDraft, plan_hash: string) =>
@@ -250,6 +251,43 @@ describe('model proposals', () => {
     });
     const late = await apply(draft, plan_hash);
     expect(late).toMatchObject({ applied: false, problems: [{ key: 'stock' }] });
+  });
+
+  it('refuses an outdated import-source mapping when an existing attribute changes', async () => {
+    const content = SAMPLE.replace('Red,4', 'Red,4.25');
+    const first = await propose(content);
+    expect(first.draft.attributes.find(a => a.code === 'stock')?.config).toMatchObject({
+      decimals: 2
+    });
+    expect((await apply(first.draft, (await preview(first.draft)).plan_hash)).applied).toBe(true);
+
+    const { draft } = await propose(content);
+    const planned = await preview(draft);
+    expect(planned.problems).toEqual([]);
+    expect(planned.unmapped_columns).toEqual([{ column: 'Brand', reason: 'reference' }]);
+
+    const attributes = await send<{ id: string; code: string }[]>('GET', `${base}/attributes`);
+    const stock = attributes.find(attribute => attribute.code === 'stock')!;
+    await send('PATCH', `${base}/attributes/${stock.id}`, { config: { decimals: 0 } });
+    const before = await exported();
+
+    const refused = await apply(draft, planned.plan_hash);
+    expect(refused.applied).toBe(false);
+    expect(refused.plan_hash).not.toBe(planned.plan_hash);
+    expect(refused.changes).toEqual(planned.changes);
+    expect(refused.problems).toEqual([]);
+    expect(refused.unmapped_columns).toEqual([
+      { column: 'Brand', reason: 'reference' },
+      { column: 'Stock', reason: 'values' }
+    ]);
+    expect(await exported()).toEqual(before);
+
+    expect((await apply(draft, refused.plan_hash)).applied).toBe(true);
+    const source = (await exported()).import_sources!.find(
+      s => s.code === draft.import_source!.code
+    );
+    expect(source!.columns.map(column => column.column)).toContain('Colour');
+    expect(source!.columns.map(column => column.column)).not.toContain('Stock');
   });
 
   it('is for those who may edit the schema', async () => {

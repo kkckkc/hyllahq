@@ -582,6 +582,94 @@ describe('copying the model between workspaces', () => {
     expect((await exportOf('target')).attributes).toEqual([]);
   });
 
+  it('refuses a changed definition even when the change summary is the same', async () => {
+    await post('default', '/attributes', {
+      code: 'stock',
+      label: 'Stock',
+      type: 'number',
+      config: { decimals: 2 }
+    });
+    const document = await exportOf('default');
+    const planned = await preview('target', document);
+    document.attributes!.find(a => a.code === 'stock')!.config = { decimals: 1 };
+
+    const refused = await send<Report>('POST', '/workspaces/target/model/apply', {
+      document,
+      plan_hash: planned.plan_hash
+    });
+    expect(refused.applied).toBe(false);
+    expect(refused.changes).toEqual(planned.changes);
+    expect(refused.plan_hash).not.toBe(planned.plan_hash);
+    expect((await exportOf('target')).attributes).toEqual([]);
+  });
+
+  it('refuses a changed existing definition even when the same fields would change', async () => {
+    const stock = await post('target', '/attributes', {
+      code: 'stock',
+      label: 'Stock',
+      type: 'number',
+      config: { decimals: 1 }
+    });
+    const document = await exportOf('target');
+    document.attributes!.find(a => a.code === 'stock')!.config = { decimals: 2 };
+    const planned = await preview('target', document);
+    await send('PATCH', `/workspaces/target/attributes/${stock.id}`, { config: { decimals: 0 } });
+    const before = await exportOf('target');
+
+    const refused = await send<Report>('POST', '/workspaces/target/model/apply', {
+      document,
+      plan_hash: planned.plan_hash
+    });
+    expect(refused.applied).toBe(false);
+    expect(refused.changes).toEqual(planned.changes);
+    expect(refused.plan_hash).not.toBe(planned.plan_hash);
+    expect(await exportOf('target')).toEqual(before);
+  });
+
+  it('accepts equivalent import-source value maps regardless of object key order', async () => {
+    await buildModel('default');
+    const document = await exportOf('default');
+    const source = document.import_sources![0]!;
+    const column = {
+      column: 'Colour',
+      attribute: 'colour',
+      locale: '*',
+      catalog: '*',
+      channel: '*'
+    };
+    source.columns = [{ ...column, value_map: { Red: 'red', Blue: 'blue' } }];
+    const planned = await preview('target', document);
+    expect(planned.problems).toEqual([]);
+    source.columns = [{ ...column, value_map: { Blue: 'blue', Red: 'red' } }];
+    const result = await send<Report>('POST', '/workspaces/target/model/apply', {
+      document,
+      plan_hash: planned.plan_hash
+    });
+    expect(result.applied).toBe(true);
+    expect(result.plan_hash).toBe(planned.plan_hash);
+  });
+
+  it('requires a new preview when removal mode changes', async () => {
+    await post('target', '/attributes', {
+      code: 'stock',
+      label: 'Stock',
+      type: 'number',
+      config: {}
+    });
+    const before = await exportOf('target');
+    const document = { ...before, attributes: [] };
+    const planned = await preview('target', document);
+    const refused = await send<Report>('POST', '/workspaces/target/model/apply', {
+      document,
+      plan_hash: planned.plan_hash,
+      remove: true
+    });
+    expect(refused.applied).toBe(false);
+    expect(refused.changes).toEqual(planned.changes);
+    expect(refused.plan_hash).not.toBe(planned.plan_hash);
+    expect(await exportOf('target')).toEqual(before);
+  });
+
   it('needs the right to edit the schema', async () => {
     const now = new Date();
     const user = await db.auth.createUser({

@@ -215,6 +215,7 @@
       preview shows what is added, changed and only in the target, what cannot be done and which stored values would
       be lost. Removing what is only in the target is opt-in, losing values has to be confirmed, and the import is
       applied as a whole or not at all.
+      If the planned changes differ from the confirmed preview, the import is refused and an updated report is returned.
 
     - @id:hh.model.attribute-ownership
       Each attribute has an ownership policy: the sources that may write it (hand edits, an import source, every
@@ -860,6 +861,8 @@
       brands. What the workspace already has is reused and only added to. Each item can be renamed, changed or left
       out, a preview shows what would be added, and nothing is created until it is confirmed, as a whole or not at
       all. The suggestion is not saved, and no records are created.
+      If the planned model or import-source mapping changes after the preview, creation is refused until the updated
+      preview is confirmed.
       - @id:hh.ai.model-proposal.import-source
         The columns of the file can be saved as an import source together with the model, to import the file
         with afterwards. Columns that cannot be imported yet, such as references to records that do not exist and
