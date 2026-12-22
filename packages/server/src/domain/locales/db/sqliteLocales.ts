@@ -34,6 +34,10 @@ type ChannelLinks = {
 };
 
 export class SqliteLocalesDatabase extends SqliteDatabaseBase implements LocalesDatabase {
+  async lockLocales() {
+    // The transaction's BEGIN IMMEDIATE already serializes writes.
+  }
+
   async listLocales(workspaceId: string) {
     return this.all(
       'SELECT * FROM locale WHERE workspace_id = ? ORDER BY code',

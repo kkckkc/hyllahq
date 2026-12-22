@@ -618,15 +618,12 @@ describe('captions and language versions', () => {
     );
     const document = await assetOf('document');
     const path = url(document.id, 'version', 'fr');
-    const check = db.locales.isLocaleInUse.bind(db.locales);
-    const spy = vi
-      .spyOn(db.locales, 'isLocaleInUse')
-      .mockImplementationOnce(async (workspace, code) => {
-        const used = await check(workspace, code);
-        expect(used).toBe(false);
-        expect((await sendFile('PUT', path, PDF)).status).toBe(200);
-        return used;
-      });
+    expect((await sendFile('PUT', path, PDF)).status).toBe(200);
+    // The check runs in the deleting transaction, which SQLite does not interleave with an upload.
+    // On PostgreSQL an upload can commit after it, so the check misses the file.
+    // Transactions there have their own repository, hence the spy on the class.
+    const repository: DatabaseAdapter['locales'] = Object.getPrototypeOf(db.locales);
+    const spy = vi.spyOn(repository, 'isLocaleInUse').mockResolvedValueOnce(false);
     try {
       expect((await call('DELETE', `${base}/locales/fr`)).status).toBe(409);
       expect(spy).toHaveBeenCalledWith('default', 'fr');

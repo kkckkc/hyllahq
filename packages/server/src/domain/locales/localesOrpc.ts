@@ -62,6 +62,17 @@ const requireLocale = async (db: DatabaseAdapter, workspace: string, code: strin
   return found(await db.locales.getLocale(workspace, code), 'Locale not found');
 };
 
+/** Runs a change in a transaction, one at a time per workspace, so that what it reads stays current. */
+const changeLocales = <T>(
+  context: Context,
+  workspace: string,
+  change: (tx: DatabaseAdapter) => Promise<T>
+) =>
+  context.db.core.transaction(async tx => {
+    await tx.locales.lockLocales(workspace);
+    return change(tx);
+  });
+
 const inUse = () =>
   new ORPCError('CONFLICT', {
     message:
@@ -77,12 +88,6 @@ const router = base.router({
 
     create: base.locales.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      // A new locale has nothing pointing at it, so its fallback cannot make a cycle
-      checkFallback(
-        await context.db.locales.listLocales(input.workspace),
-        input.code,
-        input.fallback_code
-      );
       const locale: LocaleDb = {
         workspace_id: input.workspace,
         code: input.code,
@@ -93,7 +98,13 @@ const router = base.router({
         created_at: new Date()
       };
       await orConflict(
-        context.db.core.transaction(async tx => {
+        changeLocales(context, input.workspace, async tx => {
+          // A new locale has nothing pointing at it, so its fallback cannot make a cycle
+          checkFallback(
+            await tx.locales.listLocales(input.workspace),
+            input.code,
+            input.fallback_code
+          );
           await tx.locales.createLocale(locale);
           await auditLocale(tx, context, input.workspace, 'create', undefined, locale);
         }),
@@ -102,42 +113,44 @@ const router = base.router({
       return toLocale(locale);
     }),
 
-    update: base.locales.update.handler(async ({ input, context }) => {
-      const existing = await requireLocale(context.db, input.workspace, input.locale);
-      const fallback =
-        input.fallback_code === undefined ? existing.fallback_code : input.fallback_code;
-      checkFallback(await context.db.locales.listLocales(input.workspace), existing.code, fallback);
-      const updated = {
-        ...existing,
-        label: input.label ?? existing.label,
-        fallback_code: fallback,
-        enabled: input.enabled ?? existing.enabled,
-        review_translations: input.review_translations ?? existing.review_translations
-      };
-      await context.db.core.transaction(async tx => {
+    update: base.locales.update.handler(({ input, context }) =>
+      changeLocales(context, input.workspace, async tx => {
+        const existing = await requireLocale(tx, input.workspace, input.locale);
+        const fallback =
+          input.fallback_code === undefined ? existing.fallback_code : input.fallback_code;
+        checkFallback(await tx.locales.listLocales(input.workspace), existing.code, fallback);
+        const updated = {
+          ...existing,
+          label: input.label ?? existing.label,
+          fallback_code: fallback,
+          enabled: input.enabled ?? existing.enabled,
+          review_translations: input.review_translations ?? existing.review_translations
+        };
         await tx.locales.updateLocale(input.workspace, existing.code, updated);
         await auditLocale(tx, context, input.workspace, 'update', existing, updated);
-      });
-      // The stored projection bakes in fallbacks, so a changed chain makes it stale
-      if (fallback !== existing.fallback_code) {
-        await rebuildAllProjections(context.db, input.workspace);
-      } else if (updated.enabled !== existing.enabled) {
-        await refreshAllCompleteness(context.db, input.workspace);
-      }
-      return toLocale(updated);
-    }),
+        // The stored projection bakes in fallbacks, so a changed chain makes it stale. Rebuilt under
+        // the lock, so that a rebuild with an older chain cannot overwrite a newer one.
+        if (fallback !== existing.fallback_code) {
+          await rebuildAllProjections(tx, input.workspace);
+        } else if (updated.enabled !== existing.enabled) {
+          await refreshAllCompleteness(tx, input.workspace);
+        }
+        return toLocale(updated);
+      })
+    ),
 
     delete: base.locales.delete.handler(async ({ input, context }) => {
-      const existing = await requireLocale(context.db, input.workspace, input.locale);
-      if (await context.db.locales.isLocaleInUse(input.workspace, input.locale)) throw inUse();
       try {
-        await context.db.core.transaction(async tx => {
+        await changeLocales(context, input.workspace, async tx => {
+          const existing = await requireLocale(tx, input.workspace, input.locale);
+          if (await tx.locales.isLocaleInUse(input.workspace, input.locale)) throw inUse();
           await tx.locales.deleteLocale(input.workspace, input.locale);
           await tx.glossary.deleteTermsOfLocale(input.workspace, input.locale);
           await tx.translationMemory.deleteLocale(input.workspace, input.locale);
           await auditLocale(tx, context, input.workspace, 'delete', existing, undefined);
         });
       } catch (error) {
+        // Something else, such as a channel, can start using the locale after the check
         if (error instanceof DatabaseError && error.code === 'foreign') throw inUse();
         throw error;
       }

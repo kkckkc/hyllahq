@@ -25,6 +25,7 @@ const demoChannels = [
 /** Adds a few locales and channels. Does nothing when the workspace already has locales. */
 export const seedDemoLocales = async (db: DatabaseAdapter, workspaceId = 'default') =>
   db.core.transaction(async tx => {
+    await tx.locales.lockLocales(workspaceId);
     if ((await tx.locales.listLocales(workspaceId)).length > 0) return { locales: 0, channels: 0 };
     const now = new Date();
     for (const locale of demoLocales) {

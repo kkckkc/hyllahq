@@ -61,6 +61,8 @@ export type ChannelDb = {
 };
 
 export type LocalesDatabase = {
+  /** Locks the workspace's locales against other changes until the transaction ends. Call inside a transaction, before reading what the change depends on. */
+  lockLocales(workspaceId: string): Promise<void>;
   listLocales(workspaceId: string): Promise<LocaleDb[]>;
   getLocale(workspaceId: string, code: string): Promise<LocaleDb | null>;
   /** Throws a DatabaseError with code `unique` when the code is taken, `foreign` for an unknown fallback. */
