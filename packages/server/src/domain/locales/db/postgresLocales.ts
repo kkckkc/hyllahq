@@ -53,6 +53,13 @@ const toChannel = (
 });
 
 export class PostgresLocalesDatabase extends PostgresDatabaseBase implements LocalesDatabase {
+  async lockLocales(workspaceId: string) {
+    const key = JSON.stringify(['hyllahq.locales', workspaceId]);
+    await this.sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`.catch(
+      normalizePostgresError
+    );
+  }
+
   async listLocales(workspaceId: string) {
     return await this.sql<LocaleDb[]>`
       SELECT * FROM locale WHERE workspace_id = ${workspaceId} ORDER BY code

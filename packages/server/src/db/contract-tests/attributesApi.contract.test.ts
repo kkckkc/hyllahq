@@ -1,55 +1,9 @@
 import postgres from 'postgres';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createApp } from '../../app';
-import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
-import { createAuthProvider } from '../../auth/authProviderRegistry';
-import { createJwtTokenService } from '../../auth/jwtTokenService';
-import { loadServerConfig } from '../../config';
-import { createAdminUser } from '../../domain/auth/createAdminUser';
-import type { DatabaseAdapter } from '../database';
+import { reachCheckpoint, signIn } from './apiRequests';
 import { databases } from './databases';
 
-const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
-const credentials = { username: 'admin', password: 'correct horse' };
 const base = '/api/workspaces/default/attributes';
-
-const signIn = async (db: DatabaseAdapter) => {
-  const passwordHasher = argon2PasswordHasher;
-  await createAdminUser(db, passwordHasher, credentials);
-  const app = createApp({
-    db,
-    passwordHasher,
-    config,
-    authProvider: createAuthProvider('local', { db, passwordHasher }),
-    tokenService: createJwtTokenService(config.jwt)
-  });
-  const login = await app.request('/api/auth/login', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(credentials)
-  });
-  expect(login.status).toBe(200);
-  const cookie = login.headers
-    .getSetCookie()
-    .map(value => value.split(';')[0])
-    .join('; ');
-  return async (method: string, path: string, body?: unknown) =>
-    app.request(path, {
-      method,
-      headers: { 'content-type': 'application/json', cookie },
-      body: body === undefined ? undefined : JSON.stringify(body)
-    });
-};
-
-const reachCheckpoint = (checkpoint: Promise<void>, request: Promise<Response>) =>
-  Promise.race([
-    checkpoint,
-    request.then(response => {
-      throw new Error(
-        `PATCH returned ${response.status} before reaching its transaction checkpoint`
-      );
-    })
-  ]);
 
 for (const { driver, create, skip } of databases) {
   describe.skipIf(skip)(`concurrent attribute PATCH requests (${driver})`, () => {
