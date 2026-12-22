@@ -247,15 +247,22 @@ export const configureAttribute = (
   config: Record<string, unknown>
 ): ModelDraft => {
   const attribute = draft.attributes[index]!;
+  const previous = optionsOf(attribute.config);
   const next = optionsOf(config);
+  const without = (options: readonly Option[], others: readonly Option[]) =>
+    options.filter(option => !others.some(other => other.code === option.code));
+  const gone = without(previous, next);
+  const added = without(next, previous);
   const codes = new Map(
-    optionsOf(attribute.config).flatMap(option => {
-      const same =
-        next.find(other => other.code === option.code) ??
-        next.find(other => other.label === option.label);
-      return same ? [[option.code, same.code] as const] : [];
-    })
+    previous.filter(option => !gone.includes(option)).map(({ code }) => [code, code])
   );
+  // Labels can be the same, as long values are cut short: only a label that tells one option counts
+  for (const { code, label } of gone) {
+    const renamed = added.filter(option => option.label === label);
+    if (renamed.length === 1 && gone.filter(option => option.label === label).length === 1) {
+      codes.set(code, renamed[0]!.code);
+    }
+  }
   return {
     ...draft,
     attributes: draft.attributes.map((item, at) => (at === index ? { ...item, config } : item)),

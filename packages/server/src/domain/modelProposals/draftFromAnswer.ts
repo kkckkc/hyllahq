@@ -15,6 +15,9 @@ type DraftGroup = ModelDraft['groups'][number];
 type DraftAttribute = ModelDraft['attributes'][number];
 
 const MAX_CODE = 64;
+const MAX_LABEL = 200;
+const MAX_LISTED = 10;
+const MAX_LISTED_LENGTH = 80;
 
 /** Hands out codes that nothing else has. */
 const codesBeside = (taken: Iterable<string>) => {
@@ -39,36 +42,67 @@ const itemsIn = (values: readonly string[], multiple: boolean) =>
       )
     : [...values];
 
-/** An option for each value; values that differ only in case share one. */
+/**
+ * An option for each value, and the code each value got by its lower case; values that differ only
+ * in case share one. Labels are cut short, so they cannot tell which option a value belongs to.
+ */
 const optionsOf = (values: readonly string[]) => {
   const next = codesBeside([]);
-  const byValue = new Map<string, Option>();
+  const codes = new Map<string, string>();
+  const options: Option[] = [];
   for (const value of values) {
     const key = value.toLowerCase();
-    if (!byValue.has(key)) {
-      byValue.set(key, { code: next(value, 'option'), label: value.slice(0, 200) });
-    }
+    if (codes.has(key)) continue;
+    const code = next(value, 'option');
+    codes.set(key, code);
+    options.push({ code, label: value.slice(0, MAX_LABEL) });
   }
-  return [...byValue.values()];
+  return { options, codes };
 };
 
-const valueMap = (values: readonly string[], options: readonly Option[]) => {
-  const byName = new Map(
-    options
-      .filter(option => !option.retired)
-      .flatMap(option => [
-        [option.label.toLowerCase(), option.code] as const,
-        [option.code, option.code] as const
-      ])
-  );
+const shortened = (value: string) => value.slice(0, MAX_LABEL).toLowerCase();
+
+/**
+ * The options that values mean, by label or code. A value that could mean several is not guessed
+ * at, and neither is one cut short to the same label as another of `all`, the attribute's values.
+ */
+const matchOptions = (
+  values: readonly string[],
+  options: readonly Option[],
+  all: readonly string[]
+) => {
+  const usable = options.filter(option => !option.retired);
+  const sharing = new Map<string, Set<string>>();
+  for (const value of all) {
+    const key = shortened(value);
+    sharing.set(key, (sharing.get(key) ?? new Set()).add(value.toLowerCase()));
+  }
   const unknown: string[] = [];
+  const ambiguous: string[] = [];
   const map: Record<string, string> = {};
   for (const value of values) {
-    const code = byName.get(value.slice(0, 200).toLowerCase());
-    if (code === undefined) unknown.push(value);
-    else map[value] = code;
+    const exact = usable.filter(option => option.label === value);
+    const key = shortened(value);
+    const matches =
+      exact.length === 1
+        ? exact
+        : usable.filter(option => option.label.toLowerCase() === key || option.code === key);
+    const shared = value.length > MAX_LABEL && (sharing.get(key)?.size ?? 0) > 1;
+    if (matches.length === 0) unknown.push(value);
+    else if (matches.length > 1 || shared) ambiguous.push(value);
+    else map[value] = matches[0]!.code;
   }
-  return { map, unknown };
+  return { map, unknown, ambiguous };
+};
+
+/** Values as a note names them: the first few, cut short. */
+const listed = (values: readonly string[]) => {
+  const names = values
+    .slice(0, MAX_LISTED)
+    .map(value =>
+      value.length > MAX_LISTED_LENGTH ? `${value.slice(0, MAX_LISTED_LENGTH)}…` : value
+    );
+  return `${names.join(', ')}${values.length > MAX_LISTED ? ' …' : ''}`;
 };
 
 /**
@@ -232,6 +266,9 @@ export const draftFromAnswer = (
       item.attribute === raw ? [profileOf.get(item.column)!].filter(Boolean) : []
     );
 
+  /** The option codes of new attributes, by the code the model used and the value in lower case. */
+  const optionCodes = new Map<string, ReadonlyMap<string, string>>();
+
   /** The type and settings of a new attribute; a type that cannot be set up becomes a simpler one. */
   const typed = (proposed: Answered): Pick<DraftAttribute, 'type' | 'config'> => {
     const { type, label } = proposed;
@@ -267,7 +304,9 @@ export const draftFromAnswer = (
         notes.push(`${label} became text, as the sample has no values to make options of`);
         return text;
       }
-      return { type, config: { options: optionsOf(values) } };
+      const { options, codes } = optionsOf(values);
+      optionCodes.set(proposed.code, codes);
+      return { type, config: { options } };
     }
     if (type === 'price') {
       const currencies = [...new Set(proposed.currencies)].filter(c => /^[A-Z]{3}$/.test(c));
@@ -379,15 +418,25 @@ export const draftFromAnswer = (
     const attribute = item?.attribute ? attributeByRaw.get(item.attribute) : undefined;
     const choice = attribute?.type === 'select' || attribute?.type === 'multi_select';
     let map: Record<string, string> | null = null;
-    if (attribute && choice && profile.values !== null) {
-      const values = itemsIn(profile.values, attribute.type === 'multi_select');
-      const { options } = attribute.config as { options: Option[] };
-      const mapped = valueMap(values, options);
-      map = mapped.map;
-      if (mapped.unknown.length > 0) {
-        notes.push(
-          `${attribute.label} has no option for: ${mapped.unknown.slice(0, 10).join(', ')}${mapped.unknown.length > 10 ? ' …' : ''}`
-        );
+    if (item?.attribute && attribute && choice && profile.values !== null) {
+      const multiple = attribute.type === 'multi_select';
+      const values = itemsIn(profile.values, multiple);
+      const codes = optionCodes.get(item.attribute);
+      if (codes) {
+        map = Object.fromEntries(values.map(value => [value, codes.get(value.toLowerCase())!]));
+      } else {
+        const { options } = attribute.config as { options: Option[] };
+        const all = columnsOf(item.attribute).flatMap(c => itemsIn(c.values ?? [], multiple));
+        const matched = matchOptions(values, options, all);
+        map = matched.map;
+        if (matched.unknown.length > 0) {
+          notes.push(`${attribute.label} has no option for: ${listed(matched.unknown)}`);
+        }
+        if (matched.ambiguous.length > 0) {
+          notes.push(
+            `${attribute.label} has more than one possible match for: ${listed(matched.ambiguous)}`
+          );
+        }
       }
     }
     return {

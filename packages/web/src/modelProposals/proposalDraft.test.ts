@@ -159,6 +159,32 @@ describe('settings', () => {
     const changed = configureAttribute(draft, 3, { options: [{ code: 'rd', label: 'Red' }] });
     expect(changed.columns[3]!.value_map).toEqual({ Red: 'rd' });
   });
+
+  it('follows options with the same label only when it is certain which is which', () => {
+    const label = 'Long';
+    const twins: ModelDraft = {
+      ...draft,
+      attributes: [
+        attribute('material', ['basics'], {
+          type: 'select',
+          config: {
+            options: [
+              { code: 'one', label },
+              { code: 'two', label }
+            ]
+          }
+        })
+      ],
+      columns: [column('Material', 'material', { 'Long X': 'one', 'Long Y': 'two' })]
+    };
+    const mapWith = (...codes: string[]) =>
+      configureAttribute(twins, 0, { options: codes.map(code => ({ code, label })) }).columns[0]!
+        .value_map;
+    expect(mapWith('one', 'second')).toEqual({ 'Long X': 'one', 'Long Y': 'second' });
+    expect(mapWith('first', 'two')).toEqual({ 'Long X': 'first', 'Long Y': 'two' });
+    expect(mapWith('first', 'second')).toEqual({});
+    expect(mapWith('second')).toEqual({});
+  });
 });
 
 describe('localizeColumn', () => {
