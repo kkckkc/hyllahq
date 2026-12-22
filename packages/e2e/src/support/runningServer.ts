@@ -72,7 +72,7 @@ const createClient = (url: string, token?: string): Api =>
   );
 
 /**
- * Seeds a fresh database with the demo data and starts the real server against it. The global
+ * Seeds a fresh database with the small test dataset and starts the real server against it. The global
  * setup does this once per driver, so that the test files share the cost of starting the server.
  */
 export const startServer = async (
@@ -94,7 +94,7 @@ export const startServer = async (
       : { SQLITE_PATH: join(directory, `${randomUUID()}.db`) })
   };
 
-  await run(['bootstrap'], env);
+  await run(['bootstrap', '--dataset', 'test'], env);
 
   const child: ChildProcess = spawn('pnpm', ['start'], {
     cwd: serverDir,

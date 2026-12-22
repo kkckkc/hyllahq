@@ -24,40 +24,43 @@ export const parentsFirst = (tables: string[], references: { child: string; pare
 };
 
 /**
- * Adds `test_reset.run()` to a freshly migrated database, which puts its tables back the way they
- * are now: empty, apart from the rows the migrations inserted. Clones of the database inherit it.
+ * Captures the current rows of a migrated or seeded test database in `test_reset.run()`.
+ * Clones of the database inherit the snapshot; a seeded fixture replaces the inherited snapshot.
  * It deletes rather than truncates, as TRUNCATE is slow for many small tables.
  */
 export const installResetFunction = async (url: string) => {
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
-    const tables = await sql<{ name: string }[]>`
+    await sql.begin(async tx => {
+      const tables = await tx<{ name: string }[]>`
       SELECT tablename AS name FROM pg_tables
       WHERE schemaname = 'public' AND tablename <> 'schema_migrations'`;
-    const references = await sql<{ child: string; parent: string }[]>`
+      const references = await tx<{ child: string; parent: string }[]>`
       SELECT child.relname AS child, parent.relname AS parent FROM pg_constraint
       JOIN pg_class child ON child.oid = conrelid
       JOIN pg_class parent ON parent.oid = confrelid
       WHERE contype = 'f'`;
-    const ordered = parentsFirst(
-      tables.map(table => table.name),
-      references
-    );
+      const ordered = parentsFirst(
+        tables.map(table => table.name),
+        references
+      );
 
-    await sql`CREATE SCHEMA test_reset`;
-    const inserts: string[] = [];
-    for (const table of ordered) {
-      const name = quote(table);
-      const [seeded] = await sql.unsafe(`SELECT 1 FROM public.${name} LIMIT 1`);
-      if (!seeded) continue;
-      await sql.unsafe(`CREATE TABLE test_reset.${name} AS TABLE public.${name}`);
-      inserts.push(`INSERT INTO public.${name} SELECT * FROM test_reset.${name};`);
-    }
-    const deletes = ordered.toReversed().map(table => `DELETE FROM public.${quote(table)};`);
-    await sql.unsafe(`
+      await tx`DROP SCHEMA IF EXISTS test_reset CASCADE`;
+      await tx`CREATE SCHEMA test_reset`;
+      const inserts: string[] = [];
+      for (const table of ordered) {
+        const name = quote(table);
+        const [seeded] = await tx.unsafe(`SELECT 1 FROM public.${name} LIMIT 1`);
+        if (!seeded) continue;
+        await tx.unsafe(`CREATE TABLE test_reset.${name} AS TABLE public.${name}`);
+        inserts.push(`INSERT INTO public.${name} SELECT * FROM test_reset.${name};`);
+      }
+      const deletes = ordered.toReversed().map(table => `DELETE FROM public.${quote(table)};`);
+      await tx.unsafe(`
       CREATE FUNCTION test_reset.run() RETURNS void LANGUAGE sql AS $reset$
         ${[...deletes, ...inserts].join('\n        ')}
       $reset$`);
+    });
   } finally {
     await sql.end();
   }

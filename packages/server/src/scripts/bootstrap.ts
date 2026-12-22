@@ -25,10 +25,15 @@ const main = async () => {
     options: {
       username: { type: 'string' },
       password: { type: 'string' },
-      email: { type: 'string' }
+      email: { type: 'string' },
+      dataset: { type: 'string', default: 'demo' }
     }
   });
   const config = loadDbConfig(process.env);
+  const dataset = values.dataset;
+  if (dataset !== 'demo' && dataset !== 'test') {
+    throw new Error('Provide --dataset demo or --dataset test');
+  }
 
   const username = values.username ?? process.env['ADMIN_USERNAME'];
   const password = values.password ?? process.env['ADMIN_PASSWORD'];
@@ -64,7 +69,7 @@ const main = async () => {
     if (await seedDemoEntityTypes(db))
       console.log('Added the product, brand and material entity types.');
 
-    const entities = await seedDemoEntities(db);
+    const entities = await seedDemoEntities(db, 'default', dataset);
     console.log(
       `Added ${entities.products} products, ${entities.variants} variants, ${entities.brands} brands and ${entities.materials} materials.`
     );
@@ -83,7 +88,7 @@ const main = async () => {
     const requirements = await seedDemoRequirements(db);
     console.log(`Added ${requirements} required attributes per channel.`);
 
-    const trees = await seedDemoCategories(db);
+    const trees = await seedDemoCategories(db, 'default', dataset);
     console.log(`Added ${trees.trees} category trees with ${trees.categories} categories.`);
 
     const relations = await seedDemoRelations(db);

@@ -315,10 +315,17 @@ const recordCount = ({ colours }: DemoProduct) =>
 
 export const demoItemId = (index: number) => `ITEM-${String(index + 1).padStart(4, '0')}`;
 
-let offset = 0;
-// Seed the original trees first to preserve their ERP identifiers, including each variant.
-export const demoProducts = [...originals, ...generated].map(product => {
-  const erpId = demoItemId(offset);
-  offset += recordCount(product);
-  return { ...product, erpId };
-});
+const withErpIds = (products: DemoProduct[]) => {
+  let offset = 0;
+  return products.map(product => {
+    const erpId = demoItemId(offset);
+    offset += recordCount(product);
+    return { ...product, erpId };
+  });
+};
+
+export type SeedDataset = 'test' | 'demo';
+
+// The original trees cover the test scenarios and keep their ERP identifiers in both datasets.
+export const testProducts = withErpIds(originals);
+export const demoProducts = withErpIds([...originals, ...generated]);

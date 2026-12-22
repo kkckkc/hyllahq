@@ -62,6 +62,9 @@ assortments, three category trees, and English and Swedish values. Four sample p
 in the asset library and on their products when file storage is configured. Bootstrap reuses the
 same storage keys for those photos and skips media with in-memory storage.
 
+Use `pnpm bootstrap --dataset test` with the same development database and admin options to load
+the compact catalog used by automated API tests, with five product models and their nine variants.
+
 The following local accounts all use the demo password `Cedar-trail-62`. Bootstrap prints the
 actual usernames if it needs to add a suffix to avoid a collision.
 
@@ -988,8 +991,10 @@ To keep them fast, migrations are not run per test:
 
 1. A vitest global setup (`contract-tests/globalSetup.ts`) creates a template database, `hh_tpl_<id>`,
    and applies all migrations to it once per run. It is dropped when the run ends.
-2. Each test clones the template with `CREATE DATABASE test_<id> TEMPLATE hh_tpl_<id>`
-   (`contract-tests/databases.ts`), which is a file copy, and drops the clone afterwards.
+2. Tests reuse a clone of the template within each test file, restoring the migrated tables before
+   each use. The global setup drops the clones at the end of the run.
+3. `seededTestDatabase()` keeps a separate snapshot of the populated tables for each fixture, so
+   repeated tests can restore the seed data instead of creating it again.
 
 Requirements and behaviour:
 

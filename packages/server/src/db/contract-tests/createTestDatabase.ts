@@ -9,6 +9,7 @@ import {
   testDatabaseName,
   withDatabaseName
 } from './postgresTemplate';
+import { installResetFunction } from './resetFunction';
 
 export type TestDatabase = {
   db: DatabaseAdapter;
@@ -22,16 +23,9 @@ let sqliteImage: Buffer | undefined;
 /** Clones that no test is using. Vitest isolates modules, so each test file has its own. */
 const idle: string[] = [];
 
-/** An empty database made from the template: a reused clone, reset, or a new one. */
-const acquireClone = async (url: string, template: string) => {
-  const reused = idle.pop();
-  if (reused) {
-    await resetPostgresDatabase(url, reused);
-    return reused;
-  }
-  const name = testDatabaseName(template);
-  await createPostgresDatabase(url, name, template);
-  return name;
+type SeededFixture = {
+  idle: string[];
+  seed: (db: DatabaseAdapter) => Promise<void>;
 };
 
 /**
@@ -39,19 +33,35 @@ const acquireClone = async (url: string, template: string) => {
  * once, and reset between them. The global setup drops the clones when the run ends.
  * Without a template (global setup not run) each test falls back to a fresh schema.
  */
-export const createPostgresTestDatabase = async (url: string): Promise<TestDatabase> => {
+export const createPostgresTestDatabase = async (
+  url: string,
+  fixture?: SeededFixture
+): Promise<TestDatabase> => {
   const template = process.env['TEST_DATABASE_TEMPLATE'];
 
   if (template) {
-    const name = await acquireClone(url, template);
+    const pool = fixture?.idle ?? idle;
+    const reused = pool.pop();
+    const name = reused ?? testDatabaseName(template);
+    if (reused) await resetPostgresDatabase(url, name);
+    else await createPostgresDatabase(url, name, template);
     const postgresConnection = { url: withDatabaseName(url, name) };
     const db = await createDatabase({ driver: 'postgres', url: postgresConnection.url });
+    if (!reused && fixture) {
+      try {
+        await fixture.seed(db);
+        await installResetFunction(postgresConnection.url);
+      } catch (error) {
+        await db.core.close();
+        throw error;
+      }
+    }
     return {
       db,
       postgresConnection,
       dispose: async () => {
         await db.core.close();
-        idle.push(name);
+        pool.push(name);
       }
     };
   }
@@ -62,7 +72,7 @@ export const createPostgresTestDatabase = async (url: string): Promise<TestDatab
   const postgresConnection = { url, schema: name };
   const db = await createDatabase({ driver: 'postgres', ...postgresConnection });
 
-  return {
+  const result = {
     db,
     postgresConnection,
     dispose: async () => {
@@ -71,6 +81,23 @@ export const createPostgresTestDatabase = async (url: string): Promise<TestDatab
       await admin.end();
     }
   };
+  if (fixture) {
+    try {
+      await fixture.seed(db);
+    } catch (error) {
+      await result.dispose();
+      throw error;
+    }
+  }
+  return result;
+};
+
+const openPostgresTestDatabase = async (fixture?: SeededFixture): Promise<DatabaseAdapter> => {
+  const url = process.env['TEST_DATABASE_URL'];
+  if (!url) throw new Error('TEST_DATABASE_URL is required when TEST_DB_DRIVER=postgres');
+
+  const { db, dispose } = await createPostgresTestDatabase(url, fixture);
+  return { ...db, core: { ...db.core, close: dispose } };
 };
 
 /**
@@ -83,31 +110,31 @@ export const createTestDatabase = async (): Promise<DatabaseAdapter> => {
     return createSqliteDatabase(':memory:', sqliteImage);
   }
 
-  const url = process.env['TEST_DATABASE_URL'];
-  if (!url) throw new Error('TEST_DATABASE_URL is required when TEST_DB_DRIVER=postgres');
-
-  const { db, dispose } = await createPostgresTestDatabase(url);
-  return { ...db, core: { ...db.core, close: dispose } };
+  return openPostgresTestDatabase();
 };
 
 /**
  * Like {@link createTestDatabase}, for tests that all start from the same seeded data. On SQLite the
- * seed runs once per test file and later calls open a copy of the result; on PostgreSQL it runs
- * every time.
+ * seed runs once and later calls open a copy of the result. On PostgreSQL each clone is seeded once
+ * and reset to that fixture's snapshot before reuse. Without global setup it seeds each fresh schema.
  */
 export const seededTestDatabase = (seed: (db: DatabaseAdapter) => Promise<void>) => {
   let seeded: Buffer | undefined;
+  const fixture: SeededFixture = { idle: [], seed };
   return async (): Promise<DatabaseAdapter> => {
     if (process.env['TEST_DB_DRIVER'] === 'postgres') {
-      const db = await createTestDatabase();
-      await seed(db);
-      return db;
+      return openPostgresTestDatabase(fixture);
     }
     if (seeded) return createSqliteDatabase(':memory:', seeded);
     sqliteImage ??= migratedSqliteImage();
     const db = createSqliteDatabase(':memory:', sqliteImage);
-    await seed(db);
-    seeded = db.serialize();
+    try {
+      await seed(db);
+      seeded = db.serialize();
+    } catch (error) {
+      await db.core.close();
+      throw error;
+    }
     return db;
   };
 };

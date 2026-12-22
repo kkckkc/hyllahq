@@ -10,7 +10,7 @@ import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher'
 import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
 import { createJwtTokenService } from '@hyllahq/server/auth/jwtTokenService';
 import { loadServerConfig } from '@hyllahq/server/config';
-import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
+import { seededTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { ingestAsset, replaceAssetFile } from '@hyllahq/server/domain/assets/assetService';
 import { setLocaleFile } from '@hyllahq/server/domain/assets/assetLocaleFiles';
@@ -31,7 +31,8 @@ let db: DatabaseAdapter;
 let storage: FileStorage;
 let app: ReturnType<typeof createApp>;
 let cookie: string;
-const ids: Record<string, string> = {};
+let ids: Record<string, string> = {};
+let initialIds: Record<string, string>;
 
 const callAs = (as: string, method: string, path: string, body?: unknown) =>
   app.request(`/api${path}`, {
@@ -142,11 +143,9 @@ const shopValues = async (entityId: string) => {
 const shopAttribute = async (code: string) =>
   (await db.attributes.listAttributes('shop', true)).find(one => one.code === code)!;
 
-beforeEach(async () => {
-  db = await createTestDatabase();
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password: 'correct horse' });
+const createApplication = () => {
   storage = createMemoryStorage();
-  app = createApp({
+  return createApp({
     db,
     storage,
     config,
@@ -154,6 +153,13 @@ beforeEach(async () => {
     authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
     tokenService: createJwtTokenService(config.jwt)
   });
+};
+
+const createDatabase = seededTestDatabase(async seeded => {
+  db = seeded;
+  ids = {};
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password: 'correct horse' });
+  app = createApplication();
   cookie = await login('admin');
   await post('/workspaces', { id: 'shop', name: 'Shop' });
 
@@ -217,6 +223,13 @@ beforeEach(async () => {
   }
   ids['cap'] = await create({ entity_type_id: type.id });
   await setValue(hq, ids['cap'], ids['name']!, 'Cap', 'en');
+  initialIds = { ...ids };
+});
+
+beforeEach(async () => {
+  db = await createDatabase();
+  ids = { ...initialIds };
+  app = createApplication();
 });
 
 afterEach(async () => {
