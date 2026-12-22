@@ -459,19 +459,6 @@ export const CatalogPage = ({
             </Select>
           )}
         </div>
-        {canEdit && (
-          <Button
-            onClick={() =>
-              void navigate({
-                to: '/$workspace/catalog/$entityTypeId/new',
-                params: { workspace, entityTypeId }
-              })
-            }
-          >
-            <PlusIcon />
-            {t('catalog.newRecord')}
-          </Button>
-        )}
       </div>
       <div className={styles.columns}>
         {facetsOpen && (
@@ -507,6 +494,19 @@ export const CatalogPage = ({
             title={entityType.label}
             subtitle={records.data ? t('catalog.records', { count: total }) : undefined}
           >
+            {canEdit && (
+              <Button
+                onClick={() =>
+                  void navigate({
+                    to: '/$workspace/catalog/$entityTypeId/new',
+                    params: { workspace, entityTypeId }
+                  })
+                }
+              >
+                <PlusIcon />
+                {t('catalog.newRecord')}
+              </Button>
+            )}
             <Menu>
               <MenuTrigger
                 render={
