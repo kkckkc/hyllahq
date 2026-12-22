@@ -4,6 +4,7 @@ import type {
   FacetValue
 } from '@hyllahq/api-types/entitiesContract';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
+import type { IdentifierType } from '@hyllahq/api-types/identifierTypes';
 import type { ListingStatus, SignalKind } from '@hyllahq/api-types/signalsContract';
 
 export type EntityTypeDb = {
@@ -17,6 +18,13 @@ export type EntityTypeDb = {
   sort_order: number;
   created_at: Date;
   updated_at: Date;
+};
+
+/** An external identifier the records of an entity type can have; `code` is its system. */
+export type IdentifierTypeDb = IdentifierType & {
+  workspace_id: string;
+  entity_type_id: string;
+  sort_order: number;
 };
 
 export type FamilyDb = {
@@ -89,6 +97,8 @@ export type EntityMatchFilter = {
   in_catalogs?: readonly string[];
   /** Only entities that, or whose variants, are in one of these categories or one below them. */
   category_ids?: readonly string[];
+  /** Only entities that, or whose variants, have an external identifier in this system. */
+  identifier_system?: string;
   /**
    * Only entities in the channel's catalog; also the channel `attribute_filters` read, with the
    * values for its catalog where it has none of its own.
@@ -228,6 +238,21 @@ export type EntitiesDatabase = {
   listEntityTypeGroups(workspaceId: string): Promise<GroupLinkDb[]>;
   /** Replaces the base groups. Unknown groups throw a `foreign` DatabaseError. */
   setEntityTypeGroups(workspaceId: string, entityTypeId: string, groupIds: string[]): Promise<void>;
+
+  /** Of one entity type, or of all, in their order. */
+  listIdentifierTypes(workspaceId: string, entityTypeId?: string): Promise<IdentifierTypeDb[]>;
+  /** The type, which cannot be deleted by others until the transaction ends. */
+  lockIdentifierType(
+    workspaceId: string,
+    entityTypeId: string,
+    code: string
+  ): Promise<IdentifierTypeDb | null>;
+  /** Added after the others. Throws a DatabaseError with code `unique` when the code is taken. */
+  createIdentifierType(identifierType: Omit<IdentifierTypeDb, 'sort_order'>): Promise<void>;
+  updateIdentifierType(identifierType: Omit<IdentifierTypeDb, 'sort_order'>): Promise<boolean>;
+  deleteIdentifierType(workspaceId: string, entityTypeId: string, code: string): Promise<boolean>;
+  /** How many entities of the type, variants and archived ones too, have identifiers per system. */
+  countIdentifierUse(workspaceId: string, entityTypeId: string): Promise<Map<string, number>>;
 
   listFamilies(workspaceId: string, entityTypeId?: string): Promise<FamilyDb[]>;
   getFamily(workspaceId: string, id: string): Promise<FamilyDb | null>;

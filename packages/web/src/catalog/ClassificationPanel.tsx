@@ -24,7 +24,7 @@ export const ClassificationPanel = ({
       <CatalogsPanel entityId={entityId} canEdit={canEdit} inherited={isVariant} />
       <CategoriesPanel entityId={entityId} canEdit={canEdit} />
       {!isVariant && <AiClassificationSuggestions entityId={entityId} canEdit={canEdit} />}
-      <IdentifiersPanel entityId={entityId} canEdit={canEdit} />
+      <IdentifiersPanel entityId={entityId} entityTypeCode={entityTypeCode} canEdit={canEdit} />
     </div>
     <div className={`${styles.column} ${styles.wide}`}>
       <RelationsPanel

@@ -504,7 +504,13 @@
 }
 
 .systemInput {
-  width: 6rem;
+  max-width: 12rem;
+  padding: 0.375rem 0.5rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
 }
 
 .inlineError {

@@ -1,0 +1,32 @@
+import { z } from 'zod';
+import { isValidGtin } from './validation';
+
+/** The code of an identifier type is the `system` of the identifiers of that type. */
+export const IDENTIFIER_TYPE_CODE = /^[a-z0-9_-]{1,64}$/;
+
+export const identifierTypeCodeSchema = z
+  .string()
+  .regex(
+    IDENTIFIER_TYPE_CODE,
+    'Use at most 64 lower case letters, digits, underscores and hyphens'
+  );
+
+export const identifierFormats = ['text', 'digits', 'gtin'] as const;
+export const identifierFormatSchema = z
+  .enum(identifierFormats)
+  .describe('What an identifier must look like: any text, digits only, or a GTIN');
+
+export const identifierTypeSchema = z.object({
+  code: identifierTypeCodeSchema.describe('The system the identifiers belong to, e.g. erp or gtin'),
+  label: z.string().min(1).max(200),
+  format: identifierFormatSchema
+});
+
+export type IdentifierFormat = z.infer<typeof identifierFormatSchema>;
+export type IdentifierType = z.infer<typeof identifierTypeSchema>;
+
+export const matchesIdentifierFormat = (format: IdentifierFormat, value: string) => {
+  if (format === 'digits') return /^[0-9]+$/.test(value);
+  if (format === 'gtin') return isValidGtin(value);
+  return true;
+};

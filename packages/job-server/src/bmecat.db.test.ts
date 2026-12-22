@@ -5,6 +5,7 @@ import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
 import { createJwtTokenService } from '@hyllahq/server/auth/jwtTokenService';
 import { loadServerConfig } from '@hyllahq/server/config';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
+import { allowIdentifiers } from '@hyllahq/server/db/contract-tests/identifierTypes';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { etimRelease } from '@hyllahq/server/domain/categories/taxonomy/etimFixture';
@@ -108,6 +109,7 @@ beforeEach(async () => {
     created_at: now,
     updated_at: now
   });
+  await allowIdentifiers(db, typeId, 'supplier_aid');
   await db.entities.createFamily({
     id: familyId,
     workspace_id: 'default',

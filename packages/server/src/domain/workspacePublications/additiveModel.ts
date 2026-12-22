@@ -193,9 +193,23 @@ export const additiveModel = (
     entity_types: [
       ...(current.entity_types ?? []).map(mine => {
         const published = theirs.types.get(mine.code);
-        if (published === undefined || mine.plugin !== null) return mine;
+        if (published === undefined) return mine;
+        const newIdentifierTypes = missingFrom(
+          mine.identifier_types ?? [],
+          published.identifier_types ?? [],
+          earlier.types.get(mine.code)?.identifier_types ?? [],
+          codeOf
+        );
+        const extended =
+          newIdentifierTypes.length === 0
+            ? mine
+            : {
+                ...mine,
+                identifier_types: [...(mine.identifier_types ?? []), ...newIdentifierTypes]
+              };
+        if (mine.plugin !== null) return extended;
         return {
-          ...mine,
+          ...extended,
           base_groups: withGroups(
             mine.base_groups,
             published.base_groups,

@@ -114,7 +114,11 @@ beforeEach(async () => {
     send<{ id: string; default_family_id: string }>('POST', `${base}/entity-types`, {
       code,
       label,
-      base_group_ids: [groups.open, groups.closed]
+      base_group_ids: [groups.open, groups.closed],
+      identifier_types: [
+        { code: 'erp', label: 'ERP', format: 'text' },
+        { code: 'gtin', label: 'GTIN', format: 'text' }
+      ]
     });
   const clothing = await type('clothing', 'Clothing');
   const gear = await type('gear', 'Gear');

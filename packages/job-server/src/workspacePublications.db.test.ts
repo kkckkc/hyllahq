@@ -317,6 +317,30 @@ it('archives withdrawn records with their local work, and restores them', async 
   expect((await received(ids['shirtS']!))!.status).toBe('draft');
 });
 
+it('brings identifier types along, and reports identifiers this workspace does not take', async () => {
+  const id = await connect([ids['cap']!]);
+  await publish(id);
+  const cap = (await received(ids['cap']!))!;
+  const define = (base: string, type: string, code: string, format = 'text') =>
+    post(`${base}/entity-types/${type}/identifier-types`, { code, label: code, format });
+  for (const code of ['erp', 'sku']) await define(hq, ids['product']!, code);
+  await define(shop, cap.entity_type_id, 'sku', 'digits');
+  for (const system of ['erp', 'sku']) {
+    await json(
+      call('POST', `${hq}/entities/${ids['cap']}/identifiers`, { system, identifier: 'A-1' })
+    );
+  }
+  const number = await publish(id);
+
+  expect(await db.externalIdentifiers.listForEntity('shop', cap.id)).toMatchObject([
+    { system: 'erp', id: 'A-1' }
+  ]);
+  const version = await versionOf(id, number);
+  expect(await db.jobs.listRecordErrors(version.apply.run_id!, 0, 10)).toMatchObject([
+    { code: 'identifier_format' }
+  ]);
+});
+
 it('withdraws what is archived or deleted upstream, and respects what is decided here', async () => {
   const id = await connect([ids['shirt']!, ids['cap']!]);
   await publish(id);

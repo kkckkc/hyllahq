@@ -199,7 +199,11 @@ beforeEach(async () => {
   const type = await ok('POST', `${base}/entity-types`, {
     code: 'product',
     label: 'Product',
-    base_group_ids: [groupId]
+    base_group_ids: [groupId],
+    identifier_types: [
+      { code: 'erp', label: 'ERP', format: 'text' },
+      { code: 'gtin', label: 'GTIN', format: 'text' }
+    ]
   });
   typeId = type.id;
   related = await attribute('related', {

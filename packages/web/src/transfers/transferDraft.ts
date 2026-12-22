@@ -1,3 +1,4 @@
+import { IDENTIFIER_TYPE_CODE } from '@hyllahq/api-types/identifierTypes';
 import { format, t } from '../i18n/i18n';
 import type { ImportSource } from '@hyllahq/api-types/importSourcesContract';
 import {
@@ -64,8 +65,6 @@ export type ColumnDraft = {
   reference_system?: string;
 };
 
-const SYSTEM_CODE = /^[a-z0-9_-]{1,64}$/;
-
 /**
  * A first guess at the mapping of a column from its header: `code`, or `code@locale`, optionally
  * followed by `#channel`, as exports write them; else the attribute's code or label in any case.
@@ -116,10 +115,10 @@ export const withAttribute = (
     attribute?.scopable && keep.catalog === '*' ? (keep.channel === '*' ? '' : keep.channel) : '*'
 });
 
-/** A guess at the identifier system of a column, e.g. `erp` for a column named ERP. */
-export const guessSystem = (column: string) => {
+/** The defined identifier system a column is named after, e.g. `erp` for a column named ERP. */
+export const guessSystem = (column: string, systems: readonly string[]) => {
   const code = column.trim().toLowerCase();
-  return SYSTEM_CODE.test(code) ? code : '';
+  return systems.includes(code) ? code : '';
 };
 
 /** What is missing before an import can start, or null when it can. */
@@ -128,7 +127,7 @@ export const mappingProblem = (
   match: { column: string; system: string }
 ): string | null => {
   if (match.column === '') return t('transfers.chooseIdentifierColumn');
-  if (!SYSTEM_CODE.test(match.system)) {
+  if (!IDENTIFIER_TYPE_CODE.test(match.system)) {
     return t('transfers.nameTheSystem');
   }
   const mapped = drafts.filter(draft => draft.attribute_id !== null);
@@ -144,7 +143,7 @@ export const mappingProblem = (
     if (link?.kind === 'asset' && link.role_code === '') {
       return t('transfers.chooseAssetRole', { column });
     }
-    if (link && 'system' in link && !SYSTEM_CODE.test(link.system)) {
+    if (link && 'system' in link && !IDENTIFIER_TYPE_CODE.test(link.system)) {
       return t('transfers.nameReferenceSystem', { column });
     }
   }
@@ -158,7 +157,8 @@ export const mappingProblem = (
   );
   if (unmapped) return t('transfers.chooseOptions', { column: unmapped.column });
   const system = mapped.find(
-    draft => draft.reference_system !== undefined && !SYSTEM_CODE.test(draft.reference_system)
+    draft =>
+      draft.reference_system !== undefined && !IDENTIFIER_TYPE_CODE.test(draft.reference_system)
   );
   if (system) return t('transfers.nameReferenceSystem', { column: system.column });
   return null;

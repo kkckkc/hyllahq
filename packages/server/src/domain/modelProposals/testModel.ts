@@ -45,6 +45,7 @@ export const testModel = (): ModelDocument => ({
       sort_order: 2,
       plugin: null,
       base_groups: ['basics'],
+      identifier_types: [],
       requirements: []
     },
     {
@@ -54,6 +55,7 @@ export const testModel = (): ModelDocument => ({
       sort_order: 3,
       plugin: 'dpp',
       base_groups: [],
+      identifier_types: [],
       requirements: []
     }
   ],

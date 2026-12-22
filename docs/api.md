@@ -89,6 +89,7 @@ text is ranked among the first 5000 matching values only.
 | `status`, `catalog`                       | with that status or catalog                                        |
 | `family_ids`                              | in any of the families                                             |
 | `category_ids`                            | that, or whose variants, are in any of the categories or below one |
+| `identifier_system`                       | that, or whose variants, have an identifier in the system          |
 | `channel`                                 | in the channel's catalog; all of them when the channel has none    |
 | `attribute_filters`                       | where the record or a variant below it holds a matching value      |
 | `outdated_locale`                         | with an outdated translation into the locale                       |
@@ -144,7 +145,8 @@ to send back to set the record. Values the caller may not read are left out.
 
 - `match`: by id or by identifier.
 - `create`: optional; how to create the record when nothing matches. Only a match by identifier
-  can create, and the identifier is attached to the new record. A variant names its `parent` by
+  can create, and the identifier is attached to the new record, so its `system` must be an identifier
+  type of the entity type. A variant names its `parent` by
   id or identifier, and may name a record created earlier in the same call.
 - `status`: optional.
 - `values`: `{ attribute_id, locale, channel, value }`. `locale` and `channel` default to `*`, and

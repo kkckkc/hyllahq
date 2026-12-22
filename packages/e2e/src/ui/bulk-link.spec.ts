@@ -6,8 +6,14 @@ test('links files to a record by their names, after a preview', async ({ page })
     id: string;
     code: string;
   }[];
+  const product = types.find(type => type.code === 'product')!;
+  const defined = await page.request.post(`${base}/entity-types/${product.id}/identifier-types`, {
+    data: { code: 'bulk', label: 'Bulk', format: 'text' }
+  });
+  // Another run may have defined it
+  expect([201, 409]).toContain(defined.status());
   const created = await page.request.post(`${base}/entities`, {
-    data: { entity_type_id: types.find(type => type.code === 'product')!.id }
+    data: { entity_type_id: product.id }
   });
   expect(created.ok()).toBe(true);
   const { id } = (await created.json()) as { id: string };
@@ -27,7 +33,7 @@ test('links files to a record by their names, after a preview', async ({ page })
   await dialog
     .getByLabel('Files')
     .setInputFiles([file('BULK-1_certificate.pdf'), file('NOPE_certificate.pdf')]);
-  await dialog.getByLabel('Identifier system').fill('bulk');
+  await dialog.getByLabel('Identifier system').selectOption('bulk');
   await dialog.getByRole('button', { name: 'Preview' }).click();
 
   await expect(dialog.getByRole('row', { name: /NOPE_certificate/ })).toContainText(

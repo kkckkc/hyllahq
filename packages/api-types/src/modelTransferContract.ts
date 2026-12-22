@@ -12,6 +12,7 @@ import { assetRuleTypeSchema, deliveryModeSchema, renditionSchema } from './asse
 import { assetKindSchema } from './assetsContract';
 import { capabilitySchema } from './permissions';
 import { entityTypeIconSchema } from './entityTypeIcons';
+import { identifierTypeSchema } from './identifierTypes';
 import { criterionKinds } from './quality';
 import { ruleModes } from './rulesContract';
 import { attributeColumnSchema, linkColumnSchema, matchSchema } from './transfersContract';
@@ -74,6 +75,10 @@ export const modelSectionSchemas = {
     sort_order: sortOrder,
     plugin: z.string().nullable(),
     base_groups: codes,
+    identifier_types: z
+      .array(identifierTypeSchema)
+      .optional()
+      .describe('Left as they are when left out'),
     requirements: z.array(requirementSchema)
   }),
   families: z.object({

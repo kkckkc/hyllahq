@@ -525,6 +525,12 @@ Implemented: the primary key is `(workspace_id, system, id)`, so an id is unique
 while an entity can hold several per system. Any entity, parent or variant, can carry identifiers.
 The API lists, adds and removes them per entity, and looks an entity up by `system` and `id`.
 
+The systems are defined per entity type in `entity_type_identifier_type (entity_type, code, label,
+format)`, where `code` is the system. Every write of an identifier checks that its entity type has the
+system and that the identifier has its format (`text`, `digits` or `gtin`). A changed format is only
+checked on new identifiers. A type in use cannot be deleted: a write holds a lock on the type until it
+commits, and a deletion counts the use after it has removed the row. Lot identifiers are not covered.
+
 ### Import sources and delta sync (#13)
 
 An upstream system that sends files is an `import_source (workspace, code, name, match column and

@@ -20,6 +20,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
+import { IdentifierSystemSelect } from '../entities/IdentifierSystemSelect';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { importSourcesKey, importSourcesQuery } from './importSourceQueries';
@@ -188,9 +189,12 @@ const SourceEditor = ({ source, onDone }: { source: ImportSource; onDone: () => 
         </Field>
         <Field>
           <FieldLabel>{t('transfers.identifierSystem')}</FieldLabel>
-          <Input
+          <IdentifierSystemSelect
+            className={styles.select}
+            aria-label={t('transfers.identifierSystem')}
             value={match.system}
-            onChange={event => setMatch({ ...match, system: event.target.value })}
+            entityTypeId={create?.entity_type_id}
+            onChange={system => setMatch({ ...match, system })}
           />
         </Field>
       </div>

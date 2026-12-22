@@ -19,6 +19,10 @@ import { createRecord, insertRootEntity, newRootEntity } from '../entities/creat
 import { createRelationChecked, RelationRuleError } from '../relations/relationService';
 import { entityDepth, VariantError } from '../variants/variantTree';
 import { identifierChange } from '../externalIdentifiers/identifierHistory';
+import {
+  IdentifierTypeError,
+  requireIdentifierType
+} from '../externalIdentifiers/identifierService';
 import { type ChangeSetHandle, openChangeSet, recordHistory } from '../history/historyService';
 import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
 import type { JobDefinition } from '../jobs/jobDefinition';
@@ -353,6 +357,13 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
                   values: []
                 },
                 async (within, set, entity) => {
+                  await requireIdentifierType(
+                    within,
+                    workspaceId,
+                    entity.entity_type_id,
+                    payload.match.system,
+                    key
+                  );
                   await within.externalIdentifiers.add({
                     workspace_id: workspaceId,
                     system: payload.match.system,
@@ -372,7 +383,9 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
             entityId = created.id;
             changed = true;
           } catch (error) {
-            if (error instanceof MappingError) return failed(error.code, error.message);
+            if (error instanceof MappingError || error instanceof IdentifierTypeError) {
+              return failed(error.code, error.message);
+            }
             if (
               error instanceof ORPCError ||
               error instanceof VariantError ||
@@ -395,6 +408,13 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           );
           try {
             await inSavepoint(async savepoint => {
+              await requireIdentifierType(
+                savepoint,
+                workspaceId,
+                create.entity_type_id,
+                payload.match.system,
+                key
+              );
               const set = await lazyChangeSet(savepoint);
               await insertRootEntity(
                 savepoint,
@@ -415,6 +435,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
               await refreshCompleteness(savepoint, workspaceId, entity.id);
             });
           } catch (error) {
+            if (error instanceof IdentifierTypeError) return failed(error.code, error.message);
             if (!(error instanceof DatabaseError)) throw error;
             return failed('create_failed', `The record could not be created: ${error.message}`);
           }

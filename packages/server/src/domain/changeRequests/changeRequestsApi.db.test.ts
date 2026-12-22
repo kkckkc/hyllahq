@@ -10,6 +10,7 @@ import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
+import { allowIdentifiers } from '../../db/contract-tests/identifierTypes';
 import { createAdminUser } from '../auth/createAdminUser';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -185,6 +186,7 @@ beforeEach(async () => {
     created_at: now,
     updated_at: now
   });
+  await allowIdentifiers(db, typeId, 'erp', 'gtin');
   await db.entities.createFamily({
     id: familyId,
     workspace_id: 'default',

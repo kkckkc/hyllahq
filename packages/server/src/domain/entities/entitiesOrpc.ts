@@ -12,6 +12,7 @@ import {
   entityTypesContract,
   type Family
 } from '@hyllahq/api-types/entityTypesContract';
+import type { IdentifierType } from '@hyllahq/api-types/identifierTypes';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -23,7 +24,13 @@ import { recordEntityEvent } from './entityAudit';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
-import type { EntityDb, EntityTypeDb, FamilyDb, GroupLinkDb } from './db/entitiesDatabase';
+import type {
+  EntityDb,
+  EntityTypeDb,
+  FamilyDb,
+  GroupLinkDb,
+  IdentifierTypeDb
+} from './db/entitiesDatabase';
 import { projectValues, subtree } from '../values/valueService';
 import { moveVariant, orVariantError, readTree } from '../variants/variantTree';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
@@ -60,16 +67,24 @@ const groupIdsByOwner = (links: GroupLinkDb[]) => {
   return map;
 };
 
+const toIdentifierType = ({ code, label, format }: IdentifierTypeDb): IdentifierType => ({
+  code,
+  label,
+  format
+});
+
 const toEntityType = (
   { workspace_id, ...entityType }: EntityTypeDb,
   baseGroupIds: string[],
   defaultFamilyId: string,
+  identifierTypes: IdentifierType[],
   warnings: string[] = []
 ): EntityType => ({
   ...entityType,
   workspace: workspace_id,
   base_group_ids: baseGroupIds,
   default_family_id: defaultFamilyId,
+  identifier_types: identifierTypes,
   ...(warnings.length > 0 ? { warnings } : {}),
   created_at: entityType.created_at.toISOString(),
   updated_at: entityType.updated_at.toISOString()
@@ -96,14 +111,16 @@ export const toEntity = ({ workspace_id, ...entity }: EntityDb): Entity => ({
 });
 
 const loadEntityType = async (db: DatabaseAdapter, workspace: string, entityType: EntityTypeDb) => {
-  const [groups, defaultFamily] = await Promise.all([
+  const [groups, defaultFamily, identifierTypes] = await Promise.all([
     db.entities.listEntityTypeGroups(workspace),
-    db.entities.getDefaultFamily(workspace, entityType.id)
+    db.entities.getDefaultFamily(workspace, entityType.id),
+    db.entities.listIdentifierTypes(workspace, entityType.id)
   ]);
   return toEntityType(
     entityType,
     groupIdsByOwner(groups).get(entityType.id) ?? [],
-    found(defaultFamily, 'Default family not found').id
+    found(defaultFamily, 'Default family not found').id,
+    identifierTypes.map(toIdentifierType)
   );
 };
 
@@ -190,7 +207,36 @@ const excerpt = (text: string, q: string) => {
 const auditContext = (context: Context, workspaceId: string) =>
   auditContextOf(context.event, workspaceId);
 
+/** Changes the identifier types of an entity type, a plugin's too, and logs what came of it. */
+const changeIdentifierTypes = async <T>(
+  context: Context,
+  { workspace, entity_type_id }: { workspace: string; entity_type_id: string },
+  change: (tx: DatabaseAdapter) => Promise<T>
+) =>
+  context.db.core.transaction(async tx => {
+    const entityType = found(
+      await tx.entities.getEntityType(workspace, entity_type_id),
+      'Entity type not found'
+    );
+    const types = async () =>
+      (await tx.entities.listIdentifierTypes(workspace, entity_type_id)).map(toIdentifierType);
+    const before = await types();
+    const result = await change(tx);
+    await recordAudit(tx, auditContext(context, workspace), [
+      {
+        kind: 'entity_type',
+        targetId: entityType.id,
+        label: entityType.code,
+        action: 'update',
+        old: snapshot(entityType, { identifier_types: before }),
+        new: snapshot(entityType, { identifier_types: await types() })
+      }
+    ]);
+    return result;
+  });
+
 const entityTypes = base.entityTypes;
+const identifierTypes = base.identifierTypes;
 const families = base.families;
 const entities = base.entities;
 
@@ -198,12 +244,14 @@ const router = base.router({
   entityTypes: {
     list: entityTypes.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      const [list, groups, allFamilies] = await Promise.all([
+      const [list, groups, allFamilies, identifierTypes] = await Promise.all([
         context.db.entities.listEntityTypes(input.workspace),
         context.db.entities.listEntityTypeGroups(input.workspace),
-        context.db.entities.listFamilies(input.workspace)
+        context.db.entities.listFamilies(input.workspace),
+        context.db.entities.listIdentifierTypes(input.workspace)
       ]);
       const groupIds = groupIdsByOwner(groups);
+      const typesByOwner = Map.groupBy(identifierTypes, type => type.entity_type_id);
       const defaults = new Map(
         allFamilies.filter(family => family.is_default).map(f => [f.entity_type_id, f.id])
       );
@@ -211,7 +259,8 @@ const router = base.router({
         toEntityType(
           entityType,
           groupIds.get(entityType.id) ?? [],
-          defaults.get(entityType.id) ?? ''
+          defaults.get(entityType.id) ?? '',
+          (typesByOwner.get(entityType.id) ?? []).map(toIdentifierType)
         )
       );
     }),
@@ -236,6 +285,13 @@ const router = base.router({
         });
       }
       await requireGroups(context.db, input.workspace, input.base_group_ids);
+      if (
+        new Set(input.identifier_types.map(({ code }) => code)).size < input.identifier_types.length
+      ) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'Each identifier type needs its own code'
+        });
+      }
       // The type does not exist yet, so only unscoped and plugin groups can pass
       const warnings = await checkGroupScopes(context.db, input.workspace, input.base_group_ids, {
         entity_type_id: '',
@@ -251,6 +307,7 @@ const router = base.router({
             icon: input.icon,
             plugin: null,
             baseGroupIds: input.base_group_ids,
+            identifierTypes: input.identifier_types,
             ...(input.sort_order === undefined ? {} : { sortOrder: input.sort_order })
           });
           await recordAudit(tx, auditContext(context, input.workspace), [
@@ -260,7 +317,8 @@ const router = base.router({
               label: result.entityType.code,
               action: 'create',
               new: snapshot(result.entityType, {
-                base_group_ids: [...new Set(input.base_group_ids)]
+                base_group_ids: [...new Set(input.base_group_ids)],
+                identifier_types: input.identifier_types
               })
             },
             {
@@ -275,7 +333,13 @@ const router = base.router({
         }),
         'Entity type'
       );
-      return toEntityType(entityType, [...new Set(input.base_group_ids)], family.id, warnings);
+      return toEntityType(
+        entityType,
+        [...new Set(input.base_group_ids)],
+        family.id,
+        input.identifier_types,
+        warnings
+      );
     }),
 
     update: entityTypes.update.handler(async ({ input, context }) => {
@@ -339,6 +403,75 @@ const router = base.router({
       );
       return warnings.length > 0 ? { ...reloaded, warnings } : reloaded;
     })
+  },
+
+  identifierTypes: {
+    list: identifierTypes.list.handler(async ({ input, context }) => {
+      const { workspace, entity_type_id } = input;
+      found(
+        await context.db.entities.getEntityType(workspace, entity_type_id),
+        'Entity type not found'
+      );
+      const [types, use] = await Promise.all([
+        context.db.entities.listIdentifierTypes(workspace, entity_type_id),
+        context.db.entities.countIdentifierUse(workspace, entity_type_id)
+      ]);
+      return types.map(type => ({
+        ...toIdentifierType(type),
+        usage_count: use.get(type.code) ?? 0
+      }));
+    }),
+
+    create: identifierTypes.create.handler(async ({ input, context }) => {
+      const { workspace, entity_type_id, code, label, format } = input;
+      return orConflict(
+        changeIdentifierTypes(context, input, async tx => {
+          await tx.entities.createIdentifierType({
+            workspace_id: workspace,
+            entity_type_id,
+            code,
+            label,
+            format
+          });
+          return { code, label, format };
+        }),
+        'Identifier type'
+      );
+    }),
+
+    update: identifierTypes.update.handler(async ({ input, context }) =>
+      changeIdentifierTypes(context, input, async tx => {
+        const { workspace, entity_type_id, code } = input;
+        const current = found(
+          await tx.entities.lockIdentifierType(workspace, entity_type_id, code),
+          'Identifier type not found'
+        );
+        const updated = {
+          ...current,
+          label: input.label ?? current.label,
+          format: input.format ?? current.format
+        };
+        await tx.entities.updateIdentifierType(updated);
+        return toIdentifierType(updated);
+      })
+    ),
+
+    delete: identifierTypes.delete.handler(async ({ input, context }) =>
+      changeIdentifierTypes(context, input, async tx => {
+        const { workspace, entity_type_id, code } = input;
+        // Deleted before use is counted: this waits for identifiers being added, and stops more
+        if (!(await tx.entities.deleteIdentifierType(workspace, entity_type_id, code))) {
+          throw new ORPCError('NOT_FOUND', { message: 'Identifier type not found' });
+        }
+        const used = (await tx.entities.countIdentifierUse(workspace, entity_type_id)).get(code);
+        if (used !== undefined) {
+          throw new ORPCError('CONFLICT', {
+            message: `The identifier type ${code} is in use on ${used} ${used === 1 ? 'record' : 'records'}`
+          });
+        }
+        return { ok: true };
+      })
+    )
   },
 
   families: {

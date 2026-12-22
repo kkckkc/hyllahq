@@ -114,7 +114,11 @@ const setup = async () => {
   const type = await post('/entity-types', {
     code: 'product',
     label: 'Product',
-    base_group_ids: [group.id]
+    base_group_ids: [group.id],
+    identifier_types: [
+      { code: 'erp', label: 'ERP', format: 'text' },
+      { code: 'gtin', label: 'GTIN', format: 'text' }
+    ]
   });
   return { title, type };
 };
@@ -246,6 +250,29 @@ describe('version history API', () => {
     ).toBe(200);
     const response = await call('POST', `${base}/entities/${entity.id}/history/1/restore`);
     expect(response.status).toBe(400);
+  });
+
+  it('refuses to restore an identifier whose type is gone', async () => {
+    const { type } = await setup();
+    const { id } = await post('/entities', { entity_type_id: type.id });
+    const identifiers = `${base}/entities/${id}/identifiers`;
+    await call('POST', identifiers, { system: 'erp', identifier: '42' });
+    const held = (await versions(id))[0]!;
+    await call('DELETE', `${identifiers}/erp/42`);
+    const erp = `${base}/entity-types/${type.id}/identifier-types/erp`;
+    expect((await call('DELETE', erp)).status).toBe(200);
+
+    const restore = () => call('POST', `${base}/entities/${id}/history/${held.sequence}/restore`);
+    const refused = await restore();
+    expect(refused.status).toBe(400);
+    expect(await refused.text()).toContain('cannot have erp identifiers');
+    await post(`/entity-types/${type.id}/identifier-types`, {
+      code: 'erp',
+      label: 'ERP',
+      format: 'text'
+    });
+    expect((await restore()).status).toBe(200);
+    expect(await (await call('GET', identifiers)).json()).toMatchObject([{ id: '42' }]);
   });
 
   it('versions relations, categories and identifiers on the records they concern', async () => {

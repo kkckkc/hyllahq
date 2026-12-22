@@ -8,6 +8,10 @@ import {
   recordLinkChange
 } from '../assets/assetLinkHistory';
 import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
+import {
+  IdentifierTypeError,
+  requireIdentifierType
+} from '../externalIdentifiers/identifierService';
 import { recordEntityEvent } from '../entities/entityAudit';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { rootOf } from '../workspace/recordAccess';
@@ -241,6 +245,14 @@ const restoreOther = async (
     case 'identifier': {
       const [system = '', identifier = ''] = change.target_key.split('|');
       if (old) {
+        const entity = await tx.entities.getEntity(workspaceId, entityId);
+        if (entity === null) throw new RestoreError('The record no longer exists');
+        try {
+          await requireIdentifierType(tx, workspaceId, entity.entity_type_id, system, identifier);
+        } catch (error) {
+          if (error instanceof IdentifierTypeError) throw new RestoreError(error.message);
+          throw error;
+        }
         await tx.externalIdentifiers.add({
           workspace_id: workspaceId,
           system,

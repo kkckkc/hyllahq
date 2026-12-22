@@ -552,6 +552,13 @@ family, parent, status, timestamps) are columns. Administrators manage types and
 `.../entities`. Plugins add types with a namespaced code (`<plugin>.<code>`); see
 [docs/plugins.md](docs/plugins.md).
 
+An entity type lists its identifier types: the external identifiers its records can have, each with a
+code (the `system` of the identifiers), a label and a format (any text, digits only, or a GTIN).
+Identifiers of any other type are refused, by hand, in the API and in imports, so a type without
+identifier types takes none. They are managed under `.../entity-types/{id}/identifier-types`, also for
+the types of plugins, and one can be removed only while no record uses it. The demo products have
+`erp`, `gtin` and `supplier`.
+
 ### Batches and serial items
 
 A product or variant can hold lots (batches and serial items) with their own codes, identifiers and

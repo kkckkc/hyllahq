@@ -87,7 +87,13 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
       groups: sorted(item.groups)
     };
   },
-  entity_types: item => ({ ...item, requirements: sortedBy(item.requirements, requirementKey) }),
+  entity_types: item => ({
+    ...item,
+    ...(item.identifier_types && {
+      identifier_types: sortedBy(item.identifier_types, type => type.code)
+    }),
+    requirements: sortedBy(item.requirements, requirementKey)
+  }),
   families: item => ({ ...item, requirements: sortedBy(item.requirements, requirementKey) }),
   channels: item => ({
     ...item,
@@ -306,7 +312,10 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
   if (result.entity_types) {
     result.entity_types = result.entity_types.flatMap(type => {
       const mine = existing.types.get(type.code);
-      if (mine && mine.plugin !== null) return [mine];
+      // Documents exported before identifier types were added leave the target's alone
+      const identifier_types = type.identifier_types ?? mine?.identifier_types ?? [];
+      // They are the workspace's own, also on the type of a plugin
+      if (mine && mine.plugin !== null) return [{ ...mine, identifier_types }];
       if (type.plugin !== null) {
         needsPlugin('entity_types', type.code);
         return [];
@@ -317,6 +326,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           // Documents exported before icons were added leave the target's choice alone.
           icon: type.icon === undefined ? (mine?.icon ?? null) : type.icon,
           base_groups: withLocal(type.base_groups, mine?.base_groups, local.groups),
+          identifier_types,
           requirements: localRequirements(mine?.requirements, type.requirements)
         }
       ];
