@@ -1,10 +1,10 @@
 import { resolve } from 'node:path';
 
 // Separate from the development ports and database, so a running `pnpm dev` is left alone
-export const serverPort = 3290;
-export const webPort = 5290;
-export const modelPort = 3291;
-export const amazonPort = 3292;
+export const serverPort = 3190;
+export const webPort = 5190;
+export const modelPort = 3191;
+export const amazonPort = 3192;
 export const adminUsername = 'e2e-admin';
 export const adminPassword = 'orange-kettle-42';
 export const devSwitcherKey = 'a'.repeat(64);
