@@ -25,7 +25,7 @@ export const channelsText = (
   labelOf: (code: string) => string
 ) => (item.channels.length === 0 ? t('common.allChannels') : item.channels.map(labelOf).join(', '));
 
-const ChannelsDialog = ({
+export const ChannelsDialog = ({
   item,
   entityId,
   onClose
@@ -85,37 +85,5 @@ const ChannelsDialog = ({
         </DialogActions>
       </DialogContent>
     </Dialog>
-  );
-};
-
-/** The channels of a link, with a button to limit them when the link is the record's own. */
-export const LinkChannels = ({
-  item,
-  entityId,
-  canEdit
-}: {
-  item: EntityAsset;
-  entityId: string;
-  canEdit: boolean;
-}) => {
-  const workspace = useWorkspaceId();
-  const channels = useQuery(channelsQuery(workspace));
-  const [editing, setEditing] = useState(false);
-  const labelOf = (code: string) =>
-    channels.data?.find(channel => channel.code === code)?.label ?? code;
-  // Nothing to choose between with fewer than two channels
-  if ((channels.data?.length ?? 0) < 2 && item.channels.length === 0) return null;
-  return (
-    <div className={styles.label}>
-      <span className={styles.meta}>{channelsText(item, labelOf)}</span>
-      {canEdit && !item.inherited && (
-        <Button size="sm" variant="ghost" tone="neutral" onClick={() => setEditing(true)}>
-          {t('common.channels')}
-        </Button>
-      )}
-      {editing && (
-        <ChannelsDialog item={item} entityId={entityId} onClose={() => setEditing(false)} />
-      )}
-    </div>
   );
 };

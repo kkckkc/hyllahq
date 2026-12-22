@@ -4,8 +4,7 @@ import type { Translation } from '../translation';
 export const readiness: Translation<typeof en.readiness> = {
   tab: 'Beredskap',
   tabBlocking: '{{count, num}} blockerande problem',
-  checkedAgainst:
-    'Kontrollerat mot de aktuella värdena och de avvisningar som kanalerna har rapporterat',
+  tabWarnings: '{{count, num}} varningar',
   checkAgain: 'Kontrollera igen',
   noChannels: 'Det finns inga kanaler ännu, så det finns inget att kontrollera.',
   issues: 'Problem',

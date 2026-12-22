@@ -12,6 +12,7 @@ import type {
   CompletenessOverviewRow
 } from './db/completenessDatabase';
 import { ALT_MISSING_PREFIX, RULE_MISSING_PREFIX } from './completenessService';
+import { readTree } from '../variants/variantTree';
 import { isViewable, viewableLocales, viewableValues } from '../workspace/recordAccess';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -70,6 +71,29 @@ const router = base.router({
             )
           }))
       };
+    }),
+
+    forTree: base.completeness.forTree.handler(async ({ input, context }) => {
+      const { db } = context;
+      await requireWorkspace(db, input.workspace);
+      found(await db.entities.getEntity(input.workspace, input.id), 'Entity not found');
+      const access = context.event.context.access!;
+      const tree = await readTree(db, input.workspace, input.id, undefined, access);
+      const items = [];
+      for (const item of tree.items) {
+        const locales = await viewableLocales(db, access, input.workspace, item.id);
+        const rows = await db.completeness.listForEntity(input.workspace, item.id);
+        items.push({
+          id: item.id,
+          cells: rows
+            .filter(row => isViewable(locales, row.locale))
+            .map(({ missing: _missing, ...row }) => ({
+              ...row,
+              score: completenessScore(row.required, row.filled)
+            }))
+        });
+      }
+      return { items };
     }),
 
     overview: base.completeness.overview.handler(({ input, context }) =>

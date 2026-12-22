@@ -64,7 +64,6 @@ const LocaleFileRow = ({
 
   return (
     <li className={styles.row}>
-      <span className={styles.locale}>{locale}</span>
       <div className={styles.fileRow}>
         <span className={styles.fileState}>
           {file ? (
@@ -152,11 +151,10 @@ const AltRow = ({
   return (
     <li className={styles.row}>
       <div className={styles.row}>
-        <span className={styles.locale}>{locale}</span>
         <Input
           // A new key when the saved text changes, so that the field shows what the server has
           key={own}
-          size="sm"
+          size="md"
           defaultValue={own}
           readOnly={!canEdit}
           maxLength={1000}
@@ -252,12 +250,15 @@ export const LocalisedMetadata = ({
   item,
   canEdit,
   entityId,
-  readableLocales
+  readableLocales,
+  locale
 }: {
   item: EntityAsset;
   canEdit: boolean;
   entityId: string;
   readableLocales: 'all' | readonly string[];
+  /** The locale chosen at the top of the record, whose text is shown for editing. */
+  locale: string | null;
 }) => {
   const workspace = useWorkspaceId();
   const locales = useQuery(localesQuery(workspace));
@@ -296,44 +297,51 @@ export const LocalisedMetadata = ({
       attributeGroups: []
     });
 
+  const current = locale !== null && codes.includes(locale) ? locale : codes[0]!;
+  const title = noun[0]!.toUpperCase() + noun.slice(1);
+
   return (
-    <details className={styles.root}>
-      <summary className={styles.summary}>
-        {noun[0]!.toUpperCase() + noun.slice(1)}{' '}
-        {missing.length === 0 ? (
-          <span className={styles.complete}>{t('assets.allLocales', { count: codes.length })}</span>
-        ) : (
-          <span className={styles.missing} data-testid="missing-locales">
-            {t('assets.missing2', { join: missing.join(', ') })}
-          </span>
-        )}
-      </summary>
+    <section className={styles.root} aria-label={title}>
+      <h3 className={styles.title}>{title}</h3>
       <ul className={styles.rows}>
-        {codes.map(code =>
-          item.asset.kind === 'image' ? (
-            <AltRow
-              key={code}
-              item={item}
-              locale={code}
-              chain={fallbackChainOf(enabled, code).filter(fallback => codes.includes(fallback))}
-              canEdit={editable(code)}
-              canSuggest={aiWrites && !staging && editable(code)}
-              proposal={(proposals.data?.items ?? []).find(
-                candidate => candidate.link === item.id && candidate.locale === code
-              )}
-              entityId={entityId}
-            />
-          ) : (
-            <LocaleFileRow
-              key={code}
-              item={item}
-              locale={code}
-              // A caption or version belongs to the asset, whichever level links it
-              canEdit={canEdit}
-            />
-          )
+        {item.asset.kind === 'image' ? (
+          <AltRow
+            item={item}
+            locale={current}
+            chain={fallbackChainOf(enabled, current).filter(fallback => codes.includes(fallback))}
+            canEdit={editable(current)}
+            canSuggest={aiWrites && !staging && editable(current)}
+            proposal={(proposals.data?.items ?? []).find(
+              candidate => candidate.link === item.id && candidate.locale === current
+            )}
+            entityId={entityId}
+          />
+        ) : (
+          <LocaleFileRow
+            item={item}
+            locale={current}
+            // A caption or version belongs to the asset, whichever level links it
+            canEdit={canEdit}
+          />
         )}
       </ul>
-    </details>
+      <div className={styles.badges} data-testid="locale-badges">
+        {codes.map(code => (
+          <span
+            key={code}
+            className={styles.badge}
+            data-has={!missing.includes(code)}
+            data-current={code === current}
+            title={
+              missing.includes(code)
+                ? t('assets.missingInLocale', { locale: code })
+                : t('assets.hasLocale', { locale: code })
+            }
+          >
+            {code} {missing.includes(code) ? '–' : '✓'}
+          </span>
+        ))}
+      </div>
+    </section>
   );
 };

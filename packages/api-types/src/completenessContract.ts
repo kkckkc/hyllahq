@@ -40,6 +40,25 @@ export const completenessContract = {
       })
       .input(z.object({ workspace: z.string(), id: z.string() }))
       .output(z.object({ cells: z.array(cellSchema) })),
+    forTree: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/tree/completeness',
+        description:
+          'How complete each visible record of the variant tree is for each channel and locale, without the missing attributes'
+      })
+      .input(z.object({ workspace: z.string(), id: z.string() }))
+      .output(
+        z.object({
+          items: z.array(
+            z.object({
+              id: z.string(),
+              cells: z.array(cellSchema.omit({ missing: true }))
+            })
+          )
+        })
+      ),
     overview: oc
       .meta(access({ capability: 'data.view' }))
       .route({

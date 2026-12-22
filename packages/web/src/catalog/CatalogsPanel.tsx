@@ -96,14 +96,12 @@ export const CatalogsPanel = ({
       {catalogs.length === 0 && !settings.isPending && (
         <p className={styles.empty}>{t('catalog.thisRecordIsNotIn')}</p>
       )}
-      <div className={styles.chips}>
+      <ul className={styles.catalogList}>
         {catalogs.map(catalog => (
-          <span key={catalog.code} className={styles.chip}>
-            <span className={styles.chipText}>
-              <span className={styles.chipLeaf}>{catalog.label}</span>
-              <span>
-                {catalog.included ? t('catalog.inCatalog') : t('catalog.assortmentNotIncluded')}
-              </span>
+          <li key={catalog.code} className={styles.catalogRow}>
+            <span className={styles.catalogName}>{catalog.label}</span>
+            <span className={styles.catalogStatus} data-included={catalog.included || undefined}>
+              {catalog.included ? t('catalog.inCatalog') : t('catalog.assortmentNotIncluded')}
             </span>
             {canEdit && catalog.editable ? (
               <Menu>
@@ -132,11 +130,11 @@ export const CatalogsPanel = ({
                 </MenuContent>
               </Menu>
             ) : (
-              <span>{modeLabel(catalog.mode)}</span>
+              <span className={styles.catalogMode}>{modeLabel(catalog.mode)}</span>
             )}
-          </span>
+          </li>
         ))}
-      </div>
+      </ul>
       {catalogs.length > 0 && (
         <p className={styles.empty}>{t('catalog.assortmentInheritanceHelp')}</p>
       )}

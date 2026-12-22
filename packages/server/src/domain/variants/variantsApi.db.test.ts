@@ -490,7 +490,20 @@ describe('value overrides', () => {
     // Removing an override inherits again
     const remove = (id: string) =>
       call('DELETE', `${base}/entities/${id}/values/${description}/*/*/*`);
+    const overrides = async () => {
+      const tree = (await (await call('GET', `${base}/entities/${root.id}/tree`)).json()) as {
+        items: { id: string; overrides: number }[];
+      };
+      return Object.fromEntries(tree.items.map(item => [item.id, item.overrides]));
+    };
+    expect(await overrides()).toMatchObject({
+      [root.id]: 0,
+      [red.id]: 1,
+      [medium.id]: 1,
+      [large.id]: 0
+    });
     expect((await remove(medium.id)).status).toBe(200);
+    expect((await overrides())[medium.id]).toBe(0);
     expect(await valueFor(medium.id, description)).toMatchObject({
       value: 'Crimson jacket',
       inherited: true

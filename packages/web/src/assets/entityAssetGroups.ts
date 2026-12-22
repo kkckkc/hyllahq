@@ -2,9 +2,6 @@ import { t } from '../i18n/i18n';
 import { ASSET_CONTENT_TYPES, type AssetKind } from '@hyllahq/api-types/assetsContract';
 import type { AssetRole, EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 
-/** The role whose effective link is what a record shows first. */
-export const MAIN_ROLE = 'main';
-
 export const KIND_TITLES: Record<AssetKind, string> = {
   image: 'Images',
   video: 'Video',
@@ -42,49 +39,6 @@ export const stateOf = (item: EntityAsset): LinkState => {
   if (item.hidden_here) return 'hidden-here';
   if (!item.effective) return 'outranked';
   return item.inherited ? 'inherited' : 'own';
-};
-
-/**
- * The order of a record's own links in a role after one of them moves a step up or down, as link
- * ids; null when it cannot move that way.
- */
-export const movedWithinRole = (
-  items: readonly EntityAsset[],
-  linkId: string,
-  step: -1 | 1
-): string[] | null => {
-  const link = items.find(item => item.id === linkId && !item.inherited);
-  if (!link) return null;
-  const ids = items
-    .filter(item => !item.inherited && item.role === link.role)
-    .toSorted((a, b) => a.sort_order - b.sort_order)
-    .map(item => item.id);
-  const from = ids.indexOf(linkId);
-  const to = from + step;
-  if (to < 0 || to >= ids.length) return null;
-  [ids[from], ids[to]] = [ids[to]!, ids[from]!];
-  return ids;
-};
-
-export type Summary = {
-  main: EntityAsset | null;
-  /** The main image first, then the other effective images in order. */
-  images: EntityAsset[];
-  videos: EntityAsset[];
-  documents: EntityAsset[];
-};
-
-/** What the record has, read from its effective links, for the preview of the tab. */
-export const summaryOf = (items: readonly EntityAsset[]): Summary => {
-  const effective = items.filter(item => item.effective);
-  const main = effective.find(item => item.role === MAIN_ROLE && item.asset.kind === 'image');
-  const images = effective.filter(item => item.asset.kind === 'image');
-  return {
-    main: main ?? null,
-    images: main ? [main, ...images.filter(item => item !== main)] : images,
-    videos: effective.filter(item => item.asset.kind === 'video'),
-    documents: effective.filter(item => item.asset.kind === 'document')
-  };
 };
 
 const EXTENSION_KINDS: Record<string, AssetKind> = {

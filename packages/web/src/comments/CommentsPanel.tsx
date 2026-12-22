@@ -1,10 +1,15 @@
-import { type ContentScope, scopeId, sharedScope } from '../catalog/contentScope';
+import { placeParts, scopeId, sharedScope, type ContentScope } from '../catalog/contentScope';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { CommentThread } from '@hyllahq/api-types/commentsContract';
 import { Button } from '@hyllahq/components/Button';
-import { CloseIcon } from '@hyllahq/components/icons';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
+import { currentUserQuery } from '../auth/session';
+import { relativeTime } from '../catalog/relativeTime';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { Avatar } from './Avatar';
 import { CommentComposer } from './CommentComposer';
 import styles from './Comments.module.css';
 import { useStartThread } from './commentQueries';
@@ -12,9 +17,16 @@ import { CommentThreadView } from './CommentThreadView';
 import { threadPlace } from './threadPlace';
 import { type CommentSelection, isAtValue } from './threadSelection';
 
-/** The discussions of a record, beside it. */
+type Status = 'open' | 'resolved' | 'all';
+type Kind = 'all' | 'record' | 'field';
+
+const lastOf = (thread: CommentThread) => thread.comments.at(-1)?.created_at ?? thread.created_at;
+
+/** The discussions of a record. */
 export const CommentsPanel = ({
+  entityTypeId,
   entityId,
+  recordTitle,
   selection,
   threadId,
   threads,
@@ -22,10 +34,12 @@ export const CommentsPanel = ({
   catalogs,
   channels,
   cellOf,
-  onShow,
-  onClose
+  onShowAll
 }: {
+  entityTypeId: string;
   entityId: string;
+  /** The name of the record, for threads about the record itself */
+  recordTitle: string;
   selection: CommentSelection;
   /** The thread to show even when it is resolved */
   threadId: string | undefined;
@@ -35,90 +49,289 @@ export const CommentsPanel = ({
   channels: readonly { code: string; label: string }[];
   /** The locale and scope at which an attribute is being edited */
   cellOf: (attribute: Attribute) => ContentScope & { locale: string };
-  /** Goes to what a thread is about */
-  onShow: (thread: CommentThread) => void;
-  onClose: () => void;
+  /** Back to every thread, from those of one attribute or the record */
+  onShowAll: () => void;
 }) => {
   const workspace = useWorkspaceId();
+  const user = useQuery(currentUserQuery);
   const attribute = attributes.find(candidate => candidate.id === selection);
   const cell = attribute ? cellOf(attribute) : { locale: '*', ...sharedScope };
   const start = useStartThread(workspace, entityId, {
     attributeId: attribute?.id ?? null,
     ...cell
   });
-  const shown = threads.filter(thread => {
+  const [status, setStatus] = useState<Status>(() =>
+    threads.some(thread => thread.id === threadId && thread.resolved_at !== null) ? 'all' : 'open'
+  );
+  const [kind, setKind] = useState<Kind>('all');
+  const [mine, setMine] = useState(false);
+  const [expanded, setExpanded] = useState<string | undefined>(threadId);
+  useEffect(() => {
+    if (threadId === undefined) return;
+    setExpanded(threadId);
+    if (threads.some(thread => thread.id === threadId && thread.resolved_at !== null)) {
+      setStatus('all');
+    }
+  }, [threadId, threads]);
+
+  const mentionsMe = (thread: CommentThread) =>
+    user.data !== undefined &&
+    thread.comments.some(comment => comment.mentions.some(person => person.id === user.data?.id));
+  const kindOf = (thread: CommentThread): Exclude<Kind, 'all'> =>
+    thread.attribute_id === null ? 'record' : 'field';
+
+  const scoped = threads.filter(thread => {
     if (selection === 'all') return true;
     if (selection === 'record') return thread.attribute_id === null;
     return isAtValue(thread, selection, cell);
   });
-  const open = shown.filter(thread => thread.resolved_at === null);
-  const resolved = shown.filter(thread => thread.resolved_at !== null);
+  const byStatus = (thread: CommentThread) =>
+    status === 'all' || (status === 'open') === (thread.resolved_at === null);
+  const inStatus = scoped.filter(byStatus);
+  const inKind = inStatus.filter(thread => kind === 'all' || kindOf(thread) === kind);
+  const shown = inKind
+    .filter(thread => !mine || mentionsMe(thread))
+    .sort((a, b) => lastOf(b).localeCompare(lastOf(a)));
+  const count = (list: readonly CommentThread[]) => list.length;
+
   const place = threadPlace(
     { attribute_id: attribute?.id ?? null, ...cell },
     attributes,
     catalogs,
-    channels
+    channels,
+    recordTitle
   );
+  const titleOf = (thread: CommentThread) =>
+    thread.attribute_id === null
+      ? recordTitle
+      : (attributes.find(candidate => candidate.id === thread.attribute_id)?.label ??
+        thread.attribute_id);
+  const kindLabel = (thread: CommentThread) =>
+    kindOf(thread) === 'record' ? t('comments.kindRecord') : t('comments.kindField');
+  const scopeOf = (thread: CommentThread) => placeParts(thread, catalogs, channels);
 
-  const article = (thread: CommentThread) => (
-    <article
-      key={thread.id}
-      className={styles.card}
-      data-current={thread.id === threadId}
-      aria-label={threadPlace(thread, attributes, catalogs, channels)}
-    >
-      {selection === 'all' && (
-        <button type="button" className={styles.place} onClick={() => onShow(thread)}>
-          {threadPlace(thread, attributes, catalogs, channels)}
-        </button>
-      )}
-      <CommentThreadView thread={thread} />
-    </article>
-  );
+  const statuses: { value: Status; label: string; n: number }[] = [
+    {
+      value: 'open',
+      label: t('comments.statusOpen'),
+      n: count(scoped.filter(t => t.resolved_at === null))
+    },
+    {
+      value: 'resolved',
+      label: t('comments.statusResolved'),
+      n: count(scoped.filter(t => t.resolved_at !== null))
+    },
+    { value: 'all', label: t('comments.statusAll'), n: count(scoped) }
+  ];
+  const kinds: { value: Kind; label: string; n: number }[] = [
+    { value: 'all', label: t('comments.kindAll'), n: count(inStatus) },
+    {
+      value: 'record',
+      label: t('comments.kindRecord'),
+      n: count(inStatus.filter(thread => kindOf(thread) === 'record'))
+    },
+    {
+      value: 'field',
+      label: t('comments.kindField'),
+      n: count(inStatus.filter(thread => kindOf(thread) === 'field'))
+    }
+  ];
+
+  const current = threads.find(thread => thread.id === expanded);
+
+  const card = (thread: CommentThread) => {
+    const first = thread.comments[0];
+    const replies = thread.comments.slice(1);
+    const open = thread.resolved_at === null;
+    const isExpanded = thread.id === expanded;
+    const repliers = [...new Set(replies.map(comment => comment.author?.name ?? null))].slice(0, 3);
+    return (
+      <article
+        key={thread.id}
+        className={styles.card}
+        data-current={isExpanded}
+        data-resolved={!open}
+        aria-label={threadPlace(thread, attributes, catalogs, channels, recordTitle)}
+      >
+        <div className={styles.cardHead}>
+          <span className={styles.chip} data-kind={kindOf(thread)}>
+            {kindLabel(thread)}
+          </span>
+          <span className={styles.cardTitle}>{titleOf(thread)}</span>
+          {scopeOf(thread).map(part => (
+            <span key={part} className={styles.chip}>
+              {part}
+            </span>
+          ))}
+          {mentionsMe(thread) && (
+            <span className={styles.chip} data-kind="you">
+              {t('comments.mentionsYou')}
+            </span>
+          )}
+          <span className={styles.spacer} />
+          {open ? (
+            <span className={styles.meta}>{relativeTime(lastOf(thread))}</span>
+          ) : (
+            <span className={styles.resolvedNote}>
+              {t('comments.resolvedByWhen', {
+                name: thread.resolved_by?.name ?? t('comments.someone'),
+                when: relativeTime(thread.resolved_at ?? '')
+              })}
+            </span>
+          )}
+        </div>
+        {isExpanded ? (
+          <CommentThreadView thread={thread} onCollapse={() => setExpanded(undefined)} />
+        ) : (
+          <button
+            type="button"
+            className={styles.summary}
+            aria-label={t('comments.openThread', {
+              place: threadPlace(thread, attributes, catalogs, channels, recordTitle)
+            })}
+            onClick={() => setExpanded(thread.id)}
+          >
+            <Avatar name={first?.author?.name ?? null} />
+            <span className={styles.summaryText}>
+              <span className={styles.meta}>
+                <span className={styles.author}>
+                  {first?.author?.name ?? t('comments.someone')}
+                </span>{' '}
+                {first ? relativeTime(first.created_at) : ''}
+              </span>
+              <span className={styles.clamp}>{first?.body}</span>
+              {replies.length > 0 && (
+                <span className={styles.replies}>
+                  <span className={styles.stack}>
+                    {repliers.map(name => (
+                      <Avatar key={name ?? ''} name={name} small />
+                    ))}
+                  </span>
+                  <span className={styles.link}>
+                    {t('comments.replyCount', { count: replies.length })}
+                  </span>
+                  <span className={styles.meta}>
+                    {t('comments.lastReply', { when: relativeTime(lastOf(thread)) })}
+                  </span>
+                </span>
+              )}
+            </span>
+          </button>
+        )}
+      </article>
+    );
+  };
 
   return (
-    <aside className={styles.panel} aria-label={t('comments.title')}>
-      <header className={styles.panelHead}>
-        <div>
-          <h2 className={styles.panelTitle}>{t('comments.title')}</h2>
-          <div className={styles.meta}>
-            {selection === 'all' ? t('comments.allThreads') : place}
-          </div>
+    <div className={styles.panel}>
+      <section className={styles.main} aria-label={t('comments.title')}>
+        <div className={styles.newThread}>
+          <CommentComposer
+            // A draft belongs to what it was written about
+            key={`${selection}:${cell.locale}:${scopeId(cell)}`}
+            entityId={entityId}
+            attributeId={attribute?.id ?? null}
+            locale={cell.locale}
+            label={t('comments.newThread', {
+              place: attribute ? place : recordTitle
+            })}
+            heading={t('comments.newThread', {
+              place: attribute ? place : recordTitle
+            })}
+            submitLabel={t('comments.comment')}
+            pending={start.isPending}
+            error={start.error}
+            onSubmit={(message, done) => start.mutate(message, { onSuccess: done })}
+          />
         </div>
-        <Button
-          size="sm"
-          variant="ghost"
-          tone="neutral"
-          aria-label={t('comments.close')}
-          onClick={onClose}
-        >
-          <CloseIcon />
-        </Button>
-      </header>
-      {shown.length === 0 && <p className={styles.meta}>{t('comments.none')}</p>}
-      {open.map(article)}
-      {resolved.length > 0 && (
-        <details open={resolved.some(thread => thread.id === threadId) || undefined}>
-          <summary className={styles.meta}>
-            {t('comments.resolvedThreads', { count: resolved.length })}
-          </summary>
-          {resolved.map(article)}
-        </details>
-      )}
-      <CommentComposer
-        // A draft belongs to what it was written about
-        key={`${selection}:${cell.locale}:${scopeId(cell)}`}
-        entityId={entityId}
-        attributeId={attribute?.id ?? null}
-        locale={cell.locale}
-        label={t('comments.newThread', {
-          place: attribute ? place : t('comments.theRecord')
-        })}
-        submitLabel={t('comments.comment')}
-        pending={start.isPending}
-        error={start.error}
-        onSubmit={(message, done) => start.mutate(message, { onSuccess: done })}
-      />
-    </aside>
+
+        <div className={styles.filters}>
+          <fieldset className={styles.segments} aria-label={t('comments.status')}>
+            {statuses.map(item => (
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={status === item.value}
+                onClick={() => setStatus(item.value)}
+              >
+                {item.label} <span className={styles.count}>{item.n}</span>
+              </button>
+            ))}
+          </fieldset>
+          <fieldset className={styles.segments} aria-label={t('comments.on')}>
+            {kinds.map(item => (
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={kind === item.value}
+                onClick={() => setKind(item.value)}
+              >
+                {item.label} <span className={styles.count}>{item.n}</span>
+              </button>
+            ))}
+          </fieldset>
+          <label className={styles.mine}>
+            <input
+              type="checkbox"
+              checked={mine}
+              onChange={event => setMine(event.target.checked)}
+            />
+            {t('comments.mentionsMe')}{' '}
+            <span className={styles.count}>{count(inKind.filter(mentionsMe))}</span>
+          </label>
+          <span className={styles.spacer} />
+          {selection === 'all' ? (
+            <span className={styles.meta}>{t('comments.newestFirst')}</span>
+          ) : (
+            <>
+              <span className={styles.meta}>{selection === 'record' ? recordTitle : place}</span>
+              <Button size="sm" variant="ghost" tone="neutral" onClick={onShowAll}>
+                {t('comments.showAllThreads')}
+              </Button>
+            </>
+          )}
+        </div>
+
+        <div className={styles.cards}>
+          {shown.map(card)}
+          {shown.length === 0 && (
+            <div className={styles.none}>
+              <span>{t('comments.none')}</span>
+              <span className={styles.meta}>{t('comments.noneHint')}</span>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <aside className={styles.context} aria-label={t('comments.context')}>
+        {current === undefined ? (
+          <p className={styles.contextEmpty}>{t('comments.openAThread')}</p>
+        ) : (
+          <div className={styles.contextBlock}>
+            <div className={styles.eyebrow}>{t('comments.commentedOn')}</div>
+            <div className={styles.contextTitle}>{titleOf(current)}</div>
+            <div className={styles.meta}>
+              {[kindLabel(current), ...scopeOf(current)].join(' · ')}
+            </div>
+            <div className={styles.contextActions}>
+              <Link
+                className={styles.editorLink}
+                to="/$workspace/catalog/$entityTypeId/$entityId"
+                params={{ workspace, entityTypeId, entityId }}
+                search={{
+                  ...(current.locale === '*' ? {} : { locale: current.locale }),
+                  ...(current.channel === '*' ? {} : { channel: current.channel }),
+                  ...(current.attribute_id === null ? {} : { attribute: current.attribute_id }),
+                  comments: current.attribute_id ?? 'record',
+                  thread: current.id
+                }}
+              >
+                {t('comments.openInEditor')}
+              </Link>
+            </div>
+          </div>
+        )}
+      </aside>
+    </div>
   );
 };

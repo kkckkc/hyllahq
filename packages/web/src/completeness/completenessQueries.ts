@@ -1,13 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 
-/** Keyed under the values so saving one refreshes the score. */
-export const completenessQuery = (workspace: string, entityId: string) =>
-  queryOptions({
-    queryKey: ['values', workspace, entityId, 'completeness'],
-    queryFn: () => api.completeness.get({ workspace, id: entityId })
-  });
-
 export const completenessOverviewQuery = (workspace: string, entityTypeId: string | undefined) =>
   queryOptions({
     queryKey: ['completeness', 'overview', workspace, entityTypeId ?? null],
@@ -27,4 +20,11 @@ export const completenessByCategoryQuery = (workspace: string) =>
   queryOptions({
     queryKey: ['completeness', 'byCategory', workspace],
     queryFn: () => api.completeness.byCategory({ workspace })
+  });
+
+/** How complete every visible record of the record's variant tree is, by channel and locale. */
+export const treeCompletenessQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: ['completeness', 'tree', workspace, entityId],
+    queryFn: () => api.completeness.forTree({ workspace, id: entityId })
   });

@@ -1,5 +1,4 @@
 import { useStructuralEdits } from '../changes/structuralEdits';
-import { rich } from '../i18n/rich';
 import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { AssetRole, EntityAsset } from '@hyllahq/api-types/assetLinksContract';
@@ -7,33 +6,33 @@ import type { EntityTreeItem } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useToast } from '@hyllahq/components/Toast';
-import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { ancestorsOf, variantLabel } from '../catalog/variantTree';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AddAssetsDialog, type AddMode } from './AddAssetsDialog';
+import { channelsQuery } from '../channels/channelQueries';
 import { damsQuery } from './damQueries';
-import { assetFacts } from './assetFormat';
+import { assetFacts, LICENCE_LABELS, rightsBadge, typeLabel } from './assetFormat';
 import { ChannelPreview } from './ChannelPreview';
-import { LinkChannels } from './LinkChannels';
+import { channelsText, ChannelsDialog } from './LinkChannels';
 import { Preview, useFilePicker } from './AssetLibraryPage';
+import { useReplaceAssetFile } from './assetQueries';
 import {
   assetRolesQuery,
   entityAssetsQuery,
   useHideLink,
   useMoveLink,
-  useReorderLinks,
   useUnlink
 } from './entityAssetQueries';
 import {
   type KindSection,
   type LinkState,
-  movedWithinRole,
   rolesFor,
   sectionsOf,
-  stateOf,
-  summaryOf
+  stateOf
 } from './entityAssetGroups';
 import { LocalisedMetadata } from './LocalisedMetadata';
 import styles from './EntityAssetsPanel.module.css';
@@ -50,32 +49,162 @@ const STATE_NOTES: Partial<Record<LinkState, string>> = {
   }
 };
 
-/** One linked asset: where it comes from, its role, and what can be done with it here. */
+/** Hides an inherited link on this level, or shows it again. */
+const HideToggle = ({ item, entityId }: { item: EntityAsset; entityId: string }) => {
+  const workspace = useWorkspaceId();
+  const toasts = useToast();
+  const hide = useHideLink(workspace, entityId);
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      tone="neutral"
+      // What a level above hides is shown again there, not here
+      disabled={item.hidden_above || hide.isPending}
+      onClick={() =>
+        hide.mutate(
+          { link: item.id, hidden: !item.hidden_here },
+          {
+            onError: error =>
+              toasts.add({
+                title: t('assets.couldNotChangeHidden'),
+                description: errorMessage(error)
+              })
+          }
+        )
+      }
+    >
+      {item.hidden_above
+        ? t('assets.hiddenAbove')
+        : item.hidden_here
+          ? t('assets.showHere')
+          : t('assets.hideHere')}
+    </Button>
+  );
+};
+
+/** One linked asset in the grid: select it to see its details beside the grid. */
 const Tile = ({
   item,
-  items,
+  roles,
+  canEdit,
+  selected,
+  onSelect,
+  levelName,
+  channelLabel,
+  entityId
+}: {
+  item: EntityAsset;
+  roles: readonly AssetRole[];
+  canEdit: boolean;
+  selected: boolean;
+  onSelect: () => void;
+  levelName: (id: string) => string;
+  channelLabel: (code: string) => string;
+  entityId: string;
+}) => {
+  const state = stateOf(item);
+  const role = roles.find(candidate => candidate.code === item.role);
+  // An unknown licence is already told by the licence row, so only expiry is flagged here
+  const badge = rightsBadge(item.asset);
+  const rights = badge?.status === 'unknown' ? null : badge;
+  return (
+    <li className={styles.tile} data-state={state} data-selected={selected}>
+      <button
+        type="button"
+        className={styles.tileButton}
+        aria-pressed={selected}
+        aria-label={item.asset.name}
+        onClick={onSelect}
+      >
+        <span className={styles.thumb}>
+          <Preview asset={item.asset} size="card" />
+          <span className={styles.role} data-single={role?.single === true}>
+            {role?.label ?? item.role}
+          </span>
+          {item.channels.length > 0 && (
+            <span className={styles.scoped}>
+              {t('assets.channelsOnly', { channels: item.channels.map(channelLabel).join(', ') })}
+            </span>
+          )}
+          {rights && !item.inherited && (
+            <span className={styles.flag} title={rights.text} data-status={rights.status}>
+              !
+            </span>
+          )}
+        </span>
+        <span className={styles.name} title={item.asset.name}>
+          {item.asset.name}
+        </span>
+      </button>
+      {item.inherited ? (
+        <span className={styles.inheritedRow}>
+          <span className={styles.from}>
+            {t('assets.from', { levelName: levelName(item.entity_id) })}
+          </span>
+          {canEdit && <HideToggle item={item} entityId={entityId} />}
+        </span>
+      ) : (
+        <span className={styles.facts}>{assetFacts(item.asset)}</span>
+      )}
+    </li>
+  );
+};
+
+const KIND_NOUNS = {
+  image: () => t('assets.images').toLowerCase(),
+  video: () => t('common.video').toLowerCase(),
+  document: () => t('common.documents').toLowerCase()
+};
+
+/** What one asset is on this record, and what can be done with it here. */
+const Details = ({
+  item,
   roles,
   canEdit,
   readableLocales,
   levelName,
+  channelLabel,
+  channelCount,
+  locale,
   entityId
 }: {
   item: EntityAsset;
-  items: readonly EntityAsset[];
   roles: readonly AssetRole[];
   canEdit: boolean;
   readableLocales: 'all' | readonly string[];
   levelName: (id: string) => string;
+  channelLabel: (code: string) => string;
+  channelCount: number;
+  locale: string | null;
   entityId: string;
 }) => {
   const workspace = useWorkspaceId();
   const toasts = useToast();
+  const [limiting, setLimiting] = useState(false);
+  const queryClient = useQueryClient();
+  const replace = useReplaceAssetFile(workspace);
+  // The file is the asset's, so every link of it shows the new one
+  const picker = useFilePicker(false, ([file]) => {
+    if (file === undefined) return;
+    replace.mutate(
+      { id: item.asset.id, file },
+      {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: ['entityAssets', workspace] });
+          toasts.add({ title: t('assets.replacedTheFileOf', { asset: item.asset.name }) });
+        },
+        onError: fail(t('assets.couldNotReplaceTheFile'))
+      }
+    );
+  });
   const move = useMoveLink(workspace, entityId);
   const unlink = useUnlink(workspace, entityId);
-  const reorder = useReorderLinks(workspace, entityId);
-  const hide = useHideLink(workspace, entityId);
   const state = stateOf(item);
   const role = roles.find(candidate => candidate.code === item.role);
+  // An unknown licence is already told by the licence row, so only expiry is flagged here
+  const badge = rightsBadge(item.asset);
+  const rights = badge?.status === 'unknown' ? null : badge;
   const choices = rolesFor(roles, item.asset.kind).map(choice => ({
     value: choice.code,
     label: choice.label
@@ -83,104 +212,123 @@ const Tile = ({
   const fail = (title: string) => (error: unknown) =>
     toasts.add({ title, description: errorMessage(error) });
 
-  const step = (delta: -1 | 1) => {
-    const links = movedWithinRole(items, item.id, delta);
-    if (links)
-      reorder.mutate({ role: item.role, links }, { onError: fail(t('assets.couldNotReorder')) });
-  };
-
   return (
-    <li className={styles.tile} data-state={state}>
-      <div className={styles.thumb}>
+    <aside aria-label={t('assets.assetDetails')} className={styles.details}>
+      <div className={styles.detailPreview}>
         <Preview asset={item.asset} size="card" />
-        <span className={styles.role} data-single={role?.single === true}>
-          {role?.label ?? item.role}
-        </span>
       </div>
-      <span className={styles.name} title={item.asset.name}>
-        {item.asset.name}
-      </span>
-      <span className={styles.facts}>{assetFacts(item.asset)}</span>
+      <div className={styles.detailHead}>
+        <h2 className={styles.detailName}>{item.asset.name}</h2>
+        <span className={styles.facts}>{assetFacts(item.asset)}</span>
+      </div>
+      <dl className={styles.facts2}>
+        <dt>{t('common.type')}</dt>
+        <dd>{typeLabel(item.asset.content_type)}</dd>
+        <dt>{t('assets.linkedOn')}</dt>
+        <dd>{levelName(item.entity_id)}</dd>
+        <dt>{t('common.role')}</dt>
+        <dd>
+          {canEdit && !item.inherited ? (
+            <Select
+              items={choices}
+              value={item.role}
+              onValueChange={value =>
+                move.mutate(
+                  { link: item.id, role: String(value) },
+                  { onError: fail(t('assets.couldNotChangeRole')) }
+                )
+              }
+            >
+              <SelectTrigger
+                size="sm"
+                className={styles.roleSelect}
+                aria-label={t('assets.roleOf2', { name: item.asset.name })}
+              />
+              <SelectContent>
+                {choices.map(choice => (
+                  <SelectItem key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            (role?.label ?? item.role)
+          )}
+        </dd>
+        <dt>{t('common.channels')}</dt>
+        <dd>
+          {item.channels.length === 0
+            ? t('assets.allChannelsThatTake', { kind: KIND_NOUNS[item.asset.kind]() })
+            : t('assets.channelsOnly', { channels: channelsText(item, channelLabel) })}
+        </dd>
+        <dt>{t('assets.licence')}</dt>
+        <dd>{LICENCE_LABELS[item.asset.licence]}</dd>
+      </dl>
       {item.inherited && (
-        <span className={styles.from}>
-          {t('assets.from', { levelName: levelName(item.entity_id) })}
-        </span>
+        <p className={styles.detailNote}>
+          {t('assets.inheritedFrom', { levelName: levelName(item.entity_id) })}
+          {STATE_NOTES[state] ? ` ${STATE_NOTES[state]}` : ''}
+        </p>
       )}
-      {STATE_NOTES[state] && <span className={styles.note}>{STATE_NOTES[state]}</span>}
-      <LinkChannels item={item} entityId={entityId} canEdit={canEdit} />
+      {!item.inherited && STATE_NOTES[state] && (
+        <p className={styles.detailNote}>{STATE_NOTES[state]}</p>
+      )}
+      {rights && !item.inherited && (
+        <p className={styles.detailAlert} role="alert" data-status={rights.status}>
+          {rights.text}
+        </p>
+      )}
       <LocalisedMetadata
         item={item}
         canEdit={canEdit}
         entityId={entityId}
         readableLocales={readableLocales}
+        locale={locale}
       />
       {canEdit && (
         <div className={styles.actions}>
-          {item.inherited ? (
+          <Button
+            size="sm"
+            variant="outline"
+            tone="neutral"
+            nativeButton={false}
+            render={
+              <Link
+                to="/$workspace/assets"
+                params={{ workspace }}
+                search={{ q: item.asset.name }}
+              />
+            }
+          >
+            {t('assets.open')}
+          </Button>
+          {!item.asset.dam && (
             <Button
               size="sm"
               variant="outline"
               tone="neutral"
-              // What a level above hides is shown again there, not here
-              disabled={item.hidden_above || hide.isPending}
-              onClick={() =>
-                hide.mutate(
-                  { link: item.id, hidden: !item.hidden_here },
-                  { onError: fail(t('assets.couldNotChangeHidden')) }
-                )
-              }
+              disabled={replace.isPending}
+              onClick={picker.open}
             >
-              {item.hidden_above
-                ? t('assets.hiddenAbove')
-                : item.hidden_here
-                  ? t('assets.showHere')
-                  : t('assets.hideHere')}
+              {replace.isPending ? t('assets.replacing') : t('assets.replace')}
             </Button>
+          )}
+          {picker.element}
+          {item.inherited ? (
+            <HideToggle item={item} entityId={entityId} />
           ) : (
             <>
-              <Select
-                items={choices}
-                value={item.role}
-                onValueChange={value =>
-                  move.mutate(
-                    { link: item.id, role: String(value) },
-                    { onError: fail(t('assets.couldNotChangeRole')) }
-                  )
-                }
-              >
-                <SelectTrigger
+              {(channelCount > 1 || item.channels.length > 0) && (
+                <Button
                   size="sm"
-                  className={styles.roleSelect}
-                  aria-label={t('assets.roleOf2', { name: item.asset.name })}
-                />
-                <SelectContent>
-                  {choices.map(choice => (
-                    <SelectItem key={choice.value} value={choice.value}>
-                      {choice.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                size="sm"
-                variant="ghost"
-                tone="neutral"
-                aria-label={t('assets.moveEarlier', { name: item.asset.name })}
-                disabled={movedWithinRole(items, item.id, -1) === null || reorder.isPending}
-                onClick={() => step(-1)}
-              >
-                <span aria-hidden="true">↑</span>
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                tone="neutral"
-                aria-label={t('assets.moveLater', { name: item.asset.name })}
-                disabled={movedWithinRole(items, item.id, 1) === null || reorder.isPending}
-                onClick={() => step(1)}
-              >
-                <span aria-hidden="true">↓</span>
-              </Button>
+                  variant="outline"
+                  tone="neutral"
+                  onClick={() => setLimiting(true)}
+                >
+                  {t('assets.limitToChannel')}
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="ghost"
@@ -200,7 +348,10 @@ const Tile = ({
           )}
         </div>
       )}
-    </li>
+      {limiting && (
+        <ChannelsDialog item={item} entityId={entityId} onClose={() => setLimiting(false)} />
+      )}
+    </aside>
   );
 };
 
@@ -224,63 +375,6 @@ const EMPTY_TEXT = {
   }
 };
 
-/** What the record has once inheritance, hiding and the one main image per level are applied. */
-const Effective = ({ items, title }: { items: readonly EntityAsset[]; title: string }) => {
-  const summary = summaryOf(items);
-  return (
-    <aside aria-label={t('assets.effectiveAssets')} className={styles.summaryPanel}>
-      <h2 className={styles.summaryTitle}>{t('assets.whatHas', { title })}</h2>
-      <div className={styles.summaryBlock}>
-        <span className={styles.summaryLabel}>{t('assets.images')}</span>
-        {summary.images.length === 0 ? (
-          <p className={styles.mainNote}>{t('assets.noImagesAtAnyLevel')}</p>
-        ) : (
-          <ul className={styles.strip}>
-            {summary.images.slice(0, 9).map(image => (
-              <li
-                key={image.id}
-                className={styles.stripItem}
-                data-main={image === summary.main}
-                title={image.asset.name}
-              >
-                <Preview asset={image.asset} size="card" />
-              </li>
-            ))}
-          </ul>
-        )}
-        {summary.images.length > 0 && (
-          <p className={styles.mainNote}>
-            {summary.main
-              ? t(summary.main.inherited ? 'assets.mainImageInherited' : 'assets.mainImage', {
-                  name: summary.main.asset.name
-                })
-              : t('assets.noMainImage')}
-          </p>
-        )}
-      </div>
-      {(
-        [
-          [t('common.video'), summary.videos],
-          [t('common.documents'), summary.documents]
-        ] as const
-      ).map(([label, entries]) => (
-        <div key={label} className={styles.summaryBlock}>
-          <span className={styles.summaryLabel}>{label}</span>
-          {entries.length === 0 ? (
-            <p className={styles.mainNote}>{t('assets.noneAtAnyLevel')}</p>
-          ) : (
-            <ul className={styles.names}>
-              {entries.map(entry => (
-                <li key={entry.id}>{entry.asset.name}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ))}
-    </aside>
-  );
-};
-
 /**
  * The Assets tab of a record: the assets linked on it and those it inherits, grouped as images,
  * video and documents. Links are made on this level; a level can hide what it inherits.
@@ -290,13 +384,18 @@ export const EntityAssetsPanel = ({
   treeItems,
   attributes,
   canEdit,
-  readableLocales
+  readableLocales,
+  channel,
+  locale
 }: {
   entityId: string;
   treeItems: readonly EntityTreeItem[];
   attributes: readonly Attribute[];
   canEdit: boolean;
   readableLocales: 'all' | readonly string[];
+  /** The channel and locale chosen at the top of the record, for what shoppers see. */
+  channel: string | undefined;
+  locale: string | null;
 }) => {
   const workspace = useWorkspaceId();
   const links = useQuery(entityAssetsQuery(workspace, entityId));
@@ -304,6 +403,8 @@ export const EntityAssetsPanel = ({
   const hasDam = (useQuery({ ...damsQuery(workspace), enabled: canEdit }).data?.length ?? 0) > 0;
   const [adding, setAdding] = useState<{ mode: AddMode; files: File[] } | null>(null);
   const picker = useFilePicker(true, files => setAdding({ mode: 'upload', files }));
+  const channels = useQuery(channelsQuery(workspace));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const levelName = (id: string) => {
     const item = treeItems.find(candidate => candidate.id === id);
@@ -322,6 +423,13 @@ export const EntityAssetsPanel = ({
   const structural = useStructuralEdits();
   const items = structural?.preview?.assets ?? links.data ?? [];
   const roleList = roles.data ?? [];
+  const channelLabel = (code: string) =>
+    channels.data?.find(channel => channel.code === code)?.label ?? code;
+  const sections = sectionsOf(items);
+  // The asset shown in the sidebar: the one picked, else the first in the grid
+  const selected =
+    items.find(item => item.id === selectedId) ??
+    sections.flatMap(section => [...section.own, ...section.inherited])[0];
 
   if (links.isPending || roles.isPending)
     return <div className={styles.panel}>{t('common.loading')}</div>;
@@ -337,80 +445,92 @@ export const EntityAssetsPanel = ({
   }
 
   return (
-    <div className={styles.panel}>
-      <div className={styles.main}>
-        <div className={styles.toolbar}>
-          <p className={styles.scope}>
-            {rich(t('assets.linkingAssetsOn'), { record: <strong>{here}</strong> })}
-            {levels.length > 1 && t('assets.assetsOnTheLevelsAbove')}
-          </p>
-          {canEdit && (
-            <>
+    <div className={styles.root}>
+      <div className={styles.bar}>
+        <span>{levels.length > 1 && t('assets.assetsOnTheLevelsAbove')}</span>
+        <span className={styles.spacer} />
+        {canEdit && (
+          <>
+            <Button
+              variant="outline"
+              tone="neutral"
+              onClick={() => setAdding({ mode: 'library', files: [] })}
+            >
+              {t('assets.linkFromLibrary')}
+            </Button>
+            {hasDam && (
               <Button
                 variant="outline"
                 tone="neutral"
-                onClick={() => setAdding({ mode: 'library', files: [] })}
+                onClick={() => setAdding({ mode: 'dam', files: [] })}
               >
-                {t('assets.linkFromLibrary')}
+                {t('assets.linkFromDam')}
               </Button>
-              {hasDam && (
-                <Button
-                  variant="outline"
-                  tone="neutral"
-                  onClick={() => setAdding({ mode: 'dam', files: [] })}
-                >
-                  {t('assets.linkFromDam')}
-                </Button>
+            )}
+            <Button onClick={picker.open}>{t('assets.uploadTo', { here })}</Button>
+            {picker.element}
+          </>
+        )}
+      </div>
+      <div className={styles.panel}>
+        <div className={styles.main}>
+          {sections.map(section => (
+            <section key={section.kind} aria-label={section.title} className={styles.section}>
+              <div className={styles.sectionHead}>
+                <h2 className={styles.sectionTitle}>{section.title}</h2>
+                <span className={styles.summary}>{summaryText(section)}</span>
+              </div>
+              {section.own.length + section.inherited.length === 0 && (
+                <p className={styles.sectionEmpty}>{EMPTY_TEXT[section.kind]}</p>
               )}
-              <Button onClick={picker.open}>{t('assets.uploadTo', { here })}</Button>
-              {picker.element}
-            </>
-          )}
-        </div>
-        {sectionsOf(items).map(section => (
-          <section key={section.kind} aria-label={section.title} className={styles.section}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.sectionTitle}>{section.title}</h2>
-              <span className={styles.summary}>{summaryText(section)}</span>
-            </div>
-            {section.own.length + section.inherited.length === 0 ? (
-              <p className={styles.empty}>{EMPTY_TEXT[section.kind]}</p>
-            ) : (
-              <ul className={styles.grid}>
+              <ul className={styles.grid} data-kind={section.kind}>
                 {[...section.own, ...section.inherited].map(item => (
                   <Tile
                     key={item.id}
                     item={item}
-                    items={items}
                     roles={roleList}
                     canEdit={canEdit}
-                    readableLocales={readableLocales}
+                    selected={item.id === selected?.id}
+                    onSelect={() => setSelectedId(item.id)}
                     levelName={levelName}
+                    channelLabel={channelLabel}
                     entityId={entityId}
                   />
                 ))}
               </ul>
-            )}
-          </section>
-        ))}
+            </section>
+          ))}
+          <ChannelPreview
+            entityId={entityId}
+            channelCode={channel}
+            localeCode={locale}
+            readableLocales={readableLocales}
+            roleLabel={code => roleList.find(role => role.code === code)?.label ?? code}
+          />
+        </div>
+        {selected && (
+          <Details
+            item={selected}
+            roles={roleList}
+            canEdit={canEdit}
+            readableLocales={readableLocales}
+            levelName={levelName}
+            channelLabel={channelLabel}
+            channelCount={channels.data?.length ?? 0}
+            locale={locale}
+            entityId={entityId}
+          />
+        )}
+        {adding && (
+          <AddAssetsDialog
+            mode={adding.mode}
+            files={adding.files}
+            levels={levels}
+            roles={roleList}
+            onClose={() => setAdding(null)}
+          />
+        )}
       </div>
-      <div className={styles.side}>
-        <Effective items={items} title={here} />
-        <ChannelPreview
-          entityId={entityId}
-          readableLocales={readableLocales}
-          roleLabel={code => roleList.find(role => role.code === code)?.label ?? code}
-        />
-      </div>
-      {adding && (
-        <AddAssetsDialog
-          mode={adding.mode}
-          files={adding.files}
-          levels={levels}
-          roles={roleList}
-          onClose={() => setAdding(null)}
-        />
-      )}
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import { Button } from '@hyllahq/components/Button';
 import { useQuery } from '@tanstack/react-query';
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -19,9 +19,11 @@ export const CommentComposer = ({
   attributeId,
   locale,
   label,
+  heading,
   submitLabel,
   pending,
   error,
+  actions,
   onSubmit
 }: {
   entityId: string;
@@ -29,9 +31,13 @@ export const CommentComposer = ({
   attributeId: string | null;
   locale: string;
   label: string;
+  /** A title above the field */
+  heading?: string;
   submitLabel: string;
   pending: boolean;
   error: unknown;
+  /** More buttons beside the submit button */
+  actions?: ReactNode;
   onSubmit: (message: CommentMessage, done: () => void) => void;
 }) => {
   const workspace = useWorkspaceId();
@@ -120,6 +126,7 @@ export const CommentComposer = ({
         submit();
       }}
     >
+      {heading !== undefined && <h2 className={styles.heading}>{heading}</h2>}
       <textarea
         ref={field}
         className={styles.input}
@@ -167,10 +174,11 @@ export const CommentComposer = ({
         </div>
       )}
       {error !== null && error !== undefined && <p role="alert">{errorMessage(error)}</p>}
-      <div>
-        <Button type="submit" size="sm" variant="outline" tone="neutral" disabled={pending}>
+      <div className={styles.buttons}>
+        <Button type="submit" size="sm" disabled={pending}>
           {submitLabel}
         </Button>
+        {actions}
       </div>
     </form>
   );

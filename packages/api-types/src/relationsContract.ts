@@ -64,7 +64,14 @@ export const entityRelationSchema = z.object({
   other: entitySchema.nullable().describe('The entity at the other end; null when restricted'),
   other_title: z
     .string()
-    .describe('Display title of the entity at the other end; empty when restricted')
+    .describe('Display title of the entity at the other end; empty when restricted'),
+  other_image: z
+    .object({
+      asset_id: z.string().describe('The asset whose thumbnail endpoint has the image'),
+      updated_at: z.string().describe('Changes when the asset does, for caching the thumbnail')
+    })
+    .optional()
+    .describe('The main image of the entity at the other end, when it has one with a thumbnail')
 });
 
 const workspaceParam = z.object({ workspace: z.string() });

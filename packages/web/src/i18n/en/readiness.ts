@@ -1,8 +1,7 @@
 export const readiness = {
   tab: 'Readiness',
   tabBlocking: '{{count, num}} blocking issues',
-  checkedAgainst:
-    'Checked against the current values and the rejections the channels have reported',
+  tabWarnings: '{{count, num}} warnings',
   checkAgain: 'Check again',
   noChannels: 'There are no channels yet, so there is nothing to check.',
   issues: 'Issues',

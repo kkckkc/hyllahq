@@ -60,3 +60,14 @@ export const describeProvenance = (
   job: provenance.job,
   rawRef: provenance.raw_ref
 });
+
+export type SourceKind = 'hand' | 'ai' | 'rule' | 'translation' | 'upstream' | 'import';
+
+/** What kind of source wrote a value, for the tag in front of it. */
+export const sourceKind = (source: string): SourceKind => {
+  if (source === UI_SOURCE) return 'hand';
+  if (isRuleSource(source)) return 'rule';
+  if (isTranslationSource(source)) return 'translation';
+  if (source.startsWith(UPSTREAM_PREFIX)) return 'upstream';
+  return isAiSource(source) ? 'ai' : 'import';
+};

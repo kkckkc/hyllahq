@@ -1,7 +1,6 @@
 import { format, t } from '../i18n/i18n';
 import type { PreviewItem } from '@hyllahq/api-types/assetDeliveryContract';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { channelsQuery } from '../channels/channelQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -72,26 +71,33 @@ const Item = ({ item, shown }: { item: PreviewItem; shown: string }) => {
   );
 };
 
-/** What shoppers see on a channel: the assets delivered to it in a locale, and what is held back. */
+/**
+ * What shoppers see on a channel: the assets delivered to it in a locale, and what is held back.
+ * The channel and locale are the ones chosen at the top of the record.
+ */
 export const ChannelPreview = ({
   entityId,
+  channelCode,
+  localeCode,
   roleLabel,
   readableLocales
 }: {
   entityId: string;
+  /** The channel chosen on the record; none when it shows shared content. */
+  channelCode: string | undefined;
+  localeCode: string | null;
   roleLabel: (code: string) => string;
   readableLocales: 'all' | readonly string[];
 }) => {
   const workspace = useWorkspaceId();
   const channels = useQuery(channelsQuery(workspace));
-  const [channelCode, setChannelCode] = useState('');
-  const [localeCode, setLocaleCode] = useState('');
-  const list = channels.data ?? [];
-  const channel = list.find(candidate => candidate.code === channelCode) ?? list[0];
+  const channel = (channels.data ?? []).find(candidate => candidate.code === channelCode);
   const localeCodes = (channel?.locale_codes ?? []).filter(
     code => readableLocales === 'all' || readableLocales.includes(code)
   );
-  const locale = localeCodes.includes(localeCode) ? localeCode : (localeCodes[0] ?? '');
+  // A locale the channel does not have falls back to its first
+  const locale =
+    localeCode !== null && localeCodes.includes(localeCode) ? localeCode : (localeCodes[0] ?? '');
   const preview = useQuery({
     ...assetPreviewQuery(workspace, entityId, channel?.code ?? '', locale),
     enabled: channel !== undefined && locale !== ''
@@ -99,7 +105,12 @@ export const ChannelPreview = ({
 
   if (channels.isPending) return null;
   if (channel === undefined) {
-    return <p className={styles.meta}>{t('assets.createAChannelToPreview')}</p>;
+    return (
+      <section aria-label={t('assets.whatShoppersSee')} className={styles.preview}>
+        <h2 className={styles.heading}>{t('assets.whatShoppersSee')}</h2>
+        <p className={styles.meta}>{t('assets.pickAChannelToPreview')}</p>
+      </section>
+    );
   }
   const items = preview.data?.items ?? [];
   const delivered = items.filter(item => item.delivered);
@@ -107,37 +118,12 @@ export const ChannelPreview = ({
 
   return (
     <section aria-label={t('assets.whatShoppersSee')} className={styles.preview}>
-      <h2 className={styles.heading}>{t('assets.whatShoppersSee')}</h2>
-      <div className={styles.controls}>
-        <label className={styles.label}>
-          {t('common.channel')}
-          <select
-            className={styles.select}
-            value={channel.code}
-            onChange={event => setChannelCode(event.target.value)}
-          >
-            {list.map(candidate => (
-              <option key={candidate.code} value={candidate.code}>
-                {candidate.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.label}>
-          {t('common.locale')}
-          <select
-            className={styles.select}
-            value={locale}
-            onChange={event => setLocaleCode(event.target.value)}
-            disabled={localeCodes.length === 0}
-          >
-            {localeCodes.map(code => (
-              <option key={code} value={code}>
-                {code}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className={styles.titleRow}>
+        <h2 className={styles.heading}>{t('assets.whatShoppersSee')}</h2>
+        <span className={styles.meta}>
+          {channel.label}
+          {locale !== '' && ` · ${locale}`}
+        </span>
       </div>
       {localeCodes.length === 0 && (
         <p className={styles.meta}>

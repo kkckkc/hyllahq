@@ -91,3 +91,16 @@ export const SearchIcon = () => (
     <path d="m10.5 10.5 3 3" />
   </Icon>
 );
+
+export const RefreshIcon = () => (
+  <Icon>
+    <path d="M13 8a5 5 0 1 1-1.5-3.5" />
+    <path d="M13 2.5v3h-3" />
+  </Icon>
+);
+
+export const CommentIcon = () => (
+  <Icon>
+    <path d="M13.5 7.5a5 5 0 0 1-7.2 4.5l-3.3 1.1 1.1-3.1A5 5 0 1 1 13.5 7.5z" />
+  </Icon>
+);

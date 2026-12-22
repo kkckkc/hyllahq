@@ -8,10 +8,12 @@ import type {
 } from '@hyllahq/api-types/readinessContract';
 import type { VariantDefinition } from '@hyllahq/api-types/variantDefinitionsContract';
 import { Button } from '@hyllahq/components/Button';
+import { RefreshIcon } from '@hyllahq/components/icons';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
+import { localesQuery } from '../locales/localeQueries';
 import { errorMessage } from '../attributes/attributeQueries';
 import { Preview } from '../assets/AssetLibraryPage';
 import { assetPreviewQuery } from '../assets/channelAssetQueries';
@@ -32,6 +34,15 @@ export const blockingCount = (channels: readonly ChannelReadiness[]) =>
     .filter(channel => channel.included)
     .reduce(
       (sum, channel) => sum + channel.issues.filter(issue => issue.severity === 'blocking').length,
+      0
+    );
+
+/** The issues of the channels that send the record that do not block, for the tab's count. */
+export const warningCount = (channels: readonly ChannelReadiness[]) =>
+  channels
+    .filter(channel => channel.included)
+    .reduce(
+      (sum, channel) => sum + channel.issues.filter(issue => issue.severity !== 'blocking').length,
       0
     );
 
@@ -112,14 +123,15 @@ export const ReadinessPanel = ({
   return (
     <div className={styles.panel}>
       <div className={styles.bar}>
-        <span>{t('readiness.checkedAgainst')}</span>
         <span className={styles.spacer} />
         <Button
           variant="outline"
+          tone="neutral"
           size="sm"
           disabled={readiness.isFetching}
           onClick={() => void readiness.refetch()}
         >
+          <RefreshIcon />
           {t('readiness.checkAgain')}
         </Button>
       </div>
@@ -482,6 +494,9 @@ const Receives = ({
       variants.find(item => item.status === 'blocked')?.entity_id ?? variants[0]?.entity_id ?? ''
   );
   const locales = readiness.locales.map(item => item.locale);
+  const localeNames = useQuery(localesQuery(workspace));
+  const localeLabel = (code: string) =>
+    localeNames.data?.find(item => item.code === code)?.label ?? code;
   const [locale, setLocale] = useState(
     () => readiness.locales.find(item => item.status === 'blocked')?.locale ?? locales[0] ?? ''
   );
@@ -558,7 +573,7 @@ const Receives = ({
                 value={variant}
                 onValueChange={value => setVariant(String(value))}
               >
-                <SelectTrigger aria-label={t('readiness.record')} />
+                <SelectTrigger aria-label={t('readiness.record')} label={t('readiness.record')} />
                 <SelectContent>
                   {variants.map(item => (
                     <SelectItem key={item.entity_id} value={item.entity_id}>
@@ -570,15 +585,15 @@ const Receives = ({
             )}
             {locales.length > 1 && (
               <Select
-                items={locales.map(code => ({ value: code, label: code }))}
+                items={locales.map(code => ({ value: code, label: localeLabel(code) }))}
                 value={locale}
                 onValueChange={value => setLocale(String(value))}
               >
-                <SelectTrigger aria-label={t('common.locale')} />
+                <SelectTrigger aria-label={t('common.locale')} label={t('common.locale')} />
                 <SelectContent>
                   {locales.map(code => (
                     <SelectItem key={code} value={code}>
-                      {code}
+                      {localeLabel(code)}
                     </SelectItem>
                   ))}
                 </SelectContent>

@@ -208,6 +208,8 @@ export type TreeItem = {
   status: EntityDb['status'];
   title: string | null;
   axis_values: Record<string, unknown>;
+  /** Attributes the record sets over a value set on a record above it */
+  overrides: number;
 };
 
 /** Break ties between values of the same title attribute independently of database row order. */
@@ -308,6 +310,22 @@ export const readTree = async (
     attributes.filter(attribute => attribute.key_attribute).map(attribute => attribute.id)
   );
   const active = candidates.filter(candidate => candidate.state === 'active');
+  const attributesOf = Map.groupBy(active, candidate => candidate.entity_id);
+  const overridesOf = (id: string) => {
+    const above = new Set<string>();
+    for (
+      let parent = entities.get(id)!.parent_id;
+      parent !== null;
+      parent = entities.get(parent)!.parent_id
+    ) {
+      for (const candidate of attributesOf.get(parent) ?? []) above.add(candidate.attribute_id);
+    }
+    return new Set(
+      (attributesOf.get(id) ?? [])
+        .map(candidate => candidate.attribute_id)
+        .filter(attributeId => above.has(attributeId))
+    ).size;
+  };
 
   const items = ids
     .filter(id => visibleIds.has(id))
@@ -338,7 +356,8 @@ export const readTree = async (
           own
             .filter(candidate => axes.has(candidate.attribute_id))
             .map(candidate => [candidate.attribute_id, candidate.value])
-        )
+        ),
+        overrides: overridesOf(id)
       };
     });
   return {

@@ -28,7 +28,11 @@ export const entityTreeItemSchema = z.object({
   title: z.string().nullable().describe('The first text value, key attributes first'),
   axis_values: z
     .record(z.string(), z.unknown())
-    .describe('The values of the axes of the level, by attribute id; empty for the root')
+    .describe('The values of the axes of the level, by attribute id; empty for the root'),
+  overrides: z
+    .number()
+    .int()
+    .describe('How many attributes the record sets itself over a value set on a record above it')
 });
 
 export const entityTreeSchema = z.object({

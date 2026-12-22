@@ -4,11 +4,14 @@ import {
   catalogScope,
   channelScope,
   type ContentScope,
+  scopeChoices,
+  scopeFromId,
   scopeId,
   sharedScope,
   valueCatalogOf
 } from './contentScope';
-import { ScopeTabs } from './ScopeTabs';
+import { unscoped } from '@hyllahq/api-types/valuesContract';
+import { setContentContext, useContentContext } from './contentContextPreferences';
 import { BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
 import { GenerateContentDialog, hasContentGeneration } from '../ai/GenerateContentDialog';
 import { aiStatusQuery } from '../ai/aiQueries';
@@ -17,9 +20,8 @@ import { statusLabel } from './statusLabel';
 import { format, t } from '../i18n/i18n';
 import { isUiEditable } from '@hyllahq/api-types/attributeOwnership';
 import { ownershipLock } from './valueOwnership';
-import { completenessQuery } from '../completeness/completenessQueries';
 import type { ContentFocus } from './readinessFix';
-import { blockingCount, ReadinessPanel } from './ReadinessPanel';
+import { blockingCount, ReadinessPanel, warningCount } from './ReadinessPanel';
 import { readinessQuery } from './readinessQueries';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
@@ -39,6 +41,7 @@ import {
   SubmenuTrigger
 } from '@hyllahq/components/Menu';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PageHeader } from '../routes/PageHeader';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -62,6 +65,7 @@ import { ProposeDialog } from '../changes/ProposeDialog';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { localesQuery } from '../locales/localeQueries';
+import { recordProposalsQuery } from '../ai/aiQueries';
 import { CommentButton } from '../comments/CommentButton';
 import { entityThreadsQuery } from '../comments/commentQueries';
 import { CommentsPanel } from '../comments/CommentsPanel';
@@ -71,6 +75,7 @@ import { AttributeValueField } from './AttributeValueField';
 import styles from './EntityDetailPage.module.css';
 import {
   entityQuery,
+  entityCandidatesQuery,
   entityTreeQuery,
   entityValuesQuery,
   validationQuery
@@ -89,6 +94,7 @@ import { VariantsPanel } from './VariantsPanel';
 import { displayValue, roleAtLevel } from './levelAttributes';
 import { signalSummaryQuery } from './signalsQueries';
 import { SignalsPanel } from './SignalsPanel';
+import { VariantPicker } from './VariantPicker';
 import { ancestorsOf, ownerLevel, variantLabel } from './variantTree';
 import {
   type CellEdit,
@@ -99,6 +105,7 @@ import {
   valueCell
 } from './valueDraft';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { ValueInspector } from './ValueInspector';
 
 const statusHints: Record<EntityStatus, string> = {
   get draft() {
@@ -143,10 +150,18 @@ export const EntityDetailPage = ({
 }: {
   entityTypeId: string;
   entityId: string;
-  tab: 'content' | 'variants' | 'classification' | 'assets' | 'readiness' | 'signals' | 'history';
+  tab:
+    | 'content'
+    | 'variants'
+    | 'classification'
+    | 'assets'
+    | 'readiness'
+    | 'signals'
+    | 'comments'
+    | 'history';
   /** Where the content tab opens, such as from an issue on the Readiness tab. */
   focus?: ContentFocus;
-  /** The comment threads shown beside the record: `all`, `record` or an attribute id. */
+  /** The comment threads shown on the comments tab: `all`, `record` or an attribute id. */
   comments?: string | undefined;
   /** The comment thread to show, such as from the inbox. */
   thread?: string | undefined;
@@ -156,10 +171,14 @@ export const EntityDetailPage = ({
   const entity = useQuery(entityQuery(workspace, entityId));
   const tree = useQuery(entityTreeQuery(workspace, entityId));
   const validation = useQuery(validationQuery(workspace, entityId));
+  const candidates = useQuery(entityCandidatesQuery(workspace, entityId));
+  const openProposals = useQuery(recordProposalsQuery(workspace, entityId));
+  // The field the inspector shows; the first until another is picked
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const assetLinks = useQuery(entityAssetsQuery(workspace, entityId));
-  const completeness = useQuery(completenessQuery(workspace, entityId));
   const readiness = useQuery(readinessQuery(workspace, entityId));
   const blocking = blockingCount(readiness.data?.channels ?? []);
+  const warnings = warningCount(readiness.data?.channels ?? []);
   const signals = useQuery(signalSummaryQuery(workspace, entityId));
   const entityTypes = useQuery(entityTypesQuery(workspace));
   const families = useQuery(familiesQuery(workspace, entityTypeId));
@@ -185,8 +204,20 @@ export const EntityDetailPage = ({
   });
 
   // Null until one is picked or linked to
+  const sticky = useContentContext();
   const [chosenScope, setScope] = useState<ContentScope | null>(null);
-  const [locale, setLocale] = useState<string | null>(focus.locale ?? null);
+  const [chosenLocale, setLocale] = useState<string | null>(focus.locale ?? null);
+  // What is picked in the header is remembered, so that every screen starts from it
+  const pickScope = (id: string) => {
+    const next = scopeFromId(id);
+    setScope(next);
+    setContentContext({ channel: next.channel === unscoped ? undefined : next.channel });
+  };
+  const pickLocale = (next: string) => {
+    setLocale(next);
+    setContentContext({ locale: next });
+  };
+  const locale = chosenLocale ?? sticky.locale ?? null;
   // A link to a value opens the content tab at its scope and locale
   useEffect(() => {
     if (focus.catalog !== undefined) setScope(catalogScope(focus.catalog));
@@ -208,7 +239,16 @@ export const EntityDetailPage = ({
     localesOf(access, 'data.edit', { catalogs: catalogCodes, valueCatalog }).length > 0;
   // Users limited to a catalog start at its content, since the shared values are not theirs to edit
   const ownCatalog = editsValuesOf('') ? undefined : catalogCodes.find(editsValuesOf);
-  const scope = chosenScope ?? (ownCatalog === undefined ? sharedScope : catalogScope(ownCatalog));
+  const stickyChannel = channelList.some(candidate => candidate.code === sticky.channel)
+    ? sticky.channel
+    : undefined;
+  const scope =
+    chosenScope ??
+    (stickyChannel !== undefined
+      ? channelScope(stickyChannel)
+      : ownCatalog === undefined
+        ? sharedScope
+        : catalogScope(ownCatalog));
   const selectedChannel = channelList.find(candidate => candidate.code === scope.channel);
   const readableLocales = access
     ? localesOf(access, 'data.view', { catalogs: catalogCodes })
@@ -255,7 +295,10 @@ export const EntityDetailPage = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const structural = useStructuralDraft(workspace, entityId);
   const displayedAssets = structural.preview?.assets ?? assetLinks.data;
-  const [editingDraft, setEditingDraft] = useState<{ id: string; title: string } | null>(null);
+  const [editingDraft, setEditingDraft] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const loadedDraft = useRef<string | null>(null);
   const draftRequest = useQuery({
     queryKey: ['change-requests', workspace, 'one', draftId],
@@ -278,7 +321,11 @@ export const EntityDetailPage = ({
     for (const item of request.items ?? []) {
       const attribute = attributes.data.find(candidate => candidate.id === item.attribute_id);
       if (!attribute) continue;
-      const cell = { locale: item.locale, catalog: item.catalog, channel: item.channel };
+      const cell = {
+        locale: item.locale,
+        catalog: item.catalog,
+        channel: item.channel
+      };
       edits[editKey(attribute.id, cell)] = {
         ...cell,
         attribute,
@@ -317,7 +364,9 @@ export const EntityDetailPage = ({
       await queryClient.invalidateQueries({
         queryKey: ['values', workspace, entityId]
       });
-      await queryClient.invalidateQueries({ queryKey: ['values', workspace, 'readiness'] });
+      await queryClient.invalidateQueries({
+        queryKey: ['values', workspace, 'readiness']
+      });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
     },
     onError: failure => setErrors({ page: errorMessage(failure) })
@@ -370,7 +419,9 @@ export const EntityDetailPage = ({
       await queryClient.invalidateQueries({
         queryKey: ['values', workspace, entityId]
       });
-      await queryClient.invalidateQueries({ queryKey: ['values', workspace, 'readiness'] });
+      await queryClient.invalidateQueries({
+        queryKey: ['values', workspace, 'readiness']
+      });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
     },
     onError: failure => setErrors({ page: errorMessage(failure) })
@@ -421,15 +472,15 @@ export const EntityDetailPage = ({
   const [nextFamily, setNextFamily] = useState<string | null>(null);
 
   const threads = useQuery(entityThreadsQuery(workspace, entityId)).data ?? [];
-  const showComments = (selection: string | undefined, threadId?: string) =>
+  const showComments = (selection: string, threadId?: string) =>
     void navigate({
       to: '/$workspace/catalog/$entityTypeId/$entityId',
       params: { workspace, entityTypeId, entityId },
       // The rest of the address stays, so that unsaved edits and the tab are kept
       search: {
-        ...(tab === 'content' ? {} : { tab }),
+        tab: 'comments',
         ...focus,
-        ...(selection === undefined ? {} : { comments: selection }),
+        comments: selection,
         ...(threadId === undefined ? {} : { thread: threadId })
       },
       replace: true
@@ -540,6 +591,16 @@ export const EntityDetailPage = ({
     [values.data]
   );
 
+  const selectedAttribute =
+    sections
+      .flatMap(section => section.attributes)
+      .find(attribute => attribute.id === selectedId) ?? sections[0]?.attributes[0];
+  const missingRequired = new Set(
+    (validation.data?.issues ?? [])
+      .filter(issue => issue.code === 'required')
+      .map(issue => issue.attribute_id)
+  );
+
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
   const inTree = definition !== null && tree.data !== undefined;
   const parents = inTree ? ancestorsOf(treeItems, entityId) : [];
@@ -619,7 +680,9 @@ export const EntityDetailPage = ({
       canOverride: overridable,
       note: source ? (
         <>
-          {t('catalog.setOn', { entityLink: entityLink(source, nameOf(source)) })}{' '}
+          {t('catalog.setOn', {
+            entityLink: entityLink(source, nameOf(source))
+          })}{' '}
           {overridable ? t('catalog.overrideItHereOrEdit') : t('catalog.editItThere')}
         </>
       ) : (
@@ -685,6 +748,46 @@ export const EntityDetailPage = ({
           <span className={styles.current}>{title}</span>
         </nav>
         <span className={styles.spacer} />
+        <div className={styles.values}>
+          {inTree && definition && (
+            <VariantPicker
+              entityTypeId={entityTypeId}
+              entityId={entityId}
+              items={treeItems}
+              levels={definition.levels.length}
+              attributes={attributes.data ?? []}
+              unsaved={pendingCount > 0}
+            />
+          )}
+          <Select
+            items={scopeChoices(catalogs.data ?? [], channelList)}
+            value={scopeId(scope)}
+            onValueChange={value => pickScope(String(value))}
+          >
+            <SelectTrigger aria-label={t('common.channel')} label={t('common.channel')} />
+            <SelectContent>
+              {scopeChoices(catalogs.data ?? [], channelList).map(choice => (
+                <SelectItem key={choice.value} value={choice.value}>
+                  {choice.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            items={localeList.map(item => ({ value: item.code, label: item.label }))}
+            value={locale}
+            onValueChange={value => pickLocale(String(value))}
+          >
+            <SelectTrigger aria-label={t('common.locale')} label={t('common.locale')} />
+            <SelectContent>
+              {localeList.map(candidate => (
+                <SelectItem key={candidate.code} value={candidate.code}>
+                  {candidate.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         {canEditValues && canExtract && tab === 'content' && (
           <Button
             variant="outline"
@@ -720,216 +823,133 @@ export const EntityDetailPage = ({
             onClose={() => setGenerateOpen(false)}
           />
         )}
-        {canEditValues && (
-          <>
-            <span className={styles.saveState}>
-              {editingDraft && <span>{editingDraft.title} · </span>}
-              {pendingCount === 0
-                ? t('catalog.noUnsavedChanges')
-                : pendingCount === 1
-                  ? t('catalog.text1UnsavedChange')
-                  : t('catalog.unsavedChanges', { pendingCount })}
-            </span>
-            {structural.changes.length > 0 && (
-              <Button
-                variant="ghost"
-                tone="neutral"
-                disabled={structural.busy || save.isPending}
-                onClick={() => {
-                  const remaining = structural.changes.slice(0, -1);
-                  structural.replace(remaining);
-                  setErrors({});
-                  if (remaining.length)
-                    void structural
-                      .refresh(remaining)
-                      .catch(error => setErrors({ page: errorMessage(error) }));
-                }}
-              >
-                {t('changes.undoStructuralEdit')}
-              </Button>
-            )}
-            {structural.changes.length > 0 && (
-              <Button
-                variant="ghost"
-                tone="neutral"
-                disabled={structural.busy || save.isPending}
-                onClick={() => {
-                  setErrors({});
-                  void structural
-                    .refresh(structural.changes)
-                    .catch(error => setErrors({ page: errorMessage(error) }));
-                }}
-              >
-                {t('changes.refreshStructuralEdits')}
-              </Button>
-            )}
-            {errors['page'] && (
-              <span role="alert" className={styles.saveError}>
-                {errors['page']}
-              </span>
-            )}
-            {Object.keys(errors).some(key => key !== 'page') && (
-              <span role="alert" className={styles.saveError}>
-                {t('catalog.someValuesWereRejected')}
-              </span>
-            )}
-            <Button
-              variant="ghost"
-              tone="neutral"
-              disabled={pendingCount === 0 || save.isPending || structural.busy}
-              onClick={() => {
-                setEditingDraft(null);
-                setPending({});
-                structural.replace([]);
-                setErrors({});
-              }}
-            >
-              {t('common.discard')}
-            </Button>
-            <Button
-              {...(mustPropose ? {} : { variant: 'outline' as const, tone: 'neutral' as const })}
-              disabled={pendingCount === 0 || save.isPending || structural.busy}
-              title={
-                mustPropose ? t('catalog.mustProposeHint') : t('catalog.holdTheChangesBackUntil')
-              }
-              onClick={() => setDialog('propose')}
-            >
-              {t('catalog.propose')}
-            </Button>
-            {!mustPropose && (
-              <Button
-                disabled={pendingCount === 0 || save.isPending || structural.busy}
-                onClick={() => (editingDraft ? setDialog('propose') : save.mutate())}
-              >
-                {save.isPending
-                  ? t('common.saving')
-                  : editingDraft
-                    ? t('changes.saveAsDraft')
-                    : t('common.save')}
-              </Button>
-            )}
-            <Menu>
-              <MenuTrigger
-                render={
-                  <Button variant="outline" tone="neutral" aria-label={t('common.moreActions')} />
-                }
-              >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <circle cx="5" cy="12" r="1.6" />
-                  <circle cx="12" cy="12" r="1.6" />
-                  <circle cx="19" cy="12" r="1.6" />
-                </svg>
-              </MenuTrigger>
-              <MenuContent align="end">
-                <MenuGroup>
-                  <MenuGroupLabel>{t('common.status')}</MenuGroupLabel>
-                  <MenuRadioGroup
-                    value={entity.data.status}
-                    onValueChange={value => {
-                      // Archiving takes the record off channels, so it is shown first
-                      if (value === 'archived') setDialog('archive');
-                      else changeStatus.mutate(value as EntityStatus);
-                    }}
-                  >
-                    {entityStatuses.map(item => (
-                      <MenuRadioItem key={item} value={item} disabled={changeStatus.isPending}>
-                        {statusLabel(item)} <span className={styles.hint}>{statusHints[item]}</span>
-                      </MenuRadioItem>
-                    ))}
-                  </MenuRadioGroup>
-                </MenuGroup>
-                <MenuSeparator />
-                <Submenu>
-                  <SubmenuTrigger disabled={entity.data.variant_definition_id !== null}>
-                    {t('catalog.changeFamily')}
-                  </SubmenuTrigger>
-                  <MenuContent side="right">
-                    <MenuRadioGroup
-                      value={entity.data.family_id}
-                      onValueChange={value => {
-                        if (String(value) !== entity.data.family_id) {
-                          changeFamily.reset();
-                          setNextFamily(String(value));
-                        }
-                      }}
-                    >
-                      {(families.data ?? []).map(item => (
-                        <MenuRadioItem key={item.id} value={item.id}>
-                          {item.label}
-                        </MenuRadioItem>
-                      ))}
-                    </MenuRadioGroup>
-                  </MenuContent>
-                </Submenu>
-                {level > 0 && (
-                  <MenuItem
-                    onClick={() => {
-                      setDialog('move');
-                    }}
-                  >
-                    {t('catalog.moveToAnotherParent')}
-                  </MenuItem>
-                )}
-                {level === 0 && (
-                  <MenuItem onClick={() => setDialog('merge')}>{t('catalog.mergeInto')}</MenuItem>
-                )}
-                <MenuSeparator />
-                <MenuItem
-                  tone="danger"
-                  onClick={() => {
-                    remove.reset();
-                    setDialog('delete');
-                  }}
-                >
-                  {t('catalog.deleteRecord')}
-                </MenuItem>
-              </MenuContent>
-            </Menu>
-          </>
-        )}
       </header>
 
       <section className={styles.detailHero}>
         <div className={styles.detailTitles}>
-          <h1 className={styles.title}>{title}</h1>
-          <div className={styles.meta}>
-            <span className={styles.mono}>{entity.data.id}</span>
-            {treeItem && level > 0 && (
-              <span>· {variantLabel(treeItem, treeItems, attributes.data ?? [])}</span>
+          <PageHeader
+            align="center"
+            eyebrow={t('common.catalog')}
+            title={title}
+            subtitle={
+              <div className={styles.meta}>
+                <span className={styles.mono}>{entity.data.id}</span>
+                {treeItem && level > 0 && (
+                  <span>· {variantLabel(treeItem, treeItems, attributes.data ?? [])}</span>
+                )}
+                {familyLabel && <span>{t('catalog.family2', { familyLabel })}</span>}
+                {(openRequests.data?.length ?? 0) > 0 && (
+                  <Link
+                    to="/$workspace/changes"
+                    params={{ workspace }}
+                    search={{ view: 'all' }}
+                    className={styles.chip}
+                  >
+                    {openRequests.data!.length === 1
+                      ? t('catalog.text1ProposedChange')
+                      : t('catalog.proposedChanges', {
+                          count: openRequests.data!.length
+                        })}
+                  </Link>
+                )}
+                <span className={styles.chip}>
+                  <span
+                    className={styles.dot}
+                    data-status={entity.data.status}
+                    aria-hidden="true"
+                  />
+                  {statusLabel(entity.data.status)}
+                </span>
+              </div>
+            }
+          >
+            {canEditValues && (
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button variant="outline" tone="neutral" aria-label={t('common.moreActions')} />
+                  }
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <circle cx="5" cy="12" r="1.6" />
+                    <circle cx="12" cy="12" r="1.6" />
+                    <circle cx="19" cy="12" r="1.6" />
+                  </svg>
+                </MenuTrigger>
+                <MenuContent align="end">
+                  <MenuGroup>
+                    <MenuGroupLabel>{t('common.status')}</MenuGroupLabel>
+                    <MenuRadioGroup
+                      value={entity.data.status}
+                      onValueChange={value => {
+                        // Archiving takes the record off channels, so it is shown first
+                        if (value === 'archived') setDialog('archive');
+                        else changeStatus.mutate(value as EntityStatus);
+                      }}
+                    >
+                      {entityStatuses.map(item => (
+                        <MenuRadioItem key={item} value={item} disabled={changeStatus.isPending}>
+                          {statusLabel(item)}{' '}
+                          <span className={styles.hint}>{statusHints[item]}</span>
+                        </MenuRadioItem>
+                      ))}
+                    </MenuRadioGroup>
+                  </MenuGroup>
+                  <MenuSeparator />
+                  <Submenu>
+                    <SubmenuTrigger disabled={entity.data.variant_definition_id !== null}>
+                      {t('catalog.changeFamily')}
+                    </SubmenuTrigger>
+                    <MenuContent side="right">
+                      <MenuRadioGroup
+                        value={entity.data.family_id}
+                        onValueChange={value => {
+                          if (String(value) !== entity.data.family_id) {
+                            changeFamily.reset();
+                            setNextFamily(String(value));
+                          }
+                        }}
+                      >
+                        {(families.data ?? []).map(item => (
+                          <MenuRadioItem key={item.id} value={item.id}>
+                            {item.label}
+                          </MenuRadioItem>
+                        ))}
+                      </MenuRadioGroup>
+                    </MenuContent>
+                  </Submenu>
+                  {level > 0 && (
+                    <MenuItem
+                      onClick={() => {
+                        setDialog('move');
+                      }}
+                    >
+                      {t('catalog.moveToAnotherParent')}
+                    </MenuItem>
+                  )}
+                  {level === 0 && (
+                    <MenuItem onClick={() => setDialog('merge')}>{t('catalog.mergeInto')}</MenuItem>
+                  )}
+                  <MenuSeparator />
+                  <MenuItem
+                    tone="danger"
+                    onClick={() => {
+                      remove.reset();
+                      setDialog('delete');
+                    }}
+                  >
+                    {t('catalog.deleteRecord')}
+                  </MenuItem>
+                </MenuContent>
+              </Menu>
             )}
-            {familyLabel && <span>{t('catalog.family2', { familyLabel })}</span>}
-            {(openRequests.data?.length ?? 0) > 0 && (
-              <Link
-                to="/$workspace/changes"
-                params={{ workspace }}
-                search={{ view: 'all' }}
-                className={styles.chip}
-              >
-                {openRequests.data!.length === 1
-                  ? t('catalog.text1ProposedChange')
-                  : t('catalog.proposedChanges', { count: openRequests.data!.length })}
-              </Link>
-            )}
-            <span className={styles.chip}>
-              <span className={styles.dot} data-status={entity.data.status} aria-hidden="true" />
-              {statusLabel(entity.data.status)}
-            </span>
-            <CommentButton
-              label={title}
-              open={openCount(threads)}
-              onShow={() => showComments(comments === 'all' ? undefined : 'all')}
-              text={t('comments.title')}
-            />
-            <Button size="sm" variant="ghost" tone="neutral" onClick={() => showComments('record')}>
-              {t('comments.comment')}
-            </Button>
-          </div>
+          </PageHeader>
         </div>
         <nav aria-label={t('catalog.recordSections')} className={styles.sections}>
           <Link
@@ -951,7 +971,12 @@ export const EntityDetailPage = ({
               className={styles.section_tab}
               aria-current={tab === 'variants' ? 'page' : undefined}
             >
-              {t('catalog.variants')} <span className={styles.muted}>{treeItems.length - 1}</span>
+              {t('catalog.variants')}{' '}
+              <span className={styles.countBadge}>
+                {format().number(
+                  treeItems.filter(item => item.level === (definition?.levels.length ?? 0)).length
+                )}
+              </span>
             </Link>
           )}
           <Link
@@ -974,8 +999,8 @@ export const EntityDetailPage = ({
           >
             {t('common.assets')}{' '}
             {displayedAssets && (
-              <span className={styles.muted}>
-                {displayedAssets.filter(link => link.effective).length}
+              <span className={styles.countBadge}>
+                {format().number(displayedAssets.filter(link => link.effective).length)}
               </span>
             )}
           </Link>
@@ -988,14 +1013,18 @@ export const EntityDetailPage = ({
             aria-current={tab === 'readiness' ? 'page' : undefined}
           >
             {t('readiness.tab')}
-            {blocking > 0 && (
+            {blocking + warnings > 0 && (
               <>
                 {' '}
                 <span
-                  className={styles.issueCount}
-                  title={t('readiness.tabBlocking', { count: blocking })}
+                  className={blocking > 0 ? styles.issueCount : styles.warningCount}
+                  title={
+                    blocking > 0
+                      ? t('readiness.tabBlocking', { count: blocking })
+                      : t('readiness.tabWarnings', { count: warnings })
+                  }
                 >
-                  {format().number(blocking)}
+                  {format().number(blocking > 0 ? blocking : warnings)}
                 </span>
               </>
             )}
@@ -1015,6 +1044,22 @@ export const EntityDetailPage = ({
           <Link
             to="/$workspace/catalog/$entityTypeId/$entityId"
             params={{ workspace, entityTypeId, entityId }}
+            search={{ tab: 'comments' }}
+            activeOptions={{ exact: true }}
+            className={styles.section_tab}
+            aria-current={tab === 'comments' ? 'page' : undefined}
+          >
+            {t('comments.title')}
+            {openCount(threads) > 0 && (
+              <>
+                {' '}
+                <span className={styles.countBadge}>{format().number(openCount(threads))}</span>
+              </>
+            )}
+          </Link>
+          <Link
+            to="/$workspace/catalog/$entityTypeId/$entityId"
+            params={{ workspace, entityTypeId, entityId }}
             search={{ tab: 'history' }}
             activeOptions={{ exact: true }}
             className={styles.section_tab}
@@ -1025,61 +1070,23 @@ export const EntityDetailPage = ({
         </nav>
       </section>
 
-      {tab === 'content' && (
-        <section aria-label={t('catalog.editingScope')} className={styles.scopeBar}>
-          {inTree && (
-            <div className={styles.trail}>
-              <span>{t('catalog.editing')}</span>
-              {[...parents.slice().reverse(), ...(treeItem ? [treeItem] : [])].map(
-                (item, index, all) => (
-                  <Fragment key={item.id}>
-                    {index > 0 && <span>›</span>}
-                    {index === all.length - 1 ? (
-                      <span className={styles.trailCurrent}>{nameOf(item.id)}</span>
-                    ) : (
-                      <Link
-                        to="/$workspace/catalog/$entityTypeId/$entityId"
-                        params={{ workspace, entityTypeId, entityId: item.id }}
-                        className={styles.trailLink}
-                      >
-                        {nameOf(item.id)}
-                      </Link>
-                    )}
-                  </Fragment>
-                )
-              )}
-            </div>
-          )}
-          <span className={styles.spacer} />
-          <ScopeTabs
-            catalogs={catalogs.data ?? []}
-            channels={channelList}
-            scope={scope}
-            onChange={setScope}
-          />
-          <Select
-            items={localeList.map(item => ({
-              value: item.code,
-              label: item.label
-            }))}
-            value={locale}
-            onValueChange={value => setLocale(String(value))}
-          >
-            <SelectTrigger aria-label={t('common.locale')} />
-            <SelectContent>
-              {localeList.map(candidate => (
-                <SelectItem key={candidate.code} value={candidate.code}>
-                  {candidate.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </section>
-      )}
-
       <div className={styles.withComments}>
         <div className={styles.tabContent}>
-          {tab === 'history' ? (
+          {tab === 'comments' ? (
+            <CommentsPanel
+              entityTypeId={entityTypeId}
+              entityId={entityId}
+              recordTitle={title}
+              selection={comments ?? 'all'}
+              threadId={thread}
+              threads={threads}
+              attributes={attributes.data ?? []}
+              catalogs={catalogs.data ?? []}
+              channels={channelList}
+              cellOf={attribute => valueCell(attribute, locale, scope)}
+              onShowAll={() => showComments('all')}
+            />
+          ) : tab === 'history' ? (
             <HistoryPanel entityId={entityId} canEdit={canEdit} />
           ) : tab === 'readiness' ? (
             <ReadinessPanel
@@ -1106,6 +1113,8 @@ export const EntityDetailPage = ({
                 attributes={attributes.data ?? []}
                 canEdit={canEdit}
                 readableLocales={readableLocales}
+                channel={selectedChannel?.code}
+                locale={locale}
               />
             </StructuralEditContext.Provider>
           ) : tab === 'classification' ? (
@@ -1126,6 +1135,8 @@ export const EntityDetailPage = ({
               definition={definition}
               attributes={attributes.data ?? []}
               canEdit={canEdit}
+              locale={locale ?? ''}
+              scope={scope}
             />
           ) : (
             <div className={styles.body}>
@@ -1136,43 +1147,6 @@ export const EntityDetailPage = ({
                 onSelect={goToGroup}
               />
               <div ref={setMainElement} className={styles.main}>
-                {(completeness.data?.cells.length ?? 0) > 0 && (
-                  <section className={styles.section} aria-label={t('common.completeness')}>
-                    <h2 className={styles.sectionTitle}>{t('common.completeness')}</h2>
-                    <ul className={styles.missing}>
-                      {completeness.data?.cells.map(cell => {
-                        const channelLabel =
-                          channels.data?.find(channel => channel.code === cell.channel)?.label ??
-                          cell.channel;
-                        const missing = cell.missing.map(id => {
-                          // `asset_alt:` and a link: an image that lacks alt text in this locale
-                          if (id.startsWith('asset_alt:')) {
-                            const name = assetLinks.data?.find(
-                              item => item.id === id.slice('asset_alt:'.length)
-                            )?.asset.name;
-                            return name === undefined
-                              ? t('assets.nounAltText')
-                              : t('catalog.altTextOf', { name });
-                          }
-                          // `asset_rule:` and a rule: the assets do not meet it, see the Assets tab
-                          if (id.startsWith('asset_rule:')) return t('catalog.anAssetRule');
-                          return (
-                            attributes.data?.find(attribute => attribute.id === id)?.label ?? id
-                          );
-                        });
-                        return (
-                          <li key={`${cell.channel}:${cell.locale}`}>
-                            {channelLabel}
-                            {cell.locale === '' ? '' : ` (${cell.locale})`}:{' '}
-                            {format().percent(cell.score)}
-                            {missing.length > 0 &&
-                              t('catalog.missing', { join: missing.join(', ') })}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </section>
-                )}
                 <QualityPanel
                   entityId={entityId}
                   attributes={attributes.data ?? []}
@@ -1226,6 +1200,15 @@ export const EntityDetailPage = ({
                             catalogs={catalogs.data ?? []}
                             channels={channelList}
                             resolved={resolved}
+                            selected={selectedAttribute?.id === attribute.id}
+                            onSelect={() => setSelectedId(attribute.id)}
+                            proposed={(openProposals.data?.items ?? []).some(
+                              proposal =>
+                                proposal.attribute.id === attribute.id &&
+                                proposal.locale === cell.locale &&
+                                scopeId(proposal) === scopeId(cell)
+                            )}
+                            missing={resolved === undefined && missingRequired.has(attribute.id)}
                             overridden={overridden}
                             edit={pending[key]}
                             error={errors[key]}
@@ -1290,7 +1273,9 @@ export const EntityDetailPage = ({
                     <h2 className={styles.sectionTitle}>
                       {t('catalog.inheritedFromAbove')}{' '}
                       <span className={styles.muted}>
-                        {t('catalog.valuesReadOnlyHere', { count: inheritedAttributes.length })}
+                        {t('catalog.valuesReadOnlyHere', {
+                          count: inheritedAttributes.length
+                        })}
                       </span>
                     </h2>
                     <table className={styles.inherited}>
@@ -1318,7 +1303,9 @@ export const EntityDetailPage = ({
                                 {source &&
                                   entityLink(
                                     source,
-                                    t('catalog.editOn', { record: nameOf(source) })
+                                    t('catalog.editOn', {
+                                      record: nameOf(source)
+                                    })
                                   )}
                               </td>
                             </tr>
@@ -1329,30 +1316,122 @@ export const EntityDetailPage = ({
                   </section>
                 )}
               </div>
+              <ValueInspector
+                attribute={selectedAttribute}
+                resolved={selectedAttribute ? byAttribute.get(selectedAttribute.id) : undefined}
+                entityId={entityId}
+                recordName={nameOf}
+                candidates={candidates.data ?? []}
+                locales={(locales.data ?? []).filter(candidate => candidate.enabled)}
+                channels={channelList}
+                canResolve={canEditValues}
+                threads={
+                  selectedAttribute
+                    ? threads.filter(item =>
+                        isAtValue(
+                          item,
+                          selectedAttribute.id,
+                          valueCell(selectedAttribute, locale ?? '*', scope)
+                        )
+                      )
+                    : []
+                }
+                onOpenThread={id => selectedAttribute && showComments(selectedAttribute.id, id)}
+              />
             </div>
           )}
         </div>
-        {comments !== undefined && (
-          <CommentsPanel
-            entityId={entityId}
-            selection={comments}
-            threadId={thread}
-            threads={threads}
-            attributes={attributes.data ?? []}
-            catalogs={catalogs.data ?? []}
-            channels={channelList}
-            cellOf={attribute => valueCell(attribute, locale, scope)}
-            onShow={shown => {
-              if (shown.locale !== '*') setLocale(shown.locale);
-              if (shown.attribute_id !== null) {
-                setScope({ catalog: shown.catalog, channel: shown.channel });
-              }
-              showComments(shown.attribute_id ?? 'record', shown.id);
-            }}
-            onClose={() => showComments(undefined)}
-          />
-        )}
       </div>
+      {canEditValues && (
+        <footer className={styles.footer}>
+          <span className={styles.saveState}>
+            {editingDraft && <span>{editingDraft.title} · </span>}
+            {pendingCount === 0
+              ? t('catalog.noUnsavedChanges')
+              : pendingCount === 1
+                ? t('catalog.text1UnsavedChange')
+                : t('catalog.unsavedChanges', { pendingCount })}
+          </span>
+          {structural.changes.length > 0 && (
+            <Button
+              variant="ghost"
+              tone="neutral"
+              disabled={structural.busy || save.isPending}
+              onClick={() => {
+                const remaining = structural.changes.slice(0, -1);
+                structural.replace(remaining);
+                setErrors({});
+                if (remaining.length)
+                  void structural
+                    .refresh(remaining)
+                    .catch(error => setErrors({ page: errorMessage(error) }));
+              }}
+            >
+              {t('changes.undoStructuralEdit')}
+            </Button>
+          )}
+          {structural.changes.length > 0 && (
+            <Button
+              variant="ghost"
+              tone="neutral"
+              disabled={structural.busy || save.isPending}
+              onClick={() => {
+                setErrors({});
+                void structural
+                  .refresh(structural.changes)
+                  .catch(error => setErrors({ page: errorMessage(error) }));
+              }}
+            >
+              {t('changes.refreshStructuralEdits')}
+            </Button>
+          )}
+          {errors['page'] && (
+            <span role="alert" className={styles.saveError}>
+              {errors['page']}
+            </span>
+          )}
+          {Object.keys(errors).some(key => key !== 'page') && (
+            <span role="alert" className={styles.saveError}>
+              {t('catalog.someValuesWereRejected')}
+            </span>
+          )}
+          <Button
+            variant="ghost"
+            tone="neutral"
+            disabled={pendingCount === 0 || save.isPending || structural.busy}
+            onClick={() => {
+              setEditingDraft(null);
+              setPending({});
+              structural.replace([]);
+              setErrors({});
+            }}
+          >
+            {t('common.discard')}
+          </Button>
+          <Button
+            {...(mustPropose ? {} : { variant: 'outline' as const, tone: 'neutral' as const })}
+            disabled={pendingCount === 0 || save.isPending || structural.busy}
+            title={
+              mustPropose ? t('catalog.mustProposeHint') : t('catalog.holdTheChangesBackUntil')
+            }
+            onClick={() => setDialog('propose')}
+          >
+            {t('catalog.propose')}
+          </Button>
+          {!mustPropose && (
+            <Button
+              disabled={pendingCount === 0 || save.isPending || structural.busy}
+              onClick={() => (editingDraft ? setDialog('propose') : save.mutate())}
+            >
+              {save.isPending
+                ? t('common.saving')
+                : editingDraft
+                  ? t('changes.saveAsDraft')
+                  : t('common.save')}
+            </Button>
+          )}
+        </footer>
+      )}
       {dialog === 'propose' && (
         <ProposeDialog
           entityId={entityId}

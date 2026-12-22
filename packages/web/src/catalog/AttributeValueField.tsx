@@ -5,7 +5,7 @@ import type { ResolvedValue } from '@hyllahq/api-types/valuesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@hyllahq/components/Field';
 import type { ReactNode } from 'react';
-import { CommentButton } from '../comments/CommentButton';
+import { CommentMarker } from '../comments/CommentButton';
 import { AiFieldSuggestions } from '../ai/AiFieldSuggestions';
 import styles from './EntityDetailPage.module.css';
 import { ValueInput } from './ValueInput';
@@ -45,7 +45,11 @@ export const AttributeValueField = ({
   onOverride,
   onRemoveOverride,
   onMarkCurrent,
-  comments
+  comments,
+  selected = false,
+  onSelect,
+  proposed = false,
+  missing = false
 }: {
   /** The record the field belongs to, so values held by a parent say so */
   entityId?: string;
@@ -75,6 +79,13 @@ export const AttributeValueField = ({
   onMarkCurrent?: () => void;
   /** The open comment threads on this value, and how to show them */
   comments?: { open: number; onShow: () => void } | undefined;
+  /** The field the inspector shows */
+  selected?: boolean;
+  onSelect?: () => void;
+  /** An AI proposal for the value waits for review */
+  proposed?: boolean;
+  /** A required value is missing */
+  missing?: boolean;
 }) => {
   const cell = valueCell(attribute, locale, scope);
   const stored = draftFromValue(attribute, resolved?.value);
@@ -90,7 +101,17 @@ export const AttributeValueField = ({
     (resolved.fallback !== null || scopeId(resolved.from) !== scopeId(cell));
 
   return (
-    <Field className={styles.attribute} invalid={error !== undefined} name={attribute.code}>
+    <Field
+      className={styles.attribute}
+      invalid={error !== undefined}
+      name={attribute.code}
+      data-selected={selected || undefined}
+      data-proposed={proposed || undefined}
+      data-review={sources.review || undefined}
+      data-missing={missing || undefined}
+      onFocus={onSelect}
+      onClick={onSelect}
+    >
       <div className={styles.fieldHead}>
         <FieldLabel optional={false}>{attribute.label}</FieldLabel>
         {scopeLabel(attribute) && <span className={styles.chip}>{scopeLabel(attribute)}</span>}
@@ -98,7 +119,11 @@ export const AttributeValueField = ({
         {sources.from && sources.from !== lock?.label && (
           <span className={styles.chip}>{t('catalog.from', { from: sources.from })}</span>
         )}
-        {sources.conflict && <span className={styles.chip}>{sources.conflict}</span>}
+        {proposed && <span className={styles.chipAi}>{t('catalog.aiProposalPending')}</span>}
+        {missing && <span className={styles.chipWarn}>{t('catalog.requiredMissing')}</span>}
+        {sources.conflict && (
+          <span className={sources.review ? styles.chipWarn : styles.chip}>{sources.conflict}</span>
+        )}
         {overridden && <span className={styles.chip}>{t('catalog.overridden')}</span>}
         {fallback && <span className={styles.chip}>{t('catalog.fallback')}</span>}
         {outdated && <span className={styles.chip}>{t('catalog.outdated')}</span>}
@@ -111,7 +136,7 @@ export const AttributeValueField = ({
           />
         )}
         {comments && (
-          <CommentButton label={attribute.label} open={comments.open} onShow={comments.onShow} />
+          <CommentMarker label={attribute.label} open={comments.open} onShow={comments.onShow} />
         )}
       </div>
       <ValueInput

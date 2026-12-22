@@ -256,8 +256,10 @@
       Every stored value records where it came from: its source, who wrote it (a user, or the API token they used),
       when, and for imports the job and the file, row and column it was read from. A later write replaces all of
       it. The record editor shows this for the value shown and for every other source that holds a different value,
-      linking to the import. The API returns it with values and candidates, and history and the audit log record the
-      job and token of each change.
+      linking to the import. A value inspector beside the fields follows the selected field: a locale by channel grid of
+      where it has its own value, falls back or is missing, the sources that set it, and why the value shown won.
+      Fields with an AI proposal to review, an upstream conflict or a missing required value stand out. The API
+      returns it with values and candidates, and history and the audit log record the job and token of each change.
 
     - @id:hh.model.relation-types
       Administrators can define relation types between entity types.
@@ -396,8 +398,8 @@
       filled. Only the record's own values and those inherited from its variant parents count, so a missing
       translation is not hidden by a fallback locale.
       - @id:hh.localization.completeness.missing
-        A record lists which required attributes are missing for each channel and locale, and which images lack
-        alt text where an asset role requires it.
+        The Readiness tab of a record lists what is missing for each channel, including images that lack alt text
+        where an asset role requires it.
       - @id:hh.localization.completeness.alt-text
         An asset role can require alt text. Every image a record has in such a role then counts as a required value
         for each locale of each channel, and only alt text in that exact locale fills it.
@@ -517,14 +519,19 @@
 
     - @id:hh.catalog.detail
       Users can view and edit a record's values by attribute group for a chosen locale, as shared values or for one of
-      the record's catalogs or a channel; invalid values are reported on the attribute concerned.
+      the record's catalogs or a channel; invalid values are reported on the attribute concerned. The channel and locale
+      are picked in the bar at the top and are remembered per browser, so the record list and every record open with
+      the last ones picked. Saving, proposing and discarding changes sit in a bar at the bottom.
 
     - @id:hh.catalog.lifecycle
       Users can set a record's status (draft, active, archived), change its family, and delete it.
 
     - @id:hh.catalog.variants
-      Records can form variant trees with inherited values, a matrix for creating missing combinations, per-variant
-      overrides of overridable attributes, and moving variants between parents.
+      Records can form variant trees with inherited values, a Variants tab that lists the tree as a grid
+      (what exists and what is offered but missing, with completeness per channel, override counts, filters, and an
+      inspector showing where each value comes from) for creating missing combinations, per-variant
+      overrides of overridable attributes, and moving variants between parents. A button in the top bar of a record in a tree, coloured
+      for the root, an intermediate level or a leaf, opens the tree to switch to another variant.
 
     - @id:hh.catalog.lots @status:partial
       A product or variant can hold batches and serial items, each with its own code, identifiers and attribute
@@ -857,7 +864,8 @@
     Users discuss a record or one of its values where it is edited.
     - @id:hh.comments.threads
       A thread can be started on a record, or on one value at its locale and channel. The record page shows the
-      threads beside the record, and how many are open on each value. Threads follow a record that is merged
+      threads on a Comments tab, with how many are open on the tab and on each value; the comment buttons
+      on a value open the tab at that value. Threads follow a record that is merged
       into another.
       - @id:hh.comments.threads.resolve
         Threads can be replied to, resolved and reopened; a reply reopens a resolved thread.

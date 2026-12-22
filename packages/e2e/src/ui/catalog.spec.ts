@@ -201,17 +201,20 @@ test('sets content for a catalog, which its channels show', async ({ page, brows
 
   try {
     await page.goto(`/default/catalog/${entityTypeId}/${id}`);
-    const scope = page.getByRole('group', { name: 'Content for' });
+    const pick = async (on: typeof page, name: string) => {
+      await on.getByRole('combobox', { name: 'Channel' }).click();
+      await on.getByRole('option', { name, exact: true }).click();
+    };
     const description = page.getByLabel('Short description', { exact: true });
-    await scope.getByRole('button', { name: 'Catalog: Retail' }).click();
+    await pick(page, 'Catalog: Retail');
     await description.fill('For retail');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 
-    await scope.getByRole('button', { name: 'Web shop' }).click();
+    await pick(page, 'Web shop');
     await expect(description).toHaveValue('For retail');
     await expect(page.getByText('Shown from: en · Catalog: Retail.')).toBeVisible();
-    await scope.getByRole('button', { name: 'Print catalogue' }).click();
+    await pick(page, 'Print catalogue');
     await expect(description).toHaveValue('For everyone');
 
     // Someone limited to the catalog starts there, and only reads what others share
@@ -224,14 +227,11 @@ test('sets content for a catalog, which its channels show', async ({ page, brows
     const login = await limited.request.post('/api/auth/login', { data: credentials });
     expect(login.ok()).toBe(true);
     await limited.goto(`/default/catalog/${entityTypeId}/${id}`);
-    await expect(limited.getByRole('button', { name: 'Catalog: Retail' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    await expect(limited.getByRole('combobox', { name: 'Channel' })).toHaveText(/Catalog: Retail/);
     await expect(limited.getByLabel('Short description', { exact: true })).toHaveValue(
       'For retail'
     );
-    await limited.getByRole('button', { name: 'Shared', exact: true }).click();
+    await pick(limited, 'Shared');
     const shared = limited.getByLabel('Short description', { exact: true });
     await expect(shared).toHaveValue('For everyone');
     await expect(shared).not.toBeEditable();

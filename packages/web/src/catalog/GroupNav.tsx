@@ -1,9 +1,10 @@
 import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './EntityDetailPage.module.css';
 
 const GROUP_PREFIX = 'group-';
+const SCROLL_LIMIT_MS = 1000;
 
 /** The element id of an attribute group section, for the navigation to scroll to. */
 export const groupElementId = (groupId: string) => `${GROUP_PREFIX}${groupId}`;
@@ -15,6 +16,8 @@ export const groupElementId = (groupId: string) => `${GROUP_PREFIX}${groupId}`;
 export const useActiveGroup = (sections: { id: string }[]) => {
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
   const [mainElement, setMainElement] = useState<HTMLElement | null>(null);
+  // Set while a click scrolls to a group, so the groups passed on the way do not take over
+  const scrolling = useRef(false);
 
   useEffect(() => {
     if (sections.length === 0 || !mainElement) return;
@@ -27,7 +30,7 @@ export const useActiveGroup = (sections: { id: string }[]) => {
           else visible.delete(id);
         }
         const first = sections.find(section => visible.has(section.id));
-        if (first) setActiveGroup(first.id);
+        if (first && !scrolling.current) setActiveGroup(first.id);
       },
       { root: mainElement, rootMargin: '0px 0px -65% 0px' }
     );
@@ -47,6 +50,15 @@ export const useActiveGroup = (sections: { id: string }[]) => {
       target.getBoundingClientRect().top -
       mainElement.getBoundingClientRect().top +
       mainElement.scrollTop;
+    scrolling.current = true;
+    const done = () => {
+      scrolling.current = false;
+      mainElement.removeEventListener('scrollend', done);
+      window.clearTimeout(timer);
+    };
+    // Browsers without `scrollend` get a time limit instead
+    const timer = window.setTimeout(done, SCROLL_LIMIT_MS);
+    mainElement.addEventListener('scrollend', done);
     mainElement.scrollTo({ top, behavior: 'smooth' });
   };
 
