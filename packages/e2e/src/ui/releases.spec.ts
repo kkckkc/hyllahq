@@ -47,7 +47,8 @@ test('creates a release from the catalog and downloads it through a delivery tar
     .getByRole('link', { name: 'Product', exact: true })
     .click();
   await page.getByRole('checkbox', { name: 'Select Trail Backpack 30L', exact: true }).check();
-  await page.getByRole('button', { name: 'Create release' }).click();
+  await page.getByRole('button', { name: 'Release' }).click();
+  await page.getByRole('menuitem', { name: 'Create release' }).click();
   const creation = page.getByRole('dialog', { name: 'Create release' });
   await creation.getByRole('textbox', { name: 'Name' }).fill('Trail release');
   await creation.getByRole('combobox', { name: 'Channel' }).selectOption('web');
@@ -141,7 +142,8 @@ test('previews an unpublish, records a reason and downloads the rollback', async
     .getByRole('link', { name: 'Product', exact: true })
     .click();
   await page.getByRole('checkbox', { name: 'Select Trail Backpack 30L', exact: true }).check();
-  await page.getByRole('button', { name: 'Create release' }).click();
+  await page.getByRole('button', { name: 'Release' }).click();
+  await page.getByRole('menuitem', { name: 'Create release' }).click();
   const creation = page.getByRole('dialog', { name: 'Create release' });
   await creation.getByRole('textbox', { name: 'Name' }).fill('Release to withdraw');
   await creation.getByRole('combobox', { name: 'Channel' }).selectOption('web');

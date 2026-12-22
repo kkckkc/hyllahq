@@ -33,6 +33,11 @@ describe('listDisplayValue', () => {
   });
 
   it('formats simple types', () => {
+    const scoped = { 'en||': 'english', 'sv||': 'svenska', '||': 'plain', '||web': 'web' };
+    expect(listDisplayValue(attribute({}), scoped, { locale: 'sv' })).toBe('svenska');
+    expect(listDisplayValue(attribute({}), scoped, { channel: 'web' })).toBe('web');
+    expect(listDisplayValue(attribute({}), scoped, { locale: 'de' })).toBe('plain');
+    expect(listDisplayValue(attribute({}), { 'en||': 'english' }, { locale: 'sv' })).toBeNull();
     expect(listDisplayValue(attribute({ type: 'number' }), { '||': 4.5 })).toBe('4.5');
     expect(listDisplayValue(attribute({ type: 'boolean' }), { '||': false })).toBe('No');
     const config = { options: [{ code: 'red', label: 'Red' }] };

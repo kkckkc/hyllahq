@@ -60,6 +60,9 @@ import styles from './RecordGridPage.module.css';
 
 const DEFAULT_COLUMNS = 8;
 
+/** The list's search, and the records ticked there when only those are to be edited. */
+export type GridSearch = CatalogSearch & { records?: string[] };
+
 type Cell = { row: number; col: number };
 
 const textOf = (attribute: Attribute, value: unknown): string =>
@@ -77,8 +80,9 @@ export const RecordGridPage = ({
   search
 }: {
   entityTypeId: string;
-  search: CatalogSearch;
+  search: GridSearch;
 }) => {
+  const { records: only, ...listSearch } = search;
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const canEdit = useCan('data.edit');
@@ -91,7 +95,7 @@ export const RecordGridPage = ({
   const records = useQuery(
     gridRecordsQuery(workspace, {
       entityTypeId,
-      filter: filterOf(search)
+      filter: filterOf(listSearch)
     })
   );
 
@@ -109,7 +113,7 @@ export const RecordGridPage = ({
   const [findOpen, setFindOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const selection = useRecordSelection(JSON.stringify([entityTypeId, filterOf(search)]));
+  const selection = useRecordSelection(JSON.stringify([entityTypeId, filterOf(listSearch)]));
   const [bulkOpen, setBulkOpen] = useState(false);
 
   const allLocales = locales.data ?? [];
@@ -164,9 +168,13 @@ export const RecordGridPage = ({
       ordered.push({ item, depth: depth(item) });
       if (showVariants) for (const child of children.get(item.id) ?? []) visit(child);
     };
-    for (const item of items) if (!item.parent_id || !byId.has(item.parent_id)) visit(item);
+    const chosenRoots = only ? new Set(only) : null;
+    for (const item of items) {
+      const isRoot = !item.parent_id || !byId.has(item.parent_id);
+      if (isRoot && (!chosenRoots || chosenRoots.has(item.id))) visit(item);
+    }
     return ordered;
-  }, [items, byId, showVariants]);
+  }, [items, byId, showVariants, only]);
 
   const canEditCell = useCallback(
     (attribute: Attribute) => canEdit && isUiEditable(attribute.sources ?? []),
@@ -395,7 +403,7 @@ export const RecordGridPage = ({
           <Link
             to="/$workspace/catalog/$entityTypeId"
             params={{ workspace, entityTypeId }}
-            search={search}
+            search={listSearch}
           >
             <Button variant="outline">{t('catalog.backToList')}</Button>
           </Link>
@@ -706,7 +714,7 @@ export const RecordGridPage = ({
           selection={selectionOf(
             entityTypeId,
             { ids: selection.ids, all: false },
-            filterOf(search)
+            filterOf(listSearch)
           )}
           selectionLabel={
             selection.ids.size > 0

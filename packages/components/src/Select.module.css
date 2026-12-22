@@ -9,7 +9,13 @@
     cursor: pointer;
   }
 
+  .label {
+    color: color-mix(in oklab, var(--color-foreground) 55%, transparent);
+  }
+
   .value {
+    flex: 1;
+    text-align: start;
     &[data-placeholder] {
       color: color-mix(in oklab, var(--color-foreground) 55%, transparent);
     }

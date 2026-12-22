@@ -611,7 +611,8 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   private async titlesOf(
     workspaceId: string,
     ids: readonly string[],
-    reach: ReturnType<typeof this.reachFilter>
+    reach: ReturnType<typeof this.reachFilter>,
+    preferredLocale?: string
   ) {
     const titles = new Map<string, string>();
     if (ids.length === 0) return titles;
@@ -624,7 +625,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         AND v.entity_id IN ${this.sql([...ids])}
         ${reach}
       ORDER BY v.entity_id, a.key_attribute DESC, a.sort_order, a.code,
-        v.locale, v.channel, v.source
+        (v.locale = ${preferredLocale ?? null}::text) DESC, v.locale, v.channel, v.source
     `.catch(normalizePostgresError);
     for (const row of values) titles.set(row.entity_id, row.value);
     return titles;
@@ -759,7 +760,8 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     const titles = await this.titlesOf(
       workspaceId,
       rows.map(row => row.id),
-      titled
+      titled,
+      filter.locale
     );
 
     return {

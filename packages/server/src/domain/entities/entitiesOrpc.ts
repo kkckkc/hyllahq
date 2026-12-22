@@ -570,11 +570,22 @@ const router = base.router({
         await reachedSearch(db, access, workspace, filter)
       );
       const asked = attribute_ids === undefined ? undefined : new Set(attribute_ids);
+      // The first key text attribute names the records, so it is not repeated as a column unless asked for
+      const titleAttribute = everyAttribute.find(
+        attribute =>
+          attribute.type === 'text' &&
+          attribute.key_attribute &&
+          !attribute.archived &&
+          appliesToType(attribute, filter.entity_type_id) &&
+          attributeReach(attribute.id)
+      );
       const columnAttributes = everyAttribute.filter(
         attribute =>
           !attribute.archived &&
           (asked?.has(attribute.id) ??
-            (attribute.key_attribute && appliesToType(attribute, filter.entity_type_id))) &&
+            (attribute.key_attribute &&
+              attribute.id !== titleAttribute?.id &&
+              appliesToType(attribute, filter.entity_type_id))) &&
           attributeReach(attribute.id)
       );
       const reachFor = authorize(access, 'data.view')
@@ -604,7 +615,10 @@ const router = base.router({
           ...(signal === null ? {} : { signal }),
           values: Object.fromEntries(
             columnAttributes.flatMap(attribute => {
-              const text = listDisplayValue(attribute, resolved[index]?.[attribute.id]);
+              const text = listDisplayValue(attribute, resolved[index]?.[attribute.id], {
+                locale: filter.locale,
+                channel: filter.channel
+              });
               return text === null ? [] : [[attribute.id, text]];
             })
           )

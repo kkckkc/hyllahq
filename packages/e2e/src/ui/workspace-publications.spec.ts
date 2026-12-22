@@ -48,7 +48,8 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
       .getByRole('link', { name: 'Product', exact: true })
       .click();
     await page.getByRole('checkbox', { name: 'Select Trail Backpack 30L', exact: true }).check();
-    await page.getByRole('button', { name: 'Publish to workspace' }).click();
+    await page.getByRole('button', { name: 'Release' }).click();
+    await page.getByRole('menuitem', { name: 'Publish to workspace' }).click();
     return page.getByRole('dialog', { name: 'Publish to workspace' });
   };
 

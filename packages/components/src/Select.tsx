@@ -10,13 +10,17 @@ export const SelectGroup = BaseSelect.Group;
 export const SelectTrigger = ({
   size = 'md',
   placeholder,
+  label,
   className,
   ...props
 }: StyledProps<ComponentProps<typeof BaseSelect.Trigger>> & {
   size?: Size;
   placeholder?: ReactNode;
+  /** A caption shown inside the trigger, before the selected value */
+  label?: ReactNode;
 }) => (
   <BaseSelect.Trigger {...props} className={cx(styles.trigger, className)} data-size={size}>
+    {label && <span className={styles.label}>{label}</span>}
     <BaseSelect.Value className={styles.value} placeholder={placeholder} />
     <BaseSelect.Icon className={styles.icon}>
       <ChevronDownIcon />

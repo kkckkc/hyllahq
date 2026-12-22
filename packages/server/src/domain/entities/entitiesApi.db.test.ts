@@ -464,3 +464,63 @@ describe('entities API', () => {
     expect((await call('DELETE', `${base}/families/${family['id']}`)).status).toBe(409);
   });
 });
+
+describe('entity list titles', () => {
+  it('titles records in the locale the list is filtered to', async () => {
+    const now = new Date();
+    for (const [code, fallback] of [
+      ['en', null],
+      ['sv', 'en']
+    ] as const) {
+      await db.locales.createLocale({
+        workspace_id: 'default',
+        code,
+        label: code,
+        fallback_code: fallback,
+        enabled: true,
+        created_at: now
+      });
+    }
+    const group = await json(
+      await call('POST', `${base}/attribute-groups`, { code: 'general', label: 'General' })
+    );
+    const name = await json(
+      await call('POST', `${base}/attributes`, {
+        code: 'name',
+        label: 'Name',
+        type: 'text',
+        config: {},
+        localizable: true,
+        key_attribute: true,
+        group_ids: [group['id']]
+      })
+    );
+    const type = await json(await createType('product', { base_group_ids: [group['id']] }));
+    const entity = await json(
+      await call('POST', `${base}/entities`, { entity_type_id: type['id'] })
+    );
+    for (const [locale, value] of [
+      ['en', 'Chair'],
+      ['sv', 'Stol']
+    ]) {
+      expect(
+        (
+          await call('PUT', `${base}/entities/${entity['id']}/values/${name['id']}/${locale}/*/*`, {
+            value
+          })
+        ).status
+      ).toBe(200);
+    }
+
+    const titleIn = async (query: string) => {
+      const response = await call(
+        'GET',
+        `${base}/entities/search?entity_type_id=${type['id']}${query}`
+      );
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { items: { title: string }[] }).items[0]?.title;
+    };
+    expect(await titleIn('&locale=sv')).toBe('Stol');
+    expect(await titleIn('&locale=en')).toBe('Chair');
+  });
+});
