@@ -136,6 +136,22 @@ export const assets = {
   chooseTheChannelsThatReceive:
     'Choose the channels that receive this asset. With none chosen it goes to every channel.',
   replace: 'Replace',
+  replaceAsset: 'Replace {{name}}?',
+  replaceUsedOn_one: 'This file is used on {{count, num}} record.',
+  replaceUsedOn_other: 'This file is used on {{count, num}} records.',
+  replaceInherited:
+    'This file is linked on {{levelName}}, and the records below that level inherit it.',
+  replaceWith: 'Replace it with {{file}} everywhere, or only on this record?',
+  replaceEverywhereWith: 'Replace it with {{file}} everywhere?',
+  replaceEverywhere: 'Replace everywhere',
+  replaceOnlyHere: 'Only on this record',
+  replaceOnlyHereUnsaved:
+    'To replace it only on this record, first save or discard the unsaved asset changes.',
+  replaceOnlyHerePropose:
+    'You cannot replace it only on this record, as your changes must be proposed.',
+  replaceOnlyHereNotUsed:
+    'It cannot be replaced only on this record, which hides it or uses another asset instead.',
+  replacedOnThisRecord: 'Replaced {{asset}} on this record',
   altTextInFor: 'Alt text in {{locale}} for {{name}}',
   couldNotSaveAltText: 'Could not save alt text',
   suggestAltTextFor: 'Suggest alt text in {{locale}} for {{name}}',

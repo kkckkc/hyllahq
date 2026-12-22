@@ -333,7 +333,11 @@ export const assetLinksContract = {
           restricted: z
             .number()
             .int()
-            .describe('Links on records the user cannot see, which are not listed')
+            .describe('Links on records the user cannot see, which are not listed'),
+          record_count: z
+            .number()
+            .int()
+            .describe('How many records link the asset, those the user cannot see included')
         })
       )
   }

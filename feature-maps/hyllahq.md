@@ -681,12 +681,15 @@
       size), and unlink it again. A record's Assets tab groups its assets into images, video and documents, links can
       be reordered within a role and moved to another role, and one asset can be linked to any number of records, such
       as a size chart shared by a family. Files can be uploaded straight from the tab to the current level or a level
-      above, choosing a role and level for each file, or picked from the library.
+      above, choosing a role and level for each file, or picked from the library. When a user replaces the file of an
+      asset that other records use too, they are told on how many records it is used and choose to replace it everywhere or
+      only on this record, which then gets the file as a new asset with the same role, channels and alt text.
 
     - @id:hh.assets.inheritance
       A record inherits the assets linked on the levels above it. A lower level can hide an inherited asset and show it
       again. A level has at most one main image, and a level without its own uses the nearest ancestor's. The tab
-      shows which assets a record has once inheritance and hiding are applied.
+      shows which assets a record has once inheritance and hiding are applied. Replacing the file of an inherited asset
+      only on this record hides the inherited one there and links the new file on the record.
 
     - @id:hh.assets.usage
       The asset library shows where each asset is used (record, level and role). Each visible record is labeled
