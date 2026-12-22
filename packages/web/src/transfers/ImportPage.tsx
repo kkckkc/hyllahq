@@ -10,6 +10,8 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
+import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { IdentifierSystemSelect, identifierTypesOf } from '../entities/IdentifierSystemSelect';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { BmecatImportCard } from './BmecatImportCard';
@@ -66,6 +68,8 @@ export const ImportPage = () => {
   const sourceFieldId = useId();
   const { mappable, error: attributesError } = useMappableAttributes();
   const sources = useQuery(importSourcesQuery(workspace));
+  const entityTypes = useQuery(entityTypesQuery(workspace));
+  const systems = identifierTypesOf(entityTypes.data ?? []).map(type => type.code);
   const canSaveSource = useCan('schema.edit');
   const [chosen, setChosen] = useState<File | null>(null);
   const [sourceId, setSourceId] = useState('');
@@ -91,7 +95,7 @@ export const ImportPage = () => {
       setMissing(fromSource.missing);
     } else {
       const first = uploaded.columns[0] ?? '';
-      setMatch({ column: first, system: guessSystem(first) });
+      setMatch({ column: first, system: guessSystem(first, systems) });
       setDrafts(
         uploaded.columns.map(column =>
           column === first
@@ -309,7 +313,7 @@ export const ImportPage = () => {
                   onChange={event =>
                     setMatch({
                       column: event.target.value,
-                      system: guessSystem(event.target.value) || match.system
+                      system: guessSystem(event.target.value, systems) || match.system
                     })
                   }
                 >
@@ -322,10 +326,12 @@ export const ImportPage = () => {
               </Field>
               <Field>
                 <FieldLabel>{t('transfers.identifierSystem')}</FieldLabel>
-                <Input
+                <IdentifierSystemSelect
+                  className={styles.select}
+                  aria-label={t('transfers.identifierSystem')}
                   value={match.system}
-                  placeholder={t('transfers.erp')}
-                  onChange={event => setMatch({ ...match, system: event.target.value })}
+                  entityTypeId={creates ? source.create?.entity_type_id : undefined}
+                  onChange={system => setMatch({ ...match, system })}
                 />
               </Field>
             </div>

@@ -1434,6 +1434,22 @@ describe('replacing an asset on one record only', () => {
     expect(await has(moss.id)).toEqual(['gallery:front.jpg', 'gallery:back.jpg']);
   });
 
+  it('keeps the default alt text that the link falls back to', async () => {
+    await setUp();
+    const front = await assetNamed('front.jpg');
+    const own = await linked(moss.id, front.id, 'gallery');
+    const inherited = await linked(model.id, front.id, 'gallery');
+    const set = await call('PUT', `${base}/assets/${front.id}/alt/en`, { text: 'A moss jacket' });
+    expect(set.status, await set.clone().text()).toBe(200);
+
+    expect(await replaced(moss.id, own.id)).toMatchObject({
+      default_alt: { en: 'A moss jacket' }
+    });
+    expect(await replaced(black.id, inherited.id)).toMatchObject({
+      default_alt: { en: 'A moss jacket' }
+    });
+  });
+
   it('hides an inherited link and links the new asset on the record', async () => {
     await setUp();
     const main = await linked(model.id, (await assetNamed('main.jpg')).id, 'main');

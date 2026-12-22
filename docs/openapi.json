@@ -29412,6 +29412,39 @@
                       "default_family_id": {
                         "type": "string"
                       },
+                      "identifier_types": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,64}$",
+                              "description": "The system the identifiers belong to, e.g. erp or gtin"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "format": {
+                              "enum": [
+                                "text",
+                                "digits",
+                                "gtin"
+                              ],
+                              "type": "string",
+                              "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "label",
+                            "format"
+                          ]
+                        },
+                        "description": "The external identifiers records of the type can have; no others are accepted"
+                      },
                       "warnings": {
                         "type": "array",
                         "items": {
@@ -29440,6 +29473,7 @@
                       "plugin",
                       "base_group_ids",
                       "default_family_id",
+                      "identifier_types",
                       "sort_order",
                       "created_at",
                       "updated_at"
@@ -29527,6 +29561,40 @@
                     "type": "array",
                     "items": {
                       "type": "string"
+                    },
+                    "default": []
+                  },
+                  "identifier_types": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,64}$",
+                          "description": "The system the identifiers belong to, e.g. erp or gtin"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "format": {
+                          "enum": [
+                            "text",
+                            "digits",
+                            "gtin"
+                          ],
+                          "type": "string",
+                          "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "label",
+                        "format"
+                      ]
                     },
                     "default": []
                   },
@@ -29630,6 +29698,39 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "identifier_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_-]{1,64}$",
+                            "description": "The system the identifiers belong to, e.g. erp or gtin"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "format": {
+                            "enum": [
+                              "text",
+                              "digits",
+                              "gtin"
+                            ],
+                            "type": "string",
+                            "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label",
+                          "format"
+                        ]
+                      },
+                      "description": "The external identifiers records of the type can have; no others are accepted"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -29658,6 +29759,7 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "identifier_types",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -29777,6 +29879,39 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "identifier_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_-]{1,64}$",
+                            "description": "The system the identifiers belong to, e.g. erp or gtin"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "format": {
+                            "enum": [
+                              "text",
+                              "digits",
+                              "gtin"
+                            ],
+                            "type": "string",
+                            "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label",
+                          "format"
+                        ]
+                      },
+                      "description": "The external identifiers records of the type can have; no others are accepted"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -29805,6 +29940,7 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "identifier_types",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -29993,6 +30129,39 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "identifier_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_-]{1,64}$",
+                            "description": "The system the identifiers belong to, e.g. erp or gtin"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "format": {
+                            "enum": [
+                              "text",
+                              "digits",
+                              "gtin"
+                            ],
+                            "type": "string",
+                            "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label",
+                          "format"
+                        ]
+                      },
+                      "description": "The external identifiers records of the type can have; no others are accepted"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -30021,9 +30190,328 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "identifier_types",
                     "sort_order",
                     "created_at",
                     "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entity-types/{entity_type_id}/identifier-types": {
+      "get": {
+        "operationId": "identifierTypes.list",
+        "description": "Access: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_-]{1,64}$",
+                        "description": "The system the identifiers belong to, e.g. erp or gtin"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "format": {
+                        "enum": [
+                          "text",
+                          "digits",
+                          "gtin"
+                        ],
+                        "type": "string",
+                        "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                      },
+                      "usage_count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Records and variants of the type that have such an identifier"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "label",
+                      "format",
+                      "usage_count"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "identifierTypes.create",
+        "description": "Also for the entity types of plugins\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9_-]{1,64}$",
+                    "description": "The system the identifiers belong to, e.g. erp or gtin"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "format": {
+                    "enum": [
+                      "text",
+                      "digits",
+                      "gtin"
+                    ],
+                    "type": "string",
+                    "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                  }
+                },
+                "required": [
+                  "code",
+                  "label",
+                  "format"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,64}$",
+                      "description": "The system the identifiers belong to, e.g. erp or gtin"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "format": {
+                      "enum": [
+                        "text",
+                        "digits",
+                        "gtin"
+                      ],
+                      "type": "string",
+                      "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "label",
+                    "format"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entity-types/{entity_type_id}/identifier-types/{code}": {
+      "patch": {
+        "operationId": "identifierTypes.update",
+        "description": "A changed format is checked on identifiers added from then on\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "description": "The system the identifiers belong to, e.g. erp or gtin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "format": {
+                    "enum": [
+                      "text",
+                      "digits",
+                      "gtin"
+                    ],
+                    "type": "string",
+                    "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,64}$",
+                      "description": "The system the identifiers belong to, e.g. erp or gtin"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "format": {
+                      "enum": [
+                        "text",
+                        "digits",
+                        "gtin"
+                      ],
+                      "type": "string",
+                      "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "label",
+                    "format"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "identifierTypes.delete",
+        "description": "Refused while a record of the entity type has such an identifier\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "description": "The system the identifiers belong to, e.g. erp or gtin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }
@@ -30969,6 +31457,17 @@
             "allowReserved": true
           },
           {
+            "name": "identifier_system",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Only records that, or whose variants, have an external identifier in this system"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "channel",
             "in": "query",
             "required": false,
@@ -31475,6 +31974,17 @@
             },
             "style": "deepObject",
             "explode": true,
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "identifier_system",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Only records that, or whose variants, have an external identifier in this system"
+            },
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -32736,6 +33246,16 @@
             },
             "style": "deepObject",
             "explode": true,
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "identifier_system",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Only records that, or whose variants, have an external identifier in this system"
+            },
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -38739,6 +39259,16 @@
                                 },
                                 "description": "The captions of a video and the language versions of a document"
                               },
+                              "default_alt": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                              },
                               "usage_count": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -38875,6 +39405,7 @@
                               "expires_at",
                               "rights_status",
                               "locale_files",
+                              "default_alt",
                               "usage_count",
                               "duplicate_of",
                               "created_by",
@@ -38901,7 +39432,7 @@
                             "additionalProperties": {
                               "type": "string"
                             },
-                            "description": "The alt text of an image link by locale; empty for other kinds and when unset"
+                            "description": "The alt text the image link itself has by locale; empty for other kinds and when unset. A locale without one uses `default_alt` of the asset"
                           },
                           "channels": {
                             "type": "array",
@@ -49271,6 +49802,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
+                          },
                           "channel": {
                             "type": "string",
                             "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -49671,6 +50206,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
                           },
                           "channel": {
                             "type": "string",
@@ -54116,7 +54655,7 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 64,
-                        "description": "The other system, e.g. erp, gtin, supplier"
+                        "description": "The other system: the code of an identifier type of the entity type, e.g. erp or gtin"
                       },
                       "id": {
                         "type": "string",
@@ -54142,7 +54681,7 @@
       },
       "post": {
         "operationId": "externalIdentifiers.add",
-        "description": "An identifier is unique within its system, across all entities\n\nAccess: `data.edit` in the workspace.",
+        "description": "An identifier is unique within its system, across all entities. The system must be an identifier type of the entity type, and the identifier must have its format\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -54173,7 +54712,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
-                    "description": "The other system, e.g. erp, gtin, supplier"
+                    "description": "The other system: the code of an identifier type of the entity type, e.g. erp or gtin"
                   },
                   "identifier": {
                     "type": "string",
@@ -54202,7 +54741,7 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "The other system, e.g. erp, gtin, supplier"
+                      "description": "The other system: the code of an identifier type of the entity type, e.g. erp or gtin"
                     },
                     "id": {
                       "type": "string",
@@ -54256,7 +54795,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The other system, e.g. erp, gtin, supplier"
+              "description": "The other system: the code of an identifier type of the entity type, e.g. erp or gtin"
             }
           },
           {
@@ -54314,7 +54853,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The other system, e.g. erp, gtin, supplier"
+              "description": "The other system: the code of an identifier type of the entity type, e.g. erp or gtin"
             }
           },
           {
@@ -64255,6 +64794,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
                           },
                           "channel": {
                             "type": "string",
@@ -88779,6 +89322,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
+                          },
                           "channel": {
                             "type": "string",
                             "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -89316,6 +89863,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
                           },
                           "channel": {
                             "type": "string",
@@ -94803,7 +95354,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Images with a link that has no alt text in this locale, for records the caller can read in that locale"
+              "description": "Images with a link that has no alt text in this locale, neither its own nor the default of the image, for records the caller can read in that locale"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -95057,6 +95608,16 @@
                             },
                             "description": "The captions of a video and the language versions of a document"
                           },
+                          "default_alt": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            },
+                            "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                          },
                           "usage_count": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -95193,6 +95754,7 @@
                           "expires_at",
                           "rights_status",
                           "locale_files",
+                          "default_alt",
                           "usage_count",
                           "duplicate_of",
                           "created_by",
@@ -95467,6 +96029,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -95607,6 +96179,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -95624,7 +96197,7 @@
     "/workspaces/{workspace}/assets/{id}/merge": {
       "post": {
         "operationId": "assets.merge",
-        "description": "Merges a duplicate into the original: its links move to the original (dropped where the original already has the same link), its tags are added, and it is deleted. The caller must be able to edit every affected record or the entire merge is refused.\n\nAccess: `data.edit` in the workspace.",
+        "description": "Merges a duplicate into the original: its links move to the original (dropped where the original already has the same link), its tags are added, as is its default alt text in locales where the original has none, and it is deleted. The caller must be able to edit every affected record or the entire merge is refused.\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -95840,6 +96413,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -95976,6 +96559,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -96191,6 +96775,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -96327,6 +96921,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -96610,6 +97205,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -96746,6 +97351,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -97034,6 +97640,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -97170,6 +97786,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -97218,6 +97835,401 @@
                   },
                   "required": [
                     "deleted"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/assets/{id}/alt/{locale}": {
+      "put": {
+        "operationId": "assets.setDefaultAlt",
+        "description": "Sets the default alt text of an image in a locale, which every link of the image without alt text of its own there uses. Null or an empty text clears it. A grant limited to locales may only set those\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "image",
+                        "video",
+                        "document"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file name"
+                    },
+                    "content_type": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "In bytes"
+                    },
+                    "width": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of an image, in pixels"
+                    },
+                    "height": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of an image, in pixels"
+                    },
+                    "duration_ms": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of a video"
+                    },
+                    "has_thumbnail": {
+                      "type": "boolean",
+                      "description": "Whether the thumbnail endpoint has an image"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "source": {
+                      "enum": [
+                        "uploaded",
+                        "external_dam",
+                        "migrated"
+                      ],
+                      "type": "string",
+                      "description": "Where the asset comes from"
+                    },
+                    "licence": {
+                      "enum": [
+                        "owned",
+                        "licensed",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "Whether the workspace owns the asset or has a licence"
+                    },
+                    "licence_holder": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who owns the rights, when not the workspace"
+                    },
+                    "licence_note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Terms or a reference to the agreement"
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last day the asset may be used; for a document, when it is valid until"
+                    },
+                    "rights_status": {
+                      "enum": [
+                        "ok",
+                        "expiring",
+                        "expired",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence is unknown, otherwise `ok`"
+                    },
+                    "locale_files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "purpose": {
+                            "enum": [
+                              "caption",
+                              "version"
+                            ],
+                            "type": "string",
+                            "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "In bytes"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "locale",
+                          "size",
+                          "created_at"
+                        ]
+                      },
+                      "description": "The captions of a video and the language versions of a document"
+                    },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
+                    "usage_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many links to records the asset has"
+                    },
+                    "duplicate_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "enum": [
+                                "exact",
+                                "near"
+                              ],
+                              "type": "string",
+                              "description": "`exact`: the same file; `near`: a similar image"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset this one most likely duplicates, until merged or marked as not a duplicate"
+                    },
+                    "created_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "display_name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "display_name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who uploaded it"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "dam": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connector": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The name of the DAM"
+                            },
+                            "external_id": {
+                              "type": "string"
+                            },
+                            "synced_at": {
+                              "type": "string",
+                              "description": "When the asset was last brought up to date"
+                            },
+                            "missing": {
+                              "type": "boolean",
+                              "description": "The DAM no longer has it"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why the last synchronisation failed"
+                            }
+                          },
+                          "required": [
+                            "connector",
+                            "label",
+                            "external_id",
+                            "synced_at",
+                            "missing",
+                            "error"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name",
+                    "content_type",
+                    "size",
+                    "width",
+                    "height",
+                    "duration_ms",
+                    "has_thumbnail",
+                    "tags",
+                    "source",
+                    "licence",
+                    "licence_holder",
+                    "licence_note",
+                    "expires_at",
+                    "rights_status",
+                    "locale_files",
+                    "default_alt",
+                    "usage_count",
+                    "duplicate_of",
+                    "created_by",
+                    "created_at",
+                    "updated_at",
+                    "dam"
                   ]
                 }
               }
@@ -97654,6 +98666,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -97793,6 +98815,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -98718,6 +99741,16 @@
                             },
                             "description": "The captions of a video and the language versions of a document"
                           },
+                          "default_alt": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            },
+                            "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                          },
                           "usage_count": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -98854,6 +99887,7 @@
                           "expires_at",
                           "rights_status",
                           "locale_files",
+                          "default_alt",
                           "usage_count",
                           "duplicate_of",
                           "created_by",
@@ -98880,7 +99914,7 @@
                         "additionalProperties": {
                           "type": "string"
                         },
-                        "description": "The alt text of an image link by locale; empty for other kinds and when unset"
+                        "description": "The alt text the image link itself has by locale; empty for other kinds and when unset. A locale without one uses `default_alt` of the asset"
                       },
                       "channels": {
                         "type": "array",
@@ -99182,7 +100216,7 @@
     "/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}": {
       "put": {
         "operationId": "entityAssets.setAlt",
-        "description": "Sets the alt text of an image link, which is the record’s own, in a locale. Null or an empty text clears it, and the locale then falls back along its fallback chain\n\nAccess: `data.edit` in the workspace.",
+        "description": "Sets the alt text of an image link, which is the record’s own, in a locale. Null or an empty text clears it, and the locale then uses the default alt text of the image, or else falls back along its fallback chain\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -100274,6 +101308,16 @@
                                 },
                                 "description": "The captions of a video and the language versions of a document"
                               },
+                              "default_alt": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                              },
                               "usage_count": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -100410,6 +101454,7 @@
                               "expires_at",
                               "rights_status",
                               "locale_files",
+                              "default_alt",
                               "usage_count",
                               "duplicate_of",
                               "created_by",
@@ -100534,7 +101579,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "The alt text in the locale, or the first fallback that has it"
+                            "description": "The alt text in the locale, or the first fallback that has it. In each locale the text of the link comes before the default of the image"
                           },
                           "alt_locale": {
                             "anyOf": [
@@ -100546,6 +101591,21 @@
                               }
                             ],
                             "description": "The locale the alt text is from"
+                          },
+                          "alt_source": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "link",
+                                  "asset"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Whether the alt text is that of the link or the default of the image"
                           },
                           "version_locale": {
                             "anyOf": [
@@ -100582,6 +101642,7 @@
                           "renditions",
                           "alt",
                           "alt_locale",
+                          "alt_source",
                           "version_locale",
                           "caption_locale"
                         ]
@@ -101366,6 +102427,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -101502,6 +102573,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -101554,7 +102626,7 @@
     "/workspaces/{workspace}/entities/{id}/assets/{link}/file": {
       "put": {
         "operationId": "assetFiles.replaceOnRecord",
-        "description": "Uploads a file as a new asset and gives it to one record in place of the asset it has by a link; other records keep the old asset. The record’s own link is pointed at the new asset, keeping its role, order, channels and alt text. A link of a record above is hidden on the record, and the new asset linked on it with the same role, channels and alt text. The body is the file itself. A file of a kind that the role does not take is refused, and nothing changes when the request fails\n\nAccess: `data.edit` in the workspace.",
+        "description": "Uploads a file as a new asset and gives it to one record in place of the asset it has by a link; other records keep the old asset. The record’s own link is pointed at the new asset, keeping its role, order, channels and alt text. A link of a record above is hidden on the record, and the new asset linked on it with the same role, channels and alt text. The new asset gets the default alt text of the old one. The body is the file itself. A file of a kind that the role does not take is refused, and nothing changes when the request fails\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -101788,6 +102860,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -101928,6 +103010,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -102862,6 +103945,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
+                          },
                           "channel": {
                             "type": "string",
                             "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -103096,6 +104183,10 @@
                         },
                         "description": "Only records that, or whose variants, are in any of these categories or one below them"
                       },
+                      "identifier_system": {
+                        "type": "string",
+                        "description": "Only records that, or whose variants, have an external identifier in this system"
+                      },
                       "channel": {
                         "type": "string",
                         "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -103290,6 +104381,10 @@
                             "type": "string"
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                        },
+                        "identifier_system": {
+                          "type": "string",
+                          "description": "Only records that, or whose variants, have an external identifier in this system"
                         },
                         "channel": {
                           "type": "string",
@@ -103534,6 +104629,10 @@
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
                         },
+                        "identifier_system": {
+                          "type": "string",
+                          "description": "Only records that, or whose variants, have an external identifier in this system"
+                        },
                         "channel": {
                           "type": "string",
                           "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -103771,6 +104870,10 @@
                         },
                         "description": "Only records that, or whose variants, are in any of these categories or one below them"
                       },
+                      "identifier_system": {
+                        "type": "string",
+                        "description": "Only records that, or whose variants, have an external identifier in this system"
+                      },
                       "channel": {
                         "type": "string",
                         "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -103959,6 +105062,10 @@
                             "type": "string"
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                        },
+                        "identifier_system": {
+                          "type": "string",
+                          "description": "Only records that, or whose variants, have an external identifier in this system"
                         },
                         "channel": {
                           "type": "string",
@@ -104245,6 +105352,10 @@
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
                         },
+                        "identifier_system": {
+                          "type": "string",
+                          "description": "Only records that, or whose variants, have an external identifier in this system"
+                        },
                         "channel": {
                           "type": "string",
                           "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -104485,6 +105596,10 @@
                             "type": "string"
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                        },
+                        "identifier_system": {
+                          "type": "string",
+                          "description": "Only records that, or whose variants, have an external identifier in this system"
                         },
                         "channel": {
                           "type": "string",
@@ -106779,6 +107894,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
+                          },
                           "channel": {
                             "type": "string",
                             "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -107597,6 +108716,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
                           },
                           "channel": {
                             "type": "string",
@@ -108881,6 +110004,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
                           },
                           "channel": {
                             "type": "string",
@@ -110195,7 +111322,7 @@
     "/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}/ai/{proposal}": {
       "post": {
         "operationId": "ai.reviewAltProposal",
-        "description": "Accepts or rejects a proposed alt text. Accepting sets the alt text of the link in the locale\n\nAccess: `data.edit` in the workspace.",
+        "description": "Accepts or rejects a proposed alt text. Accepting sets the alt text of the link in the locale, or with `target` `asset` the default alt text of the image, for all its links\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -110252,6 +111379,15 @@
                       "reject"
                     ],
                     "type": "string"
+                  },
+                  "target": {
+                    "enum": [
+                      "link",
+                      "asset"
+                    ],
+                    "type": "string",
+                    "default": "link",
+                    "description": "What an accepted text is set on; ignored when rejecting"
                   }
                 },
                 "required": [
@@ -110837,6 +111973,39 @@
                               "minLength": 1,
                               "maxLength": 200
                             }
+                          },
+                          "identifier_types": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_-]{1,64}$",
+                                  "description": "The system the identifiers belong to, e.g. erp or gtin"
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "format": {
+                                  "enum": [
+                                    "text",
+                                    "digits",
+                                    "gtin"
+                                  ],
+                                  "type": "string",
+                                  "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "label",
+                                "format"
+                              ]
+                            },
+                            "description": "Left as they are when left out"
                           },
                           "requirements": {
                             "type": "array",
@@ -112761,6 +113930,39 @@
                                 "minLength": 1,
                                 "maxLength": 200
                               }
+                            },
+                            "identifier_types": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_-]{1,64}$",
+                                    "description": "The system the identifiers belong to, e.g. erp or gtin"
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "format": {
+                                    "enum": [
+                                      "text",
+                                      "digits",
+                                      "gtin"
+                                    ],
+                                    "type": "string",
+                                    "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "label",
+                                  "format"
+                                ]
+                              },
+                              "description": "Left as they are when left out"
                             },
                             "requirements": {
                               "type": "array",
@@ -114882,6 +116084,39 @@
                                 "minLength": 1,
                                 "maxLength": 200
                               }
+                            },
+                            "identifier_types": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_-]{1,64}$",
+                                    "description": "The system the identifiers belong to, e.g. erp or gtin"
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "format": {
+                                    "enum": [
+                                      "text",
+                                      "digits",
+                                      "gtin"
+                                    ],
+                                    "type": "string",
+                                    "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "label",
+                                  "format"
+                                ]
+                              },
+                              "description": "Left as they are when left out"
                             },
                             "requirements": {
                               "type": "array",
@@ -118491,6 +119726,10 @@
                                   },
                                   "description": "Only records that, or whose variants, are in any of these categories or one below them"
                                 },
+                                "identifier_system": {
+                                  "type": "string",
+                                  "description": "Only records that, or whose variants, have an external identifier in this system"
+                                },
                                 "channel": {
                                   "type": "string",
                                   "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -118733,6 +119972,10 @@
                                 "type": "string"
                               },
                               "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                            },
+                            "identifier_system": {
+                              "type": "string",
+                              "description": "Only records that, or whose variants, have an external identifier in this system"
                             },
                             "channel": {
                               "type": "string",
@@ -119112,6 +120355,10 @@
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
                               },
+                              "identifier_system": {
+                                "type": "string",
+                                "description": "Only records that, or whose variants, have an external identifier in this system"
+                              },
                               "channel": {
                                 "type": "string",
                                 "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -119358,6 +120605,10 @@
                                 "type": "string"
                               },
                               "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                            },
+                            "identifier_system": {
+                              "type": "string",
+                              "description": "Only records that, or whose variants, have an external identifier in this system"
                             },
                             "channel": {
                               "type": "string",
@@ -119735,6 +120986,10 @@
                                   "type": "string"
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                              },
+                              "identifier_system": {
+                                "type": "string",
+                                "description": "Only records that, or whose variants, have an external identifier in this system"
                               },
                               "channel": {
                                 "type": "string",
@@ -120212,6 +121467,10 @@
                                   "type": "string"
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                              },
+                              "identifier_system": {
+                                "type": "string",
+                                "description": "Only records that, or whose variants, have an external identifier in this system"
                               },
                               "channel": {
                                 "type": "string",
@@ -121205,6 +122464,10 @@
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
                               },
+                              "identifier_system": {
+                                "type": "string",
+                                "description": "Only records that, or whose variants, have an external identifier in this system"
+                              },
                               "channel": {
                                 "type": "string",
                                 "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -121662,6 +122925,10 @@
                                   "type": "string"
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                              },
+                              "identifier_system": {
+                                "type": "string",
+                                "description": "Only records that, or whose variants, have an external identifier in this system"
                               },
                               "channel": {
                                 "type": "string",

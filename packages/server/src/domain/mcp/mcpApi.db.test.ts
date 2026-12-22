@@ -100,7 +100,16 @@ beforeEach(async () => {
     await json('POST', '/locales', { code, label: code, fallback_code: null });
   }
   await json('POST', '/catalogs', { code: 'retail', label: 'Retail' });
-  productType = (await json('POST', '/entity-types', { code: 'product', label: 'Product' })).id;
+  productType = (
+    await json('POST', '/entity-types', {
+      code: 'product',
+      label: 'Product',
+      identifier_types: [
+        { code: 'erp', label: 'ERP', format: 'text' },
+        { code: 'gtin', label: 'GTIN', format: 'text' }
+      ]
+    })
+  ).id;
   const group = await json('POST', '/attribute-groups', { code: 'basics', label: 'Basics' });
   await json('PATCH', `/entity-types/${productType}`, { base_group_ids: [group.id] });
   await json('POST', '/attributes', {

@@ -12,8 +12,10 @@ import { createIngest } from './assetIngest';
 import { toLocaleFile } from './assetLocaleFiles';
 import { readImage, readMp4Duration } from './assetMetadata';
 import { enqueueRenditions } from './assetRenditionStore';
+import { isViewable } from '../workspace/recordAccess';
 import { enqueueThumbnail } from './assetThumbnailQueue';
 import {
+  type AssetAltDb,
   type AssetDb,
   type AssetLocaleFileDb,
   assetOf,
@@ -28,8 +30,9 @@ export const THUMBNAIL_SCOPE = 'asset-thumbnails';
 
 export const toAsset = (
   row: AssetRowDb,
-  files: readonly AssetLocaleFileDb[] = [],
-  today = dateOf(new Date())
+  files: readonly AssetLocaleFileDb[],
+  defaultAlt: readonly AssetAltDb[],
+  today: string
 ): Asset => ({
   id: row.id,
   kind: row.kind,
@@ -48,6 +51,12 @@ export const toAsset = (
   expires_at: row.expires_at,
   rights_status: rightsStatus(row, today),
   locale_files: files.filter(file => file.asset_id === row.id).map(toLocaleFile),
+  default_alt:
+    row.kind === 'image'
+      ? Object.fromEntries(
+          defaultAlt.filter(alt => alt.asset_id === row.id).map(alt => [alt.locale, alt.text])
+        )
+      : {},
   usage_count: row.usage_count,
   duplicate_of:
     row.duplicate_of === null || row.duplicate_kind === null
@@ -76,18 +85,69 @@ export const toAsset = (
         }
 });
 
-/** The assets as the API shows them, with their captions and language versions. */
+/**
+ * The assets as the API shows them, with their captions and language versions, and their default
+ * alt text in the locales the reader may see.
+ */
 export const toAssets = async (
   db: DatabaseAdapter,
   workspaceId: string,
-  rows: readonly AssetRowDb[]
+  rows: readonly AssetRowDb[],
+  altLocales: 'all' | string[]
 ): Promise<Asset[]> => {
-  const files = await db.assets.listLocaleFiles(
-    workspaceId,
-    rows.map(row => row.id)
-  );
+  const ids = rows.map(row => row.id);
+  const [files, defaultAlt] = await Promise.all([
+    db.assets.listLocaleFiles(workspaceId, ids),
+    db.assets.listDefaultAlt(workspaceId, ids)
+  ]);
+  const readable = defaultAlt.filter(alt => isViewable(altLocales, alt.locale));
   const today = dateOf(new Date());
-  return rows.map(row => toAsset(row, files, today));
+  return rows.map(row => toAsset(row, files, readable, today));
+};
+
+/**
+ * Stores the default alt text of an image in a locale; an empty text clears it. Returns whether it
+ * changed, after which the records linking the image are to be rescored.
+ */
+export const writeDefaultAlt = async (
+  tx: DatabaseAdapter,
+  { workspaceId, actor }: { workspaceId: string; actor: string },
+  assetId: string,
+  locale: string,
+  text: string | null
+) => {
+  const current = (await tx.assets.listDefaultAlt(workspaceId, [assetId])).find(
+    alt => alt.locale === locale
+  );
+  const next = text?.trim() ?? '';
+  if (next === (current?.text ?? '')) return false;
+  if (next === '') return tx.assets.deleteDefaultAlt(workspaceId, assetId, locale);
+  await tx.assets.setDefaultAlt({
+    workspace_id: workspaceId,
+    asset_id: assetId,
+    locale,
+    text: next,
+    updated_by: actor,
+    updated_at: new Date()
+  });
+  return true;
+};
+
+/** Sets the default alt text of an image in a locale and rescores the records that link it. */
+export const setDefaultAlt = async (
+  tx: DatabaseAdapter,
+  context: { workspaceId: string; actor: string },
+  assetId: string,
+  locale: string,
+  text: string | null
+) => {
+  if (!(await writeDefaultAlt(tx, context, assetId, locale, text))) return;
+  const links = await tx.assetLinks.listLinksOfAsset(context.workspaceId, assetId);
+  await refreshCompletenessBelow(
+    tx,
+    context.workspaceId,
+    links.map(link => link.entity_id)
+  );
 };
 
 /** Removes the files of an asset; a failure is logged, as the asset itself is gone already. */
@@ -195,6 +255,8 @@ export type UploadRequest = {
   /** From the upload, or null when it gave none. */
   name: string | null;
   body: ReadableStream<Uint8Array>;
+  /** The locales the default alt text of the asset is returned in */
+  altLocales: 'all' | string[];
 };
 
 export type IngestOptions = {
@@ -204,8 +266,11 @@ export type IngestOptions = {
   reuseExact?: boolean;
 };
 
-export const readAsset = async (db: DatabaseAdapter, workspaceId: string, id: string) =>
-  (await toAssets(db, workspaceId, [(await db.assets.getAsset(workspaceId, id))!]))[0]!;
+export const readAsset = async (
+  { db, workspaceId, altLocales }: Pick<UploadRequest, 'db' | 'workspaceId' | 'altLocales'>,
+  id: string
+) =>
+  (await toAssets(db, workspaceId, [(await db.assets.getAsset(workspaceId, id))!], altLocales))[0]!;
 
 /** Adds the asset of an uploaded file that is in storage, and queues its background jobs. */
 export const addUploadedAsset = async (
@@ -272,7 +337,7 @@ export const ingestAsset = async (
     })
   );
   if (reused) await removeFiles(storage, workspaceId, file);
-  return { asset: await readAsset(db, workspaceId, id), reused };
+  return { asset: await readAsset(request, id), reused };
 };
 
 /** A new asset from an upload. */
@@ -385,7 +450,7 @@ export const replaceAssetFile = async (
     return null;
   }
   await removeFiles(storage, workspaceId, previous);
-  return (await toAssets(db, workspaceId, [(await db.assets.getAsset(workspaceId, id))!]))[0]!;
+  return readAsset(request, id);
 };
 
 const EXTENSIONS: Record<string, string> = {

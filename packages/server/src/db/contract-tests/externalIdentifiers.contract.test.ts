@@ -140,6 +140,72 @@ for (const { driver, create, skip } of databases) {
       expect(await codeOf(add(randomUUID(), 'erp', '1'))).toBe('foreign');
     });
 
+    it('keeps the identifier types of an entity type and counts their use', async () => {
+      const type = {
+        workspace_id: 'default',
+        entity_type_id: entityTypeId,
+        code: 'sku',
+        label: 'SKU',
+        format: 'text' as const
+      };
+      const { entities } = db;
+      await entities.createIdentifierType(type);
+      await entities.createIdentifierType({ ...type, code: 'erp', label: 'ERP', format: 'digits' });
+      expect(await codeOf(entities.createIdentifierType(type))).toBe('unique');
+      expect(
+        await codeOf(entities.createIdentifierType({ ...type, entity_type_id: randomUUID() }))
+      ).toBe('foreign');
+      expect(await entities.updateIdentifierType({ ...type, format: 'gtin' })).toBe(true);
+      expect(await entities.updateIdentifierType({ ...type, code: 'nope' })).toBe(false);
+      const list = await entities.listIdentifierTypes('default', entityTypeId);
+      expect(list).toEqual([
+        { ...type, format: 'gtin', sort_order: 0 },
+        { ...type, code: 'erp', label: 'ERP', format: 'digits', sort_order: 1 }
+      ]);
+      expect(await entities.listIdentifierTypes('default')).toEqual(list);
+      expect(await entities.lockIdentifierType('default', entityTypeId, 'erp')).toEqual(list[1]);
+      expect(await entities.lockIdentifierType('default', entityTypeId, 'nope')).toBeNull();
+
+      const parent = await entity();
+      await add(parent, 'erp', '1');
+      await add(parent, 'erp', '2');
+      await add(await entity(parent), 'erp', '3');
+      expect(await entities.countIdentifierUse('default', entityTypeId)).toEqual(
+        new Map([['erp', 2]])
+      );
+      expect((await entities.countIdentifierUse('default', randomUUID())).size).toBe(0);
+      expect(await entities.deleteIdentifierType('default', entityTypeId, 'sku')).toBe(true);
+      expect(await entities.deleteIdentifierType('default', entityTypeId, 'sku')).toBe(false);
+    });
+
+    it('finds the records that have an identifier in a system, or whose variants do', async () => {
+      const own = await entity();
+      const byVariant = await entity();
+      await entity();
+      await add(own, 'erp', '1');
+      await add(await entity(byVariant), 'erp', '2');
+      await add(byVariant, 'gtin', '3');
+      const search = async (filter: { identifier_system: string; in_catalogs?: string[] }) => {
+        const found = await db.entities.searchEntities('default', {
+          entity_type_id: entityTypeId,
+          limit: 10,
+          offset: 0,
+          ...filter
+        });
+        return found.items.map(item => item.entity.id).sort();
+      };
+      expect(await search({ identifier_system: 'erp' })).toEqual([own, byVariant].sort());
+      expect(await search({ identifier_system: 'gtin' })).toEqual([byVariant]);
+      expect(await search({ identifier_system: 'nope' })).toEqual([]);
+      expect(await search({ identifier_system: 'erp', in_catalogs: [] })).toEqual([]);
+      const facets = await db.entities.countFacets(
+        'default',
+        { entity_type_id: entityTypeId, identifier_system: 'erp' },
+        ['status']
+      );
+      expect(facets['status']).toMatchObject([{ value: 'draft', count: 2 }]);
+    });
+
     it('removes an identifier and frees it for reuse', async () => {
       const first = await entity();
       const second = await entity();

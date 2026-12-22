@@ -27,7 +27,12 @@ export const seedDemoEntityTypes = async (db: DatabaseAdapter, workspaceId = 'de
       plugin: null,
       baseGroupIds: groups
         .filter(group => demoGroups.some(demo => demo.code === group.code))
-        .map(group => group.id)
+        .map(group => group.id),
+      identifierTypes: [
+        { code: 'erp', label: 'ERP', format: 'text' },
+        { code: 'gtin', label: 'GTIN', format: 'gtin' },
+        { code: 'supplier', label: 'Supplier', format: 'text' }
+      ]
     });
     for (const { code, label, icon } of referenceTypes) {
       if ((await tx.entities.getEntityTypeByCode(workspaceId, code)) !== null) continue;

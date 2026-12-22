@@ -105,6 +105,8 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
         SELECT 1 FROM asset_link_alt WHERE workspace_id = ${workspaceId} AND locale = ${code})
       OR EXISTS (
         SELECT 1 FROM asset_locale_file WHERE workspace_id = ${workspaceId} AND locale = ${code})
+      OR EXISTS (
+        SELECT 1 FROM asset_alt WHERE workspace_id = ${workspaceId} AND locale = ${code})
     `.catch(normalizePostgresError);
     return rows.length > 0;
   }

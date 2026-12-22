@@ -90,9 +90,10 @@ export const loadChannelDelivery = async (
     if (asset !== null) assets.set(assetId, asset);
   }
   const linkIds = resolved.map(entry => entry.link.id);
-  const [channels, altRows, renditions, localeFiles] = await Promise.all([
+  const [channels, altRows, defaultAltRows, renditions, localeFiles] = await Promise.all([
     db.assetDelivery.listLinkChannels(workspaceId, linkIds),
     db.assetLinks.listAlt(workspaceId, linkIds),
+    db.assets.listDefaultAlt(workspaceId, [...assets.keys()]),
     db.assetDelivery.listRenditions(workspaceId, { assetIds: [...assets.keys()], channel }),
     db.assets.listLocaleFiles(workspaceId, [...assets.keys()])
   ]);
@@ -108,6 +109,11 @@ export const loadChannelDelivery = async (
     if (!isViewable(altLocales, row.locale)) continue;
     alt.set(row.link_id, { ...alt.get(row.link_id), [row.locale]: row.text });
   }
+  const defaultAlt = new Map<string, Record<string, string>>();
+  for (const row of defaultAltRows) {
+    if (!isViewable(altLocales, row.locale)) continue;
+    defaultAlt.set(row.asset_id, { ...defaultAlt.get(row.asset_id), [row.locale]: row.text });
+  }
 
   const entries = resolveChannelAssets({
     channel,
@@ -120,6 +126,7 @@ export const loadChannelDelivery = async (
     config,
     renditions,
     alt,
+    defaultAlt,
     localeFiles
   });
   const delivered = countedAssets(entries);

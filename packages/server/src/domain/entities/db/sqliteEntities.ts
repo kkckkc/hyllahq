@@ -12,6 +12,7 @@ import type {
   EntityTypeUpdateDb,
   FamilyDb,
   GroupLinkDb,
+  IdentifierTypeDb,
   NewEntityTypeDb,
   QuickSearchFilter,
   QuickSearchRow
@@ -46,6 +47,8 @@ const mapEntity = (row: Record<string, unknown>): EntityDb => ({
   ...(row as EntityDb),
   ...dates(row)
 });
+
+const mapIdentifierType = (row: Record<string, unknown>) => row as IdentifierTypeDb;
 
 const mapLink = (row: Record<string, unknown>) => row as GroupLinkDb;
 
@@ -141,6 +144,65 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         [workspaceId, entityTypeId, groupId, index]
       );
     }
+  }
+
+  async listIdentifierTypes(workspaceId: string, entityTypeId?: string) {
+    return this.all(
+      `SELECT * FROM entity_type_identifier_type
+       WHERE workspace_id = ? ${entityTypeId === undefined ? '' : 'AND entity_type_id = ?'}
+       ORDER BY entity_type_id, sort_order, code`,
+      entityTypeId === undefined ? [workspaceId] : [workspaceId, entityTypeId],
+      mapIdentifierType
+    );
+  }
+
+  async lockIdentifierType(workspaceId: string, entityTypeId: string, code: string) {
+    return this.get<IdentifierTypeDb>(
+      `SELECT * FROM entity_type_identifier_type
+       WHERE workspace_id = ? AND entity_type_id = ? AND code = ?`,
+      [workspaceId, entityTypeId, code]
+    );
+  }
+
+  async createIdentifierType(identifierType: Omit<IdentifierTypeDb, 'sort_order'>) {
+    const { workspace_id, entity_type_id, code, label, format } = identifierType;
+    this.run(
+      `INSERT INTO entity_type_identifier_type
+         (workspace_id, entity_type_id, code, label, format, sort_order)
+       VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1
+         FROM entity_type_identifier_type WHERE workspace_id = ? AND entity_type_id = ?))`,
+      [workspace_id, entity_type_id, code, label, format, workspace_id, entity_type_id]
+    );
+  }
+
+  async updateIdentifierType(identifierType: Omit<IdentifierTypeDb, 'sort_order'>) {
+    const { workspace_id, entity_type_id, code, label, format } = identifierType;
+    const result = this.run(
+      `UPDATE entity_type_identifier_type SET label = ?, format = ?
+       WHERE workspace_id = ? AND entity_type_id = ? AND code = ?`,
+      [label, format, workspace_id, entity_type_id, code]
+    );
+    return result.changes === 1;
+  }
+
+  async deleteIdentifierType(workspaceId: string, entityTypeId: string, code: string) {
+    const result = this.run(
+      `DELETE FROM entity_type_identifier_type
+       WHERE workspace_id = ? AND entity_type_id = ? AND code = ?`,
+      [workspaceId, entityTypeId, code]
+    );
+    return result.changes === 1;
+  }
+
+  async countIdentifierUse(workspaceId: string, entityTypeId: string) {
+    const rows = this.all(
+      `SELECT i.system, COUNT(DISTINCT i.entity_id) AS count FROM external_identifier i
+       JOIN entity e ON e.workspace_id = i.workspace_id AND e.id = i.entity_id
+       WHERE i.workspace_id = ? AND e.entity_type_id = ? GROUP BY i.system`,
+      [workspaceId, entityTypeId],
+      row => row as { system: string; count: number }
+    );
+    return new Map(rows.map(row => [row.system, row.count]));
   }
 
   async listFamilies(workspaceId: string, entityTypeId?: string) {
@@ -592,6 +654,17 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         ...membership.params,
         workspaceId
       );
+    }
+    if (filter.identifier_system !== undefined) {
+      const membership = this.membershipCondition(filter, 'en.workspace_id', 'en.id');
+      conditions.push(`e.id IN (WITH RECURSIVE holder(id, parent_id) AS (
+          SELECT en.id, en.parent_id FROM external_identifier xi
+            JOIN entity en ON en.workspace_id = xi.workspace_id AND en.id = xi.entity_id
+            WHERE xi.workspace_id = ? AND xi.system = ? ${membership.sql}
+          UNION SELECT p.id, p.parent_id FROM entity p JOIN holder ON p.id = holder.parent_id
+            WHERE p.workspace_id = ?)
+        SELECT id FROM holder WHERE parent_id IS NULL)`);
+      params.push(workspaceId, filter.identifier_system, ...membership.params, workspaceId);
     }
     for (const attributeFilter of filter.attribute_filters ?? []) {
       const condition = this.attributeCondition(workspaceId, filter, attributeFilter);

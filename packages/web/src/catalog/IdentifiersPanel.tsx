@@ -5,8 +5,12 @@ import { PlusIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { useCan } from '../auth/workspaceAccess';
+import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { IdentifierSystemSelect } from '../entities/IdentifierSystemSelect';
 import { api } from '../lib/apiClient';
 import styles from './ClassificationPanel.module.css';
 import {
@@ -22,12 +26,25 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 type Identifier = { system: string; id: string };
 
 /** The identifiers a record has in other systems. An identifier is edited by replacing it. */
-export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canEdit: boolean }) => {
+export const IdentifiersPanel = ({
+  entityId,
+  entityTypeCode,
+  canEdit
+}: {
+  entityId: string;
+  entityTypeCode: string;
+  canEdit: boolean;
+}) => {
   const structural = useStructuralEdits();
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const toasts = useToast();
   const identifiers = useQuery(entityIdentifiersQuery(workspace, entityId));
+  const entityTypes = useQuery(entityTypesQuery(workspace));
+  const entityType = entityTypes.data?.find(type => type.code === entityTypeCode);
+  const types = entityType?.identifier_types ?? [];
+  const labelOf = (system: string) => types.find(type => type.code === system)?.label ?? system;
+  const canEditTypes = useCan('schema.edit');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Identifier | null>(null);
   const [draft, setDraft] = useState({ system: '', identifier: '' });
@@ -142,6 +159,7 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
     setError(null);
     const checked = checkIdentifier(
       draft,
+      types,
       list,
       editing
         ? list.find(item => item.system === editing.system && item.id === editing.id)
@@ -164,8 +182,20 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
       count={t('catalog.identifierCount', { count: list.length })}
       actions={
         canEdit &&
-        !showForm && (
-          <Button variant="outline" tone="neutral" size="sm" onClick={() => setFormOpen(true)}>
+        !showForm &&
+        types.length > 0 && (
+          <Button
+            variant="outline"
+            tone="neutral"
+            size="sm"
+            onClick={() => {
+              setDraft({
+                system: types.length === 1 ? types[0]!.code : '',
+                identifier: ''
+              });
+              setFormOpen(true);
+            }}
+          >
             <PlusIcon />
             {t('catalog.addIdentifier')}
           </Button>
@@ -198,7 +228,7 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
           className={styles.identifier}
           data-editing={editing?.system === item.system && editing.id === item.id ? '' : undefined}
         >
-          <span className={`${styles.system} ${styles.mono}`}>{item.system}</span>
+          <span className={`${styles.system} ${styles.mono}`}>{labelOf(item.system)}</span>
           <span className={`${styles.identifierValue} ${styles.mono}`}>{item.id}</span>
           {canEdit && (
             <span className={styles.rowActions}>
@@ -206,7 +236,7 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
                 type="button"
                 className={styles.textButton}
                 data-accent=""
-                aria-label={t('catalog.editIdentifier', { system: item.system })}
+                aria-label={t('catalog.editIdentifier', { system: labelOf(item.system) })}
                 onClick={() => {
                   setEditing(item);
                   setFormOpen(true);
@@ -220,7 +250,7 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
                 type="button"
                 className={styles.textButton}
                 disabled={remove.isPending}
-                aria-label={t('catalog.removeIdentifier', { system: item.system })}
+                aria-label={t('catalog.removeIdentifier', { system: labelOf(item.system) })}
                 onClick={() => void removeWithUndo(item)}
               >
                 {t('common.remove')}
@@ -232,6 +262,19 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
       {list.length === 0 && !identifiers.isPending && (
         <p className={styles.empty}>{t('catalog.thisRecordHasNoIdentifiers')}</p>
       )}
+      {entityType && types.length === 0 && canEdit && (
+        <p className={styles.empty}>
+          {t('catalog.noIdentifierTypes', { entityType: entityType.label })}{' '}
+          {canEditTypes && (
+            <Link
+              to="/$workspace/entity-types/$entityTypeId"
+              params={{ workspace, entityTypeId: entityType.id }}
+            >
+              {t('catalog.defineIdentifierTypes')}
+            </Link>
+          )}
+        </p>
+      )}
       {showForm && (
         <form className={styles.form} onSubmit={submit}>
           <span className={styles.formTitle}>
@@ -240,17 +283,14 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
           <div className={styles.formRow}>
             <label className={styles.formField} htmlFor="identifier-system">
               {t('common.system')}
-              <Input
+              <IdentifierSystemSelect
                 id="identifier-system"
-                className={`${styles.systemInput} ${styles.mono}`}
-                placeholder={t('catalog.eGErp')}
+                className={styles.systemInput}
+                entityTypeId={entityType?.id}
                 value={draft.system}
-                onChange={event => {
+                onChange={system => {
                   setError(null);
-                  setDraft(current => ({
-                    ...current,
-                    system: event.target.value
-                  }));
+                  setDraft(current => ({ ...current, system }));
                 }}
               />
             </label>

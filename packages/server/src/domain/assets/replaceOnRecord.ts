@@ -20,7 +20,8 @@ import {
   readAsset,
   recording,
   storeFile,
-  type UploadRequest
+  type UploadRequest,
+  writeDefaultAlt
 } from './assetService';
 import type { AssetLinkDb, AssetRoleDb } from './db/assetLinksDatabase';
 import type { AssetDb } from './db/assetsDatabase';
@@ -122,6 +123,12 @@ export const replaceAssetOnRecord = async (
 
       const duplicate = await findDuplicate(tx, workspaceId, { ...file, excludeId: null });
       const id = await addUploadedAsset(tx, request, file, duplicate);
+      // Links without alt text of their own use the default of the image, which goes with it
+      if (file.kind === 'image') {
+        for (const alt of await tx.assets.listDefaultAlt(workspaceId, [link.asset_id])) {
+          await writeDefaultAlt(tx, context, id, alt.locale, alt.text);
+        }
+      }
       let changed = link.id;
       if (inherited) {
         changed = await overrideInherited(tx, context, entityId, link, role, id, file.kind);
@@ -133,5 +140,5 @@ export const replaceAssetOnRecord = async (
       return { assetId: id, newLinkId: changed };
     })
   );
-  return { ...(await readAsset(db, workspaceId, assetId)), link_id: newLinkId };
+  return { ...(await readAsset(request, assetId)), link_id: newLinkId };
 };

@@ -6,6 +6,10 @@ import {
 } from '@hyllahq/api-types/transfersContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
+import {
+  IdentifierTypeError,
+  requireIdentifierSystem
+} from '../externalIdentifiers/identifierService';
 import { unprotectField } from './csv';
 import {
   type AttributeColumn,
@@ -261,6 +265,12 @@ export const checkMapping = async (db: DatabaseAdapter, workspaceId: string, map
     const family = await db.entities.getFamily(workspaceId, create.family_id);
     if (family === null || family.entity_type_id !== type.id) {
       throw new MappingProblem('The family of new records is not a family of their type');
+    }
+    try {
+      await requireIdentifierSystem(db, workspaceId, type.id, mapping.match.system);
+    } catch (error) {
+      if (error instanceof IdentifierTypeError) throw new MappingProblem(error.message);
+      throw error;
     }
     for (const code of create.catalog_codes) {
       if ((await db.catalogs.getCatalog(workspaceId, code)) === null) {

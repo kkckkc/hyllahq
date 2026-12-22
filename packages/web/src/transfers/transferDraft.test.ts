@@ -146,9 +146,10 @@ describe('withAttribute', () => {
 });
 
 describe('guessSystem', () => {
-  it('takes a system code from the column name', () => {
-    expect(guessSystem('ERP')).toBe('erp');
-    expect(guessSystem('Supplier SKU')).toBe('');
+  it('takes a defined system from the column name', () => {
+    expect(guessSystem('ERP', ['erp'])).toBe('erp');
+    expect(guessSystem('Supplier SKU', ['erp'])).toBe('');
+    expect(guessSystem('sku', ['erp'])).toBe('');
   });
 });
 

@@ -8,6 +8,7 @@ import type { AiAltProposalDb } from '../ai/db/aiDatabase';
 import { readFileContent, UnreadableFileError } from '../ai/fileContent';
 import type { AltText } from '../ai/llmAltWriter';
 import { setAlt } from '../assets/assetLinkService';
+import { setDefaultAlt } from '../assets/assetService';
 import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
 import type { AssetRowDb } from '../assets/db/assetsDatabase';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
@@ -114,12 +115,16 @@ export const storeAlt = async (
   }
 };
 
-/** Accepts or rejects an open alt text proposal; accepting sets the alt text of the link. */
+/**
+ * Accepts or rejects an open alt text proposal. Accepting sets the alt text of the link, or the
+ * default of the image it links, which leaves the text of the link as it is.
+ */
 export const reviewAlt = async (
   db: DatabaseAdapter,
   context: WriteContext & { actor: string },
   target: { link: string; locale: string; proposal: string },
-  decision: 'accept' | 'reject'
+  decision: 'accept' | 'reject',
+  on: 'link' | 'asset' = 'link'
 ) =>
   db.core.transaction(async tx => {
     const { workspaceId, actor } = context;
@@ -142,6 +147,10 @@ export const reviewAlt = async (
     if (!link) throw new SuggestionNotFoundError('Asset link not found');
     if (!(await tx.locales.getLocale(workspaceId, proposal.locale))) {
       throw new SuggestionNotFoundError('Locale not found');
+    }
+    if (on === 'asset') {
+      await setDefaultAlt(tx, context, link.asset_id, proposal.locale, proposal.text);
+      return;
     }
     await setAlt(tx, { workspaceId, actor, changeSet }, link, proposal.locale, proposal.text);
     // Alt text can be required by a role, which completeness depends on

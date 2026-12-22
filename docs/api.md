@@ -89,6 +89,7 @@ text is ranked among the first 5000 matching values only.
 | `status`, `catalog`                       | with that status or catalog                                        |
 | `family_ids`                              | in any of the families                                             |
 | `category_ids`                            | that, or whose variants, are in any of the categories or below one |
+| `identifier_system`                       | that, or whose variants, have an identifier in the system          |
 | `channel`                                 | in the channel's catalog; all of them when the channel has none    |
 | `attribute_filters`                       | where the record or a variant below it holds a matching value      |
 | `outdated_locale`                         | with an outdated translation into the locale                       |
@@ -144,7 +145,8 @@ to send back to set the record. Values the caller may not read are left out.
 
 - `match`: by id or by identifier.
 - `create`: optional; how to create the record when nothing matches. Only a match by identifier
-  can create, and the identifier is attached to the new record. A variant names its `parent` by
+  can create, and the identifier is attached to the new record, so its `system` must be an identifier
+  type of the entity type. A variant names its `parent` by
   id or identifier, and may name a record created earlier in the same call.
 - `status`: optional.
 - `values`: `{ attribute_id, locale, channel, value }`. `locale` and `channel` default to `*`, and
@@ -194,11 +196,14 @@ asset that is still linked cannot be deleted (409).
 
 Alt text belongs to an image link and is set per locale with
 `PUT …/entities/{id}/assets/{link}/alt/{locale}` and `{ "text": "A green jacket" }`; `null` or an
-empty text clears it. `GET …/entities/{id}/assets` returns it as `alt`, by locale. A video has a
+empty text clears it. `GET …/entities/{id}/assets` returns it as `alt`, by locale. An image can also
+have a default alt text per locale, set the same way with `PUT …/assets/{id}/alt/{locale}` and
+returned as `default_alt` of the asset. For the locale and then each of its fallbacks in turn, the
+text of the link comes before the default of the image. A video has a
 WebVTT caption and a document a PDF language version per locale: send the file itself with
 `PUT …/assets/{id}/locale-files/{caption|version}/{locale}`, and read or remove it with `GET` and
 `DELETE` on the same path. Each asset lists its files as `locale_files`. `GET …/assets` takes
-`missing_alt_locale` to find the images with a link that has no alt text in a locale. A role with
+`missing_alt_locale` to find the images with a link that has no alt text, its own or the default, in a locale. A role with
 `alt_required` makes alt text count towards completeness, where `missing` names `asset_alt:` and the
 link.
 

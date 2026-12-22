@@ -65,7 +65,8 @@ export const seedDemoAssets = async (
             workspaceId,
             userId,
             name,
-            body: streamOf(bytes)
+            body: streamOf(bytes),
+            altLocales: 'all'
           },
           { fileKey }
         );

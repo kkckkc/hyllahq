@@ -317,6 +317,30 @@ it('archives withdrawn records with their local work, and restores them', async 
   expect((await received(ids['shirtS']!))!.status).toBe('draft');
 });
 
+it('brings identifier types along, and reports identifiers this workspace does not take', async () => {
+  const id = await connect([ids['cap']!]);
+  await publish(id);
+  const cap = (await received(ids['cap']!))!;
+  const define = (base: string, type: string, code: string, format = 'text') =>
+    post(`${base}/entity-types/${type}/identifier-types`, { code, label: code, format });
+  for (const code of ['erp', 'sku']) await define(hq, ids['product']!, code);
+  await define(shop, cap.entity_type_id, 'sku', 'digits');
+  for (const system of ['erp', 'sku']) {
+    await json(
+      call('POST', `${hq}/entities/${ids['cap']}/identifiers`, { system, identifier: 'A-1' })
+    );
+  }
+  const number = await publish(id);
+
+  expect(await db.externalIdentifiers.listForEntity('shop', cap.id)).toMatchObject([
+    { system: 'erp', id: 'A-1' }
+  ]);
+  const version = await versionOf(id, number);
+  expect(await db.jobs.listRecordErrors(version.apply.run_id!, 0, 10)).toMatchObject([
+    { code: 'identifier_format' }
+  ]);
+});
+
 it('withdraws what is archived or deleted upstream, and respects what is decided here', async () => {
   const id = await connect([ids['shirt']!, ids['cap']!]);
   await publish(id);
@@ -613,7 +637,8 @@ const uploadRequest = async (workspaceId: string, name: string, bytes: Uint8Arra
   workspaceId,
   userId: (await json<{ id: string }>(call('GET', '/auth/me'))).id,
   name,
-  body: streamOf(bytes)
+  body: streamOf(bytes),
+  altLocales: 'all' as const
 });
 
 const upload = async (name: string, bytes: Uint8Array, workspace = 'default') =>
@@ -721,6 +746,28 @@ it('publishes the assets of records, with their links and references', async () 
     pdf('bruksanvisning')
   );
   expect(await shopValues(shirt.id)).toMatchObject({ [`sheet||${SOURCE}`]: manual!.id });
+});
+
+it('publishes default alt text and keeps what was changed in the receiving workspace', async () => {
+  await addAssets();
+  const setDefault = (base: string, asset: string, locale: string, text: string | null) =>
+    json(call('PUT', `${base}/assets/${asset}/alt/${locale}`, { text }));
+  await setDefault(hq, ids['back']!, 'en', 'Back');
+  await setDefault(hq, ids['back']!, 'sv', 'Baksida');
+  const id = await connect([ids['shirt']!]);
+  await publish(id);
+  const back = (await shopAsset(ids['back']!))!;
+  const alts = async () =>
+    Object.fromEntries(
+      (await db.assets.listDefaultAlt('shop', [back.id])).map(alt => [alt.locale, alt.text])
+    );
+  expect(await alts()).toEqual({ en: 'Back', sv: 'Baksida' });
+
+  await setDefault('/workspaces/shop', back.id, 'en', 'Our back');
+  await setDefault(hq, ids['back']!, 'en', 'The back');
+  await setDefault(hq, ids['back']!, 'sv', null);
+  await publish(id);
+  expect(await alts()).toEqual({ en: 'Our back' });
 });
 
 it('updates the same assets and writes no unchanged file again', async () => {

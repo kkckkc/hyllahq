@@ -76,6 +76,8 @@ export const localeFileSchema = z.object({
 
 export type LocaleFile = z.infer<typeof localeFileSchema>;
 
+export const MAX_ALT_LENGTH = 1000;
+
 export const assetSchema = z.object({
   id: z.string(),
   kind: assetKindSchema,
@@ -101,6 +103,12 @@ export const assetSchema = z.object({
   locale_files: z
     .array(localeFileSchema)
     .describe('The captions of a video and the language versions of a document'),
+  default_alt: z
+    .record(z.string(), z.string())
+    .describe(
+      'The default alt text of an image by locale, which its links use in a locale where they have ' +
+        'none of their own. Limited to locales the caller can read; empty for other kinds'
+    ),
   usage_count: z.number().int().describe('How many links to records the asset has'),
   duplicate_of: z
     .object({
@@ -170,7 +178,8 @@ export const assetsContract = {
             .string()
             .optional()
             .describe(
-              'Images with a link that has no alt text in this locale, for records the caller can read in that locale'
+              'Images with a link that has no alt text in this locale, neither its own nor the default of the ' +
+                'image, for records the caller can read in that locale'
             ),
           usage: z.enum(['unused']).optional().describe('Assets with no link to a record'),
           duplicates: z
@@ -203,7 +212,8 @@ export const assetsContract = {
         path: '/workspaces/{workspace}/assets/{id}/merge',
         description:
           'Merges a duplicate into the original: its links move to the original (dropped where ' +
-          'the original already has the same link), its tags are added, and it is deleted. ' +
+          'the original already has the same link), its tags are added, as is its default alt text in ' +
+          'locales where the original has none, and it is deleted. ' +
           'The caller must be able to edit every affected record or the entire merge is refused.'
       })
       .input(assetParams.extend({ into: z.string().describe('The id of the original') }))
@@ -250,6 +260,23 @@ export const assetsContract = {
           licence_holder: z.string().trim().max(200).nullable().optional(),
           licence_note: z.string().trim().max(2000).nullable().optional(),
           expires_at: assetExpirySchema.nullable().optional().describe('Null removes the expiry')
+        })
+      )
+      .output(assetSchema),
+    setDefaultAlt: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/assets/{id}/alt/{locale}',
+        description:
+          'Sets the default alt text of an image in a locale, which every link of the image without ' +
+          'alt text of its own there uses. Null or an empty text clears it. A grant limited to ' +
+          'locales may only set those'
+      })
+      .input(
+        assetParams.extend({
+          locale: z.string(),
+          text: z.string().max(MAX_ALT_LENGTH).nullable()
         })
       )
       .output(assetSchema),
@@ -356,8 +383,8 @@ export const assetFilesContract = {
           'by a link; other records keep the old asset. The record’s own link is pointed at the ' +
           'new asset, keeping its role, order, channels and alt text. A link of a record above is ' +
           'hidden on the record, and the new asset linked on it with the same role, channels and ' +
-          'alt text. The body is the file itself. A file of a kind that the role does not take is ' +
-          'refused, and nothing changes when the request fails'
+          'alt text. The new asset gets the default alt text of the old one. The body is the file itself. ' +
+          'A file of a kind that the role does not take is refused, and nothing changes when the request fails'
       })
       .input(
         z.object({

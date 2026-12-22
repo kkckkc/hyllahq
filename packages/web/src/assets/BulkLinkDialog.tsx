@@ -17,6 +17,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
+import { IdentifierSystemSelect } from '../entities/IdentifierSystemSelect';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -90,7 +91,7 @@ export const BulkLinkDialog = ({ onClose }: { onClose: () => void }) => {
   const preview = async () => {
     const matches = await api.assetBulkLinks.preview({
       workspace,
-      system: system.trim(),
+      system,
       separator,
       default_role: defaultRole === '' ? null : defaultRole,
       names: files.map(file => file.name)
@@ -183,7 +184,7 @@ export const BulkLinkDialog = ({ onClose }: { onClose: () => void }) => {
     setBusy(false);
   };
 
-  const canPreview = files.length > 0 && files.length <= MAX_MATCHED_FILES && system.trim() !== '';
+  const canPreview = files.length > 0 && files.length <= MAX_MATCHED_FILES && system !== '';
 
   return (
     <Dialog open onOpenChange={open => !open && !busy && onClose()}>
@@ -212,10 +213,11 @@ export const BulkLinkDialog = ({ onClose }: { onClose: () => void }) => {
                 )}
                 <label className={styles.field} htmlFor="bulk-system">
                   {t('assets.bulkSystem')}
-                  <Input
+                  <IdentifierSystemSelect
                     id="bulk-system"
+                    className={styles.select}
                     value={system}
-                    onChange={event => setSystem(event.target.value)}
+                    onChange={setSystem}
                   />
                 </label>
                 <label className={styles.field} htmlFor="bulk-separator">
