@@ -47,6 +47,10 @@ export type ChangeTargetDb = Pick<EntityChangeDb, 'entity_id' | 'kind' | 'target
   has_new: boolean;
 };
 
+/** A change with the version it is part of. */
+export type LoggedChangeDb = EntityChangeDb &
+  Omit<HistoryVersionDb, 'change_count' | 'merged_record'>;
+
 /** A place in the changes of a run, in the order they were made. */
 export type ChangeCursor = { sequence: number; ordinal: number };
 
@@ -83,6 +87,12 @@ export type HistoryDatabase = {
     sequences: readonly number[],
     altLocales?: 'all' | readonly string[]
   ): Promise<ChangeTargetDb[]>;
+  /** All changes to the records, newest version first and in order within one. */
+  listChangeLog(
+    workspaceId: string,
+    entityIds: readonly string[],
+    altLocales?: 'all' | readonly string[]
+  ): Promise<LoggedChangeDb[]>;
   /** The value changes a job run made, in the order it made them, after the cursor. */
   listValueChangesByJob(
     workspaceId: string,

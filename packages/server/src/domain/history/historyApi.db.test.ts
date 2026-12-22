@@ -418,4 +418,116 @@ describe('version history API', () => {
     expect(body.items).toContainEqual({ kind: 'field', target_key: 'status', value: 'draft' });
     expect((await call('GET', `${path}/history/9999/state`)).status).toBe(404);
   });
+
+  const read = async <T>(path: string, cookie = admin) => {
+    const response = await call('GET', path, undefined, cookie);
+    expect(response.status, await response.clone().text()).toBe(200);
+    return (await response.json()) as T;
+  };
+  type Page = { items: (Version & { summary: unknown[] })[]; total: number };
+
+  it('filters versions, their changes and comparisons by field', async () => {
+    const { title, note, first, path } = await twoValues();
+    const byTitle = await read<Page>(`${path}/history?field=TITL`);
+    expect(byTitle.total).toBe(2);
+    expect(byTitle.items.map(item => [item.change_count, item.summary])).toEqual([
+      [1, [{ kind: 'value', target_key: `${title.id}||||ui`, action: 'changed' }]],
+      [1, [{ kind: 'value', target_key: `${title.id}||||ui`, action: 'added' }]]
+    ]);
+    const second = await read<Page>(`${path}/history?field=title&limit=1&offset=1`);
+    expect(second.total).toBe(2);
+    expect(second.items.map(item => item.sequence)).toEqual([first.sequence]);
+
+    const version = await read<{ version: Version; changes: Change[] }>(
+      `${path}/history/${first.sequence}?field=title`
+    );
+    expect(version.version.change_count).toBe(1);
+    expect(version.changes.map(change => change.target_key)).toEqual([`${title.id}||||ui`]);
+
+    const compared = await read<{ changes: Change[] }>(
+      `${path}/history-compare?from=${first.sequence}&field=note`
+    );
+    expect(compared.changes.map(change => change.target_key)).toEqual([`${note.id}||||ui`]);
+
+    const status = await read<Page>(`${path}/history?field=tillstånd&field_kinds=field:status`);
+    expect(status.items.map(item => item.sequence)).toEqual([first.sequence]);
+    expect(await read<Page>(`${path}/history?field=nothing`)).toEqual({ items: [], total: 0 });
+  });
+
+  it('filters by source, also within one version', async () => {
+    const { title, note, entity, path } = await twoValues();
+    const sequence = await db.values.nextSequence('default');
+    const writer = { workspace_id: 'default', token: null, job: null, message: null };
+    await db.values.createChangeSet({
+      ...writer,
+      id: 'mixed',
+      sequence,
+      actor: 'someone',
+      source: 'ui',
+      created_at: new Date()
+    });
+    const change = {
+      change_set_id: 'mixed',
+      workspace_id: 'default',
+      entity_id: entity.id,
+      kind: 'value' as const,
+      old_value: null,
+      new_value: { state: 'active', value: 'x' }
+    };
+    await db.history.insertChanges([
+      { ...change, ordinal: 0, target_key: `${title.id}|en|||ui` },
+      { ...change, ordinal: 1, target_key: `${note.id}||||rule:copy` }
+    ]);
+
+    const rules = await read<Page>(`${path}/history?source=rule`);
+    expect(rules).toMatchObject({ total: 1, items: [{ sequence, change_count: 1 }] });
+    const people = await read<Page>(`${path}/history?source=person`);
+    expect(people.total).toBe(4);
+    expect(people.items[0]).toMatchObject({ sequence, change_count: 1 });
+    expect(await read<Page>(`${path}/history?source=import`)).toMatchObject({ total: 0 });
+    const both = await read<Page>(`${path}/history?source=rule&field=title`);
+    expect(both.total).toBe(0);
+    const compared = await read<{ changes: Change[] }>(
+      `${path}/history-compare?from=${sequence - 1}&source=rule`
+    );
+    expect(compared.changes.map(item => item.target_key)).toEqual([`${note.id}||||rule:copy`]);
+    expect((await call('GET', `${path}/history?source=nobody`)).status).toBe(400);
+  });
+
+  it('exports what the filters leave, naming others only to who manages members', async () => {
+    const { title, first, path } = await twoValues();
+    const file = async (query: string, cookie = admin) => {
+      const response = await call('GET', `${path}/history-export?${query}`, undefined, cookie);
+      expect(response.status, await response.clone().text()).toBe(200);
+      return response;
+    };
+    const csv = await file('format=csv&field=title');
+    expect(csv.headers.get('content-type')).toContain('text/csv');
+    expect(csv.headers.get('content-disposition')).toMatch(/history-.+\.csv/);
+    const [header, ...lines] = (await csv.text()).trim().split('\r\n');
+    expect(header).toContain('created_at,version,record_id,actor,actor_name');
+    expect(lines).toHaveLength(2);
+
+    const rows = async (cookie: string) =>
+      (await (await file('format=jsonl', cookie)).text())
+        .trim()
+        .split('\n')
+        .map(line => JSON.parse(line) as Record<string, unknown>);
+    const all = await rows(admin);
+    expect(all[1]).toMatchObject({
+      field: 'Title',
+      target_key: `${title.id}||||ui`,
+      action: 'changed',
+      old_value: { value: 'Shoe' },
+      new_value: { value: 'Boot' }
+    });
+    expect(all.at(-1)).toMatchObject({ version: first.sequence });
+    expect(all[0]!['actor_name']).toEqual(expect.any(String));
+    const seen = await rows(member);
+    expect(seen).toHaveLength(all.length);
+    expect(seen.every(row => row['actor_name'] === null)).toBe(true);
+    expect((await call('GET', `${path}/history-export?format=csv`, undefined, '')).status).toBe(
+      401
+    );
+  });
 });

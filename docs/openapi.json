@@ -85646,7 +85646,7 @@
     "/workspaces/{workspace}/entities/{id}/history": {
       "get": {
         "operationId": "history.list",
-        "description": "The versions of a record, newest first. Alt-text changes outside the caller’s locale access are excluded before counting versions and changes.\n\nAccess: `data.view` in the workspace.",
+        "description": "The versions of a record, newest first. Alt-text changes outside the caller’s locale access are excluded before counting versions and changes. With a filter, only versions with a matching change are listed, and only those changes are counted and summarized.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -85663,6 +85663,42 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "person",
+                "import",
+                "ai",
+                "rule"
+              ],
+              "type": "string",
+              "description": "Only changes from here. One version can hold changes from several sources"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Only changes to fields matching this text: the label or id of an attribute, the name of a record field, a catalog code or an identifier system"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field_kinds",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "With `field`: comma-separated kinds of change, or `field:` with the name of a record field, that match the text as well, for callers that show them under names of their own"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           },
           {
             "name": "limit",
@@ -85853,7 +85889,7 @@
     "/workspaces/{workspace}/entities/{id}/history/{sequence}": {
       "get": {
         "operationId": "history.get",
-        "description": "What one version changed on the record, with alt text limited to readable locales.\n\nAccess: `data.view` in the workspace.",
+        "description": "What one version changed on the record, with alt text limited to readable locales. With a filter, only the matching changes.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -85880,6 +85916,42 @@
               "minimum": 1,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "person",
+                "import",
+                "ai",
+                "rule"
+              ],
+              "type": "string",
+              "description": "Only changes from here. One version can hold changes from several sources"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Only changes to fields matching this text: the label or id of an attribute, the name of a record field, a catalog code or an identifier system"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field_kinds",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "With `field`: comma-separated kinds of change, or `field:` with the name of a record field, that match the text as well, for callers that show them under names of their own"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {
@@ -86215,7 +86287,7 @@
     "/workspaces/{workspace}/entities/{id}/history-compare": {
       "get": {
         "operationId": "history.compare",
-        "description": "The net change between two versions: the value as of `from` against the value as of `to`, or against the record as it is now without `to`. Equal values are left out. Alt text is limited to readable locales.\n\nAccess: `data.view` in the workspace.",
+        "description": "The net change between two versions: the value as of `from` against the value as of `to`, or against the record as it is now without `to`. Equal values are left out. Alt text is limited to readable locales. With a filter, only what a matching change between the versions was about.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -86232,6 +86304,45 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "person",
+                "import",
+                "ai",
+                "rule"
+              ],
+              "type": "string",
+              "description": "Only changes from here. One version can hold changes from several sources"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Only changes to fields matching this text: the label or id of an attribute, the name of a record field, a catalog code or an identifier system"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field_kinds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "With `field`: comma-separated kinds of change, or `field:` with the name of a record field, that match the text as well, for callers that show them under names of their own"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           },
           {
             "name": "from",
@@ -86307,6 +86418,96 @@
                   "required": [
                     "changes"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/history-export": {
+      "get": {
+        "operationId": "history.export",
+        "description": "The changes of a record as a file, newest version first, with the filters of the list. Holds only what the caller can read; the names of other users are given to callers with members.manage.\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "person",
+                "import",
+                "ai",
+                "rule"
+              ],
+              "type": "string",
+              "description": "Only changes from here. One version can hold changes from several sources"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Only changes to fields matching this text: the label or id of an attribute, the name of a record field, a catalog code or an identifier system"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field_kinds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "With `field`: comma-separated kinds of change, or `field:` with the name of a record field, that match the text as well, for callers that show them under names of their own"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "csv",
+                "jsonl"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "*/*"
                 }
               }
             }
