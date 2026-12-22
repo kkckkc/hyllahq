@@ -23,7 +23,7 @@ import { ReturnedTranslation } from '../translations/ReturnedTranslation';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** The names of the workspace's rules by code, for values that rules wrote. */
-const useRuleNames = () => {
+export const useRuleNames = () => {
   const workspace = useWorkspaceId();
   const rules = useQuery(rulesQuery(workspace));
   return new Map(rules.data?.map(rule => [rule.code, rule.name]));
@@ -92,18 +92,21 @@ const AcceptedInput = ({
  * Why the value shown won: the precedence that applied, where it is set, and what happened to
  * each value resolution looked at. Values that lost are kept, so they are all listed.
  */
-const WhyThisValue = ({
+export const WhyThisValue = ({
   precedence,
-  entityId
+  entityId,
+  heading = true
 }: {
   precedence: ResolvedValue['precedence'];
   entityId: string;
+  /** Whether to title the section; leave it out where something else already does */
+  heading?: boolean;
 }) => {
   const captionId = useId();
   const notes = precedenceNotes(precedence, entityId, useRuleNames());
   return (
     <section className={styles.provenanceOther}>
-      <p className={styles.provenanceValue}>{t('catalog.whyThisValue')}</p>
+      {heading && <p className={styles.provenanceValue}>{t('catalog.whyThisValue')}</p>}
       <p className={styles.precedencePolicy}>
         {notes.origin}: {notes.policy.map((source, index) => `${index + 1}. ${source}`).join(' · ')}
       </p>
@@ -146,7 +149,7 @@ const WhyThisValue = ({
  * The ways to settle an open conflict between the value set by hand and an upstream value, from
  * the record. `upstream` is the upstream source, whichever of the two is shown.
  */
-const ReviewActions = ({
+export const ReviewActions = ({
   conflictId,
   revision,
   upstream

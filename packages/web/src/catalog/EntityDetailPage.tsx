@@ -65,6 +65,7 @@ import { ProposeDialog } from '../changes/ProposeDialog';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { localesQuery } from '../locales/localeQueries';
+import { recordProposalsQuery } from '../ai/aiQueries';
 import { CommentButton } from '../comments/CommentButton';
 import { entityThreadsQuery } from '../comments/commentQueries';
 import { CommentsPanel } from '../comments/CommentsPanel';
@@ -74,6 +75,7 @@ import { AttributeValueField } from './AttributeValueField';
 import styles from './EntityDetailPage.module.css';
 import {
   entityQuery,
+  entityCandidatesQuery,
   entityTreeQuery,
   entityValuesQuery,
   validationQuery
@@ -103,6 +105,7 @@ import {
   valueCell
 } from './valueDraft';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { ValueInspector } from './ValueInspector';
 
 const statusHints: Record<EntityStatus, string> = {
   get draft() {
@@ -168,6 +171,10 @@ export const EntityDetailPage = ({
   const entity = useQuery(entityQuery(workspace, entityId));
   const tree = useQuery(entityTreeQuery(workspace, entityId));
   const validation = useQuery(validationQuery(workspace, entityId));
+  const candidates = useQuery(entityCandidatesQuery(workspace, entityId));
+  const openProposals = useQuery(recordProposalsQuery(workspace, entityId));
+  // The field the inspector shows; the first until another is picked
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const assetLinks = useQuery(entityAssetsQuery(workspace, entityId));
   const readiness = useQuery(readinessQuery(workspace, entityId));
   const blocking = blockingCount(readiness.data?.channels ?? []);
@@ -582,6 +589,16 @@ export const EntityDetailPage = ({
   const byAttribute = useMemo(
     () => new Map((values.data ?? []).map(value => [value.attribute_id, value])),
     [values.data]
+  );
+
+  const selectedAttribute =
+    sections
+      .flatMap(section => section.attributes)
+      .find(attribute => attribute.id === selectedId) ?? sections[0]?.attributes[0];
+  const missingRequired = new Set(
+    (validation.data?.issues ?? [])
+      .filter(issue => issue.code === 'required')
+      .map(issue => issue.attribute_id)
   );
 
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
@@ -1183,6 +1200,15 @@ export const EntityDetailPage = ({
                             catalogs={catalogs.data ?? []}
                             channels={channelList}
                             resolved={resolved}
+                            selected={selectedAttribute?.id === attribute.id}
+                            onSelect={() => setSelectedId(attribute.id)}
+                            proposed={(openProposals.data?.items ?? []).some(
+                              proposal =>
+                                proposal.attribute.id === attribute.id &&
+                                proposal.locale === cell.locale &&
+                                scopeId(proposal) === scopeId(cell)
+                            )}
+                            missing={resolved === undefined && missingRequired.has(attribute.id)}
                             overridden={overridden}
                             edit={pending[key]}
                             error={errors[key]}
@@ -1290,6 +1316,28 @@ export const EntityDetailPage = ({
                   </section>
                 )}
               </div>
+              <ValueInspector
+                attribute={selectedAttribute}
+                resolved={selectedAttribute ? byAttribute.get(selectedAttribute.id) : undefined}
+                entityId={entityId}
+                recordName={nameOf}
+                candidates={candidates.data ?? []}
+                locales={(locales.data ?? []).filter(candidate => candidate.enabled)}
+                channels={channelList}
+                canResolve={canEditValues}
+                threads={
+                  selectedAttribute
+                    ? threads.filter(item =>
+                        isAtValue(
+                          item,
+                          selectedAttribute.id,
+                          valueCell(selectedAttribute, locale ?? '*', scope)
+                        )
+                      )
+                    : []
+                }
+                onOpenThread={id => selectedAttribute && showComments(selectedAttribute.id, id)}
+              />
             </div>
           )}
         </div>

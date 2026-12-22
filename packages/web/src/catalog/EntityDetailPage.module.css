@@ -93,6 +93,20 @@
   white-space: nowrap;
 }
 
+.chipAi {
+  composes: chip;
+  border-color: transparent;
+  background: oklch(0.3 0.07 300 / 0.5);
+  color: oklch(0.88 0.07 300);
+}
+
+.chipWarn {
+  composes: chip;
+  border-color: transparent;
+  background: oklch(0.34 0.08 75 / 0.3);
+  color: oklch(0.84 0.12 75);
+}
+
 /* A chip that opens details, such as where a value came from */
 .chipButton {
   composes: chip;
@@ -208,6 +222,11 @@
   min-height: 0;
   display: flex;
   align-items: stretch;
+
+  @media (max-width: 64rem) {
+    flex-wrap: wrap;
+    overflow-y: auto;
+  }
 }
 
 .groups {
@@ -305,8 +324,30 @@
     border-color: var(--color-danger-bg);
   }
 
+  /* The kinds of field that want attention, in the order that wins: the one being worked on last */
+  &[data-missing] {
+    border-style: dashed;
+    border-color: oklch(0.55 0.11 75);
+  }
+
+  &[data-review] {
+    border-color: oklch(0.55 0.11 75);
+    background: oklch(0.34 0.08 75 / 0.12);
+  }
+
+  &[data-proposed] {
+    border-color: oklch(0.45 0.1 300);
+    background: oklch(0.3 0.07 300 / 0.14);
+  }
+
+  &[data-selected],
   &:focus-within {
+    border-style: solid;
     border-color: var(--color-primary-solid-border);
+  }
+
+  &[data-selected]:not([data-proposed], [data-review]),
+  &:focus-within:not([data-proposed], [data-review]) {
     background: color-mix(in oklab, var(--color-primary-bg) 8%, transparent);
   }
 }

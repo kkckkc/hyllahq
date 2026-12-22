@@ -28,6 +28,13 @@ export const entityValuesQuery = (
       })
   });
 
+/** What is stored on the record itself, before resolution: where each attribute has a value. */
+export const entityCandidatesQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: ['values', workspace, entityId, 'candidates'],
+    queryFn: () => api.values.candidates({ workspace, id: entityId })
+  });
+
 /** The variant tree the record belongs to, with the axis values of each variant. */
 export const entityTreeQuery = (workspace: string, entityId: string) =>
   queryOptions({

@@ -256,8 +256,10 @@
       Every stored value records where it came from: its source, who wrote it (a user, or the API token they used),
       when, and for imports the job and the file, row and column it was read from. A later write replaces all of
       it. The record editor shows this for the value shown and for every other source that holds a different value,
-      linking to the import. The API returns it with values and candidates, and history and the audit log record the
-      job and token of each change.
+      linking to the import. A value inspector beside the fields follows the selected field: a locale by channel grid of
+      where it has its own value, falls back or is missing, the sources that set it, and why the value shown won.
+      Fields with an AI proposal to review, an upstream conflict or a missing required value stand out. The API
+      returns it with values and candidates, and history and the audit log record the job and token of each change.
 
     - @id:hh.model.relation-types
       Administrators can define relation types between entity types.
