@@ -11,7 +11,7 @@ import {
 } from '@hyllahq/api-types/assetsContract';
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
-import { thumbnailRefreshInterval } from './assetCache';
+import { invalidateAssetData, thumbnailRefreshInterval } from './assetCache';
 import { replaceAssetFile, uploadAsset } from './assetFiles';
 
 export const ASSET_PAGE_SIZE = 60;
@@ -117,6 +117,16 @@ export const useUpdateAsset = (workspace: string) => {
       expires_at?: string | null;
     }) => api.assets.update({ workspace, ...change }),
     onSettled: invalidate
+  });
+};
+
+/** Sets the default alt text of an image, which changes what every record linking it shows. */
+export const useSetDefaultAlt = (workspace: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (change: { id: string; locale: string; text: string | null }) =>
+      api.assets.setDefaultAlt({ workspace, ...change }),
+    onSettled: () => invalidateAssetData(queryClient, workspace)
   });
 };
 

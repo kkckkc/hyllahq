@@ -73,6 +73,7 @@ const run = (
     config: config(),
     renditions: [rendition('img')],
     alt: new Map(),
+    defaultAlt: new Map(),
     localeFiles: [],
     ...extra
   });
@@ -162,8 +163,33 @@ describe('resolveChannelAssets', () => {
         localeFiles: [file('version', 'doc', 'en'), file('caption', 'vid', 'sv-FI')]
       }
     );
-    expect(entries[0]).toMatchObject({ alt: 'En stol', alt_locale: 'sv-SE' });
+    expect(entries[0]).toMatchObject({
+      alt: 'En stol',
+      alt_locale: 'sv-SE',
+      alt_source: 'link'
+    });
     expect(entries[1]?.version_locale).toBe('en');
     expect(entries[2]?.caption_locale).toBe('sv-FI');
+  });
+
+  it('uses the default of the image, locale by locale after the text of the link', () => {
+    const entries = run(
+      [link('l1', 'main', 'img'), link('l2', 'gallery', 'img'), link('l3', 'certificate', 'doc')],
+      {
+        alt: new Map<string, Record<string, string>>([
+          ['l1', { en: 'My chair' }],
+          ['l2', { 'sv-SE': 'Min stol' }]
+        ]),
+        defaultAlt: new Map<string, Record<string, string>>([
+          ['img', { 'sv-SE': 'En stol', en: 'A chair' }],
+          ['doc', { en: 'Not an image' }]
+        ])
+      }
+    );
+    expect(entries.map(entry => [entry.alt, entry.alt_locale, entry.alt_source])).toEqual([
+      ['En stol', 'sv-SE', 'asset'],
+      ['Min stol', 'sv-SE', 'link'],
+      [null, null, null]
+    ]);
   });
 });

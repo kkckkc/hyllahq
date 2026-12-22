@@ -55,7 +55,10 @@ export const entityAssetSchema = z.object({
   sort_order: z.number().int(),
   alt: z
     .record(z.string(), z.string())
-    .describe('The alt text of an image link by locale; empty for other kinds and when unset'),
+    .describe(
+      'The alt text the image link itself has by locale; empty for other kinds and when unset. A ' +
+        'locale without one uses `default_alt` of the asset'
+    ),
   channels: z
     .array(z.string())
     .describe('The channels the link is limited to; empty when it goes to every channel'),
@@ -270,7 +273,8 @@ export const assetLinksContract = {
         path: '/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}',
         description:
           'Sets the alt text of an image link, which is the record’s own, in a locale. ' +
-          'Null or an empty text clears it, and the locale then falls back along its fallback chain'
+          'Null or an empty text clears it, and the locale then uses the default ' +
+          'alt text of the image, or else falls back along its fallback chain'
       })
       .input(
         linkParams.extend({

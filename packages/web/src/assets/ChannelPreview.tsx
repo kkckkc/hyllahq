@@ -35,7 +35,8 @@ const Item = ({ item, shown }: { item: PreviewItem; shown: string }) => {
     item.alt === null
       ? null
       : t('assets.altText', { alt: item.alt }) +
-        (item.alt_locale === shown ? '' : t('assets.fromLocale', { locale: item.alt_locale })),
+        (item.alt_locale === shown ? '' : t('assets.fromLocale', { locale: item.alt_locale })) +
+        (item.alt_source === 'asset' ? t('assets.imageDefault') : ''),
     localeNote(t('assets.languageVersion'), item.version_locale, shown),
     localeNote(t('assets.caption'), item.caption_locale, shown)
   ].filter(note => note !== null);

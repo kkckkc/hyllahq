@@ -534,9 +534,19 @@ export const aiContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}/ai/{proposal}',
         description:
-          'Accepts or rejects a proposed alt text. Accepting sets the alt text of the link in the locale'
+          'Accepts or rejects a proposed alt text. Accepting sets the alt text of the link in the ' +
+          'locale, or with `target` `asset` the default alt text of the image, for all its links'
       })
-      .input(altLinkParams.extend({ proposal: z.string(), decision: z.enum(['accept', 'reject']) }))
+      .input(
+        altLinkParams.extend({
+          proposal: z.string(),
+          decision: z.enum(['accept', 'reject']),
+          target: z
+            .enum(['link', 'asset'])
+            .default('link')
+            .describe('What an accepted text is set on; ignored when rejecting')
+        })
+      )
       .output(z.object({ ok: z.boolean() })),
     reviewTagProposals: oc
       .meta(access({ capability: 'data.edit' }))

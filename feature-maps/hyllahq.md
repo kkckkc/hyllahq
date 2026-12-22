@@ -323,7 +323,7 @@
       fallback chain. A locale can be switched off, which stops record editors and new channel links from offering it
       without touching its values. A locale can require translations made in the translation queue to be approved
       (see `hh.localization.translation-queue.review`).
-      A locale cannot be deleted while localized asset alt text, video captions or document language versions
+      A locale cannot be deleted while localized asset alt text (of a link or an image's default), video captions or document language versions
       still reference it.
 
     - @id:hh.localization.channels
@@ -406,7 +406,7 @@
         where an asset role requires it.
       - @id:hh.localization.completeness.alt-text
         An asset role can require alt text. Every image a record has in such a role then counts as a required value
-        for each locale of each channel, and only alt text in that exact locale fills it.
+        for each locale of each channel, and only alt text in that exact locale fills it, either the link's own or the image's default.
       - @id:hh.localization.completeness.filter
         Users can show the completeness of a channel and locale in the record list, and limit it to incomplete records.
       - @id:hh.localization.completeness.overview
@@ -700,7 +700,13 @@
       - @id:hh.assets.localized.alt-text
         Users with edit rights can write alt text for an image link in each locale, on the level that links the
         image. Readers see alt text only at locales they can access on the record, including inherited links. A locale
-        without alt text shows the first readable text in its fallback chain as a hint.
+        without alt text shows the image's default or the first readable text in its fallback chain as a hint.
+      - @id:hh.assets.localized.default-alt-text
+        Users with edit rights can give an image a default alt text per locale, in the asset library or from a
+        record's Assets tab, which every link of the image without its own text uses. For the locale and then each
+        fallback locale in turn, the link's own text wins over the image's default. Defaults are shown and edited
+        only at locales the user can access. Merging a duplicate image keeps the original's defaults and adds those
+        it lacks.
       - @id:hh.assets.localized.captions
         A video can have a WebVTT caption file per locale, which can be uploaded, replaced, downloaded and removed.
       - @id:hh.assets.localized.versions
@@ -708,10 +714,10 @@
         German.
       - @id:hh.assets.localized.missing
         The Assets tab shows, for each image, video and document, which locales lack alt text, captions or language
-        versions. Users limited to some locales can only change those.
+        versions. An image's default alt text counts. Users limited to some locales can only change those.
       - @id:hh.assets.localized.filter
-        The asset library can be limited to images with a link that has no alt text in a chosen locale, on records the
-        reader can access in that locale.
+        The asset library can be limited to images with a link that has no alt text in a chosen locale, neither its own nor
+        the image's default, on records the reader can access in that locale.
 
     - @id:hh.assets.channels
       Assets are delivered per channel.
@@ -732,7 +738,7 @@
         setting is turned off or the rights to the image end.
       - @id:hh.assets.channels.preview
         The Assets tab previews what shoppers see for a record, channel and locale: the assets delivered with their
-        renditions, alt text, captions and language versions (with the fallback locale used), and those held back with
+        renditions, alt text, captions and language versions (with the fallback locale used, and whether alt text is the image's default), and those held back with
         the reason, such as hidden, limited to other channels, expired rights or renditions not generated yet. The
         preview is available at readable locales on the record and uses only readable alt-text fallbacks.
       - @id:hh.assets.channels.rules
@@ -844,7 +850,7 @@
     - @id:hh.ai.image-alt-text
       Users who may edit a record's images in a locale can ask AI to write the alt text of an image link
       in that locale, in the Assets tab. The suggestion is shown under the field and sets the alt text
-      only when accepted. The model is told only what the user may read, and the alt text of the other
+      only when accepted, on the link or as the default of the image. The model is told only what the user may read, and the alt text of the other
       locales keeps the wording consistent.
     - @id:hh.ai.content-generation
       Administrators configure a tone of voice and character limits for titles, descriptions and bullet points
@@ -946,7 +952,7 @@
       preview. Publishing again updates the same records and leaves local edits, local-only records and assortment in
       place. A withdrawn record is archived in the receiving workspace with its edits and history, and comes back when it
       is published again. Each workspace manages its own roles. The images and documents of published records come with
-      them, with their roles, alt text and captions; publishing again updates them without undoing local changes, and
+      them, with their roles, alt text (including defaults) and captions; publishing again updates them without undoing local changes, and
       never deletes an asset. Relations between published records come along. The receiving workspace can map the
       publisher's category trees, channels and catalogs to its own to receive placements and their content, creating
       missing categories. Publishing again leaves relations, placements and content added there in place.

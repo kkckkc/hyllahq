@@ -637,7 +637,8 @@ const uploadRequest = async (workspaceId: string, name: string, bytes: Uint8Arra
   workspaceId,
   userId: (await json<{ id: string }>(call('GET', '/auth/me'))).id,
   name,
-  body: streamOf(bytes)
+  body: streamOf(bytes),
+  altLocales: 'all' as const
 });
 
 const upload = async (name: string, bytes: Uint8Array, workspace = 'default') =>
@@ -745,6 +746,28 @@ it('publishes the assets of records, with their links and references', async () 
     pdf('bruksanvisning')
   );
   expect(await shopValues(shirt.id)).toMatchObject({ [`sheet||${SOURCE}`]: manual!.id });
+});
+
+it('publishes default alt text and keeps what was changed in the receiving workspace', async () => {
+  await addAssets();
+  const setDefault = (base: string, asset: string, locale: string, text: string | null) =>
+    json(call('PUT', `${base}/assets/${asset}/alt/${locale}`, { text }));
+  await setDefault(hq, ids['back']!, 'en', 'Back');
+  await setDefault(hq, ids['back']!, 'sv', 'Baksida');
+  const id = await connect([ids['shirt']!]);
+  await publish(id);
+  const back = (await shopAsset(ids['back']!))!;
+  const alts = async () =>
+    Object.fromEntries(
+      (await db.assets.listDefaultAlt('shop', [back.id])).map(alt => [alt.locale, alt.text])
+    );
+  expect(await alts()).toEqual({ en: 'Back', sv: 'Baksida' });
+
+  await setDefault('/workspaces/shop', back.id, 'en', 'Our back');
+  await setDefault(hq, ids['back']!, 'en', 'The back');
+  await setDefault(hq, ids['back']!, 'sv', null);
+  await publish(id);
+  expect(await alts()).toEqual({ en: 'Our back' });
 });
 
 it('updates the same assets and writes no unchanged file again', async () => {

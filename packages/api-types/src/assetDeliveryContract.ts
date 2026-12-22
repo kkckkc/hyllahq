@@ -112,8 +112,15 @@ export const previewItemSchema = z.object({
   alt: z
     .string()
     .nullable()
-    .describe('The alt text in the locale, or the first fallback that has it'),
+    .describe(
+      'The alt text in the locale, or the first fallback that has it. In each locale the text of ' +
+        'the link comes before the default of the image'
+    ),
   alt_locale: z.string().nullable().describe('The locale the alt text is from'),
+  alt_source: z
+    .enum(['link', 'asset'])
+    .nullable()
+    .describe('Whether the alt text is that of the link or the default of the image'),
   version_locale: z
     .string()
     .nullable()

@@ -983,7 +983,7 @@ const router = base.router({
     }),
 
     reviewAltProposal: ai.reviewAltProposal.handler(async ({ input, context }) => {
-      const { workspace, id, link, locale, proposal, decision } = input;
+      const { workspace, id, link, locale, proposal, decision, target } = input;
       await requireWorkspace(context.db, workspace);
       await requireOwnLink(context.db, workspace, id, link);
       await orSuggestionHttpError(
@@ -991,7 +991,8 @@ const router = base.router({
           context.db,
           { workspaceId: workspace, actor: context.event.context.user.id },
           { link, locale, proposal },
-          decision
+          decision,
+          target
         )
       );
       return { ok: true };
