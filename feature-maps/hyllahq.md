@@ -319,6 +319,8 @@
       fallback chain. A locale can be switched off, which stops record editors and new channel links from offering it
       without touching its values. A locale can require translations made in the translation queue to be approved
       (see `hh.localization.translation-queue.review`).
+      A locale cannot be deleted while localized asset alt text, video captions or document language versions
+      still reference it.
 
     - @id:hh.localization.channels
       Administrators can manage channels, choose which locales, currencies and category trees each uses, name the

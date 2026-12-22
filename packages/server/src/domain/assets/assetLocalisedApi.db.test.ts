@@ -4,7 +4,7 @@ import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { Asset } from '@hyllahq/api-types/assetsContract';
 import type { EventPage } from '@hyllahq/api-types/eventsContract';
 import type { HistoryChange, HistoryVersion } from '@hyllahq/api-types/historyContract';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../auth/authProviderRegistry';
@@ -230,6 +230,20 @@ beforeEach(async () => {
 afterEach(() => db.core.close());
 
 describe('alt text', () => {
+  it('refuses to delete a locale used only by alt text', async () => {
+    expect((await call('POST', `${base}/locales`, { code: 'fr', label: 'French' })).status).toBe(
+      201
+    );
+    const link = await linked((await assetOf('image')).id);
+    expect((await setAlt(link, 'fr', 'Une veste')).status).toBe(200);
+    expect((await call('DELETE', `${base}/locales/fr`)).status).toBe(409);
+    expect(await altOf()).toEqual([{ fr: 'Une veste' }]);
+    expect(await db.locales.getLocale('default', 'fr')).not.toBeNull();
+
+    expect((await setAlt(link, 'fr', null)).status).toBe(200);
+    expect((await call('DELETE', `${base}/locales/fr`)).status).toBe(200);
+  });
+
   it('is set per locale on an image link, changed and cleared', async () => {
     const link = await linked((await assetOf('image')).id);
     expect((await setAlt(link, 'en', 'A green jacket')).status).toBe(200);
@@ -571,6 +585,84 @@ describe('alt text', () => {
 describe('captions and language versions', () => {
   const url = (assetId: string, purpose: string, locale: string) =>
     `${base}/assets/${assetId}/locale-files/${purpose}/${locale}`;
+
+  it.each([
+    { kind: 'video', purpose: 'caption', bytes: VTT },
+    { kind: 'document', purpose: 'version', bytes: PDF }
+  ] as const)(
+    'refuses to delete a locale used only by a $purpose',
+    async ({ kind, purpose, bytes }) => {
+      expect((await call('POST', `${base}/locales`, { code: 'fr', label: 'French' })).status).toBe(
+        201
+      );
+      const asset = await assetOf(kind);
+      const path = url(asset.id, purpose, 'fr');
+      expect((await sendFile('PUT', path, bytes)).status).toBe(200);
+      const files = await db.assets.listLocaleFiles('default', [asset.id]);
+      expect((await call('DELETE', `${base}/locales/fr`)).status).toBe(409);
+      expect(await db.locales.getLocale('default', 'fr')).not.toBeNull();
+      expect(await db.assets.listLocaleFiles('default', [asset.id])).toEqual(files);
+      const download = await call('GET', path);
+      expect(download.status).toBe(200);
+      expect(await download.text()).toBe(bytes);
+
+      expect((await call('DELETE', path)).status).toBe(200);
+      expect(await storage.exists('default', LOCALE_FILE_SCOPE, files[0]!.file_key)).toBe(false);
+      expect((await call('DELETE', `${base}/locales/fr`)).status).toBe(200);
+    }
+  );
+
+  it('reports a conflict when an upload commits after the locale usage check', async () => {
+    expect((await call('POST', `${base}/locales`, { code: 'fr', label: 'French' })).status).toBe(
+      201
+    );
+    const document = await assetOf('document');
+    const path = url(document.id, 'version', 'fr');
+    const check = db.locales.isLocaleInUse.bind(db.locales);
+    const spy = vi
+      .spyOn(db.locales, 'isLocaleInUse')
+      .mockImplementationOnce(async (workspace, code) => {
+        const used = await check(workspace, code);
+        expect(used).toBe(false);
+        expect((await sendFile('PUT', path, PDF)).status).toBe(200);
+        return used;
+      });
+    try {
+      expect((await call('DELETE', `${base}/locales/fr`)).status).toBe(409);
+      expect(spy).toHaveBeenCalledWith('default', 'fr');
+      expect(await db.locales.getLocale('default', 'fr')).not.toBeNull();
+      const download = await call('GET', path);
+      expect(download.status).toBe(200);
+      expect(await download.text()).toBe(PDF);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('cleans up an upload when the locale is deleted before its metadata is stored', async () => {
+    expect((await call('POST', `${base}/locales`, { code: 'fr', label: 'French' })).status).toBe(
+      201
+    );
+    const document = await assetOf('document');
+    const path = url(document.id, 'version', 'fr');
+    const write = storage.write.bind(storage);
+    const spy = vi.spyOn(storage, 'write').mockImplementationOnce(async (...args) => {
+      const stored = await write(...args);
+      expect((await call('DELETE', `${base}/locales/fr`)).status).toBe(200);
+      return stored;
+    });
+    try {
+      expect((await sendFile('PUT', path, PDF)).ok).toBe(false);
+      expect(spy).toHaveBeenCalledTimes(1);
+      const [workspace, scope, key] = spy.mock.calls[0]!;
+      expect(scope).toBe(LOCALE_FILE_SCOPE);
+      expect(await storage.exists(workspace, scope, key)).toBe(false);
+      expect(await db.assets.listLocaleFiles('default', [document.id])).toEqual([]);
+      expect(await db.locales.getLocale('default', 'fr')).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
 
   it('stores a caption of a video per locale, lists it on the asset and serves it', async () => {
     const video = await assetOf('video');

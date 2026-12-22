@@ -70594,7 +70594,7 @@
       },
       "delete": {
         "operationId": "locales.delete",
-        "description": "Only a locale that no channel, fallback or value uses can be deleted\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Only a locale that no channel, fallback, value, member grant or localized asset data uses can be deleted\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",

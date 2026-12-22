@@ -64,7 +64,8 @@ const requireLocale = async (db: DatabaseAdapter, workspace: string, code: strin
 
 const inUse = () =>
   new ORPCError('CONFLICT', {
-    message: 'The locale is still used by a channel, another locale or a value'
+    message:
+      'The locale is still used by a channel, another locale, a value, a member grant or localized asset data'
   });
 
 const router = base.router({

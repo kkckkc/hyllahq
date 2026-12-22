@@ -19,7 +19,7 @@ export const locales: Translation<typeof en.locales> = {
   enabled: '{{locale}} aktiverat',
   actionsFor: 'Åtgärder för {{locale}}',
   aLocaleThatAChannel:
-    'Ett språk som en kanal, ett annat språk eller ett värde fortfarande använder kan inte raderas.',
+    'Ett språk som en kanal, ett annat språk, ett värde, en medlemsbehörighet eller lokaliserade resursdata fortfarande använder kan inte raderas.',
   invalidCode: 'Ogiltig kod',
   reviewTranslations: 'Översättningar i översättningskön måste godkännas',
   reviewed: 'kräver granskning'
