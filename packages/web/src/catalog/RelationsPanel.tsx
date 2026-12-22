@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { assetThumbnailUrl } from '../assets/assetFiles';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
 import { relationTypesQuery } from '../relations/relationQueries';
@@ -18,6 +19,27 @@ import { ClassificationSection, ErrorBanner, RelationsIcon } from './Classificat
 import { entityRelationsQuery } from './entityClassificationQueries';
 import { groupRelations } from './relationGroups';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+
+/** The main image of the related record, or the first letter of its title when it has none. */
+const RelationThumbnail = ({ item }: { item: EntityRelation }) => {
+  const workspace = useWorkspaceId();
+  const image = item.other_image;
+  const src = image
+    ? `${assetThumbnailUrl(workspace, image.asset_id)}?v=${encodeURIComponent(image.updated_at)}`
+    : null;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  return (
+    <span className={styles.swatch} aria-hidden="true">
+      {src !== null && failedSrc !== src ? (
+        <img src={src} alt="" className={styles.swatchImage} onError={() => setFailedSrc(src)} />
+      ) : item.restricted ? (
+        '·'
+      ) : (
+        item.other_title.slice(0, 1).toUpperCase()
+      )}
+    </span>
+  );
+};
 
 /** The relations of a record, grouped by type and direction, as cards. */
 export const RelationsPanel = ({
@@ -171,9 +193,7 @@ export const RelationsPanel = ({
           <div className={styles.cards}>
             {group.relations.map(item => (
               <div key={item.relation.id} className={styles.relation}>
-                <span className={styles.swatch} aria-hidden="true">
-                  {item.restricted ? '·' : item.other_title.slice(0, 1).toUpperCase()}
-                </span>
+                <RelationThumbnail item={item} />
                 <span className={styles.relationBody}>
                   {item.other === null ? (
                     <span className={styles.relationTitle}>{t('catalog.restrictedRecord')}</span>
@@ -201,9 +221,12 @@ export const RelationsPanel = ({
                   </span>
                 </span>
                 {canEdit && !item.restricted && (
-                  <Button size="sm" tone="neutral" variant="ghost" onClick={() => setEditing(item)}>
-                    {t('common.edit')}
-                  </Button>
+                  <button
+                    type="button"
+                    className={styles.relationEdit}
+                    aria-label={t('catalog.editRelationTo', { other_title: item.other_title })}
+                    onClick={() => setEditing(item)}
+                  />
                 )}
                 {canEdit && !item.restricted && (
                   <button

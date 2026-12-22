@@ -1101,6 +1101,8 @@ export const EntityDetailPage = ({
                 attributes={attributes.data ?? []}
                 canEdit={canEdit}
                 readableLocales={readableLocales}
+                channel={selectedChannel?.code}
+                locale={locale}
               />
             </StructuralEditContext.Provider>
           ) : tab === 'classification' ? (

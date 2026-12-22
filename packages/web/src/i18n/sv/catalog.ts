@@ -513,5 +513,6 @@ export const catalog: Translation<typeof en.catalog> = {
   missingExplanation:
     'Den här kombinationen erbjuds av produkten men finns inte ännu. När du skapar den blir det en utkastpost.',
   createVariant: 'Skapa {{name}}',
-  levelPath: '{{level}}: {{name}}'
+  levelPath: '{{level}}: {{name}}',
+  editRelationTo: 'Redigera relationen till {{other_title}}'
 };

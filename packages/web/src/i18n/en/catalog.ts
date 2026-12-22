@@ -509,5 +509,6 @@ export const catalog = {
   missingExplanation:
     'This combination is offered by the product but does not exist yet. Creating it makes a draft record.',
   createVariant: 'Create {{name}}',
-  levelPath: '{{level}}: {{name}}'
+  levelPath: '{{level}}: {{name}}',
+  editRelationTo: 'Edit the relation to {{other_title}}'
 };

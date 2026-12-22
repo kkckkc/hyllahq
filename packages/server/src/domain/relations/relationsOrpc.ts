@@ -15,6 +15,7 @@ import { requireRecordRight, valueReachesOf, visibleTo } from '../workspace/reco
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
+import { readMainImages } from '../entities/mainImages';
 import { readTitles } from '../variants/variantTree';
 import type { RelationDb, RelationTypeDb } from './db/relationsDatabase';
 import { validateRelationData } from './relationRules';
@@ -90,6 +91,7 @@ export const listEntityRelations = async (
     titled,
     await valueReachesOf(db, access, workspace, titled)
   );
+  const images = await readMainImages(db, workspace, titled);
   const result = [];
   for (const relation of relations) {
     const outgoing = relation.source_entity_id === id;
@@ -103,7 +105,8 @@ export const listEntityRelations = async (
       other_id: otherId,
       restricted,
       other: restricted ? null : toEntity(other),
-      other_title: restricted ? '' : (titles.get(otherId) ?? other.id)
+      other_title: restricted ? '' : (titles.get(otherId) ?? other.id),
+      ...(images.has(otherId) ? { other_image: images.get(otherId) } : {})
     });
   }
   return result;

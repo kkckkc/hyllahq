@@ -38523,6 +38523,24 @@
                           "other_title": {
                             "type": "string",
                             "description": "Display title of the entity at the other end; empty when restricted"
+                          },
+                          "other_image": {
+                            "type": "object",
+                            "properties": {
+                              "asset_id": {
+                                "type": "string",
+                                "description": "The asset whose thumbnail endpoint has the image"
+                              },
+                              "updated_at": {
+                                "type": "string",
+                                "description": "Changes when the asset does, for caching the thumbnail"
+                              }
+                            },
+                            "required": [
+                              "asset_id",
+                              "updated_at"
+                            ],
+                            "description": "The main image of the entity at the other end, when it has one with a thumbnail"
                           }
                         },
                         "required": [
@@ -73201,6 +73219,24 @@
                       "other_title": {
                         "type": "string",
                         "description": "Display title of the entity at the other end; empty when restricted"
+                      },
+                      "other_image": {
+                        "type": "object",
+                        "properties": {
+                          "asset_id": {
+                            "type": "string",
+                            "description": "The asset whose thumbnail endpoint has the image"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "description": "Changes when the asset does, for caching the thumbnail"
+                          }
+                        },
+                        "required": [
+                          "asset_id",
+                          "updated_at"
+                        ],
+                        "description": "The main image of the entity at the other end, when it has one with a thumbnail"
                       }
                     },
                     "required": [

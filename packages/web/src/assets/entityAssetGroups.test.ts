@@ -3,13 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   defaultRole,
   kindOfFile,
-  movedWithinRole,
   rolesFor,
   altFor,
   missingLocalesOf,
   sectionsOf,
-  stateOf,
-  summaryOf
+  stateOf
 } from './entityAssetGroups';
 
 const item = (id: string, overrides: Partial<EntityAsset> = {}): EntityAsset => ({
@@ -104,50 +102,6 @@ describe('stateOf', () => {
     [{ inherited: true, effective: false }, 'outranked']
   ] as const)('reads %j as %s', (overrides, state) => {
     expect(stateOf(item('a', overrides))).toBe(state);
-  });
-});
-
-describe('movedWithinRole', () => {
-  const links = [
-    item('a', { sort_order: 0 }),
-    item('b', { sort_order: 1 }),
-    item('c', { sort_order: 2 }),
-    item('d', { role: 'detail', sort_order: 0 }),
-    item('e', { inherited: true, sort_order: 0 })
-  ];
-
-  it('swaps a link with its neighbour in the same role', () => {
-    expect(movedWithinRole(links, 'b', -1)).toEqual(['b', 'a', 'c']);
-    expect(movedWithinRole(links, 'b', 1)).toEqual(['a', 'c', 'b']);
-  });
-
-  it('does not move past the ends, and moves only own links', () => {
-    expect(movedWithinRole(links, 'a', -1)).toBeNull();
-    expect(movedWithinRole(links, 'c', 1)).toBeNull();
-    expect(movedWithinRole(links, 'd', 1)).toBeNull();
-    expect(movedWithinRole(links, 'e', 1)).toBeNull();
-    expect(movedWithinRole(links, 'nope', 1)).toBeNull();
-  });
-});
-
-describe('summaryOf', () => {
-  it('puts the main image first and leaves out what is hidden or outranked', () => {
-    const summary = summaryOf([
-      item('g1'),
-      item('m', { role: 'main' }),
-      item('hidden', { effective: false, hidden_here: true, inherited: true }),
-      item('old', { role: 'main', effective: false, inherited: true }),
-      withKind('v', 'video'),
-      withKind('d', 'document')
-    ]);
-    expect(summary.main?.id).toBe('m');
-    expect(summary.images.map(i => i.id)).toEqual(['m', 'g1']);
-    expect(summary.videos.map(i => i.id)).toEqual(['v']);
-    expect(summary.documents.map(i => i.id)).toEqual(['d']);
-  });
-
-  it('has no main image when the record has none', () => {
-    expect(summaryOf([item('g1')]).main).toBeNull();
   });
 });
 

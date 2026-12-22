@@ -90,19 +90,6 @@ export const useUnlink = (workspace: string, entityId: string) => {
   });
 };
 
-export const useReorderLinks = (workspace: string, entityId: string) => {
-  const structural = useStructuralEdits();
-  const refresh = useRefreshAfterLinks(workspace);
-  return useMutation({
-    mutationFn: async (order: { role: string; links: string[] }) => {
-      if (structural)
-        await structural.stage({ kind: 'asset.order', entity_id: entityId, ...order });
-      else await api.entityAssets.reorder({ workspace, id: entityId, ...order });
-    },
-    onSettled: structural ? undefined : refresh
-  });
-};
-
 export const useHideLink = (workspace: string, entityId: string) => {
   const structural = useStructuralEdits();
   const refresh = useRefreshAfterLinks(workspace);
