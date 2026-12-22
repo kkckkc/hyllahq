@@ -67,9 +67,9 @@ export type LocalesDatabase = {
   createLocale(locale: LocaleInput): Promise<void>;
   /** Changes the label, fallback, whether the locale is enabled and whether translations need review. Throws a DatabaseError with code `foreign` for an unknown fallback. False when the locale does not exist. */
   updateLocale(workspaceId: string, code: string, changes: LocaleChanges): Promise<boolean>;
-  /** True when a channel, another locale's fallback or a stored value refers to the locale. */
+  /** True when a channel, another locale's fallback, a stored value, a member grant or localized asset data refers to the locale. */
   isLocaleInUse(workspaceId: string, code: string): Promise<boolean>;
-  /** False when the locale does not exist. Throws a DatabaseError with code `foreign` when a channel or fallback still refers to it. */
+  /** False when the locale does not exist. Throws a DatabaseError with code `foreign` when a foreign key prevents its deletion, including localized asset data. */
   deleteLocale(workspaceId: string, code: string): Promise<boolean>;
 
   listChannels(workspaceId: string): Promise<ChannelDb[]>;

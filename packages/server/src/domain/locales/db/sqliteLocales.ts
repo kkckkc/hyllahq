@@ -93,8 +93,25 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
        OR EXISTS (
          SELECT 1 FROM value_candidate WHERE workspace_id = ? AND locale = ?)
        OR EXISTS (
-         SELECT 1 FROM member_grant_locale WHERE workspace_id = ? AND locale_code = ?)`,
-      [workspaceId, code, workspaceId, code, workspaceId, code, workspaceId, code]
+         SELECT 1 FROM member_grant_locale WHERE workspace_id = ? AND locale_code = ?)
+       OR EXISTS (
+         SELECT 1 FROM asset_link_alt WHERE workspace_id = ? AND locale = ?)
+       OR EXISTS (
+         SELECT 1 FROM asset_locale_file WHERE workspace_id = ? AND locale = ?)`,
+      [
+        workspaceId,
+        code,
+        workspaceId,
+        code,
+        workspaceId,
+        code,
+        workspaceId,
+        code,
+        workspaceId,
+        code,
+        workspaceId,
+        code
+      ]
     );
     return row !== null;
   }

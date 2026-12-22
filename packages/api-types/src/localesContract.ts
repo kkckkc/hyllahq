@@ -77,7 +77,8 @@ export const localesContract = {
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/locales/{locale}',
-        description: 'Only a locale that no channel, fallback or value uses can be deleted'
+        description:
+          'Only a locale that no channel, fallback, value, member grant or localized asset data uses can be deleted'
       })
       .input(localeParams)
       .output(ok)

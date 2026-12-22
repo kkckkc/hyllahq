@@ -82,7 +82,8 @@ for (const { driver, create, skip } of databases) {
         workspace_id: 'default',
         kind,
         name: `file.${kind}`,
-        content_type: kind === 'image' ? 'image/jpeg' : 'application/pdf',
+        content_type:
+          kind === 'image' ? 'image/jpeg' : kind === 'video' ? 'video/mp4' : 'application/pdf',
         size: 1000,
         sha256: 'a'.repeat(64),
         file_key: randomUUID(),
@@ -149,6 +150,116 @@ for (const { driver, create, skip } of databases) {
       };
       return row;
     };
+
+    const localizedData = async (kind: 'alt' | 'caption' | 'version') => {
+      if (kind === 'alt') {
+        const image = await asset();
+        const imageLink = await link(image.id);
+        const row = alt(imageLink.id, 'en', 'A jacket');
+        return {
+          write: (tx: DatabaseAdapter) => tx.assetLinks.setAlt(row),
+          read: () => db.assetLinks.listAlt('default', [imageLink.id]),
+          remove: () => db.assetLinks.deleteAlt('default', imageLink.id, 'en'),
+          row
+        };
+      }
+      const original = await asset(kind === 'caption' ? 'video' : 'document');
+      const row = file(original.id, kind, 'en');
+      return {
+        write: (tx: DatabaseAdapter) => tx.assets.putLocaleFile(row),
+        read: () => db.assets.listLocaleFiles('default', [original.id]),
+        remove: () => db.assets.deleteLocaleFile('default', original.id, kind, 'en'),
+        row
+      };
+    };
+
+    describe.each(['alt', 'caption', 'version'] as const)('locale used by %s', kind => {
+      it('protects the locale and preserves its asset data until the reference is removed', async () => {
+        const data = await localizedData(kind);
+        await db.locales.updateLocale('default', 'en', { ...locale('en'), enabled: false });
+        expect(await db.locales.isLocaleInUse('default', 'en')).toBe(false);
+        await data.write(db);
+        expect(await db.locales.isLocaleInUse('default', 'en')).toBe(true);
+        expect(await db.locales.isLocaleInUse('default', 'sv-SE')).toBe(false);
+        expect(await codeOf(db.locales.deleteLocale('default', 'en'))).toBe('foreign');
+        expect(await db.locales.getLocale('default', 'en')).toMatchObject({ enabled: false });
+        expect(await data.read()).toEqual([data.row]);
+
+        await db.workspaces.createWorkspace({ id: 'other', name: 'Other', created_at: now });
+        await db.locales.createLocale({ ...locale('en'), workspace_id: 'other' });
+        expect(await db.locales.isLocaleInUse('other', 'en')).toBe(false);
+        expect(await db.locales.deleteLocale('other', 'en')).toBe(true);
+
+        await data.remove();
+        expect(await db.locales.isLocaleInUse('default', 'en')).toBe(false);
+        expect(await db.locales.deleteLocale('default', 'en')).toBe(true);
+      });
+
+      it('rejects a concurrent locale deletion when the asset write wins', async () => {
+        const data = await localizedData(kind);
+        expect(await db.locales.isLocaleInUse('default', 'en')).toBe(false);
+        const written = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        const writing = db.core.transaction(async tx => {
+          await data.write(tx);
+          written.resolve();
+          await release.promise;
+        });
+        try {
+          await Promise.race([written.promise, writing]);
+          const deletionStarted = Promise.withResolvers<void>();
+          const deleting = codeOf(
+            db.core.transaction(async tx => {
+              const result = tx.locales.deleteLocale('default', 'en');
+              deletionStarted.resolve();
+              return result;
+            })
+          );
+          // SQLite queues write transactions; PostgreSQL can start the competing delete
+          // while the first transaction is still open.
+          if (driver === 'postgres') await Promise.race([deletionStarted.promise, deleting]);
+          release.resolve();
+          await writing;
+          expect(await deleting).toBe('foreign');
+          expect(await data.read()).toEqual([data.row]);
+          expect(await db.locales.getLocale('default', 'en')).not.toBeNull();
+        } finally {
+          release.resolve();
+          await writing;
+        }
+      });
+
+      it('rejects a concurrent asset write when the locale deletion wins', async () => {
+        const data = await localizedData(kind);
+        const deleted = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        const deleting = db.core.transaction(async tx => {
+          await tx.locales.deleteLocale('default', 'en');
+          deleted.resolve();
+          await release.promise;
+        });
+        try {
+          await Promise.race([deleted.promise, deleting]);
+          const writeStarted = Promise.withResolvers<void>();
+          const writing = codeOf(
+            db.core.transaction(async tx => {
+              const result = data.write(tx);
+              writeStarted.resolve();
+              await result;
+            })
+          );
+          if (driver === 'postgres') await Promise.race([writeStarted.promise, writing]);
+          release.resolve();
+          await deleting;
+          expect(await writing).toBe('foreign');
+          expect(await data.read()).toEqual([]);
+          expect(await db.locales.getLocale('default', 'en')).toBeNull();
+        } finally {
+          release.resolve();
+          await deleting;
+        }
+      });
+    });
 
     it('keeps alt text per link and locale, replaces it, and removes it with the link', async () => {
       const image = await asset();
