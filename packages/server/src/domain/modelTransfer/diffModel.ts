@@ -240,6 +240,15 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
     });
   };
 
+  if (result.locales) {
+    const mineByCode = keyed(current, 'locales');
+    result.locales = result.locales.map(locale => ({
+      ...locale,
+      // Documents exported before this was added leave the target's choice alone.
+      review_translations:
+        locale.review_translations ?? mineByCode.get(locale.code)?.review_translations ?? false
+    }));
+  }
   if (result.attribute_groups) {
     result.attribute_groups = result.attribute_groups.flatMap(group => {
       const mine = existing.groups.get(group.code);

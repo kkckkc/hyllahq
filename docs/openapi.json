@@ -109799,6 +109799,9 @@
                           },
                           "enabled": {
                             "type": "boolean"
+                          },
+                          "review_translations": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -111719,6 +111722,9 @@
                               ]
                             },
                             "enabled": {
+                              "type": "boolean"
+                            },
+                            "review_translations": {
                               "type": "boolean"
                             }
                           },
@@ -113837,6 +113843,9 @@
                               ]
                             },
                             "enabled": {
+                              "type": "boolean"
+                            },
+                            "review_translations": {
                               "type": "boolean"
                             }
                           },

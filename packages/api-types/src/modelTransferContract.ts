@@ -37,7 +37,13 @@ const config = z.record(z.string(), z.unknown());
 
 export const modelSectionSchemas = {
   catalogs: z.object({ code, label }),
-  locales: z.object({ code, label, fallback_code: code.nullable(), enabled: z.boolean() }),
+  locales: z.object({
+    code,
+    label,
+    fallback_code: code.nullable(),
+    enabled: z.boolean(),
+    review_translations: z.boolean().optional()
+  }),
   attribute_groups: z.object({
     code,
     label,

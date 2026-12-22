@@ -74,7 +74,12 @@ const apply = async (
 const buildModel = async (workspace: string) => {
   await post(workspace, '/catalogs', { code: 'retail', label: 'Retail' });
   await post(workspace, '/locales', { code: 'en', label: 'English' });
-  await post(workspace, '/locales', { code: 'sv-SE', label: 'Swedish', fallback_code: 'en' });
+  await post(workspace, '/locales', {
+    code: 'sv-SE',
+    label: 'Swedish',
+    fallback_code: 'en',
+    review_translations: true
+  });
 
   const type = await post(workspace, '/entity-types', {
     code: 'product',
@@ -249,6 +254,10 @@ describe('copying the model between workspaces', () => {
     await buildModel('default');
     const document = await exportOf('default');
     expect(document.entity_types).toMatchObject([{ code: 'product', icon: 'box' }]);
+    expect(document.locales).toMatchObject([
+      { code: 'en', review_translations: false },
+      { code: 'sv-SE', review_translations: true }
+    ]);
 
     const planned = await preview('target', document);
     expect(planned.problems).toEqual([]);
@@ -309,6 +318,31 @@ describe('copying the model between workspaces', () => {
     brand.icon = null;
     expect((await apply('target', document)).applied).toBe(true);
     expect((await exportOf('target')).entity_types).toMatchObject([{ icon: null }]);
+  });
+
+  it('updates whether translations need approval, and keeps it when older documents omit it', async () => {
+    await post('target', '/locales', { code: 'sv-SE', label: 'Swedish' });
+    const document = await exportOf('target');
+    const locale = document.locales![0]!;
+
+    for (const review_translations of [true, false]) {
+      locale.review_translations = review_translations;
+      const report = await apply('target', document);
+      expect(report).toMatchObject({
+        applied: true,
+        changes: [{ key: 'sv-SE', action: 'change', fields: ['review_translations'] }]
+      });
+      expect((await exportOf('target')).locales).toMatchObject([{ review_translations }]);
+
+      delete locale.review_translations;
+      expect((await preview('target', document)).changes).toEqual([]);
+      // Another change to the language leaves the setting as it is
+      locale.label = `Swedish ${review_translations}`;
+      expect((await apply('target', document)).applied).toBe(true);
+      expect((await exportOf('target')).locales).toMatchObject([
+        { label: locale.label, review_translations }
+      ]);
+    }
   });
 
   it('holds no records, members or secrets', async () => {

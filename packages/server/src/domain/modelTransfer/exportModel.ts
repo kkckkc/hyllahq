@@ -200,11 +200,12 @@ export const exportModel = async (
     format: MODEL_FORMAT,
     version: MODEL_VERSION,
     catalogs: catalogs.map(({ code, label }) => ({ code, label })),
-    locales: locales.map(({ code, label, fallback_code, enabled }) => ({
+    locales: locales.map(({ code, label, fallback_code, enabled, review_translations }) => ({
       code,
       label,
       fallback_code,
-      enabled
+      enabled,
+      review_translations
     })),
     attribute_groups: groups.map(group => ({
       code: group.code,
