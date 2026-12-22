@@ -1,5 +1,5 @@
 import { t } from '../i18n/i18n';
-import type { ModelDraft, ModelProposalReport } from '@hyllahq/api-types/modelProposalContract';
+import type { ModelProposalReport } from '@hyllahq/api-types/modelProposalContract';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
@@ -35,14 +35,7 @@ export const SuggestModelContent = ({ setup = false }: { setup?: boolean }) => {
   const [file, setFile] = useState<File | null>(null);
   const [instructions, setInstructions] = useState('');
   const [review, setReview] = useState<Review | null>(null);
-  /** What the preview is of; it is out of date once the review changes */
-  const [previewed, setPreviewed] = useState<ModelDraft | null>(null);
   const [created, setCreated] = useState<{ importSource: boolean } | null>(null);
-
-  const changeReview = (next: Review | null) => {
-    setReview(next);
-    setPreviewed(null);
-  };
 
   const propose = useMutation({
     mutationFn: (choice: Choice) =>
@@ -52,31 +45,35 @@ export const SuggestModelContent = ({ setup = false }: { setup?: boolean }) => {
         ...(instructions.trim() ? { instructions: instructions.trim() } : {})
       }),
     onMutate: () => {
-      changeReview(null);
+      setReview(null);
       setCreated(null);
     },
     onSuccess: ({ draft }) => {
-      changeReview({ draft, excluded: new Set() });
+      setReview({ draft, excluded: new Set() });
       // Once it is shown, so that a keyboard or screen reader goes on from there
       requestAnimationFrame(() => resultHeading.current?.focus());
     }
   });
 
   const preview = useMutation({
-    mutationFn: (draft: ModelDraft) => api.modelProposals.preview({ workspace, draft }),
-    onSuccess: (_, draft) => setPreviewed(draft)
+    mutationFn: (reviewed: Review) =>
+      api.modelProposals.preview({ workspace, draft: includedDraft(reviewed) })
   });
 
   const apply = useMutation({
-    mutationFn: ({ draft, report }: { draft: ModelDraft; report: ModelProposalReport }) =>
-      api.modelProposals.apply({ workspace, draft, plan_hash: report.plan_hash }),
-    onSuccess: async (result, { draft }) => {
+    mutationFn: ({ reviewed, report }: { reviewed: Review; report: ModelProposalReport }) =>
+      api.modelProposals.apply({
+        workspace,
+        draft: includedDraft(reviewed),
+        plan_hash: report.plan_hash
+      }),
+    onSuccess: async (result, { reviewed }) => {
       if (!result.applied) {
-        preview.mutate(draft);
+        preview.mutate(reviewed);
         return;
       }
-      setCreated({ importSource: draft.import_source !== null });
-      changeReview(null);
+      setCreated({ importSource: reviewed.draft.import_source !== null });
+      setReview(null);
       propose.reset();
       setFile(null);
       // The model is behind most of what the app holds
@@ -87,8 +84,12 @@ export const SuggestModelContent = ({ setup = false }: { setup?: boolean }) => {
   const available = (status.data?.providers ?? []).some(provider => provider.models);
   const proposal = propose.data;
   const included = review && includedDraft(review);
-  const report = previewed === null ? undefined : preview.data;
-  const busy = propose.isPending || preview.isPending || apply.isPending;
+  // Every change makes a new review, so a preview of any other one is out of date, also when its
+  // response arrives after the change
+  const previewIsCurrent = review !== null && preview.variables === review;
+  const report = previewIsCurrent ? preview.data : undefined;
+  const previewError = previewIsCurrent ? preview.error : null;
+  const busy = propose.isPending || (previewIsCurrent && preview.isPending) || apply.isPending;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -106,9 +107,9 @@ export const SuggestModelContent = ({ setup = false }: { setup?: boolean }) => {
   };
   const submitReview = (event: FormEvent) => {
     event.preventDefault();
-    if (!included) return;
+    if (!review) return;
     apply.reset();
-    preview.mutate(included);
+    preview.mutate(review);
   };
 
   return (
@@ -140,11 +141,12 @@ export const SuggestModelContent = ({ setup = false }: { setup?: boolean }) => {
               id={fileId}
               type="file"
               required
+              disabled={apply.isPending}
               accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={event => {
                 setFile(event.target.files?.[0] ?? null);
                 propose.reset();
-                changeReview(null);
+                setReview(null);
               }}
             />
           </div>
@@ -231,7 +233,8 @@ export const SuggestModelContent = ({ setup = false }: { setup?: boolean }) => {
       )}
 
       {proposal && review && included && (
-        <form className={styles.review} onSubmit={submitReview}>
+        // What is being created cannot be changed any more
+        <form className={styles.review} inert={apply.isPending} onSubmit={submitReview}>
           <h2 ref={resultHeading} tabIndex={-1} className={styles.heading}>
             {t('modelProposals.reviewTitle')}
           </h2>
@@ -249,12 +252,12 @@ export const SuggestModelContent = ({ setup = false }: { setup?: boolean }) => {
               ))}
             </ul>
           )}
-          <DraftEditor review={review} included={included} onChange={changeReview} />
+          <DraftEditor review={review} included={included} onChange={setReview} />
           <ImportSourceFields
             draft={review.draft}
             fileName={file?.name ?? ''}
             onChange={import_source =>
-              changeReview({ ...review, draft: { ...review.draft, import_source } })
+              setReview({ ...review, draft: { ...review.draft, import_source } })
             }
           />
           <div>
@@ -262,15 +265,15 @@ export const SuggestModelContent = ({ setup = false }: { setup?: boolean }) => {
               {t('modelProposals.previewChanges')}
             </Button>
           </div>
-          {(preview.error ?? apply.error) && (
+          {(previewError ?? apply.error) && (
             <p className={styles.error} role="alert">
-              {errorMessage(preview.error ?? apply.error)}
+              {errorMessage(previewError ?? apply.error)}
             </p>
           )}
         </form>
       )}
 
-      {previewed && report && (
+      {review && report && (
         <section className={styles.section} aria-label={t('common.preview')}>
           <h2>{t('common.preview')}</h2>
           {apply.data && !apply.data.applied && (
@@ -297,7 +300,7 @@ export const SuggestModelContent = ({ setup = false }: { setup?: boolean }) => {
           <div>
             <Button
               disabled={busy || report.problems.length > 0 || report.changes.length === 0}
-              onClick={() => apply.mutate({ draft: previewed, report })}
+              onClick={() => apply.mutate({ reviewed: review, report })}
             >
               {t('modelProposals.createModel')}
             </Button>
