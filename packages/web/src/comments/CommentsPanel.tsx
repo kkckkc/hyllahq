@@ -2,7 +2,6 @@ import { type ContentScope, scopeId, sharedScope } from '../catalog/contentScope
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { CommentThread } from '@hyllahq/api-types/commentsContract';
 import { Button } from '@hyllahq/components/Button';
-import { CloseIcon } from '@hyllahq/components/icons';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { CommentComposer } from './CommentComposer';
@@ -23,7 +22,7 @@ export const CommentsPanel = ({
   channels,
   cellOf,
   onShow,
-  onClose
+  onShowAll
 }: {
   entityId: string;
   selection: CommentSelection;
@@ -37,7 +36,8 @@ export const CommentsPanel = ({
   cellOf: (attribute: Attribute) => ContentScope & { locale: string };
   /** Goes to what a thread is about */
   onShow: (thread: CommentThread) => void;
-  onClose: () => void;
+  /** Back to every thread, from those of one attribute or the record */
+  onShowAll: () => void;
 }) => {
   const workspace = useWorkspaceId();
   const attribute = attributes.find(candidate => candidate.id === selection);
@@ -85,15 +85,11 @@ export const CommentsPanel = ({
             {selection === 'all' ? t('comments.allThreads') : place}
           </div>
         </div>
-        <Button
-          size="sm"
-          variant="ghost"
-          tone="neutral"
-          aria-label={t('comments.close')}
-          onClick={onClose}
-        >
-          <CloseIcon />
-        </Button>
+        {selection !== 'all' && (
+          <Button size="sm" variant="ghost" tone="neutral" onClick={onShowAll}>
+            {t('comments.showAllThreads')}
+          </Button>
+        )}
       </header>
       {shown.length === 0 && <p className={styles.meta}>{t('comments.none')}</p>}
       {open.map(article)}

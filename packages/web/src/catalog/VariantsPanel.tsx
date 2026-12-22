@@ -8,7 +8,8 @@ import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { AddVariantDialog } from './AddVariantDialog';
 import styles from './VariantsPanel.module.css';
-import { buildMatrix, childrenOf, variantLabel } from './variantTree';
+import { buildMatrix } from './variantTree';
+import { VariantTreeLinks } from './VariantTreeLinks';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Adding = {
@@ -63,25 +64,12 @@ export const VariantsPanel = ({
     <div className={styles.panel}>
       <nav aria-label={t('catalog.variantTree')} className={styles.tree}>
         <span className={styles.heading}>{t('catalog.variantTree')}</span>
-        {items.map(item => {
-          const label =
-            item.level === 0
-              ? (item.title ?? t('common.model'))
-              : variantLabel(item, items, attributes).split(' · ').pop();
-          const count = childrenOf(items, item.id).length;
-          return (
-            <div key={item.id} style={{ paddingLeft: `${item.level * 1}rem` }}>
-              {link(
-                item.id,
-                <>
-                  <span className={styles.node}>{label}</span>
-                  {count > 0 && <span className={styles.count}>{count}</span>}
-                </>,
-                styles.treeLink
-              )}
-            </div>
-          );
-        })}
+        <VariantTreeLinks
+          entityTypeId={entityTypeId}
+          entityId={entityId}
+          items={items}
+          attributes={attributes}
+        />
       </nav>
 
       <div className={styles.main}>

@@ -3,7 +3,7 @@ export const comments = {
   allThreads: 'All threads on this record',
   theRecord: 'The record',
   none: 'No comments yet.',
-  close: 'Close comments',
+  showAllThreads: 'Show all threads',
   comment: 'Comment',
   reply: 'Reply',
   newThread: 'New comment on {{place}}',

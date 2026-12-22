@@ -1,0 +1,45 @@
+.trigger {
+  --tone: var(--color-foreground-muted);
+  gap: 0.5rem;
+  border-color: color-mix(in oklab, var(--tone) 55%, transparent);
+  background: color-mix(in oklab, var(--tone) 14%, transparent);
+
+  &[data-kind="root"] {
+    --tone: oklch(0.6 0.17 300);
+  }
+
+  &[data-kind="intermediate"] {
+    --tone: oklch(0.62 0.12 195);
+  }
+
+  &[data-kind="leaf"] {
+    --tone: oklch(0.64 0.15 140);
+  }
+
+  &:hover {
+    background: color-mix(in oklab, var(--tone) 24%, transparent);
+  }
+}
+
+.caption {
+  color: var(--color-foreground-muted);
+}
+
+.name {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popup {
+  width: 20rem;
+  max-height: min(28rem, var(--available-height, 28rem));
+  overflow-y: auto;
+}
+
+.tree {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}

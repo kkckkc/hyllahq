@@ -33,6 +33,7 @@ test('discusses a value from the record page and the inbox', async ({ page, brow
   await panel.getByRole('option', { name: displayName }).click();
   await panel.getByRole('button', { name: 'Comment', exact: true }).click();
   await expect(panel.getByRole('article')).toContainText('Is this the right brand?');
+  await page.getByRole('link', { name: 'Content' }).click();
   await expect(page.getByRole('button', { name: /^Comment: Brand\. 1 comment/ })).toBeVisible();
 
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });

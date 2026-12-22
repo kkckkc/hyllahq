@@ -35,6 +35,15 @@ export const blockingCount = (channels: readonly ChannelReadiness[]) =>
       0
     );
 
+/** The issues of the channels that send the record that do not block, for the tab's count. */
+export const warningCount = (channels: readonly ChannelReadiness[]) =>
+  channels
+    .filter(channel => channel.included)
+    .reduce(
+      (sum, channel) => sum + channel.issues.filter(issue => issue.severity !== 'blocking').length,
+      0
+    );
+
 const badgeText = (channel: ChannelReadiness) => {
   if (!channel.included) return t('readiness.notInCatalog');
   const blocking = channel.issues.filter(issue => issue.severity === 'blocking').length;

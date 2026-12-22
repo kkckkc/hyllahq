@@ -33,7 +33,7 @@ import {
 } from '@hyllahq/components/Table';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { useAccess, useCan, useCanSomewhere } from '../auth/workspaceAccess';
@@ -62,6 +62,7 @@ import { attributesQuery } from '../attributes/attributeQueries';
 import { ColumnChooser } from './ColumnChooser';
 import { FacetPanel, facetAttributesOf, facetLabel, measureOf } from './FacetPanel';
 import { fromBaseAmount, withAttributeFilter } from './facetFilters';
+import { readContentContext, setContentContext } from './contentContextPreferences';
 import { useFacetsOpen } from './facetPreferences';
 import { PAGE_SIZE, entityFacetQuery, entitySearchQuery } from './entitySearchQueries';
 import { savedViewsQuery } from './views/savedViewQueries';
@@ -266,6 +267,50 @@ export const CatalogPage = ({
   const [savingView, setSavingView] = useState(false);
   const [facetsOpen, setFacetsOpen] = useFacetsOpen();
 
+  const withChannel = (base: CatalogSearch, code: string | undefined): CatalogSearch => {
+    const scored = scorings.find(option => option.value.startsWith(`${code}|`));
+    const [channel, locale] = scored?.value.split('|') ?? [];
+    return {
+      ...base,
+      channel: code,
+      ...(channel === undefined
+        ? {}
+        : { completenessChannel: channel, completenessLocale: locale ?? '' }),
+      page: undefined
+    };
+  };
+  // The channel and locale picked on any screen are the ones a list starts with; later picks, also
+  // those that clear them, are remembered
+  const restoredFor = useRef<string | null>(null);
+  const channelParam = search.channel;
+  const localeParam = search.locale;
+  const latest = useRef({ search, onSearchChange, withChannel });
+  latest.current = { search, onSearchChange, withChannel };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the picks change, reading the rest as of then
+  useEffect(() => {
+    const { search, onSearchChange, withChannel } = latest.current;
+    if (!channels.data || !locales.data) return;
+    if (restoredFor.current !== entityTypeId) {
+      restoredFor.current = entityTypeId;
+      const remembered = readContentContext();
+      const channel =
+        search.channel === undefined &&
+        channels.data.some(candidate => candidate.code === remembered.channel)
+          ? remembered.channel
+          : undefined;
+      const locale =
+        search.locale === undefined &&
+        locales.data.some(candidate => candidate.code === remembered.locale)
+          ? remembered.locale
+          : undefined;
+      if (channel !== undefined || locale !== undefined) {
+        const base = channel === undefined ? search : withChannel(search, channel);
+        onSearchChange({ ...base, ...(locale === undefined ? {} : { locale }) });
+        return;
+      }
+    }
+    setContentContext({ channel: search.channel, locale: search.locale });
+  }, [entityTypeId, channelParam, localeParam, channels.data, locales.data]);
   if (!entityType) return null;
 
   const columnChoices = (attributes.data ?? []).filter(
@@ -290,18 +335,7 @@ export const CatalogPage = ({
     search.families
   );
   // Picking a channel also scores the records for it, in the first of its locales that is readable
-  const chooseChannel = (code: string | undefined) => {
-    const scored = scorings.find(option => option.value.startsWith(`${code}|`));
-    const [channel, locale] = scored?.value.split('|') ?? [];
-    onSearchChange({
-      ...search,
-      channel: code,
-      ...(channel === undefined
-        ? {}
-        : { completenessChannel: channel, completenessLocale: locale ?? '' }),
-      page: undefined
-    });
-  };
+  const chooseChannel = (code: string | undefined) => onSearchChange(withChannel(search, code));
   const chips = [
     ...(search.families === undefined
       ? []

@@ -396,8 +396,8 @@
       filled. Only the record's own values and those inherited from its variant parents count, so a missing
       translation is not hidden by a fallback locale.
       - @id:hh.localization.completeness.missing
-        A record lists which required attributes are missing for each channel and locale, and which images lack
-        alt text where an asset role requires it.
+        The Readiness tab of a record lists what is missing for each channel, including images that lack alt text
+        where an asset role requires it.
       - @id:hh.localization.completeness.alt-text
         An asset role can require alt text. Every image a record has in such a role then counts as a required value
         for each locale of each channel, and only alt text in that exact locale fills it.
@@ -517,14 +517,17 @@
 
     - @id:hh.catalog.detail
       Users can view and edit a record's values by attribute group for a chosen locale, as shared values or for one of
-      the record's catalogs or a channel; invalid values are reported on the attribute concerned.
+      the record's catalogs or a channel; invalid values are reported on the attribute concerned. The channel and locale
+      are picked in the bar at the top and are remembered per browser, so the record list and every record open with
+      the last ones picked. Saving, proposing and discarding changes sit in a bar at the bottom.
 
     - @id:hh.catalog.lifecycle
       Users can set a record's status (draft, active, archived), change its family, and delete it.
 
     - @id:hh.catalog.variants
       Records can form variant trees with inherited values, a matrix for creating missing combinations, per-variant
-      overrides of overridable attributes, and moving variants between parents.
+      overrides of overridable attributes, and moving variants between parents. A button in the top bar of a record in a tree, coloured
+      for the root, an intermediate level or a leaf, opens the tree to switch to another variant.
 
     - @id:hh.catalog.lots @status:partial
       A product or variant can hold batches and serial items, each with its own code, identifiers and attribute
@@ -857,7 +860,8 @@
     Users discuss a record or one of its values where it is edited.
     - @id:hh.comments.threads
       A thread can be started on a record, or on one value at its locale and channel. The record page shows the
-      threads beside the record, and how many are open on each value. Threads follow a record that is merged
+      threads on a Comments tab, with how many are open on the tab and on each value; the comment buttons
+      on a value open the tab at that value. Threads follow a record that is merged
       into another.
       - @id:hh.comments.threads.resolve
         Threads can be replied to, resolved and reopened; a reply reopens a resolved thread.

@@ -330,7 +330,7 @@ const newEntityRoute = createRoute({
 /** The tab of a record, and for the content tab the scope, locale and attribute to open at. */
 type EntitySearch = {
   draft?: string;
-  tab?: 'variants' | 'classification' | 'assets' | 'readiness' | 'signals' | 'history';
+  tab?: 'variants' | 'classification' | 'assets' | 'readiness' | 'signals' | 'comments' | 'history';
   catalog?: string;
   channel?: string;
   locale?: string;
@@ -357,6 +357,7 @@ const entityRoute = createRoute({
       tab === 'assets' ||
       tab === 'readiness' ||
       tab === 'signals' ||
+      tab === 'comments' ||
       tab === 'history'
         ? { tab }
         : {}),
@@ -377,7 +378,8 @@ const entityRoute = createRoute({
         key={entityId}
         entityTypeId={entityTypeId}
         entityId={entityId}
-        tab={tab ?? 'content'}
+        // A link that names the comments to show, such as from the inbox, opens that tab
+        tab={tab ?? (comments === undefined ? 'content' : 'comments')}
         focus={focus}
         comments={comments}
         thread={thread}

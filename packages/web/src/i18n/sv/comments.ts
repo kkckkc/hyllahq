@@ -6,7 +6,7 @@ export const comments: Translation<typeof en.comments> = {
   allThreads: 'Alla trådar på posten',
   theRecord: 'Posten',
   none: 'Inga kommentarer än.',
-  close: 'Stäng kommentarerna',
+  showAllThreads: 'Visa alla trådar',
   comment: 'Kommentera',
   reply: 'Svara',
   newThread: 'Ny kommentar på {{place}}',

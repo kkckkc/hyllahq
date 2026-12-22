@@ -1,13 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 
-/** Keyed under the values so saving one refreshes the score. */
-export const completenessQuery = (workspace: string, entityId: string) =>
-  queryOptions({
-    queryKey: ['values', workspace, entityId, 'completeness'],
-    queryFn: () => api.completeness.get({ workspace, id: entityId })
-  });
-
 export const completenessOverviewQuery = (workspace: string, entityTypeId: string | undefined) =>
   queryOptions({
     queryKey: ['completeness', 'overview', workspace, entityTypeId ?? null],
