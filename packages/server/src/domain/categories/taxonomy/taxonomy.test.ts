@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { diffTaxonomy } from './diffTaxonomy';
 import { parseAmazonTaxonomy } from './parseAmazon';
 import { parseGoogleTaxonomy } from './parseGoogle';
-import { suggester } from './suggestReplacements';
+import { AI_CANDIDATE_LIMIT, replacementCandidates, suggester } from './suggestReplacements';
 
 const google = `# Google_Product_Taxonomy_Version: 2021-09-21
 1 - Apparel
@@ -116,5 +116,27 @@ describe('suggester', () => {
     );
     expect(suggest('2', []).map(s => s.id)).toEqual(['3', '4']);
     expect(suggest('2', ['4'])[0]?.id).toBe('3');
+  });
+
+  it('includes newly introduced and nearby categories with different names in a bounded shortlist', () => {
+    const unrelated = Array.from({ length: 200 }, (_, index) => `u${index}::Unrelated ${index}`);
+    const all = version(
+      'root::Lighting',
+      'old:root:Flashlights',
+      'near:root:Torches',
+      'new::Portable illumination',
+      'retired::Flashlights',
+      ...unrelated
+    );
+    const current = all.filter(item => !['old', 'retired'].includes(item.id));
+    const candidates = replacementCandidates(all, current, 'old', [], new Set(['new']), [
+      'Lighting',
+      'Flashlights'
+    ]);
+    expect(candidates).toHaveLength(AI_CANDIDATE_LIMIT);
+    expect(candidates.map(item => item.id)).toEqual(expect.arrayContaining(['near', 'new']));
+    expect(candidates.find(item => item.id === 'new')?.score).toBeLessThan(0.2);
+    expect(candidates.some(item => ['old', 'retired'].includes(item.id))).toBe(false);
+    expect(new Set(candidates.map(item => item.id)).size).toBe(candidates.length);
   });
 });

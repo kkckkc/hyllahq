@@ -61,13 +61,20 @@ export const channelCategorySchema = z.object({
 });
 export type ChannelCategory = z.infer<typeof channelCategorySchema>;
 
+const replacementSchema = z.object({
+  category: categoryRefSchema,
+  score: z.number().min(0).max(1)
+});
+const rankedReplacementSchema = replacementSchema.extend({ ai_recommended: z.boolean() });
+export type RankedReplacement = z.infer<typeof rankedReplacementSchema>;
+
 const affectedSchema = z.object({
   category: categoryRefSchema.describe('The category of the taxonomy that changed'),
   source: categoryRefSchema
     .nullable()
     .describe('The category mapped to it; null for the records placed in it one by one'),
   products: z.number().int(),
-  suggestions: z.array(z.object({ category: categoryRefSchema, score: z.number().min(0).max(1) }))
+  suggestions: z.array(replacementSchema)
 });
 export type TaxonomyAffected = z.infer<typeof affectedSchema>;
 
@@ -192,6 +199,16 @@ export const taxonomiesContract = {
       .route({ method: 'GET', path: '/workspaces/{workspace}/taxonomy-updates/{id}' })
       .input(idParams)
       .output(updateSchema),
+    suggestReplacements: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/taxonomy-updates/{id}/suggest-replacements',
+        description:
+          'Ranks replacement categories for an open decision using the configured AI model and name and path matching.'
+      })
+      .input(idParams.extend({ change_id: z.string(), category_id: z.string() }))
+      .output(z.object({ suggestions: z.array(rankedReplacementSchema) })),
     apply: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({

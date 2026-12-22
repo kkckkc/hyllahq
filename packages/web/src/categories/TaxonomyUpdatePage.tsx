@@ -1,5 +1,7 @@
+import { BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
 import type { CategoryWithPath } from '@hyllahq/api-types/categoriesContract';
 import type {
+  RankedReplacement,
   TaxonomyAffected,
   TaxonomyChangeKind,
   TaxonomyRef,
@@ -8,6 +10,7 @@ import type {
 import { Button } from '@hyllahq/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { aiStatusQuery } from '../ai/aiQueries';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { t } from '../i18n/i18n';
@@ -43,6 +46,7 @@ const Decision = ({
   tree,
   name,
   item,
+  suggestions,
   stillExists,
   choice,
   onChoose
@@ -50,6 +54,7 @@ const Decision = ({
   tree: string;
   name: string;
   item: TaxonomyAffected;
+  suggestions: RankedReplacement[];
   stillExists: boolean;
   choice: Choice | undefined;
   onChoose: (choice: Choice) => void;
@@ -57,12 +62,17 @@ const Decision = ({
   const [picked, setPicked] = useState<CategoryWithPath | null>(null);
   const source = item.source ? pathText(item.source.path) : t('categories.setOnRecords');
   const options = [
-    ...item.suggestions.map(({ category, score }) => ({
+    ...suggestions.map(({ category, score, ai_recommended }) => ({
       target: category.id as string | null,
       label: `${pathText(category.path)} (${category.external_id})`,
-      note: t('categories.match', { percent: Math.round(score * 100) })
+      note: [
+        ai_recommended ? t('categories.aiRecommended') : '',
+        t('categories.match', { percent: Math.round(score * 100) })
+      ]
+        .filter(Boolean)
+        .join(' · ')
     })),
-    ...(picked && !item.suggestions.some(s => s.category.id === picked.id)
+    ...(picked && !suggestions.some(s => s.category.id === picked.id)
       ? [{ target: picked.id as string | null, label: pathText(picked.path), note: '' }]
       : []),
     ...(stillExists
@@ -103,10 +113,80 @@ const Decision = ({
   );
 };
 
+const CategoryDecisions = ({
+  update,
+  changeId,
+  affected,
+  aiAvailable,
+  choices,
+  onChoose
+}: {
+  update: TaxonomyUpdate;
+  changeId: string;
+  affected: TaxonomyAffected[];
+  aiAvailable: boolean;
+  choices: Record<string, Choice>;
+  onChoose: (key: string, choice: Choice) => void;
+}) => {
+  const workspace = useWorkspaceId();
+  const category = affected[0]!.category;
+  const suggest = useMutation({
+    mutationFn: () =>
+      api.taxonomyUpdates.suggestReplacements({
+        workspace,
+        id: update.id,
+        change_id: changeId,
+        category_id: category.id
+      })
+  });
+  const suggestions =
+    suggest.data?.suggestions ??
+    affected[0]!.suggestions.map(item => ({
+      ...item,
+      ai_recommended: false
+    }));
+  const recommended = suggestions.some(item => item.ai_recommended);
+  return (
+    <div>
+      <h3>{pathText(category.path)}</h3>
+      {aiAvailable && !recommended && (
+        <Button
+          disabled={suggest.isPending}
+          aria-label={t('categories.suggestAiFor', { category: pathText(category.path) })}
+          onClick={() => suggest.mutate()}
+        >
+          {suggest.isPending ? t('categories.suggestingAi') : t('categories.suggestAi')}
+        </Button>
+      )}
+      {suggest.error && <p role="alert">{t('categories.suggestAiFailed')}</p>}
+      {suggest.isSuccess && !recommended && <p role="status">{t('categories.noAiReplacements')}</p>}
+      {affected.map(item => {
+        const key = keyOf(item);
+        return (
+          <Decision
+            key={key}
+            name={`${changeId}-${key}`}
+            tree={update.tree_code}
+            item={item}
+            suggestions={suggestions}
+            stillExists={!item.category.retired}
+            choice={choices[key]}
+            onChoose={choice => onChoose(key, choice)}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
 const Changes = ({ update }: { update: TaxonomyUpdate }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const canApply = useCan('data.edit');
+  const aiAvailable =
+    useQuery(aiStatusQuery(workspace)).data?.providers.some(
+      provider => provider.code === BUILT_IN_AI_PROVIDER
+    ) ?? false;
   const [affectedOnly, setAffectedOnly] = useState(true);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const decisions = decisionsOf(update, choices);
@@ -155,20 +235,19 @@ const Changes = ({ update }: { update: TaxonomyUpdate }) => {
           <h2>{KIND_LABELS[item.kind]()}</h2>
           <Refs label={t('categories.before')} refs={item.before} />
           <Refs label={t('categories.after')} refs={item.after} />
-          {item.affected.map(affected => {
-            const key = keyOf(affected);
-            return (
-              <Decision
-                key={key}
-                name={`${item.id}-${key}`}
-                tree={update.tree_code}
-                item={affected}
-                stillExists={!affected.category.retired}
-                choice={choices[key]}
-                onChoose={choice => setChoices(current => ({ ...current, [key]: choice }))}
+          {[...Map.groupBy(item.affected, affected => affected.category.id)].map(
+            ([id, affected]) => (
+              <CategoryDecisions
+                key={id}
+                update={update}
+                changeId={item.id}
+                affected={affected}
+                aiAvailable={aiAvailable}
+                choices={choices}
+                onChoose={(key, choice) => setChoices(current => ({ ...current, [key]: choice }))}
               />
-            );
-          })}
+            )
+          )}
         </section>
       ))}
     </>

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { RankedReplacement, TaxonomyUpdate } from '@hyllahq/api-types/taxonomiesContract';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../auth/authProviderRegistry';
@@ -8,6 +9,9 @@ import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { createAdminUser } from '../auth/createAdminUser';
+import type { AiModel } from '../ai/aiModel';
+import { importTaxonomy } from './taxonomy/importTaxonomy';
+import { parseGoogleTaxonomy } from './taxonomy/parseGoogle';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
@@ -19,6 +23,16 @@ let app: ReturnType<typeof createApp>;
 let admin: string;
 let member: string;
 let product: string;
+
+const makeApp = (serverConfig = config, aiModel?: AiModel) =>
+  createApp({
+    passwordHasher: argon2PasswordHasher,
+    db,
+    config: serverConfig,
+    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    tokenService: createJwtTokenService(serverConfig.jwt),
+    aiModel
+  });
 
 const login = async (username: string) => {
   const response = await app.request('/api/auth/login', {
@@ -76,16 +90,7 @@ beforeEach(async () => {
     updated_at: now
   });
   await db.workspaces.setMemberRoles('default', memberUser.id, ['viewer'], new Date());
-  app = createApp({
-    passwordHasher: argon2PasswordHasher,
-    db,
-    config,
-    authProvider: createAuthProvider('local', {
-      db,
-      passwordHasher: argon2PasswordHasher
-    }),
-    tokenService: createJwtTokenService(config.jwt)
-  });
+  app = makeApp();
   admin = await login('admin');
   member = await login('member');
 
@@ -128,6 +133,139 @@ beforeEach(async () => {
 });
 
 afterEach(() => db.core.close());
+
+describe('AI taxonomy replacements', () => {
+  const release = (version: string, lines: string[]) =>
+    db.core.transaction(tx =>
+      importTaxonomy(
+        tx,
+        { workspaceId: 'default' },
+        {
+          workspaceId: 'default',
+          treeCode: 'google',
+          label: 'Google',
+          source: 'google',
+          parsed: parseGoogleTaxonomy(
+            [`# Google_Product_Taxonomy_Version: ${version}`, ...lines].join('\n')
+          ),
+          hash: version,
+          retireOldIdsOn: null,
+          now: new Date()
+        }
+      )
+    );
+
+  it('combines semantic and deterministic suggestions, and only moves categories when reviewed', async () => {
+    await createTree('master', 'master');
+    const own = await createCategory('master', 'lighting');
+    await release('1', ['1 - Flashlights', '2 - Flashlight accessories']);
+    const old = (await db.categories.listCategories('default', 'google')).find(
+      item => item.external_id === '1'
+    )!;
+    expect(
+      (await call('PUT', `${base}/categories/${own.id}/mappings/google`, { target_id: old.id }))
+        .status
+    ).toBe(200);
+    await db.categories.addToCategory('default', product, old.id, now);
+    const { update_id } = await release('2', ['2 - Flashlight accessories', '3 - Torches']);
+    const path = `${base}/taxonomy-updates/${update_id}`;
+    const getUpdate = async (): Promise<TaxonomyUpdate> => (await call('GET', path)).json();
+    const update = await getUpdate();
+    const change = update.items.find(item => item.kind === 'removed')!;
+    const input = { change_id: change.id, category_id: old.id };
+    const suggest = (cookie = admin) => call('POST', `${path}/suggest-replacements`, input, cookie);
+    expect(change.affected).toHaveLength(2);
+    expect(change.affected[0]!.suggestions.map(item => item.category.external_id)).toEqual(['2']);
+    expect((await suggest()).status).toBe(400);
+
+    let fail = false;
+    let importWhileRanking: (() => Promise<unknown>) | undefined;
+    const model = vi.fn<AiModel>(async ({ prompt }) => {
+      if (fail) throw new Error('Model unavailable');
+      await importWhileRanking?.();
+      const key = prompt
+        .split('\n')
+        .find(line => line.includes('"path":["Torches"]'))
+        ?.split('\t')[0];
+      return JSON.stringify({ categories: [key, 'unknown', key] });
+    });
+    app = makeApp(
+      loadServerConfig({ JWT_SECRET: 'x'.repeat(32), OPENAI_API_KEY: 'test-key' }),
+      model
+    );
+    expect((await suggest(member)).status).toBe(403);
+    await db.workspaces.createWorkspace({ id: 'other', name: 'Other', created_at: now });
+    expect(
+      (await call('POST', `${path.replace(base, '/workspaces/other')}/suggest-replacements`, input))
+        .status
+    ).toBe(404);
+    expect(model).not.toHaveBeenCalled();
+
+    const aiConfig = {
+      workspace_id: 'default',
+      enabled: false,
+      provider: 'openai' as const,
+      api_key_enc: null,
+      base_url: null,
+      model: null,
+      temperature: null,
+      system_prompt: null,
+      updated_at: now
+    };
+    await db.ai.saveConfig(aiConfig);
+    expect((await suggest()).status).toBe(400);
+    expect(model).not.toHaveBeenCalled();
+    await db.ai.saveConfig({ ...aiConfig, enabled: true });
+
+    fail = true;
+    expect((await suggest()).status).toBe(502);
+    expect(await getUpdate()).toEqual(update);
+    fail = false;
+    const response = await suggest();
+    expect(response.status, await response.clone().text()).toBe(200);
+    const { suggestions } = (await response.json()) as { suggestions: RankedReplacement[] };
+    expect(suggestions.map(item => [item.category.external_id, item.ai_recommended])).toEqual([
+      ['3', true],
+      ['2', false]
+    ]);
+    expect(suggestions[0]!.score).toBeLessThan(0.2);
+    expect(await getUpdate()).toEqual(update);
+    expect((await db.categories.listMappings('default'))[0]!.target_category_id).toBe(old.id);
+    expect(await db.categories.listEntityIds('default', old.id)).toEqual([product]);
+
+    const target = suggestions[0]!.category.id;
+    expect(
+      (
+        await call('POST', `${path}/apply`, {
+          decisions: change.affected.map(item => ({
+            category_id: old.id,
+            source_id: item.source?.id ?? null,
+            target_id: target
+          }))
+        })
+      ).status
+    ).toBe(200);
+    expect((await getUpdate()).open).toBe(0);
+    expect((await db.categories.listMappings('default'))[0]!.target_category_id).toBe(target);
+    expect(await db.categories.listEntityIds('default', target)).toEqual([product]);
+    expect((await suggest()).status).toBe(409);
+
+    // The next update retires the chosen category, while another import supersedes a ranking.
+    const third = await release('3', ['2 - Flashlight accessories', '4 - Lanterns']);
+    const thirdPath = `${base}/taxonomy-updates/${third.update_id}`;
+    const thirdUpdate = (await (await call('GET', thirdPath)).json()) as TaxonomyUpdate;
+    const thirdChange = thirdUpdate.items.find(item => item.kind === 'removed')!;
+    importWhileRanking = () => release('4', ['2 - Flashlight accessories', '5 - Headlamps']);
+    expect(
+      (
+        await call('POST', `${thirdPath}/suggest-replacements`, {
+          change_id: thirdChange.id,
+          category_id: target
+        })
+      ).status
+    ).toBe(409);
+  });
+});
 
 describe('category trees API', () => {
   it('creates, lists, updates and deletes trees', async () => {

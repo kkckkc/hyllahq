@@ -1,25 +1,29 @@
 import { authorize } from '@hyllahq/api-types/permissions';
 import { taxonomiesContract } from '@hyllahq/api-types/taxonomiesContract';
 import { implement, ORPCError } from '@orpc/server';
+import type { AiConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit } from '../audit/auditService';
+import { type AiModel, askModel, resolveModelSettings } from '../ai/aiModel';
 import { openChangeSet, recordChanges } from '../history/historyService';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { storeFile } from '../transfers/transferSupport';
 import { categoryChange } from './categoryHistory';
 import { categoryRef, loadCategoryRefs } from './categoryRefs';
 import type { TaxonomyUpdateDb } from './db/categoriesDatabase';
+import { combineReplacements, rankReplacementsWithAi } from './taxonomy/aiReplacements';
 import { importProblem } from './taxonomy/importTaxonomy';
 import { loadResolver, loadSources } from './taxonomy/loadResolver';
 import { TaxonomyFileError } from './taxonomy/parsedTaxonomy';
 import { readTaxonomy } from './taxonomy/readTaxonomy';
 import { resolveCategory } from './taxonomy/resolveCategory';
+import { replacementCandidates } from './taxonomy/suggestReplacements';
 import { createTaxonomyImportJob } from './taxonomy/taxonomyImportJob';
-import { keptKey, openDecisions } from './taxonomy/taxonomyUpdates';
+import { asIndexed, keptKey, openDecisions } from './taxonomy/taxonomyUpdates';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -94,7 +98,11 @@ export const listChannelCategories = async (db: DatabaseAdapter, workspace: stri
   return result;
 };
 
-export const createTaxonomiesRouter = (db: DatabaseAdapter, maxFileBytes: number) => {
+export const createTaxonomiesRouter = (
+  db: DatabaseAdapter,
+  maxFileBytes: number,
+  ai?: { config: AiConfig; model: AiModel }
+) => {
   const importJob = createTaxonomyImportJob(db);
 
   return base.router({
@@ -256,6 +264,65 @@ export const createTaxonomiesRouter = (db: DatabaseAdapter, maxFileBytes: number
         return { ...summarize(update, open), items };
       }),
 
+      suggestReplacements: base.taxonomyUpdates.suggestReplacements.handler(
+        async ({ input, context }) => {
+          const { workspace, id, change_id, category_id } = input;
+          const update = await requireUpdate(context.db, workspace, id);
+          const { items, tree, inTree, ref } = await openDecisions(context.db, workspace, update, {
+            changeId: change_id,
+            categoryId: category_id
+          });
+          const change = items.find(item => item.id === change_id);
+          const affected = change?.affected.find(item => item.category.id === category_id);
+          const before = change?.before.find(item => item.id === category_id);
+          if (!change || !affected || !before) {
+            throw new ORPCError('CONFLICT', {
+              message: 'The category has no open decision in this change'
+            });
+          }
+          const settings =
+            ai && resolveModelSettings(await context.db.ai.getConfig(workspace), ai.config);
+          if (!ai || !settings) throw badRequest('The AI model is unavailable');
+          const introduced = new Set(
+            update.changes.flatMap(item => {
+              const previous = new Set(item.before.map(category => category.id));
+              return item.after
+                .filter(category => !previous.has(category.id))
+                .map(category => category.id);
+            })
+          );
+          const candidates = replacementCandidates(
+            inTree.map(asIndexed),
+            inTree.filter(category => category.retired_at === null).map(asIndexed),
+            category_id,
+            change.after.map(category => category.id),
+            introduced,
+            before.path
+          );
+          const ranked = await rankReplacementsWithAi(
+            settings,
+            ai.model,
+            before.path,
+            candidates,
+            AbortSignal.timeout(ai.config.timeoutMs)
+          ).catch(error => {
+            throw new ORPCError('BAD_GATEWAY', {
+              message: 'The AI could not suggest replacement categories',
+              cause: error
+            });
+          });
+          const current = await context.db.categories.getTree(workspace, tree.code);
+          if (!current || current.source_hash !== tree.source_hash) {
+            throw new ORPCError('CONFLICT', {
+              message: 'The taxonomy changed while the model was ranking categories'
+            });
+          }
+          return {
+            suggestions: combineReplacements(ranked, candidates, affected.suggestions, ref)
+          };
+        }
+      ),
+
       apply: base.taxonomyUpdates.apply.handler(async ({ input, context }) => {
         const { workspace, id, decisions } = input;
         // Moving records changes them whichever catalog they are in
@@ -342,8 +409,13 @@ export const createTaxonomiesRouter = (db: DatabaseAdapter, maxFileBytes: number
   });
 };
 
-export const createTaxonomiesHandler = (db: DatabaseAdapter, maxFileBytes: number) =>
-  createOrpcHandler(createTaxonomiesRouter(db, maxFileBytes), event => ({
+export const createTaxonomiesHandler = (
+  db: DatabaseAdapter,
+  maxFileBytes: number,
+  config: AiConfig,
+  model: AiModel = askModel
+) =>
+  createOrpcHandler(createTaxonomiesRouter(db, maxFileBytes, { config, model }), event => ({
     db,
     event: event as AuthenticatedEvent
   }));

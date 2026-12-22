@@ -76,6 +76,13 @@ export const categories = {
   productCount_one: '{{count}} record',
   productCount_other: '{{count}} records',
   match: '{{percent}}% match',
+  suggestAi: 'Suggest with AI',
+  suggestAiFor: 'Suggest with AI for {{category}}',
+  suggestingAi: 'Finding replacements…',
+  aiRecommended: 'AI recommended',
+  suggestAiFailed:
+    'AI could not suggest replacements. You can try again or choose a category below.',
+  noAiReplacements: 'AI found no suitable replacement.',
   keep: 'Keep {{category}}',
   pickAnother: 'Pick another category',
   onlyAffected: 'Only changes that need a decision',
