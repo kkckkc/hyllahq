@@ -15,7 +15,7 @@ import {
 } from '@hyllahq/api-types/signalsContract';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { attributeGroupsQuery } from '../attributes/attributeQueries';
 import { categoriesQuery, categoryTreesQuery } from '../categories/categoryQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -23,15 +23,17 @@ import type { CatalogSearch } from './CatalogPage';
 import { entityFacetQuery } from './entitySearchQueries';
 import styles from './FacetPanel.module.css';
 import {
+  type BuiltInFacetId,
   categoryPathIds,
   fromBaseAmount,
   type Measure,
+  shownBuiltInFacets,
   shownFacetAttributes,
   toBaseAmount,
   visibleCategories,
   withAttributeFilter
 } from './facetFilters';
-import { useAddedFacets } from './facetPreferences';
+import { useFacetPreferences } from './facetPreferences';
 import { kindLabel, statusLabel } from './signalFormat';
 import { NO_SIGNAL } from './signalSearch';
 
@@ -628,31 +630,79 @@ const SignalFilter = ({
   );
 };
 
-/** Every attribute that can be a facet, to pick the ones to add by. */
-const AddFacet = ({
+/** A facet that is not an attribute. */
+type BuiltInFacet = {
+  id: BuiltInFacetId;
+  section: 'record' | 'quality';
+  title: string;
+  /** Whether there is anything to choose from */
+  applies: boolean;
+  /** Whether it narrows the list */
+  selected: boolean;
+  defaultOpen: boolean;
+  /** What takes its filter off */
+  cleared: Partial<CatalogSearch>;
+  body: ReactNode;
+};
+
+/** Every filter there is, to pick the ones the panel shows. */
+const CustomizeFacets = ({
+  builtIns,
   candidates,
   shown,
-  onAdd,
+  onToggleBuiltIn,
+  onToggleAttribute,
+  onReset,
   onBack
 }: {
+  builtIns: readonly BuiltInFacet[];
   candidates: readonly Attribute[];
+  /** The ids of the built-in facets and attributes the panel shows */
   shown: ReadonlySet<string>;
-  onAdd: (attribute: Attribute) => void;
+  onToggleBuiltIn: (facet: BuiltInFacet, shown: boolean) => void;
+  onToggleAttribute: (attribute: Attribute, shown: boolean) => void;
+  onReset: () => void;
   onBack: () => void;
 }) => {
   const workspace = useWorkspaceId();
   const groups = useQuery(attributeGroupsQuery(workspace));
   const [typed, setTyped] = useState('');
+  // The button that opened this is gone, so the keyboard goes on from here
+  const searchBox = useRef<HTMLInputElement>(null);
+  useEffect(() => searchBox.current?.focus(), []);
   const needle = typed.trim().toLowerCase();
-  const matching = candidates.filter(attribute => attribute.label.toLowerCase().includes(needle));
-  const sections = (groups.data ?? [])
-    .map(group => ({
-      group,
-      attributes: matching.filter(attribute => attribute.group_ids[0] === group.id)
+  const builtInRows = (section: BuiltInFacet['section']) =>
+    builtIns
+      .filter(facet => facet.section === section)
+      .map(facet => ({
+        id: facet.id as string,
+        title: facet.title,
+        type: undefined as string | undefined,
+        onToggle: (next: boolean) => onToggleBuiltIn(facet, next)
+      }));
+  const sections = [
+    { id: 'record', title: t('catalog.facetsRecord'), rows: builtInRows('record') },
+    { id: 'quality', title: t('catalog.facetsQuality'), rows: builtInRows('quality') },
+    ...(groups.data ?? []).map(group => ({
+      id: group.id,
+      title: group.label,
+      rows: candidates
+        .filter(attribute => attribute.group_ids[0] === group.id)
+        .map(attribute => ({
+          id: attribute.id,
+          title: attribute.label,
+          type: findAttributeType(attribute.type)?.label ?? attribute.type,
+          onToggle: (next: boolean) => onToggleAttribute(attribute, next)
+        }))
     }))
-    .filter(({ attributes }) => attributes.length > 0);
+  ]
+    .map(section => ({
+      ...section,
+      rows: section.rows.filter(row => row.title.toLowerCase().includes(needle))
+    }))
+    .filter(({ rows }) => rows.length > 0);
   return (
-    <section className={styles.panel} aria-label={t('catalog.addFilter')}>
+    <section className={styles.panel} aria-label={t('catalog.customizeFilters')}>
       <div className={styles.header}>
         <Button
           variant="ghost"
@@ -661,51 +711,47 @@ const AddFacet = ({
           aria-label={t('catalog.backToFilters')}
           onClick={onBack}
         >
-          <span className={styles.chevron} data-open="false" style={{ rotate: '180deg' }}>
-            <ChevronRightIcon />
-          </span>
+          <ChevronLeftIcon />
         </Button>
-        <span className={styles.heading}>{t('catalog.addAFilter')}</span>
+        <span className={styles.heading}>{t('catalog.customizeFilters')}</span>
       </div>
       <Input
+        ref={searchBox}
         size="sm"
         type="search"
-        aria-label={t('catalog.searchAttributes')}
-        placeholder={t('catalog.searchAttributesCount', { total: candidates.length })}
+        aria-label={t('catalog.findAFilter')}
+        placeholder={t('catalog.findAFilter')}
         value={typed}
         onChange={event => setTyped(event.target.value)}
       />
       <div className={styles.scroll}>
-        {sections.map(({ group, attributes }) => (
-          <div key={group.id}>
-            <div className={styles.groupTitle}>{group.label}</div>
-            {attributes.map(attribute => (
-              <button
-                key={attribute.id}
-                type="button"
-                className={styles.candidate}
-                disabled={shown.has(attribute.id)}
-                onClick={() => onAdd(attribute)}
-              >
-                <span className={styles.name}>
-                  {attribute.label}
-                  <span className={styles.count}>
-                    {' '}
-                    {findAttributeType(attribute.type)?.label ?? attribute.type}
+        {sections.map(({ id, title, rows }) => (
+          <fieldset key={id} className={styles.candidates}>
+            <legend className={styles.groupTitle}>{title}</legend>
+            {rows.map(row => (
+              <div key={row.id} className={styles.candidate}>
+                <Checkbox
+                  size="sm"
+                  checked={shown.has(row.id)}
+                  onCheckedChange={checked => row.onToggle(checked === true)}
+                >
+                  <span className={styles.name}>
+                    {row.title}
+                    {row.type !== undefined && <span className={styles.count}> {row.type}</span>}
                   </span>
-                </span>
-                <span className={styles.cta}>
-                  {shown.has(attribute.id) ? t('catalog.added') : t('catalog.add')}
-                </span>
-              </button>
+                </Checkbox>
+              </div>
             ))}
-          </div>
+          </fieldset>
         ))}
         {sections.length === 0 && (
-          <span className={styles.note}>{t('catalog.noAttributeMatches')}</span>
+          <span className={styles.note}>{t('catalog.noFilterMatches')}</span>
         )}
       </div>
-      <p className={styles.note}>{t('catalog.addedFiltersStayOnThisList')}</p>
+      <Button variant="outline" tone="neutral" size="sm" onClick={onReset}>
+        {t('catalog.resetFilters')}
+      </Button>
+      <p className={styles.note}>{t('catalog.shownFiltersStayInThisBrowser')}</p>
     </section>
   );
 };
@@ -745,58 +791,48 @@ export const FacetPanel = ({
   onHide: () => void;
 }) => {
   const workspace = useWorkspaceId();
-  const added = useAddedFacets(workspace, entityTypeId);
-  const [adding, setAdding] = useState(false);
+  const preferences = useFacetPreferences(workspace, entityTypeId);
+  const [customizing, setCustomizing] = useState(false);
   const [typed, setTyped] = useState('');
+  // Coming back from customizing, the keyboard goes on from the button that led there
+  const customizeButton = useRef<HTMLButtonElement>(null);
+  const customized = useRef(false);
+  useEffect(() => {
+    if (customized.current && !customizing) customizeButton.current?.focus();
+    customized.current = customizing;
+  }, [customizing]);
   const facet = { entityTypeId, filter };
   const change = (next: Partial<CatalogSearch>) =>
     onSearchChange({ ...search, ...next, page: undefined });
   const filters = search.attributes ?? [];
-  const attributes = shownFacetAttributes(candidates, added.ids, filters);
-
-  if (adding) {
-    return (
-      <AddFacet
-        candidates={candidates}
-        shown={new Set(attributes.map(attribute => attribute.id))}
-        onAdd={attribute => {
-          added.add(attribute.id);
-          setAdding(false);
-        }}
-        onBack={() => setAdding(false)}
-      />
-    );
-  }
-
-  const needle = typed.trim().toLowerCase();
-  const found = (title: string) => needle === '' || title.toLowerCase().includes(needle);
-  const record = [
-    families.length > 1 && found(t('common.family')) && (
-      <Facet
-        key="family"
-        title={t('common.family')}
-        defaultOpen
-        forceOpen={needle !== ''}
-        selected={search.families !== undefined}
-        onClear={() => change({ families: undefined })}
-      >
+  const attributes = shownFacetAttributes(candidates, preferences.added, filters);
+  const allBuiltIns: BuiltInFacet[] = [
+    {
+      id: 'family',
+      section: 'record',
+      title: t('common.family'),
+      applies: families.length > 1,
+      selected: search.families !== undefined,
+      defaultOpen: true,
+      cleared: { families: undefined },
+      body: (
         <Families
           {...facet}
           families={families}
           chosen={search.families ?? []}
           onChoose={chosenFamilies => change({ families: chosenFamilies })}
         />
-      </Facet>
-    ),
-    catalogs.length > 0 && found(t('common.catalog')) && (
-      <Facet
-        key="catalog"
-        title={t('common.catalog')}
-        defaultOpen={search.catalog !== undefined}
-        forceOpen={needle !== ''}
-        selected={search.catalog !== undefined}
-        onClear={() => change({ catalog: undefined })}
-      >
+      )
+    },
+    {
+      id: 'catalog',
+      section: 'record',
+      title: t('common.catalog'),
+      applies: catalogs.length > 0,
+      selected: search.catalog !== undefined,
+      defaultOpen: search.catalog !== undefined,
+      cleared: { catalog: undefined },
+      body: (
         <div className={styles.values}>
           {catalogs.map(catalog => (
             <Choice
@@ -807,65 +843,57 @@ export const FacetPanel = ({
             />
           ))}
         </div>
-      </Facet>
-    ),
-    found(t('catalog.category')) && (
-      <Facet
-        key="category"
-        title={t('catalog.category')}
-        defaultOpen
-        forceOpen={needle !== ''}
-        selected={search.categories !== undefined}
-        onClear={() => change({ categories: undefined })}
-      >
+      )
+    },
+    {
+      id: 'category',
+      section: 'record',
+      title: t('catalog.category'),
+      applies: true,
+      selected: search.categories !== undefined,
+      defaultOpen: true,
+      cleared: { categories: undefined },
+      body: (
         <Categories
           {...facet}
           chosen={search.categories ?? []}
           onChoose={chosenCategories => change({ categories: chosenCategories })}
         />
-      </Facet>
-    )
-  ];
-  const quality = [
-    scorings.length > 0 && found(t('common.completeness')) && (
-      <Facet
-        key="completeness"
-        title={t('common.completeness')}
-        defaultOpen={scoring !== undefined}
-        forceOpen={needle !== ''}
-        selected={scoring !== undefined}
-        onClear={() =>
-          change({
-            completenessChannel: undefined,
-            completenessLocale: undefined,
-            incomplete: undefined
-          })
-        }
-      >
-        <Completeness scorings={scorings} scoring={scoring} search={search} onChange={change} />
-      </Facet>
-    ),
-    channels.length > 0 && found(t('signals.filter')) && (
-      <Facet
-        key="signals"
-        title={t('signals.filter')}
-        defaultOpen={search.signalChannel !== undefined}
-        forceOpen={needle !== ''}
-        selected={search.signalChannel !== undefined}
-        onClear={() => change(NO_SIGNAL)}
-      >
-        <SignalFilter channels={channels} search={search} onChange={change} />
-      </Facet>
-    ),
-    locales.length > 0 && found(t('catalog.translation')) && (
-      <Facet
-        key="translation"
-        title={t('catalog.translation')}
-        defaultOpen={search.outdated !== undefined}
-        forceOpen={needle !== ''}
-        selected={search.outdated !== undefined}
-        onClear={() => change({ outdated: undefined })}
-      >
+      )
+    },
+    {
+      id: 'completeness',
+      section: 'quality',
+      title: t('common.completeness'),
+      applies: scorings.length > 0,
+      selected: scoring !== undefined,
+      defaultOpen: scoring !== undefined,
+      cleared: {
+        completenessChannel: undefined,
+        completenessLocale: undefined,
+        incomplete: undefined
+      },
+      body: <Completeness scorings={scorings} scoring={scoring} search={search} onChange={change} />
+    },
+    {
+      id: 'signals',
+      section: 'quality',
+      title: t('signals.filter'),
+      applies: channels.length > 0,
+      selected: search.signalChannel !== undefined,
+      defaultOpen: search.signalChannel !== undefined,
+      cleared: NO_SIGNAL,
+      body: <SignalFilter channels={channels} search={search} onChange={change} />
+    },
+    {
+      id: 'translation',
+      section: 'quality',
+      title: t('catalog.translation'),
+      applies: locales.length > 0,
+      selected: search.outdated !== undefined,
+      defaultOpen: search.outdated !== undefined,
+      cleared: { outdated: undefined },
+      body: (
         <div className={styles.values}>
           {locales.map(locale => (
             <Choice
@@ -876,9 +904,55 @@ export const FacetPanel = ({
             />
           ))}
         </div>
-      </Facet>
-    )
+      )
+    }
   ];
+  const builtIns = allBuiltIns.filter(({ applies }) => applies);
+  const shownBuiltIns = shownBuiltInFacets(builtIns, preferences.hidden);
+
+  // A facet that is taken away no longer narrows the list
+  const toggleBuiltIn = (one: BuiltInFacet, shown: boolean) => {
+    if (!shown && one.selected) change(one.cleared);
+    preferences.showBuiltIn(one.id, shown);
+  };
+  const toggleAttribute = (attribute: Attribute, shown: boolean) => {
+    if (!shown && filters.some(one => one.attribute_id === attribute.id))
+      change({ attributes: withAttributeFilter(filters, attribute.id, {}) });
+    preferences.showAttribute(attribute.id, shown);
+  };
+
+  if (customizing) {
+    return (
+      <CustomizeFacets
+        builtIns={builtIns}
+        candidates={candidates}
+        shown={new Set([...shownBuiltIns, ...attributes].map(({ id }) => id))}
+        onToggleBuiltIn={toggleBuiltIn}
+        onToggleAttribute={toggleAttribute}
+        onReset={preferences.reset}
+        onBack={() => setCustomizing(false)}
+      />
+    );
+  }
+
+  const needle = typed.trim().toLowerCase();
+  const found = (title: string) => needle === '' || title.toLowerCase().includes(needle);
+  const builtInFacets = (section: BuiltInFacet['section']) =>
+    shownBuiltIns
+      .filter(one => one.section === section && found(one.title))
+      .map(one => (
+        <Facet
+          key={one.id}
+          title={one.title}
+          defaultOpen={one.defaultOpen}
+          forceOpen={needle !== ''}
+          selected={one.selected}
+          onClear={() => change(one.cleared)}
+          onRemove={() => toggleBuiltIn(one, false)}
+        >
+          {one.body}
+        </Facet>
+      ));
   const own = attributes
     .filter(attribute => found(attribute.label))
     .map(attribute => {
@@ -893,10 +967,7 @@ export const FacetPanel = ({
           forceOpen={needle !== ''}
           selected={current !== undefined}
           onClear={() => set({})}
-          onRemove={() => {
-            set({});
-            added.remove(attribute.id);
-          }}
+          onRemove={() => toggleAttribute(attribute, false)}
         >
           {filterOfType(attribute) === 'choice' ? (
             <Options
@@ -912,8 +983,8 @@ export const FacetPanel = ({
       );
     });
   const sections = [
-    { title: t('catalog.facetsRecord'), facets: record.filter(Boolean) },
-    { title: t('catalog.facetsQuality'), facets: quality.filter(Boolean) },
+    { title: t('catalog.facetsRecord'), facets: builtInFacets('record') },
+    { title: t('catalog.facetsQuality'), facets: builtInFacets('quality') },
     { title: t('catalog.facetsAttributes'), facets: own }
   ].filter(({ facets }) => facets.length > 0);
   return (
@@ -955,11 +1026,19 @@ export const FacetPanel = ({
           </div>
         ))}
         {sections.length === 0 && (
-          <span className={styles.note}>{t('catalog.noFilterMatches')}</span>
+          <span className={styles.note}>
+            {needle === '' ? t('catalog.noFiltersShown') : t('catalog.noFilterMatches')}
+          </span>
         )}
       </div>
-      <Button variant="outline" tone="neutral" size="sm" onClick={() => setAdding(true)}>
-        {t('catalog.addFilterOnAnyAttribute')}
+      <Button
+        ref={customizeButton}
+        variant="outline"
+        tone="neutral"
+        size="sm"
+        onClick={() => setCustomizing(true)}
+      >
+        {t('catalog.customizeFilters')}
       </Button>
     </section>
   );

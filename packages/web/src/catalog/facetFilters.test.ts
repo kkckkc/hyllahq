@@ -7,6 +7,7 @@ import {
   fromBaseAmount,
   parseAttributeFilters,
   parseIdList,
+  shownBuiltInFacets,
   shownFacetAttributes,
   toBaseAmount,
   visibleCategories,
@@ -44,6 +45,21 @@ describe('attribute filters in the list URL', () => {
     expect(fromBaseAmount('0.5', grams)).toBe('500');
     expect(toBaseAmount('', grams)).toBe('');
     expect(toBaseAmount('2026-01-01', undefined)).toBe('2026-01-01');
+  });
+});
+
+describe('shownBuiltInFacets', () => {
+  const family = { id: 'family', selected: false } as const;
+  const category = { id: 'category', selected: false } as const;
+
+  it('leaves out the hidden ones', () => {
+    expect(shownBuiltInFacets([family, category], [])).toEqual([family, category]);
+    expect(shownBuiltInFacets([family, category], ['category'])).toEqual([family]);
+  });
+
+  it('shows a hidden one while it narrows the list', () => {
+    const narrowing = { ...category, selected: true };
+    expect(shownBuiltInFacets([family, narrowing], ['category'])).toEqual([family, narrowing]);
   });
 });
 

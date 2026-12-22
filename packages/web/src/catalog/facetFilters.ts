@@ -87,6 +87,15 @@ export const shownFacetAttributes = <T extends { id: string }>(
       added.includes(attribute.id) || filters.some(filter => filter.attribute_id === attribute.id)
   );
 
+export type BuiltInFacetId =
+  'family' | 'catalog' | 'category' | 'completeness' | 'signals' | 'translation';
+
+/** The built-in facets to show: those the user did not hide, and those that narrow the list. */
+export const shownBuiltInFacets = <T extends { id: BuiltInFacetId; selected: boolean }>(
+  facets: readonly T[],
+  hidden: readonly string[]
+) => facets.filter(facet => facet.selected || !hidden.includes(facet.id));
+
 /** The ids from a category up to its root, the category itself first. */
 export const categoryPathIds = (categories: readonly TreeNode[], id: string | undefined) => {
   const byId = new Map(categories.map(category => [category.id, category]));

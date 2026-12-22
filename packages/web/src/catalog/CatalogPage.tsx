@@ -265,7 +265,7 @@ export const CatalogPage = ({
   const [initialRelease, setInitialRelease] = useState<string>();
   const [releaseChannel, setReleaseChannel] = useState<Channel | null>(null);
   const [savingView, setSavingView] = useState(false);
-  const [facetsOpen, setFacetsOpen] = useFacetsOpen();
+  const [facetsOpen, setFacetsOpen] = useFacetsOpen(workspace, entityTypeId);
 
   const withChannel = (base: CatalogSearch, code: string | undefined): CatalogSearch => {
     const scored = scorings.find(option => option.value.startsWith(`${code}|`));

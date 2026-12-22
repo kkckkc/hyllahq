@@ -33,11 +33,10 @@ test('filters on status', async ({ page }) => {
 test('narrows the list by facets and keeps them in a saved view', async ({ page }) => {
   const filters = page.getByRole('region', { name: 'Filters' });
   // Attributes are added to the panel from a list
-  await filters.getByRole('button', { name: /Add filter on any attribute/ }).click();
-  await page
-    .getByRole('region', { name: 'Add filter' })
-    .getByRole('button', { name: /^Colour/ })
-    .click();
+  await filters.getByRole('button', { name: 'Customize filters' }).click();
+  const customize = page.getByRole('region', { name: 'Customize filters' });
+  await customize.getByRole('checkbox', { name: /^Colour/ }).click();
+  await customize.getByRole('button', { name: 'Back to filters' }).click();
   // Counts records, so a colour of a variant counts its product once
   await filters.getByText('Colour', { exact: true }).click();
   await expect(filters.getByRole('checkbox', { name: 'Red' })).toBeVisible();
@@ -81,10 +80,57 @@ test('only shows facets for attributes in use by the entity type families', asyn
     .click();
   const filters = page.getByRole('region', { name: 'Filters' });
   await expect(filters.getByText('Category', { exact: true })).toBeVisible();
-  await filters.getByRole('button', { name: /Add filter on any attribute/ }).click();
-  const candidates = page.getByRole('region', { name: 'Add filter' });
-  await expect(candidates.getByRole('button', { name: /^Colour/ })).toHaveCount(0);
-  await expect(candidates.getByRole('button', { name: /^Size/ })).toHaveCount(0);
+  await filters.getByRole('button', { name: 'Customize filters' }).click();
+  const customize = page.getByRole('region', { name: 'Customize filters' });
+  await expect(customize.getByRole('checkbox', { name: 'Category' })).toBeChecked();
+  await expect(customize.getByRole('checkbox', { name: /^Colour/ })).toHaveCount(0);
+  await expect(customize.getByRole('checkbox', { name: /^Size/ })).toHaveCount(0);
+});
+
+test('remembers which filters are shown and resets them', async ({ page }) => {
+  const filters = page.getByRole('region', { name: 'Filters', exact: true });
+  const customize = page.getByRole('region', { name: 'Customize filters' });
+  const category = filters.getByRole('region', { name: 'Category', exact: true });
+  await expect(category).toBeVisible();
+  await filters.getByRole('button', { name: 'Customize filters' }).click();
+  await customize.getByRole('checkbox', { name: 'Category' }).click();
+  await expect(customize.getByRole('checkbox', { name: 'Category' })).not.toBeChecked();
+  await page.reload();
+  await expect(filters).toBeVisible();
+  await expect(category).toHaveCount(0);
+
+  await filters.getByRole('button', { name: 'Customize filters' }).click();
+  await customize.getByRole('button', { name: 'Reset to default' }).click();
+  await expect(customize.getByRole('checkbox', { name: 'Category' })).toBeChecked();
+  await customize.getByRole('button', { name: 'Back to filters' }).click();
+  await expect(category).toBeVisible();
+});
+
+test('shows a hidden filter while it narrows the list, and clears it when hidden', async ({
+  page
+}) => {
+  const filters = page.getByRole('region', { name: 'Filters', exact: true });
+  const family = filters.getByRole('region', { name: 'Family', exact: true });
+  await family.locator('button[aria-pressed]').first().click();
+  await expect(page).toHaveURL(/families=/);
+  const narrowed = page.url();
+  await family.getByRole('button', { name: 'Remove the Family filter' }).click();
+  await expect(family).toHaveCount(0);
+  await expect(page).not.toHaveURL(/families=/);
+  await page.goto(narrowed);
+  await expect(family).toBeVisible();
+});
+
+test('hides the filters of one record type only', async ({ page }) => {
+  const navigation = page.getByRole('navigation', { name: 'Main' });
+  const filters = page.getByRole('region', { name: 'Filters', exact: true });
+  await filters.getByRole('button', { name: 'Hide filters' }).click();
+  await expect(filters).toHaveCount(0);
+  await navigation.getByRole('link', { name: 'Brand', exact: true }).click();
+  await expect(filters).toBeVisible();
+  await navigation.getByRole('link', { name: 'Product', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
+  await expect(filters).toHaveCount(0);
 });
 
 test('previews bulk find and replace with the selected channel scope', async ({ page }) => {
