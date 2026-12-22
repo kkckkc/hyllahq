@@ -32,7 +32,8 @@ export const seedDemoEntityTypes = async (db: DatabaseAdapter, workspaceId = 'de
         { code: 'erp', label: 'ERP', format: 'text' },
         { code: 'gtin', label: 'GTIN', format: 'gtin' },
         { code: 'supplier', label: 'Supplier', format: 'text' }
-      ]
+      ],
+      primaryIdentifier: { kind: 'identifier_type', code: 'erp' }
     });
     for (const { code, label, icon } of referenceTypes) {
       if ((await tx.entities.getEntityTypeByCode(workspaceId, code)) !== null) continue;

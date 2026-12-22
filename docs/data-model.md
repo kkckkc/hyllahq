@@ -531,6 +531,13 @@ system and that the identifier has its format (`text`, `digits` or `gtin`). A ch
 checked on new identifiers. A type in use cannot be deleted: a write holds a lock on the type until it
 commits, and a deletion counts the use after it has removed the row. Lot identifiers are not covered.
 
+`entity_type_primary_identifier (entity_type, attribute | identifier_type_code)` holds what identifies the
+records of a type to people (#477); a type without a row shows ids. Foreign keys keep an identifier type
+in use from being deleted, and changes that would make a chosen attribute ambiguous (not unique, localised,
+scoped, archived or local to something else) are refused. It is read per record: the value the record
+holds itself, from `search_value`, or its oldest external identifier of the type. Nothing is inherited, as
+a variant is not identified by the number of its parent.
+
 ### Import sources and delta sync (#13)
 
 An upstream system that sends files is an `import_source (workspace, code, name, match column and

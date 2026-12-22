@@ -78,6 +78,9 @@ once with its best match: exact matches first, then prefixes. `limit` is at most
 tells whether there are further matches. Only values the caller may read are matched. A very common
 text is ranked among the first 5000 matching values only.
 
+When the entity type has a primary identifier, `identifier` is the one the record itself has. It is
+left out when there is none or the caller may not read it. `entities.search` and `entities.get` return it too.
+
 ## Search and facets
 
 `GET /api/workspaces/{workspace}/entities/search` pages through the root records of one

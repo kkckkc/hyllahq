@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { IdentifierType } from '@hyllahq/api-types/identifierTypes';
+import type { IdentifierType, PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
 import type { DatabaseAdapter } from '../../db/database';
 import type { EntityTypeDb, FamilyDb } from './db/entitiesDatabase';
 
@@ -11,6 +11,7 @@ export type NewEntityType = {
   plugin: string | null;
   baseGroupIds: string[];
   identifierTypes?: readonly IdentifierType[];
+  primaryIdentifier?: PrimaryIdentifier;
   sortOrder?: number;
 };
 
@@ -44,6 +45,13 @@ export const createEntityTypeWithDefaultFamily = async (
       label,
       format
     });
+  }
+  if (input.primaryIdentifier) {
+    await tx.entities.setPrimaryIdentifier(
+      input.workspaceId,
+      entityType.id,
+      input.primaryIdentifier
+    );
   }
 
   const family: FamilyDb = {

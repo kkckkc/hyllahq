@@ -170,6 +170,12 @@
       within each type that add their own groups. Each entity type can have a navigation icon chosen from a set
       of catalog icons.
 
+    - @id:hh.model.primary-identifier
+      Administrators can choose what identifies the records of an entity type: a unique text attribute without locales
+      or channels, or one of the type's external identifiers. The record list, the record page and quick search then
+      show it instead of the technical id. A record that has none of its own keeps showing its id. The attribute or
+      identifier type cannot be made unusable or removed while it is chosen.
+
     - @id:hh.model.requirements
       Administrators can require attributes per channel on an entity type or family; a family can tighten but not
       loosen the requirements of its type. They can also require documents (see
@@ -486,7 +492,7 @@
       Users can list, search and filter records, including by catalog and channel. A channel narrows the list to
       the records of its catalog. Free-text search takes at
       least three characters and matches identifiers and the values shown. A record's main image shows as a small
-      thumbnail beside its title. Values in key attribute columns
+      thumbnail beside its title, and its primary identifier, or else its id, below it. Values in key attribute columns
       disappear when a change to attribute group membership puts the attribute outside the record's family, and
       return if the family includes the attribute again.
 
@@ -507,7 +513,7 @@
     - @id:hh.catalog.list-columns
       Users can choose which text, number, date, select and yes/no attributes the record list shows as columns,
       instead of the key attributes. By default the list shows the key attributes except the one that names the
-      records, which is already shown as the record's title. Completeness, when scored for a channel and locale,
+      records and the primary identifier, which are already shown with the record. Completeness, when scored for a channel and locale,
       is shown as a coloured bar with the percentage.
 
     - @id:hh.catalog.saved-views

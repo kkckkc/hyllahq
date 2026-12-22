@@ -110,6 +110,7 @@ import {
 } from './valueDraft';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ValueInspector } from './ValueInspector';
+import { shownIdentifier } from './shownIdentifier';
 
 const statusHints: Record<EntityStatus, string> = {
   get draft() {
@@ -430,6 +431,8 @@ export const EntityDetailPage = ({
       }
       // The variants below inherit from the record, so their values are read again too
       await queryClient.invalidateQueries({ queryKey: ['values', workspace] });
+      // A value can be the identifier the record is shown with
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'detail', workspace] });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
     },
     onError: failure => setErrors({ page: errorMessage(failure) })
@@ -844,7 +847,9 @@ export const EntityDetailPage = ({
             title={title}
             subtitle={
               <div className={styles.meta}>
-                <span className={styles.mono}>{entity.data.id}</span>
+                <span className={styles.mono} title={entity.data.id}>
+                  {shownIdentifier(entity.data, title)}
+                </span>
                 {treeItem && level > 0 && (
                   <span>· {variantLabel(treeItem, treeItems, attributes.data ?? [])}</span>
                 )}

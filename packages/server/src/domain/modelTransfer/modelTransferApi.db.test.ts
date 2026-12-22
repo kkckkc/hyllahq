@@ -355,6 +355,45 @@ describe('copying the model between workspaces', () => {
     expect(refused.problems[0]!.message).toContain('in use on 1 record');
   });
 
+  it('carries the primary identifier, also when the old attribute stops being unique', async () => {
+    const attribute = (code: string) =>
+      post('target', '/attributes', {
+        code,
+        label: code,
+        type: 'text',
+        config: { unique: true },
+        group_ids: []
+      });
+    const sku = await attribute('sku');
+    await attribute('article');
+    const type = await post('target', '/entity-types', { code: 'brand', label: 'Brand' });
+    await send('PUT', `/workspaces/target/entity-types/${type.id}/primary-identifier`, {
+      primary_identifier: { kind: 'attribute', attribute_id: sku.id }
+    });
+    const document = await exportOf('target');
+    const brand = document.entity_types![0]!;
+    expect(brand.primary_identifier).toEqual({ kind: 'attribute', attribute: 'sku' });
+
+    // Into a workspace that has none of it
+    expect((await apply('default', document)).applied).toBe(true);
+    const copied = (await exportOf('default')).entity_types!.find(({ code }) => code === 'brand');
+    expect(copied?.primary_identifier).toEqual(brand.primary_identifier);
+
+    delete brand.primary_identifier;
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    brand.primary_identifier = { kind: 'attribute', attribute: 'article' };
+    document.attributes!.find(({ code }) => code === 'sku')!.config = {};
+    expect(await apply('target', document)).toMatchObject({ applied: true, problems: [] });
+    expect((await exportOf('target')).entity_types![0]!.primary_identifier).toEqual(
+      brand.primary_identifier
+    );
+
+    brand.primary_identifier = null;
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).entity_types![0]!.primary_identifier).toBeNull();
+  });
+
   it('updates whether translations need approval, and keeps it when older documents omit it', async () => {
     await post('target', '/locales', { code: 'sv-SE', label: 'Swedish' });
     const document = await exportOf('target');

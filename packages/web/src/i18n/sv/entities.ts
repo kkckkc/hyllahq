@@ -98,6 +98,12 @@ export const entities: Translation<typeof en.entities> = {
   editLevel: 'Redigera nivå {{level}}, {{attributes}}',
   familyAttributesNote:
     'En familj har attributen i grupperna du väljer, utöver dem i entitetstypens grundgrupper. Ändringen sparas när du sparar familjen.',
+  primaryIdentifier: 'Primär identifierare',
+  primaryIdentifierHint:
+    'Visas under postens titel i stället för dess id. Välj en identifierartyp, eller ett textattribut som måste vara unikt, saknar språk och kanaler och inte är lokalt för en familj. En post utan värde visar sitt id. Ändringar sparas direkt.',
+  noPrimaryIdentifier: 'Ingen (visa id)',
+  primaryIdentifierAttribute: '{{label}} (attribut)',
+  primaryIdentifierType: '{{label}} (identifierartyp)',
   identifierTypes: 'Identifierartyper',
   identifierTypesHint:
     'De externa identifierare som poster av den här typen kan ha, till exempel ett ERP-nummer eller ett GTIN. Inga andra godtas, vare sig för hand, via API:et eller vid import. Ändringar sparas direkt.',

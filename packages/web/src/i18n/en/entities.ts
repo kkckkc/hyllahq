@@ -95,6 +95,12 @@ export const entities = {
   editLevel: 'Edit level {{level}}, {{attributes}}',
   familyAttributesNote:
     'A family has the attributes of the groups you choose, besides those of the base groups of its entity type. The change is kept when you save the family.',
+  primaryIdentifier: 'Primary identifier',
+  primaryIdentifierHint:
+    'Shown below the title of a record instead of its id. Choose an identifier type, or a text attribute that must be unique, has no locales or channels and is not local to a family. A record without a value shows its id. Changes are saved at once.',
+  noPrimaryIdentifier: 'None (show the id)',
+  primaryIdentifierAttribute: '{{label}} (attribute)',
+  primaryIdentifierType: '{{label}} (identifier type)',
   identifierTypes: 'Identifier types',
   identifierTypesHint:
     'The external identifiers records of this type can have, such as an ERP number or a GTIN. No others are accepted, by hand, through the API or in imports. Changes are saved at once.',

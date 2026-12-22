@@ -27,9 +27,11 @@ import { useQuickSearch } from './quickSearchQueries';
 /** The most saved views, and pages, listed for a query. */
 const GROUP_LIMIT = 8;
 
-const describeRecord = ({ entity_type_label, variant, match }: QuickSearchItem) =>
+const describeRecord = ({ entity_type_label, variant, identifier, match }: QuickSearchItem) =>
   [
     variant ? t('search.variantOf', { type: entity_type_label }) : entity_type_label,
+    // Not twice when it is what matched
+    ...(identifier === undefined || identifier === match.text ? [] : [identifier]),
     `${match.label}: ${match.text}${match.locale ? ` (${match.locale})` : ''}`
   ].join(' · ');
 

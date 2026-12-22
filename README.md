@@ -559,6 +559,11 @@ identifier types takes none. They are managed under `.../entity-types/{id}/ident
 the types of plugins, and one can be removed only while no record uses it. The demo products have
 `erp`, `gtin` and `supplier`.
 
+An entity type can also have a primary identifier, which people see instead of the id of a record in the
+record list, on the record page and in quick search. It is an identifier type, or a text attribute that
+refuses duplicates (`unique`), has no locales or channels and applies to the whole type. It is set with
+`PUT .../entity-types/{id}/primary-identifier`, also for the types of plugins. The demo products use `erp`.
+
 ### Batches and serial items
 
 A product or variant can hold lots (batches and serial items) with their own codes, identifiers and
