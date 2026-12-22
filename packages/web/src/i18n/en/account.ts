@@ -7,5 +7,7 @@ export const account = {
   timeZone: 'Time zone',
   noSuchTimeZone: 'No such time zone',
   formats: 'Number and date format',
+  notificationsHint:
+    'Where you are told about each kind of event in this workspace. Saved as you change it.',
   menuItem: 'Your account'
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type NavContext, PAGES, groupOf, groupPages, navEntries, childLabel } from './pages';
+import { type NavContext, PAGES, groupOf, groupPages, navEntries } from './pages';
 
 const admin: NavContext = {
   access: { isAdmin: true, grants: [] },
@@ -17,7 +17,8 @@ const names = (context: NavContext, section: Parameters<typeof navEntries>[1]) =
 
 describe('navEntries', () => {
   it('lists one entry for each group, in the order of the pages', () => {
-    expect(names(admin, 'top')).toEqual(['home', 'group:inbox']);
+    expect(names(admin, 'top')).toEqual(['home', 'inbox']);
+    expect(names(admin, 'inbox')).toEqual(['changes', 'conflicts', 'tasks']);
     expect(names(admin, 'products')).toEqual(['categories', 'assets']);
     expect(names(admin, 'manage')).toEqual([
       'group:model',
@@ -49,12 +50,6 @@ describe('navEntries', () => {
 
 describe('groupPages', () => {
   it('lists the pages of a group in the order they are listed', () => {
-    expect(groupPages(admin, 'inbox').map(page => page.id)).toEqual([
-      'inbox',
-      'changes',
-      'conflicts',
-      'tasks'
-    ]);
     expect(groupPages(admin, 'model').map(page => page.id)).toEqual([
       'attributes',
       'entity-types',
@@ -84,14 +79,8 @@ describe('groupPages', () => {
     expect(groupPages(viewer, 'data').map(page => page.id)).toEqual(['import-sources', 'jobs']);
   });
 
-  it('labels the inbox page Notifications', () => {
-    const inbox = PAGES.find(page => page.id === 'inbox')!;
-    expect(childLabel(inbox)).toBe('Notifications');
-    expect(childLabel(PAGES.find(page => page.id === 'changes')!)).toBe('Changes');
-  });
-
   it('keeps every page of a group in the section of the group', () => {
-    const sections = { inbox: 'top', model: 'manage', distribution: 'manage' } as const;
+    const sections = { model: 'manage', distribution: 'manage' } as const;
     for (const page of PAGES) {
       const group = groupOf(page);
       if (group && group in sections) {

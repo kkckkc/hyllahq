@@ -19,7 +19,6 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { notificationPreferencesQuery, useUpdatePreference } from './notificationQueries';
-import styles from './NotificationsPage.module.css';
 
 const eventLabels: Record<NotificationEvent, () => string> = {
   mentions: () => t('notifications.eventMentions'),
@@ -53,7 +52,6 @@ export const NotificationSettings = () => {
 
   return (
     <>
-      <h2 className={styles.detailTitle}>{t('notifications.notifyMeAbout')}</h2>
       {error && <p role="alert">{errorMessage(error)}</p>}
       {preferences.data && (
         <Table>

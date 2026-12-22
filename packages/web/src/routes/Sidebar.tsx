@@ -6,7 +6,6 @@ import {
   type NavGroupId,
   type PageId,
   type PageSection,
-  childLabel,
   navEntries
 } from '../navigation/pages';
 import { useAttentionCounts } from '../navigation/useAttentionCounts';
@@ -145,13 +144,13 @@ const Section = ({ label, children }: { label?: string; children: ReactNode }) =
 
 const PAGE_ICONS: Partial<Record<PageId, () => ReactNode>> = {
   home: HomeIcon,
+  inbox: InboxIcon,
   categories: CategoryTreesIcon,
   assets: AssetsIcon,
   settings: SettingsIcon
 };
 
 const GROUP_ICONS: Record<NavGroupId, () => ReactNode> = {
-  inbox: InboxIcon,
   model: EntityTypesIcon,
   distribution: CatalogsIcon,
   quality: QualityIcon,
@@ -184,9 +183,17 @@ const EntryLink = ({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }
   const workspace = useWorkspaceId();
   const matchRoute = useMatchRoute();
   const groups = useSidebarExpanded();
-  const { byPage, total } = useAttentionCounts();
+  const { total } = useAttentionCounts();
+  const unit = t('navigation.unitWaiting');
   if (entry.kind === 'page') {
     const PageIcon = PAGE_ICONS[entry.page.id];
+    const isInbox = entry.page.id === 'inbox';
+    // The pages the inbox opens have no entry of their own, so the inbox stays marked on them
+    const inboxCurrent =
+      isInbox &&
+      (['/$workspace/changes', '/$workspace/conflicts', '/$workspace/tasks'] as const).some(to =>
+        matchRoute({ to, params: { workspace }, fuzzy: true })
+      );
     if (collapsed) {
       return (
         <Link
@@ -195,10 +202,12 @@ const EntryLink = ({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }
           search={{}}
           activeOptions={entry.page.id === 'home' ? { exact: true } : undefined}
           className={`${styles.link} ${styles.railLink}`}
+          data-current={inboxCurrent ? 'true' : undefined}
           aria-label={entry.page.label}
           title={entry.page.label}
         >
           <RailIcon icon={PageIcon} label={entry.page.label} />
+          {isInbox && <Dot value={total} unit={unit} />}
         </Link>
       );
     }
@@ -209,14 +218,15 @@ const EntryLink = ({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }
         search={{}}
         activeOptions={entry.page.id === 'home' ? { exact: true } : undefined}
         className={styles.link}
+        data-current={inboxCurrent ? 'true' : undefined}
       >
         {PageIcon && <PageIcon />}
         {entry.page.label}
+        {isInbox && <Count value={total} unit={unit} />}
       </Link>
     );
   }
   const GroupIcon = GROUP_ICONS[entry.group.id];
-  const unit = t('navigation.unitWaiting');
   if (entry.pages.length === 1) {
     if (collapsed) {
       return (
@@ -229,7 +239,6 @@ const EntryLink = ({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }
           title={entry.group.label}
         >
           <GroupIcon />
-          {entry.group.id === 'inbox' && <Dot value={total} unit={unit} />}
         </Link>
       );
     }
@@ -237,7 +246,6 @@ const EntryLink = ({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }
       <Link to={entry.to} params={{ workspace }} search={{}} className={styles.link}>
         <GroupIcon />
         {entry.group.label}
-        {entry.group.id === 'inbox' && <Count value={total} unit={unit} />}
       </Link>
     );
   }
@@ -255,23 +263,18 @@ const EntryLink = ({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }
           title={entry.group.label}
         >
           <GroupIcon />
-          {entry.group.id === 'inbox' && <Dot value={total} unit={unit} />}
         </MenuTrigger>
         <MenuContent side="right" align="start">
           <MenuGroup>
             <MenuGroupLabel>{entry.group.label}</MenuGroupLabel>
-            {entry.pages.map(page => {
-              const count = byPage[page.id];
-              return (
-                <MenuItem
-                  key={page.id}
-                  render={<Link to={page.to} params={{ workspace }} search={{}} />}
-                >
-                  {childLabel(page)}
-                  {count !== undefined && <Count value={count.value} unit={count.unit} />}
-                </MenuItem>
-              );
-            })}
+            {entry.pages.map(page => (
+              <MenuItem
+                key={page.id}
+                render={<Link to={page.to} params={{ workspace }} search={{}} />}
+              >
+                {page.label}
+              </MenuItem>
+            ))}
           </MenuGroup>
         </MenuContent>
       </Menu>
@@ -291,7 +294,6 @@ const EntryLink = ({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }
         >
           <GroupIcon />
           {entry.group.label}
-          {!expanded && entry.group.id === 'inbox' && <Count value={total} unit={unit} />}
         </Link>
         <button
           type="button"
@@ -307,21 +309,17 @@ const EntryLink = ({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }
       </div>
       {expanded && (
         <div className={styles.children}>
-          {entry.pages.map(page => {
-            const count = byPage[page.id];
-            return (
-              <Link
-                key={page.id}
-                to={page.to}
-                params={{ workspace }}
-                search={{}}
-                className={styles.link}
-              >
-                {childLabel(page)}
-                {count !== undefined && <Count value={count.value} unit={count.unit} />}
-              </Link>
-            );
-          })}
+          {entry.pages.map(page => (
+            <Link
+              key={page.id}
+              to={page.to}
+              params={{ workspace }}
+              search={{}}
+              className={styles.link}
+            >
+              {page.label}
+            </Link>
+          ))}
         </div>
       )}
     </div>

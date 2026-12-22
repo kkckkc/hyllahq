@@ -164,7 +164,7 @@ and `SMTP_PORT=1025`, and open http://localhost:8025.
 
 ### Notifications
 
-Under Settings in the inbox, users choose for each kind of event whether they are told in the app,
+On the Account page, users choose for each kind of event whether they are told in the app,
 by email or both, per workspace. Email is offered when the server can send it (see above), and is on
 by default for mentions, proposals to review, failed jobs and rejections from watched channels. This
 applies to existing users as soon as `EMAIL_PROVIDER` is set. Each notification is one email, sent

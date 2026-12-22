@@ -14,3 +14,24 @@
   color: var(--color-danger-fg, var(--color-danger-bg));
   font-size: 0.8rem;
 }
+
+.notifications {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 48rem;
+  padding-top: 0.5rem;
+}
+
+.heading {
+  margin: 0;
+  color: var(--color-foreground-strong);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-foreground-muted);
+  font-size: 0.8rem;
+}

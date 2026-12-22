@@ -10,5 +10,7 @@ export const account: Translation<typeof en.account> = {
   timeZone: 'Tidszon',
   noSuchTimeZone: 'Ingen sådan tidszon',
   formats: 'Tal- och datumformat',
+  notificationsHint:
+    'Var du får veta om varje slags händelse i den här arbetsytan. Sparas när du ändrar.',
   menuItem: 'Ditt konto'
 };

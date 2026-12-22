@@ -463,8 +463,7 @@
       The sidebar lists Home, Inbox, the entity types with Categories and Assets, and one entry each for Model,
       Distribution, Data quality, Data in & out and Settings. Entity types show their configured icons in the
       main sidebar and under Model. Related pages share one entry that opens the first page
-      of its group and folds out the others as a list below it: Inbox holds notifications, changes, conflicts and tasks,
-      Model holds attributes, entity types, relation types and asset roles, Distribution holds catalogs and
+      of its group and folds out the others as a list below it: Model holds attributes, entity types, relation types and asset roles, Distribution holds catalogs and
       channels, Data quality holds completeness and quality, and Data in & out holds import, import sources and
       jobs. Every page keeps its own address, and an entry lists only the pages the user may see. Entries can be
       folded in and out, and each browser remembers which; the entry holding the current page stays open.
@@ -570,7 +569,7 @@
 
     - @id:hh.catalog.task-assignment
       Editors can assign a task for selected products or the products matching the current catalog filters to a
-      person or role with edit access to the full selection. Inbox > Tasks shows assignments and their progress.
+      person or role with edit access to the full selection. The Tasks page, opened from the Inbox, shows assignments and their progress.
       Assignees mark each product done or reopen it. Eligible holders of an assigned role share one checklist.
       Creators with edit access and workspace task administrators can reassign or cancel an open task.
 
@@ -868,13 +867,16 @@
   - @id:hh.notifications
     Users are told about things that need their attention.
     - @id:hh.notifications.inbox
-      Each user has an inbox per workspace. The Inbox entry in the sidebar shows one count of unread notifications,
-      changes awaiting the user and open conflicts, and each page listed under it shows its own. Notifications can be marked read one
-      at a time or all at once, and link to what they are about. The inbox lists them by day, can be filtered to
-      comments, changes or system notices, and shows the picked one beside the list; a comment is read and
-      answered there.
+      Each user has one Inbox per workspace, a single entry in the sidebar with one count of unread notifications,
+      changes awaiting the user, open conflicts and open tasks assigned to them. It lists what needs the user first,
+      the changes to approve, conflicts to review and tasks to do, and then what they have been told, by day. It can
+      be filtered to comments, changes, conflicts, tasks or system notices, and shows the picked item beside the
+      list. A comment is read and answered there, and a change, conflict or task is handled there as on its own
+      page: approve or reject a change, settle a conflict, mark the products of a task done. The next item opens
+      when one is dealt with. Those pages have no sidebar entry of their own, link back to the inbox and are found
+      in the command palette. A notification is marked read when it is opened, and links to what it is about.
     - @id:hh.notifications.preferences
-      From the inbox, users choose per workspace and kind of event whether they are told in the app, by email or
+      On their Account page, users choose per workspace and kind of event whether they are told in the app, by email or
       both. Besides mentions, replies, reviews and saved views, they are told when a job they started fails and
       when a channel they watch rejects records or a product does worse in a channel they have been chosen to hear about (see `hh.integration.channel-signal-alerts`).
     - @id:hh.notifications.email

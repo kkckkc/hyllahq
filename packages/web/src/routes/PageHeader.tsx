@@ -8,7 +8,7 @@ export const PageHeader = ({
   subtitle,
   children
 }: {
-  eyebrow: string;
+  eyebrow: ReactNode;
   title: ReactNode;
   subtitle?: ReactNode;
   children?: ReactNode;

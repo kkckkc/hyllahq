@@ -33,7 +33,7 @@ import { AuditLogPage } from './audit/AuditLogPage';
 import { JobsPage } from './jobs/JobsPage';
 import { type JobsSearch, jobRunStatuses } from './jobs/jobQueries';
 import { auditActions, auditKinds, type AuditSearch } from './audit/auditQueries';
-import { NotificationsPage } from './notifications/NotificationsPage';
+import { type InboxSearch, NotificationsPage } from './notifications/NotificationsPage';
 import { AssetRolesPage } from './assets/AssetRolesPage';
 import { RelationTypesPage } from './relations/RelationTypesPage';
 import { EntityTypePage, EntityTypesIndexPage } from './entities/EntityTypePage';
@@ -733,9 +733,14 @@ const inboxRoute = createRoute({
   beforeLoad: requireCan('data.view'),
   getParentRoute: () => workspaceRoute,
   path: 'inbox',
-  validateSearch: (search: Record<string, unknown>): { n?: string } =>
-    typeof search['n'] === 'string' && search['n'] !== '' ? { n: search['n'] } : {},
-  component: () => <NotificationsPage selectedId={inboxRoute.useSearch().n} />
+  validateSearch: (search: Record<string, unknown>): InboxSearch => ({
+    ...(typeof search['n'] === 'string' && search['n'] !== '' ? { n: search['n'] } : {}),
+    ...(typeof search['a'] === 'string' && search['a'] !== '' ? { a: search['a'] } : {})
+  }),
+  component: () => {
+    const { n, a } = inboxRoute.useSearch();
+    return <NotificationsPage selectedId={n} selectedAction={a} />;
+  }
 });
 
 const savedViewRoute = createRoute({

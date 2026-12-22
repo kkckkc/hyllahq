@@ -32,6 +32,16 @@ export const tasksQuery = (workspace: string, view: TaskView, status: TaskStatus
     refetchInterval: 30_000
   });
 
+/** How many open tasks are assigned to the user, for the badge of the inbox. */
+export const openAssignedTasksQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: [...tasksKey(workspace), 'open-count'],
+    queryFn: () =>
+      api.tasks.list({ workspace, view: 'assigned', status: 'open', offset: 0, limit: 1 }),
+    select: page => page.total,
+    refetchInterval: 30_000
+  });
+
 export const taskQuery = (workspace: string, id: string) =>
   queryOptions({
     queryKey: taskKey(workspace, id),
