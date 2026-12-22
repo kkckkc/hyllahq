@@ -269,7 +269,7 @@ describe('runInSandbox with warm executors', () => {
 });
 
 describe('runInSandbox concurrency', () => {
-  const limited = { ...config, maxConcurrentPerWorkspace: 1 };
+  const limited = { ...config, maxConcurrentPerWorkspace: 8 };
   const slow = `globalThis.pull = async () => { await host.fetch({ url: 'https://api.example.com/' }); return {}; };`;
   const delayed = (ms: number) => async () => {
     await new Promise(resolve => setTimeout(resolve, ms));
@@ -277,21 +277,37 @@ describe('runInSandbox concurrency', () => {
   };
 
   it('runs the calls of one workspace one at a time and leaves the others alone', async () => {
-    const started: string[] = [];
-    const fetch = (workspace: string) => async () => {
-      started.push(workspace);
-      return delayed(150)();
-    };
-    const first = run(slow, { workspaceId: 'w1', fetch: fetch('w1a') }, limited);
-    const second = run(slow, { workspaceId: 'w1', fetch: fetch('w1b') }, limited);
-    const other = run(slow, { workspaceId: 'w2', fetch: fetch('w2') }, limited);
-    // Starting an executor takes a while
-    await vi.waitFor(() => expect(started).toContain('w2'), { timeout: 5_000 });
-    // w1b waits for w1a; w2 is not held back
-    expect(started).toContain('w1a');
-    expect(started).not.toContain('w1b');
-    await Promise.all([first, second, other]);
-    expect(started).toContain('w1b');
+    const events: string[] = [];
+    let letGo = () => {};
+    const held = new Promise<void>(resolve => {
+      letGo = resolve;
+    });
+    const start = (workspaceId: string, name: string) =>
+      run(
+        slow,
+        {
+          workspaceId,
+          fetch: async () => {
+            events.push(name);
+            await held;
+            return { status: 200, headers: {}, body: '{}' };
+          }
+        },
+        limited
+      ).then(() => events.push(`${name} done`));
+    const all = Promise.all([start('w1', 'w1a'), start('w1', 'w1b'), start('w2', 'w2')]);
+    try {
+      // Executors take a while to start, and in any order; w2 is not held back by w1a
+      await vi.waitFor(() => expect(events).toEqual(expect.arrayContaining(['w1a', 'w2'])), {
+        timeout: 5_000
+      });
+      expect(events).not.toContain('w1b');
+    } finally {
+      letGo();
+    }
+    await all;
+    // w1b waited for w1a
+    expect(events.indexOf('w1b')).toBeGreaterThan(events.indexOf('w1a done'));
   });
 
   it('fails a run that may not wait when its workspace is full', async () => {
