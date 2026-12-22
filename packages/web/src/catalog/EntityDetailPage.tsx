@@ -146,7 +146,8 @@ export const EntityDetailPage = ({
   focus = {},
   comments,
   thread,
-  draftId
+  draftId,
+  version
 }: {
   entityTypeId: string;
   entityId: string;
@@ -166,6 +167,8 @@ export const EntityDetailPage = ({
   /** The comment thread to show, such as from the inbox. */
   thread?: string | undefined;
   draftId?: string | undefined;
+  /** The version the history tab shows read-only, in place of the list of versions. */
+  version?: number | undefined;
 }) => {
   const workspace = useWorkspaceId();
   const entity = useQuery(entityQuery(workspace, entityId));
@@ -1087,7 +1090,12 @@ export const EntityDetailPage = ({
               onShowAll={() => showComments('all')}
             />
           ) : tab === 'history' ? (
-            <HistoryPanel entityId={entityId} canEdit={canEdit} />
+            <HistoryPanel
+              entityTypeId={entityTypeId}
+              entityId={entityId}
+              canEdit={canEdit}
+              openVersion={version}
+            />
           ) : tab === 'readiness' ? (
             <ReadinessPanel
               entityId={entityId}

@@ -277,4 +277,33 @@ describe('change policy', () => {
     expect(approverId).toBeTruthy();
     expect(approverRole).toBeTruthy();
   });
+
+  it('refuses to restore the values of an attribute that has to be proposed', async () => {
+    expect((await save(sku, 'A-1', admin)).status).toBe(200);
+    expect((await save(note, 'Low', admin)).status).toBe(200);
+    const history = `${base}/entities/${model}/history`;
+    const { items } = (await (await call('GET', history)).json()) as {
+      items: { sequence: number }[];
+    };
+    expect((await save(sku, 'A-2', admin)).status).toBe(200);
+    expect((await save(note, 'High', admin)).status).toBe(200);
+    const groups = (await db.attributes.listMemberships('default'))
+      .filter(membership => membership.attribute_id === note)
+      .map(membership => membership.group_id);
+    expect((await setPolicy({ attribute_group_ids: groups })).status).toBe(200);
+
+    const restore = (attribute?: string) =>
+      call(
+        'POST',
+        `${history}/${items[0]!.sequence}/restore`,
+        attribute && { target: { kind: 'value', target_key: `${attribute}||||ui` } },
+        editor
+      );
+    const refused = await restore(note);
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).toContain('proposed');
+    // The whole version would change it too
+    expect((await restore()).status).toBe(403);
+    expect((await restore(sku)).status).toBe(200);
+  });
 });

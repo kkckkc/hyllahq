@@ -418,6 +418,21 @@ describe('alt text', () => {
       },
       { kind: 'asset', target_key: link, new_value: null }
     ]);
+    const summaries = (await (await get(historyPath())).json()) as {
+      items: { sequence: number; summary: { target_key: string }[] }[];
+    };
+    expect(
+      summaries.items
+        .find(item => item.sequence === mixed!.sequence)!
+        .summary.map(item => item.target_key)
+    ).toEqual([`${link}|sv-SE`, link]);
+    const state = await get(`${historyPath()}/${allowed!.sequence}/state`);
+    const { items: held } = (await state.json()) as {
+      items: { kind: string; target_key: string }[];
+    };
+    expect(held.filter(item => item.kind === 'asset_alt').map(item => item.target_key)).toEqual([
+      `${link}|sv-SE`
+    ]);
     const compare = await get(
       `${historyPath()}-compare?from=${before!.sequence}&to=${allowed!.sequence}`
     );

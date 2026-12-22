@@ -325,7 +325,7 @@ describe('roles limited to attribute groups', () => {
 
     const versions = (await (
       await call('GET', `${base}/entities/${swe}/history`, undefined, cookie)
-    ).json()) as { items: { sequence: number }[] };
+    ).json()) as { items: { sequence: number; summary: { target_key: string }[] }[] };
     const targets: string[] = [];
     for (const { sequence } of versions.items) {
       const response = await call(
@@ -343,6 +343,20 @@ describe('roles limited to attribute groups', () => {
     }
     expect(targets).toContain(weight);
     expect(targets).not.toContain(title);
+
+    const state = (await (
+      await call(
+        'GET',
+        `${base}/entities/${swe}/history/${versions.items[0]!.sequence}/state`,
+        undefined,
+        cookie
+      )
+    ).json()) as { items: { target_key: string }[] };
+    for (const items of [state.items, versions.items.flatMap(version => version.summary)]) {
+      const attributes = items.map(item => item.target_key.split('|')[0]);
+      expect(attributes).toContain(weight);
+      expect(attributes).not.toContain(title);
+    }
   });
 
   it('matches search only on values one grant covers in full', async () => {

@@ -338,6 +338,8 @@ type EntitySearch = {
   /** The comment threads shown beside the record: `all`, `record` or an attribute id */
   comments?: string;
   thread?: string;
+  /** The version that the history tab shows read-only */
+  version?: number;
 };
 
 const entityRoute = createRoute({
@@ -351,6 +353,7 @@ const entityRoute = createRoute({
       const value = search[key];
       return typeof value === 'string' && value !== '' ? { [key]: value } : {};
     };
+    const version = Number(search['version']);
     return {
       ...(tab === 'variants' ||
       tab === 'classification' ||
@@ -367,12 +370,13 @@ const entityRoute = createRoute({
       ...text('attribute'),
       ...text('comments'),
       ...text('thread'),
-      ...text('draft')
+      ...text('draft'),
+      ...(Number.isSafeInteger(version) && version > 0 ? { version } : {})
     };
   },
   component: () => {
     const { entityTypeId, entityId } = entityRoute.useParams();
-    const { tab, comments, thread, draft, ...focus } = entityRoute.useSearch();
+    const { tab, comments, thread, draft, version, ...focus } = entityRoute.useSearch();
     return (
       <EntityDetailPage
         key={entityId}
@@ -384,6 +388,7 @@ const entityRoute = createRoute({
         comments={comments}
         thread={thread}
         draftId={draft}
+        version={version}
       />
     );
   }

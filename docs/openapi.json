@@ -84958,6 +84958,47 @@
                           "restorable": {
                             "type": "boolean",
                             "description": "False for versions from before the record had another merged into it"
+                          },
+                          "summary": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "enum": [
+                                    "field",
+                                    "value",
+                                    "catalog",
+                                    "relation",
+                                    "category",
+                                    "identifier",
+                                    "asset",
+                                    "asset_hidden",
+                                    "asset_alt",
+                                    "conflict"
+                                  ],
+                                  "type": "string"
+                                },
+                                "target_key": {
+                                  "type": "string",
+                                  "description": "Identifies what changed, for example a field name or attribute|locale|catalog|channel|source"
+                                },
+                                "action": {
+                                  "enum": [
+                                    "added",
+                                    "changed",
+                                    "removed"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "target_key",
+                                "action"
+                              ]
+                            },
+                            "description": "The first changes of the version that the caller may read, at most three"
                           }
                         },
                         "required": [
@@ -84970,7 +85011,8 @@
                           "message",
                           "change_count",
                           "merged_record",
-                          "restorable"
+                          "restorable",
+                          "summary"
                         ]
                       }
                     },
@@ -85171,10 +85213,192 @@
         }
       }
     },
+    "/workspaces/{workspace}/entities/{id}/history/{sequence}/state": {
+      "get": {
+        "operationId": "history.state",
+        "description": "What was set on the record itself as of a version, without inherited values. Values and alt text the caller cannot read are left out.\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sequence",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "object",
+                      "properties": {
+                        "sequence": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Per workspace, shared by all changes of one request"
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "actor": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "token": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The API token the changes were made through"
+                        },
+                        "job": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The job run that made the changes, such as an import"
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "change_count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "merged_record": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The id of the merged-away record this version is from; null for the record itself"
+                        },
+                        "restorable": {
+                          "type": "boolean",
+                          "description": "False for versions from before the record had another merged into it"
+                        }
+                      },
+                      "required": [
+                        "sequence",
+                        "created_at",
+                        "actor",
+                        "token",
+                        "job",
+                        "source",
+                        "message",
+                        "change_count",
+                        "merged_record",
+                        "restorable"
+                      ]
+                    },
+                    "complete": {
+                      "type": "boolean",
+                      "description": "False when history does not reach back to the creation of the record, so what never changed since is missing"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "field",
+                              "value",
+                              "catalog",
+                              "relation",
+                              "category",
+                              "identifier",
+                              "asset",
+                              "asset_hidden",
+                              "asset_alt",
+                              "conflict"
+                            ],
+                            "type": "string"
+                          },
+                          "target_key": {
+                            "type": "string",
+                            "description": "Identifies what changed, for example a field name or attribute|locale|catalog|channel|source"
+                          },
+                          "value": {
+                            "description": "What the target held, in the form changes hold it"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "target_key"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "complete",
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entities/{id}/history-compare": {
       "get": {
         "operationId": "history.compare",
-        "description": "The net change between two versions: the value before `from` against the value as of `to`. Equal values are left out. Alt text is limited to readable locales.\n\nAccess: `data.view` in the workspace.",
+        "description": "The net change between two versions: the value as of `from` against the value as of `to`, or against the record as it is now without `to`. Equal values are left out. Alt text is limited to readable locales.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -85207,7 +85431,7 @@
           {
             "name": "to",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -85276,7 +85500,7 @@
     "/workspaces/{workspace}/entities/{id}/history/{sequence}/restore": {
       "post": {
         "operationId": "history.restore",
-        "description": "Returns the record to its state as of the version. Writes a new version; earlier ones are kept.\n\nAccess: `data.edit` in the workspace.",
+        "description": "Returns the record, or only `target`, to its state as of the version. Writes a new version; earlier ones are kept.\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -85305,6 +85529,47 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "field",
+                          "value",
+                          "catalog",
+                          "relation",
+                          "category",
+                          "identifier",
+                          "asset",
+                          "asset_hidden",
+                          "asset_alt",
+                          "conflict"
+                        ],
+                        "type": "string"
+                      },
+                      "target_key": {
+                        "type": "string",
+                        "description": "Identifies what changed, for example a field name or attribute|locale|catalog|channel|source"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "target_key"
+                    ],
+                    "description": "The one thing to restore; everything else is left as it is"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",

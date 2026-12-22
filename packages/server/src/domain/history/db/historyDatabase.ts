@@ -39,6 +39,14 @@ export type HistoryVersionDb = {
   merged_record: string | null;
 };
 
+/** What a change is about, without the values. */
+export type ChangeTargetDb = Pick<EntityChangeDb, 'entity_id' | 'kind' | 'target_key'> & {
+  sequence: number;
+  /** Whether the target existed before, and whether it did after */
+  had_old: boolean;
+  has_new: boolean;
+};
+
 /** A place in the changes of a run, in the order they were made. */
 export type ChangeCursor = { sequence: number; ordinal: number };
 
@@ -68,6 +76,13 @@ export type HistoryDatabase = {
     sequence: number,
     altLocales?: 'all' | readonly string[]
   ): Promise<{ version: HistoryVersionDb; changes: EntityChangeDb[] } | null>;
+  /** What the versions at `sequences` changed on the records, in order, without the values. */
+  listChangeTargets(
+    workspaceId: string,
+    entityIds: readonly string[],
+    sequences: readonly number[],
+    altLocales?: 'all' | readonly string[]
+  ): Promise<ChangeTargetDb[]>;
   /** The value changes a job run made, in the order it made them, after the cursor. */
   listValueChangesByJob(
     workspaceId: string,
