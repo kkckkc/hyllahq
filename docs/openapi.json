@@ -107611,7 +107611,8 @@
                               "no_text",
                               "unsupported",
                               "too_large",
-                              "failed"
+                              "failed",
+                              "pdf_failed"
                             ],
                             "type": "string"
                           },

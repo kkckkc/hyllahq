@@ -803,7 +803,9 @@
       linked to it, from the record or for many selected records in a background job. By default only
       attributes without a value are filled, localizable ones in a chosen locale. Each value found is a
       suggestion that names the file it came from and what in it says so, before and after it is
-      accepted. PDFs without a text layer, such as scans, are reported as unreadable.
+      accepted. PDFs without a text layer, such as scans, can be read by PDF-capable OpenAI models
+      and by OpenRouter, with managed OCR when needed. Providers that cannot read scans report the
+      limitation.
     - @id:hh.ai.image-tags
       Users who may edit assets can ask AI to suggest tags for an image, or for many selected images in
       a background job. Suggested tags are accepted or rejected on the asset or in the Suggested tags

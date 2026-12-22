@@ -89,9 +89,12 @@ The built-in provider can also read the files of a record (#53); plugin provider
 - `POST .../ai/extract` does the same for a selection of records, in a job of type `bulk.ai_extract`.
 - The model is asked once per file, only for what the files before did not tell, so each value has
   one source. The proposal keeps the file and a short quote (`source`), also after it is accepted.
-- The text of a PDF is extracted on the server (at most 50 pages and 60 000 characters); a PDF
-  without text, such as a scan, is reported. Images are sent as JPEG of at most 2048 px. Files over
-  20 MB are not read. The file's content is not stored with the proposal.
+- The text of a PDF is extracted on the server (at most 50 pages and 60 000 characters). When
+  no text is found, a valid PDF of at most 50 pages is sent to OpenAI's PDF-capable models or to
+  OpenRouter, which uses native PDF processing or managed OCR. OpenRouter's OCR may incur a separate
+  charge. Custom OpenAI-compatible endpoints use the extracted text and report a limitation for
+  scans. Images are sent as JPEG of at most 2048 px. Files over 20 MB are not read. The file's
+  content is not stored with the proposal.
 
 ## Image tags
 

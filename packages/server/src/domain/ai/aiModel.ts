@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 import type { AiModelProvider } from '@hyllahq/api-types/aiContract';
-import { chat } from '@tanstack/ai';
-import { createOpenaiChatCompletions } from '@tanstack/ai-openai';
-import { createOpenRouterText } from '@tanstack/ai-openrouter';
+import { chat, type AnyTextAdapter } from '@tanstack/ai';
+import { createOpenaiChat, createOpenaiChatCompletions } from '@tanstack/ai-openai';
+import { createOpenRouterResponsesText, createOpenRouterText } from '@tanstack/ai-openrouter';
 import type { AiConfig } from '../../config';
 import { createLogger } from '../../utils/logger';
 import { guardedLookup } from '../../utils/safeFetch';
@@ -35,12 +35,28 @@ export type ModelSettings = {
 /** An image as a model is given it, base64 encoded. */
 export type ModelImage = { mimeType: string; data: string };
 
+/** A PDF as a model is given it, base64 encoded. */
+export type ModelDocument = { filename: string; data: string };
+
+export class PdfInputUnsupportedError extends Error {
+  constructor() {
+    super(
+      'The PDF has no text layer and the configured AI provider or model cannot read scanned PDFs'
+    );
+  }
+}
+
+/** Custom OpenAI-compatible endpoints may only implement chat completions. */
+export const supportsPdfEndpoint = (settings: ModelSettings) =>
+  settings.provider === 'openrouter' || settings.baseUrl === null;
+
 export type ModelRequest = {
   settings: ModelSettings;
   system: string;
   prompt: string;
   /** Shown to the model after the prompt; it needs a model that reads images */
   images?: readonly ModelImage[];
+  document?: ModelDocument;
   signal: AbortSignal;
 };
 
@@ -150,36 +166,78 @@ const adapterOf = ({ provider, model, apiKey, baseUrl, guarded }: ModelSettings)
         ...(guarded ? { fetch: guardedFetch } : {})
       });
 
-export const askModel: AiModel = async ({ settings, system, prompt, images = [], signal }) => {
+const pdfAdapterOf = (settings: ModelSettings) => {
+  if (!supportsPdfEndpoint(settings)) throw new PdfInputUnsupportedError();
+  if (settings.provider === 'openrouter') {
+    return createOpenRouterResponsesText(settings.model as OpenRouterModelName, settings.apiKey, {
+      // OpenRouter picks native PDF input or Mistral OCR according to the routed model.
+      defaultModelOptions: { plugins: [{ id: 'file-parser', enabled: true }] }
+    });
+  }
+  const adapter = createOpenaiChat(settings.model as OpenAiModelName, settings.apiKey, {
+    baseURL: 'https://api.openai.com/v1',
+    defaultModelOptions: { store: false }
+  });
+  if (adapter.inputModalities && !adapter.inputModalities.includes('document')) {
+    throw new PdfInputUnsupportedError();
+  }
+  return adapter;
+};
+
+export const askModel: AiModel = async ({
+  settings,
+  system,
+  prompt,
+  images = [],
+  document,
+  signal
+}) => {
+  signal.throwIfAborted();
   const abortController = new AbortController();
   const abort = () => abortController.abort(signal.reason);
   signal.addEventListener('abort', abort, { once: true });
   try {
-    const result = await chat({
-      adapter: adapterOf(settings),
+    const result = await chat<AnyTextAdapter, undefined, false>({
+      adapter: document ? pdfAdapterOf(settings) : adapterOf(settings),
       systemPrompts: [system],
       messages: [
         {
           role: 'user',
           content:
-            images.length === 0
+            images.length === 0 && !document
               ? prompt
               : [
                   { type: 'text', content: prompt },
                   ...images.map(({ mimeType, data }) => ({
                     type: 'image' as const,
                     source: { type: 'data' as const, value: data, mimeType }
-                  }))
+                  })),
+                  ...(document
+                    ? [
+                        {
+                          type: 'document' as const,
+                          source: {
+                            type: 'data' as const,
+                            value: document.data,
+                            mimeType: 'application/pdf'
+                          },
+                          metadata: { filename: document.filename }
+                        }
+                      ]
+                    : [])
                 ]
         }
       ],
       ...(settings.temperature === null
         ? {}
         : { modelOptions: { temperature: settings.temperature } }),
+      // The SDK's error logger may receive request contents from provider errors.
+      ...(document ? { debug: false } : {}),
       abortController,
       threadId: randomUUID(),
       stream: false
     });
+    signal.throwIfAborted();
     return result.text;
   } finally {
     signal.removeEventListener('abort', abort);
