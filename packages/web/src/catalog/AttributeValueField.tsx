@@ -105,6 +105,7 @@ export const AttributeValueField = ({
       className={styles.attribute}
       invalid={error !== undefined}
       name={attribute.code}
+      data-attribute={attribute.id}
       data-selected={selected || undefined}
       data-proposed={proposed || undefined}
       data-review={sources.review || undefined}

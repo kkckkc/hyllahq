@@ -330,7 +330,15 @@ const newEntityRoute = createRoute({
 /** The tab of a record, and for the content tab the scope, locale and attribute to open at. */
 type EntitySearch = {
   draft?: string;
-  tab?: 'variants' | 'classification' | 'assets' | 'readiness' | 'signals' | 'comments' | 'history';
+  tab?:
+    | 'variants'
+    | 'inheritance'
+    | 'classification'
+    | 'assets'
+    | 'readiness'
+    | 'signals'
+    | 'comments'
+    | 'history';
   catalog?: string;
   channel?: string;
   locale?: string;
@@ -353,6 +361,7 @@ const entityRoute = createRoute({
     };
     return {
       ...(tab === 'variants' ||
+      tab === 'inheritance' ||
       tab === 'classification' ||
       tab === 'assets' ||
       tab === 'readiness' ||

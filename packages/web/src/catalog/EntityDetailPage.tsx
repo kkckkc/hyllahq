@@ -90,6 +90,8 @@ import { EntityAssetsPanel } from '../assets/EntityAssetsPanel';
 import { entityAssetsQuery } from '../assets/entityAssetQueries';
 import { QualityPanel } from '../quality/QualityPanel';
 import { HistoryPanel } from './HistoryPanel';
+import { requiredGaps } from './inheritance';
+import { InheritancePanel } from './InheritancePanel';
 import { VariantsPanel } from './VariantsPanel';
 import { displayValue, roleAtLevel } from './levelAttributes';
 import { signalSummaryQuery } from './signalsQueries';
@@ -153,6 +155,7 @@ export const EntityDetailPage = ({
   tab:
     | 'content'
     | 'variants'
+    | 'inheritance'
     | 'classification'
     | 'assets'
     | 'readiness'
@@ -416,12 +419,8 @@ export const EntityDetailPage = ({
         await invalidateAssetData(queryClient, workspace);
         await queryClient.invalidateQueries({ queryKey: ['entities'] });
       }
-      await queryClient.invalidateQueries({
-        queryKey: ['values', workspace, entityId]
-      });
-      await queryClient.invalidateQueries({
-        queryKey: ['values', workspace, 'readiness']
-      });
+      // The variants below inherit from the record, so their values are read again too
+      await queryClient.invalidateQueries({ queryKey: ['values', workspace] });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
     },
     onError: failure => setErrors({ page: errorMessage(failure) })
@@ -572,18 +571,21 @@ export const EntityDetailPage = ({
         return true;
       });
   }, [familyAttributes, levels, level]);
-  const { activeGroup, setMainElement, goToGroup } = useActiveGroup(sections);
-  // ...and shows the group of its attribute, once the groups are laid out
+  const { activeGroup, setMainElement, goToGroup, canScroll } = useActiveGroup(sections);
+  // ...and shows the field of its attribute, once the groups are laid out
   const focusedGroup = sections.find(section =>
     section.attributes.some(attribute => attribute.id === focus.attribute)
   )?.id;
   const shownFocus = useRef<string | null>(null);
   useEffect(() => {
     if (tab !== 'content' || focusedGroup === undefined) return;
+    // What needs attention is listed above the fields, so it has to be there before scrolling
+    if (!canScroll || validation.isPending) return;
     const key = `${focus.attribute}:${focusedGroup}`;
     if (shownFocus.current === key) return;
     shownFocus.current = key;
-    requestAnimationFrame(() => goToGroup(focusedGroup));
+    setSelectedId(focus.attribute ?? null);
+    requestAnimationFrame(() => goToGroup(focusedGroup, focus.attribute));
   });
 
   const byAttribute = useMemo(
@@ -979,6 +981,18 @@ export const EntityDetailPage = ({
               </span>
             </Link>
           )}
+          {inTree && level > 0 && (
+            <Link
+              to="/$workspace/catalog/$entityTypeId/$entityId"
+              params={{ workspace, entityTypeId, entityId }}
+              search={{ tab: 'inheritance' }}
+              activeOptions={{ exact: true }}
+              className={styles.section_tab}
+              aria-current={tab === 'inheritance' ? 'page' : undefined}
+            >
+              {t('catalog.inheritance')}
+            </Link>
+          )}
           <Link
             to="/$workspace/catalog/$entityTypeId/$entityId"
             params={{ workspace, entityTypeId, entityId }}
@@ -1137,6 +1151,41 @@ export const EntityDetailPage = ({
               canEdit={canEdit}
               locale={locale ?? ''}
               scope={scope}
+            />
+          ) : tab === 'inheritance' && inTree && level > 0 && definition ? (
+            <InheritancePanel
+              entityTypeId={entityTypeId}
+              entityId={entityId}
+              items={treeItems}
+              definition={definition}
+              attributes={familyAttributes.flatMap(section => section.attributes)}
+              allAttributes={attributes.data ?? []}
+              required={requiredGaps(validation.data?.issues ?? [], locale, scope)}
+              locale={locale}
+              scope={scope}
+              catalogs={catalogs.data ?? []}
+              channels={channelList}
+              pending={pending}
+              unsaved={pendingCount > 0}
+              canEdit={attribute =>
+                !save.isPending && canEditCell(valueCell(attribute, locale, scope), attribute)
+              }
+              onReset={attribute => {
+                const cell = valueCell(attribute, locale, scope);
+                setPending(current => ({
+                  ...current,
+                  [editKey(attribute.id, cell)]: {
+                    attribute,
+                    ...cell,
+                    draft: draftFromValue(attribute, undefined)
+                  }
+                }));
+              }}
+              onKeep={attribute => {
+                const key = editKey(attribute.id, valueCell(attribute, locale, scope));
+                setErrors(current => without(current, key));
+                setPending(current => without(current, key));
+              }}
             />
           ) : (
             <div className={styles.body}>

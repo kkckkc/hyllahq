@@ -831,6 +831,10 @@ variant, the editor holds the attributes set at its own level and the overridabl
 an overridable attribute offers an Override action, and an overridden one is marked and has Remove
 override. The other values that flow down are listed in an "Inherited from above" table with the
 level they come from and a link to edit them there. Attributes owned by a level below are not shown.
+A variant's Inheritance tab shows its attributes by the level that defines them, with a column per
+level from the root down saying whether the value is set, inherited, overridden, missing or not
+allowed there. Selecting a row explains the value, and an override can be reset, which is saved with
+the other changes of the record.
 A variant is
 moved to another parent at the same level from the more-actions menu. A new record can name a
 variant definition, which is how a tree starts.

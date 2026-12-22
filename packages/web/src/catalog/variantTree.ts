@@ -1,6 +1,7 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { EntityTreeItem } from '@hyllahq/api-types/entitiesContract';
 import type { VariantDefinition } from '@hyllahq/api-types/variantDefinitionsContract';
+import { t } from '../i18n/i18n';
 
 type Level = VariantDefinition['levels'][number];
 
@@ -11,6 +12,18 @@ export const ownerLevel = (levels: readonly Level[], attributeId: string) => {
   );
   return index + 1;
 };
+
+/** The name of a level of the tree: its axes, or the model for the root. */
+export const levelNameOf = (
+  { levels }: Pick<VariantDefinition, 'levels'>,
+  attributes: readonly Attribute[],
+  level: number
+) =>
+  level === 0
+    ? t('common.model')
+    : (levels[level - 1]?.axes
+        .map(id => attributes.find(attribute => attribute.id === id)?.label ?? id)
+        .join(' · ') ?? '');
 
 export const childrenOf = (items: readonly EntityTreeItem[], id: string) =>
   items.filter(item => item.parent_id === id);
