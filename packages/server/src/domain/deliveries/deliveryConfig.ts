@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import type { AmazonSettings } from '@hyllahq/api-types/amazon';
+import type { MerchantSettings } from '@hyllahq/api-types/googleMerchant';
 import type { DeliveryConfig, DeliveryMethod } from '@hyllahq/api-types/deliveriesContract';
 import { isPrivateAddress } from '../../utils/safeFetch';
 import { type SendOptions, webhookUrlProblem } from '../webhooks/webhookSender';
@@ -28,9 +29,10 @@ const needed = <T>(method: DeliveryMethod, field: string, value: T | undefined):
  */
 export const normalizeConfig = (method: DeliveryMethod, config: DeliveryConfig): DeliveryConfig => {
   switch (method) {
-    // Where it goes is in the Amazon settings
+    // Where it goes is in the Amazon or the Merchant settings
     case 'file':
     case 'amazon':
+    case 'google_merchant':
       return {};
     case 'http':
       return { url: needed(method, 'url', config.url) };
@@ -71,9 +73,12 @@ export const normalizeConfig = (method: DeliveryMethod, config: DeliveryConfig):
 export const destinationOf = (
   method: DeliveryMethod,
   config: DeliveryConfig,
-  amazon: AmazonSettings | null = null
+  amazon: AmazonSettings | null = null,
+  merchant: MerchantSettings | null = null
 ) => {
   switch (method) {
+    case 'google_merchant':
+      return JSON.stringify([method, merchant?.merchant_id, merchant?.data_source]);
     case 'amazon':
       return JSON.stringify([method, amazon?.marketplace_id, amazon?.seller_id, amazon?.client_id]);
     case 'file':
@@ -106,9 +111,10 @@ export const networkProblem = (
   options: NetworkOptions
 ): string | null => {
   switch (method) {
-    // The hosts are Amazon's
+    // The hosts are Amazon's and Google's
     case 'file':
     case 'amazon':
+    case 'google_merchant':
       return null;
     case 'http':
       return webhookUrlProblem(config.url ?? '', options);

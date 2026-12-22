@@ -34,6 +34,8 @@ export const reasonLabel = (reason: DeliveryRejection['reason']) => {
       return t('channels.deliveryDuplicateReason');
     case 'child':
       return t('channels.deliveryChildReason');
+    case 'refused':
+      return t('channels.deliveryRefusedReason', { message: reason.message });
   }
 };
 

@@ -25,6 +25,8 @@ export type DeliveryEnvironment = {
   publicAppUrl?: string;
   /** Replaces the hosts of Amazon, for tests. */
   amazonApiUrl?: string | undefined;
+  /** Replaces the Merchant API and the token endpoint of Google, for tests. */
+  merchantApiUrl?: string | undefined;
 };
 
 /** A message about a failure that is safe to store and show. */

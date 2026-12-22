@@ -375,5 +375,15 @@ export const channels = {
   amazonSearch: 'Search product types',
   amazonFind: 'Search',
   amazonAdd: 'Add {{name}}',
-  amazonNoProductTypes: 'No product type matches.'
+  amazonNoProductTypes: 'No product type matches.',
+  deliveryMethodMerchant: 'Google Merchant API',
+  deliveryFormatMerchant: 'Google Merchant Center products',
+  deliveryMerchantHint:
+    'Each delivery puts every product of the channel in Merchant Center, one request each, and the products Google refuses are listed with its reason. Archived records are deleted from Merchant Center. Add the service account as a user of the account with the API access it needs.',
+  merchantId: 'Merchant Center account number',
+  merchantDataSource: 'Data source (accounts/123/dataSources/456)',
+  merchantContentLanguage: 'Content language (such as sv)',
+  merchantFeedLabel: 'Feed label (such as SE)',
+  merchantServiceAccountKey: 'Service account key (JSON)',
+  deliveryRefusedReason: 'Refused by Google: {{message}}'
 };

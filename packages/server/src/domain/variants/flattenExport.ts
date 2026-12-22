@@ -73,7 +73,10 @@ export const loadExportShaping = async (
         };
   // Feeds and Amazon group variants under their root
   const feed = targets.some(
-    target => isFeedFormat(target.format) || target.format === 'amazon_listings'
+    target =>
+      isFeedFormat(target.format) ||
+      target.format === 'amazon_listings' ||
+      target.format === 'google_merchant'
   );
   const taxonomy = exportTaxonomy(db, channel);
   return { channel, locale, attributes, locales, images, feed, taxonomy };

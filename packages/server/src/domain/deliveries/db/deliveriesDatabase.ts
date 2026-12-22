@@ -9,6 +9,7 @@ import type {
   FastPath
 } from '@hyllahq/api-types/deliveriesContract';
 import type { AmazonIssue, AmazonItemStatusCode, AmazonSettings } from '@hyllahq/api-types/amazon';
+import type { MerchantSettings } from '@hyllahq/api-types/googleMerchant';
 import type { GdsnCommand, GdsnMessage, GdsnSettings, GdsnStatus } from '@hyllahq/api-types/gdsn';
 import type { GdsnItem } from '../gdsnItem';
 import type { JobRecurrence } from '../../jobs/jobRecurrence';
@@ -31,6 +32,8 @@ export type DeliveryTargetDb = {
   gdsn: GdsnSettings | null;
   /** The settings of an amazon_listings target. */
   amazon: AmazonSettings | null;
+  /** The settings of a google_merchant target. */
+  merchant: MerchantSettings | null;
   /** The fields whose changes are sent between full deliveries. */
   fast_path: FastPath | null;
   /** Encrypted with the installation's key. */

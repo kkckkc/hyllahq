@@ -12,6 +12,7 @@ import {
 import { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChannelDb } from '../locales/db/localesDatabase';
+import type { ListingDb } from '../listings/db/listingsDatabase';
 import { exportChannel } from '../channels/channelExport';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { loadLineage, recordListings } from '../listings/listingService';
@@ -37,6 +38,12 @@ import {
   sendAmazonListings
 } from './amazon/amazonDelivery';
 import { createSpApiClient } from './amazon/spApiClient';
+import { createMerchantClient } from './merchant/merchantApiClient';
+import {
+  deleteMerchantProducts,
+  prepareMerchantProducts,
+  sendMerchantProducts
+} from './merchant/merchantDelivery';
 import { prepareGdsnDiscontinue, prepareGdsnSend, zipOf, type GdsnSend } from './gdsnDelivery';
 import { storeDeliveryFile } from './senders/fileSender';
 import {
@@ -291,7 +298,11 @@ export const createDeliveryJob = (
       });
       context.signal.throwIfAborted();
 
-      if (target.method !== 'file' && target.method !== 'amazon') {
+      if (
+        target.method !== 'file' &&
+        target.method !== 'amazon' &&
+        target.method !== 'google_merchant'
+      ) {
         const sender = senders[target.method];
         await sendFiles(sender, {
           target,
@@ -378,6 +389,61 @@ export const createDeliveryJob = (
       return { records, bytes };
     };
 
+    /** Puts what changed in Merchant Center, or takes what was archived out of it. */
+    const sendMerchant = async (channel: ChannelDb, archived: readonly ListingDb[] = []) => {
+      if (releaseId !== null) {
+        throw new PermanentJobError('A Merchant Center target sends changes, not releases');
+      }
+      if (target.merchant === null) {
+        throw new PermanentJobError('The target has no Merchant Center settings');
+      }
+      const client = createMerchantClient({
+        settings: target.merchant,
+        secret: secretOf(target, env),
+        apiUrl: env.merchantApiUrl,
+        signal: context.signal
+      });
+      // Keeps the lease of a long delivery
+      const alive = () =>
+        context.commitChunk(async () => ({ checkpoint: context.checkpoint, done: 0 }));
+      if (started.delist) {
+        await deleteMerchantProducts(target, client, archived, alive);
+        const records = archived.length;
+        await saveOutcome({ status: 'succeeded', error: null, records, bytes: 0 });
+        return { records, bytes: 0 };
+      }
+      const prepared = await prepareMerchantProducts({
+        db,
+        target,
+        channel,
+        access: owner!.access,
+        publicAppUrl: env.publicAppUrl
+      });
+      rejections = prepared.rejections;
+      rejectedRecords = prepared.rejectedRecords;
+      if (rejectedRecords > 0) validationReach = reachAtStart(owner!.access, 'export');
+      if (prepared.products.length === 0) {
+        if (rejectedRecords > 0) throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
+        await saveOutcome({ status: 'succeeded', error: null, records: 0, bytes: 0 });
+        return { records: 0, bytes: 0 };
+      }
+      context.signal.throwIfAborted();
+      const sent = await sendMerchantProducts(client, prepared.products, alive);
+      rejections = [...prepared.rejections, ...sent.rejections];
+      rejectedRecords = new Set(rejections.map(item => item.entity_id)).size;
+      if (rejectedRecords > 0) validationReach = reachAtStart(owner!.access, 'export');
+      // Nothing was taken by Google, so there is nothing to call a delivery
+      if (sent.records === 0) throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
+      delivered = sent.held;
+      await saveOutcome({
+        status: 'succeeded',
+        error: null,
+        records: sent.records,
+        bytes: sent.bytes
+      });
+      return { records: sent.records, bytes: sent.bytes };
+    };
+
     try {
       owner = await runAccess(db, target.workspace_id, target.owner_user_id, {
         reach: target.reach,
@@ -394,6 +460,7 @@ export const createDeliveryJob = (
           return { records: 0, bytes: 0 };
         }
         if (target.format === 'amazon_listings') return await sendAmazon(channel);
+        if (target.format === 'google_merchant') return await sendMerchant(channel, pending);
         if (target.format === 'gdsn_xml') {
           const gdsn = await prepareGdsnDiscontinue(db, target, channel.code, new Set(delisted));
           return await sendGdsn(gdsn, pending.length);
@@ -433,6 +500,7 @@ export const createDeliveryJob = (
         return await send([file]);
       }
       if (target.format === 'amazon_listings') return await sendAmazon(channel);
+      if (target.format === 'google_merchant') return await sendMerchant(channel);
       if (target.format === 'gdsn_xml') {
         if (releaseId !== null) {
           throw new PermanentJobError('A GDSN target sends changes, not releases');

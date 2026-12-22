@@ -58103,7 +58103,8 @@
                           "http",
                           "s3",
                           "sftp",
-                          "amazon"
+                          "amazon",
+                          "google_merchant"
                         ],
                         "type": "string"
                       },
@@ -58115,7 +58116,8 @@
                           "openai_jsonl",
                           "bmecat_xml",
                           "gdsn_xml",
-                          "amazon_listings"
+                          "amazon_listings",
+                          "google_merchant"
                         ],
                         "type": "string"
                       },
@@ -58656,6 +58658,45 @@
                         ],
                         "description": "The settings of an amazon_listings target"
                       },
+                      "merchant": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "merchant_id": {
+                                "type": "string",
+                                "pattern": "^\\d{1,20}$",
+                                "description": "The Merchant Center account"
+                              },
+                              "data_source": {
+                                "type": "string",
+                                "pattern": "^accounts\\/\\d{1,20}\\/dataSources\\/\\d{1,20}$",
+                                "description": "The primary data source of the type API that the products are put in"
+                              },
+                              "content_language": {
+                                "type": "string",
+                                "pattern": "^[a-z]{2}$",
+                                "description": "The language of the products, as ISO 639-1"
+                              },
+                              "feed_label": {
+                                "type": "string",
+                                "pattern": "^[A-Z0-9_-]{1,20}$",
+                                "description": "The feed label of the products, usually the country they are sold in"
+                              }
+                            },
+                            "required": [
+                              "merchant_id",
+                              "data_source",
+                              "content_language",
+                              "feed_label"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The settings of a google_merchant target"
+                      },
                       "fast_path": {
                         "anyOf": [
                           {
@@ -58699,7 +58740,7 @@
                       },
                       "has_secret": {
                         "type": "boolean",
-                        "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token). It is never returned"
+                        "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). It is never returned"
                       },
                       "enabled": {
                         "type": "boolean",
@@ -59087,6 +59128,7 @@
                       "output_template",
                       "gdsn",
                       "amazon",
+                      "merchant",
                       "fast_path",
                       "rollback_enabled",
                       "has_secret",
@@ -59144,7 +59186,8 @@
                       "http",
                       "s3",
                       "sftp",
-                      "amazon"
+                      "amazon",
+                      "google_merchant"
                     ],
                     "type": "string"
                   },
@@ -59156,7 +59199,8 @@
                       "openai_jsonl",
                       "bmecat_xml",
                       "gdsn_xml",
-                      "amazon_listings"
+                      "amazon_listings",
+                      "google_merchant"
                     ],
                     "type": "string",
                     "default": "json"
@@ -59701,6 +59745,45 @@
                     ],
                     "default": null
                   },
+                  "merchant": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "merchant_id": {
+                            "type": "string",
+                            "pattern": "^\\d{1,20}$",
+                            "description": "The Merchant Center account"
+                          },
+                          "data_source": {
+                            "type": "string",
+                            "pattern": "^accounts\\/\\d{1,20}\\/dataSources\\/\\d{1,20}$",
+                            "description": "The primary data source of the type API that the products are put in"
+                          },
+                          "content_language": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2}$",
+                            "description": "The language of the products, as ISO 639-1"
+                          },
+                          "feed_label": {
+                            "type": "string",
+                            "pattern": "^[A-Z0-9_-]{1,20}$",
+                            "description": "The feed label of the products, usually the country they are sold in"
+                          }
+                        },
+                        "required": [
+                          "merchant_id",
+                          "data_source",
+                          "content_language",
+                          "feed_label"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
                   "fast_path": {
                     "anyOf": [
                       {
@@ -59860,7 +59943,8 @@
                         "http",
                         "s3",
                         "sftp",
-                        "amazon"
+                        "amazon",
+                        "google_merchant"
                       ],
                       "type": "string"
                     },
@@ -59872,7 +59956,8 @@
                         "openai_jsonl",
                         "bmecat_xml",
                         "gdsn_xml",
-                        "amazon_listings"
+                        "amazon_listings",
+                        "google_merchant"
                       ],
                       "type": "string"
                     },
@@ -60413,6 +60498,45 @@
                       ],
                       "description": "The settings of an amazon_listings target"
                     },
+                    "merchant": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "merchant_id": {
+                              "type": "string",
+                              "pattern": "^\\d{1,20}$",
+                              "description": "The Merchant Center account"
+                            },
+                            "data_source": {
+                              "type": "string",
+                              "pattern": "^accounts\\/\\d{1,20}\\/dataSources\\/\\d{1,20}$",
+                              "description": "The primary data source of the type API that the products are put in"
+                            },
+                            "content_language": {
+                              "type": "string",
+                              "pattern": "^[a-z]{2}$",
+                              "description": "The language of the products, as ISO 639-1"
+                            },
+                            "feed_label": {
+                              "type": "string",
+                              "pattern": "^[A-Z0-9_-]{1,20}$",
+                              "description": "The feed label of the products, usually the country they are sold in"
+                            }
+                          },
+                          "required": [
+                            "merchant_id",
+                            "data_source",
+                            "content_language",
+                            "feed_label"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The settings of a google_merchant target"
+                    },
                     "fast_path": {
                       "anyOf": [
                         {
@@ -60456,7 +60580,7 @@
                     },
                     "has_secret": {
                       "type": "boolean",
-                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token). It is never returned"
+                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). It is never returned"
                     },
                     "enabled": {
                       "type": "boolean",
@@ -60844,6 +60968,7 @@
                     "output_template",
                     "gdsn",
                     "amazon",
+                    "merchant",
                     "fast_path",
                     "rollback_enabled",
                     "has_secret",
@@ -60910,7 +61035,8 @@
                       "http",
                       "s3",
                       "sftp",
-                      "amazon"
+                      "amazon",
+                      "google_merchant"
                     ],
                     "type": "string"
                   },
@@ -60922,7 +61048,8 @@
                       "openai_jsonl",
                       "bmecat_xml",
                       "gdsn_xml",
-                      "amazon_listings"
+                      "amazon_listings",
+                      "google_merchant"
                     ],
                     "type": "string"
                   },
@@ -61462,6 +61589,44 @@
                       }
                     ]
                   },
+                  "merchant": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "merchant_id": {
+                            "type": "string",
+                            "pattern": "^\\d{1,20}$",
+                            "description": "The Merchant Center account"
+                          },
+                          "data_source": {
+                            "type": "string",
+                            "pattern": "^accounts\\/\\d{1,20}\\/dataSources\\/\\d{1,20}$",
+                            "description": "The primary data source of the type API that the products are put in"
+                          },
+                          "content_language": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2}$",
+                            "description": "The language of the products, as ISO 639-1"
+                          },
+                          "feed_label": {
+                            "type": "string",
+                            "pattern": "^[A-Z0-9_-]{1,20}$",
+                            "description": "The feed label of the products, usually the country they are sold in"
+                          }
+                        },
+                        "required": [
+                          "merchant_id",
+                          "data_source",
+                          "content_language",
+                          "feed_label"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "fast_path": {
                     "anyOf": [
                       {
@@ -61621,7 +61786,8 @@
                         "http",
                         "s3",
                         "sftp",
-                        "amazon"
+                        "amazon",
+                        "google_merchant"
                       ],
                       "type": "string"
                     },
@@ -61633,7 +61799,8 @@
                         "openai_jsonl",
                         "bmecat_xml",
                         "gdsn_xml",
-                        "amazon_listings"
+                        "amazon_listings",
+                        "google_merchant"
                       ],
                       "type": "string"
                     },
@@ -62174,6 +62341,45 @@
                       ],
                       "description": "The settings of an amazon_listings target"
                     },
+                    "merchant": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "merchant_id": {
+                              "type": "string",
+                              "pattern": "^\\d{1,20}$",
+                              "description": "The Merchant Center account"
+                            },
+                            "data_source": {
+                              "type": "string",
+                              "pattern": "^accounts\\/\\d{1,20}\\/dataSources\\/\\d{1,20}$",
+                              "description": "The primary data source of the type API that the products are put in"
+                            },
+                            "content_language": {
+                              "type": "string",
+                              "pattern": "^[a-z]{2}$",
+                              "description": "The language of the products, as ISO 639-1"
+                            },
+                            "feed_label": {
+                              "type": "string",
+                              "pattern": "^[A-Z0-9_-]{1,20}$",
+                              "description": "The feed label of the products, usually the country they are sold in"
+                            }
+                          },
+                          "required": [
+                            "merchant_id",
+                            "data_source",
+                            "content_language",
+                            "feed_label"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The settings of a google_merchant target"
+                    },
                     "fast_path": {
                       "anyOf": [
                         {
@@ -62217,7 +62423,7 @@
                     },
                     "has_secret": {
                       "type": "boolean",
-                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token). It is never returned"
+                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). It is never returned"
                     },
                     "enabled": {
                       "type": "boolean",
@@ -62605,6 +62811,7 @@
                     "output_template",
                     "gdsn",
                     "amazon",
+                    "merchant",
                     "fast_path",
                     "rollback_enabled",
                     "has_secret",
@@ -63814,6 +64021,22 @@
                                 "required": [
                                   "code"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "const": "refused"
+                                  },
+                                  "message": {
+                                    "type": "string",
+                                    "maxLength": 1000
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "message"
+                                ]
                               }
                             ]
                           }
@@ -64417,7 +64640,8 @@
                                   "openai_jsonl",
                                   "bmecat_xml",
                                   "gdsn_xml",
-                                  "amazon_listings"
+                                  "amazon_listings",
+                                  "google_merchant"
                                 ],
                                 "type": "string"
                               },
@@ -64885,7 +65109,8 @@
                                     "openai_jsonl",
                                     "bmecat_xml",
                                     "gdsn_xml",
-                                    "amazon_listings"
+                                    "amazon_listings",
+                                    "google_merchant"
                                   ],
                                   "type": "string"
                                 },
@@ -65318,7 +65543,8 @@
                                   "openai_jsonl",
                                   "bmecat_xml",
                                   "gdsn_xml",
-                                  "amazon_listings"
+                                  "amazon_listings",
+                                  "google_merchant"
                                 ],
                                 "type": "string"
                               },
@@ -65838,7 +66064,8 @@
                                   "openai_jsonl",
                                   "bmecat_xml",
                                   "gdsn_xml",
-                                  "amazon_listings"
+                                  "amazon_listings",
+                                  "google_merchant"
                                 ],
                                 "type": "string"
                               },
@@ -66495,6 +66722,22 @@
                                             "required": [
                                               "code"
                                             ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "code": {
+                                                "const": "refused"
+                                              },
+                                              "message": {
+                                                "type": "string",
+                                                "maxLength": 1000
+                                              }
+                                            },
+                                            "required": [
+                                              "code",
+                                              "message"
+                                            ]
                                           }
                                         ]
                                       }
@@ -66837,7 +67080,8 @@
                                   "openai_jsonl",
                                   "bmecat_xml",
                                   "gdsn_xml",
-                                  "amazon_listings"
+                                  "amazon_listings",
+                                  "google_merchant"
                                 ],
                                 "type": "string"
                               },
@@ -67289,7 +67533,8 @@
                                   "openai_jsonl",
                                   "bmecat_xml",
                                   "gdsn_xml",
-                                  "amazon_listings"
+                                  "amazon_listings",
+                                  "google_merchant"
                                 ],
                                 "type": "string"
                               },
@@ -67741,7 +67986,8 @@
                                   "openai_jsonl",
                                   "bmecat_xml",
                                   "gdsn_xml",
-                                  "amazon_listings"
+                                  "amazon_listings",
+                                  "google_merchant"
                                 ],
                                 "type": "string"
                               },
@@ -68644,7 +68890,8 @@
                                   "openai_jsonl",
                                   "bmecat_xml",
                                   "gdsn_xml",
-                                  "amazon_listings"
+                                  "amazon_listings",
+                                  "google_merchant"
                                 ],
                                 "type": "string"
                               },

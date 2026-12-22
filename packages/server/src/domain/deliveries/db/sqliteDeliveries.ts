@@ -23,6 +23,7 @@ const mapTarget = (row: Record<string, unknown>): DeliveryTargetDb => ({
   output_template: parse(row['output_template']),
   gdsn: parse(row['gdsn']),
   amazon: parse(row['amazon']),
+  merchant: parse(row['merchant']),
   fast_path: parse(row['fast_path']),
   enabled: row['enabled'] === 1,
   recurrence: parse(row['recurrence']),
@@ -82,8 +83,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
          config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
-         created_at, updated_at, validation_rules, output_template, gdsn, amazon, fast_path)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         created_at, updated_at, validation_rules, output_template, gdsn, amazon, fast_path, merchant)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         target.id,
         target.workspace_id,
@@ -105,7 +106,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         json(target.output_template),
         json(target.gdsn),
         json(target.amazon),
-        json(target.fast_path)
+        json(target.fast_path),
+        json(target.merchant)
       ]
     );
   }
@@ -116,7 +118,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         `UPDATE delivery_target SET name = ?, method = ?, format = ?, locale = ?, config = ?,
            secret_encrypted = ?, enabled = ?, recurrence = ?, owner_user_id = ?, reach = ?,
            schedule_id = ?, updated_at = ?, validation_rules = ?, output_template = ?,
-           gdsn = ?, amazon = ?, fast_path = ?
+           gdsn = ?, amazon = ?, fast_path = ?, merchant = ?
          WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
         [
           target.name,
@@ -136,6 +138,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
           json(target.gdsn),
           json(target.amazon),
           json(target.fast_path),
+          json(target.merchant),
           target.workspace_id,
           target.channel_code,
           target.id

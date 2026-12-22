@@ -47,8 +47,10 @@ export const targetVersion = (target: DeliveryTargetDb) =>
     ...(target.output_template === null ? [] : [target.output_template])
   ]);
 
-export const describeTarget = ({ method, config, amazon }: DeliveryTargetDb) => {
+export const describeTarget = ({ method, config, amazon, merchant }: DeliveryTargetDb) => {
   switch (method) {
+    case 'google_merchant':
+      return `Merchant Center ${merchant?.merchant_id ?? ''}`.trim();
     case 'amazon':
       return `Amazon ${amazon?.seller_id ?? ''}`.trim();
     case 'file':

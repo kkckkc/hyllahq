@@ -707,6 +707,9 @@ The file replaces the whole feed, so a release of some products removes the othe
 a feed target cannot be rolled back. A release froze its image links, so those of images rendered
 again since no longer work.
 
+To push the products straight to Merchant Center instead of a file, use the method and format
+`google_merchant`; see [Google Merchant API](docs/agent-feeds.md#google-merchant-api).
+
 ### Amazon listings
 
 A delivery target with the method `amazon` and the format `amazon_listings` lists what a channel

@@ -381,5 +381,15 @@ export const channels: Translation<typeof en.channels> = {
   amazonSearch: 'Sök produkttyper',
   amazonFind: 'Sök',
   amazonAdd: 'Lägg till {{name}}',
-  amazonNoProductTypes: 'Ingen produkttyp matchar.'
+  amazonNoProductTypes: 'Ingen produkttyp matchar.',
+  deliveryMethodMerchant: 'Google Merchant API',
+  deliveryFormatMerchant: 'Produkter i Google Merchant Center',
+  deliveryMerchantHint:
+    'Varje leverans lägger kanalens alla produkter i Merchant Center, en förfrågan per produkt, och de produkter som Google avvisar listas med sin orsak. Arkiverade poster tas bort från Merchant Center. Lägg till tjänstekontot som användare av kontot med den API-åtkomst det behöver.',
+  merchantId: 'Kontonummer i Merchant Center',
+  merchantDataSource: 'Datakälla (accounts/123/dataSources/456)',
+  merchantContentLanguage: 'Innehållsspråk (till exempel sv)',
+  merchantFeedLabel: 'Flödesetikett (till exempel SE)',
+  merchantServiceAccountKey: 'Nyckel till tjänstekonto (JSON)',
+  deliveryRefusedReason: 'Avvisad av Google: {{message}}'
 };
