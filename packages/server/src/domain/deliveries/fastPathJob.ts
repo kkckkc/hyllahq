@@ -100,6 +100,7 @@ export const createFastPathJob = (
       !supportsFastPath(method, format) ||
       method === 'file' ||
       method === 'amazon' ||
+      method === 'google_merchant' ||
       (format !== 'json' && format !== 'csv')
     ) {
       throw new PermanentJobError('The target does not take a fast path');

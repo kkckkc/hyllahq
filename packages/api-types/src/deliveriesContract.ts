@@ -9,11 +9,19 @@ import {
 } from './amazon';
 import { columnSourceSchema } from './deliveryColumns';
 import { gdsnItemStatusSchema, gdsnResponseResultSchema, gdsnSettingsSchema } from './gdsn';
+import { merchantSettingsSchema } from './googleMerchant';
 
 export const DELIVERY_JOB_TYPE = 'delivery.channel';
 export const DELIVERY_ALL_REJECTED_MESSAGE = 'No records passed delivery validation';
 
-export const DELIVERY_METHODS = ['file', 'http', 's3', 'sftp', 'amazon'] as const;
+export const DELIVERY_METHODS = [
+  'file',
+  'http',
+  's3',
+  'sftp',
+  'amazon',
+  'google_merchant'
+] as const;
 export const deliveryMethodSchema = z.enum(DELIVERY_METHODS);
 export type DeliveryMethod = z.infer<typeof deliveryMethodSchema>;
 
@@ -22,7 +30,8 @@ export type DeliveryMethod = z.infer<typeof deliveryMethodSchema>;
  * product feed, as JSON Lines, and bmecat_xml a BMEcat 2005 catalog with ETIM classification.
  * gdsn_xml sends the records that are new or changed to a GDSN data pool, as GS1 XML 3.1.
  * amazon_listings keeps Amazon listings up to date through the Selling Partner API, and goes with
- * the amazon method only.
+ * the amazon method only. google_merchant puts products in Google Merchant Center through the
+ * Merchant API, and goes with the google_merchant method only.
  */
 export const DELIVERY_FORMATS = [
   'json',
@@ -31,7 +40,8 @@ export const DELIVERY_FORMATS = [
   'openai_jsonl',
   'bmecat_xml',
   'gdsn_xml',
-  'amazon_listings'
+  'amazon_listings',
+  'google_merchant'
 ] as const;
 export const deliveryFormatSchema = z.enum(DELIVERY_FORMATS);
 export type DeliveryFormat = z.infer<typeof deliveryFormatSchema>;
@@ -206,7 +216,8 @@ const rejectionReasonSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('allowed_values') }),
   z.object({ code: z.literal('format') }),
   z.object({ code: z.literal('duplicate') }),
-  z.object({ code: z.literal('child') })
+  z.object({ code: z.literal('child') }),
+  z.object({ code: z.literal('refused'), message: z.string().max(1000) })
 ]);
 export const deliveryRejectionSchema = z.object({
   entity_id: z.string(),
@@ -260,6 +271,7 @@ export const deliveryTargetSchema = z.object({
     .describe('The columns or fields of the file, in order; null sends the whole shaped export'),
   gdsn: gdsnSettingsSchema.nullable().describe('The settings of a gdsn_xml target'),
   amazon: amazonSettingsSchema.nullable().describe('The settings of an amazon_listings target'),
+  merchant: merchantSettingsSchema.nullable().describe('The settings of a google_merchant target'),
   fast_path: fastPathSchema
     .nullable()
     .describe(
@@ -269,7 +281,7 @@ export const deliveryTargetSchema = z.object({
   has_secret: z
     .boolean()
     .describe(
-      'Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token). It is never returned'
+      'Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp, the client secret and refresh token of amazon (as JSON with client_secret and refresh_token), the key of the service account of google_merchant (the JSON file Google gives, with client_email and private_key). It is never returned'
     ),
   enabled: z.boolean().describe('A disabled target is not delivered on its schedule'),
   recurrence: deliveryRecurrenceSchema.nullable().describe('Null for manual deliveries only'),
@@ -324,6 +336,7 @@ export const deliveriesContract = {
           output_template: outputTemplateSchema.nullable().default(null),
           gdsn: gdsnSettingsSchema.nullable().default(null),
           amazon: amazonSettingsSchema.nullable().default(null),
+          merchant: merchantSettingsSchema.nullable().default(null),
           fast_path: fastPathSchema
             .nullable()
             .default(null)
@@ -359,6 +372,7 @@ export const deliveriesContract = {
             .describe('Replaces the template. Send null to send the whole shaped export again'),
           gdsn: gdsnSettingsSchema.nullable().optional(),
           amazon: amazonSettingsSchema.nullable().optional(),
+          merchant: merchantSettingsSchema.nullable().optional(),
           fast_path: fastPathSchema
             .nullable()
             .optional()

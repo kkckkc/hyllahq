@@ -73,6 +73,7 @@ for (const { driver, create, skip } of databases) {
       output_template: null,
       gdsn: null,
       amazon: null,
+      merchant: null,
       fast_path: null,
       secret_encrypted: 'encrypted',
       enabled: true,
@@ -303,6 +304,23 @@ for (const { driver, create, skip } of databases) {
       await db.locales.deleteChannel('default', 'web');
       expect(await db.releases.getSummary('default', 'web', id)).toBeNull();
       expect(await db.deliveries.listRuns(target.id, 10)).toEqual([]);
+    });
+
+    it('stores the settings of a merchant target', async () => {
+      const merchant = {
+        merchant_id: '42',
+        data_source: 'accounts/42/dataSources/7',
+        content_language: 'sv',
+        feed_label: 'SE'
+      };
+      const target = newTarget({ method: 'google_merchant', format: 'google_merchant', merchant });
+      await db.deliveries.createTarget(target);
+      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ merchant });
+
+      const changed = { ...merchant, feed_label: 'NO' };
+      await db.deliveries.updateTarget({ ...target, merchant: changed });
+      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ merchant: changed });
+      expect((await db.deliveries.getTargetById(newTarget().id))?.merchant ?? null).toBeNull();
     });
 
     it('stores what an amazon target listed, and its schemas, until the target goes', async () => {

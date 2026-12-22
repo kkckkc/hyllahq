@@ -52,6 +52,7 @@ import {
 import { describeProductType, loadProductType } from './amazon/amazonSchema';
 import { amazonStatusOf } from './amazon/amazonStatus';
 import { amazonSecretSchema, createSpApiClient, type SpApiClient } from './amazon/spApiClient';
+import { merchantSecretSchema } from '@hyllahq/api-types/googleMerchant';
 import { DeliveryError } from './deliveryErrors';
 import { applyGdsnResponse, gdsnStatusOf } from './gdsnResponses';
 import { GdsnResponseError, MAX_RESPONSE_BYTES, parseGdsnResponse } from './gdsnResponse';
@@ -75,6 +76,11 @@ const refuseFeedRollback = (target: DeliveryTargetDb, tracked: boolean) => {
   }
   if (tracked && target.format === 'amazon_listings') {
     throw badRequest('An Amazon delivery cannot be rolled back; turn rollback tracking off');
+  }
+  if (tracked && target.format === 'google_merchant') {
+    throw badRequest(
+      'A Merchant Center delivery cannot be rolled back; turn rollback tracking off'
+    );
   }
   if (tracked && target.format === 'gdsn_xml') {
     throw badRequest('A GDSN delivery cannot be rolled back; turn rollback tracking off');
@@ -196,6 +202,7 @@ const toApiTargets = async (
         output_template: target.output_template,
         gdsn: target.gdsn,
         amazon: target.amazon,
+        merchant: target.merchant,
         fast_path: target.fast_path,
         rollback_enabled: (await context.db.releases.getRollbackState(target.id)) !== null,
         has_secret: target.secret_encrypted !== null,
@@ -225,6 +232,7 @@ type TargetInput = Partial<
     | 'output_template'
     | 'gdsn'
     | 'amazon'
+    | 'merchant'
     | 'fast_path'
   >
 > & { secret?: string | null };
@@ -288,6 +296,32 @@ const checkAmazon = (
   }
 };
 
+/** Refuses settings a Merchant Center target cannot deliver with. */
+const checkMerchant = (
+  merchant: DeliveryTargetDb['merchant'],
+  template: DeliveryTargetDb['output_template'],
+  secret: string | null | undefined
+) => {
+  if (merchant === null) throw badRequest('A Merchant Center target needs its Merchant settings');
+  if (!merchant.data_source.startsWith(`accounts/${merchant.merchant_id}/`)) {
+    throw badRequest('The data source belongs to another Merchant Center account');
+  }
+  const unknown = template?.find(column => !isGoogleFeedName(column.name));
+  if (unknown !== undefined) {
+    throw badRequest(`${unknown.name} is not an attribute of a Google Shopping feed`);
+  }
+  if (typeof secret !== 'string') return;
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(secret);
+  } catch {
+    // Refused below, without repeating the credential
+  }
+  if (!merchantSecretSchema.safeParse(parsed).success) {
+    throw badRequest('The credential must be the JSON key of a service account');
+  }
+};
+
 /** Refuses a fast path the target cannot send. */
 const checkFastPath = ({ method, format, fast_path, output_template }: DeliveryTargetDb) => {
   if (fast_path === null) return;
@@ -341,6 +375,15 @@ const prepareTarget = async (
   if ((format === 'amazon_listings') !== (method === 'amazon')) {
     throw badRequest('The amazon method and the amazon_listings format go together');
   }
+  if ((format === 'google_merchant') !== (method === 'google_merchant')) {
+    throw badRequest('The google_merchant method and the google_merchant format go together');
+  }
+  const merchant =
+    format === 'google_merchant'
+      ? input.merchant === undefined
+        ? (existing?.merchant ?? null)
+        : input.merchant
+      : null;
   const amazon =
     format === 'amazon_listings'
       ? input.amazon === undefined
@@ -352,8 +395,8 @@ const prepareTarget = async (
   const sameDestination =
     existing !== null &&
     existing.method === method &&
-    destinationOf(existing.method, existing.config, existing.amazon) ===
-      destinationOf(method, config, amazon);
+    destinationOf(existing.method, existing.config, existing.amazon, existing.merchant) ===
+      destinationOf(method, config, amazon, merchant);
   let secret = sameDestination ? existing.secret_encrypted : null;
   if (!needsSecret(method)) {
     if (typeof input.secret === 'string') throw badRequest('The file method takes no credential');
@@ -395,6 +438,7 @@ const prepareTarget = async (
         : input.gdsn
       : null;
   if (format === 'amazon_listings') checkAmazon(amazon, outputTemplate, input.secret);
+  if (format === 'google_merchant') checkMerchant(merchant, outputTemplate, input.secret);
   if (format === 'gdsn_xml') {
     await checkGdsn(context, workspace, channel, method, gdsn, outputTemplate);
   }
@@ -413,6 +457,7 @@ const prepareTarget = async (
     output_template: outputTemplate,
     gdsn,
     amazon,
+    merchant,
     fast_path: input.fast_path === undefined ? (existing?.fast_path ?? null) : input.fast_path,
     secret_encrypted: needsSecret(method) ? secret : null,
     enabled: input.enabled ?? existing?.enabled ?? true,
@@ -565,6 +610,9 @@ const router = base.router({
           }
           if (target.format === 'amazon_listings') {
             throw badRequest('An Amazon target sends changes, not releases');
+          }
+          if (target.format === 'google_merchant') {
+            throw badRequest('A Merchant Center target sends changes, not releases');
           }
           requireReleaseAccess(context.event.context.access!);
           const release = found(

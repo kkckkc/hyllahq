@@ -31,6 +31,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { amazonDraftOf, amazonSettingsOf } from './amazonDraft';
 import { AmazonSettingsFields } from './AmazonSettingsFields';
+import { merchantDraftOf, merchantSettingsOf } from './merchantDraft';
+import { MerchantSettingsFields } from './MerchantSettingsFields';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { useCan } from '../auth/workspaceAccess';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -59,6 +61,9 @@ export const METHOD_LABELS = {
   },
   get amazon() {
     return t('channels.deliveryMethodAmazon');
+  },
+  get google_merchant() {
+    return t('channels.deliveryMethodMerchant');
   }
 };
 
@@ -69,7 +74,8 @@ export const FORMAT_NAMES: Record<DeliveryFormat, () => string> = {
   openai_jsonl: () => t('channels.deliveryFormatOpenAi'),
   bmecat_xml: () => t('channels.deliveryFormatBmecat'),
   gdsn_xml: () => t('channels.deliveryFormatGdsn'),
-  amazon_listings: () => t('channels.deliveryFormatAmazon')
+  amazon_listings: () => t('channels.deliveryFormatAmazon'),
+  google_merchant: () => t('channels.deliveryFormatMerchant')
 };
 
 const FEED_HINTS: Record<FeedFormat, () => string> = {
@@ -138,6 +144,9 @@ const SECRET_LABELS = {
   },
   get amazon() {
     return t('channels.amazonClientSecret');
+  },
+  get google_merchant() {
+    return t('channels.merchantServiceAccountKey');
   }
 };
 
@@ -192,22 +201,30 @@ export const DeliveryTargetDialog = ({
   const [gdsn, setGdsn] = useState(() => gdsnDraftOf(target?.gdsn ?? null));
   const [amazon, setAmazon] = useState(() => amazonDraftOf(target?.amazon ?? null));
   const [refreshToken, setRefreshToken] = useState('');
+  const [merchant, setMerchant] = useState(() => merchantDraftOf(target?.merchant ?? null));
   const isAmazon = format === 'amazon_listings';
+  const isMerchant = format === 'google_merchant';
   const [fastPath, setFastPath] = useState(target?.fast_path ?? null);
   const canFastPath = supportsFastPath(method, format);
-  // Neither a feed, a GDSN, an Amazon nor a fast path target can be rolled back
+  // Neither a feed, a GDSN, an Amazon, a Merchant Center nor a fast path target can be rolled back
   const noRollback =
-    isFeedFormat(format) || format === 'gdsn_xml' || isAmazon || (canFastPath && fastPath !== null);
-  // The Amazon method and format only go together
+    isFeedFormat(format) ||
+    format === 'gdsn_xml' ||
+    isAmazon ||
+    isMerchant ||
+    (canFastPath && fastPath !== null);
+  // The Amazon and the Merchant Center methods only go with their own formats
   const changeMethod = (next: DeliveryMethod) => {
     setMethod(next);
     if (next === 'amazon') setFormat('amazon_listings');
-    else if (isAmazon) setFormat('json');
+    else if (next === 'google_merchant') setFormat('google_merchant');
+    else if (isAmazon || isMerchant) setFormat('json');
   };
   const changeFormat = (next: DeliveryFormat) => {
     setFormat(next);
     if (next === 'amazon_listings') setMethod('amazon');
-    else if (method === 'amazon') setMethod('file');
+    else if (next === 'google_merchant') setMethod('google_merchant');
+    else if (method === 'amazon' || method === 'google_merchant') setMethod('file');
   };
   const [rules, setRules] = useState<DeliveryRuleRow[]>(() =>
     (target?.validation_rules ?? []).map(({ max_length, allowed_values, ...rule }) => ({
@@ -251,6 +268,7 @@ export const DeliveryTargetDialog = ({
         validation_rules: validationRulesOf(rules),
         output_template: columns === null || isAmazon ? null : templateOf(columns),
         amazon: isAmazon ? amazonSettingsOf(amazon) : null,
+        merchant: isMerchant ? merchantSettingsOf(merchant) : null,
         gdsn: format === 'gdsn_xml' ? gdsnSettingsOf(gdsn, method === 'sftp') : null,
         fast_path: canFastPath ? fastPath : null,
         // Tracking is turned off when a target becomes one that cannot be rolled back
@@ -331,6 +349,7 @@ export const DeliveryTargetDialog = ({
               <p className={styles.muted}>{t('channels.deliveryGdsnHint')}</p>
             )}
             {isAmazon && <p className={styles.muted}>{t('channels.deliveryAmazonHint')}</p>}
+            {isMerchant && <p className={styles.muted}>{t('channels.deliveryMerchantHint')}</p>}
             <TextField label={t('common.locale')} value={locale} onChange={setLocale} />
             {canConfigureRollback && !noRollback && (
               <Field>
@@ -441,6 +460,7 @@ export const DeliveryTargetDialog = ({
                 onChange={setAmazon}
               />
             )}
+            {isMerchant && <MerchantSettingsFields draft={merchant} onChange={setMerchant} />}
             {secretLabel !== null && (
               <Field>
                 <FieldLabel>{secretLabel}</FieldLabel>
@@ -527,7 +547,13 @@ export const DeliveryTargetDialog = ({
                 channel={channel}
                 rows={columns}
                 onChange={setColumns}
-                feed={isFeedFormat(format) || format === 'gdsn_xml' ? format : null}
+                feed={
+                  isFeedFormat(format) || format === 'gdsn_xml'
+                    ? format
+                    : isMerchant
+                      ? 'google_xml'
+                      : null
+                }
               />
             )}
             <DeliveryRuleEditor rows={rules} onChange={setRules} />

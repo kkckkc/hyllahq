@@ -105,3 +105,29 @@ the main product data. To do that, make a second target whose layout has `id` an
 attributes, but note that it is checked like any Shopping feed, so it also needs the required
 attributes. Google's guide names the parts of `consumer_notice` as above, while one of its help
 pages writes `consumer_notice_type` and `consumer_notice_message`; check which your account takes.
+
+## Google Merchant API
+
+A delivery target with the method and format Google Merchant API puts the products of a channel in a
+Merchant Center account, in place of a file. It takes the layout and the checks of the
+[Google Shopping feed](../README.md#google-shopping-feed), so the values are named as Google names
+them.
+
+To set one up:
+
+1. In Google Cloud, enable the Merchant API, create a service account and download its JSON key.
+2. In Merchant Center, add the service account as a user of the account, with API access.
+3. Create a primary data source of the type API, and give its name, `accounts/<account>/dataSources/<id>`.
+4. Give the target the account number, the data source, the language of the products and their feed
+   label (usually a country code), and paste the JSON key as its credential.
+
+Each delivery sends every product with one request each. What Google refuses is shown in the history
+of the delivery, with Google's reason, and the other products go on. Archived records are deleted. A
+product is named by its `id`, so a layout must not change the `id` of a record that was sent.
+
+The attributes of the Shopping feed that the API has a place for are sent: text, repeated values
+such as `gtin` and `size`, prices, dates, `availability`, `condition`, `age_group`, `gender`, the
+custom labels and the images. The others, such as `shipping`, `tax` and the agent attributes, are
+left out. The mapping follows Google's reference and has not been run against Google. Releases and
+rollback are not supported, and the problems Google finds after taking a product are not fetched.
+`GOOGLE_MERCHANT_API_URL` replaces the hosts of Google, for tests.

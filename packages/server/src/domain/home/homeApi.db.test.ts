@@ -176,6 +176,7 @@ describe('home channels', () => {
       output_template: null,
       gdsn: null,
       amazon: null,
+      merchant: null,
       fast_path: null,
       secret_encrypted: null,
       enabled: true,

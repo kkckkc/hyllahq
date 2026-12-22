@@ -1056,6 +1056,14 @@
       Commerce Protocol and conversational shopping read, such as checkout eligibility, variant options, questions
       and answers, related products and consumer notices.
 
+    - @id:hh.integration.merchant-api @status:partial
+      A delivery target can push a channel's products straight into a Google Merchant Center account through the
+      Merchant API (not yet verified against Google), signing in with a service account whose key is stored like other
+      delivery credentials. Products are laid out as for the Shopping feed and checked before sending; each delivery
+      puts every product in the chosen data source, and Google's reason for each product it refuses shows in the
+      delivery history. Archived records are deleted from Merchant Center. Releases, rollback and a later check of
+      the processing issues Google finds are not supported.
+
     - @id:hh.integration.product-structured-data
       A storefront can fetch Schema.org JSON-LD for a root product through a channel's API. The markup uses the
       channel's mapped and templated fields, locale, currencies, publicly delivered images and the caller's access.
