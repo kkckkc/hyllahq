@@ -176,6 +176,7 @@ beforeEach(async () => {
   const brandType = await post(`${hq}/entity-types`, {
     code: 'brand',
     label: 'Brand',
+    asset_roles: null,
     base_group_ids: [brandGroup.id]
   });
   ids['brandType'] = brandType.id;
@@ -188,6 +189,7 @@ beforeEach(async () => {
   const type = await post<{ id: string; default_family_id: string }>(`${hq}/entity-types`, {
     code: 'product',
     label: 'Product',
+    asset_roles: null,
     base_group_ids: [ids['group']]
   });
   ids['product'] = type.id;

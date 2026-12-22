@@ -89,6 +89,12 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
   },
   entity_types: item => ({
     ...item,
+    asset_roles:
+      item.asset_roles &&
+      sortedBy(item.asset_roles, entry => entry.role).map(({ role, kinds }) => ({
+        role,
+        kinds: kinds && (sorted(kinds) as typeof kinds)
+      })),
     ...(item.identifier_types && {
       identifier_types: sortedBy(item.identifier_types, type => type.code)
     }),
@@ -314,8 +320,13 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
       const mine = existing.types.get(type.code);
       // Documents exported before identifier types were added leave the target's alone
       const identifier_types = type.identifier_types ?? mine?.identifier_types ?? [];
+      const primary_identifier =
+        type.primary_identifier === undefined ? mine?.primary_identifier : type.primary_identifier;
+      const identified = primary_identifier === undefined ? {} : { primary_identifier };
       // They are the workspace's own, also on the type of a plugin
-      if (mine && mine.plugin !== null) return [{ ...mine, identifier_types }];
+      if (mine && mine.plugin !== null) {
+        return [{ ...mine, identifier_types, ...identified }];
+      }
       if (type.plugin !== null) {
         needsPlugin('entity_types', type.code);
         return [];
@@ -325,8 +336,17 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           ...type,
           // Documents exported before icons were added leave the target's choice alone.
           icon: type.icon === undefined ? (mine?.icon ?? null) : type.icon,
+          // So do those from before asset roles were; a new type then accepts every role, as it did.
+          asset_roles:
+            type.asset_roles === undefined
+              ? (mine?.asset_roles ?? null)
+              : type.asset_roles && [
+                  ...type.asset_roles,
+                  ...(mine?.asset_roles?.filter(({ role }) => local.assetRoles.has(role)) ?? [])
+                ],
           base_groups: withLocal(type.base_groups, mine?.base_groups, local.groups),
           identifier_types,
+          ...identified,
           requirements: localRequirements(mine?.requirements, type.requirements)
         }
       ];

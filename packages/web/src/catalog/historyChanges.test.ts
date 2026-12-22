@@ -3,6 +3,7 @@ import {
   describeChange,
   describeStateItem,
   describeSummary,
+  matchingKinds,
   referencedRecords
 } from './historyChanges';
 
@@ -315,5 +316,15 @@ describe('describeStateItem', () => {
       );
     expect(of('status', 'draft')).toEqual({ label: 'Status', text: 'Draft' });
     expect(of('family_id', 'f1')).toEqual({ label: 'Family', text: 'Shoes' });
+  });
+});
+
+describe('matchingKinds', () => {
+  it('names the kinds and record fields whose shown name matches', () => {
+    expect(matchingKinds('')).toEqual([]);
+    expect(matchingKinds(' STATUS ')).toEqual(['field:status']);
+    expect(matchingKinds('asset')).toEqual(['asset', 'asset_hidden']);
+    expect(matchingKinds('identifier')).toEqual(['identifier']);
+    expect(matchingKinds('brand')).toEqual([]);
   });
 });

@@ -78,6 +78,9 @@ once with its best match: exact matches first, then prefixes. `limit` is at most
 tells whether there are further matches. Only values the caller may read are matched. A very common
 text is ranked among the first 5000 matching values only.
 
+When the entity type has a primary identifier, `identifier` is the one the record itself has. It is
+left out when there is none or the caller may not read it. `entities.search` and `entities.get` return it too.
+
 ## Search and facets
 
 `GET /api/workspaces/{workspace}/entities/search` pages through the root records of one
@@ -185,6 +188,13 @@ preview of an image. Name and tags are changed with `PATCH …/assets/{id}`.
 An asset is linked to a record in a role (`GET …/asset-roles` lists them) with
 `POST …/entities/{id}/assets` and `{ "asset_id": …, "role": "gallery" }`. The link belongs to that
 record's level of the variant tree, and the records below it inherit it.
+The entity type says which roles its records accept, as `asset_roles`: a list such as
+`[{ "role": "gallery", "kinds": null }, { "role": "size_chart", "kinds": ["document"] }]`, or `null`
+for every role. **A type created without `asset_roles` accepts no assets** until they are set with
+`PATCH …/entity-types/{id}`. Linking in a role or with a kind of asset that the type does not accept
+is refused (400). Links from before a type stopped accepting them are kept, have `allowed: false` and
+are listed by `GET …/entity-types/{id}/disallowed-asset-links`.
+
 `GET …/entities/{id}/assets` returns the links of the record and of every record above it, each
 with `inherited`, `hidden_here`, `hidden_above` and `effective`, the last being whether the record
 has the asset. A record hides an inherited link with `PUT …/entities/{id}/assets/{link}/hidden`

@@ -331,6 +331,7 @@ export const FamilyRow = ({
       </section>
       <section aria-label={t('entities.requiredDocuments')} className={styles.section}>
         <DocumentRequirementsEditor
+          assetRoles={entityType.asset_roles}
           channels={channels}
           value={documents}
           inherited={(effective.data?.document_requirements ?? []).filter(r => r.inherited)}

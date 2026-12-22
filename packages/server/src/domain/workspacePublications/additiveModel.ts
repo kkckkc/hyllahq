@@ -1,3 +1,4 @@
+import { canBePrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
 import type { ModelDocument, ModelItem } from '@hyllahq/api-types/modelTransferContract';
 import { isDeepStrictEqual } from 'node:util';
 import { itemKeys, itemsOf, keyed } from '../modelTransfer/diffModel';
@@ -5,6 +6,9 @@ import { itemKeys, itemsOf, keyed } from '../modelTransfer/diffModel';
 type Coded = { code: string };
 type Column = Coded & { options?: Coded[] };
 type Config = { options?: Coded[]; columns?: Column[]; entity_types?: string[] };
+
+type AssetRoles = ModelItem<'entity_types'>['asset_roles'];
+type AssetRoleEntry = NonNullable<AssetRoles>[number];
 
 /** What is published and neither here nor removed here since the last version. */
 const missingFrom = <T>(
@@ -143,6 +147,32 @@ export const additiveModel = (
     old: readonly string[] = []
   ) => [...mine, ...known(missingFrom(mine, incoming, old, self), groups)];
 
+  const roleKinds = new Map(
+    [...(current.asset_roles ?? []), ...newRoles].map(role => [role.code, role.kinds])
+  );
+  /** The entries for roles there are here, with only the kinds the role takes here. */
+  const fitting = (entries: readonly AssetRoleEntry[]): AssetRoleEntry[] =>
+    entries.flatMap<AssetRoleEntry>(({ role, kinds }) => {
+      const taken = roleKinds.get(role);
+      if (taken === undefined) return [];
+      if (kinds === null) return [{ role, kinds }];
+      const fit = kinds.filter(kind => taken.includes(kind));
+      return fit.length === 0 ? [] : [{ role, kinds: fit }];
+    });
+  /** The roles a type here accepts, with those upstream has added since the last version. */
+  const withRoles = (
+    mine: AssetRoles,
+    incoming: AssetRoles,
+    old: ModelItem<'entity_types'> | undefined
+  ): AssetRoles => {
+    // Nothing to add to a type that accepts every role, or when upstream names none in particular
+    if (!mine || !incoming || (old && !old.asset_roles)) return mine;
+    return [
+      ...mine,
+      ...fitting(missingFrom(mine, incoming, old?.asset_roles ?? [], entry => entry.role))
+    ];
+  };
+
   const mismatched: string[] = [];
   const document: ModelDocument = {
     format: current.format,
@@ -210,6 +240,11 @@ export const additiveModel = (
         if (mine.plugin !== null) return extended;
         return {
           ...extended,
+          asset_roles: withRoles(
+            mine.asset_roles,
+            published.asset_roles,
+            earlier.types.get(mine.code)
+          ),
           base_groups: withGroups(
             mine.base_groups,
             published.base_groups,
@@ -217,7 +252,11 @@ export const additiveModel = (
           )
         };
       }),
-      ...newTypes.map(item => ({ ...item, base_groups: known(item.base_groups, groups) }))
+      ...newTypes.map(item => ({
+        ...item,
+        asset_roles: item.asset_roles ? fitting(item.asset_roles) : null,
+        base_groups: known(item.base_groups, groups)
+      }))
     ],
     families: [
       ...(current.families ?? []).map(mine => {
@@ -251,6 +290,21 @@ export const additiveModel = (
       }))
     ];
   }
+  // A new type is identified as published only when the attribute here can do so
+  const attributesHere = keyed(document, 'attributes');
+  const newTypeCodes = new Set(newTypes.map(codeOf));
+  document.entity_types = document.entity_types?.map(type => {
+    const primary = type.primary_identifier;
+    if (!newTypeCodes.has(type.code) || primary?.kind !== 'attribute') return type;
+    const attribute = attributesHere.get(primary.attribute);
+    const applies =
+      attribute !== undefined &&
+      canBePrimaryIdentifier(attribute) &&
+      attribute.scope.kind !== 'family' &&
+      (attribute.scope.kind !== 'entity_type' || attribute.scope.code === type.code);
+    return applies ? type : { ...type, primary_identifier: null };
+  });
+
   const newRelationTypes = missingFrom(
     current.relation_types ?? [],
     published.relation_types ?? [],

@@ -24,7 +24,8 @@ describe('seedDemoCategories', () => {
         code: 'product',
         label: 'Product',
         plugin: null,
-        baseGroupIds: []
+        baseGroupIds: [],
+        assetRoles: null
       });
       const now = new Date();
       const products = [];

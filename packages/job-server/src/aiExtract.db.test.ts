@@ -171,7 +171,7 @@ beforeEach(async () => {
     .join('; ');
   typeId = (
     await json<{ id: string }>(
-      call('POST', `${base}/entity-types`, { code: 'product', label: 'Product' })
+      call('POST', `${base}/entity-types`, { code: 'product', label: 'Product', asset_roles: null })
     )
   ).id;
   const group = randomUUID();
@@ -542,6 +542,9 @@ describe('alt text for images', () => {
 
     expect((await decide(linkId, 'sv-SE', proposal.id, 'accept')).status).toBe(200);
     expect(await altOf()).toEqual({ 'sv-SE': 'A red leather boot' });
+    expect(await json(call('GET', `${base}/entities/${recordId}/history?source=ai`))).toMatchObject(
+      { total: 1, items: [{ source: 'ai:llm', change_count: 1 }] }
+    );
     expect(await open()).toEqual([]);
     expect((await decide(linkId, 'sv-SE', proposal.id, 'accept')).status).toBe(409);
   });

@@ -56,12 +56,20 @@ export const entitySchema = z.object({
   updated_at: z.string()
 });
 
+const identifierSchema = z
+  .string()
+  .optional()
+  .describe(
+    'The primary identifier the entity type defines, as the record itself has it; left out when it has none'
+  );
+
 export const entitySearchItemSchema = z.object({
   entity: entitySchema,
   family_label: z.string(),
   title: z
     .string()
     .describe('The first text value of the record, key attributes first; its id when it has none'),
+  identifier: identifierSchema,
   values: z
     .record(z.string(), z.string())
     .describe('Display text per key attribute id; attributes without a value are left out'),
@@ -236,6 +244,7 @@ export const quickSearchItemSchema = z.object({
   entity_type_id: z.string(),
   entity_type_label: z.string(),
   title: z.string().describe('The title of the root record; its id when it has none'),
+  identifier: identifierSchema,
   variant: z.boolean(),
   match: z
     .object({
@@ -433,7 +442,12 @@ export const entitiesContract = {
           'The id of a record that was merged away returns the surviving record, with `merged_from`'
       })
       .input(idParams)
-      .output(entitySchema.extend({ merged_from: mergedFromSchema.optional() })),
+      .output(
+        entitySchema.extend({
+          identifier: identifierSchema,
+          merged_from: mergedFromSchema.optional()
+        })
+      ),
     tree: oc
       .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({

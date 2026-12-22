@@ -531,6 +531,13 @@ system and that the identifier has its format (`text`, `digits` or `gtin`). A ch
 checked on new identifiers. A type in use cannot be deleted: a write holds a lock on the type until it
 commits, and a deletion counts the use after it has removed the row. Lot identifiers are not covered.
 
+`entity_type_primary_identifier (entity_type, attribute | identifier_type_code)` holds what identifies the
+records of a type to people (#477); a type without a row shows ids. Foreign keys keep an identifier type
+in use from being deleted, and changes that would make a chosen attribute ambiguous (not unique, localised,
+scoped, archived or local to something else) are refused. It is read per record: the value the record
+holds itself, from `search_value`, or its oldest external identifier of the type. Nothing is inherited, as
+a variant is not identified by the number of its parent.
+
 ### Import sources and delta sync (#13)
 
 An upstream system that sends files is an `import_source (workspace, code, name, match column and
@@ -949,6 +956,13 @@ asset_locale_file  workspace_id, id, asset_id, purpose, locale, file_key, conten
   test report and safety information. `kinds` says which kinds of asset a role takes. A `single` role
   (the main image) allows one link per level; when another asset takes its place the old link moves
   to `demote_to`, or is unlinked when that is empty or cannot take it.
+- **Roles of a type (#480).** `entity_type.asset_roles` (JSON) says which roles records of the type
+  accept: a list of `{ role, kinds }`, where null `kinds` means every kind the role takes. A null
+  list accepts every role, also later ones; an empty list accepts no assets, which is how a type
+  starts. `narrowRoles` combines it with the roles of the workspace, and every new or moved link is
+  checked against the result. Links from before a type stopped accepting them are kept and resolve
+  as before; `/entity-types/{id}/disallowed-asset-links` lists them. Deleting a role, or a kind it
+  takes, takes it out of the types that name it.
 - **Links.** One asset can be linked on any number of records, and once per record and role. The
   link is on the level it belongs to, and nothing is copied down. `sort_order` orders a record's
   links within a role. An asset with links cannot be deleted (the reference has no `ON DELETE`

@@ -14,11 +14,13 @@ import type {
   GroupLinkDb,
   IdentifierTypeDb,
   NewEntityTypeDb,
+  PrimaryIdentifierRow,
   QuickSearchFilter,
   QuickSearchRow
 } from './entitiesDatabase';
 import {
   likePattern,
+  mapPrimaryIdentifier,
   MIN_INDEXED_QUERY,
   numericBound,
   withoutImpliedReach,
@@ -26,6 +28,7 @@ import {
   withoutFacet
 } from './entitiesDatabase';
 import type { AttributeFilter, FacetValue } from '@hyllahq/api-types/entitiesContract';
+import type { PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
 
 const dates = (row: Record<string, unknown>) => ({
   created_at: new Date(row['created_at'] as string),
@@ -34,6 +37,7 @@ const dates = (row: Record<string, unknown>) => ({
 
 const mapEntityType = (row: Record<string, unknown>): EntityTypeDb => ({
   ...(row as EntityTypeDb),
+  asset_roles: row['asset_roles'] === null ? null : JSON.parse(row['asset_roles'] as string),
   ...dates(row)
 });
 
@@ -87,9 +91,9 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
 
   async createEntityType(entityType: NewEntityTypeDb) {
     this.run(
-      `INSERT INTO entity_type (id, workspace_id, code, label, icon, plugin, sort_order, created_at,
-         updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO entity_type (id, workspace_id, code, label, icon, plugin, asset_roles, sort_order,
+         created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         entityType.id,
         entityType.workspace_id,
@@ -97,6 +101,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         entityType.label,
         entityType.icon ?? null,
         entityType.plugin,
+        entityType.asset_roles ? JSON.stringify(entityType.asset_roles) : null,
         entityType.sort_order,
         entityType.created_at.toISOString(),
         entityType.updated_at.toISOString()
@@ -108,13 +113,16 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     const result = this.run(
       `UPDATE entity_type
        SET label = COALESCE(?, label), sort_order = COALESCE(?, sort_order),
-           icon = CASE WHEN ? THEN ? ELSE icon END, updated_at = ?
+           icon = CASE WHEN ? THEN ? ELSE icon END,
+           asset_roles = CASE WHEN ? THEN ? ELSE asset_roles END, updated_at = ?
        WHERE workspace_id = ? AND id = ?`,
       [
         update.label ?? null,
         update.sort_order ?? null,
         update.icon === undefined ? 0 : 1,
         update.icon ?? null,
+        update.asset_roles === undefined ? 0 : 1,
+        update.asset_roles ? JSON.stringify(update.asset_roles) : null,
         update.updated_at.toISOString(),
         update.workspace_id,
         update.id
@@ -203,6 +211,71 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       row => row as { system: string; count: number }
     );
     return new Map(rows.map(row => [row.system, row.count]));
+  }
+
+  async listPrimaryIdentifiers(workspaceId: string) {
+    return this.all(
+      'SELECT * FROM entity_type_primary_identifier WHERE workspace_id = ?',
+      [workspaceId],
+      row => mapPrimaryIdentifier(row as PrimaryIdentifierRow)
+    );
+  }
+
+  async setPrimaryIdentifier(
+    workspaceId: string,
+    entityTypeId: string,
+    identifier: PrimaryIdentifier | null
+  ) {
+    if (identifier === null) {
+      this.run(
+        'DELETE FROM entity_type_primary_identifier WHERE workspace_id = ? AND entity_type_id = ?',
+        [workspaceId, entityTypeId]
+      );
+      return;
+    }
+    this.run(
+      `INSERT INTO entity_type_primary_identifier
+         (workspace_id, entity_type_id, attribute_id, identifier_type_code)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (workspace_id, entity_type_id) DO UPDATE SET
+         attribute_id = excluded.attribute_id, identifier_type_code = excluded.identifier_type_code`,
+      [
+        workspaceId,
+        entityTypeId,
+        identifier.kind === 'attribute' ? identifier.attribute_id : null,
+        identifier.kind === 'identifier_type' ? identifier.code : null
+      ]
+    );
+  }
+
+  async primaryIdentifiersOf(
+    workspaceId: string,
+    ids: readonly string[],
+    filter: Pick<EntityMatchFilter, 'value_reach'>
+  ) {
+    if (ids.length === 0) return new Map<string, string>();
+    const reach = this.reachCondition(filter, 's', 's.entity_id');
+    const rows = this.all(
+      `SELECT e.id, CASE WHEN p.attribute_id IS NOT NULL THEN
+           (SELECT s.text FROM search_value s
+            WHERE s.workspace_id = e.workspace_id AND s.entity_id = e.id
+              AND s.attribute_id = p.attribute_id
+              AND s.locale = '' AND s.catalog = '' AND s.channel = '' ${reach.sql}
+              AND ${this.familyHas('p.attribute_id')} LIMIT 1)
+         ELSE
+           (SELECT x.id FROM external_identifier x
+            WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id
+              AND x.system = p.identifier_type_code
+            ORDER BY x.created_at, x.id LIMIT 1)
+         END AS identifier
+       FROM entity e
+       JOIN entity_type_primary_identifier p
+         ON p.workspace_id = e.workspace_id AND p.entity_type_id = e.entity_type_id
+       WHERE e.workspace_id = ? AND e.id IN (SELECT value FROM json_each(?))`,
+      [...reach.params, workspaceId, JSON.stringify(ids)],
+      row => row as { id: string; identifier: string | null }
+    );
+    return new Map(rows.flatMap(row => (row.identifier ? [[row.id, row.identifier]] : [])));
   }
 
   async listFamilies(workspaceId: string, entityTypeId?: string) {
@@ -455,15 +528,16 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
    * are dormant and match nothing.
    */
   private inFamily(attributeId: string) {
-    return {
-      sql: `EXISTS (SELECT 1 FROM attribute_group_member m
-        WHERE m.workspace_id = e.workspace_id AND m.attribute_id = ? AND (
+    return { sql: this.familyHas('?'), params: [attributeId] };
+  }
+
+  private familyHas(attribute: '?' | 'p.attribute_id') {
+    return `EXISTS (SELECT 1 FROM attribute_group_member m
+        WHERE m.workspace_id = e.workspace_id AND m.attribute_id = ${attribute} AND (
           m.group_id IN (SELECT fg.group_id FROM family_group fg
             WHERE fg.workspace_id = e.workspace_id AND fg.family_id = e.family_id)
           OR m.group_id IN (SELECT tg.group_id FROM entity_type_group tg
-            WHERE tg.workspace_id = e.workspace_id AND tg.entity_type_id = e.entity_type_id)))`,
-      params: [attributeId]
-    };
+            WHERE tg.workspace_id = e.workspace_id AND tg.entity_type_id = e.entity_type_id)))`;
   }
 
   /**

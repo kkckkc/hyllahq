@@ -16,6 +16,7 @@ const now = new Date('2026-01-01T12:00:00.000Z');
 
 const newType = (overrides: Partial<EntityTypeDb> = {}): EntityTypeDb => ({
   icon: null,
+  asset_roles: null,
   id: randomUUID(),
   workspace_id: 'default',
   code: 'product',
@@ -85,6 +86,113 @@ for (const { driver, create, skip } of databases) {
       await db.entities.createFamily(family);
       return { entityType, family };
     };
+
+    it('reads the primary identifier each record has itself', async () => {
+      const { entityType, family } = await typeWithFamily();
+      const attributeId = randomUUID();
+      await db.attributes.createAttribute({
+        id: attributeId,
+        workspace_id: 'default',
+        code: 'sku',
+        label: 'SKU',
+        description: '',
+        type: 'text',
+        config: { unique: true },
+        localizable: false,
+        scopable: false,
+        key_attribute: false,
+        overridable: true,
+        sources: null,
+        scope_kind: 'global',
+        scope_id: null,
+        archived: false,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      const parent = newEntity(entityType.id, family.id);
+      const variant = newEntity(entityType.id, family.id, { parent_id: parent.id });
+      for (const entity of [parent, variant]) await db.entities.createEntity(entity);
+      await db.values.replaceSearchValues('default', parent.id, parent.id, [
+        {
+          attribute_id: attributeId,
+          locale: '',
+          catalog: '',
+          channel: '',
+          value_key: 'SKU-1',
+          text: 'SKU-1',
+          number: null
+        }
+      ]);
+      const read = async (filter: { value_reach?: { attributes: string[] }[] } = {}) =>
+        Object.fromEntries(
+          await db.entities.primaryIdentifiersOf('default', [parent.id, variant.id], filter)
+        );
+      const choose = (
+        identifier: Parameters<typeof db.entities.setPrimaryIdentifier>[2]
+      ): Promise<void> => db.entities.setPrimaryIdentifier('default', entityType.id, identifier);
+
+      expect(await read()).toEqual({});
+      const byAttribute = { kind: 'attribute' as const, attribute_id: attributeId };
+      await choose(byAttribute);
+      expect(await db.entities.listPrimaryIdentifiers('default')).toEqual([
+        { entity_type_id: entityType.id, identifier: byAttribute }
+      ]);
+      // The family does not have the attribute yet
+      expect(await read()).toEqual({});
+      const groupId = randomUUID();
+      await db.attributes.createGroup({
+        id: groupId,
+        workspace_id: 'default',
+        code: 'basics',
+        label: 'Basics',
+        sources: null,
+        scope_kind: 'global',
+        scope_id: null,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      await db.attributes.setAttributeGroups('default', attributeId, [groupId]);
+      await db.entities.setFamilyGroups('default', family.id, [groupId]);
+      expect(await read()).toEqual({ [parent.id]: 'SKU-1' });
+      expect(await read({ value_reach: [{ attributes: [attributeId] }] })).toEqual({
+        [parent.id]: 'SKU-1'
+      });
+      expect(await read({ value_reach: [{ attributes: [] }] })).toEqual({});
+
+      const byType = { kind: 'identifier_type' as const, code: 'erp' };
+      await db.entities.createIdentifierType({
+        workspace_id: 'default',
+        entity_type_id: entityType.id,
+        code: 'erp',
+        label: 'ERP',
+        format: 'text'
+      });
+      await choose(byType);
+      for (const [id, day] of [
+        ['A-2', 3],
+        ['B-1', 2]
+      ] as const) {
+        await db.externalIdentifiers.add({
+          workspace_id: 'default',
+          system: 'erp',
+          id,
+          entity_id: variant.id,
+          created_at: new Date(Date.UTC(2026, 0, day))
+        });
+      }
+      expect(await read()).toEqual({ [variant.id]: 'B-1' });
+
+      expect(await codeOf(db.entities.deleteIdentifierType('default', entityType.id, 'erp'))).toBe(
+        'foreign'
+      );
+      await choose(null);
+      expect(await db.entities.listPrimaryIdentifiers('default')).toEqual([]);
+      expect(await codeOf(choose({ kind: 'attribute', attribute_id: 'unknown' }))).toBe('foreign');
+      expect(await codeOf(choose({ kind: 'identifier_type', code: 'gtin' }))).toBe('foreign');
+      expect(await db.entities.deleteIdentifierType('default', entityType.id, 'erp')).toBe(true);
+    });
 
     it('finds the records with an outdated translation, on them or inherited', async () => {
       const { entityType, family } = await typeWithFamily();
@@ -331,6 +439,35 @@ for (const { driver, create, skip } of databases) {
           updated_at: later
         })
       ).toBe(false);
+    });
+
+    it('tells a type that accepts every asset role from one that accepts none', async () => {
+      const { entityType } = await typeWithFamily();
+      const stored = async () =>
+        (await db.entities.getEntityType('default', entityType.id))?.asset_roles;
+      const update = (asset_roles?: EntityTypeDb['asset_roles']) =>
+        db.entities.updateEntityType({
+          id: entityType.id,
+          workspace_id: 'default',
+          asset_roles,
+          updated_at: now
+        });
+      expect(await stored()).toBeNull();
+      await update([]);
+      expect(await stored()).toEqual([]);
+      const some: EntityTypeDb['asset_roles'] = [
+        { role: 'main', kinds: null },
+        { role: 'size_chart', kinds: ['document'] }
+      ];
+      await update(some);
+      await update();
+      expect(await stored()).toEqual(some);
+      expect((await db.entities.listEntityTypes('default'))[0]?.asset_roles).toEqual(some);
+      await update(null);
+      expect(await stored()).toBeNull();
+      const created = newType({ code: 'brand', asset_roles: [] });
+      await db.entities.createEntityType(created);
+      expect(await db.entities.getEntityTypeByCode('default', 'brand')).toEqual(created);
     });
 
     it('numbers new items after the last one', async () => {

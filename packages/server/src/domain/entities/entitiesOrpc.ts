@@ -1,4 +1,4 @@
-import { refreshCompleteness } from '../completeness/completenessService';
+import { refreshAllCompleteness, refreshCompleteness } from '../completeness/completenessService';
 import { randomUUID } from 'node:crypto';
 import { authorize } from '@hyllahq/api-types/permissions';
 import {
@@ -12,12 +12,13 @@ import {
   entityTypesContract,
   type Family
 } from '@hyllahq/api-types/entityTypesContract';
-import type { IdentifierType } from '@hyllahq/api-types/identifierTypes';
+import type { IdentifierType, PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { recordAudit, snapshot } from '../audit/auditService';
+import { openChangeSet } from '../history/historyService';
 import { createRecord, requireEditableCatalogs } from './createEntity';
 import { requireFamilyChange, saveEntityUpdate } from './changeFamily';
 import { recordEntityEvent } from './entityAudit';
@@ -49,7 +50,9 @@ import { mergeEntities, previewMerge } from '../merges/mergeService';
 import { visibleMerge } from '../merges/mergedRecords';
 import { asksUnreadableLocale, catalogReach, reachedSearch } from './searchReach';
 import { readMainImages } from './mainImages';
+import { dropUnmetDocuments, typeRolesProblem } from './typeAssetRoles';
 import { createEntityTypeWithDefaultFamily } from './entityTypeService';
+import { primaryIdentifierOf, requireUsableIdentifier } from './primaryIdentifier';
 
 /** The role of the main image of a record, one of the roles a workspace starts with. */
 
@@ -78,6 +81,7 @@ const toEntityType = (
   baseGroupIds: string[],
   defaultFamilyId: string,
   identifierTypes: IdentifierType[],
+  primaryIdentifier: PrimaryIdentifier | null,
   warnings: string[] = []
 ): EntityType => ({
   ...entityType,
@@ -85,6 +89,7 @@ const toEntityType = (
   base_group_ids: baseGroupIds,
   default_family_id: defaultFamilyId,
   identifier_types: identifierTypes,
+  primary_identifier: primaryIdentifier,
   ...(warnings.length > 0 ? { warnings } : {}),
   created_at: entityType.created_at.toISOString(),
   updated_at: entityType.updated_at.toISOString()
@@ -111,16 +116,18 @@ export const toEntity = ({ workspace_id, ...entity }: EntityDb): Entity => ({
 });
 
 const loadEntityType = async (db: DatabaseAdapter, workspace: string, entityType: EntityTypeDb) => {
-  const [groups, defaultFamily, identifierTypes] = await Promise.all([
+  const [groups, defaultFamily, identifierTypes, primaryIdentifier] = await Promise.all([
     db.entities.listEntityTypeGroups(workspace),
     db.entities.getDefaultFamily(workspace, entityType.id),
-    db.entities.listIdentifierTypes(workspace, entityType.id)
+    db.entities.listIdentifierTypes(workspace, entityType.id),
+    primaryIdentifierOf(db, workspace, entityType.id)
   ]);
   return toEntityType(
     entityType,
     groupIdsByOwner(groups).get(entityType.id) ?? [],
     found(defaultFamily, 'Default family not found').id,
-    identifierTypes.map(toIdentifierType)
+    identifierTypes.map(toIdentifierType),
+    primaryIdentifier
   );
 };
 
@@ -131,6 +138,15 @@ const requireGroups = async (db: DatabaseAdapter, workspace: string, ids: string
       message: 'Attribute group not found'
     });
   }
+};
+
+const requireAssetRoles = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  allowed: EntityTypeDb['asset_roles']
+) => {
+  const problem = typeRolesProblem(allowed, await db.assetLinks.listRoles(workspace));
+  if (problem !== null) throw new ORPCError('BAD_REQUEST', { message: problem });
 };
 
 /**
@@ -244,14 +260,18 @@ const router = base.router({
   entityTypes: {
     list: entityTypes.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      const [list, groups, allFamilies, identifierTypes] = await Promise.all([
+      const [list, groups, allFamilies, identifierTypes, primaryIdentifiers] = await Promise.all([
         context.db.entities.listEntityTypes(input.workspace),
         context.db.entities.listEntityTypeGroups(input.workspace),
         context.db.entities.listFamilies(input.workspace),
-        context.db.entities.listIdentifierTypes(input.workspace)
+        context.db.entities.listIdentifierTypes(input.workspace),
+        context.db.entities.listPrimaryIdentifiers(input.workspace)
       ]);
       const groupIds = groupIdsByOwner(groups);
       const typesByOwner = Map.groupBy(identifierTypes, type => type.entity_type_id);
+      const primaryByOwner = new Map(
+        primaryIdentifiers.map(({ entity_type_id, identifier }) => [entity_type_id, identifier])
+      );
       const defaults = new Map(
         allFamilies.filter(family => family.is_default).map(f => [f.entity_type_id, f.id])
       );
@@ -260,7 +280,8 @@ const router = base.router({
           entityType,
           groupIds.get(entityType.id) ?? [],
           defaults.get(entityType.id) ?? '',
-          (typesByOwner.get(entityType.id) ?? []).map(toIdentifierType)
+          (typesByOwner.get(entityType.id) ?? []).map(toIdentifierType),
+          primaryByOwner.get(entityType.id) ?? null
         )
       );
     }),
@@ -300,6 +321,10 @@ const router = base.router({
 
       const { entityType, family } = await orConflict(
         context.db.core.transaction(async tx => {
+          // Opened first, as it takes the write lock under which a role cannot change meanwhile
+          const audit = auditContext(context, input.workspace);
+          const changeSet = await openChangeSet(tx, audit);
+          await requireAssetRoles(tx, input.workspace, input.asset_roles);
           const result = await createEntityTypeWithDefaultFamily(tx, {
             workspaceId: input.workspace,
             code: input.code,
@@ -307,10 +332,11 @@ const router = base.router({
             icon: input.icon,
             plugin: null,
             baseGroupIds: input.base_group_ids,
+            assetRoles: input.asset_roles,
             identifierTypes: input.identifier_types,
             ...(input.sort_order === undefined ? {} : { sortOrder: input.sort_order })
           });
-          await recordAudit(tx, auditContext(context, input.workspace), [
+          await recordAudit(tx, { ...audit, changeSet }, [
             {
               kind: 'entity_type',
               targetId: result.entityType.id,
@@ -338,6 +364,7 @@ const router = base.router({
         [...new Set(input.base_group_ids)],
         family.id,
         input.identifier_types,
+        null,
         warnings
       );
     }),
@@ -362,6 +389,15 @@ const router = base.router({
       }
 
       await context.db.core.transaction(async tx => {
+        // Opened first, as it takes the write lock under which roles and links cannot change
+        const audit = auditContext(context, input.workspace);
+        const changeSet = await openChangeSet(tx, audit);
+        if (input.asset_roles !== undefined) {
+          await requireAssetRoles(tx, input.workspace, input.asset_roles);
+          const dropped = await dropUnmetDocuments(tx, current, input.asset_roles);
+          if (dropped.length > 0) await refreshAllCompleteness(tx, input.workspace);
+          warnings.push(...dropped);
+        }
         const typeGroups = async () =>
           groupIdsByOwner(await tx.entities.listEntityTypeGroups(input.workspace)).get(
             current.id
@@ -373,6 +409,7 @@ const router = base.router({
           label: input.label,
           sort_order: input.sort_order,
           icon: input.icon,
+          asset_roles: input.asset_roles,
           updated_at: new Date()
         });
         if (input.base_group_ids !== undefined) {
@@ -382,7 +419,7 @@ const router = base.router({
           await tx.entities.getEntityType(input.workspace, current.id),
           'Entity type not found'
         );
-        await recordAudit(tx, auditContext(context, input.workspace), [
+        await recordAudit(tx, { ...audit, changeSet }, [
           {
             kind: 'entity_type',
             targetId: current.id,
@@ -402,6 +439,32 @@ const router = base.router({
         )
       );
       return warnings.length > 0 ? { ...reloaded, warnings } : reloaded;
+    }),
+
+    setPrimaryIdentifier: entityTypes.setPrimaryIdentifier.handler(async ({ input, context }) => {
+      const { workspace, id, primary_identifier } = input;
+      return context.db.core.transaction(async tx => {
+        const entityType = found(
+          await tx.entities.getEntityType(workspace, id),
+          'Entity type not found'
+        );
+        const before = await primaryIdentifierOf(tx, workspace, id);
+        if (primary_identifier !== null) {
+          await requireUsableIdentifier(tx, workspace, id, primary_identifier);
+        }
+        await tx.entities.setPrimaryIdentifier(workspace, id, primary_identifier);
+        await recordAudit(tx, auditContext(context, workspace), [
+          {
+            kind: 'entity_type',
+            targetId: entityType.id,
+            label: entityType.code,
+            action: 'update',
+            old: snapshot(entityType, { primary_identifier: before }),
+            new: snapshot(entityType, { primary_identifier })
+          }
+        ]);
+        return loadEntityType(tx, workspace, entityType);
+      });
     })
   },
 
@@ -460,9 +523,17 @@ const router = base.router({
       changeIdentifierTypes(context, input, async tx => {
         const { workspace, entity_type_id, code } = input;
         // Deleted before use is counted: this waits for identifiers being added, and stops more
-        if (!(await tx.entities.deleteIdentifierType(workspace, entity_type_id, code))) {
-          throw new ORPCError('NOT_FOUND', { message: 'Identifier type not found' });
-        }
+        const deleted = await tx.entities
+          .deleteIdentifierType(workspace, entity_type_id, code)
+          .catch(error => {
+            if (error instanceof DatabaseError && error.code === 'foreign') {
+              throw new ORPCError('CONFLICT', {
+                message: `The identifier type ${code} is the primary identifier of the entity type`
+              });
+            }
+            throw error;
+          });
+        if (!deleted) throw new ORPCError('NOT_FOUND', { message: 'Identifier type not found' });
         const used = (await tx.entities.countIdentifierUse(workspace, entity_type_id)).get(code);
         if (used !== undefined) {
           throw new ORPCError('CONFLICT', {
@@ -643,17 +714,20 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       const { workspace, q, limit } = input;
       const { db } = context;
-      const rows = await db.entities.quickSearchEntities(
-        workspace,
-        // One more than asked, to tell whether there is more
-        await reachedSearch(db, context.event.context.access!, workspace, {
-          q,
-          limit: limit + 1
-        })
-      );
-      const [types, attributes] = await Promise.all([
+      // One more than asked, to tell whether there is more
+      const reached = await reachedSearch(db, context.event.context.access!, workspace, {
+        q,
+        limit: limit + 1
+      });
+      const rows = await db.entities.quickSearchEntities(workspace, reached);
+      const [types, attributes, identifiers] = await Promise.all([
         db.entities.listEntityTypes(workspace),
-        db.attributes.listAttributes(workspace, true)
+        db.attributes.listAttributes(workspace, true),
+        db.entities.primaryIdentifiersOf(
+          workspace,
+          rows.map(row => row.id),
+          reached
+        )
       ]);
       const typeLabels = new Map(types.map(type => [type.id, type.label]));
       const attributeLabels = new Map(attributes.map(({ id, label }) => [id, label]));
@@ -663,6 +737,7 @@ const router = base.router({
           ...row,
           entity_type_label: typeLabels.get(row.entity_type_id) ?? '',
           title: title ?? row.root_id,
+          ...(identifiers.has(row.id) ? { identifier: identifiers.get(row.id) } : {}),
           variant: row.id !== row.root_id,
           match: {
             kind: match.kind,
@@ -701,10 +776,19 @@ const router = base.router({
       // Attributes out of reach are left out of matching, titles and the key columns
       const attributeReach = await viewableAttributesAnywhere(db, access, workspace);
       const everyAttribute = await db.attributes.listAttributes(workspace, true);
-      const { items, total } = await db.entities.searchEntities(
-        workspace,
-        await reachedSearch(db, access, workspace, filter)
-      );
+      const reached = await reachedSearch(db, access, workspace, filter);
+      const { items, total } = await db.entities.searchEntities(workspace, reached);
+      const [identifiers, primary] = await Promise.all([
+        db.entities.primaryIdentifiersOf(
+          workspace,
+          items.map(({ entity }) => entity.id),
+          reached
+        ),
+        primaryIdentifierOf(db, workspace, filter.entity_type_id)
+      ]);
+      // It is shown with the title, like the title attribute
+      const identifierAttributeId =
+        primary?.kind === 'attribute' ? primary.attribute_id : undefined;
       const asked = attribute_ids === undefined ? undefined : new Set(attribute_ids);
       // The first key text attribute names the records, so it is not repeated as a column unless asked for
       const titleAttribute = everyAttribute.find(
@@ -721,6 +805,7 @@ const router = base.router({
           (asked?.has(attribute.id) ??
             (attribute.key_attribute &&
               attribute.id !== titleAttribute?.id &&
+              attribute.id !== identifierAttributeId &&
               appliesToType(attribute, filter.entity_type_id))) &&
           attributeReach(attribute.id)
       );
@@ -753,6 +838,7 @@ const router = base.router({
           entity: toEntity(entity),
           family_label,
           title: title ?? entity.id,
+          ...(identifiers.has(entity.id) ? { identifier: identifiers.get(entity.id) } : {}),
           ...(mainImages.has(entity.id) ? { main_image: mainImages.get(entity.id) } : {}),
           ...(completeness === null ? {} : { completeness }),
           ...(signal === null ? {} : { signal }),
@@ -818,13 +904,23 @@ const router = base.router({
 
     get: entities.get.handler(async ({ input, context }) => {
       const { db } = context;
-      const entity = await db.entities.getEntity(input.workspace, input.id);
-      if (entity !== null) return toEntity(entity);
       const access = context.event.context.access!;
+      const identified = async (shown: EntityDb) => {
+        const identifier = (
+          await db.entities.primaryIdentifiersOf(
+            input.workspace,
+            [shown.id],
+            await reachedSearch(db, access, input.workspace, {})
+          )
+        ).get(shown.id);
+        return { ...toEntity(shown), ...(identifier === undefined ? {} : { identifier }) };
+      };
+      const entity = await db.entities.getEntity(input.workspace, input.id);
+      if (entity !== null) return identified(entity);
       const merge = await visibleMerge(db, access, input.workspace, input.id);
       const survivor = merge && (await db.entities.getEntity(input.workspace, merge.into_id));
       return {
-        ...toEntity(found(survivor, 'Entity not found')),
+        ...(await identified(found(survivor, 'Entity not found'))),
         merged_from: {
           id: input.id,
           label: merge!.label,

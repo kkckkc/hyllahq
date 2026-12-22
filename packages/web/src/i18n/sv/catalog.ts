@@ -596,5 +596,17 @@ export const catalog: Translation<typeof en.catalog> = {
   gapExplained:
     'En kanal kräver värdet och ingen nivå har angett det. Det definieras på {{level}}.',
   setValueOn: 'Ange värdet på {{name}}',
-  openEditorOn: 'Öppna redigeraren på {{name}}'
+  openEditorOn: 'Öppna redigeraren på {{name}}',
+  historyFilters: 'Historikfilter',
+  changesFrom: 'Ändringar från',
+  sourcePeople: 'Personer',
+  sourceImports: 'ERP och importer',
+  sourceAi: 'AI',
+  sourceRules: 'Regler',
+  filterByField: 'Filtrera på fält',
+  exportAuditLog: 'Exportera granskningslogg',
+  noVersionsMatch: 'Inga versioner matchar filtren.',
+  noChangesMatch: 'Inga ändringar matchar filtren.',
+  clearHistoryFilters: 'Rensa filter',
+  restoreIgnoresFilter: 'Allt återställs, även det som filtren döljer.'
 };

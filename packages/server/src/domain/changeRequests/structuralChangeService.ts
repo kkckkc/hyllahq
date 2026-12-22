@@ -11,6 +11,7 @@ import { found } from '../../utils/orpcHelpers';
 import {
   linkAsset,
   LinkConflict,
+  LinkRefused,
   listEntityAssets,
   moveLink,
   orderLinks,
@@ -280,6 +281,7 @@ export const applyStructure = async (
       }
     } catch (error) {
       if (error instanceof LinkConflict) throw conflict(error.message);
+      if (error instanceof LinkRefused) throw invalid(error.message);
       if (error instanceof RelationRuleError)
         throw error.kind === 'conflict' ? conflict(error.message) : invalid(error.message);
       throw error;

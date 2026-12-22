@@ -146,6 +146,7 @@ beforeEach(async () => {
   const type = await post<{ id: string; default_family_id: string }>(`${base}/entity-types`, {
     code: 'product',
     label: 'Product',
+    asset_roles: null,
     base_group_ids: [group.id]
   });
   typeId = type.id;
@@ -1190,6 +1191,11 @@ it('shows in the history of a record which version was released and is live', as
   expect((await historyOf(variant)).releases).toEqual([{ ...marker, version: variantVersion }]);
   expect(await liveOf(variant)).toEqual([{ ...live, version: variantVersion }]);
   expect((await historyOf(draftVariant)).releases).toEqual([]);
+
+  // A release is not a change that a filter can match
+  const filtered = await historyOf(product, '?source=person');
+  expect(filtered.items).not.toEqual([]);
+  expect(filtered.releases).toEqual([]);
 
   // Each release is on one page only
   await setName('After publication');

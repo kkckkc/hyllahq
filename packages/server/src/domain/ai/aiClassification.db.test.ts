@@ -300,6 +300,10 @@ describe('AI classification', () => {
       `${base}/entities/${record}/history`
     );
     expect(history.items[0]!.message).toMatch(/Accepted an AI classification/);
+    expect(await ok('GET', `${base}/entities/${record}/history?source=ai`)).toMatchObject({
+      total: 1,
+      items: [{ message: history.items[0]!.message }]
+    });
     expect(await listed('?status=accepted')).toMatchObject([
       { id: running!.id, decided_by: { name: 'admin' }, current: { in_category: true } }
     ]);

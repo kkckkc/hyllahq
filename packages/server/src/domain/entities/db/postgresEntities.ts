@@ -14,37 +14,49 @@ import type {
   GroupLinkDb,
   IdentifierTypeDb,
   NewEntityTypeDb,
+  PrimaryIdentifierRow,
   QuickSearchFilter,
   QuickSearchRow
 } from './entitiesDatabase';
 import {
   likePattern,
+  mapPrimaryIdentifier,
   numericBound,
   withoutImpliedReach,
   QUICK_SEARCH_CANDIDATES,
   withoutFacet
 } from './entitiesDatabase';
 import type { AttributeFilter, FacetValue } from '@hyllahq/api-types/entitiesContract';
+import type { PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
+
+// JSON is kept in a TEXT column, as in SQLite, so both drivers store the same thing
+type EntityTypeRow = Omit<EntityTypeDb, 'asset_roles'> & { asset_roles: string | null };
+
+const toEntityType = (row: EntityTypeRow): EntityTypeDb => ({
+  ...row,
+  asset_roles: row.asset_roles === null ? null : JSON.parse(row.asset_roles)
+});
 
 export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements EntitiesDatabase {
   async listEntityTypes(workspaceId: string) {
-    return await this.sql<EntityTypeDb[]>`
+    const rows = await this.sql<EntityTypeRow[]>`
       SELECT * FROM entity_type WHERE workspace_id = ${workspaceId} ORDER BY sort_order, code
     `.catch(normalizePostgresError);
+    return rows.map(toEntityType);
   }
 
   async getEntityType(workspaceId: string, id: string) {
-    const rows = await this.sql<EntityTypeDb[]>`
+    const rows = await this.sql<EntityTypeRow[]>`
       SELECT * FROM entity_type WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
-    return rows[0] ?? null;
+    return rows[0] ? toEntityType(rows[0]) : null;
   }
 
   async getEntityTypeByCode(workspaceId: string, code: string) {
-    const rows = await this.sql<EntityTypeDb[]>`
+    const rows = await this.sql<EntityTypeRow[]>`
       SELECT * FROM entity_type WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
-    return rows[0] ?? null;
+    return rows[0] ? toEntityType(rows[0]) : null;
   }
 
   async nextEntityTypeSortOrder(workspaceId: string) {
@@ -56,7 +68,11 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   }
 
   async createEntityType(entityType: NewEntityTypeDb) {
-    const row = { ...entityType, icon: entityType.icon ?? null };
+    const row = {
+      ...entityType,
+      icon: entityType.icon ?? null,
+      asset_roles: entityType.asset_roles ? JSON.stringify(entityType.asset_roles) : null
+    };
     await this.sql`INSERT INTO entity_type ${this.sql(row)}`.catch(normalizePostgresError);
   }
 
@@ -65,6 +81,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       UPDATE entity_type SET label = COALESCE(${update.label ?? null}, label),
         sort_order = COALESCE(${update.sort_order ?? null}, sort_order),
         icon = CASE WHEN ${update.icon !== undefined} THEN ${update.icon ?? null} ELSE icon END,
+        asset_roles = CASE WHEN ${update.asset_roles !== undefined}
+          THEN ${update.asset_roles ? JSON.stringify(update.asset_roles) : null}
+          ELSE asset_roles END,
         updated_at = ${update.updated_at}
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);
@@ -146,6 +165,64 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       GROUP BY i.system
     `.catch(normalizePostgresError);
     return new Map(rows.map(row => [row.system, row.count]));
+  }
+
+  async listPrimaryIdentifiers(workspaceId: string) {
+    const rows = await this.sql<PrimaryIdentifierRow[]>`
+      SELECT * FROM entity_type_primary_identifier WHERE workspace_id = ${workspaceId}
+    `.catch(normalizePostgresError);
+    return rows.map(mapPrimaryIdentifier);
+  }
+
+  async setPrimaryIdentifier(
+    workspaceId: string,
+    entityTypeId: string,
+    identifier: PrimaryIdentifier | null
+  ) {
+    if (identifier === null) {
+      await this.sql`
+        DELETE FROM entity_type_primary_identifier
+        WHERE workspace_id = ${workspaceId} AND entity_type_id = ${entityTypeId}
+      `.catch(normalizePostgresError);
+      return;
+    }
+    const attributeId = identifier.kind === 'attribute' ? identifier.attribute_id : null;
+    const code = identifier.kind === 'identifier_type' ? identifier.code : null;
+    await this.sql`
+      INSERT INTO entity_type_primary_identifier
+        (workspace_id, entity_type_id, attribute_id, identifier_type_code)
+      VALUES (${workspaceId}, ${entityTypeId}, ${attributeId}, ${code})
+      ON CONFLICT (workspace_id, entity_type_id) DO UPDATE SET
+        attribute_id = excluded.attribute_id, identifier_type_code = excluded.identifier_type_code
+    `.catch(normalizePostgresError);
+  }
+
+  async primaryIdentifiersOf(
+    workspaceId: string,
+    ids: readonly string[],
+    filter: Pick<EntityMatchFilter, 'value_reach'>
+  ) {
+    if (ids.length === 0) return new Map<string, string>();
+    const rows = await this.sql<{ id: string; identifier: string | null }[]>`
+      SELECT e.id, CASE WHEN p.attribute_id IS NOT NULL THEN
+          (SELECT s.text FROM search_value s
+           WHERE s.workspace_id = e.workspace_id AND s.entity_id = e.id
+             AND s.attribute_id = p.attribute_id
+             AND s.locale = '' AND s.catalog = '' AND s.channel = ''
+             ${this.reachFilter(filter, this.sql`s`, this.sql`s.entity_id`)}
+             AND ${this.inFamily(this.sql`p.attribute_id`)} LIMIT 1)
+        ELSE
+          (SELECT x.id FROM external_identifier x
+           WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id
+             AND x.system = p.identifier_type_code
+           ORDER BY x.created_at, x.id LIMIT 1)
+        END AS identifier
+      FROM entity e
+      JOIN entity_type_primary_identifier p
+        ON p.workspace_id = e.workspace_id AND p.entity_type_id = e.entity_type_id
+      WHERE e.workspace_id = ${workspaceId} AND e.id = ANY(${[...ids]}::text[])
+    `.catch(normalizePostgresError);
+    return new Map(rows.flatMap(row => (row.identifier ? [[row.id, row.identifier]] : [])));
   }
 
   async listFamilies(workspaceId: string, entityTypeId?: string) {
@@ -366,7 +443,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
    * That the family of the record `e` has the attribute; values of an attribute it does not have
    * are dormant and match nothing.
    */
-  private inFamily(attributeId: string) {
+  private inFamily(attributeId: string | ReturnType<typeof this.sql>) {
     return this.sql`EXISTS (SELECT 1 FROM attribute_group_member m
       WHERE m.workspace_id = e.workspace_id AND m.attribute_id = ${attributeId} AND (
         m.group_id IN (SELECT fg.group_id FROM family_group fg

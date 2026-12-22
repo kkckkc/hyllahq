@@ -1,6 +1,6 @@
 import type { DatabaseAdapter } from '../../db/database';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
-import { removeLink, setAlt } from '../assets/assetLinkService';
+import { linkRefusal, removeLink, setAlt } from '../assets/assetLinkService';
 import {
   channelsOf,
   recordChannelChange,
@@ -13,6 +13,7 @@ import {
   requireIdentifierType
 } from '../externalIdentifiers/identifierService';
 import { recordEntityEvent } from '../entities/entityAudit';
+import { rolesOfEntity } from '../entities/typeAssetRoles';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { rootOf } from '../workspace/recordAccess';
 import type { RelationDb } from '../relations/db/relationsDatabase';
@@ -143,6 +144,14 @@ const restoreOther = async (
       };
       if (!(await tx.assetLinks.getRole(workspaceId, state.role))) {
         throw new RestoreError(`The asset role '${state.role}' no longer exists`);
+      }
+      // A link that is there stays as it is; one in another role or of another asset is a new one
+      if (current?.role_code !== state.role || current.asset_id !== state.asset_id) {
+        const asset = await tx.assets.getAsset(workspaceId, state.asset_id);
+        const refusal =
+          asset &&
+          linkRefusal(await rolesOfEntity(tx, workspaceId, entityId), state.role, asset.kind);
+        if (refusal) throw new RestoreError(refusal);
       }
       for (const code of state.channels ?? []) {
         if (!(await tx.locales.getChannel(workspaceId, code))) {

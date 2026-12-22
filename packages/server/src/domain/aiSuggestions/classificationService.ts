@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AiClassificationKind } from '@hyllahq/api-types/aiContract';
+import { aiSource } from '@hyllahq/api-types/attributeOwnership';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { Classification, ClassificationRequest } from '../../plugins/aiProviders';
@@ -289,7 +290,7 @@ export const suggestClassification = async (
  */
 export const reviewClassification = async (
   db: DatabaseAdapter,
-  context: { workspaceId: string; actor: string; token?: string | null; changeSource?: string },
+  context: { workspaceId: string; actor: string; token?: string | null },
   id: string,
   decision: 'accept' | 'reject',
   { overwriteStale = false }: { overwriteStale?: boolean } = {}
@@ -324,7 +325,7 @@ export const reviewClassification = async (
           workspaceId,
           actor: context.actor,
           token: context.token ?? null,
-          source: context.changeSource ?? 'ui',
+          source: aiSource(proposal.provider),
           message: `Accepted an AI classification (${proposal.model})`
         });
       if (proposal.kind === 'category') {

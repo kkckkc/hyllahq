@@ -5,6 +5,7 @@ import type {
   ChangeTargetDb,
   EntityChangeDb,
   HistoryDatabase,
+  LoggedChangeDb,
   HistoryVersionDb
 } from './historyDatabase';
 
@@ -128,6 +129,21 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
       WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ANY(${[...entityIds]}::text[])
         AND c.sequence = ANY(${[...sequences]}::int[]) ${this.altVisibility(altLocales)}
       ORDER BY c.sequence, e.ordinal
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async listChangeLog(
+    workspaceId: string,
+    entityIds: readonly string[],
+    altLocales: 'all' | readonly string[] = 'all'
+  ) {
+    const rows = await this.sql<LoggedChangeDb[]>`
+      SELECT e.*, c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at
+      FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
+      WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ANY(${[...entityIds]}::text[])
+        ${this.altVisibility(altLocales)}
+      ORDER BY c.sequence DESC, e.ordinal
     `.catch(normalizePostgresError);
     return [...rows];
   }

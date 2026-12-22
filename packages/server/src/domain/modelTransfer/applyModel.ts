@@ -320,6 +320,18 @@ const planSteps = ({
     }
   });
 
+  // Cleared before the attributes and identifier types it holds in place change, and set after
+  const typesBefore = keyed(current, 'entity_types');
+  const primaryChanges = (item: ModelItem<'entity_types'>, key: string) =>
+    !isDeepStrictEqual(
+      item.primary_identifier ?? null,
+      typesBefore.get(key)?.primary_identifier ?? null
+    );
+  upserts('entity_types', async ({ db, api }, item, key) => {
+    if (!typesBefore.get(key)?.primary_identifier || !primaryChanges(item, key)) return;
+    const id = await createLookup(db, workspace).typeId(item.code);
+    await api.entityTypes.setPrimaryIdentifier({ workspace, id, primary_identifier: null });
+  });
   upserts('attributes', async ({ db, api, lose }, item) => {
     const lookup = createLookup(db, workspace);
     const mine = await lookup.attribute(item.code);
@@ -411,6 +423,19 @@ const planSteps = ({
         await api.identifierTypes.delete({ workspace, entity_type_id, code });
       }
     }
+  });
+  upserts('entity_types', async ({ db, api }, item, key) => {
+    const wanted = item.primary_identifier;
+    if (!wanted || !primaryChanges(item, key)) return;
+    const lookup = createLookup(db, workspace);
+    await api.entityTypes.setPrimaryIdentifier({
+      workspace,
+      id: await lookup.typeId(item.code),
+      primary_identifier:
+        wanted.kind === 'attribute'
+          ? { kind: 'attribute', attribute_id: await lookup.attributeId(wanted.attribute) }
+          : wanted
+    });
   });
   upserts('entity_types', async ({ db, api }, item) => {
     // Plugin types keep the groups the plugin gave them
@@ -598,6 +623,14 @@ const planSteps = ({
     if (item.demote_to !== null) {
       await api.assetRoles.update({ workspace, role: item.code, demote_to: item.demote_to });
     }
+  });
+
+  // After the asset roles they name. Plugin types accept every role
+  upserts('entity_types', async ({ db, api }, item) => {
+    if (item.plugin !== null || item.asset_roles === undefined) return;
+    const mine = await createLookup(db, workspace).entityType(item.code);
+    if (!mine || isDeepStrictEqual(mine.asset_roles, item.asset_roles)) return;
+    await api.entityTypes.update({ workspace, id: mine.id, asset_roles: item.asset_roles });
   });
 
   // After the asset roles that their rules name

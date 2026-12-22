@@ -321,6 +321,47 @@ describe('copying the model between workspaces', () => {
     expect((await exportOf('target')).entity_types).toMatchObject([{ icon: null }]);
   });
 
+  it('carries the asset roles of types, and keeps them when older documents omit them', async () => {
+    const asset_roles = [
+      { role: 'main', kinds: null },
+      { role: 'size_chart', kinds: ['document'] }
+    ];
+    await post('default', '/entity-types', { code: 'brand', label: 'Brand', asset_roles });
+    const document = await exportOf('default');
+    expect(document.entity_types).toMatchObject([{ asset_roles }]);
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).entity_types).toMatchObject([{ asset_roles }]);
+
+    // The order of roles is no difference
+    document.entity_types![0]!.asset_roles!.reverse();
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    // A role that only the target has stays, unless removal is asked for
+    await post('target', '/asset-roles', { code: 'logo', label: 'Logo', kinds: ['image'] });
+    const [brand] = await db.entities.listEntityTypes('target');
+    await db.entities.updateEntityType({
+      id: brand!.id,
+      workspace_id: 'target',
+      asset_roles: [...brand!.asset_roles!, { role: 'logo', kinds: null }],
+      updated_at: new Date()
+    });
+    expect((await preview('target', document)).changes).not.toContainEqual(
+      expect.objectContaining({ section: 'entity_types' })
+    );
+
+    delete document.entity_types![0]!.asset_roles;
+    expect((await preview('target', document)).changes).not.toContainEqual(
+      expect.objectContaining({ section: 'entity_types' })
+    );
+    // A type made from an older document accepts every role, as it did where it came from
+    document.entity_types![0]!.code = 'maker';
+    document.families = [];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).entity_types).toContainEqual(
+      expect.objectContaining({ code: 'maker', asset_roles: null })
+    );
+  });
+
   it('carries identifier types, keeps those older documents omit and refuses to remove used ones', async () => {
     const erp = { code: 'erp', label: 'ERP', format: 'text' };
     const type = await post('target', '/entity-types', {
@@ -353,6 +394,45 @@ describe('copying the model between workspaces', () => {
     const refused = await preview('target', document);
     expect(refused.problems).toMatchObject([{ section: 'entity_types', key: 'brand' }]);
     expect(refused.problems[0]!.message).toContain('in use on 1 record');
+  });
+
+  it('carries the primary identifier, also when the old attribute stops being unique', async () => {
+    const attribute = (code: string) =>
+      post('target', '/attributes', {
+        code,
+        label: code,
+        type: 'text',
+        config: { unique: true },
+        group_ids: []
+      });
+    const sku = await attribute('sku');
+    await attribute('article');
+    const type = await post('target', '/entity-types', { code: 'brand', label: 'Brand' });
+    await send('PUT', `/workspaces/target/entity-types/${type.id}/primary-identifier`, {
+      primary_identifier: { kind: 'attribute', attribute_id: sku.id }
+    });
+    const document = await exportOf('target');
+    const brand = document.entity_types![0]!;
+    expect(brand.primary_identifier).toEqual({ kind: 'attribute', attribute: 'sku' });
+
+    // Into a workspace that has none of it
+    expect((await apply('default', document)).applied).toBe(true);
+    const copied = (await exportOf('default')).entity_types!.find(({ code }) => code === 'brand');
+    expect(copied?.primary_identifier).toEqual(brand.primary_identifier);
+
+    delete brand.primary_identifier;
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    brand.primary_identifier = { kind: 'attribute', attribute: 'article' };
+    document.attributes!.find(({ code }) => code === 'sku')!.config = {};
+    expect(await apply('target', document)).toMatchObject({ applied: true, problems: [] });
+    expect((await exportOf('target')).entity_types![0]!.primary_identifier).toEqual(
+      brand.primary_identifier
+    );
+
+    brand.primary_identifier = null;
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).entity_types![0]!.primary_identifier).toBeNull();
   });
 
   it('updates whether translations need approval, and keeps it when older documents omit it', async () => {

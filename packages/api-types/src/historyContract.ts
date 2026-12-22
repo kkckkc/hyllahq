@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
+import { auditExportFormatSchema } from './auditContract';
 import { z } from 'zod';
 
 export const historyKindSchema = z.enum([
@@ -104,6 +105,34 @@ export const historyLiveChannelSchema = z.object({
 
 export type HistoryLiveChannel = z.infer<typeof historyLiveChannelSchema>;
 
+export const historySourceSchema = z
+  .enum(['person', 'import', 'ai', 'rule'])
+  .describe(
+    'Where a change came from: a person; an import, connector or API token; an accepted AI proposal or machine translation; or a rule'
+  );
+
+export type HistorySource = z.infer<typeof historySourceSchema>;
+
+const historyFilterSchema = z.object({
+  source: historySourceSchema
+    .optional()
+    .describe('Only changes from here. One version can hold changes from several sources'),
+  field: z
+    .string()
+    .optional()
+    .describe(
+      'Only changes to fields matching this text: the label or id of an attribute, the name of a record field, a catalog code or an identifier system'
+    ),
+  field_kinds: z
+    .string()
+    .optional()
+    .describe(
+      'With `field`: comma-separated kinds of change, or `field:` with the name of a record field, that match the text as well, for callers that show them under names of their own'
+    )
+});
+
+export type HistoryFilter = z.infer<typeof historyFilterSchema>;
+
 const entityParam = z.object({ workspace: z.string(), id: z.string() });
 
 export const historyContract = {
@@ -114,10 +143,10 @@ export const historyContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/history',
         description:
-          'The versions of a record, newest first. Alt-text changes outside the caller’s locale access are excluded before counting versions and changes.'
+          'The versions of a record, newest first. Alt-text changes outside the caller’s locale access are excluded before counting versions and changes. With a filter, only versions with a matching change are listed, and only those changes are counted and summarized.'
       })
       .input(
-        entityParam.extend({
+        entityParam.extend(historyFilterSchema.shape).extend({
           limit: z.coerce.number().int().min(1).max(100).default(50),
           offset: z.coerce.number().int().min(0).default(0)
         })
@@ -129,7 +158,7 @@ export const historyContract = {
           releases: z
             .array(historyReleaseSchema)
             .describe(
-              'The releases holding the record or its variants that were published in the time these versions span, newest first. Empty without workspace-wide record access.'
+              'The releases holding the record or its variants that were published in the time these versions span, newest first. Empty with a filter, as a release is not a change, and without workspace-wide record access.'
             )
         })
       ),
@@ -151,9 +180,13 @@ export const historyContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/history/{sequence}',
         description:
-          'What one version changed on the record, with alt text limited to readable locales.'
+          'What one version changed on the record, with alt text limited to readable locales. With a filter, only the matching changes.'
       })
-      .input(entityParam.extend({ sequence: z.coerce.number().int().min(1) }))
+      .input(
+        entityParam
+          .extend(historyFilterSchema.shape)
+          .extend({ sequence: z.coerce.number().int().min(1) })
+      )
       .output(
         z.object({
           version: historyVersionSchema,
@@ -188,15 +221,28 @@ export const historyContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/history-compare',
         description:
-          'The net change between two versions: the value as of `from` against the value as of `to`, or against the record as it is now without `to`. Equal values are left out. Alt text is limited to readable locales.'
+          'The net change between two versions: the value as of `from` against the value as of `to`, or against the record as it is now without `to`. Equal values are left out. Alt text is limited to readable locales. With a filter, only what a matching change between the versions was about.'
       })
       .input(
-        entityParam.extend({
+        entityParam.extend(historyFilterSchema.shape).extend({
           from: z.coerce.number().int().min(0),
           to: z.coerce.number().int().min(1).optional()
         })
       )
       .output(z.object({ changes: z.array(historyChangeSchema) })),
+
+    export: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/history-export',
+        description:
+          'The changes of a record as a file, newest version first, with the filters of the list. Holds only what the caller can read; the names of other users are given to callers with members.manage.'
+      })
+      .input(
+        entityParam.extend(historyFilterSchema.shape).extend({ format: auditExportFormatSchema })
+      )
+      .output(z.file()),
 
     restore: oc
       .meta(access({ capability: 'data.edit', entity: ['id'] }))

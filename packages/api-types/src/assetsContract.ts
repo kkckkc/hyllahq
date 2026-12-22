@@ -372,6 +372,35 @@ export const assetFilesContract = {
         })
       )
       .output(assetSchema),
+    replaceOnRecord: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/entities/{id}/assets/{link}/file',
+        inputStructure: 'detailed',
+        description:
+          'Uploads a file as a new asset and gives it to one record in place of the asset it has ' +
+          'by a link; other records keep the old asset. The record’s own link is pointed at the ' +
+          'new asset, keeping its role, order, channels and alt text. A link of a record above is ' +
+          'hidden on the record, and the new asset linked on it with the same role, channels and ' +
+          'alt text. The new asset gets the default alt text of the old one. The body is the file itself. ' +
+          'A file of a kind that the role does not take is refused, and nothing changes when the request fails'
+      })
+      .input(
+        z.object({
+          params: workspaceParam.extend({
+            id: z.string().describe('The record'),
+            link: z.string().describe('The link, on the record or on one above it')
+          }),
+          headers: uploadHeaders,
+          body: z.file()
+        })
+      )
+      .output(
+        assetSchema.extend({
+          link_id: z.string().describe('The link of the record that has the new asset')
+        })
+      ),
     download: oc
       .meta(access({ capability: 'data.view' }))
       .route({

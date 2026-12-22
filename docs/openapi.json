@@ -29412,6 +29412,50 @@
                       "default_family_id": {
                         "type": "string"
                       },
+                      "asset_roles": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "role": {
+                                  "type": "string",
+                                  "description": "The code of the asset role"
+                                },
+                                "kinds": {
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "enum": [
+                                          "image",
+                                          "video",
+                                          "document"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                                }
+                              },
+                              "required": [
+                                "role",
+                                "kinds"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                      },
                       "identifier_types": {
                         "type": "array",
                         "items": {
@@ -29445,6 +29489,51 @@
                         },
                         "description": "The external identifiers records of the type can have; no others are accepted"
                       },
+                      "primary_identifier": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "attribute"
+                                  },
+                                  "attribute_id": {
+                                    "type": "string",
+                                    "description": "A unique text attribute without locales or channels that applies to the type"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "attribute_id"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier_type"
+                                  },
+                                  "code": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_-]{1,64}$",
+                                    "description": "An identifier type of the entity type"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "code"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "What is shown to identify records of the type; null shows their id"
+                      },
                       "warnings": {
                         "type": "array",
                         "items": {
@@ -29473,7 +29562,9 @@
                       "plugin",
                       "base_group_ids",
                       "default_family_id",
+                      "asset_roles",
                       "identifier_types",
+                      "primary_identifier",
                       "sort_order",
                       "created_at",
                       "updated_at"
@@ -29563,6 +29654,51 @@
                       "type": "string"
                     },
                     "default": []
+                  },
+                  "asset_roles": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "description": "The code of the asset role"
+                            },
+                            "kinds": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "enum": [
+                                      "image",
+                                      "video",
+                                      "document"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "kinds"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": [],
+                    "description": "The asset roles records of the type accept. A new type accepts none unless they are given; null accepts every role"
                   },
                   "identifier_types": {
                     "type": "array",
@@ -29698,6 +29834,50 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
                     "identifier_types": {
                       "type": "array",
                       "items": {
@@ -29731,6 +29911,51 @@
                       },
                       "description": "The external identifiers records of the type can have; no others are accepted"
                     },
+                    "primary_identifier": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "attribute"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "A unique text attribute without locales or channels that applies to the type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "identifier_type"
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_-]{1,64}$",
+                                  "description": "An identifier type of the entity type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "code"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What is shown to identify records of the type; null shows their id"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -29759,7 +29984,9 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "asset_roles",
                     "identifier_types",
+                    "primary_identifier",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -29879,6 +30106,50 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
                     "identifier_types": {
                       "type": "array",
                       "items": {
@@ -29912,6 +30183,51 @@
                       },
                       "description": "The external identifiers records of the type can have; no others are accepted"
                     },
+                    "primary_identifier": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "attribute"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "A unique text attribute without locales or channels that applies to the type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "identifier_type"
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_-]{1,64}$",
+                                  "description": "An identifier type of the entity type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "code"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What is shown to identify records of the type; null shows their id"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -29940,7 +30256,9 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "asset_roles",
                     "identifier_types",
+                    "primary_identifier",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -30032,6 +30350,50 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "asset_roles": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "description": "The code of the asset role"
+                            },
+                            "kinds": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "enum": [
+                                      "image",
+                                      "video",
+                                      "document"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "kinds"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Links there already in a role or kind that is no longer accepted are kept, and listed by `disallowed-asset-links`. Documents required in a role that no longer takes them stop being required, which `warnings` tells"
                   },
                   "sort_order": {
                     "type": "integer",
@@ -30129,6 +30491,50 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
                     "identifier_types": {
                       "type": "array",
                       "items": {
@@ -30162,6 +30568,51 @@
                       },
                       "description": "The external identifiers records of the type can have; no others are accepted"
                     },
+                    "primary_identifier": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "attribute"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "A unique text attribute without locales or channels that applies to the type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "identifier_type"
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_-]{1,64}$",
+                                  "description": "An identifier type of the entity type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "code"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What is shown to identify records of the type; null shows their id"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -30190,7 +30641,341 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "asset_roles",
                     "identifier_types",
+                    "primary_identifier",
+                    "sort_order",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entity-types/{id}/primary-identifier": {
+      "put": {
+        "operationId": "entityTypes.setPrimaryIdentifier",
+        "description": "Chooses what identifies the records of the type, also for the entity types of plugins\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "primary_identifier": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "attribute"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "A unique text attribute without locales or channels that applies to the type"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "attribute_id"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "identifier_type"
+                              },
+                              "code": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9_-]{1,64}$",
+                                "description": "An identifier type of the entity type"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "code"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Use null to show the id of the records"
+                  }
+                },
+                "required": [
+                  "primary_identifier"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 130,
+                      "pattern": "^([a-z][a-z0-9_]*\\.)?[a-z][a-z0-9_]*$"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "box",
+                            "tag",
+                            "layers",
+                            "barcode",
+                            "basket",
+                            "bag",
+                            "cart",
+                            "warehouse",
+                            "truck",
+                            "clipboard",
+                            "grid",
+                            "folder",
+                            "file",
+                            "book",
+                            "image",
+                            "palette",
+                            "shirt",
+                            "shoe",
+                            "watch",
+                            "laptop",
+                            "phone",
+                            "wrench",
+                            "chair",
+                            "lamp",
+                            "plant",
+                            "leaf",
+                            "bottle",
+                            "flask",
+                            "gem",
+                            "ruler"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Navigation icon; null uses the default icon"
+                    },
+                    "plugin": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The plugin that owns the type; null for your own types"
+                    },
+                    "base_group_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Groups every family of the type includes"
+                    },
+                    "default_family_id": {
+                      "type": "string"
+                    },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
+                    "identifier_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_-]{1,64}$",
+                            "description": "The system the identifiers belong to, e.g. erp or gtin"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "format": {
+                            "enum": [
+                              "text",
+                              "digits",
+                              "gtin"
+                            ],
+                            "type": "string",
+                            "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label",
+                          "format"
+                        ]
+                      },
+                      "description": "The external identifiers records of the type can have; no others are accepted"
+                    },
+                    "primary_identifier": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "attribute"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "A unique text attribute without locales or channels that applies to the type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "identifier_type"
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_-]{1,64}$",
+                                  "description": "An identifier type of the entity type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "code"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What is shown to identify records of the type; null shows their id"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Soft guards, such as using a group that is local to another family"
+                    },
+                    "sort_order": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workspace",
+                    "code",
+                    "label",
+                    "icon",
+                    "plugin",
+                    "base_group_ids",
+                    "default_family_id",
+                    "asset_roles",
+                    "identifier_types",
+                    "primary_identifier",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -30982,6 +31767,10 @@
                           "title": {
                             "type": "string",
                             "description": "The title of the root record; its id when it has none"
+                          },
+                          "identifier": {
+                            "type": "string",
+                            "description": "The primary identifier the entity type defines, as the record itself has it; left out when it has none"
                           },
                           "variant": {
                             "type": "boolean"
@@ -31818,6 +32607,10 @@
                             "type": "string",
                             "description": "The first text value of the record, key attributes first; its id when it has none"
                           },
+                          "identifier": {
+                            "type": "string",
+                            "description": "The primary identifier the entity type defines, as the record itself has it; left out when it has none"
+                          },
                           "values": {
                             "type": "object",
                             "propertyNames": {
@@ -32339,6 +33132,10 @@
                     },
                     "updated_at": {
                       "type": "string"
+                    },
+                    "identifier": {
+                      "type": "string",
+                      "description": "The primary identifier the entity type defines, as the record itself has it; left out when it has none"
                     },
                     "merged_from": {
                       "type": "object",
@@ -39462,6 +40259,10 @@
                           "effective": {
                             "type": "boolean",
                             "description": "The record has the asset: the link is not hidden and, in a role with one link per level, no link on a nearer level takes its place"
+                          },
+                          "allowed": {
+                            "type": "boolean",
+                            "description": "The entity type accepts the kind of asset in the role. A link from before the type stopped accepting it is kept, and works as before"
                           }
                         },
                         "required": [
@@ -39476,7 +40277,8 @@
                           "inherited",
                           "hidden_here",
                           "hidden_above",
-                          "effective"
+                          "effective",
+                          "allowed"
                         ]
                       }
                     },
@@ -85372,7 +86174,7 @@
     "/workspaces/{workspace}/entities/{id}/history": {
       "get": {
         "operationId": "history.list",
-        "description": "The versions of a record, newest first. Alt-text changes outside the caller’s locale access are excluded before counting versions and changes.\n\nAccess: `data.view` in the workspace.",
+        "description": "The versions of a record, newest first. Alt-text changes outside the caller’s locale access are excluded before counting versions and changes. With a filter, only versions with a matching change are listed, and only those changes are counted and summarized.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -85389,6 +86191,42 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "person",
+                "import",
+                "ai",
+                "rule"
+              ],
+              "type": "string",
+              "description": "Only changes from here. One version can hold changes from several sources"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Only changes to fields matching this text: the label or id of an attribute, the name of a record field, a catalog code or an identifier system"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field_kinds",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "With `field`: comma-separated kinds of change, or `field:` with the name of a record field, that match the text as well, for callers that show them under names of their own"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           },
           {
             "name": "limit",
@@ -85612,7 +86450,7 @@
                           "rollback"
                         ]
                       },
-                      "description": "The releases holding the record or its variants that were published in the time these versions span, newest first. Empty without workspace-wide record access."
+                      "description": "The releases holding the record or its variants that were published in the time these versions span, newest first. Empty with a filter, as a release is not a change, and without workspace-wide record access."
                     }
                   },
                   "required": [
@@ -85737,7 +86575,7 @@
     "/workspaces/{workspace}/entities/{id}/history/{sequence}": {
       "get": {
         "operationId": "history.get",
-        "description": "What one version changed on the record, with alt text limited to readable locales.\n\nAccess: `data.view` in the workspace.",
+        "description": "What one version changed on the record, with alt text limited to readable locales. With a filter, only the matching changes.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -85764,6 +86602,42 @@
               "minimum": 1,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "person",
+                "import",
+                "ai",
+                "rule"
+              ],
+              "type": "string",
+              "description": "Only changes from here. One version can hold changes from several sources"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Only changes to fields matching this text: the label or id of an attribute, the name of a record field, a catalog code or an identifier system"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field_kinds",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "With `field`: comma-separated kinds of change, or `field:` with the name of a record field, that match the text as well, for callers that show them under names of their own"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {
@@ -86099,7 +86973,7 @@
     "/workspaces/{workspace}/entities/{id}/history-compare": {
       "get": {
         "operationId": "history.compare",
-        "description": "The net change between two versions: the value as of `from` against the value as of `to`, or against the record as it is now without `to`. Equal values are left out. Alt text is limited to readable locales.\n\nAccess: `data.view` in the workspace.",
+        "description": "The net change between two versions: the value as of `from` against the value as of `to`, or against the record as it is now without `to`. Equal values are left out. Alt text is limited to readable locales. With a filter, only what a matching change between the versions was about.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -86116,6 +86990,45 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "person",
+                "import",
+                "ai",
+                "rule"
+              ],
+              "type": "string",
+              "description": "Only changes from here. One version can hold changes from several sources"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Only changes to fields matching this text: the label or id of an attribute, the name of a record field, a catalog code or an identifier system"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field_kinds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "With `field`: comma-separated kinds of change, or `field:` with the name of a record field, that match the text as well, for callers that show them under names of their own"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           },
           {
             "name": "from",
@@ -86191,6 +87104,96 @@
                   "required": [
                     "changes"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/history-export": {
+      "get": {
+        "operationId": "history.export",
+        "description": "The changes of a record as a file, newest version first, with the filters of the list. Holds only what the caller can read; the names of other users are given to callers with members.manage.\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "person",
+                "import",
+                "ai",
+                "rule"
+              ],
+              "type": "string",
+              "description": "Only changes from here. One version can hold changes from several sources"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Only changes to fields matching this text: the label or id of an attribute, the name of a record field, a catalog code or an identifier system"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "field_kinds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "With `field`: comma-separated kinds of change, or `field:` with the name of a record field, that match the text as well, for callers that show them under names of their own"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "csv",
+                "jsonl"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "*/*"
                 }
               }
             }
@@ -99081,6 +100084,17 @@
                           }
                         ]
                       },
+                      "entity_type_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The type of the record, which limits its roles"
+                      },
                       "title": {
                         "anyOf": [
                           {
@@ -99116,6 +100130,7 @@
                           "unknown_record",
                           "unknown_role",
                           "no_role",
+                          "role_not_allowed",
                           "role_kind_mismatch",
                           "unsupported_type",
                           "already_linked",
@@ -99129,6 +100144,7 @@
                       "name",
                       "identifier",
                       "entity_id",
+                      "entity_type_id",
                       "title",
                       "role",
                       "order",
@@ -100102,6 +101118,10 @@
                       "effective": {
                         "type": "boolean",
                         "description": "The record has the asset: the link is not hidden and, in a role with one link per level, no link on a nearer level takes its place"
+                      },
+                      "allowed": {
+                        "type": "boolean",
+                        "description": "The entity type accepts the kind of asset in the role. A link from before the type stopped accepting it is kept, and works as before"
                       }
                     },
                     "required": [
@@ -100116,7 +101136,8 @@
                       "inherited",
                       "hidden_here",
                       "hidden_above",
-                      "effective"
+                      "effective",
+                      "allowed"
                     ]
                   }
                 }
@@ -100637,6 +101658,144 @@
         }
       }
     },
+    "/workspaces/{workspace}/entity-types/{id}/disallowed-asset-links": {
+      "get": {
+        "operationId": "disallowedAssetLinks.list",
+        "description": "The links of records of the type in a role, or of a kind of asset, that the type does not accept. They were made before it stopped accepting them, and are kept until they are moved or unlinked\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The entity type"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "link_id": {
+                            "type": "string"
+                          },
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string",
+                            "description": "The type of the record, to link to it"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "Display title of the record"
+                          },
+                          "level": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "0 for a model, 1 for its colours, and so on"
+                          },
+                          "role": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          },
+                          "asset_id": {
+                            "type": "string"
+                          },
+                          "asset_name": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "image",
+                              "video",
+                              "document"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "link_id",
+                          "entity_id",
+                          "entity_type_id",
+                          "title",
+                          "level",
+                          "role",
+                          "asset_id",
+                          "asset_name",
+                          "kind"
+                        ]
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Every such link, also those that are not listed"
+                    },
+                    "restricted": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Links of this page on records the user cannot see, which are not listed"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "restricted"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/assets/{id}/usage": {
       "get": {
         "operationId": "assetUsage.list",
@@ -100714,11 +101873,18 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "Links on records the user cannot see, which are not listed"
+                    },
+                    "record_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many records link the asset, those the user cannot see included"
                     }
                   },
                   "required": [
                     "items",
-                    "restricted"
+                    "restricted",
+                    "record_count"
                   ]
                 }
               }
@@ -102767,6 +103933,409 @@
                 "schema": {
                   "type": "string",
                   "contentMediaType": "*/*"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/assets/{link}/file": {
+      "put": {
+        "operationId": "assetFiles.replaceOnRecord",
+        "description": "Uploads a file as a new asset and gives it to one record in place of the asset it has by a link; other records keep the old asset. The record’s own link is pointed at the new asset, keeping its role, order, channels and alt text. A link of a record above is hidden on the record, and the new asset linked on it with the same role, channels and alt text. The new asset gets the default alt text of the old one. The body is the file itself. A file of a kind that the role does not take is refused, and nothing changes when the request fails\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The link, on the record or on one above it"
+            }
+          },
+          {
+            "name": "content-type",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "description": "Ignored: the type is read from the content"
+            }
+          },
+          {
+            "name": "content-disposition",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "description": "`attachment; filename=\"…\"` names the asset"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "*/*": {
+              "schema": {
+                "type": "string",
+                "contentMediaType": "*/*"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "image",
+                        "video",
+                        "document"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file name"
+                    },
+                    "content_type": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "In bytes"
+                    },
+                    "width": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of an image, in pixels"
+                    },
+                    "height": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of an image, in pixels"
+                    },
+                    "duration_ms": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of a video"
+                    },
+                    "has_thumbnail": {
+                      "type": "boolean",
+                      "description": "Whether the thumbnail endpoint has an image"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "source": {
+                      "enum": [
+                        "uploaded",
+                        "external_dam",
+                        "migrated"
+                      ],
+                      "type": "string",
+                      "description": "Where the asset comes from"
+                    },
+                    "licence": {
+                      "enum": [
+                        "owned",
+                        "licensed",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "Whether the workspace owns the asset or has a licence"
+                    },
+                    "licence_holder": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who owns the rights, when not the workspace"
+                    },
+                    "licence_note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Terms or a reference to the agreement"
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last day the asset may be used; for a document, when it is valid until"
+                    },
+                    "rights_status": {
+                      "enum": [
+                        "ok",
+                        "expiring",
+                        "expired",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence is unknown, otherwise `ok`"
+                    },
+                    "locale_files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "purpose": {
+                            "enum": [
+                              "caption",
+                              "version"
+                            ],
+                            "type": "string",
+                            "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "In bytes"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "locale",
+                          "size",
+                          "created_at"
+                        ]
+                      },
+                      "description": "The captions of a video and the language versions of a document"
+                    },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
+                    "usage_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many links to records the asset has"
+                    },
+                    "duplicate_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "enum": [
+                                "exact",
+                                "near"
+                              ],
+                              "type": "string",
+                              "description": "`exact`: the same file; `near`: a similar image"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset this one most likely duplicates, until merged or marked as not a duplicate"
+                    },
+                    "created_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "display_name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "display_name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who uploaded it"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "dam": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connector": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The name of the DAM"
+                            },
+                            "external_id": {
+                              "type": "string"
+                            },
+                            "synced_at": {
+                              "type": "string",
+                              "description": "When the asset was last brought up to date"
+                            },
+                            "missing": {
+                              "type": "boolean",
+                              "description": "The DAM no longer has it"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why the last synchronisation failed"
+                            }
+                          },
+                          "required": [
+                            "connector",
+                            "label",
+                            "external_id",
+                            "synced_at",
+                            "missing",
+                            "error"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
+                    },
+                    "link_id": {
+                      "type": "string",
+                      "description": "The link of the record that has the new asset"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name",
+                    "content_type",
+                    "size",
+                    "width",
+                    "height",
+                    "duration_ms",
+                    "has_thumbnail",
+                    "tags",
+                    "source",
+                    "licence",
+                    "licence_holder",
+                    "licence_note",
+                    "expires_at",
+                    "rights_status",
+                    "locale_files",
+                    "default_alt",
+                    "usage_count",
+                    "duplicate_of",
+                    "created_by",
+                    "created_at",
+                    "updated_at",
+                    "dam",
+                    "link_id"
+                  ]
                 }
               }
             }
@@ -111722,6 +113291,49 @@
                               "maxLength": 200
                             }
                           },
+                          "asset_roles": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "role": {
+                                      "type": "string",
+                                      "description": "The code of the asset role"
+                                    },
+                                    "kinds": {
+                                      "anyOf": [
+                                        {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "enum": [
+                                              "image",
+                                              "video",
+                                              "document"
+                                            ],
+                                            "type": "string"
+                                          }
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                                    }
+                                  },
+                                  "required": [
+                                    "role",
+                                    "kinds"
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "identifier_types": {
                             "type": "array",
                             "items": {
@@ -111754,6 +113366,51 @@
                               ]
                             },
                             "description": "Left as they are when left out"
+                          },
+                          "primary_identifier": {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "attribute"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "identifier_type"
+                                      },
+                                      "code": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9_-]{1,64}$"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "code"
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "What identifies the records of the type; left as it is when left out"
                           },
                           "requirements": {
                             "type": "array",
@@ -113679,6 +115336,49 @@
                                 "maxLength": 200
                               }
                             },
+                            "asset_roles": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "role": {
+                                        "type": "string",
+                                        "description": "The code of the asset role"
+                                      },
+                                      "kinds": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                              "enum": [
+                                                "image",
+                                                "video",
+                                                "document"
+                                              ],
+                                              "type": "string"
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                                      }
+                                    },
+                                    "required": [
+                                      "role",
+                                      "kinds"
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "identifier_types": {
                               "type": "array",
                               "items": {
@@ -113711,6 +115411,51 @@
                                 ]
                               },
                               "description": "Left as they are when left out"
+                            },
+                            "primary_identifier": {
+                              "anyOf": [
+                                {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "attribute"
+                                        },
+                                        "attribute": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "attribute"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "identifier_type"
+                                        },
+                                        "code": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9_-]{1,64}$"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "code"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "What identifies the records of the type; left as it is when left out"
                             },
                             "requirements": {
                               "type": "array",
@@ -115833,6 +117578,49 @@
                                 "maxLength": 200
                               }
                             },
+                            "asset_roles": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "role": {
+                                        "type": "string",
+                                        "description": "The code of the asset role"
+                                      },
+                                      "kinds": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                              "enum": [
+                                                "image",
+                                                "video",
+                                                "document"
+                                              ],
+                                              "type": "string"
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                                      }
+                                    },
+                                    "required": [
+                                      "role",
+                                      "kinds"
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "identifier_types": {
                               "type": "array",
                               "items": {
@@ -115865,6 +117653,51 @@
                                 ]
                               },
                               "description": "Left as they are when left out"
+                            },
+                            "primary_identifier": {
+                              "anyOf": [
+                                {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "attribute"
+                                        },
+                                        "attribute": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "attribute"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "identifier_type"
+                                        },
+                                        "code": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9_-]{1,64}$"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "code"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "What identifies the records of the type; left as it is when left out"
                             },
                             "requirements": {
                               "type": "array",

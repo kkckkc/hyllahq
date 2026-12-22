@@ -170,6 +170,12 @@
       within each type that add their own groups. Each entity type can have a navigation icon chosen from a set
       of catalog icons.
 
+    - @id:hh.model.primary-identifier
+      Administrators can choose what identifies the records of an entity type: a unique text attribute without locales
+      or channels, or one of the type's external identifiers. The record list, the record page and quick search then
+      show it instead of the technical id. A record that has none of its own keeps showing its id. The attribute or
+      identifier type cannot be made unusable or removed while it is chosen.
+
     - @id:hh.model.requirements
       Administrators can require attributes per channel on an entity type or family; a family can tighten but not
       loosen the requirements of its type. They can also require documents (see
@@ -273,6 +279,14 @@
       level, such as the main image. A role that still has links cannot be deleted. A change to a role that its links
       or the roles moving links to it do not fit is refused, such as removing a kind they use, or allowing only one
       link per level while a record has several.
+
+    - @id:hh.model.entity-type-asset-roles
+      Administrators can choose which asset roles the records of an entity type accept, and narrow the kinds of asset
+      (images, video, documents) in each. Variants follow their type. Other links are refused on the record, in bulk
+      linking, imports, proposals and received publications, and the Assets tab offers only the accepted roles. A new
+      type accepts no assets until roles are chosen; types from before this, and those of plugins, accept every role.
+      Assets that were linked before a type stopped accepting them stay in use, are marked on the Assets tab and are
+      listed on the entity type for review. A document is no longer required in a role that the type stops accepting.
 
     - @id:hh.model.category-trees
       Administrators can maintain category trees (a master taxonomy and channel-specific trees) for navigation and
@@ -486,7 +500,7 @@
       Users can list, search and filter records, including by catalog and channel. A channel narrows the list to
       the records of its catalog. Free-text search takes at
       least three characters and matches identifiers and the values shown. A record's main image shows as a small
-      thumbnail beside its title. Values in key attribute columns
+      thumbnail beside its title, and its primary identifier, or else its id, below it. Values in key attribute columns
       disappear when a change to attribute group membership puts the attribute outside the record's family, and
       return if the family includes the attribute again.
 
@@ -507,7 +521,7 @@
     - @id:hh.catalog.list-columns
       Users can choose which text, number, date, select and yes/no attributes the record list shows as columns,
       instead of the key attributes. By default the list shows the key attributes except the one that names the
-      records, which is already shown as the record's title. Completeness, when scored for a channel and locale,
+      records and the primary identifier, which are already shown with the record. Completeness, when scored for a channel and locale,
       is shown as a coloured bar with the percentage.
 
     - @id:hh.catalog.saved-views
@@ -637,6 +651,12 @@
       Readers with workspace-wide record access also see releases that held the record or its variants in the list,
       with their channel and the version they contain, which version is live in which channels, and for each channel
       that exports the record whether it is live through a release or a delivery, no longer live or not released yet.
+      The versions and their changes can be filtered by where a change came from (people, ERP and imports, AI, rules)
+      and by the name of the field. Changes through an API token count as imports, and what a rule derived from a
+      person's edit counts as the rule's.
+    - @id:hh.catalog.history-export
+      Anyone who can see a record can download its history from the History tab, with the filters set there, as CSV or
+      JSON lines. The file holds only what they can read, and names other users only to those who manage members.
 
     - @id:hh.catalog.audit-log
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,
@@ -671,25 +691,30 @@
       Users with edit rights can link many files at once by naming them `<identifier>_<role>-<number>`, with an
       identifier from a chosen external system, a chosen separator and a default role for names without one. A preview
       shows the record and role each name matches, where roles can be chosen and files left out, before anything is
-      uploaded. A file the library already has is linked instead of added again, and failures are shown per file.
+      uploaded. Only the roles that the type of each record accepts can be chosen. A file the library already has is
+      linked instead of added again, and failures are shown per file.
 
     - @id:hh.assets.manage
       Users with edit rights can rename and tag an asset, replace its file, and delete it, which removes the file
       from storage. Anyone who can view data can download an asset's file. Files can be kept on disk or in
       S3-compatible storage (AWS S3, R2 and other providers), where downloads can be served directly from the bucket. A file of
-      a kind that a role of the asset's links does not take cannot replace the current one.
+      a kind that a role of the asset's links, or the type of a linked record, does not take cannot replace the
+      current one.
 
     - @id:hh.assets.links
       Users with edit rights can link an asset to a record in a role, on any level of its variant tree (model, colour,
       size), and unlink it again. A record's Assets tab groups its assets into images, video and documents, links can
       be reordered within a role and moved to another role, and one asset can be linked to any number of records, such
       as a size chart shared by a family. Files can be uploaded straight from the tab to the current level or a level
-      above, choosing a role and level for each file, or picked from the library.
+      above, choosing a role and level for each file, or picked from the library. When a user replaces the file of an
+      asset that other records use too, they are told on how many records it is used and choose to replace it everywhere or
+      only on this record, which then gets the file as a new asset with the same role, channels and alt text.
 
     - @id:hh.assets.inheritance
       A record inherits the assets linked on the levels above it. A lower level can hide an inherited asset and show it
       again. A level has at most one main image, and a level without its own uses the nearest ancestor's. The tab
-      shows which assets a record has once inheritance and hiding are applied.
+      shows which assets a record has once inheritance and hiding are applied. Replacing the file of an inherited asset
+      only on this record hides the inherited one there and links the new file on the record.
 
     - @id:hh.assets.usage
       The asset library shows where each asset is used (record, level and role). Each visible record is labeled
@@ -1237,7 +1262,8 @@
     - @id:hh.assets.import-urls
       A column of an import can give the URLs of files to link on each record in a chosen asset role, separated by
       `|`. After the values are imported, a background job fetches the files, reuses those the library already has and
-      links them; it reports failures per row and URL. Only http and https addresses on public networks are fetched,
+      links them; it reports failures per row and URL, and fetches nothing for a role that the type of the record does
+      not accept. Only http and https addresses on public networks are fetched,
       including after redirects.
 
     - @id:hh.integration.json-sources

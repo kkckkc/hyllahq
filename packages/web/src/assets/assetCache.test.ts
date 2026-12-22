@@ -20,6 +20,7 @@ const keysOf = (workspace: string) => [
   ['entityAssets', workspace, 'variant'],
   ['assetPreview', workspace, 'variant', 'web', 'en'],
   ['assets', workspace, 'usage', 'asset'],
+  ['disallowedLinks', workspace, 'type', 0],
   ['history', workspace, 'model', 'list', 1],
   ['values', workspace, 'variant', 'completeness']
 ];

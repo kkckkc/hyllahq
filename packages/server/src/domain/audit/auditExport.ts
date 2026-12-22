@@ -83,11 +83,14 @@ const CSV_COLUMNS = [
   'new_value'
 ] as const;
 
+/** The first line of a CSV file with these columns. */
+export const exportHeaderOf = (columns: readonly string[]) => UTF8_BOM + formatCsvRecord(columns);
+
 /** What a file starts with, before its entries. */
 export const exportHeader = (format: AuditExportFormat) =>
-  format === 'csv' ? UTF8_BOM + formatCsvRecord(CSV_COLUMNS) : '';
+  format === 'csv' ? exportHeaderOf(CSV_COLUMNS) : '';
 
-const cell = (value: unknown) =>
+export const cell = (value: unknown) =>
   value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 
 /** The lines of a page of entries. Names are looked up once each, for the CSV file. */

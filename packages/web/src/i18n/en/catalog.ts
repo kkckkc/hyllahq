@@ -593,5 +593,17 @@ export const catalog = {
   gapExplained:
     'A channel requires this value and no level has set it. It is defined on {{level}}.',
   setValueOn: 'Set the value on {{name}}',
-  openEditorOn: 'Open the editor on {{name}}'
+  openEditorOn: 'Open the editor on {{name}}',
+  historyFilters: 'History filters',
+  changesFrom: 'Changes from',
+  sourcePeople: 'People',
+  sourceImports: 'ERP and imports',
+  sourceAi: 'AI',
+  sourceRules: 'Rules',
+  filterByField: 'Filter by field',
+  exportAuditLog: 'Export audit log',
+  noVersionsMatch: 'No versions match the filters.',
+  noChangesMatch: 'No changes match the filters.',
+  clearHistoryFilters: 'Clear filters',
+  restoreIgnoresFilter: 'Everything is restored, also what the filters hide.'
 };

@@ -58,6 +58,7 @@ import { selectionOf, useRecordSelection } from './bulk/recordSelection';
 import { formatSignal, kindLabel, signalChipLabel } from './signalFormat';
 import { NO_SIGNAL } from './signalSearch';
 import { filterOf } from './searchFilter';
+import { shownIdentifier } from './shownIdentifier';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { ColumnChooser } from './ColumnChooser';
 import { FacetPanel, facetAttributesOf, facetLabel, measureOf } from './FacetPanel';
@@ -688,7 +689,16 @@ export const CatalogPage = ({
                 </TableHeader>
                 <TableBody>
                   {records.data.items.map(
-                    ({ entity, title, family_label, values, completeness, signal, main_image }) => (
+                    ({
+                      entity,
+                      title,
+                      identifier,
+                      family_label,
+                      values,
+                      completeness,
+                      signal,
+                      main_image
+                    }) => (
                       <TableRow key={entity.id}>
                         {canSelect && (
                           <TableCell className={styles.selectCell}>
@@ -719,7 +729,9 @@ export const CatalogPage = ({
                           >
                             {title}
                           </Link>
-                          <span className={styles.mono}>{entity.id}</span>
+                          <span className={styles.mono} title={entity.id}>
+                            {shownIdentifier({ id: entity.id, identifier }, title)}
+                          </span>
                         </TableCell>
                         <TableCell>{family_label}</TableCell>
                         {records.data.columns.map(column => (

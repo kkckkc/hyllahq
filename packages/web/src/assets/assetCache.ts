@@ -23,6 +23,7 @@ export const invalidateAssetData = (queryClient: QueryClient, workspace: string)
       ['entityAssets', workspace],
       ['assetPreview', workspace],
       ['assets', workspace],
+      ['disallowedLinks', workspace],
       ['history', workspace],
       ['values', workspace],
       ['completeness']

@@ -37,6 +37,9 @@ export type AssetLinkAltDb = {
   updated_at: Date;
 };
 
+/** A link with the asset in it. */
+export type TypeLinkDb = AssetLinkDb & { asset_name: string; kind: AssetKind };
+
 export type AssetHiddenDb = { entity_id: string; link_id: string };
 
 /**
@@ -83,6 +86,16 @@ export type AssetLinksDatabase = {
   setLinkEntity(workspaceId: string, id: string, entityId: string): Promise<void>;
   /** The links of an asset, for where it is used. */
   listLinksOfAsset(workspaceId: string, assetId: string): Promise<AssetLinkDb[]>;
+  /**
+   * The links of records of a type whose role and kind of asset are one of the pairs, by record,
+   * then role and sort order; `total` ignores paging.
+   */
+  listLinksOfType(
+    workspaceId: string,
+    entityTypeId: string,
+    pairs: readonly { role: string; kind: AssetKind }[],
+    page: { limit: number; offset: number }
+  ): Promise<{ items: TypeLinkDb[]; total: number }>;
 
   /** The alt text of any of the links, by link, then locale. */
   listAlt(workspaceId: string, linkIds: readonly string[]): Promise<AssetLinkAltDb[]>;

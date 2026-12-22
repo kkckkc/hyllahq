@@ -16,6 +16,7 @@ import {
   withoutInherited,
   withoutInheritedDocuments
 } from '../entities/familyRules';
+import { rolesOfType } from '../entities/typeAssetRoles';
 import type { DocumentRequirementKey, RequirementKey } from './db/requirementsDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -31,15 +32,16 @@ const keysOf = (rows: { channel: string; attribute_id: string }[]): RequirementK
 const documentKeysOf = (rows: DocumentRequirementKey[]): DocumentRequirementKey[] =>
   rows.map(({ channel, role_code }) => ({ channel, role_code }));
 
-/** Refuses a channel or role that does not exist, or a role that does not take documents. */
+/** Refuses a channel or role that does not exist, or a role the type does not take documents in. */
 const checkDocumentRequirements = async (
   db: DatabaseAdapter,
   workspace: string,
+  typeId: string,
   requirements: DocumentRequirementKey[]
 ) => {
   const channels = new Set((await db.locales.listChannels(workspace)).map(c => c.code));
   const roles = new Set(
-    (await db.assetLinks.listRoles(workspace))
+    (await rolesOfType(db, workspace, typeId))
       .filter(role => role.kinds.includes('document'))
       .map(role => role.code)
   );
@@ -201,7 +203,7 @@ const router = base.router({
             message: `The entity type belongs to plugin '${type.plugin}' and cannot be changed`
           });
         }
-        await checkDocumentRequirements(context.db, input.workspace, input.requirements);
+        await checkDocumentRequirements(context.db, input.workspace, type.id, input.requirements);
         await context.db.requirements.setDocumentRequirements(
           input.workspace,
           'entity_type',
@@ -236,7 +238,7 @@ const router = base.router({
           all.filter(r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id),
           input.requirements
         );
-        await checkDocumentRequirements(context.db, input.workspace, own);
+        await checkDocumentRequirements(context.db, input.workspace, family.entity_type_id, own);
         await context.db.requirements.setDocumentRequirements(
           input.workspace,
           'family',
