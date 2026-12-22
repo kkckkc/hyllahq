@@ -14,6 +14,7 @@ const toListing = (row: Record<string, unknown>): ListingDb => ({
   root_id: row['root_id'] as string,
   row: JSON.parse(row['sent_row'] as string) as ListingDb['row'],
   run_id: row['run_id'] as string,
+  release_id: row['release_id'] as string | null,
   listed_at: new Date(row['listed_at'] as string),
   delisted_at: row['delisted_at'] === null ? null : new Date(row['delisted_at'] as string)
 });
@@ -24,16 +25,17 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
     targetId: string,
     rows: readonly SentRow[],
     runId: string,
+    releaseId: string | null,
     at: Date
   ) {
     for (const row of rows) {
       this.run(
         `INSERT INTO channel_listing (workspace_id, target_id, entity_id, root_id, sent_row, run_id,
-           listed_at, delisted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
+           release_id, listed_at, delisted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
          ON CONFLICT (target_id, entity_id) DO UPDATE SET root_id = excluded.root_id,
-           sent_row = excluded.sent_row, run_id = excluded.run_id, listed_at = excluded.listed_at,
-           delisted_at = NULL`,
+           sent_row = excluded.sent_row, run_id = excluded.run_id,
+           release_id = excluded.release_id, listed_at = excluded.listed_at, delisted_at = NULL`,
         [
           workspaceId,
           targetId,
@@ -41,6 +43,7 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
           row.root_id,
           JSON.stringify(row.row),
           runId,
+          releaseId,
           at.toISOString()
         ]
       );

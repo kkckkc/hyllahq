@@ -634,6 +634,9 @@
       that asset has since been removed, including by a duplicate merge, the restore fails and changes nothing. Reading
       history needs access to the record. Alt-text changes are shown and counted only at locales the reader can access
       on that record. Restoring needs permission to edit the record.
+      Readers with workspace-wide record access also see releases that held the record or its variants in the list,
+      with their channel and the version they contain, which version is live in which channels, and for each channel
+      that exports the record whether it is live through a release or a delivery, no longer live or not released yet.
 
     - @id:hh.catalog.audit-log
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,

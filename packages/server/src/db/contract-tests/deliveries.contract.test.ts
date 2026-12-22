@@ -205,8 +205,16 @@ for (const { driver, create, skip } of databases) {
         selected_products: 1,
         excluded_products: 0,
         records: 1,
-        snapshot: '[]'
+        snapshot: '[]',
+        versions: [
+          { entity_id: 'one', sequence: 3 },
+          { entity_id: 'two', sequence: null }
+        ]
       };
+      expect(
+        await db.releases.updatePublication('default', id, 0, { data, due: null, capture })
+      ).toBe(false);
+      expect(await db.releases.listRecords(id)).toEqual([]);
       expect(
         await db.releases.updatePublication('default', id, 1, { data, due: null, capture })
       ).toBe(true);
@@ -215,7 +223,21 @@ for (const { driver, create, skip } of databases) {
       ).toEqual([]);
       expect(await db.releases.duePublications(later, 10)).toEqual([]);
       expect(await db.releases.previousPublished('default', 'web', '', 'next')).toBeNull();
+      expect(await db.releases.listRecords(id)).toEqual(capture.versions);
+      expect(await db.releases.releasesOf('default', ['one'])).toEqual([]);
       await db.releases.markPublished(id, later);
+      expect(await db.releases.releasesOf('default', ['one', 'other'])).toEqual([
+        {
+          release_id: id,
+          entity_id: 'one',
+          sequence: 3,
+          name: 'Planned release',
+          channel_code: 'web',
+          locale: '',
+          published_at: later,
+          rollback_source_id: null
+        }
+      ]);
       expect(await db.releases.previousPublished('default', 'web', '', 'next')).toBe(id);
       expect(await db.releases.getPolicy('default')).toBeNull();
       await db.releases.setPolicy('default', { role_id: 'approver', above_products: 10 });

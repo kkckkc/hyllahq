@@ -2,7 +2,9 @@ import type { ReleasePolicy } from '@hyllahq/api-types/releasesContract';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import {
   type PublicationUpdate,
+  type RecordSequence,
   type ReleaseCapture,
+  type ReleasedRecord,
   type ReleaseFilter,
   type ReleaseRequest,
   type ReleasesDatabase,
@@ -19,6 +21,35 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
       SELECT selection::jsonb ->> 'entity_type_id' AS entity_type_id FROM channel_release
       WHERE workspace_id = ${workspace} AND id = ${id}`;
     return row?.entity_type_id ?? null;
+  }
+
+  async listRecords(id: string) {
+    return await this.sql<RecordSequence[]>`
+      SELECT entity_id, sequence FROM release_record WHERE release_id = ${id} ORDER BY entity_id
+    `.catch(normalizePostgresError);
+  }
+
+  async releasesOf(workspace: string, entityIds: readonly string[]) {
+    return await this.sql<ReleasedRecord[]>`
+      SELECT x.release_id, x.entity_id, x.sequence, r.name, r.channel_code, r.locale,
+        r.published_at, r.rollback_source_id
+      FROM release_record x JOIN channel_release r ON r.id = x.release_id
+      WHERE x.workspace_id = ${workspace} AND x.entity_id = ANY(${[...entityIds]}::text[])
+        AND r.published_at IS NOT NULL
+      ORDER BY r.published_at DESC, r.id DESC, x.entity_id
+    `.catch(normalizePostgresError);
+  }
+
+  private async storeRecords(workspace: string, id: string, capture: ReleaseCapture | undefined) {
+    const versions = capture?.versions ?? [];
+    if (versions.length === 0) return;
+    await this.sql`
+      INSERT INTO release_record (release_id, workspace_id, entity_id, sequence)
+      SELECT ${id}, ${workspace}, v.entity_id, v.sequence
+      FROM json_to_recordset(${JSON.stringify(versions)}::text::json)
+        AS v(entity_id TEXT, sequence INTEGER)
+      ON CONFLICT DO NOTHING
+    `.catch(normalizePostgresError);
   }
 
   async getRoots(id: string) {
@@ -112,7 +143,9 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
         snapshot_roots = COALESCE(${capture?.roots ? JSON.stringify(capture.roots) : null}, snapshot_roots)
       WHERE workspace_id = ${workspace} AND id = ${id} AND publication_revision = ${revision}
     `.catch(normalizePostgresError);
-    return result.count === 1;
+    if (result.count !== 1) return false;
+    await this.storeRecords(workspace, id, capture);
+    return true;
   }
 
   async duePublications(at: Date, limit: number) {
@@ -202,7 +235,9 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
       WHERE workspace_id = ${workspace} AND id = ${id} AND job_run_id = ${jobId}
         AND captured_at IS NULL
     `.catch(normalizePostgresError);
-    return result.count === 1;
+    if (result.count !== 1) return false;
+    await this.storeRecords(workspace, id, capture);
+    return true;
   }
 
   async readSnapshot(workspace: string, channel: string, locale: string, id: string) {

@@ -79,6 +79,24 @@ export const exportedOf = (tree: RecordTree, level: number): string[] => {
   );
 };
 
+/** Those of the records that the channel's catalog holds, with the catalogs each is in. */
+export const inChannelCatalog = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  channel: ChannelDb,
+  ids: string[]
+) => {
+  const memberships = Map.groupBy(
+    await db.catalogs.listEffectiveForEntities(workspaceId, ids),
+    row => row.entity_id
+  );
+  return ids
+    .map(id => ({ id, catalogs: (memberships.get(id) ?? []).map(row => row.catalog_code) }))
+    .filter(
+      ({ catalogs }) => channel.catalog_code === null || catalogs.includes(channel.catalog_code)
+    );
+};
+
 /** The enabled locales of the channel the caller can read on the record; `''` when it has none. */
 const channelLocales = (channel: ChannelDb, enabled: Set<string>, readable: 'all' | string[]) => {
   const locales = channel.locale_codes.filter(code => enabled.has(code)).toSorted();
@@ -167,17 +185,9 @@ export const readinessOf = async (
     if (scope !== undefined && scope.channel !== channel.code) continue;
     const level = channel.syndication_level ?? 0;
     const candidates = scope?.exported ?? exportedOf(tree, level);
-    const memberships = Map.groupBy(
-      await db.catalogs.listEffectiveForEntities(workspaceId, candidates),
-      row => row.entity_id
-    );
-    const exported = candidates.filter(entityId => {
-      const codes = (memberships.get(entityId) ?? []).map(row => row.catalog_code);
-      return (
-        (channel.catalog_code === null || codes.includes(channel.catalog_code)) &&
-        authorize(access, 'data.view', { catalogs: codes })
-      );
-    });
+    const exported = (await inChannelCatalog(db, workspaceId, channel, candidates))
+      .filter(record => authorize(access, 'data.view', { catalogs: record.catalogs }))
+      .map(record => record.id);
     const locales =
       scope === undefined
         ? channelLocales(channel, context.enabled, readableLocales)

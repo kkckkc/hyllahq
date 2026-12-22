@@ -112,6 +112,13 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
     return rows[0]!.last_sequence;
   }
 
+  async currentSequence(workspaceId: string) {
+    const [row] = await this.sql<{ last_sequence: number }[]>`
+      SELECT last_sequence FROM change_counter WHERE workspace_id = ${workspaceId}
+    `.catch(normalizePostgresError);
+    return row?.last_sequence ?? 0;
+  }
+
   async createChangeSet(changeSet: ChangeSetDb) {
     await this.sql`INSERT INTO change_set ${this.sql(changeSet)}`.catch(normalizePostgresError);
   }

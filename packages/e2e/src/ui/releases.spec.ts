@@ -209,3 +209,49 @@ test('sets up a shopping feed and reports what it lacks', async ({ page }) => {
     'A required value is missing'
   );
 });
+
+test('marks a release and what is live in the history of a record', async ({ page }) => {
+  const base = '/api/workspaces/default';
+  const releaseName = `E2E History release ${Date.now()}`;
+  const post = async (path: string, data: unknown) => {
+    const response = await page.request.post(`${base}${path}`, { data });
+    expect(response.ok()).toBe(true);
+    return (await response.json()) as { id: string };
+  };
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('link', { name: 'Trail Backpack 30L', exact: true }).click();
+  await page.waitForURL(/\/catalog\/[^/]+\/[^/?]+/);
+  const [entityType, entity] = new URL(page.url()).pathname.split('/').slice(-2);
+
+  const target = await post('/channels/web/deliveries', {
+    name: `History ${Date.now()}`,
+    method: 'file',
+    locale: 'en'
+  });
+  const release = await post('/channels/web/releases', {
+    name: releaseName,
+    locale: 'en',
+    selection: { entity_type_id: entityType, ids: [entity] }
+  });
+  await runJobs();
+  await post(`/channels/web/deliveries/${target.id}/run`, { release_id: release.id });
+  await runJobs();
+
+  await page
+    .getByRole('navigation', { name: 'Record sections' })
+    .getByRole('link', { name: 'History' })
+    .click();
+  const marker = page.getByRole('listitem').filter({ hasText: /contains v\d+/ });
+  await expect(marker.filter({ hasText: releaseName })).toContainText('Web shop · en · contains v');
+  await expect(
+    page.getByRole('list', { name: 'Live in channels' }).getByText(releaseName)
+  ).toHaveText(/^Live in channels: v\d+ via release .* · Web shop$/);
+  await expect(page.getByText(/^Live · Web shop$/).first()).toBeVisible();
+
+  await page.getByRole('link', { name: releaseName }).click();
+  await expect(page.getByRole('dialog', { name: 'Releases for Web shop' })).toBeVisible();
+});

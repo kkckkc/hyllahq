@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { DeliveryRun, DeliveryTarget } from '../../api-types/src/deliveriesContract';
+import type {
+  HistoryListItem,
+  HistoryLiveChannel,
+  HistoryRelease
+} from '../../api-types/src/historyContract';
 import type { Release, RollbackPreview } from '../../api-types/src/releasesContract';
 import { createApp } from '@hyllahq/server/app';
 import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
@@ -80,6 +85,20 @@ const createRelease = (ids?: string[]) =>
     locale: 'en',
     selection: { entity_type_id: typeId, ...(ids ? { ids } : { filter: {} }) }
   });
+
+type HistoryPage = { items: HistoryListItem[]; total: number; releases: HistoryRelease[] };
+
+const historyOf = (id: string, query = '') =>
+  json<HistoryPage>(call('GET', `${base}/entities/${id}/history${query}`));
+
+const liveOf = async (id: string) =>
+  (
+    await json<{ channels: HistoryLiveChannel[] }>(
+      call('GET', `${base}/entities/${id}/history-live`)
+    )
+  ).channels;
+
+const latestVersion = async (id: string) => (await historyOf(id)).items[0]!.sequence;
 
 const releaseOf = (id: string) => json<Release>(call('GET', `${channel}/releases/${id}`));
 
@@ -343,6 +362,8 @@ it('does not expose release metadata or files to users limited to a locale', asy
     .join('; ');
   expect((await call('GET', `${channel}/releases`)).status).toBe(403);
   expect((await call('GET', `${channel}/releases/${release.id}`)).status).toBe(403);
+  expect((await historyOf(product)).releases).toEqual([]);
+  expect(await liveOf(product)).toEqual([]);
   expect(await json<DeliveryRun[]>(call('GET', `${delivery}/runs`))).toMatchObject([
     { id: run.id, release_id: null, can_download: false }
   ]);
@@ -801,6 +822,16 @@ it('restores a delivered variant from frozen history, reuses the rollback reques
   const ahead = () => new Date(Date.now() + 10_000);
   for (let index = 0; index < 3; index++) await runJobs(undefined, undefined, ahead);
 
+  // It is the version of the first release that is live again
+  const [rolledBack, wrong, original] = (await historyOf(product)).releases;
+  expect(rolledBack).toMatchObject({ id: rollback.id, rollback: true });
+  expect(wrong).toMatchObject({ id: source.id, rollback: false });
+  expect(original!.version).toBeLessThan(wrong!.version!);
+  expect(rolledBack!.version).toBe(original!.version);
+  expect(await liveOf(product)).toMatchObject([
+    { state: 'release', release: { id: rollback.id }, version: original!.version }
+  ]);
+
   const result = await releaseOf(rollback.id);
   expect(result).toMatchObject({
     rollback: { source_id: source.id, reason: 'Wrong value' },
@@ -850,6 +881,7 @@ it('sends a removal-only CSV for a known-empty destination and rejects a preview
   const file = await call('GET', `${channel}/deliveries/${target.id}/runs/${run}/file`);
   expect(file.status).toBe(200);
   expect(await file.text()).toContain(`unpublish,${variant},,`);
+  expect(await liveOf(product)).toMatchObject([{ state: 'removed', release: null }]);
 
   const newer = await publishForRollback(target);
   const newerPath = `${channel}/releases/${newer.id}/rollback`;
@@ -1107,4 +1139,78 @@ it('delivers and releases a shopping feed with image links, variant groups and i
     call('GET', `${delivery}/runs/${refused.id}/rejections`)
   );
   expect(rejections.items.map(item => item.field)).toContain('image_link');
+});
+
+it('shows in the history of a record which version was released and is live', async () => {
+  const other = await post<{ code: string }>(`${base}/channels`, { code: 'app', label: 'App' });
+  await post(`${base}/catalogs`, { code: 'retail', label: 'Retail' });
+  await post(`${base}/channels`, { code: 'shop', label: 'Shop', catalog_code: 'retail' });
+  const none = { state: 'none', release: null, version: null };
+  // Shop has a catalog the product is not in
+  expect(await liveOf(product)).toEqual([
+    { channel: other.code, label: 'App', ...none },
+    { channel: 'web', label: 'Web', ...none }
+  ]);
+  // App exports products only, not their variants
+  expect(await liveOf(variant)).toEqual([{ channel: 'web', label: 'Web', ...none }]);
+
+  const target = await post<DeliveryTarget>(`${channel}/deliveries`, {
+    name: 'Download',
+    method: 'file',
+    locale: 'en'
+  });
+  const captured = await latestVersion(product);
+  const release = await createRelease([product]);
+  await runJobs();
+  await setName('After capture');
+  expect((await historyOf(product)).releases).toEqual([]);
+  await post<DeliveryRun>(`${channel}/deliveries/${target.id}/run`, { release_id: release.id });
+  await runJobs();
+
+  // The release holds the variant only, which is part of the product
+  const marker = {
+    id: release.id,
+    name: 'December',
+    channel: 'web',
+    locale: 'en',
+    published_at: (await releaseOf(release.id)).published_at,
+    version: captured,
+    rollback: false
+  };
+  const live = {
+    channel: 'web',
+    label: 'Web',
+    state: 'release',
+    release: { id: release.id, name: 'December' },
+    version: captured
+  };
+  expect((await historyOf(product)).releases).toEqual([marker]);
+  expect(await liveOf(product)).toContainEqual(live);
+  const variantVersion = await latestVersion(variant);
+  expect((await historyOf(variant)).releases).toEqual([{ ...marker, version: variantVersion }]);
+  expect(await liveOf(variant)).toEqual([{ ...live, version: variantVersion }]);
+  expect((await historyOf(draftVariant)).releases).toEqual([]);
+
+  // Each release is on one page only
+  await setName('After publication');
+  const pages = [];
+  for (let offset = 0; offset <= (await historyOf(product)).total; offset++) {
+    pages.push((await historyOf(product, `?limit=1&offset=${offset}`)).releases.length);
+  }
+  expect(pages.slice(0, 3)).toEqual([0, 1, 0]);
+  expect(pages.reduce((sum, count) => sum + count)).toBe(1);
+
+  // Which release a target holds is known after its delivery run is gone
+  await db.deliveries.deleteRunsBefore(new Date(Date.now() + 60_000));
+  expect(await liveOf(product)).toContainEqual(live);
+
+  await post<DeliveryRun>(`${channel}/deliveries/${target.id}/run`, {});
+  await runJobs();
+  expect(await liveOf(product)).toContainEqual({
+    ...none,
+    state: 'delivery',
+    channel: 'web',
+    label: 'Web'
+  });
+  expect((await historyOf(product)).releases).toEqual([marker]);
 });

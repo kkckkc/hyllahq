@@ -144,6 +144,15 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
     return row!.last_sequence;
   }
 
+  async currentSequence(workspaceId: string) {
+    return (
+      this.get<{ last_sequence: number }>(
+        'SELECT last_sequence FROM change_counter WHERE workspace_id = ?',
+        [workspaceId]
+      )?.last_sequence ?? 0
+    );
+  }
+
   async createChangeSet(changeSet: ChangeSetDb) {
     this.run(
       `INSERT INTO change_set (id, workspace_id, sequence, actor, token, job, source, message,

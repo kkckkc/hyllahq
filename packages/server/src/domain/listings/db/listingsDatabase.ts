@@ -20,6 +20,8 @@ export type ListingDb = {
   root_id: string;
   row: ExportedEntity;
   run_id: string;
+  /** The release it was sent with; null for a delivery of live data. */
+  release_id: string | null;
   listed_at: Date;
   delisted_at: Date | null;
 };
@@ -34,6 +36,7 @@ export type ListingsDatabase = {
     targetId: string,
     rows: readonly SentRow[],
     runId: string,
+    releaseId: string | null,
     at: Date
   ): Promise<void>;
   delist(targetId: string, entityIds: readonly string[], at: Date): Promise<void>;

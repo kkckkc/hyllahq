@@ -126,8 +126,13 @@ export const recordRollbackDelivery = async (
         olderRuns.has(currentRow.run_id)
       )
         continue;
-      changes.push({ product_id: roots[row.entity_id] ?? null, before, after: row });
-      rows.set(row.entity_id, { run_id: run.id, row });
+      changes.push({
+        product_id: roots[row.entity_id] ?? null,
+        before,
+        before_release_id: currentRow?.release_id ?? null,
+        after: row
+      });
+      rows.set(row.entity_id, { run_id: run.id, release_id: run.release_id, row });
     }
     await db.releases.storeReceipt({
       run_id: run.id,
@@ -142,6 +147,7 @@ export const recordRollbackDelivery = async (
     for (const operation of operations) {
       rows.set(operation.entity_id, {
         run_id: run.id,
+        release_id: run.release_id,
         row:
           operation.operation === 'unpublish'
             ? null

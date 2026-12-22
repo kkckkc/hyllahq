@@ -238,6 +238,7 @@ export const buildPublication = async (
     approval_role === null
       ? null
       : ((await db.workspaces.getRole(workspace, approval_role))?.label ?? null);
+  const sequence = await db.values.currentSequence(workspace);
   return {
     pending,
     products,
@@ -252,7 +253,8 @@ export const buildPublication = async (
       snapshot: JSON.stringify(snapshot),
       roots: Object.fromEntries(
         snapshot.map(row => [row.entity_id, rootByEntity.get(row.entity_id)!])
-      )
+      ),
+      versions: snapshot.map(({ entity_id }) => ({ entity_id, sequence }))
     },
     approval_role,
     approval_label,

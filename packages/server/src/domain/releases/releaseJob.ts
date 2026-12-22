@@ -105,13 +105,15 @@ const capture = async (
   if (exported.length === 0) {
     throw new PermanentJobError('The selection has no active records that this channel exports');
   }
+  const sequence = await db.values.currentSequence(workspace);
   return {
     captured_at: at,
     selected_products: roots.length,
     excluded_products: roots.length - included.size,
     records: exported.length,
     snapshot: JSON.stringify(exported),
-    roots: Object.fromEntries(rootsByEntity)
+    roots: Object.fromEntries(rootsByEntity),
+    versions: exported.map(({ entity_id }) => ({ entity_id, sequence }))
   };
 };
 

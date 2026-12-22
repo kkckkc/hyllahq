@@ -2,7 +2,9 @@ import type { ReleasePolicy } from '@hyllahq/api-types/releasesContract';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import {
   type PublicationUpdate,
+  type RecordSequence,
   type ReleaseCapture,
+  type ReleasedRecord,
   type ReleaseFilter,
   type ReleaseRequest,
   type ReleasesDatabase,
@@ -30,6 +32,36 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
         "SELECT json_extract(selection, '$.entity_type_id') AS entity_type_id FROM channel_release WHERE workspace_id = ? AND id = ?",
         [workspace, id]
       )?.entity_type_id ?? null
+    );
+  }
+
+  async listRecords(id: string) {
+    return this.all<RecordSequence>(
+      'SELECT entity_id, sequence FROM release_record WHERE release_id = ? ORDER BY entity_id',
+      [id],
+      row => row as unknown as RecordSequence
+    );
+  }
+
+  async releasesOf(workspace: string, entityIds: readonly string[]) {
+    return this.all(
+      `SELECT x.release_id, x.entity_id, x.sequence, r.name, r.channel_code, r.locale,
+         r.published_at, r.rollback_source_id
+       FROM release_record x JOIN channel_release r ON r.id = x.release_id
+       WHERE x.workspace_id = ? AND x.entity_id IN (SELECT value FROM json_each(?))
+         AND r.published_at IS NOT NULL
+       ORDER BY r.published_at DESC, r.id DESC, x.entity_id`,
+      [workspace, JSON.stringify(entityIds)],
+      row => ({ ...row, published_at: new Date(row['published_at'] as string) }) as ReleasedRecord
+    );
+  }
+
+  private storeRecords(workspace: string, id: string, capture: ReleaseCapture | undefined) {
+    this.run(
+      `INSERT INTO release_record (release_id, workspace_id, entity_id, sequence)
+       SELECT ?, ?, json_extract(value, '$.entity_id'), json_extract(value, '$.sequence')
+       FROM json_each(?) WHERE true ON CONFLICT DO NOTHING`,
+      [id, workspace, JSON.stringify(capture?.versions ?? [])]
     );
   }
 
@@ -139,7 +171,7 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     update: PublicationUpdate
   ) {
     const { data, due, capture } = update;
-    return (
+    const updated =
       this.run(
         `UPDATE channel_release SET publication = ?, publication_revision = publication_revision + 1,
         publication_due = ?, captured_at = COALESCE(?, captured_at),
@@ -159,8 +191,9 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
           id,
           revision
         ]
-      ).changes === 1
-    );
+      ).changes === 1;
+    if (updated) this.storeRecords(workspace, id, capture);
+    return updated;
   }
 
   async duePublications(at: Date, limit: number) {
@@ -273,7 +306,7 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
   }
 
   async complete(workspace: string, id: string, jobId: string, capture: ReleaseCapture) {
-    return (
+    const completed =
       this.run(
         `UPDATE channel_release
        SET captured_at = ?, selected_products = ?, excluded_products = ?, records = ?, snapshot = ?, snapshot_roots = ?
@@ -289,8 +322,9 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
           id,
           jobId
         ]
-      ).changes === 1
-    );
+      ).changes === 1;
+    if (completed) this.storeRecords(workspace, id, capture);
+    return completed;
   }
 
   async readSnapshot(workspace: string, channel: string, locale: string, id: string) {

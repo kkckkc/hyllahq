@@ -100,6 +100,8 @@ export type ValuesDatabase = {
 
   /** Allocates the next sequence from the workspace's counter row, locking it until commit. */
   nextSequence(workspaceId: string): Promise<number>;
+  /** The latest sequence given out; 0 before the first change. */
+  currentSequence(workspaceId: string): Promise<number>;
   createChangeSet(changeSet: ChangeSetDb): Promise<void>;
   insertValueChanges(changes: ValueChangeDb[]): Promise<void>;
   /** Changes with `after < sequence <= upTo`, in sequence order. */

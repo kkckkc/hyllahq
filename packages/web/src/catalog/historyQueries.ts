@@ -19,6 +19,15 @@ export const historyListQuery = (workspace: string, entityId: string, page: numb
     staleTime: 0
   });
 
+/** What each channel holds of a record. */
+export const historyLiveQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: ['history', workspace, entityId, 'live'],
+    queryFn: () => api.history.live({ workspace, id: entityId }),
+    // Releases and deliveries run in the background
+    staleTime: 0
+  });
+
 /** What one version changed. */
 export const historyVersionQuery = (workspace: string, entityId: string, sequence: number) =>
   queryOptions({

@@ -70,6 +70,40 @@ export const historyStateItemSchema = historyChangeSchema
 
 export type HistoryStateItem = z.infer<typeof historyStateItemSchema>;
 
+export const historyReleaseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  channel: z.string(),
+  locale: z.string().describe('Empty for none'),
+  published_at: z.string(),
+  version: z
+    .number()
+    .int()
+    .nullable()
+    .describe('The latest version of the record in the release; null when it is not known'),
+  rollback: z.boolean()
+});
+
+export type HistoryRelease = z.infer<typeof historyReleaseSchema>;
+
+export const historyLiveChannelSchema = z.object({
+  channel: z.string(),
+  label: z.string(),
+  state: z
+    .enum(['release', 'delivery', 'removed', 'none'])
+    .describe(
+      'What the channel holds: the record as a release sent it, or as a delivery of live data did; `removed` when it was taken off the channel and `none` when it never got there'
+    ),
+  release: historyReleaseSchema.pick({ id: true, name: true }).nullable(),
+  version: z
+    .number()
+    .int()
+    .nullable()
+    .describe('The version that is live; null when it is not known or not from a release')
+});
+
+export type HistoryLiveChannel = z.infer<typeof historyLiveChannelSchema>;
+
 const entityParam = z.object({ workspace: z.string(), id: z.string() });
 
 export const historyContract = {
@@ -91,9 +125,25 @@ export const historyContract = {
       .output(
         z.object({
           items: z.array(historyListItemSchema),
-          total: z.number().int()
+          total: z.number().int(),
+          releases: z
+            .array(historyReleaseSchema)
+            .describe(
+              'The releases holding the record or its variants that were published in the time these versions span, newest first. Empty without workspace-wide record access.'
+            )
         })
       ),
+
+    live: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/history-live',
+        description:
+          'What each channel that exports the record or its variants holds of it. A channel whose delivery targets hold different releases is listed once for each. Empty without workspace-wide record access.'
+      })
+      .input(entityParam)
+      .output(z.object({ channels: z.array(historyLiveChannelSchema) })),
 
     get: oc
       .meta(access({ capability: 'data.view', entity: ['id'] }))

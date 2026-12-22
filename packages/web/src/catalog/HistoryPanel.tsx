@@ -2,7 +2,7 @@ import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { actorKind, groupByDay, timeLabel } from '../audit/auditDisplay';
 import { currentUserQuery } from '../auth/session';
@@ -22,6 +22,8 @@ import {
   referencedRecords
 } from './historyChanges';
 import { ChangeGroups } from './ChangeGroups';
+import { channelsQuery } from '../entities/entityTypeQueries';
+import { groupLive, liveVersions, timelineOf } from './historyTimeline';
 import { VersionView } from './VersionView';
 import { useRecordNames } from '../attributeTypes/useRecordNames';
 import { familiesQuery } from '../entities/entityTypeQueries';
@@ -31,6 +33,7 @@ import {
   HISTORY_PAGE_SIZE,
   historyCompareQuery,
   historyListQuery,
+  historyLiveQuery,
   historyVersionQuery
 } from './historyQueries';
 import { relativeTime } from './relativeTime';
@@ -71,6 +74,8 @@ export const HistoryPanel = ({
   const policy = useMustPropose();
 
   const versions = useQuery(historyListQuery(workspace, entityId, page));
+  const live = useQuery(historyLiveQuery(workspace, entityId));
+  const channels = useQuery(channelsQuery(workspace));
   const attributes = useQuery(attributesQuery(workspace));
   const families = useQuery(familiesQuery(workspace, entityTypeId));
   const canSeeMembers = useCan('members.manage');
@@ -231,17 +236,55 @@ export const HistoryPanel = ({
     );
   }
 
+  const liveIn = liveVersions(live.data?.channels ?? []);
+  const liveGroups = groupLive(live.data?.channels ?? []);
+  const channelLabel = (code: string) =>
+    channels.data?.find(channel => channel.code === code)?.label ?? code;
+  const timeline = timelineOf(versions.data?.items ?? [], versions.data?.releases ?? []);
+
   const total = versions.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
 
   return (
     <div className={styles.panel}>
       <div className={styles.list}>
-        {groupByDay(versions.data?.items ?? [], new Date()).map(group => (
+        {groupByDay(timeline, new Date()).map(group => (
           <div key={group.day}>
             <div className={styles.day}>{group.day}</div>
             <ul className={styles.items} aria-label={`${t('catalog.versions')} · ${group.day}`}>
-              {group.entries.map(version => {
+              {group.entries.map(entry => {
+                if (entry.kind === 'release') {
+                  const { release } = entry;
+                  return (
+                    <li key={release.id} className={styles.release}>
+                      <span className={styles.releaseText}>
+                        <span className={styles.tag}>
+                          {release.rollback ? t('catalog.rolledBack') : t('catalog.released')}
+                        </span>
+                        <Link
+                          to="/$workspace/channels"
+                          params={{ workspace }}
+                          search={{ channel: release.channel, release: release.id }}
+                        >
+                          {release.name}
+                        </Link>
+                        <span className={styles.summary}>
+                          {[
+                            channelLabel(release.channel),
+                            ...(release.locale === '' ? [] : [release.locale]),
+                            ...(release.version === null
+                              ? []
+                              : [t('catalog.containsVersion', { sequence: release.version })])
+                          ].join(' · ')}
+                        </span>
+                      </span>
+                      <span className={styles.time}>{timeLabel(release.published_at)}</span>
+                    </li>
+                  );
+                }
+                const { version } = entry;
+                const liveChannels =
+                  version.merged_record === null ? liveIn.get(version.sequence) : undefined;
                 const who = whoOf(version);
                 const kind = actorKind(version);
                 const isSelected = selected.includes(version.sequence);
@@ -285,6 +328,11 @@ export const HistoryPanel = ({
                           {kind !== 'person' && (
                             <span className={styles.tag}>
                               {kind === 'token' ? t('audit.actorToken') : t('audit.actorSystem')}
+                            </span>
+                          )}
+                          {liveChannels && (
+                            <span className={styles.live}>
+                              {t('catalog.liveIn', { channels: liveChannels.join(', ') })}
                             </span>
                           )}
                         </span>
@@ -333,6 +381,39 @@ export const HistoryPanel = ({
       </div>
 
       <section className={styles.detail} aria-label={t('catalog.versionDetails')}>
+        {(live.data?.channels.length ?? 0) > 0 && (
+          <ul className={styles.chips} aria-label={t('catalog.liveInChannels')}>
+            {liveGroups.releases.map(group => (
+              <li key={`${group.id}:${group.version}`} className={styles.chip} data-live="true">
+                {group.version === null
+                  ? t('catalog.liveViaRelease', {
+                      release: group.name,
+                      channels: group.channels.join(', ')
+                    })
+                  : t('catalog.liveVersionViaRelease', {
+                      sequence: group.version,
+                      release: group.name,
+                      channels: group.channels.join(', ')
+                    })}
+              </li>
+            ))}
+            {liveGroups.delivery.map(label => (
+              <li key={label} className={styles.chip} data-live="true">
+                {t('catalog.liveViaDelivery', { channel: label })}
+              </li>
+            ))}
+            {liveGroups.removed.map(label => (
+              <li key={label} className={styles.chip}>
+                {t('catalog.noLongerLive', { channel: label })}
+              </li>
+            ))}
+            {liveGroups.none.map(label => (
+              <li key={label} className={styles.chip}>
+                {t('catalog.notReleasedYet', { channel: label })}
+              </li>
+            ))}
+          </ul>
+        )}
         {selected.length === 0 && (
           <p className={styles.nothing}>{t('catalog.selectAVersionToSee')}</p>
         )}
