@@ -12,6 +12,10 @@ considered to isolate them further.
 - An executor takes **one** run and is then ended. Warm executors (`EXTERNAL_CONNECTOR_WARM_EXECUTORS`) only save the
   start of the process; QuickJS contexts are deliberately not reused, because a guest's globals, timers and input would
   reach the next run, and rules must give the same answer for the same input.
+- Files of a DAM do not pass through a guest: it returns a download descriptor, and the **host process** (not the
+  executor) requests the URL with the same checks as `host.fetch` (approved hosts, no private networks, no redirects,
+  credential set by the host) and streams it with a size cap (`ASSET_MAX_FILE_BYTES`) and a ten minute limit. These
+  downloads are not counted by the scheduler, so they are bounded only by the user requests and jobs that start them.
 - A scheduler limits executors per process and per workspace, and counts runs and busy time per minute.
 
 ## Options considered

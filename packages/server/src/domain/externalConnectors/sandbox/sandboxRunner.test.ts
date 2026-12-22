@@ -109,6 +109,22 @@ describe('runInSandbox spellcheck', () => {
   });
 });
 
+describe('runInSandbox dam', () => {
+  it('calls search, get, read and preview', async () => {
+    const source = `
+      globalThis.search = async ({ text }) => ({ assets: [{ id: text }] });
+      globalThis.get = async ({ id }) => (id === 'gone' ? null : { id });
+      globalThis.read = async ({ id }) => ({ url: 'https://api.example.com/' + id });
+      globalThis.preview = async () => null;`;
+    const call = async (entry: 'search' | 'get' | 'read' | 'preview', input: object) =>
+      (await run(source, { entry, input: { ...input, config: {} } })).page;
+    expect(await call('search', { text: 'a' })).toEqual({ assets: [{ id: 'a' }] });
+    expect(await call('get', { id: 'gone' })).toBeNull();
+    expect(await call('read', { id: 'x' })).toEqual({ url: 'https://api.example.com/x' });
+    expect(await call('preview', { id: 'x' })).toBeNull();
+  });
+});
+
 describe('runInSandbox', () => {
   it('returns the page of the guest', async () => {
     const { page } = await run(

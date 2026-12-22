@@ -220,11 +220,20 @@ export const createApp = (deps: AppDependencies) => {
     createAssetFilesHandler({
       db: deps.db,
       storage,
-      maxFileBytes: deps.config.assets.maxFileBytes
+      maxFileBytes: deps.config.assets.maxFileBytes,
+      external: {
+        config: deps.config.externalConnectors,
+        encryption: deps.config.ai.encryption
+      }
     })
   );
   app.use(createAssetsHandler(deps.db, storage));
-  app.use(createDamHandler(deps.db, storage, deps.config.assets.maxFileBytes));
+  app.use(
+    createDamHandler(deps.db, storage, deps.config.assets.maxFileBytes, {
+      config: deps.config.externalConnectors,
+      encryption: deps.config.ai.encryption
+    })
+  );
   app.use(createAssetLinksHandler(deps.db));
   app.use(createAssetDeliveryHandler(deps.db));
   setEmailAvailable(deps.config.email !== undefined);

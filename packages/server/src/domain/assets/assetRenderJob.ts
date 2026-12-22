@@ -6,6 +6,7 @@ import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { createAssetPhashJob } from './assetPhashJob';
 import { createAssetRightsJob } from './assetRightsJob';
+import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
 import { openAssetFile } from './assetOriginal';
 import { hasWhiteBackground, renderRendition } from './assetRenditions';
 import {
@@ -25,7 +26,10 @@ import { renditionSpec } from './resolveChannelAssets';
  */
 export const createAssetRenderJob = (
   db: DatabaseAdapter,
-  storage: FileStorage
+  storage: FileStorage,
+  dam: { external?: ExternalConnectorEnv | undefined; maxFileBytes: number } = {
+    maxFileBytes: Number.MAX_SAFE_INTEGER
+  }
 ): JobDefinition<AssetRenderPayload> => ({
   ...assetRenderJob,
   handler: async context => {
@@ -61,7 +65,7 @@ export const createAssetRenderJob = (
 
     let source: Uint8Array;
     try {
-      source = await bytesOf(await openAssetFile(storage, workspaceId, asset));
+      source = await bytesOf(await openAssetFile(storage, workspaceId, asset, { db, ...dam }));
     } catch (error) {
       // The DAM no longer has it; what was rendered before stays
       if (asset.dam !== null && error instanceof FileNotFoundError) return { skipped: true };
@@ -159,10 +163,11 @@ export const createAssetRenderJob = (
 export const createAssetJobs = (
   db: DatabaseAdapter,
   storage: FileStorage,
-  { maxFileBytes }: { maxFileBytes: number }
+  { maxFileBytes }: { maxFileBytes: number },
+  external?: ExternalConnectorEnv
 ): AnyJobDefinition[] => [
-  createAssetDamSyncJob(db, storage, maxFileBytes),
-  createAssetRenderJob(db, storage),
+  createAssetDamSyncJob(db, storage, maxFileBytes, external),
+  createAssetRenderJob(db, storage, { external, maxFileBytes }),
   createAssetRightsJob(db),
   createAssetPhashJob(db, storage)
 ];

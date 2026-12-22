@@ -193,7 +193,7 @@ differs from a value set by hand, and runs rules.
 
 ## External (sandboxed) connectors
 
-A workspace administrator can add a **pull** or **push** connector, a **translation service**, an **AI provider** or **rules**, without rebuilding HyllaHQ, by uploading a
+A workspace administrator can add a **pull** or **push** connector, a **translation service**, an **AI provider**, **rules**, a **notification channel**, a **spell checker** or a **DAM**, without rebuilding HyllaHQ, by uploading a
 JavaScript bundle. It is run in [QuickJS](https://github.com/justjake/quickjs-emscripten) in an executor
 process of its own, so the code of one workspace cannot reach the database, the file system, the
 environment or the credentials of the server, or the data of another workspace. Attribute types and browser widgets
@@ -546,6 +546,17 @@ The host checks that each issue lies inside the text and keeps at most 5 suggest
 It may call `host.fetch` to the approved hosts. A crash or a full sandbox is retried later with a growing delay; a limit,
 an error or an invalid answer is never taken for a text without misspellings, and the record is tried again later too.
 The example is `packages/plugin-example/external/json-spellcheck.js`.
+
+A bundle that declares `dam` is a **DAM connector** run in the sandbox. Users choose it as `sandbox.<installation>` where
+they link assets, next to the DAMs of plugins; links keep that code. `search({ text, cursor, config })` returns
+`{ assets, next_cursor? }` and `get({ id, config })` an asset or `null`, validated like the assets of a plugin DAM. A file
+does not pass through the guest, which can only hold capped text bodies: `read({ id, config })` and, when the manifest has
+`dam_preview: true`, `preview({ id, config })` return a download descriptor `{ url, headers?, content_type?, size? }` (or
+`null` for no preview), and the host requests the URL itself and streams the bytes. The request goes through the same
+checks as `host.fetch`: an approved host only, https, no private networks, no redirects, and the credential of the
+installation set by the host (a header of the guest named `authorization` is dropped). The download stops at the largest
+file size of assets and after ten minutes; a descriptor that claims a larger size is refused before it starts, and a 404 means
+the DAM no longer has the file. The example is `packages/plugin-example/external/json-dam.js`.
 
 ## Spell checkers
 

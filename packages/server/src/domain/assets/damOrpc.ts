@@ -3,13 +3,24 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { listDams } from '../../plugins/extensions';
+import {
+  listExternalDams,
+  type ExternalConnectorEnv
+} from '../externalConnectors/externalConnector';
 import type { FileStorage } from '../../storage/fileStorage';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { requireWorkspace } from '../../utils/orpcHelpers';
 import { AssetUploadError } from './assetIngest';
 import { toAssets } from './assetService';
-import { connectedDam, DamNotFound, DamUnavailable, linkDamAsset, searchDam } from './damService';
+import {
+  connectedDam,
+  type DamAccess,
+  DamNotFound,
+  DamUnavailable,
+  linkDamAsset,
+  searchDam
+} from './damService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -30,26 +41,36 @@ const answering = async <T>(work: () => Promise<T>) => {
   }
 };
 
-export const createDamRouter = (storage: FileStorage, maxBytes: number) =>
-  base.router({
+export const createDamRouter = (
+  storage: FileStorage,
+  maxBytes: number,
+  external?: ExternalConnectorEnv
+) => {
+  const accessOf = (db: DatabaseAdapter): DamAccess => ({ db, external, maxFileBytes: maxBytes });
+  return base.router({
     dams: {
       list: base.dams.list.handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
-        return listDams().map(({ code, item }) => ({
+        const own = listDams().map(({ code, item }) => ({
           code,
           label: item.label,
           preview: item.preview !== undefined
         }));
+        return external === undefined
+          ? own
+          : [...own, ...(await listExternalDams(context.db, input.workspace))];
       }),
 
       search: base.dams.search.handler(async ({ input, context }) => {
         const { workspace, connector, q, cursor } = input;
         await requireWorkspace(context.db, workspace);
-        return answering(() =>
-          searchDam(context.db, connectedDam(connector, workspace), workspace, {
-            text: q?.trim() || undefined,
-            cursor
-          })
+        return answering(async () =>
+          searchDam(
+            context.db,
+            await connectedDam(accessOf(context.db), connector, workspace),
+            workspace,
+            { text: q?.trim() || undefined, cursor }
+          )
         );
       }),
 
@@ -58,6 +79,7 @@ export const createDamRouter = (storage: FileStorage, maxBytes: number) =>
         await requireWorkspace(context.db, workspace);
         const { id, reused } = await answering(() =>
           linkDamAsset({
+            access: accessOf(context.db),
             db: context.db,
             storage,
             maxBytes,
@@ -73,9 +95,15 @@ export const createDamRouter = (storage: FileStorage, maxBytes: number) =>
       })
     }
   });
+};
 
-export const createDamHandler = (db: DatabaseAdapter, storage: FileStorage, maxBytes: number) =>
-  createOrpcHandler(createDamRouter(storage, maxBytes), event => ({
+export const createDamHandler = (
+  db: DatabaseAdapter,
+  storage: FileStorage,
+  maxBytes: number,
+  external?: ExternalConnectorEnv
+) =>
+  createOrpcHandler(createDamRouter(storage, maxBytes, external), event => ({
     db,
     event: event as AuthenticatedEvent
   }));

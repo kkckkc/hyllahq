@@ -1,3 +1,4 @@
+import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -31,7 +32,17 @@ export const askAlt = async (
     /** The alt text of the link in other locales that the caller may read */
     existing: Record<string, string>;
   },
-  { storage, timeoutMs, signal }: { storage: FileStorage; timeoutMs: number; signal?: AbortSignal }
+  {
+    storage,
+    timeoutMs,
+    signal,
+    dam
+  }: {
+    storage: FileStorage;
+    timeoutMs: number;
+    signal?: AbortSignal;
+    dam?: { db: DatabaseAdapter; external?: ExternalConnectorEnv | undefined };
+  }
 ): Promise<AiAltProposalDb> => {
   const { workspaceId } = context;
   const { link, asset, record, locale, existing } = request;
@@ -41,7 +52,7 @@ export const askAlt = async (
   if (asset.kind !== 'image') {
     throw new UnreadableFileError('unsupported', 'Only images have alt text');
   }
-  const content = await readFileContent(storage, workspaceId, asset);
+  const content = await readFileContent(storage, workspaceId, asset, undefined, dam);
   if (content.kind !== 'image') {
     throw new UnreadableFileError('unsupported', 'Only images have alt text');
   }

@@ -91,7 +91,8 @@ export const createExtractJob = (
           access,
           storage: dependencies.storage,
           timeoutMs: dependencies.config.timeoutMs,
-          signal
+          signal,
+          external: dependencies.external
         });
         for (const file of files) {
           if (file.status !== 'read') problem('unreadable_file', `${file.name}: ${file.error}`);

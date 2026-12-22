@@ -112,7 +112,7 @@ const main = async () => {
       createGenerateContentJob(db, { config: config.ai, model: askModel, storage, external }),
       createExtractJob(db, { config: config.ai, model: askModel, storage, external }),
       createTagJob(db, { config: config.ai, model: askModel, storage, external }),
-      ...createAssetJobs(db, storage, config.assets),
+      ...createAssetJobs(db, storage, config.assets, external),
       createViewWatchJob(db),
       createConnectorJob(db, external),
       createApplyRuleJob(db),

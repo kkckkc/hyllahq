@@ -5,6 +5,11 @@ import type { DamAssetItem } from '@hyllahq/api-types/damContract';
 import { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
 import { findDam } from '../../plugins/extensions';
+import {
+  isExternalConnector,
+  loadExternalDam,
+  type ExternalConnectorEnv
+} from '../externalConnectors/externalConnector';
 import type { DamContext, PluginDam } from '../../plugins/dams';
 import { FileNotFoundError, type FileStorage } from '../../storage/fileStorage';
 import { openChangeSet } from '../history/historyService';
@@ -81,14 +86,53 @@ export type ConnectedDam = {
   context: (timeoutMs?: number) => DamContext;
 };
 
-export const connectedDam = (code: string, workspaceId: string): ConnectedDam => {
+/** What it takes to reach a DAM: the plugins' own, and those of the workspace's installed bundles. */
+export type DamAccess = {
+  /** Needed, with `external`, to find the DAMs of bundles */
+  db?: DatabaseAdapter | undefined;
+  /** Runs the DAMs of bundles; without it only those of plugins are found */
+  external?: ExternalConnectorEnv | undefined;
+  /** The most a file read from a DAM may hold */
+  maxFileBytes: number;
+};
+
+export const connectedDam = async (
+  access: DamAccess,
+  code: string,
+  workspaceId: string
+): Promise<ConnectedDam> => {
   const found = findDam(code);
-  if (found === undefined) throw new DamNotFound(`The DAM '${code}' is not installed`);
+  if (found !== undefined) {
+    return {
+      code,
+      dam: found.item,
+      context: (timeoutMs = CALL_TIMEOUT_MS) => ({
+        config: found.config,
+        workspaceId,
+        signal: AbortSignal.timeout(timeoutMs)
+      })
+    };
+  }
+  if (access.external === undefined || access.db === undefined || !isExternalConnector(code)) {
+    throw new DamNotFound(`The DAM '${code}' is not installed`);
+  }
+  let loaded: Awaited<ReturnType<typeof loadExternalDam>>;
+  try {
+    loaded = await loadExternalDam(
+      access.db,
+      access.external,
+      workspaceId,
+      code,
+      access.maxFileBytes
+    );
+  } catch (error) {
+    throw new DamNotFound(error instanceof Error ? error.message : String(error));
+  }
   return {
     code,
-    dam: found.item,
+    dam: loaded.dam,
     context: (timeoutMs = CALL_TIMEOUT_MS) => ({
-      config: found.config,
+      config: loaded.config,
       workspaceId,
       signal: AbortSignal.timeout(timeoutMs)
     })
@@ -154,6 +198,7 @@ export const fetchDamFile = async (
 };
 
 export type LinkRequest = {
+  access: DamAccess;
   db: DatabaseAdapter;
   storage: FileStorage;
   maxBytes: number;
@@ -171,7 +216,7 @@ export const linkDamAsset = async (
   request: LinkRequest
 ): Promise<{ id: string; reused: boolean }> => {
   const { db, storage, maxBytes, workspaceId, userId, connector, externalId } = request;
-  const connected = connectedDam(connector, workspaceId);
+  const connected = await connectedDam(request.access, connector, workspaceId);
   const linked = await db.assets.findDamLink(workspaceId, connector, externalId);
   if (linked !== null) return { id: linked.asset_id, reused: true };
   const info = await getDamAsset(connected, externalId);

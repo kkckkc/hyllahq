@@ -869,7 +869,8 @@ const router = base.router({
             instructions: input.instructions?.trim() || null,
             access: context.event.context.access!,
             storage: context.storage,
-            timeoutMs: context.config.timeoutMs
+            timeoutMs: context.config.timeoutMs,
+            external: context.external
           }
         )
       );
@@ -915,7 +916,8 @@ const router = base.router({
       const rows = await orSuggestionHttpError(
         askTags(context.db, writer, provider, asset, {
           storage: context.storage,
-          timeoutMs: context.config.timeoutMs
+          timeoutMs: context.config.timeoutMs,
+          external: context.external
         })
       );
       await orSuggestionHttpError(
@@ -956,7 +958,11 @@ const router = base.router({
           writer,
           provider,
           { link, asset, record: title, locale: { code, name: locale.label }, existing },
-          { storage: context.storage, timeoutMs: context.config.timeoutMs }
+          {
+            storage: context.storage,
+            timeoutMs: context.config.timeoutMs,
+            dam: { db, external: context.external }
+          }
         )
       );
       await orSuggestionHttpError(db.core.transaction(tx => storeAlt(tx, writer, proposal)));

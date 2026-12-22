@@ -11,7 +11,11 @@ export type SandboxEntry =
   | 'describe'
   | 'derive'
   | 'notify'
-  | 'spellcheck';
+  | 'spellcheck'
+  | 'search'
+  | 'get'
+  | 'read'
+  | 'preview';
 
 export type SandboxLimits = {
   /** CPU time of the guest; time waiting for requests is not counted. */

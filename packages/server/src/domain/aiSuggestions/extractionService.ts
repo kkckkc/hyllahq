@@ -1,3 +1,4 @@
+import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
 import { randomUUID } from 'node:crypto';
 import { AI_EXTRACT_MAX_FILES, type AiFileResult } from '@hyllahq/api-types/aiContract';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
@@ -48,6 +49,8 @@ export type ExtractionOptions = {
   storage: FileStorage;
   timeoutMs: number;
   signal?: AbortSignal;
+  /** Reaches the DAMs of bundles, for files linked from one */
+  external?: ExternalConnectorEnv | undefined;
 };
 
 /** The images and documents the record has, documents first. */
@@ -181,7 +184,8 @@ export const askExtraction = async (
         options.storage,
         workspaceId,
         file,
-        version ? LOCALE_FILE_SCOPE : ASSET_SCOPE
+        version ? LOCALE_FILE_SCOPE : ASSET_SCOPE,
+        { db, external: options.external }
       );
     } catch (error) {
       if (!(error instanceof UnreadableFileError)) throw error;

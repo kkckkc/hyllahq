@@ -8,6 +8,7 @@ import { openChangeSet } from '../history/historyService';
 import type { AnyJobDefinition } from '../jobs/jobDefinition';
 import type { SystemSchedule } from '../jobs/scheduling';
 import { removeFiles, swapAssetFile } from './assetService';
+import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
 import { connectedDam, detailsFromDam, fetchDamFile, getDamAsset } from './damService';
 import { type AssetDamLinkDb, assetOf } from './db/assetsDatabase';
 
@@ -26,10 +27,15 @@ const syncLink = async (
   db: DatabaseAdapter,
   storage: FileStorage,
   maxBytes: number,
-  link: AssetDamLinkDb
+  link: AssetDamLinkDb,
+  external: ExternalConnectorEnv | undefined
 ) => {
   const { workspace_id: workspaceId, asset_id: assetId } = link;
-  const connected = connectedDam(link.connector, workspaceId);
+  const connected = await connectedDam(
+    { db, external, maxFileBytes: maxBytes },
+    link.connector,
+    workspaceId
+  );
   const info = await getDamAsset(connected, link.external_id);
   const synced = { synced_at: new Date(), error: null };
   if (info === null) {
@@ -102,7 +108,8 @@ export const syncDamAssets = async (
   db: DatabaseAdapter,
   storage: FileStorage,
   maxBytes: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  external?: ExternalConnectorEnv
 ) => {
   const result = { checked: 0, changed: 0, failed: 0 };
   for (const workspace of await db.workspaces.listWorkspaces()) {
@@ -111,7 +118,7 @@ export const syncDamAssets = async (
       if (link.received) continue;
       result.checked += 1;
       try {
-        if (await syncLink(db, storage, maxBytes, link)) result.changed += 1;
+        if (await syncLink(db, storage, maxBytes, link, external)) result.changed += 1;
       } catch (error) {
         result.failed += 1;
         logger.error(`Could not synchronize the asset ${link.asset_id} with its DAM`, error);
@@ -131,9 +138,10 @@ export const syncDamAssets = async (
 export const createAssetDamSyncJob = (
   db: DatabaseAdapter,
   storage: FileStorage,
-  maxBytes: number
+  maxBytes: number,
+  external?: ExternalConnectorEnv
 ): AnyJobDefinition => ({
   type: ASSET_DAM_SYNC_JOB_TYPE,
   payloadSchema: z.object({}),
-  handler: async context => syncDamAssets(db, storage, maxBytes, context.signal)
+  handler: async context => syncDamAssets(db, storage, maxBytes, context.signal, external)
 });

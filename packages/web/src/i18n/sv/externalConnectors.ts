@@ -20,6 +20,7 @@ export const externalConnectors: Translation<typeof en.externalConnectors> = {
   rules: 'Regler',
   notifies: 'Notiser',
   spellchecks: 'Stavningskontroll',
+  dam: 'DAM',
   usageTitle: 'AI-användning, senaste 30 dagarna',
   operation: 'Åtgärd',
   calls: 'Anrop',

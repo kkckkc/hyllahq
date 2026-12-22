@@ -17,6 +17,7 @@ export const externalConnectors = {
   rules: 'Rules',
   notifies: 'Notifications',
   spellchecks: 'Spell checking',
+  dam: 'DAM',
   usageTitle: 'AI usage, last 30 days',
   operation: 'Operation',
   calls: 'Calls',
