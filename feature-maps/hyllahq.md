@@ -691,7 +691,9 @@
     - @id:hh.assets.usage
       The asset library shows where each asset is used (record, level and role). Each visible record is labeled
       with a title the user can read or with its record ID if no title is readable. An asset that is still linked
-      cannot be deleted. Unused assets can be listed and deleted in bulk.
+      cannot be deleted. Unused assets can be listed and deleted in bulk. When a user who may delete assets saves an
+      unlink that leaves an asset without links to any record, they are offered to delete it, unless it comes from an
+      external DAM. The asset is kept unless they confirm.
 
     - @id:hh.assets.localized
       Assets carry locale-specific text and files.
