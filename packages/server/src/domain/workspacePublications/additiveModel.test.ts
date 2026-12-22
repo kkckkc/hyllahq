@@ -79,6 +79,23 @@ describe('additiveModel', () => {
     expect(additiveModel(mine, published, null).changed).toBe(true);
   });
 
+  it('adds languages with their approval setting and keeps the setting of those here', () => {
+    const theirs = model({
+      ...published,
+      locales: [
+        { ...locale('en'), review_translations: true },
+        { ...locale('sv', 'en'), review_translations: true }
+      ]
+    });
+    const mine = model({
+      ...published,
+      locales: [{ ...locale('en'), review_translations: false }]
+    });
+    const { document } = additiveModel(mine, theirs, null);
+    expect(find(document.locales, 'en')?.review_translations).toBe(false);
+    expect(find(document.locales, 'sv')?.review_translations).toBe(true);
+  });
+
   it('adds asset roles that are missing and leaves the others as they are', () => {
     const theirs = model({
       ...published,

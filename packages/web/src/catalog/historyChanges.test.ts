@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeChange } from './historyChanges';
+import { describeChange, referencedRecords } from './historyChanges';
 
 const names = { attribute: (id: string) => (id === 'a1' ? 'Title' : id) };
 
@@ -156,5 +156,83 @@ describe('describeChange', () => {
       before: 'front.jpg as gallery',
       after: 'front.jpg as gallery, only amazon, web'
     });
+  });
+});
+
+describe('describeChange by attribute type', () => {
+  const attributes: Record<string, { type: string; config: unknown }> = {
+    price: { type: 'price', config: {} },
+    material: {
+      type: 'select',
+      config: { options: [{ code: 'co', label: 'Cotton', retired: false }] }
+    }
+  };
+  const typed = {
+    attribute: (id: string) => id,
+    attributeOf: (id: string) => attributes[id],
+    resolve: { entity: (id: string) => (id === 'e1' ? 'Boot' : id === 'e2' ? 'Sock' : undefined) }
+  };
+
+  it('writes a price and an option label instead of the stored form', () => {
+    expect(
+      describeChange(
+        {
+          kind: 'value',
+          target_key: 'price||||ui',
+          old_value: null,
+          new_value: { state: 'active', value: [{ amount: '12.50', currency: 'SEK' }] }
+        },
+        typed
+      ).after
+    ).toBe('12.5 SEK');
+    expect(
+      describeChange(
+        {
+          kind: 'value',
+          target_key: 'material||||ui',
+          old_value: null,
+          new_value: { state: 'active', value: 'co' }
+        },
+        typed
+      ).after
+    ).toBe('Cotton');
+  });
+
+  it('names the records of a relation', () => {
+    expect(
+      describeChange(
+        {
+          kind: 'relation',
+          target_key: 'accessory|e1|e2',
+          old_value: null,
+          new_value: { type_code: 'accessory', source_entity_id: 'e1', target_entity_id: 'e2' }
+        },
+        typed
+      ).after
+    ).toBe('accessory: Boot → Sock');
+  });
+});
+
+describe('referencedRecords', () => {
+  it('collects the records of relations and reference values', () => {
+    const changes = [
+      {
+        kind: 'relation' as const,
+        target_key: 'k',
+        old_value: null,
+        new_value: { source_entity_id: 'e1', target_entity_id: 'e2' }
+      },
+      {
+        kind: 'value' as const,
+        target_key: 'ref||||ui',
+        old_value: null,
+        new_value: { state: 'active', value: ['e3'] }
+      }
+    ];
+    expect(
+      referencedRecords(changes, id =>
+        id === 'ref' ? { type: 'entity_reference', config: {} } : undefined
+      )
+    ).toEqual({ entity: ['e1', 'e2', 'e3'], asset: [] });
   });
 });

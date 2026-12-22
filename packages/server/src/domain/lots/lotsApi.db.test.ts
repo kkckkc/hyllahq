@@ -173,6 +173,64 @@ describe('lots', () => {
     expect(await db.lots.getLot('default', lot.id)).toBeNull();
   });
 
+  describe('locales and channels of values', () => {
+    let story: string;
+
+    beforeEach(async () => {
+      story = await create('attributes', {
+        code: 'story',
+        label: 'Story',
+        type: 'text',
+        config: {},
+        group_ids: [groupId],
+        localizable: true,
+        scopable: true
+      });
+      const set = await call('PUT', `${workspace}/lot-kinds/serial`, { group_ids: [groupId] });
+      expect(set.status).toBe(200);
+    });
+
+    const addLotWithValue = async (kind: string, scope: { locale?: string; channel?: string }) => {
+      const response = await addLot(productId, {
+        kind,
+        code: 'L-1',
+        values: [{ attribute_id: story, ...scope, value: 'x' }]
+      });
+      expect(response.status, await response.clone().text()).toBe(201);
+      return ((await response.json()) as LotJson).id;
+    };
+
+    it('keeps a locale until the last value in it is removed', async () => {
+      const added = await call('POST', `${workspace}/locales`, { code: 'de', label: 'German' });
+      expect(added.status).toBe(201);
+      const batch = await addLotWithValue('batch', { locale: 'de' });
+      const serial = await addLotWithValue('serial', { locale: 'de' });
+      const deleteLocale = async () => (await call('DELETE', `${workspace}/locales/de`)).status;
+      const removeValue = async (id: string) => {
+        const response = await call('PATCH', `${workspace}/lots/${id}`, {
+          values: [{ attribute_id: story, locale: 'de', value: null }]
+        });
+        expect(response.status, await response.clone().text()).toBe(200);
+      };
+
+      expect(await deleteLocale()).toBe(409);
+      await removeValue(batch);
+      expect(await deleteLocale()).toBe(409);
+      await removeValue(serial);
+      expect(await deleteLocale()).toBe(200);
+    });
+
+    it('keeps a channel until the lot with a value for it is deleted', async () => {
+      const added = await call('POST', `${workspace}/channels`, { code: 'web', label: 'Web' });
+      expect(added.status, await added.clone().text()).toBe(201);
+      const lot = await addLotWithValue('batch', { channel: 'web' });
+
+      expect((await call('DELETE', `${workspace}/channels/web`)).status).toBe(409);
+      expect((await call('DELETE', `${workspace}/lots/${lot}`)).status).toBe(200);
+      expect((await call('DELETE', `${workspace}/channels/web`)).status).toBe(200);
+    });
+  });
+
   describe('bulk', () => {
     const bulk = async (lots: object[], dry_run = false) => {
       const response = await call('POST', `${workspace}/lots/bulk`, { lots, dry_run });

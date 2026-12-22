@@ -21,13 +21,18 @@ import { useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
-import { formatValue } from '../audit/auditDiff';
+import {
+  formatStoredValue,
+  referencedIds,
+  type NameResolvers
+} from '../attributeTypes/formatStoredValue';
+import { useRecordNames } from '../attributeTypes/useRecordNames';
 import { api } from '../lib/apiClient';
 import { useQuickSearch } from '../search/quickSearchQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { entityTreeQuery } from './entityDetailQueries';
 import styles from './MergeDialog.module.css';
-import { axisOptions, variantLabel } from './variantTree';
+import { variantLabel } from './variantTree';
 
 type Choices = Record<string, MergeSide>;
 
@@ -57,12 +62,14 @@ const summaryLines = (summary: MergePreview['summary']) => [
 ];
 
 /** A side of a choice as text: the asset's name, option labels, or the value itself. */
-const shown = (choice: MergeChoice, value: unknown, attribute: Attribute | undefined) => {
+const shown = (
+  choice: MergeChoice,
+  value: unknown,
+  attribute: Attribute | undefined,
+  resolve: NameResolvers
+) => {
   if (choice.kind === 'asset') return (value as { name: string }).name;
-  const options = axisOptions(attribute);
-  const labelOf = (item: unknown) =>
-    options?.find(option => option.code === item)?.label ?? formatValue(item);
-  return Array.isArray(value) ? value.map(labelOf).join(', ') : labelOf(value);
+  return formatStoredValue(value, attribute, resolve);
 };
 
 /** Picks the record that the one being viewed is the same as. */
@@ -151,10 +158,26 @@ export const MergeDialog = ({
   const preview = useQuery({
     queryKey: ['merge-preview', workspace, merged?.id, survivor?.id],
     queryFn: () =>
-      api.entities.mergePreview({ workspace, id: merged?.id ?? '', into: survivor?.id ?? '' }),
+      api.entities.mergePreview({
+        workspace,
+        id: merged?.id ?? '',
+        into: survivor?.id ?? ''
+      }),
     enabled: other !== null,
     gcTime: 0,
     retry: false
+  });
+  const referenced = (preview.data?.choices ?? [])
+    .filter(choice => choice.kind === 'value')
+    .flatMap(choice => {
+      const attribute = attributes.find(item => item.id === choice.attribute_id);
+      return [choice.survivor_value, choice.merged_value].map(value =>
+        referencedIds(value, attribute)
+      );
+    });
+  const resolve = useRecordNames(workspace, {
+    entity: referenced.flatMap(ids => ids.entity),
+    asset: referenced.flatMap(ids => ids.asset)
   });
   const tree = useQuery({
     ...entityTreeQuery(workspace, survivor?.id ?? ''),
@@ -184,7 +207,11 @@ export const MergeDialog = ({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (merged === null || survivor === null || !preview.data) return;
-    merge.mutate({ id: merged.id, into: survivor.id, revision: preview.data.revision });
+    merge.mutate({
+      id: merged.id,
+      into: survivor.id,
+      revision: preview.data.revision
+    });
   };
 
   const pickAll = (side: MergeSide) =>
@@ -301,11 +328,11 @@ export const MergeDialog = ({
                             }
                           >
                             <Radio value="survivor">
-                              {shown(choice, choice.survivor_value, attribute)}
+                              {shown(choice, choice.survivor_value, attribute, resolve)}
                               <span className={styles.muted}> {t('catalog.survivor')}</span>
                             </Radio>
                             <Radio value="merged">
-                              {shown(choice, choice.merged_value, attribute)}
+                              {shown(choice, choice.merged_value, attribute, resolve)}
                               <span className={styles.muted}> {t('catalog.other')}</span>
                             </Radio>
                           </RadioGroup>

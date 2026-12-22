@@ -12,8 +12,11 @@ import { invalidateAssetData } from '../assets/assetCache';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
+import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { HistoryChange, HistoryVersion } from '@hyllahq/api-types/historyContract';
-import { describeChange } from './historyChanges';
+import { describeChange, referencedRecords } from './historyChanges';
+import { useRecordNames } from '../attributeTypes/useRecordNames';
+import type { NameResolvers } from '../attributeTypes/formatStoredValue';
 import styles from './HistoryPanel.module.css';
 import {
   HISTORY_PAGE_SIZE,
@@ -24,7 +27,11 @@ import {
 import { relativeTime } from './relativeTime';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
-const GROUPS: { key: string; kinds: HistoryChange['kind'][]; title: () => string }[] = [
+const GROUPS: {
+  key: string;
+  kinds: HistoryChange['kind'][];
+  title: () => string;
+}[] = [
   { key: 'record', kinds: ['field'], title: () => t('common.record') },
   { key: 'values', kinds: ['value'], title: () => t('common.values') },
   {
@@ -32,7 +39,11 @@ const GROUPS: { key: string; kinds: HistoryChange['kind'][]; title: () => string
     kinds: ['catalog', 'category', 'relation'],
     title: () => t('catalog.classification')
   },
-  { key: 'identifiers', kinds: ['identifier'], title: () => t('catalog.identifiers') },
+  {
+    key: 'identifiers',
+    kinds: ['identifier'],
+    title: () => t('catalog.identifiers')
+  },
   {
     key: 'assets',
     kinds: ['asset', 'asset_hidden', 'asset_alt'],
@@ -43,10 +54,14 @@ const GROUPS: { key: string; kinds: HistoryChange['kind'][]; title: () => string
 
 const Changes = ({
   changes,
-  attributeName
+  attributeName,
+  attributeOf,
+  resolve
 }: {
   changes: HistoryChange[];
   attributeName: (id: string) => string;
+  attributeOf: (id: string) => Attribute | undefined;
+  resolve: NameResolvers;
 }) => {
   if (changes.length === 0) return <p className={styles.nothing}>{t('catalog.nothingDiffers')}</p>;
   return (
@@ -56,7 +71,11 @@ const Changes = ({
           .filter(change => group.kinds.includes(change.kind))
           .map(change => ({
             key: `${change.kind}:${change.target_key}`,
-            line: describeChange(change, { attribute: attributeName })
+            line: describeChange(change, {
+              attribute: attributeName,
+              attributeOf,
+              resolve
+            })
           }));
         if (lines.length === 0) return null;
         return (
@@ -106,7 +125,10 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
   const versions = useQuery(historyListQuery(workspace, entityId, page));
   const attributes = useQuery(attributesQuery(workspace));
   const canSeeMembers = useCan('members.manage');
-  const members = useQuery({ ...membersQuery(workspace), enabled: canSeeMembers });
+  const members = useQuery({
+    ...membersQuery(workspace),
+    enabled: canSeeMembers
+  });
   const user = useQuery(currentUserQuery);
   const whoOf = (version: HistoryVersion) => {
     const kind = actorKind(version);
@@ -121,6 +143,8 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
   const attributeName = (id: string) =>
     (attributes.data ?? []).find(attribute => attribute.id === id)?.label ?? id;
 
+  const attributeOf = (id: string) => (attributes.data ?? []).find(item => item.id === id);
+
   const [from, to] = [...selected].sort((a, b) => a - b);
   const comparing = from !== undefined && to !== undefined;
   const single = selected.length === 1 ? selected[0] : undefined;
@@ -133,6 +157,13 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
     ...historyCompareQuery(workspace, entityId, from ?? 0, to ?? 0),
     enabled: comparing
   });
+  const resolve = useRecordNames(
+    workspace,
+    referencedRecords(
+      [...(detail.data?.changes ?? []), ...(comparison.data?.changes ?? [])],
+      attributeOf
+    )
+  );
 
   const restore = useMutation({
     mutationFn: (sequence: number) => api.history.restore({ workspace, id: entityId, sequence }),
@@ -184,7 +215,9 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
                   >
                     <input
                       type="checkbox"
-                      aria-label={t('catalog.selectVersion', { sequence: version.sequence })}
+                      aria-label={t('catalog.selectVersion', {
+                        sequence: version.sequence
+                      })}
                       checked={isSelected}
                       onChange={() => toggle(version.sequence)}
                     />
@@ -217,11 +250,15 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
                           )}
                         </span>
                         <span className={styles.summary}>
-                          {t('catalog.changeCount', { count: version.change_count })}
+                          {t('catalog.changeCount', {
+                            count: version.change_count
+                          })}
                           {version.message ? ` · ${version.message}` : ''}
                           {version.merged_record === null
                             ? ''
-                            : t('catalog.ofMergedRecord', { merged_record: version.merged_record })}
+                            : t('catalog.ofMergedRecord', {
+                                merged_record: version.merged_record
+                              })}
                         </span>
                       </span>
                       <span className={styles.time}>{timeLabel(version.created_at)}</span>
@@ -275,7 +312,9 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
               </div>
               {detail.data && (
                 <span className={styles.muted}>
-                  {t('catalog.changeCount', { count: detail.data.changes.length })}
+                  {t('catalog.changeCount', {
+                    count: detail.data.changes.length
+                  })}
                 </span>
               )}
               {canRestore(single) && (
@@ -284,7 +323,14 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
                 </Button>
               )}
             </div>
-            {detail.data && <Changes changes={detail.data.changes} attributeName={attributeName} />}
+            {detail.data && (
+              <Changes
+                changes={detail.data.changes}
+                attributeName={attributeName}
+                attributeOf={attributeOf}
+                resolve={resolve}
+              />
+            )}
           </>
         )}
         {comparing && (
@@ -297,7 +343,9 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
               </div>
               {comparison.data && (
                 <span className={styles.muted}>
-                  {t('catalog.changeCount', { count: comparison.data.changes.length })}
+                  {t('catalog.changeCount', {
+                    count: comparison.data.changes.length
+                  })}
                 </span>
               )}
               {canRestore(from) && (
@@ -307,7 +355,12 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
               )}
             </div>
             {comparison.data && (
-              <Changes changes={comparison.data.changes} attributeName={attributeName} />
+              <Changes
+                changes={comparison.data.changes}
+                attributeName={attributeName}
+                attributeOf={attributeOf}
+                resolve={resolve}
+              />
             )}
           </>
         )}

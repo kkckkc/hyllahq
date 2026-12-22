@@ -209,11 +209,12 @@
     - @id:hh.model.copy-between-workspaces
       Administrators can export a workspace's data model and settings to a file and import it into another
       workspace, to try a change in a test workspace and move it to production. The file holds attributes, groups,
-      entity types, families with their required attributes, variant levels, locales, catalogs, channels, category
-      trees, relation types, asset roles, quality criteria, ignored words, import sources and custom roles; records,
-      members and secrets are not included. Before anything is applied, a preview shows what is added, changed and
-      only in the target, what cannot be done and which stored values would be lost. Removing what is only in the
-      target is opt-in, losing values has to be confirmed, and the import is applied as a whole or not at all.
+      entity types, families with their required attributes, variant levels, locales with whether their translations
+      need approval, catalogs, channels, category trees, relation types, asset roles, quality criteria, ignored words,
+      import sources and custom roles; records, members and secrets are not included. Before anything is applied, a
+      preview shows what is added, changed and only in the target, what cannot be done and which stored values would
+      be lost. Removing what is only in the target is opt-in, losing values has to be confirmed, and the import is
+      applied as a whole or not at all.
       If the planned changes differ from the confirmed preview, the import is refused and an updated report is returned.
 
     - @id:hh.model.attribute-ownership
@@ -634,6 +635,8 @@
       (including which catalogs a record is in), value changes, and changes to workspace members and roles. The log
       also shows security events about the workspace's members and API tokens, such as sign-ins, failed sign-ins,
       lockouts and use of a token from a new address. The installation can limit how long changes are kept.
+      Value changes are written by the type of their attribute, such as prices with their currency, options by label
+      and references by the name of the record or asset, as they are in record history and the merge dialog.
     - @id:hh.catalog.audit-export
       Users who can view the audit log can download it, filtered or for the last 90 days, as CSV or JSON lines.
       Large exports run as a job, and the inbox links to the file when it is ready.

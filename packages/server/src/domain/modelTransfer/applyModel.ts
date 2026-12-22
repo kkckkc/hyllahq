@@ -222,6 +222,7 @@ const planSteps = ({
       locale: item.code,
       label: item.label,
       enabled: item.enabled,
+      review_translations: item.review_translations,
       ...(mine && mine.fallback_code !== item.fallback_code ? { fallback_code: null } : {})
     });
   });

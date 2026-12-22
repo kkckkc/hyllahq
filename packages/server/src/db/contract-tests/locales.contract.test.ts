@@ -27,6 +27,27 @@ const locale = (code: string, fallback_code: string | null = null) => ({
   created_at: now
 });
 
+const attribute = (id: string, code: string) => ({
+  id,
+  workspace_id: 'default',
+  code,
+  label: code,
+  description: '',
+  type: 'text' as const,
+  config: {},
+  scope_kind: 'global' as const,
+  scope_id: null,
+  localizable: false,
+  scopable: false,
+  key_attribute: false,
+  overridable: false,
+  sources: ['ui'],
+  sort_order: 0,
+  archived: false,
+  created_at: now,
+  updated_at: now
+});
+
 for (const { driver, create, skip } of databases) {
   describe.skipIf(skip)(`locales and channels (${driver})`, () => {
     let db: DatabaseAdapter;
@@ -137,6 +158,101 @@ for (const { driver, create, skip } of databases) {
       expect(await codeOf(db.locales.deleteLocale('default', 'sv-SE'))).toBe('foreign');
     });
 
+    it('counts the values of batches and serial items as use', async () => {
+      await db.locales.createLocale(locale('en'));
+      await db.locales.createLocale(locale('de'));
+      for (const code of ['web', 'print']) {
+        await db.locales.createChannel({
+          workspace_id: 'default',
+          code,
+          label: code,
+          locale_codes: [],
+          catalog_code: null,
+          category_trees: [],
+          syndication_level: null,
+          currency_codes: [],
+          attribute_mappings: [],
+          templates: [],
+          created_at: now
+        });
+      }
+      await db.attributes.createAttribute({
+        ...attribute('a1', 'note'),
+        localizable: true,
+        scopable: true
+      });
+      const base = { workspace_id: 'default', created_at: now, updated_at: now };
+      await db.entities.createEntityType({
+        ...base,
+        id: 't1',
+        code: 'product',
+        label: 'Product',
+        plugin: null,
+        sort_order: 0
+      });
+      await db.entities.createFamily({
+        ...base,
+        id: 'f1',
+        entity_type_id: 't1',
+        code: 'default',
+        label: 'Default',
+        is_default: true,
+        sort_order: 0
+      });
+      await db.entities.createEntity({
+        ...base,
+        id: 'e1',
+        entity_type_id: 't1',
+        family_id: 'f1',
+        parent_id: null,
+        variant_definition_id: null,
+        axis_key: null,
+        status: 'draft'
+      });
+      await db.lots.createLot({
+        ...base,
+        id: 'l1',
+        kind: 'batch',
+        entity_id: 'e1',
+        code: 'B-1',
+        parent_lot_id: null,
+        status: 'active'
+      });
+      const setValue = (localeCode: string, channel: string) =>
+        db.lots.setValue(
+          'default',
+          {
+            lot_id: 'l1',
+            attribute_id: 'a1',
+            locale: localeCode,
+            channel,
+            value: 'x',
+            number: null
+          },
+          now
+        );
+
+      await setValue('', '');
+      expect(await db.locales.isLocaleInUse('default', 'de')).toBe(false);
+      expect(await db.locales.isChannelInUse('default', 'web')).toBe(false);
+
+      await setValue('de', '');
+      expect(await db.locales.isLocaleInUse('default', 'de')).toBe(true);
+      expect(await db.locales.isLocaleInUse('default', 'en')).toBe(false);
+      expect(await db.locales.isLocaleInUse('other', 'de')).toBe(false);
+      expect(await db.locales.isChannelInUse('default', 'web')).toBe(false);
+
+      await setValue('', 'web');
+      expect(await db.locales.isChannelInUse('default', 'web')).toBe(true);
+      expect(await db.locales.isChannelInUse('default', 'print')).toBe(false);
+      expect(await db.locales.isChannelInUse('other', 'web')).toBe(false);
+
+      await db.lots.removeValue('default', 'l1', 'a1', 'de', '');
+      await db.lots.removeValue('default', 'l1', 'a1', '', 'web');
+      expect(await db.locales.isLocaleInUse('default', 'de')).toBe(false);
+      expect(await db.locales.isChannelInUse('default', 'web')).toBe(false);
+    });
+
     it('updates, checks and deletes channels', async () => {
       await db.locales.createLocale(locale('en'));
       await db.locales.createLocale(locale('sv-SE', 'en'));
@@ -233,26 +349,6 @@ for (const { driver, create, skip } of databases) {
     });
 
     it('stores currencies and attribute mappings of a channel', async () => {
-      const attribute = (id: string, code: string) => ({
-        id,
-        workspace_id: 'default',
-        code,
-        label: code,
-        description: '',
-        type: 'text' as const,
-        config: {},
-        scope_kind: 'global' as const,
-        scope_id: null,
-        localizable: false,
-        scopable: false,
-        key_attribute: false,
-        overridable: false,
-        sources: ['ui'],
-        sort_order: 0,
-        archived: false,
-        created_at: now,
-        updated_at: now
-      });
       await db.attributes.createAttribute(attribute('a1', 'brand'));
       await db.attributes.createAttribute(attribute('a2', 'color'));
       const channel = {
