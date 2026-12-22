@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   EXTERNAL_CONNECTOR_DEFAULT_DIRECTIONS,
   EXTERNAL_CONNECTOR_MAX_PUSH_BATCH,
@@ -42,6 +43,7 @@ import { decryptSecret, type EncryptionSecret } from '../ai/aiEncryption';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { runInSandbox, type SandboxRun } from './sandbox/sandboxRunner';
 import { SandboxError, type SandboxEntry } from './sandbox/protocol';
+import type { SpellChecker } from '../../spellcheck/spellChecker';
 import type { NotificationMessage } from '../../plugins/notificationChannels';
 import type { ExternalConnectorBundleDb } from './db/externalConnectorsDatabase';
 
@@ -71,7 +73,7 @@ const INTERACTIVE_ENTRIES: ReadonlySet<SandboxEntry> = new Set([
 /** What a bundle can run; manifests stored before push was supported name none. */
 export const directionsOf = (
   manifest: ExternalConnectorManifest
-): readonly ('pull' | 'push' | 'translate' | 'ai' | 'rule' | 'notify')[] =>
+): readonly ('pull' | 'push' | 'translate' | 'ai' | 'rule' | 'notify' | 'spellcheck')[] =>
   manifest.directions ?? EXTERNAL_CONNECTOR_DEFAULT_DIRECTIONS;
 
 /** The hosts a run may request: approved by the installation and declared by the bundle. */
@@ -682,6 +684,99 @@ export const loadExternalNotifier = async (
     bundleId: bundle.id,
     deliver: async (message, signal) => {
       await invoke('notify', { channel: parsed.channel, message, config }, signal);
+    }
+  };
+};
+
+/** The most suggestions kept for a word, and the most misspellings kept for a text. */
+const SPELLCHECK_MAX_SUGGESTIONS = 5;
+const SPELLCHECK_MAX_ISSUES = 500;
+
+const spellcheckResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('unsupported') }),
+  z.object({ status: z.literal('too_long') }),
+  z.object({
+    status: z.literal('checked'),
+    issues: z
+      .array(
+        z.object({
+          offset: z.number().int().min(0),
+          length: z.number().int().min(1),
+          suggestions: z.array(z.string().max(200)).max(SPELLCHECK_MAX_SUGGESTIONS)
+        })
+      )
+      .max(SPELLCHECK_MAX_ISSUES)
+  })
+]);
+
+/** The installations of a workspace that can check spelling, as `sandbox.<installation>`. */
+export const listExternalSpellCheckers = async (
+  db: DatabaseAdapter,
+  workspaceId: string
+): Promise<{ code: string; label: string }[]> => {
+  const installations = (await db.externalConnectors.listInstallations(workspaceId)).filter(
+    installation => installation.enabled
+  );
+  if (installations.length === 0) return [];
+  const bundles = new Map(
+    (await db.externalConnectors.listBundles(workspaceId)).map(bundle => [bundle.id, bundle])
+  );
+  return installations.flatMap(installation => {
+    const manifest = bundles.get(installation.bundle_id)?.manifest;
+    if (!manifest || !directionsOf(manifest).includes('spellcheck')) return [];
+    return [{ code: `${EXTERNAL_PREFIX}${installation.code}`, label: manifest.label }];
+  });
+};
+
+/**
+ * The spell checker of an installation whose bundle has the direction `spellcheck`. It throws
+ * when the sandbox crashes or is full (the caller tries again later) and when the run fails for
+ * good or answers something invalid; neither is ever taken for a text without misspellings.
+ */
+export const loadExternalSpellChecker = async (
+  db: DatabaseAdapter,
+  env: ExternalConnectorEnv,
+  workspaceId: string,
+  connector: string
+): Promise<SpellChecker> => {
+  const { bundle, config, invoke } = await loadExternalInstallation(
+    db,
+    env,
+    workspaceId,
+    connector,
+    undefined
+  );
+  if (!directionsOf(bundle.manifest).includes('spellcheck')) {
+    throw new PermanentJobError(`The connector '${connector}' cannot check spelling`);
+  }
+  return {
+    code: connector,
+    check: async (text, locale, signal) => {
+      if (Buffer.byteLength(text) > env.config.maxPayloadBytes) return { status: 'too_long' };
+      const result = await invoke(
+        'spellcheck',
+        { text, locale, config },
+        signal ?? new AbortController().signal
+      );
+      const parsed = spellcheckResultSchema.safeParse(result.page);
+      if (!parsed.success) {
+        throw new PermanentJobError(
+          `${connector} returned an invalid result: it does not have the shape of a result`
+        );
+      }
+      if (parsed.data.status !== 'checked') return parsed.data;
+      const issues = parsed.data.issues.map(issue => {
+        if (issue.offset + issue.length > text.length) {
+          throw new PermanentJobError(
+            `${connector} returned an invalid result: a misspelling is outside the text`
+          );
+        }
+        return {
+          word: text.slice(issue.offset, issue.offset + issue.length),
+          suggestions: issue.suggestions
+        };
+      });
+      return { status: 'checked', issues };
     }
   };
 };

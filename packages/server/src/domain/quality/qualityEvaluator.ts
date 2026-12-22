@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
 import type { SpellChecker } from '../../spellcheck/spellChecker';
+import {
+  type ExternalConnectorEnv,
+  isExternalConnector,
+  loadExternalSpellChecker
+} from '../externalConnectors/externalConnector';
 import { createLogger } from '../../utils/logger';
 import type { StaleEntity } from './db/qualityDatabase';
 import { evaluateEntity, loadQualityContext, type QualityContext } from './qualityService';
@@ -15,7 +20,10 @@ const MAX_RETRY_MS = 60 * 60_000;
 
 export type QualityEvaluatorOptions = {
   db: DatabaseAdapter;
+  /** Used by workspaces that have not chosen one */
   checker: SpellChecker;
+  /** Runs the checkers of bundles; they cannot be chosen without it */
+  external?: ExternalConnectorEnv;
   pollIntervalMs: number;
   now?: () => Date;
 };
@@ -37,7 +45,7 @@ const delay = (ms: number, signal: AbortSignal) =>
  * spell checker can be slow or down.
  */
 export const createQualityEvaluator = (options: QualityEvaluatorOptions) => {
-  const { db, checker } = options;
+  const { db, checker: defaultChecker, external } = options;
   const now = options.now ?? (() => new Date());
   const shutdown = new AbortController();
   let loop: Promise<void> | null = null;
@@ -48,6 +56,16 @@ export const createQualityEvaluator = (options: QualityEvaluatorOptions) => {
       new Date(now().getTime() + Math.min(RETRY_BASE_MS * 2 ** stale.attempts, MAX_RETRY_MS))
     );
 
+  /** The checker the workspace chose, or the server's. */
+  const checkerOf = async (workspaceId: string): Promise<SpellChecker> => {
+    const chosen = await db.quality.getSpellChecker(workspaceId);
+    if (chosen === null) return defaultChecker;
+    if (!isExternalConnector(chosen) || !external) {
+      throw new Error(`The spell checker '${chosen}' cannot be used`);
+    }
+    return loadExternalSpellChecker(db, external, workspaceId, chosen);
+  };
+
   const evaluate = async (stale: StaleEntity, context: QualityContext) => {
     const { workspace_id: workspaceId, entity_id: entityId } = stale;
     const entity = await db.entities.getEntity(workspaceId, entityId);
@@ -55,7 +73,7 @@ export const createQualityEvaluator = (options: QualityEvaluatorOptions) => {
     if (!entity) return;
     const { rows, unavailable } = await evaluateEntity(
       db,
-      checker,
+      await checkerOf(workspaceId),
       workspaceId,
       entity,
       context,

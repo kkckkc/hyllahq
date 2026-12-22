@@ -57,5 +57,7 @@ export const quality = {
   rangeAtMost: 'at most {{value}}',
   allText: '{{label}}: all text',
   minImages: '{{label}}: at least {{min}}',
-  minImagesInRole: '{{label}}: at least {{min}} in {{role}}'
+  minImagesInRole: '{{label}}: at least {{min}} in {{role}}',
+  spellChecker: 'Spell checker',
+  serverSpellChecker: '{{code}} (server default)'
 };

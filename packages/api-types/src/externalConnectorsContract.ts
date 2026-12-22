@@ -18,7 +18,8 @@ export const externalConnectorDirectionSchema = z.enum([
   'translate',
   'ai',
   'rule',
-  'notify'
+  'notify',
+  'spellcheck'
 ]);
 
 /** The operations of an AI provider bundle: the functions it defines. */
@@ -87,10 +88,10 @@ export const externalConnectorManifestSchema = z
     directions: z
       .array(externalConnectorDirectionSchema)
       .min(1)
-      .max(6)
+      .max(7)
       .optional()
       .describe(
-        'What the bundle does, `pull`, `push`, `translate`, `ai`, `rule` and/or `notify`; `pull` when left out'
+        'What the bundle does, `pull`, `push`, `translate`, `ai`, `rule`, `notify` and/or `spellcheck`; `pull` when left out'
       ),
     ai_operations: z
       .array(externalAiOperationSchema)
@@ -205,7 +206,7 @@ export const externalConnectorsContract = {
         path: '/workspaces/{workspace}/external-connectors/bundles',
         successStatus: 201,
         description:
-          "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. `translate({ source_locale, target_locale, segments, config })` returns `{ translations: [{ key, value, details? }] }`, one per segment key. An `ai` bundle defines `suggest`, `classify`, `tag` and/or `describe`, each called with `{ request, config }` and returning the answer with `model` and optionally `usage: { input_tokens, output_tokens, cost? }`; `host.emit(text)` streams partial text to the editor. A `notify` bundle defines `notify({ channel, message, config })`, called with the message to deliver (recipient, title, body, url, language and a stable `idempotency_key`) and returning an object when it is delivered; it may call `host.fetch`. Uploading the same source again returns the existing bundle"
+          "The bundle defines `pull({ cursor, config })` and/or `push({ records, config })` as its manifest declares, and may call `host.fetch`. `push` returns `{ results: [{ id, status: 'ok' | 'error', message? }] }`, one per record. `translate({ source_locale, target_locale, segments, config })` returns `{ translations: [{ key, value, details? }] }`, one per segment key. An `ai` bundle defines `suggest`, `classify`, `tag` and/or `describe`, each called with `{ request, config }` and returning the answer with `model` and optionally `usage: { input_tokens, output_tokens, cost? }`; `host.emit(text)` streams partial text to the editor. A `notify` bundle defines `notify({ channel, message, config })`, called with the message to deliver (recipient, title, body, url, language and a stable `idempotency_key`) and returning an object when it is delivered; it may call `host.fetch`. A `spellcheck` bundle defines `spellcheck({ text, locale, config })` returning `{ status: 'unsupported' }`, `{ status: 'too_long' }` or `{ status: 'checked', issues: [{ offset, length, suggestions }] }` (offsets in UTF-16 code units of the text, up to 5 suggestions each); a workspace chooses it as its spell checker. Uploading the same source again returns the existing bundle"
       })
       .input(
         workspaceParam.extend({

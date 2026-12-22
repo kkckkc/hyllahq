@@ -139,6 +139,7 @@ const main = async () => {
   const quality = createQualityEvaluator({
     db,
     checker,
+    external,
     pollIntervalMs: config.pollIntervalMs
   });
 

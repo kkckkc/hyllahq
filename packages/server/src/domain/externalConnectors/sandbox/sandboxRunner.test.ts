@@ -96,6 +96,19 @@ describe('runInSandbox notify', () => {
   });
 });
 
+describe('runInSandbox spellcheck', () => {
+  it('calls spellcheck with the text and locale', async () => {
+    const result = await run(
+      "globalThis.spellcheck = async ({ text, locale }) => ({ status: 'checked', issues: [{ offset: 0, length: text.length, suggestions: [locale] }] });",
+      { entry: 'spellcheck', input: { text: 'teh', locale: 'en', config: {} } }
+    );
+    expect(result.page).toEqual({
+      status: 'checked',
+      issues: [{ offset: 0, length: 3, suggestions: ['en'] }]
+    });
+  });
+});
+
 describe('runInSandbox', () => {
   it('returns the page of the guest', async () => {
     const { page } = await run(

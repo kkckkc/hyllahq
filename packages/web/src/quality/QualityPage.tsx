@@ -21,6 +21,7 @@ import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { IgnoredWords } from './IgnoredWords';
+import { SpellCheckerSetting } from './SpellCheckerSetting';
 import styles from './QualityPage.module.css';
 import { lowestQualityQuery, qualityOverviewQuery } from './qualityQueries';
 
@@ -221,6 +222,7 @@ export const QualityPage = () => {
           title={`${scored.find(c => c.code === shown.channel)?.label ?? shown.channel}, ${localeLabel(shown.locale)}`}
         />
       )}
+      <SpellCheckerSetting canEdit={canEdit} />
       <IgnoredWords canEdit={canEdit} />
     </div>
   );
