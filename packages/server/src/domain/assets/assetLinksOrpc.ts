@@ -569,7 +569,7 @@ const router = base.router({
           role: link.role_code
         });
       }
-      return { items, restricted: links.length - visible.length };
+      return { items, restricted: links.length - visible.length, record_count: loaded.length };
     })
   }
 });

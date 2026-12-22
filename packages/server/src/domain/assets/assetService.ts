@@ -232,7 +232,7 @@ export const storeFile = async (
 };
 
 /** Runs the database part of an upload, removing the stored files again if it fails. */
-const recording = async <T>(
+export const recording = async <T>(
   storage: FileStorage,
   workspaceId: string,
   file: StoredFile,
@@ -266,11 +266,46 @@ export type IngestOptions = {
   reuseExact?: boolean;
 };
 
-const readAsset = async (
+export const readAsset = async (
   { db, workspaceId, altLocales }: Pick<UploadRequest, 'db' | 'workspaceId' | 'altLocales'>,
   id: string
 ) =>
   (await toAssets(db, workspaceId, [(await db.assets.getAsset(workspaceId, id))!], altLocales))[0]!;
+
+/** Adds the asset of an uploaded file that is in storage, and queues its background jobs. */
+export const addUploadedAsset = async (
+  tx: DatabaseAdapter,
+  request: Pick<UploadRequest, 'workspaceId' | 'userId' | 'name'>,
+  file: StoredFile,
+  duplicate: Awaited<ReturnType<typeof findDuplicate>>
+) => {
+  const { workspaceId, userId } = request;
+  const id = randomUUID();
+  const now = new Date();
+  await tx.assets.createAsset({
+    ...file,
+    duplicate_of: duplicate?.id ?? null,
+    duplicate_kind: duplicate?.kind ?? null,
+    duplicate_dismissed: false,
+    id,
+    workspace_id: workspaceId,
+    name: request.name ?? defaultName(file),
+    tags: [],
+    source: 'uploaded',
+    licence: 'unknown',
+    licence_holder: null,
+    licence_note: null,
+    expires_at: null,
+    created_by: userId,
+    updated_by: userId,
+    created_at: now,
+    updated_at: now
+  });
+  // The renditions channels take are made in the background
+  if (file.kind === 'image') await enqueueRenditions(tx, workspaceId, id);
+  await enqueueThumbnail(tx, workspaceId, id, file);
+  return id;
+};
 
 /** A new asset from an upload, or with `reuseExact` the one that has the file already. */
 export const ingestAsset = async (
@@ -285,51 +320,24 @@ export const ingestAsset = async (
     request.maxBytes,
     options.fileKey
   );
-  const now = new Date();
-  const id = randomUUID();
   // An upload is never refused for being a duplicate; it is flagged, and the uploader warned
   const duplicate = await findDuplicate(db, workspaceId, {
     ...file,
     excludeId: null
   });
-  const existing = await recording(storage, workspaceId, file, () =>
+  const { id, reused } = await recording(storage, workspaceId, file, () =>
     db.core.transaction(async tx => {
       if (options.reuseExact) {
         // Under the workspace write lock, so that the same file is not added twice at once
         await openChangeSet(tx, { workspaceId, actor: userId });
         const same = await tx.assets.findAssetBySha256(workspaceId, file.sha256, null);
-        if (same !== null) return same.id;
+        if (same !== null) return { id: same.id, reused: true };
       }
-      await tx.assets.createAsset({
-        ...file,
-        duplicate_of: duplicate?.id ?? null,
-        duplicate_kind: duplicate?.kind ?? null,
-        duplicate_dismissed: false,
-        id,
-        workspace_id: workspaceId,
-        name: request.name ?? defaultName(file),
-        tags: [],
-        source: 'uploaded',
-        licence: 'unknown',
-        licence_holder: null,
-        licence_note: null,
-        expires_at: null,
-        created_by: userId,
-        updated_by: userId,
-        created_at: now,
-        updated_at: now
-      });
-      // The renditions channels take are made in the background
-      if (file.kind === 'image') await enqueueRenditions(tx, workspaceId, id);
-      await enqueueThumbnail(tx, workspaceId, id, file);
-      return null;
+      return { id: await addUploadedAsset(tx, request, file, duplicate), reused: false };
     })
   );
-  if (existing !== null) {
-    await removeFiles(storage, workspaceId, file);
-    return { asset: await readAsset(request, existing), reused: true };
-  }
-  return { asset: await readAsset(request, id), reused: false };
+  if (reused) await removeFiles(storage, workspaceId, file);
+  return { asset: await readAsset(request, id), reused };
 };
 
 /** A new asset from an upload. */

@@ -3,7 +3,7 @@ import type { LocaleFilePurpose } from '@hyllahq/api-types/assetsContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 import { invalidateAssetData, thumbnailRefreshInterval } from './assetCache';
-import { deleteLocaleFile, setLocaleFile } from './assetFiles';
+import { deleteLocaleFile, replaceAssetOnRecord, setLocaleFile } from './assetFiles';
 
 export const assetRolesQuery = (workspace: string) =>
   queryOptions({
@@ -126,6 +126,16 @@ export const useSetAlt = (workspace: string, entityId: string) => {
       else await api.entityAssets.setAlt({ workspace, id: entityId, ...change });
     },
     onSettled: structural ? undefined : refresh
+  });
+};
+
+/** Takes effect at once, unlike the changes to links, which wait until the record is saved. */
+export const useReplaceOnRecord = (workspace: string, entityId: string) => {
+  const refresh = useRefreshAfterLinks(workspace);
+  return useMutation({
+    mutationFn: ({ link, file }: { link: string; file: File }) =>
+      replaceAssetOnRecord(workspace, entityId, link, file),
+    onSettled: refresh
   });
 };
 

@@ -9,6 +9,9 @@ import { ORPCError } from '@orpc/server';
 import { defineHandler, type H3Event } from 'h3';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
+import { requireDirectWrite } from '../changePolicy/changePolicyService';
+import { requireWritableEntity } from '../merges/mergedRecords';
+import { requireRecordRight } from '../workspace/recordAccess';
 import { FileNotFoundError, type FileStorage } from '../../storage/fileStorage';
 import { checkCaller } from '../../utils/access';
 import { createLogger } from '../../utils/logger';
@@ -32,6 +35,8 @@ import {
   THUMBNAIL_SCOPE,
   uploadAsset
 } from './assetService';
+import { LinkConflict } from './assetLinkService';
+import { replaceAssetOnRecord } from './replaceOnRecord';
 import { callDam, connectedDam, DamNotFound, DamUnavailable } from './damService';
 
 const logger = createLogger('assets');
@@ -62,6 +67,11 @@ const ROUTES: { method: string; pattern: RegExp; procedure: Procedure }[] = [
     method: 'PUT',
     pattern: /^\/api\/workspaces\/([^/]+)\/assets\/([^/]+)\/file\/?$/,
     procedure: 'replace'
+  },
+  {
+    method: 'PUT',
+    pattern: /^\/api\/workspaces\/([^/]+)\/entities\/([^/]+)\/assets\/([^/]+)\/file\/?$/,
+    procedure: 'replaceOnRecord'
   },
   {
     method: 'GET',
@@ -105,7 +115,11 @@ const asOrpcError = (error: unknown) => {
   if (error instanceof DamUnavailable) {
     return new ORPCError('BAD_GATEWAY', { message: error.message });
   }
-  if (error instanceof AssetKindConflict || error instanceof LinkedAssetConflict) {
+  if (
+    error instanceof AssetKindConflict ||
+    error instanceof LinkedAssetConflict ||
+    error instanceof LinkConflict
+  ) {
     return new ORPCError('CONFLICT', { message: error.message });
   }
   if (error instanceof AssetUploadError) {
@@ -147,10 +161,10 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
   const { db, storage, maxFileBytes } = deps;
   const damAccess = { db, external: deps.external, maxFileBytes };
 
-  const upload = async (event: AuthenticatedEvent, workspaceId: string, id?: string) => {
+  const uploadRequest = (event: AuthenticatedEvent, workspaceId: string) => {
     const declared = Number(event.req.headers.get('content-length') ?? Number.NaN);
     if (declared > maxFileBytes) throw tooLarge(maxFileBytes);
-    const request = {
+    return {
       db,
       storage,
       maxBytes: maxFileBytes,
@@ -160,6 +174,30 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
       body: event.req.body ?? new ReadableStream<Uint8Array>({ start: c => c.close() }),
       altLocales: localesAnywhere(event.context.access!, 'data.view')
     };
+  };
+
+  const replaceOnRecord = async (
+    event: AuthenticatedEvent,
+    workspaceId: string,
+    entityId: string,
+    linkId: string
+  ) => {
+    // The checks `enforceAccess` makes of a record that a procedure names
+    const access = event.context.access!;
+    requireDirectWrite(access);
+    await requireRecordRight(db, access, workspaceId, entityId, 'data.edit');
+    await requireWritableEntity(db, access, workspaceId, entityId);
+    const replaced = await replaceAssetOnRecord({
+      ...uploadRequest(event, workspaceId),
+      entityId,
+      linkId
+    });
+    if (replaced === null) throw new ORPCError('NOT_FOUND', { message: 'Asset link not found' });
+    return Response.json(replaced);
+  };
+
+  const upload = async (event: AuthenticatedEvent, workspaceId: string, id?: string) => {
+    const request = uploadRequest(event, workspaceId);
     if (id === undefined) {
       if (event.url.searchParams.get('reuse') !== 'exact') {
         return Response.json(await uploadAsset(request), { status: 200 });
@@ -382,6 +420,13 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
           return await upload(authenticated, workspaceId);
         case 'replace':
           return await upload(authenticated, workspaceId, assetId);
+        case 'replaceOnRecord':
+          return await replaceOnRecord(
+            authenticated,
+            workspaceId,
+            assetId as string,
+            decodeURIComponent(purposeText)
+          );
         case 'download':
           return await download(workspaceId, assetId as string);
         case 'thumbnail':

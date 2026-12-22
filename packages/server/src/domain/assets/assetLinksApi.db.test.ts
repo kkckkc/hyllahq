@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AssetUsage, EntityAsset } from '@hyllahq/api-types/assetLinksContract';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import sharp from 'sharp';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../auth/authProviderRegistry';
@@ -768,7 +769,7 @@ describe('where an asset is used', () => {
     const usage = (await (
       await call('GET', `${base}/assets/${front.id}/usage`, undefined, limited)
     ).json()) as { items: unknown[]; restricted: number };
-    expect(usage).toEqual({ items: [], restricted: 1 });
+    expect(usage).toEqual({ items: [], restricted: 1, record_count: 1 });
   });
 
   it('chooses titles covered by one grant for each record, with its ID as a fallback', async () => {
@@ -1333,5 +1334,219 @@ describe('asset link proposals', () => {
       { id: second.id },
       { id: inherited.id, hidden_here: false, effective: true }
     ]);
+  });
+});
+
+describe('replacing an asset on one record only', () => {
+  const picture = async () =>
+    new Uint8Array(
+      await sharp({ create: { width: 40, height: 30, channels: 3, background: '#357' } })
+        .png()
+        .toBuffer()
+    );
+  const pdf = new TextEncoder().encode('%PDF-1.7\n1 0 obj << >> endobj\n%%EOF\n');
+
+  const replace = async (
+    entityId: string,
+    linkId: string,
+    body?: Uint8Array<ArrayBuffer>,
+    cookie = admin
+  ) =>
+    app.request(`/api${entityAssets}/${entityId}/assets/${linkId}/file`, {
+      method: 'PUT',
+      headers: { cookie, 'content-disposition': 'attachment; filename="new.png"' },
+      body: body ?? (await picture())
+    });
+
+  const replaced = async (entityId: string, linkId: string) => {
+    const response = await replace(entityId, linkId);
+    expect(response.status, await response.clone().text()).toBe(200);
+    return (await response.json()) as Json & { link_id: string };
+  };
+
+  const setUp = async () => {
+    await create(`${base}/locales`, { code: 'en', label: 'English' });
+    await create(`${base}/channels`, { code: 'web', label: 'Web' });
+  };
+
+  const describeLink = async (entityId: string, linkId: string) => {
+    expect(
+      (await call('PUT', `${entityAssets}/${entityId}/assets/${linkId}/alt/en`, { text: 'Front' }))
+        .status
+    ).toBe(200);
+    await db.assetDelivery.setLinkChannels('default', linkId, ['web']);
+  };
+
+  const versionsOf = async (entityId: string) =>
+    (
+      (await (await call('GET', `${base}/entities/${entityId}/history`)).json()) as {
+        items: { sequence: number }[];
+      }
+    ).items;
+
+  /** Refused with the status, leaving no file, asset or link change behind. */
+  const refuses = async (status: number, attempt: () => Promise<Response>) => {
+    const before = await list(moss.id);
+    const count = async () =>
+      ((await (await call('GET', `${base}/assets`)).json()) as { items: unknown[] }).items.length;
+    const assets = await count();
+    const writes = vi.spyOn(storage, 'write');
+    const response = await attempt();
+    expect(response.status, await response.clone().text()).toBe(status);
+    for (const [workspaceId, scope, key] of writes.mock.calls) {
+      expect(await storage.exists(workspaceId, scope, key)).toBe(false);
+    }
+    writes.mockRestore();
+    expect(await list(moss.id)).toEqual(before);
+    expect(await count()).toBe(assets);
+  };
+
+  it('points the record’s own link at the new asset, keeping the rest of it', async () => {
+    await setUp();
+    const front = await assetNamed('front.jpg');
+    const own = await linked(moss.id, front.id, 'gallery');
+    await linked(moss.id, (await assetNamed('back.jpg')).id, 'gallery');
+    await linked(black.id, front.id, 'gallery');
+    await describeLink(moss.id, own.id);
+    const [before] = await versionsOf(moss.id);
+    const versions = (await versionsOf(moss.id)).length;
+
+    const asset = await replaced(moss.id, own.id);
+
+    expect(asset).toMatchObject({ link_id: own.id, name: 'new.png', usage_count: 1 });
+    expect((await list(moss.id))[0]).toMatchObject({
+      id: own.id,
+      asset: { id: asset.id },
+      role: 'gallery',
+      sort_order: 0,
+      channels: ['web'],
+      alt: { en: 'Front' }
+    });
+    expect(await has(moss.id)).toEqual(['gallery:new.png', 'gallery:back.jpg']);
+    expect(await has(black.id)).toEqual(['gallery:front.jpg']);
+
+    expect(await versionsOf(moss.id)).toHaveLength(versions + 1);
+    const restored = await call(
+      'POST',
+      `${base}/entities/${moss.id}/history/${before!.sequence}/restore`
+    );
+    expect(restored.status, await restored.clone().text()).toBe(200);
+    expect(await has(moss.id)).toEqual(['gallery:front.jpg', 'gallery:back.jpg']);
+  });
+
+  it('keeps the default alt text that the link falls back to', async () => {
+    await setUp();
+    const front = await assetNamed('front.jpg');
+    const own = await linked(moss.id, front.id, 'gallery');
+    const inherited = await linked(model.id, front.id, 'gallery');
+    const set = await call('PUT', `${base}/assets/${front.id}/alt/en`, { text: 'A moss jacket' });
+    expect(set.status, await set.clone().text()).toBe(200);
+
+    expect(await replaced(moss.id, own.id)).toMatchObject({
+      default_alt: { en: 'A moss jacket' }
+    });
+    expect(await replaced(black.id, inherited.id)).toMatchObject({
+      default_alt: { en: 'A moss jacket' }
+    });
+  });
+
+  it('hides an inherited link and links the new asset on the record', async () => {
+    await setUp();
+    const main = await linked(model.id, (await assetNamed('main.jpg')).id, 'main');
+    await describeLink(model.id, main.id);
+
+    const asset = await replaced(moss.id, main.id);
+
+    expect(asset.link_id).not.toBe(main.id);
+    expect(await list(moss.id)).toMatchObject([
+      {
+        id: asset.link_id,
+        asset: { id: asset.id },
+        inherited: false,
+        role: 'main',
+        channels: ['web'],
+        alt: { en: 'Front' }
+      },
+      { id: main.id, hidden_here: true, effective: false }
+    ]);
+    expect(await has(mossM.id)).toEqual(['main:new.png']);
+    expect(await has(model.id)).toEqual(['main:main.jpg']);
+    expect(await has(black.id)).toEqual(['main:main.jpg']);
+  });
+
+  it('keeps the asset away from a record below that hid the old one', async () => {
+    const inherited = await linked(model.id, (await assetNamed('camp.jpg')).id, 'gallery');
+    await call('PUT', `${entityAssets}/${mossM.id}/assets/${inherited.id}/hidden`);
+
+    await replaced(moss.id, inherited.id);
+
+    expect(await has(moss.id)).toEqual(['gallery:new.png']);
+    expect(await has(mossM.id)).toEqual([]);
+  });
+
+  it('refuses a file that does not fit', async () => {
+    const own = await linked(moss.id, (await assetNamed('front.jpg')).id, 'gallery');
+    await refuses(409, () => replace(moss.id, own.id, pdf));
+    await refuses(415, () => replace(moss.id, own.id, new Uint8Array([1, 2, 3])));
+  });
+
+  it('refuses a link that the record does not have the asset of', async () => {
+    const hidden = await linked(model.id, (await assetNamed('camp.jpg')).id, 'gallery');
+    await call('PUT', `${entityAssets}/${moss.id}/assets/${hidden.id}/hidden`);
+    const outranked = await linked(model.id, (await assetNamed('main.jpg')).id, 'main');
+    await linked(moss.id, (await assetNamed('moss.jpg')).id, 'main');
+    const sibling = await linked(black.id, (await assetNamed('black.jpg')).id, 'gallery');
+
+    await refuses(409, () => replace(moss.id, hidden.id));
+    await refuses(409, () => replace(moss.id, outranked.id));
+    await refuses(404, () => replace(moss.id, sibling.id));
+    await refuses(404, () => replace(moss.id, randomUUID()));
+    await refuses(404, () => replace(randomUUID(), sibling.id));
+  });
+
+  it('refuses an asset that is linked from a DAM', async () => {
+    const asset = await assetNamed('dam.jpg');
+    const own = await linked(moss.id, asset.id, 'gallery');
+    const getAsset = db.assets.getAsset.bind(db.assets);
+    const row = (await getAsset('default', asset.id))!;
+    const dam = {
+      connector: 'dam',
+      external_id: '1',
+      synced_at: now,
+      missing: false,
+      error: null
+    } as NonNullable<typeof row.dam>;
+    const read = vi.spyOn(db.assets, 'getAsset').mockResolvedValue({ ...row, dam });
+    const response = await replace(moss.id, own.id);
+    read.mockRestore();
+    expect(response.status).toBe(409);
+    expect((await list(moss.id))[0]!.asset.id).toBe(asset.id);
+  });
+
+  it('is for those who may edit the record directly', async () => {
+    await create(`${base}/catalogs`, { code: 'sweden', label: 'Sweden' });
+    const viewer = await userWith('viewer', [{ role: 'viewer' }]);
+    const limited = await userWith('limited', [{ role: 'editor', catalogs: ['sweden'] }]);
+    const editor = await userWith('editor', [{ role: 'editor' }]);
+    const own = await linked(moss.id, (await assetNamed('front.jpg')).id, 'gallery');
+
+    await refuses(403, () => replace(moss.id, own.id, undefined, viewer));
+    await refuses(404, () => replace(moss.id, own.id, undefined, limited));
+    const policy = await call('PUT', `${base}/change-policy`, {
+      role_ids: ['editor'],
+      user_ids: [],
+      attribute_group_ids: []
+    });
+    expect(policy.status, await policy.clone().text()).toBe(200);
+    await refuses(403, () => replace(moss.id, own.id, undefined, editor));
+  });
+
+  it('counts the records that link an asset once each', async () => {
+    const front = await assetNamed('front.jpg');
+    await linked(moss.id, front.id, 'gallery');
+    await linked(moss.id, front.id, 'detail');
+    await linked(black.id, front.id, 'gallery');
+    const usage = await call('GET', `${base}/assets/${front.id}/usage`);
+    expect(await usage.json()).toMatchObject({ restricted: 0, record_count: 2 });
   });
 });
