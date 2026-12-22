@@ -26,6 +26,7 @@ import { useExtract, useExtractMany } from './aiQueries';
 const statusText = (file: AiFileResult) => {
   if (file.status === 'read') return t('ai.fileRead');
   if (file.status === 'no_text') return t('ai.fileNoText');
+  if (file.status === 'pdf_failed') return t('ai.filePdfFailed');
   if (file.status === 'too_large') return t('ai.fileTooLarge');
   if (file.status === 'unsupported') return t('ai.fileUnsupported');
   return t('ai.fileFailed');

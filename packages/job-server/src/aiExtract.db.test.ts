@@ -8,7 +8,7 @@ import { loadServerConfig } from '@hyllahq/server/config';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import type { ModelRequest } from '@hyllahq/server/domain/ai/aiModel';
-import { testPdf } from '@hyllahq/server/domain/ai/testPdf';
+import { testPdf, testScannedPdf } from '@hyllahq/server/domain/ai/testPdf';
 import { createExtractJob } from '@hyllahq/server/domain/aiSuggestions/extractJob';
 import { createTagJob } from '@hyllahq/server/domain/aiSuggestions/tagJob';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
@@ -20,7 +20,8 @@ import { createJobServer } from './worker';
 const config = loadServerConfig({
   JWT_SECRET: 'x'.repeat(32),
   OPENAI_API_KEY: 'installation-key',
-  OPENAI_BASE_URL: 'https://models.example.com/v1'
+  OPENAI_BASE_URL: 'https://models.example.com/v1',
+  OPENROUTER_API_KEY: 'router-key'
 });
 const password = 'correct horse';
 const base = '/workspaces/default';
@@ -36,6 +37,7 @@ let attributeIds: Record<string, string>;
 let asked: ModelRequest[];
 /** What the model answers instead, when a test sets it */
 let answered: object[] | null;
+let failScan: boolean;
 
 type Run = {
   id: string;
@@ -54,6 +56,7 @@ type Extraction = {
 /** Tells a brand and weight from a document, and a brand and colour from an image. */
 const model = async (request: ModelRequest) => {
   asked.push(request);
+  if (failScan && request.document) throw new Error('Provider limit');
   if (request.system.includes('write alt text')) return '{"alt": "  A red leather boot  "}';
   if (request.system.includes('You tag images')) return '{"tags": ["Boot", "red", "a,b"]}';
   if (answered) return JSON.stringify({ values: answered });
@@ -144,6 +147,7 @@ const byCode = (items: AiProposal[]) =>
 beforeEach(async () => {
   asked = [];
   answered = null;
+  failScan = false;
   db = await createTestDatabase();
   storage = createMemoryStorage();
   await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
@@ -211,6 +215,73 @@ beforeEach(async () => {
 afterEach(() => db.core.close());
 
 describe('extracting from the files of a record', () => {
+  const configureOpenRouter = () =>
+    db.ai.saveConfig({
+      workspace_id: 'default',
+      enabled: true,
+      provider: 'openrouter',
+      api_key_enc: null,
+      base_url: null,
+      model: null,
+      temperature: null,
+      system_prompt: null,
+      updated_at: now
+    });
+
+  it('reads a scanned PDF and keeps its provenance without the document contents', async () => {
+    await configureOpenRouter();
+    const scan = await testScannedPdf();
+    const sheet = await upload('scan.pdf', 'application/pdf', scan);
+    await link(sheet, 'certificate');
+    const { items, files } = await extract();
+    expect(files).toMatchObject([{ name: 'scan.pdf', status: 'read', error: null }]);
+    expect(asked[0]!.document).toEqual({
+      filename: 'scan.pdf',
+      data: Buffer.from(scan).toString('base64')
+    });
+    const brand = byCode(items)['brand']!;
+    expect(brand).toMatchObject({
+      value: 'Nordkap',
+      source: { asset_id: sheet, name: 'scan.pdf', evidence: 'Brand: Nordkap' }
+    });
+    expect(JSON.stringify(brand.input)).not.toContain(asked[0]!.document!.data);
+    expect(JSON.stringify(brand.input)).toContain('PDF of the file');
+  });
+
+  it('reports a provider failure for a scan and continues to the next file', async () => {
+    await configureOpenRouter();
+    failScan = true;
+    await link(await upload('scan.pdf', 'application/pdf', await testScannedPdf()), 'certificate');
+    await link(await upload('boot.png', 'image/png', await photo()), 'main');
+    const { files, items } = await extract();
+    expect(files).toMatchObject([
+      {
+        name: 'scan.pdf',
+        status: 'pdf_failed',
+        error: expect.stringContaining('PDF and context limits')
+      },
+      { name: 'boot.png', status: 'read' }
+    ]);
+    expect(items.map(item => item.attribute.code).sort()).toEqual(['brand', 'colour']);
+  });
+
+  it('extracts scans in a background job', async () => {
+    await configureOpenRouter();
+    const sheet = await upload('scan.pdf', 'application/pdf', await testScannedPdf());
+    await link(sheet, 'certificate');
+    const started = await json<Run>(
+      call('POST', `${base}/ai/extract`, { selection: { entity_type_id: typeId, ids: [recordId] } })
+    );
+    await runJobs(createExtractJob(db, { config: config.ai, model, storage }));
+    const run = await json<Run>(call('GET', `${base}/transfers/runs/${started.id}`));
+    expect(run.progress).toMatchObject({ done: 1, changed: 1, failed: 0 });
+    const open = await json<{ items: AiProposal[] }>(call('GET', `${base}/ai/proposals`));
+    expect(byCode(open.items)['brand']).toMatchObject({
+      value: 'Nordkap',
+      source: { asset_id: sheet }
+    });
+  });
+
   it('reads documents first, and proposes each value with the file it came from', async () => {
     const image = await upload('boot.png', 'image/png', await photo());
     await link(image, 'main');
@@ -297,6 +368,8 @@ describe('extracting from the files of a record', () => {
       ['scan.pdf', 'no_text'],
       ['boot.png', 'read']
     ]);
+    expect(files[0]!.error).toContain('cannot read scanned PDFs');
+    expect(asked.every(request => request.document === undefined)).toBe(true);
     expect(items.map(item => item.attribute.code)).toEqual(['colour']);
 
     const all = await extract({ missing_only: false, attribute_ids: [attributeIds['brand']] });
@@ -354,6 +427,14 @@ describe('extracting from the files of a record', () => {
       name: 'Extract attributes for 1 record',
       ai_extraction: true,
       progress: { total: 1, done: 1, changed: 1, failed: 1 }
+    });
+    expect(await json(call('GET', `${base}/transfers/runs/${started.id}/errors`))).toMatchObject({
+      items: [
+        {
+          code: 'unreadable_file',
+          message: expect.stringContaining('scan.pdf: The PDF has no text layer')
+        }
+      ]
     });
     const open = await json<{ items: AiProposal[] }>(call('GET', `${base}/ai/proposals`));
     expect(open.items.map(item => item.attribute.code).sort()).toEqual(['brand', 'colour']);

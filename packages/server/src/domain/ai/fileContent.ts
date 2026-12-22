@@ -13,8 +13,11 @@ export const MAX_PDF_PAGES = 50;
 export const MAX_TEXT_CHARS = 60_000;
 export const MAX_IMAGE_SIDE = 2048;
 
-/** What a model is given of a file: the text of a document, or an image. */
-export type FileContent = { kind: 'text'; text: string } | { kind: 'image'; image: ModelImage };
+/** What a model is given of a file: text, an image, or a PDF without a text layer. */
+export type FileContent =
+  | { kind: 'text'; text: string }
+  | { kind: 'image'; image: ModelImage }
+  | { kind: 'pdf'; data: string };
 
 /** A file a model cannot be given. */
 export class UnreadableFileError extends Error {
@@ -27,13 +30,15 @@ export class UnreadableFileError extends Error {
 }
 
 /** The text of the first pages of a PDF; a scanned PDF without a text layer has none. */
-export const pdfText = async (bytes: Uint8Array): Promise<string> => {
+const pdfContent = async (bytes: Uint8Array): Promise<FileContent> => {
   let text = '';
+  let pageCount: number;
   try {
     // pdf.js takes over the buffer it is given
     const pdf = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0 });
     try {
-      const pages = Math.min(pdf.numPages, MAX_PDF_PAGES);
+      pageCount = pdf.numPages;
+      const pages = Math.min(pageCount, MAX_PDF_PAGES);
       for (let number = 1; number <= pages && text.length < MAX_TEXT_CHARS; number++) {
         const content = await (await pdf.getPage(number)).getTextContent();
         for (const item of content.items) {
@@ -48,10 +53,14 @@ export const pdfText = async (bytes: Uint8Array): Promise<string> => {
     throw new UnreadableFileError('failed', 'The PDF could not be read; it may be damaged');
   }
   const trimmed = text.trim().slice(0, MAX_TEXT_CHARS);
-  if (!trimmed) {
-    throw new UnreadableFileError('no_text', 'The PDF has no text, as a scanned document');
+  if (trimmed) return { kind: 'text', text: trimmed };
+  if (pageCount > MAX_PDF_PAGES) {
+    throw new UnreadableFileError(
+      'too_large',
+      `A scanned PDF can have at most ${MAX_PDF_PAGES} pages`
+    );
   }
-  return trimmed;
+  return { kind: 'pdf', data: Buffer.from(bytes).toString('base64') };
 };
 
 /** The image as a JPEG a model takes: upright, on white and not larger than it needs. */
@@ -91,15 +100,29 @@ export const readFileContent = async (
   let bytes: Uint8Array;
   try {
     // A language version is always kept here; an asset itself may be in a DAM
-    bytes = await bytesOf(
+    const stream =
       scope === ASSET_SCOPE
         ? await openAssetFile(storage, workspaceId, file, { ...dam, maxFileBytes: MAX_FILE_BYTES })
-        : await storage.read(workspaceId, scope, file.file_key)
+        : await storage.read(workspaceId, scope, file.file_key);
+    let size = 0;
+    bytes = await bytesOf(
+      stream.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            size += chunk.byteLength;
+            if (size > MAX_FILE_BYTES) {
+              throw new UnreadableFileError('too_large', 'The file is too large to read');
+            }
+            controller.enqueue(chunk);
+          }
+        })
+      )
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof UnreadableFileError) throw error;
     throw new UnreadableFileError('failed', 'The file could not be read from storage');
   }
   return file.content_type === 'application/pdf'
-    ? { kind: 'text', text: await pdfText(bytes) }
+    ? pdfContent(bytes)
     : { kind: 'image', image: await modelImage(bytes) };
 };

@@ -10,8 +10,11 @@ export const ai = {
   extracted_other: '{{count, num}} förslag att granska.',
   noFilesRead: 'Inget lästes: posten behöver bilder eller PDF-dokument, och attribut att fylla i.',
   fileRead: 'Läst',
-  fileNoText: 'Ingen text, som i ett inskannat dokument',
-  fileTooLarge: 'För stor för att läsas',
+  fileNoText:
+    'Inget textlager. Den valda AI-leverantören eller modellen kan inte läsa inskannade PDF-filer',
+  filePdfFailed:
+    'AI-leverantören kunde inte läsa den inskannade PDF-filen. Kontrollera PDF- och kontextgränserna.',
+  fileTooLarge: 'För stor för att läsas (högst 20 MB eller 50 sidor för inskannade dokument)',
   fileUnsupported: 'Kan inte läsas',
   fileFailed: 'Kunde inte läsas',
   readFromFile: 'Läst från [name]',

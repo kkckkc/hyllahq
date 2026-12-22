@@ -1,11 +1,17 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadAiConfig } from '../../config';
 import { decryptSecret, encryptSecret } from './aiEncryption';
-import { askModel, type ModelSettings, resolveModelSettings } from './aiModel';
+import {
+  askModel,
+  type ModelSettings,
+  PdfInputUnsupportedError,
+  resolveModelSettings
+} from './aiModel';
 import type { AiConfigDb } from './db/aiDatabase';
 import { buildPrompt, parseAnswer } from './llmProvider';
+import { testScannedPdf } from './testPdf';
 
 const secret = { key: 'k'.repeat(32), salt: 'salt' };
 
@@ -151,6 +157,146 @@ describe('a call of a model', () => {
 
   it('gives the text of the answer', async () => {
     expect(await ask()).toBe('Hello');
+  });
+});
+
+describe('PDF input', () => {
+  const settings: ModelSettings = {
+    provider: 'openai',
+    apiKey: 'sk-test',
+    baseUrl: null,
+    guarded: false,
+    model: 'gpt-4o',
+    temperature: 0.3,
+    systemPrompt: null
+  };
+
+  const request = async () => ({
+    settings,
+    system: 's',
+    prompt: 'p',
+    document: {
+      filename: 'scan.pdf',
+      data: Buffer.from(await testScannedPdf()).toString('base64')
+    },
+    signal: AbortSignal.timeout(20_000)
+  });
+
+  it.each(['openai', 'openrouter'] as const)('sends an inline PDF to %s', async provider => {
+    const req = await request();
+    const model = provider === 'openai' ? 'gpt-4o' : '~deepseek/deepseek-pro-latest';
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const received = new Request(input, init);
+      expect(received.url).toBe(
+        provider === 'openai'
+          ? 'https://api.openai.com/v1/responses'
+          : 'https://openrouter.ai/api/v1/responses'
+      );
+      const body = await received.json();
+      expect(body).toMatchObject({ model, instructions: 's', temperature: 0.3, store: false });
+      expect(
+        body.input.find((item: { role: string }) => item.role === 'user').content
+      ).toMatchObject([
+        { type: 'input_text', text: 'p' },
+        { type: 'input_file', file_data: `data:application/pdf;base64,${req.document.data}` }
+      ]);
+      if (provider === 'openrouter')
+        expect(body.plugins).toEqual([{ id: 'file-parser', enabled: true }]);
+      const event = {
+        type: 'response.completed',
+        sequence_number: 1,
+        response: {
+          id: 'resp_test',
+          model,
+          status: 'completed',
+          object: 'response',
+          output: [
+            {
+              id: 'msg_test',
+              type: 'message',
+              role: 'assistant',
+              status: 'completed',
+              content: [{ type: 'output_text', text: 'Hello PDF', annotations: [] }]
+            }
+          ]
+        }
+      };
+      return new Response(`event: response.completed\ndata: ${JSON.stringify(event)}\n\n`, {
+        headers: { 'content-type': 'text/event-stream' }
+      });
+    });
+    vi.stubGlobal('fetch', fetch);
+    try {
+      expect(await askModel({ ...req, settings: { ...settings, provider, model } })).toBe(
+        'Hello PDF'
+      );
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('refuses unsupported endpoints and known text-only models before making requests', async () => {
+    const req = await request();
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    try {
+      await expect(
+        askModel({ ...req, settings: { ...settings, baseUrl: 'https://models.example.com/v1' } })
+      ).rejects.toBeInstanceOf(PdfInputUnsupportedError);
+      await expect(
+        askModel({ ...req, settings: { ...settings, model: 'gpt-3.5-turbo' } })
+      ).rejects.toBeInstanceOf(PdfInputUnsupportedError);
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('propagates a provider rejection without logging its request contents', async () => {
+    const req = await request();
+    const fetch = vi.fn(async () =>
+      Response.json({ error: { message: `Rejected ${req.document.data}` } }, { status: 400 })
+    );
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const dir = vi.spyOn(console, 'dir').mockImplementation(() => {});
+    vi.stubGlobal('fetch', fetch);
+    try {
+      await expect(askModel(req)).rejects.toThrow('Rejected');
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(log).not.toHaveBeenCalled();
+      expect(dir).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      log.mockRestore();
+      dir.mockRestore();
+    }
+  });
+
+  it('honors an already aborted request', async () => {
+    await expect(
+      askModel({ ...(await request()), signal: AbortSignal.abort() })
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('aborts the PDF request while the provider is reading it', async () => {
+    const controller = new AbortController();
+    const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const { signal } = new Request(input, init);
+      return new Promise<Response>((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        controller.abort();
+      });
+    });
+    vi.stubGlobal('fetch', fetch);
+    try {
+      await expect(
+        askModel({ ...(await request()), signal: controller.signal })
+      ).rejects.toMatchObject({ name: 'AbortError' });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

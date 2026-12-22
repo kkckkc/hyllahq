@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createJobServer } from '../../../job-server/src/worker';
 import { loadServerConfig } from '../../../server/src/config';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
-import { testPdf } from '../../../server/src/domain/ai/testPdf';
+import { testPdf, testScannedPdf } from '../../../server/src/domain/ai/testPdf';
 import { createMemoryStorage } from '../../../server/src/storage/memoryStorage';
 import { askModel } from '../../../server/src/domain/ai/aiModel';
 import { createGenerateContentJob } from '../../../server/src/domain/aiSuggestions/generateContentJob';
@@ -175,6 +175,27 @@ test('extracts a value from a file of a record, and tags an image', async ({ pag
     expect(response.ok()).toBe(true);
     return ((await response.json()) as { id: string }).id;
   };
+  const scan = await upload(
+    `scan-${Date.now()}.pdf`,
+    'application/pdf',
+    Buffer.from(await testScannedPdf())
+  );
+  expect(
+    (
+      await page.request.post(`${base}/entities/${entityId}/assets`, {
+        data: { asset_id: scan, role: 'certificate' }
+      })
+    ).ok()
+  ).toBe(true);
+  await page.reload();
+  await page.getByRole('button', { name: 'Extract from files' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(
+    dialog.getByText('No text layer. The configured AI provider or model cannot read scanned PDFs')
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).first().click();
+
   const sheetName = `sheet-${Date.now()}.pdf`;
   const sheet = await upload(
     sheetName,
@@ -188,7 +209,6 @@ test('extracts a value from a file of a record, and tags an image', async ({ pag
 
   await page.reload();
   await page.getByRole('button', { name: 'Extract from files' }).click();
-  const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(dialog.getByText('1 suggestion to review.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).first().click();

@@ -244,7 +244,14 @@ const extractOptions = {
 };
 
 /** What came of reading one file of a record. */
-export const AI_FILE_STATUSES = ['read', 'no_text', 'unsupported', 'too_large', 'failed'] as const;
+export const AI_FILE_STATUSES = [
+  'read',
+  'no_text',
+  'unsupported',
+  'too_large',
+  'failed',
+  'pdf_failed'
+] as const;
 export const aiFileResultSchema = z.object({
   asset_id: z.string(),
   name: z.string(),

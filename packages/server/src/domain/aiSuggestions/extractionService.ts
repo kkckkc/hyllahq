@@ -8,6 +8,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import type { FileStorage } from '../../storage/fileStorage';
 import { createLogger } from '../../utils/logger';
 import type { AvailableProvider } from '../ai/aiProviders';
+import { PdfInputUnsupportedError } from '../ai/aiModel';
 import type { AiProposalDb } from '../ai/db/aiDatabase';
 import {
   type FileContent,
@@ -215,8 +216,19 @@ export const askExtraction = async (
       );
     } catch (error) {
       if (options.signal?.aborted) throw error;
-      logger.warn(`Could not extract values from asset ${asset.id}`, error);
-      result('failed', 'The model could not read the file');
+      if (error instanceof PdfInputUnsupportedError) {
+        result('no_text', error.message);
+      } else if (content.kind === 'pdf') {
+        // Provider errors can contain the document or other request data.
+        logger.warn(`Could not extract values from scanned PDF ${asset.id}`);
+        result(
+          'pdf_failed',
+          'The AI provider could not read the scanned PDF. Check its PDF and context limits.'
+        );
+      } else {
+        logger.warn(`Could not extract values from asset ${asset.id}`, error);
+        result('failed', 'The model could not read the file');
+      }
       continue;
     }
     result('read');

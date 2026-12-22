@@ -1,4 +1,9 @@
-import type { AiModel, ModelSettings } from './aiModel';
+import {
+  type AiModel,
+  type ModelSettings,
+  PdfInputUnsupportedError,
+  supportsPdfEndpoint
+} from './aiModel';
 import type { FileContent } from './fileContent';
 import { answerObject, describeAttribute, FORMATS, isSupported } from './llmProvider';
 
@@ -58,17 +63,18 @@ export const buildExtractPrompt = (request: ExtractionRequest, systemPrompt: str
     ...(instructions ? [`Instructions from the user: ${instructions}`] : [])
   ];
   const { content, name } = file;
+  const fileLabel = content.kind === 'pdf' ? 'PDF' : 'image';
   const prompt = [
     ...head,
     ...(content.kind === 'text'
       ? [`Text of the file ${JSON.stringify(name)}:`, content.text]
-      : [`The image of the file ${JSON.stringify(name)} follows.`])
+      : [`The ${fileLabel} of the file ${JSON.stringify(name)} follows.`])
   ].join('\n');
   const record = [
     ...head,
     content.kind === 'text'
       ? `Text of the file ${JSON.stringify(name)}: ${content.text.length} characters`
-      : `Image of the file ${JSON.stringify(name)}`
+      : `${content.kind === 'pdf' ? 'PDF' : 'Image'} of the file ${JSON.stringify(name)}`
   ].join('\n');
   return { system, prompt, record };
 };
@@ -101,11 +107,17 @@ export const llmExtractor =
   async (request: ExtractionRequest, signal: AbortSignal): Promise<Extraction> => {
     const { system, prompt, record } = buildExtractPrompt(request, settings.systemPrompt);
     const { content } = request.file;
+    if (content.kind === 'pdf' && !supportsPdfEndpoint(settings)) {
+      throw new PdfInputUnsupportedError();
+    }
     const text = await ask({
       settings,
       system,
       prompt,
       ...(content.kind === 'image' ? { images: [content.image] } : {}),
+      ...(content.kind === 'pdf'
+        ? { document: { filename: request.file.name, data: content.data } }
+        : {}),
       signal
     });
     return {

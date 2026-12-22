@@ -11,8 +11,10 @@ export const ai = {
   noFilesRead:
     'Nothing was read: the record needs images or PDF documents, and attributes to fill.',
   fileRead: 'Read',
-  fileNoText: 'No text, as in a scanned document',
-  fileTooLarge: 'Too large to read',
+  fileNoText: 'No text layer. The configured AI provider or model cannot read scanned PDFs',
+  filePdfFailed:
+    'The AI provider could not read the scanned PDF. Check its PDF and context limits.',
+  fileTooLarge: 'Too large to read (maximum 20 MB or 50 pages for scans)',
   fileUnsupported: 'Cannot be read',
   fileFailed: 'Could not be read',
   readFromFile: 'Read from [name]',
