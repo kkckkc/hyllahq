@@ -12,6 +12,9 @@ import { parseAttributeConfig } from '../attributes/attributeConfig';
 export type ModelProblem = { section: ModelSection; key: string; message: string };
 
 export type PlannedChange = ModelChange & {
+  /** The definitions that the confirmation must cover, including the values of changed fields. */
+  before: AnyItem | null;
+  after: AnyItem | null;
   /** Set when an import never does it, such as removing what cannot be removed */
   skip?: boolean;
 };
@@ -441,6 +444,8 @@ export const diffModel = (
         label: labelOf(key, item),
         action: mine ? 'change' : 'add',
         fields: fields.sort(compare),
+        before: mine ?? null,
+        after: item,
         ...(note ? { note } : {})
       });
     }
@@ -455,6 +460,8 @@ export const diffModel = (
         label: labelOf(key, item),
         action: 'remove',
         fields: [],
+        before: item,
+        after: null,
         ...(note ? { note } : {}),
         ...(limit ? { skip: true } : {})
       });
