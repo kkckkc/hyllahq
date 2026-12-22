@@ -50,6 +50,21 @@ export type ReleaseCapture = {
   records: number;
   snapshot: string | null;
   roots?: Record<string, string>;
+  /** The records it holds. */
+  versions?: RecordSequence[];
+};
+
+/** The version history position the content of a record is from; null when it is not known. */
+export type RecordSequence = { entity_id: string; sequence: number | null };
+
+/** A record in a published release. */
+export type ReleasedRecord = RecordSequence & {
+  release_id: string;
+  name: string;
+  channel_code: string;
+  locale: string;
+  published_at: Date;
+  rollback_source_id: string | null;
 };
 
 export type ReleaseSummary = Pick<
@@ -81,7 +96,8 @@ export type RollbackTargetState = {
   epoch: string;
   empty: boolean;
   uncertain_run: string | null;
-  rows: Record<string, { run_id: string; row: ExportedEntity | null }>;
+  /** Rows from before releases knew their record versions have no `release_id`. */
+  rows: Record<string, { run_id: string; release_id?: string | null; row: ExportedEntity | null }>;
 };
 
 export type ReleaseReceipt = {
@@ -91,7 +107,13 @@ export type ReleaseReceipt = {
   finished_at: string;
   epoch: string;
   destination: string;
-  rows: { product_id: string | null; after: ExportedEntity; before?: ExportedEntity | null }[];
+  rows: {
+    product_id: string | null;
+    after: ExportedEntity;
+    before?: ExportedEntity | null;
+    /** The release `before` was sent with. */
+    before_release_id?: string | null;
+  }[];
 };
 
 export type RollbackRequest = {
@@ -104,6 +126,10 @@ export type RollbackRequest = {
 
 export type ReleasesDatabase = {
   getEntityType(workspace: string, id: string): Promise<string | null>;
+  /** Every record a release holds. */
+  listRecords(id: string): Promise<RecordSequence[]>;
+  /** The published releases that hold any of the records, newest first. */
+  releasesOf(workspace: string, entityIds: readonly string[]): Promise<ReleasedRecord[]>;
   getRoots(id: string): Promise<Record<string, string>>;
   getRollbackState(target: string): Promise<RollbackTargetState | null>;
   setRollbackState(target: string, state: RollbackTargetState | null): Promise<void>;

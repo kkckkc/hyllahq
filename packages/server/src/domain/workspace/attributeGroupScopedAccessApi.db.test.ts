@@ -313,7 +313,11 @@ describe('roles limited to attribute groups', () => {
       call('GET', `${base}/entities/${swe}/${query}`, undefined, who);
     const hidden = await (await get('history?field=weight', admin)).json();
     expect(hidden).toMatchObject({ total: 1 });
-    expect(await (await get('history?field=weight')).json()).toEqual({ items: [], total: 0 });
+    expect(await (await get('history?field=weight')).json()).toEqual({
+      items: [],
+      total: 0,
+      releases: []
+    });
     expect(await (await get('history?field=title')).json()).toMatchObject({ total: 2 });
     const text = await (await get('history-export?format=jsonl')).text();
     expect(text).toContain('Chair');

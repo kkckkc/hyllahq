@@ -68,6 +68,7 @@ for (const { driver, create, skip } of databases) {
         target,
         [sent('variant', 'root'), sent('other')],
         'run',
+        null,
         now
       );
       await db.listings.delist(target, ['other'], later);
@@ -80,8 +81,11 @@ for (const { driver, create, skip } of databases) {
         { entity_id: 'variant', delisted_at: null }
       ]);
 
-      await db.listings.record('default', target, [sent('other')], 'next', later);
-      expect(await db.listings.listed(target)).toHaveLength(2);
+      await db.listings.record('default', target, [sent('other')], 'next', 'release', later);
+      expect(await db.listings.listed(target)).toMatchObject([
+        { entity_id: 'other', release_id: 'release' },
+        { entity_id: 'variant', release_id: null }
+      ]);
     });
 
     it('has pending what is archived, below an archived record, or gone', async () => {
@@ -91,6 +95,7 @@ for (const { driver, create, skip } of databases) {
         target,
         [sent('variant', 'root'), sent('other'), sent('merged')],
         'run',
+        null,
         now
       );
       const pending = async () =>

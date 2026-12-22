@@ -101,6 +101,21 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
     };
   }
 
+  async latestVersionAt(
+    workspaceId: string,
+    entityId: string,
+    sequence: number,
+    altLocales: 'all' | readonly string[] = 'all'
+  ) {
+    const [row] = await this.sql<{ sequence: number | null }[]>`
+      SELECT MAX(c.sequence) AS sequence
+      FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
+      WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId}
+        AND c.sequence <= ${sequence} ${this.altVisibility(altLocales)}
+    `.catch(normalizePostgresError);
+    return row!.sequence;
+  }
+
   async listChangeTargets(
     workspaceId: string,
     entityIds: readonly string[],

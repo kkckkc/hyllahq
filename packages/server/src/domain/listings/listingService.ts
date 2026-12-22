@@ -22,6 +22,7 @@ type Sent = {
   workspaceId: string;
   targetId: string;
   runId: string;
+  releaseId: string | null;
   at: Date;
   rows: readonly ExportedEntity[];
   unpublished: readonly string[];
@@ -31,7 +32,7 @@ type Sent = {
 
 /** Keeps what a target holds after a delivery that succeeded. */
 export const recordListings = async (db: DatabaseAdapter, sent: Sent) => {
-  const { workspaceId, targetId, runId, at, rows, replaces } = sent;
+  const { workspaceId, targetId, runId, releaseId, at, rows, replaces } = sent;
   const unpublished = [...sent.unpublished];
   if (replaces) {
     const kept = new Set(rows.map(row => row.entity_id));
@@ -46,6 +47,7 @@ export const recordListings = async (db: DatabaseAdapter, sent: Sent) => {
       targetId,
       rows.map(row => ({ entity_id: row.entity_id, root_id: rootOf(row.entity_id), row })),
       runId,
+      releaseId,
       at
     );
   }

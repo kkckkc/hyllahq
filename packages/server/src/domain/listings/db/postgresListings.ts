@@ -16,6 +16,7 @@ const toListing = ({ sent_row, ...row }: ListingRow): ListingDb => ({
   root_id: row.root_id,
   row: JSON.parse(sent_row) as ListingDb['row'],
   run_id: row.run_id,
+  release_id: row.release_id,
   listed_at: row.listed_at,
   delisted_at: row.delisted_at
 });
@@ -26,17 +27,18 @@ export class PostgresListingsDatabase extends PostgresDatabaseBase implements Li
     targetId: string,
     rows: readonly SentRow[],
     runId: string,
+    releaseId: string | null,
     at: Date
   ) {
     for (const row of rows) {
       await this.sql`
         INSERT INTO channel_listing (workspace_id, target_id, entity_id, root_id, sent_row, run_id,
-          listed_at, delisted_at)
+          release_id, listed_at, delisted_at)
         VALUES (${workspaceId}, ${targetId}, ${row.entity_id}, ${row.root_id},
-          ${JSON.stringify(row.row)}, ${runId}, ${at}, NULL)
+          ${JSON.stringify(row.row)}, ${runId}, ${releaseId}, ${at}, NULL)
         ON CONFLICT (target_id, entity_id) DO UPDATE SET root_id = excluded.root_id,
-          sent_row = excluded.sent_row, run_id = excluded.run_id, listed_at = excluded.listed_at,
-          delisted_at = NULL
+          sent_row = excluded.sent_row, run_id = excluded.run_id,
+          release_id = excluded.release_id, listed_at = excluded.listed_at, delisted_at = NULL
       `.catch(normalizePostgresError);
     }
   }

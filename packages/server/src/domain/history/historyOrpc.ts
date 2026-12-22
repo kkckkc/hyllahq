@@ -21,6 +21,8 @@ import {
   viewableLocales,
   viewableValues
 } from '../workspace/recordAccess';
+import { liveChannels, releasesBetween } from './releaseHistory';
+import { canReadReleases } from '../releases/releaseAccess';
 import { EXPORT_CONTENT_TYPES } from '../audit/auditExport';
 import { historyFile } from './historyExport';
 import { createMatcher, toVersions } from './historyFilter';
@@ -86,6 +88,27 @@ const readable = async <T extends { kind: string; target_key: string }>(
   });
 };
 
+/** The releases published between the versions of a page and those of the page before it. */
+const releasesOnPage = async (
+  { db, event }: Context,
+  { workspace, id, offset }: { workspace: string; id: string; offset: number },
+  ids: string[],
+  items: HistoryVersionDb[],
+  total: number,
+  locales: 'all' | string[]
+) => {
+  if (!canReadReleases(event.context.access!) || (items.length === 0 && offset > 0)) return [];
+  const newer =
+    offset === 0
+      ? undefined
+      : (await db.history.listVersions(workspace, ids, 1, offset - 1, locales)).items[0];
+  const isLastPage = offset + items.length >= total;
+  return releasesBetween(db, workspace, id, locales, {
+    from: isLastPage ? null : items.at(-1)!.created_at,
+    before: newer?.created_at ?? null
+  });
+};
+
 const attributeLabels = async (db: DatabaseAdapter, workspace: string) => {
   const attributes = await db.attributes.listAttributes(workspace, true);
   const labels = new Map(attributes.map(attribute => [attribute.id, attribute.label]));
@@ -142,7 +165,8 @@ const router = base.router({
                 }))
               )
             })),
-          total: matching.length
+          total: matching.length,
+          releases: []
         };
       }
       const locales = await readableLocales(context, input);
@@ -175,8 +199,16 @@ const router = base.router({
             )
           )
         })),
-        total
+        total,
+        releases: await releasesOnPage(context, input, ids, items, total, locales)
       };
+    }),
+
+    live: base.history.live.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      if (!canReadReleases(context.event.context.access!)) return { channels: [] };
+      const locales = await readableLocales(context, input);
+      return { channels: await liveChannels(context.db, input.workspace, input.id, locales) };
     }),
 
     get: base.history.get.handler(async ({ input, context }) => {

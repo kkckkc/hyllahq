@@ -14,7 +14,7 @@ import { enqueueJob } from '../jobs/enqueueJob';
 import type { PublicationData, PublicationUpdate, ReleaseSummary } from './db/releasesDatabase';
 import { mayApproveRelease, requireReleaseAccess } from './releaseAccess';
 import { comparePublication, fingerprint, policyApplies, publicationOf } from './publicationPlan';
-import { buildRollback, rollbackReport } from './rollbackPlan';
+import { buildRollback, restoredVersions, rollbackReport } from './rollbackPlan';
 import { publicationTime, queuePublication } from './publicationJob';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { readTitles } from '../variants/variantTree';
@@ -427,7 +427,8 @@ const router = base.router({
               selected_products: productIds.length,
               excluded_products: 0,
               records: targets.reduce((total, target) => total + target.records, 0),
-              snapshot: null
+              snapshot: null,
+              versions: await restoredVersions(tx, plan.restored)
             }
           });
           if (approval === null) {

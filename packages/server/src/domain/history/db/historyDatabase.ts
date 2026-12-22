@@ -80,6 +80,13 @@ export type HistoryDatabase = {
     sequence: number,
     altLocales?: 'all' | readonly string[]
   ): Promise<{ version: HistoryVersionDb; changes: EntityChangeDb[] } | null>;
+  /** The sequence of the last version of the record itself at or before `sequence`. */
+  latestVersionAt(
+    workspaceId: string,
+    entityId: string,
+    sequence: number,
+    altLocales?: 'all' | readonly string[]
+  ): Promise<number | null>;
   /** What the versions at `sequences` changed on the records, in order, without the values. */
   listChangeTargets(
     workspaceId: string,

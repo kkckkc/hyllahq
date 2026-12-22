@@ -124,6 +124,21 @@ export class SqliteHistoryDatabase extends SqliteDatabaseBase implements History
     return { version, changes };
   }
 
+  async latestVersionAt(
+    workspaceId: string,
+    entityId: string,
+    sequence: number,
+    altLocales: 'all' | readonly string[] = 'all'
+  ) {
+    const { clause, params } = altVisibility(altLocales);
+    return this.get<{ sequence: number | null }>(
+      `SELECT MAX(c.sequence) AS sequence
+       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
+       WHERE e.workspace_id = ? AND e.entity_id = ? AND c.sequence <= ? ${clause}`,
+      [workspaceId, entityId, sequence, ...params]
+    )!.sequence;
+  }
+
   async listChangeTargets(
     workspaceId: string,
     entityIds: readonly string[],

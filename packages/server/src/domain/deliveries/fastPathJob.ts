@@ -258,6 +258,7 @@ export const createFastPathJob = (
             return { entity_id, root_id, row: withFastValues(row, entity, fastPath) };
           }),
           run.id,
+          null,
           new Date()
         );
       }

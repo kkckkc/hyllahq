@@ -451,7 +451,11 @@ describe('version history API', () => {
 
     const status = await read<Page>(`${path}/history?field=tillstånd&field_kinds=field:status`);
     expect(status.items.map(item => item.sequence)).toEqual([first.sequence]);
-    expect(await read<Page>(`${path}/history?field=nothing`)).toEqual({ items: [], total: 0 });
+    expect(await read<Page>(`${path}/history?field=nothing`)).toEqual({
+      items: [],
+      total: 0,
+      releases: []
+    });
   });
 
   it('filters by source, also within one version', async () => {

@@ -86401,11 +86401,169 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "releases": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "channel": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "description": "Empty for none"
+                          },
+                          "published_at": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The latest version of the record in the release; null when it is not known"
+                          },
+                          "rollback": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "channel",
+                          "locale",
+                          "published_at",
+                          "version",
+                          "rollback"
+                        ]
+                      },
+                      "description": "The releases holding the record or its variants that were published in the time these versions span, newest first. Empty with a filter, as a release is not a change, and without workspace-wide record access."
                     }
                   },
                   "required": [
                     "items",
-                    "total"
+                    "total",
+                    "releases"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/history-live": {
+      "get": {
+        "operationId": "history.live",
+        "description": "What each channel that exports the record or its variants holds of it. A channel whose delivery targets hold different releases is listed once for each. Empty without workspace-wide record access.\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "channels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "enum": [
+                              "release",
+                              "delivery",
+                              "removed",
+                              "none"
+                            ],
+                            "type": "string",
+                            "description": "What the channel holds: the record as a release sent it, or as a delivery of live data did; `removed` when it was taken off the channel and `none` when it never got there"
+                          },
+                          "release": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "version": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The version that is live; null when it is not known or not from a release"
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "label",
+                          "state",
+                          "release",
+                          "version"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "channels"
                   ]
                 }
               }

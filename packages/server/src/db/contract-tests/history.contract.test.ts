@@ -48,6 +48,22 @@ for (const { driver, create, skip } of databases) {
       ...overrides
     });
 
+    it('finds the version a record had at a sequence, among the changes that are visible', async () => {
+      for (const id of ['c1', 'c2', 'c3', 'c4']) await changeSet(id, day(1));
+      expect(await db.values.currentSequence('default')).toBe(4);
+      expect(await db.values.currentSequence('unknown')).toBe(0);
+      await db.history.insertChanges([
+        change('c1', 0, { entity_id: 'other' }),
+        change('c2', 0),
+        change('c3', 0, { kind: 'asset_alt', target_key: 'link|sv', new_value: 'Sko' }),
+        change('c4', 0)
+      ]);
+      const at = (sequence: number, locales?: string[]) =>
+        db.history.latestVersionAt('default', 'e1', sequence, locales);
+      expect([await at(1), await at(2), await at(3), await at(9)]).toEqual([null, 2, 3, 4]);
+      expect(await at(3, ['en'])).toBe(2);
+    });
+
     it('lists the versions of one record, newest first, with their change counts', async () => {
       await changeSet('c1', day(1));
       await changeSet('c2', day(2));

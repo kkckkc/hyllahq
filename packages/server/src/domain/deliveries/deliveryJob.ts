@@ -244,6 +244,7 @@ export const createDeliveryJob = (
             workspaceId: target.workspace_id,
             targetId: target.id,
             runId: started.id,
+            releaseId,
             at: finishedAt,
             rows: started.delist
               ? []

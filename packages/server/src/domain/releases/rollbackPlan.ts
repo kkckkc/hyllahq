@@ -7,7 +7,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { readTitles } from '../variants/variantTree';
 import { checkDelivery } from '../deliveries/deliveryValidation';
 import { loadLineage } from '../listings/listingService';
-import type { PlannedTarget, ReleaseSummary } from './db/releasesDatabase';
+import type { PlannedTarget, RecordSequence, ReleaseSummary } from './db/releasesDatabase';
 import { describeTarget, fingerprint, publicationOf, targetVersion } from './publicationPlan';
 import { rollbackDestination } from './rollbackHistory';
 
@@ -70,6 +70,8 @@ export const buildRollback = async (
   const seenProducts = new Set<string>();
   const targets: PlannedTarget[] = [];
   const rows: PreviewRow[] = [];
+  // Per target, as targets can go back to different releases
+  const restored: { entity_id: string; release_id: string | null }[] = [];
   const blocked = (
     target_id: string | null,
     product_id: string | null,
@@ -167,6 +169,12 @@ export const buildRollback = async (
           values: change.before?.values ?? null
         };
         operations.push(operation);
+        if (change.before != null) {
+          restored.push({
+            entity_id: change.after.entity_id,
+            release_id: change.before_release_id ?? null
+          });
+        }
         rows.push({ target_id: id, product_id: product, operation, blocker: null });
       }
     }
@@ -180,7 +188,30 @@ export const buildRollback = async (
   return {
     targets,
     rows,
+    restored,
     policy,
     digest: fingerprint([source.id, [...products].sort(), targets, rows, policy])
   };
+};
+
+/**
+ * The version history position of what a rollback restores, from the releases it was first sent
+ * with. It is null when that release is not known or the targets go back to different ones.
+ */
+export const restoredVersions = async (
+  db: DatabaseAdapter,
+  restored: Awaited<ReturnType<typeof buildRollback>>['restored']
+): Promise<RecordSequence[]> => {
+  const known = new Map<string, Map<string, number | null>>();
+  for (const id of new Set(restored.flatMap(item => item.release_id ?? []))) {
+    const records = await db.releases.listRecords(id);
+    known.set(id, new Map(records.map(record => [record.entity_id, record.sequence])));
+  }
+  const versions = new Map<string, number | null>();
+  for (const { entity_id, release_id } of restored) {
+    const sequence = known.get(release_id ?? '')?.get(entity_id) ?? null;
+    const other = versions.get(entity_id);
+    versions.set(entity_id, other === undefined || other === sequence ? sequence : null);
+  }
+  return [...versions].map(([entity_id, sequence]) => ({ entity_id, sequence }));
 };
