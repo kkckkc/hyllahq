@@ -1,7 +1,7 @@
 import { assetsContract } from '@hyllahq/api-types/assetsContract';
 import { addDays, dateOf } from '@hyllahq/api-types/assetRights';
 import { ASSET_EXPIRY_WARNING_DAYS } from '@hyllahq/api-types/assetsContract';
-import { scopeOf } from '@hyllahq/api-types/permissions';
+import { localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -12,12 +12,18 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { openChangeSet } from '../history/historyService';
-import { requireRecordRight } from '../workspace/recordAccess';
+import { isViewable, requireRecordRight } from '../workspace/recordAccess';
 import { recordLinkChange } from './assetLinkHistory';
 import { cleanFileName } from './assetFileNames';
 import { removeLocaleFiles } from './assetLocaleFiles';
 import { removeRenditionFiles } from './assetRenditionStore';
-import { LinkedAssetConflict, removeFiles, toAssets } from './assetService';
+import {
+  LinkedAssetConflict,
+  removeFiles,
+  setDefaultAlt,
+  toAssets,
+  writeDefaultAlt
+} from './assetService';
 import { assetOf } from './db/assetsDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -25,6 +31,10 @@ type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 const base = implement(assetsContract).$context<Context>().use(enforceAccess);
 
 const NOT_FOUND = 'Asset not found';
+
+/** The locales a reader of the library sees default alt text in: those of any record they can read. */
+const readableAlt = (context: Context) =>
+  localesAnywhere(context.event.context.access!, 'data.view');
 
 /** A field that can be cleared: undefined keeps it, null or an empty text clears it. */
 const nullable = (value: string | null | undefined, current: string | null) =>
@@ -75,7 +85,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
           context.db.assets.countAssets(input.workspace)
         ]);
         return {
-          items: await toAssets(context.db, input.workspace, items),
+          items: await toAssets(context.db, input.workspace, items, readableAlt(context)),
           total,
           counts: {
             unused: counts.unused,
@@ -87,7 +97,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
       get: base.assets.get.handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
         const row = found(await context.db.assets.getAsset(input.workspace, input.id), NOT_FOUND);
-        return (await toAssets(context.db, input.workspace, [row]))[0]!;
+        return (await toAssets(context.db, input.workspace, [row], readableAlt(context)))[0]!;
       }),
 
       update: base.assets.update.handler(async ({ input, context }) => {
@@ -136,7 +146,29 @@ export const createAssetsRouter = (storage: FileStorage) =>
           }
         });
         const row = found(await context.db.assets.getAsset(workspace, id), NOT_FOUND);
-        return (await toAssets(context.db, workspace, [row]))[0]!;
+        return (await toAssets(context.db, workspace, [row], readableAlt(context)))[0]!;
+      }),
+
+      setDefaultAlt: base.assets.setDefaultAlt.handler(async ({ input, context }) => {
+        const { workspace, id, locale, text } = input;
+        await requireWorkspace(context.db, workspace);
+        const { user, access } = context.event.context;
+        // The rule of the procedure names no record, so the locale is not checked before this
+        if (!isViewable(localesAnywhere(access!, 'data.edit'), locale)) {
+          throw new ORPCError('FORBIDDEN', { message: `You may not edit locale '${locale}'` });
+        }
+        await context.db.core.transaction(async tx => {
+          // Take the workspace write lock, so that no other change of the text or links is lost
+          await openChangeSet(tx, { workspaceId: workspace, actor: user.id });
+          const asset = found(await tx.assets.getAsset(workspace, id), NOT_FOUND);
+          if (asset.kind !== 'image') {
+            throw new ORPCError('BAD_REQUEST', { message: 'Only an image has alt text' });
+          }
+          found(await tx.locales.getLocale(workspace, locale), 'Locale not found');
+          await setDefaultAlt(tx, { workspaceId: workspace, actor: user.id }, id, locale, text);
+        });
+        const row = found(await context.db.assets.getAsset(workspace, id), NOT_FOUND);
+        return (await toAssets(context.db, workspace, [row], readableAlt(context)))[0]!;
       }),
 
       delete: base.assets.delete.handler(async ({ input, context }) => {
@@ -217,12 +249,19 @@ export const createAssetsRouter = (storage: FileStorage) =>
               });
             }
           }
-          // A dropped link changes what its record delivers as much as a moved one does
-          await refreshCompletenessBelow(
-            tx,
-            workspace,
-            links.map(({ link }) => link.entity_id)
+          // The original keeps its default alt text and takes that of the duplicate where it has none
+          const described = new Set(
+            (await tx.assets.listDefaultAlt(workspace, [into])).map(alt => alt.locale)
           );
+          const added = (await tx.assets.listDefaultAlt(workspace, [id])).filter(
+            alt => !described.has(alt.locale)
+          );
+          for (const alt of added) await writeDefaultAlt(tx, ctx, into, alt.locale, alt.text);
+          // A dropped link changes what its record delivers as much as a moved one does
+          await refreshCompletenessBelow(tx, workspace, [
+            ...links.map(({ link }) => link.entity_id),
+            ...(added.length > 0 ? existing.map(link => link.entity_id) : [])
+          ]);
           const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...row } = original;
           await tx.assets.updateAsset({
             ...row,
@@ -250,7 +289,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
         await removeLocaleFiles(storage, workspace, merged.localeFiles);
         await removeRenditionFiles(storage, workspace, merged.renditions);
         const row = found(await context.db.assets.getAsset(workspace, into), NOT_FOUND);
-        return (await toAssets(context.db, workspace, [row]))[0]!;
+        return (await toAssets(context.db, workspace, [row], readableAlt(context)))[0]!;
       }),
 
       notDuplicate: base.assets.notDuplicate.handler(async ({ input, context }) => {
@@ -260,7 +299,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
           NOT_FOUND
         );
         const row = found(await context.db.assets.getAsset(input.workspace, input.id), NOT_FOUND);
-        return (await toAssets(context.db, input.workspace, [row]))[0]!;
+        return (await toAssets(context.db, input.workspace, [row], readableAlt(context)))[0]!;
       }),
 
       deleteUnused: base.assets.deleteUnused.handler(async ({ input, context }) => {

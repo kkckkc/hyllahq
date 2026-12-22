@@ -96,6 +96,16 @@ export type AssetLocaleFileDb = {
   created_at: Date;
 };
 
+/** The default alt text of an image in one locale. */
+export type AssetAltDb = {
+  workspace_id: string;
+  asset_id: string;
+  locale: string;
+  text: string;
+  updated_by: string | null;
+  updated_at: Date;
+};
+
 export type AssetFilter = {
   workspaceId: string;
   kind?: AssetKind;
@@ -103,7 +113,7 @@ export type AssetFilter = {
   tags?: string[];
   /** Part of the name, matched without regard to case. */
   search?: string;
-  /** Assets with an image link that has no alt text in this locale. */
+  /** Images without a default alt text in this locale and with a link that has none of its own. */
   missingAltLocale?: string;
   /** Only consider missing alt text on records whose root is in one of these catalogs. */
   missingAltCatalogs?: readonly string[];
@@ -168,6 +178,11 @@ export type AssetsDatabase = {
     purpose: LocaleFilePurpose,
     locale: string
   ): Promise<AssetLocaleFileDb | null>;
+  /** The default alt texts of any of the assets, by asset and locale. */
+  listDefaultAlt(workspaceId: string, assetIds: readonly string[]): Promise<AssetAltDb[]>;
+  /** Saves the default alt text of an asset in a locale, replacing the one there. */
+  setDefaultAlt(alt: AssetAltDb): Promise<void>;
+  deleteDefaultAlt(workspaceId: string, assetId: string, locale: string): Promise<boolean>;
   /** How many assets have no link, and how many may be duplicates, in the whole workspace. */
   countAssets(workspaceId: string): Promise<{ unused: number; possibleDuplicates: number }>;
   /** The asset with the same content, if any, other than `excludeId`; the oldest one. */

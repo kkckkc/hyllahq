@@ -811,3 +811,171 @@ describe('completeness', () => {
     expect(await cells()).toEqual([]);
   });
 });
+
+describe('default alt text', () => {
+  const setDefault = (assetId: string, locale: string, text: string | null, cookie = admin) =>
+    call('PUT', `${base}/assets/${assetId}/alt/${locale}`, { text }, cookie);
+
+  const missingOf = async (id: string) =>
+    (
+      (await (await call('GET', `${base}/entities/${id}/completeness`)).json()) as {
+        cells: { locale: string; filled: number }[];
+      }
+    ).cells
+      .filter(cell => cell.filled === 0)
+      .map(cell => cell.locale);
+
+  const addEntity = async (parent: string | null) => {
+    const id = randomUUID();
+    const root = (await db.entities.getEntity('default', entityId))!;
+    await db.entities.createEntity({ ...root, id, parent_id: parent });
+    return id;
+  };
+
+  it('is set, trimmed and cleared, and returned with the asset and its links', async () => {
+    const image = await assetOf('image');
+    const link = await linked(image.id);
+    const response = await setDefault(image.id, 'en', '  A jacket ');
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({ id: image.id, default_alt: { en: 'A jacket' } });
+
+    // The link still has no text of its own
+    const items = (await (
+      await call('GET', `${base}/entities/${entityId}/assets`)
+    ).json()) as EntityAsset[];
+    expect(items).toMatchObject([
+      { id: link, alt: {}, asset: { default_alt: { en: 'A jacket' } } }
+    ]);
+
+    expect(await (await setDefault(image.id, 'en', ' ')).json()).toMatchObject({ default_alt: {} });
+  });
+
+  it('refuses other kinds, unknown assets and unknown locales', async () => {
+    const image = await assetOf('image');
+    expect((await setDefault((await assetOf('document')).id, 'en', 'x')).status).toBe(400);
+    expect((await setDefault(randomUUID(), 'en', 'x')).status).toBe(404);
+    expect((await setDefault(image.id, 'de', 'x')).status).toBe(404);
+  });
+
+  it('is edited and read only at the locales of a grant', async () => {
+    const image = await assetOf('image');
+    await linked(image.id);
+    expect((await setDefault(image.id, 'en', 'A jacket')).status).toBe(200);
+    expect((await setDefault(image.id, 'en', 'x', swedishEditor)).status).toBe(403);
+    const own = await setDefault(image.id, 'sv-SE', 'En jacka', swedishEditor);
+    expect(own.status).toBe(200);
+    const swedish = { 'sv-SE': 'En jacka' };
+    expect(((await own.json()) as Asset).default_alt).toEqual(swedish);
+
+    const get = async (path: string) =>
+      (await call('GET', `${base}${path}`, undefined, swedishEditor)).json();
+    expect(((await get(`/assets/${image.id}`)) as Asset).default_alt).toEqual(swedish);
+    expect(((await get('/assets')) as { items: Asset[] }).items[0]!.default_alt).toEqual(swedish);
+    expect(
+      ((await get(`/entities/${entityId}/assets`)) as EntityAsset[])[0]!.asset.default_alt
+    ).toEqual(swedish);
+
+    // A preview does not fall back to a default the reader may not see
+    expect((await setDefault(image.id, 'sv-SE', null)).status).toBe(200);
+    const preview = (await get(
+      `/entities/${entityId}/assets/preview?channel=web&locale=sv-SE`
+    )) as AssetPreview;
+    expect(preview.items[0]).toMatchObject({ alt: null, alt_source: null });
+  });
+
+  it('completes every record that has the image, until it is cleared', async () => {
+    await call('PATCH', `${base}/asset-roles/gallery`, { alt_required: true });
+    const child = await addEntity(entityId);
+    const other = await addEntity(null);
+    const image = await assetOf('image');
+    await linked(image.id);
+    const second = await call('POST', `${base}/entities/${other}/assets`, {
+      asset_id: image.id,
+      role: 'gallery'
+    });
+    expect(second.status).toBe(201);
+
+    const missing = () => Promise.all([entityId, child, other].map(missingOf));
+    const both = ['en', 'sv-SE'];
+    expect(await missing()).toEqual([both, both, both]);
+    await setDefault(image.id, 'en', 'A jacket');
+    expect(await missing()).toEqual([['sv-SE'], ['sv-SE'], ['sv-SE']]);
+    await setDefault(image.id, 'en', null);
+    expect(await missing()).toEqual([both, both, both]);
+  });
+
+  it('is delivered in its locale before the text of the link in a fallback', async () => {
+    const image = await assetOf('image');
+    const link = await linked(image.id);
+    await setAlt(link, 'en', 'My jacket');
+    const preview = async () =>
+      (
+        (await (
+          await call('GET', `${base}/entities/${entityId}/assets/preview?channel=web&locale=sv-SE`)
+        ).json()) as AssetPreview
+      ).items[0];
+    expect(await preview()).toMatchObject({ alt: 'My jacket', alt_locale: 'en' });
+    await setDefault(image.id, 'sv-SE', 'En jacka');
+    expect(await preview()).toMatchObject({
+      alt: 'En jacka',
+      alt_locale: 'sv-SE',
+      alt_source: 'asset'
+    });
+    await setAlt(link, 'sv-SE', 'Min jacka');
+    expect(await preview()).toMatchObject({ alt: 'Min jacka', alt_source: 'link' });
+  });
+
+  it('fills what the original lacks when a duplicate is merged into it', async () => {
+    await call('PATCH', `${base}/asset-roles/gallery`, { alt_required: true });
+    const original = await assetOf('image');
+    const duplicate = await assetOf('image');
+    // Only the original is linked, so its record is rescored for the text it gains
+    await linked(original.id);
+    await setDefault(original.id, 'en', 'Original');
+    await setDefault(duplicate.id, 'en', 'Duplicate');
+    await setDefault(duplicate.id, 'sv-SE', 'Dubblett');
+    expect(await missingOf(entityId)).toEqual(['sv-SE']);
+
+    const merged = await call('POST', `${base}/assets/${duplicate.id}/merge`, {
+      into: original.id
+    });
+    expect(merged.status, await merged.clone().text()).toBe(200);
+    expect(((await merged.json()) as Asset).default_alt).toEqual({
+      en: 'Original',
+      'sv-SE': 'Dubblett'
+    });
+    expect(await missingOf(entityId)).toEqual([]);
+  });
+
+  it('takes an accepted AI suggestion, leaving the link as it is', async () => {
+    const image = await assetOf('image');
+    const link = await linked(image.id);
+    const id = randomUUID();
+    await db.ai.insertAltProposal({
+      id,
+      workspace_id: 'default',
+      link_id: link,
+      locale: 'en',
+      text: 'A suggested jacket',
+      provider: 'builtin',
+      model: 'stub',
+      input: {},
+      status: 'proposed',
+      requested_by: null,
+      created_at: now,
+      decided_by: null,
+      decided_at: null
+    });
+    const response = await call(
+      'POST',
+      `${base}/entities/${entityId}/assets/${link}/alt/en/ai/${id}`,
+      { decision: 'accept', target: 'asset' }
+    );
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await altOf()).toEqual([{}]);
+    expect(await db.assets.listDefaultAlt('default', [image.id])).toMatchObject([
+      { locale: 'en', text: 'A suggested jacket' }
+    ]);
+    expect((await db.ai.getAltProposal('default', id))!.status).toBe('accepted');
+  });
+});

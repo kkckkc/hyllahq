@@ -12,7 +12,8 @@ import {
   removeFiles,
   type StoredFile,
   swapAssetFile,
-  THUMBNAIL_SCOPE
+  THUMBNAIL_SCOPE,
+  writeDefaultAlt
 } from '../assets/assetService';
 import { type AssetDb, assetOf } from '../assets/db/assetsDatabase';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
@@ -359,6 +360,28 @@ export const receiveAsset = async (
     }
     delete state.locale_files[address];
   }
+
+  // The default alt text, in each locale unless it was changed here
+  const lastAlt = received?.state.alt ?? {};
+  const alt = Object.fromEntries(
+    Object.entries(data.alt ?? {}).filter(([locale]) => run.locales.has(locale))
+  );
+  const altHere = new Map(
+    (await tx.assets.listDefaultAlt(workspace, [assetId])).map(one => [one.locale, one.text])
+  );
+  for (const locale of new Set([...Object.keys(lastAlt), ...Object.keys(alt)])) {
+    const text = altHere.get(locale);
+    if (text !== lastAlt[locale] || text === alt[locale]) continue;
+    await writeDefaultAlt(
+      tx,
+      { workspaceId: workspace, actor: userId },
+      assetId,
+      locale,
+      alt[locale] ?? null
+    );
+    result.changed = true;
+  }
+  if (Object.keys(alt).length > 0) state.alt = alt;
 
   await tx.workspacePublications.putReceivedAsset({
     workspace_id: workspace,

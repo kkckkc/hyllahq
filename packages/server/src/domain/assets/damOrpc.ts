@@ -1,4 +1,5 @@
 import { damContract } from '@hyllahq/api-types/damContract';
+import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
@@ -90,7 +91,14 @@ export const createDamRouter = (
           })
         );
         const row = (await context.db.assets.getAsset(workspace, id))!;
-        const asset = (await toAssets(context.db, workspace, [row]))[0]!;
+        const asset = (
+          await toAssets(
+            context.db,
+            workspace,
+            [row],
+            localesAnywhere(context.event.context.access!, 'data.view')
+          )
+        )[0]!;
         return { ...asset, reused };
       })
     }

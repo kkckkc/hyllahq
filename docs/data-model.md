@@ -962,18 +962,23 @@ asset_locale_file  workspace_id, id, asset_id, purpose, locale, file_key, conten
   restored, and reach the change feed as `record.updated` events.
 - **Localised metadata (#164).** Alt text belongs to the link (`asset_link_alt`, one row per link
   and locale), so one image can describe itself differently on two records, and it goes with the
-  link. A locale without alt text reads along its fallback chain, but only alt text in the exact
-  locale counts towards completeness. A caption (WebVTT, for a video) or language version (PDF, for
+  link. An image can have a default alt text (`asset_alt`, one row per asset and locale; #483) that
+  its links use. The order is locale first, in `resolveAlt` of `api-types/altText.ts`: for the
+  locale and then each locale of its fallback chain, the text of the link, then the default of the
+  asset. So a locale has alt text when the link or the asset has it in exactly that locale, which is
+  also what counts towards completeness and the library filter. A default is not a change to a
+  record, so it is not in history or the change feed. A caption (WebVTT, for a video) or language version (PDF, for
   a document) belongs to the asset (`asset_locale_file`, unique per asset, purpose and locale; the
   bytes are in the `asset-locale-files` scope of `FileStorage`). Setting or clearing alt text is an
   `asset_alt` change on the record, with the target `link|locale`, so it is versioned and restored
   with the record; unlinking records the removal of each alt text. A role with `alt_required`
   makes every effective image of a record in it a required cell for each enabled locale of each
-  channel, listed in `missing` as `asset_alt:<link id>`; rescoring follows alt, link, hide and role
-  changes, for the record and the records below it.
+  channel, listed in `missing` as `asset_alt:<link id>`; rescoring follows alt, default alt, link, hide
+  and role changes, for the record and the records below it.
 - **API.** `/entities/{id}/assets` lists a record's links with whether each is inherited, hidden
   and effective, and links, moves and unlinks; `/entities/{id}/asset-order` orders a role;
   `…/assets/{link}/hidden` hides and shows; `…/assets/{link}/alt/{locale}` sets alt text;
+  `/assets/{id}/alt/{locale}` sets the default alt text;
   `/assets/{id}/locale-files/{purpose}/{locale}` sets, downloads and deletes captions and versions; `/assets/{id}/usage` lists where an asset is used.
 
 ## Decide now, build later

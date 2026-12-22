@@ -102,6 +102,8 @@ export type PublishedAsset = Pick<
   | 'expires_at'
 > & {
   locale_files: PublishedLocaleFile[];
+  /** The default alt text by locale; left out when there is none */
+  alt?: Record<string, string>;
   /** Set when the asset is linked from a DAM, where the original then is */
   dam?: Pick<AssetDamLinkDb, 'connector' | 'external_id' | 'revision' | 'missing'>;
 };
@@ -211,6 +213,8 @@ export type ReceivedAssetState = Pick<
 > & {
   /** The sha256 of each caption and language version, by `purpose|locale`. */
   locale_files: Record<string, string>;
+  /** The default alt text received by locale; left out when there was none */
+  alt?: Record<string, string>;
 };
 
 export type ReceivedAssetDb = {

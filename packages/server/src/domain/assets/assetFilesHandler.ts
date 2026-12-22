@@ -157,7 +157,8 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
       workspaceId,
       userId: event.context.user.id,
       name: fileNameFromDisposition(event.req.headers.get('content-disposition')),
-      body: event.req.body ?? new ReadableStream<Uint8Array>({ start: c => c.close() })
+      body: event.req.body ?? new ReadableStream<Uint8Array>({ start: c => c.close() }),
+      altLocales: localesAnywhere(event.context.access!, 'data.view')
     };
     if (id === undefined) {
       if (event.url.searchParams.get('reuse') !== 'exact') {
