@@ -11,7 +11,7 @@ import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { findConnector, findDam, findTranslationService } from '@hyllahq/server/plugins/extensions';
 import { installPlugins } from '@hyllahq/server/plugins/serverPlugin';
 import { syncAllWorkspaces } from '@hyllahq/server/plugins/syncPlugins';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { examplePlugin } from './server';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -32,6 +32,8 @@ let other: Server;
 
 await new Promise<void>(resolve => {
   other = createServer(async (request, response) => {
+    // A kept connection could be closed just as the next request is sent over it
+    response.setHeader('connection', 'close');
     let body = '';
     for await (const chunk of request) body += chunk;
     received.push({
@@ -120,6 +122,8 @@ beforeEach(async () => {
 
 afterEach(() => db.core.close());
 
+afterAll(() => new Promise(resolve => other.close(resolve)));
+
 describe('the example plugin', () => {
   it('adds a type, attributes, a rule and an AI provider that work together', async () => {
     const attributes = await json<{ id: string; code: string }[]>(
@@ -169,7 +173,6 @@ describe('the example plugin', () => {
       { method: 'POST', body: '{"records":[]}', authorization: 'Bearer secret' },
       { method: 'GET', url: '/records?cursor=from+here' }
     ]);
-    other.closeAllConnections();
   });
 
   it('sends translation jobs to and asks for them at the configured address', async () => {
@@ -199,7 +202,6 @@ describe('the example plugin', () => {
       { method: 'GET', url: '/translation-jobs/tms-1' },
       { method: 'DELETE', url: '/translation-jobs/tms-1', authorization: 'Bearer secret' }
     ]);
-    other.closeAllConnections();
   });
   it('searches the DAM and reads its assets at the configured address', async () => {
     const { item, config: settings } = findDam('example.dam')!;
