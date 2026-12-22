@@ -534,7 +534,9 @@
       Records can form variant trees with inherited values, a Variants tab that lists the tree as a grid
       (what exists and what is offered but missing, with completeness per channel, override counts, filters, and an
       inspector showing where each value comes from) for creating missing combinations, per-variant
-      overrides of overridable attributes, and moving variants between parents. A button in the top bar of a record in a tree, coloured
+      overrides of overridable attributes, and moving variants between parents. An Inheritance tab on each variant
+      shows how every attribute resolves level by level (set, inherited, overridden, missing or not allowed), with a
+      filter for overrides and gaps, resetting an override, and links to where a value is defined. A button in the top bar of a record in a tree, coloured
       for the root, an intermediate level or a leaf, opens the tree to switch to another variant.
 
     - @id:hh.catalog.lots @status:partial

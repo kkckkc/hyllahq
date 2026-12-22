@@ -19,6 +19,7 @@ import { displayValue } from './levelAttributes';
 import { statusLabel } from './statusLabel';
 import { buildGrid, type GridNode, statsOf } from './variantGrid';
 import styles from './VariantsPanel.module.css';
+import { levelNameOf } from './variantTree';
 import { treeLabel } from './VariantTreeLinks';
 
 type Adding = {
@@ -55,12 +56,7 @@ export const VariantsPanel = ({
   const workspace = useWorkspaceId();
   const items = tree.items;
   const lastLevel = definition.levels.length;
-  const labelOfAttribute = (id: string) =>
-    attributes.find(attribute => attribute.id === id)?.label ?? id;
-  const levelName = (level: number) =>
-    level === 0
-      ? t('common.model')
-      : (definition.levels[level - 1]?.axes.map(labelOfAttribute).join(' · ') ?? '');
+  const levelName = (level: number) => levelNameOf(definition, attributes, level);
 
   const grid = useMemo(
     () =>

@@ -1,0 +1,316 @@
+.panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+}
+
+.main {
+  flex: 1 1 40rem;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.125rem 1.25rem;
+}
+
+.controls,
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.legend {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.71875rem;
+  color: var(--color-foreground-muted);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+}
+
+.scroll {
+  overflow: auto;
+  min-height: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+/* The levels share the width, so the open record's own column stays in view as long as it fits */
+.table {
+  width: 100%;
+  min-width: calc(9rem + var(--levels) * 8.5rem);
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.75rem;
+
+  th,
+  td {
+    padding: 0.4375rem 0.625rem;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  thead th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: var(--color-background-2);
+    font-weight: 500;
+  }
+
+  tbody th,
+  tbody td {
+    border-block-start: 1px solid var(--color-border-subtle);
+  }
+
+  /* The attribute stays in view when there are more levels than fit */
+  thead th:first-child,
+  tbody th[scope="row"] {
+    position: sticky;
+    inset-inline-start: 0;
+    width: 9rem;
+    box-sizing: border-box;
+  }
+
+  thead th:first-child {
+    z-index: 3;
+  }
+
+  tbody th[scope="row"] {
+    z-index: 1;
+    padding: 0;
+    background: var(--color-surface);
+  }
+
+  tr[data-selected] > td,
+  tr[data-selected] > th[scope="row"] {
+    background: color-mix(in oklch, oklch(0.58 0.15 258) 14%, var(--color-surface));
+  }
+}
+
+.columnName {
+  display: block;
+  color: var(--color-foreground-strong);
+}
+
+.section {
+  background: var(--color-background-2);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--color-foreground-muted);
+}
+
+.attribute {
+  width: 100%;
+  padding: 0.4375rem 0.625rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.level {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+
+  &[data-state="inherited"],
+  &[data-state="empty"],
+  &[data-state="not_allowed"] {
+    color: var(--color-foreground-muted);
+  }
+
+  &[data-state="override"] .text,
+  &[data-state="missing"] {
+    color: oklch(0.6 0.13 75);
+  }
+}
+
+.mark {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 3px;
+  line-height: 1;
+
+  &[data-state="set"] {
+    color: oklch(0.58 0.15 258);
+  }
+
+  &[data-state="inherited"],
+  &[data-state="empty"],
+  &[data-state="not_allowed"] {
+    color: var(--color-foreground-muted);
+  }
+
+  &[data-state="override"] {
+    color: oklch(0.6 0.13 75);
+    background: color-mix(in oklch, currentColor 14%, transparent);
+  }
+
+  &[data-state="missing"] {
+    border: 1px dashed currentColor;
+    color: oklch(0.6 0.13 75);
+  }
+}
+
+.content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.replaced {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.6875rem;
+  color: var(--color-foreground-muted);
+}
+
+.muted {
+  color: var(--color-foreground-muted);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.inspector {
+  flex: 0 0 22rem;
+  min-height: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.125rem 1.25rem;
+  border-inline-start: 1px solid var(--color-border-subtle);
+  background: var(--color-background-2);
+  font-size: 0.75rem;
+
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+
+  h2 {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  h3 {
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+}
+
+.chain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+
+  li {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.5rem 0.625rem;
+    overflow-wrap: anywhere;
+
+    & + li {
+      border-block-start: 1px solid var(--color-border-subtle);
+    }
+  }
+}
+
+.effective {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid oklch(0.55 0.11 75);
+  border-radius: var(--radius-lg);
+
+  &[data-kind="gap"] {
+    border-style: dashed;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  align-self: flex-start;
+  padding: 0.0625rem 0.4375rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+
+/* Too narrow for two columns: stack them, and scroll as one */
+@media (max-width: 60rem) {
+  .panel {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .main,
+  .inspector {
+    flex: none;
+    overflow-y: visible;
+  }
+
+  .inspector {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--color-border-subtle);
+  }
+}

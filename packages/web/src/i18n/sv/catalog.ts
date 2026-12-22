@@ -537,5 +537,31 @@ export const catalog: Translation<typeof en.catalog> = {
   kindUpstream: 'Uppströms',
   kindImport: 'Import',
   aiProposalPending: 'AI-förslag · väntar på granskning',
-  requiredMissing: 'Obligatoriskt · saknas'
+  requiredMissing: 'Obligatoriskt · saknas',
+  inheritance: 'Arv',
+  inheritanceLegend: 'Vad markeringarna betyder',
+  onlyOverridesAndGaps: 'Endast åsidosättningar och luckor',
+  noOverridesOrGaps: 'Varianten har inga åsidosättningar och saknar inga obligatoriska värden.',
+  definedOn: 'Definieras på {{level}}',
+  replacesValue: 'ersätter {{value}}',
+  stateSet: 'Angivet här',
+  stateInherited: 'Ärvt',
+  stateOverride: 'Åsidosättning',
+  stateMissing: 'Saknas',
+  stateNotAllowed: 'Inte tillåtet på den här nivån',
+  howItResolves: 'Så bestäms värdet',
+  effectiveValue: 'Gällande värde',
+  overrideExplained:
+    '{{name}} anger ett eget värde, så ändringar av attributet på nivåerna ovanför når inte hit.',
+  resetToInherited: 'Återställ till ärvt',
+  keepOverride: 'Behåll åsidosättningen',
+  resetPending: 'Åsidosättningen tas bort när du sparar. Värdet blir då: {{value}}',
+  resetOtherSource:
+    'Värdet är inte angivet för hand utan kommer från {{source}}, så det kan inte återställas här.',
+  resetOtherPlace:
+    'Värdet är angivet för {{place}}. Välj det språket och den kanalen högst upp för att återställa det.',
+  gapExplained:
+    'En kanal kräver värdet och ingen nivå har angett det. Det definieras på {{level}}.',
+  setValueOn: 'Ange värdet på {{name}}',
+  openEditorOn: 'Öppna redigeraren på {{name}}'
 };

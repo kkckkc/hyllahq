@@ -533,5 +533,31 @@ export const catalog = {
   kindUpstream: 'Upstream',
   kindImport: 'Import',
   aiProposalPending: 'AI proposal · pending review',
-  requiredMissing: 'Required · missing'
+  requiredMissing: 'Required · missing',
+  inheritance: 'Inheritance',
+  inheritanceLegend: 'What the marks mean',
+  onlyOverridesAndGaps: 'Only overrides and gaps',
+  noOverridesOrGaps: 'This variant has no overrides and no required values missing.',
+  definedOn: 'Defined on {{level}}',
+  replacesValue: 'replaces {{value}}',
+  stateSet: 'Set here',
+  stateInherited: 'Inherited',
+  stateOverride: 'Override',
+  stateMissing: 'Missing',
+  stateNotAllowed: 'Not allowed at this level',
+  howItResolves: 'How the value resolves',
+  effectiveValue: 'Effective value',
+  overrideExplained:
+    '{{name}} sets its own value, so changes to this attribute on the levels above do not reach it.',
+  resetToInherited: 'Reset to inherited',
+  keepOverride: 'Keep override',
+  resetPending: 'The override is removed when you save. The value is then: {{value}}',
+  resetOtherSource:
+    'The value was not set by hand but comes from {{source}}, so it cannot be reset here.',
+  resetOtherPlace:
+    'The value is set for {{place}}. Choose that locale and channel at the top to reset it.',
+  gapExplained:
+    'A channel requires this value and no level has set it. It is defined on {{level}}.',
+  setValueOn: 'Set the value on {{name}}',
+  openEditorOn: 'Open the editor on {{name}}'
 };

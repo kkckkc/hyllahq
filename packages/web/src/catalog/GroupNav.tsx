@@ -5,6 +5,8 @@ import styles from './EntityDetailPage.module.css';
 
 const GROUP_PREFIX = 'group-';
 const SCROLL_LIMIT_MS = 1000;
+/** Kept above a field that is scrolled to, so that it does not touch the edge. */
+const FIELD_MARGIN = 16;
 
 /** The element id of an attribute group section, for the navigation to scroll to. */
 export const groupElementId = (groupId: string) => `${GROUP_PREFIX}${groupId}`;
@@ -41,15 +43,22 @@ export const useActiveGroup = (sections: { id: string }[]) => {
     return () => observer.disconnect();
   }, [sections, mainElement]);
 
-  const goToGroup = (id: string) => {
+  /** Scrolls to a group, or to the field of one of its attributes. */
+  const goToGroup = (id: string, attributeId?: string) => {
     setActiveGroup(id);
-    const target = document.getElementById(groupElementId(id));
+    const group = document.getElementById(groupElementId(id));
+    const field =
+      attributeId === undefined
+        ? null
+        : group?.querySelector(`[data-attribute="${CSS.escape(attributeId)}"]`);
+    const target = field ?? group;
     if (!target || !mainElement) return;
     // Scroll only the main area; scrollIntoView would also scroll the ancestors (the whole page).
     const top =
       target.getBoundingClientRect().top -
       mainElement.getBoundingClientRect().top +
-      mainElement.scrollTop;
+      mainElement.scrollTop -
+      (field ? FIELD_MARGIN : 0);
     scrolling.current = true;
     const done = () => {
       scrolling.current = false;
@@ -62,7 +71,7 @@ export const useActiveGroup = (sections: { id: string }[]) => {
     mainElement.scrollTo({ top, behavior: 'smooth' });
   };
 
-  return { activeGroup, setMainElement, goToGroup };
+  return { activeGroup, setMainElement, goToGroup, canScroll: mainElement !== null };
 };
 
 /** The attribute groups of a record, with how many of their attributes have a value. */
