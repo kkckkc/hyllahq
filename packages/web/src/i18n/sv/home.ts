@@ -3,7 +3,6 @@ import type { Translation } from '../translation';
 
 export const home: Translation<typeof en.home> = {
   needsYou: 'Väntar på dig',
-  nothingNeedsYou: 'Inget väntar på dig.',
   reviews: 'Väntar på granskning',
   reviewsDetail: '{{requests}} ändringsförslag · {{suggestions}} AI-förslag',
   conflicts: 'Konflikter från källor',

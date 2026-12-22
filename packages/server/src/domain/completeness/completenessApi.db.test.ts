@@ -361,4 +361,39 @@ describe('completeness API', () => {
       })
     ]);
   });
+
+  it('adds up completeness per category, counting a record in the categories above its own', async () => {
+    await require([sku]);
+    const created = async (url: string, body: unknown) =>
+      ((await (await call('POST', url, body)).json()) as { id: string }).id;
+    await call('POST', `${base}/category-trees`, { code: 'main', label: 'Main', kind: 'master' });
+    const outdoor = await created(`${base}/category-trees/main/categories`, {
+      code: 'outdoor',
+      label: 'Outdoor'
+    });
+    const jackets = await created(`${base}/category-trees/main/categories`, {
+      code: 'jackets',
+      label: 'Jackets',
+      parent_id: outdoor
+    });
+    await call('POST', `${base}/entities/${model}/categories`, { category_id: jackets });
+
+    const response = await call('GET', `${base}/completeness/categories`);
+    expect(response.status).toBe(200);
+    const { cells } = (await response.json()) as {
+      cells: { category_id: string; locale: string; entities: number }[];
+    };
+    // Only the root is placed, so the category and the one above it each count it once
+    expect(
+      cells
+        .filter(cell => cell.locale === 'en')
+        .map(cell => [cell.category_id, cell.entities])
+        .toSorted()
+    ).toEqual(
+      [
+        [jackets, 1],
+        [outdoor, 1]
+      ].toSorted()
+    );
+  });
 });

@@ -1,43 +1,77 @@
 import { format, t } from '../i18n/i18n';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
+import { Tab, Tabs, TabsList } from '@hyllahq/components/Tabs';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { categoriesQuery, categoryTreesQuery } from '../categories/categoryQueries';
 import { channelsQuery } from '../channels/channelQueries';
 import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
-import { completenessByFamilyQuery } from './completenessQueries';
+import { completenessByCategoryQuery, completenessByFamilyQuery } from './completenessQueries';
 import { heatTier, heatTiers, heatmapLayout } from './heatmapLayout';
 import styles from './CompletenessHeatmap.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
-/** Completeness of each family by channel and locale, each cell opening the incomplete records. */
+/**
+ * Completeness of each family, or of each top category of a tree, by channel and locale, each cell
+ * opening the incomplete records.
+ */
 export const CompletenessHeatmap = () => {
   const workspace = useWorkspaceId();
   const entityTypes = useQuery(entityTypesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
-  const totals = useQuery(completenessByFamilyQuery(workspace));
+  const [by, setBy] = useState<'family' | 'category'>('family');
+  const byCategory = by === 'category';
+  const familyTotals = useQuery({ ...completenessByFamilyQuery(workspace), enabled: !byCategory });
+  const categoryTotals = useQuery({
+    ...completenessByCategoryQuery(workspace),
+    enabled: byCategory
+  });
+  const totals = byCategory ? categoryTotals : familyTotals;
+  const cells = (totals.data?.cells ?? []).map(cell => ({
+    ...cell,
+    row_id: 'category_id' in cell ? cell.category_id : cell.family_id
+  }));
   // Only the types with something scored are worth choosing
   const scoredTypes = (entityTypes.data ?? []).filter(type =>
-    totals.data?.cells.some(cell => cell.entity_type_id === type.id)
+    cells.some(cell => cell.entity_type_id === type.id)
   );
   const [chosen, setChosen] = useState<string | undefined>(undefined);
   const entityTypeId = scoredTypes.find(type => type.id === chosen)?.id ?? scoredTypes[0]?.id;
   const families = useQuery({
     ...familiesQuery(workspace, entityTypeId ?? ''),
-    enabled: !!entityTypeId
+    enabled: !!entityTypeId && !byCategory
   });
+  // The rows of a category heatmap are the top categories of the master taxonomy
+  const trees = useQuery({ ...categoryTreesQuery(workspace), enabled: byCategory });
+  const tree = trees.data?.find(candidate => candidate.kind === 'master');
+  const categories = useQuery({
+    ...categoriesQuery(workspace, tree?.code ?? ''),
+    enabled: byCategory && !!tree
+  });
+  const rows = byCategory
+    ? categories.data
+      ? categories.data
+          .filter(category => category.parent_id === null)
+          .toSorted((a, b) => a.sort_order - b.sort_order)
+      : undefined
+    : families.data;
 
   const layout =
-    entityTypeId && totals.data && channels.data && families.data
+    entityTypeId && totals.data && channels.data && rows
       ? heatmapLayout(
-          totals.data.cells.filter(cell => cell.entity_type_id === entityTypeId),
+          cells.filter(cell => cell.entity_type_id === entityTypeId),
           channels.data,
-          families.data
+          rows
         )
       : undefined;
   const loaded = entityTypes.data && totals.data;
-  const failure = entityTypes.error ?? channels.error ?? families.error ?? totals.error;
+  const failure =
+    entityTypes.error ??
+    channels.error ??
+    (byCategory ? (trees.error ?? categories.error) : families.error) ??
+    totals.error;
 
   return (
     <section aria-labelledby="completeness-heading" className={styles.card}>
@@ -45,8 +79,23 @@ export const CompletenessHeatmap = () => {
         <h2 id="completeness-heading" className={styles.title}>
           {t('common.completeness')}
         </h2>
-        <span className={styles.muted}>{t('completeness.shareOfRequiredValuesFilled')}</span>
+        <span className={styles.muted}>
+          {byCategory
+            ? t('completeness.shareOfRequiredValuesFilledByCategory')
+            : t('completeness.shareOfRequiredValuesFilled')}
+        </span>
         <span className={styles.grow} />
+        <Tabs
+          variant="pill"
+          size="sm"
+          value={by}
+          onValueChange={value => setBy(value === 'category' ? 'category' : 'family')}
+        >
+          <TabsList aria-label={t('completeness.rowsBy')}>
+            <Tab value="family">{t('completeness.byFamily')}</Tab>
+            <Tab value="category">{t('completeness.byCategory')}</Tab>
+          </TabsList>
+        </Tabs>
         {scoredTypes.length > 1 && entityTypeId && (
           <Select
             items={scoredTypes.map(type => ({
@@ -86,7 +135,9 @@ export const CompletenessHeatmap = () => {
             <div className={styles.scroll}>
               <table className={styles.table}>
                 <caption className={styles.hidden}>
-                  {t('completeness.completenessByFamilyChannelAnd')}
+                  {byCategory
+                    ? t('completeness.completenessByCategoryChannelAnd')
+                    : t('completeness.completenessByFamilyChannelAnd')}
                 </caption>
                 <thead>
                   <tr>
@@ -104,7 +155,7 @@ export const CompletenessHeatmap = () => {
                   </tr>
                   <tr>
                     <th scope="col" className={styles.hidden}>
-                      {t('common.family')}
+                      {byCategory ? t('common.categories') : t('common.family')}
                     </th>
                     {layout.columns.map(({ channel, locale }) => (
                       <th key={`${channel}|${locale}`} scope="col" className={styles.locale}>
@@ -151,7 +202,7 @@ export const CompletenessHeatmap = () => {
                               to="/$workspace/catalog/$entityTypeId"
                               params={{ workspace, entityTypeId }}
                               search={{
-                                families: [row.id],
+                                ...(byCategory ? { categories: [row.id] } : { families: [row.id] }),
                                 completenessChannel: cell.channel,
                                 completenessLocale: cell.locale,
                                 incomplete: true

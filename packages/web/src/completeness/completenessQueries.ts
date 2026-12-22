@@ -21,3 +21,10 @@ export const completenessByFamilyQuery = (workspace: string) =>
     queryKey: ['completeness', 'byFamily', workspace],
     queryFn: () => api.completeness.byFamily({ workspace })
   });
+
+/** The same, by category: each record counts in its categories and in those above them. */
+export const completenessByCategoryQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: ['completeness', 'byCategory', workspace],
+    queryFn: () => api.completeness.byCategory({ workspace })
+  });

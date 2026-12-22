@@ -32,8 +32,9 @@ export const heatTiers: { tier: HeatTier; label: string }[] = [
   }
 ];
 
-export type FamilyCell = {
-  family_id: string;
+/** The totals of one row, a family or a category, at a channel and locale. */
+export type HeatCell = {
+  row_id: string;
   channel: string;
   locale: string;
   entities: number;
@@ -46,23 +47,23 @@ export type HeatmapLayout = {
   channels: { code: string; label: string; locales: string[] }[];
   /** Each channel and locale, in the order of the cells of a row. */
   columns: { channel: string; channelLabel: string; locale: string }[];
-  /** The scored families in their own order, with how many records are scored. */
+  /** The scored rows in their own order, with how many records are scored. */
   rows: {
     id: string;
     label: string;
     records: number;
-    cells: (FamilyCell | undefined)[];
+    cells: (HeatCell | undefined)[];
   }[];
 };
 
 /**
- * Lays out the totals as families by channel and locale. Channels and families with nothing
- * scored are left out; a family without requirements for a channel has no cell there.
+ * Lays out the totals as rows, the families or categories, by channel and locale. Channels and rows
+ * with nothing scored are left out; a row without requirements for a channel has no cell there.
  */
 export const heatmapLayout = (
-  cells: FamilyCell[],
+  cells: HeatCell[],
   channels: { code: string; label: string }[],
-  families: { id: string; label: string }[]
+  rows: { id: string; label: string }[]
 ): HeatmapLayout => {
   const scored = channels
     .map(channel => ({
@@ -79,13 +80,13 @@ export const heatmapLayout = (
       locale
     }))
   );
-  const rows = families.flatMap(family => {
-    const own = cells.filter(cell => cell.family_id === family.id);
+  const laidOut = rows.flatMap(row => {
+    const own = cells.filter(cell => cell.row_id === row.id);
     if (own.length === 0) return [];
     return [
       {
-        id: family.id,
-        label: family.label,
+        id: row.id,
+        label: row.label,
         records: Math.max(...own.map(cell => cell.entities)),
         cells: columns.map(column =>
           own.find(cell => cell.channel === column.channel && cell.locale === column.locale)
@@ -93,5 +94,5 @@ export const heatmapLayout = (
       }
     ];
   });
-  return { channels: scored, columns, rows };
+  return { channels: scored, columns, rows: laidOut };
 };

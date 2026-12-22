@@ -1,5 +1,11 @@
 export const completeness = {
   shareOfRequiredValuesFilled: 'Share of required values filled, per family, channel and locale',
+  shareOfRequiredValuesFilledByCategory:
+    'Share of required values filled, per category, channel and locale',
+  completenessByCategoryChannelAnd: 'Completeness by category, channel and locale',
+  rowsBy: 'Rows',
+  byFamily: 'By family',
+  byCategory: 'By category',
   entityTypeOrFamily: 'entity type or family',
   completenessByFamilyChannelAnd: 'Completeness by family, channel and locale',
   recordsScored: '{{records}} records scored',

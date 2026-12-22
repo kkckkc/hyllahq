@@ -23,6 +23,11 @@ export type CompletenessFamilyRow = CompletenessOverviewRow & {
   family_id: string;
 };
 
+export type CompletenessCategoryRow = CompletenessOverviewRow & {
+  entity_type_id: string;
+  category_id: string;
+};
+
 export type CompletenessOverviewFilter = {
   entity_type_id?: string;
   family_id?: string;
@@ -54,6 +59,14 @@ export type CompletenessDatabase = {
     workspaceId: string,
     filter: CompletenessOverviewFilter
   ): Promise<CompletenessFamilyRow[]>;
+  /**
+   * The same totals, split by category. A record counts in each category it is placed in and in
+   * every category above those.
+   */
+  overviewByCategory(
+    workspaceId: string,
+    filter: CompletenessOverviewFilter
+  ): Promise<CompletenessCategoryRow[]>;
   /**
    * For each channel, how many of the records it is sent are valid and rejected: the scored,
    * non-archived records in its catalog and their variants, or every one when it has no catalog,

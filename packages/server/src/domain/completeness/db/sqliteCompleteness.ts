@@ -1,6 +1,7 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   ChannelValidityRow,
+  CompletenessCategoryRow,
   CompletenessDatabase,
   CompletenessFamilyRow,
   CompletenessOverviewFilter,
@@ -61,15 +62,25 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
   }
 
   async overview(workspaceId: string, filter: CompletenessOverviewFilter) {
-    return this.totals(workspaceId, filter, false);
+    return this.totals(workspaceId, filter, 'none');
   }
 
   async overviewByFamily(workspaceId: string, filter: CompletenessOverviewFilter) {
-    return this.totals(workspaceId, filter, true) as CompletenessFamilyRow[];
+    return this.totals(workspaceId, filter, 'family') as CompletenessFamilyRow[];
   }
 
-  /** Totals per channel and locale, and per family when asked. */
-  private totals(workspaceId: string, filter: CompletenessOverviewFilter, byFamily: boolean) {
+  async overviewByCategory(workspaceId: string, filter: CompletenessOverviewFilter) {
+    return this.totals(workspaceId, filter, 'category') as CompletenessCategoryRow[];
+  }
+
+  /** Totals per channel and locale, and per family or category when asked. */
+  private totals(
+    workspaceId: string,
+    filter: CompletenessOverviewFilter,
+    split: 'none' | 'family' | 'category'
+  ) {
+    const byFamily = split === 'family';
+    const byCategory = split === 'category';
     const conditions = ["e.status <> 'archived'"];
     const params: unknown[] = [workspaceId];
     if (filter.entity_type_id !== undefined) {
@@ -84,13 +95,30 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
       conditions.push(IN_CATALOGS);
       params.push(...inCatalogsParams(workspaceId, filter.in_catalogs));
     }
-    const family = byFamily ? 'e.entity_type_id, e.family_id, ' : '';
-    return this.all<CompletenessOverviewRow & Partial<CompletenessFamilyRow>>(
-      `SELECT ${family}c.channel, c.locale, COUNT(*) AS entities,
+    const family = byFamily
+      ? 'e.entity_type_id, e.family_id, '
+      : byCategory
+        ? 'e.entity_type_id, p.category_id, '
+        : '';
+    // Each record is placed in its categories and in every category above them
+    const placed = byCategory
+      ? `WITH RECURSIVE placed(entity_id, category_id) AS (
+           SELECT ec.entity_id, ec.category_id FROM entity_category ec WHERE ec.workspace_id = ?
+           UNION SELECT p.entity_id, k.parent_id FROM placed p
+             JOIN category k ON k.workspace_id = ? AND k.id = p.category_id
+             WHERE k.parent_id IS NOT NULL)`
+      : '';
+    const join = byCategory ? 'JOIN placed p ON p.entity_id = c.entity_id' : '';
+    if (byCategory) params.unshift(workspaceId, workspaceId);
+    return this.all<
+      CompletenessOverviewRow & Partial<CompletenessFamilyRow & CompletenessCategoryRow>
+    >(
+      `${placed} SELECT ${family}c.channel, c.locale, COUNT(*) AS entities,
               SUM(CASE WHEN c.filled >= c.required THEN 1 ELSE 0 END) AS complete,
               SUM(c.required) AS required, SUM(c.filled) AS filled
        FROM completeness c
        JOIN entity e ON e.workspace_id = c.workspace_id AND e.id = c.entity_id
+       ${join}
        WHERE c.workspace_id = ? AND ${conditions.join(' AND ')}
        GROUP BY ${family}c.channel, c.locale ORDER BY ${family}c.channel, c.locale`,
       params,
@@ -99,6 +127,12 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
           ? {
               entity_type_id: row['entity_type_id'] as string,
               family_id: row['family_id'] as string
+            }
+          : {}),
+        ...(byCategory
+          ? {
+              entity_type_id: row['entity_type_id'] as string,
+              category_id: row['category_id'] as string
             }
           : {}),
         channel: row['channel'] as string,
