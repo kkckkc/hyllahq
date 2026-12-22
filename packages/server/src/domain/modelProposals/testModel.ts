@@ -44,6 +44,7 @@ export const testModel = (): ModelDocument => ({
       icon: null,
       sort_order: 2,
       plugin: null,
+      asset_roles: null,
       base_groups: ['basics'],
       requirements: []
     },
@@ -53,6 +54,7 @@ export const testModel = (): ModelDocument => ({
       icon: null,
       sort_order: 3,
       plugin: 'dpp',
+      asset_roles: null,
       base_groups: [],
       requirements: []
     }

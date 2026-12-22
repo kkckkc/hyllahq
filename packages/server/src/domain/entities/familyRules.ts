@@ -122,7 +122,7 @@ export const validateDocumentRequirements = (
   for (const r of requirements) {
     if (!channelCodes.has(r.channel)) problems.push(`Channel '${r.channel}' not found`);
     if (!documentRoles.has(r.role_code)) {
-      problems.push(`Role '${r.role_code}' does not exist or does not take documents`);
+      problems.push(`Role '${r.role_code}' does not exist or does not take documents on this type`);
     }
   }
   return [...new Set(problems)];

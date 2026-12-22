@@ -1,3 +1,4 @@
+import type { TypeAssetRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import type {
   AttributeFilter,
   EntityStatus,
@@ -14,6 +15,8 @@ export type EntityTypeDb = {
   icon: EntityTypeIconId | null;
   /** The plugin that owns the type; null for types created by users. */
   plugin: string | null;
+  /** The asset roles its records accept; null accepts every role. */
+  asset_roles: TypeAssetRoles;
   sort_order: number;
   created_at: Date;
   updated_at: Date;
@@ -211,10 +214,11 @@ export const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 /** An attribute group attached to an entity type (a base group) or to a family. */
 export type GroupLinkDb = { owner_id: string; group_id: string };
 
-export type NewEntityTypeDb = Omit<EntityTypeDb, 'icon'> & Partial<Pick<EntityTypeDb, 'icon'>>;
+export type NewEntityTypeDb = Omit<EntityTypeDb, 'icon' | 'asset_roles'> &
+  Partial<Pick<EntityTypeDb, 'icon' | 'asset_roles'>>;
 
 export type EntityTypeUpdateDb = Pick<EntityTypeDb, 'id' | 'workspace_id' | 'updated_at'> &
-  Partial<Pick<EntityTypeDb, 'label' | 'sort_order' | 'icon'>>;
+  Partial<Pick<EntityTypeDb, 'label' | 'sort_order' | 'icon' | 'asset_roles'>>;
 
 export type EntitiesDatabase = {
   listEntityTypes(workspaceId: string): Promise<EntityTypeDb[]>;

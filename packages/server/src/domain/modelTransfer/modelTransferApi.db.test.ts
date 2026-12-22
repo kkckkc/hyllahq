@@ -320,6 +320,47 @@ describe('copying the model between workspaces', () => {
     expect((await exportOf('target')).entity_types).toMatchObject([{ icon: null }]);
   });
 
+  it('carries the asset roles of types, and keeps them when older documents omit them', async () => {
+    const asset_roles = [
+      { role: 'main', kinds: null },
+      { role: 'size_chart', kinds: ['document'] }
+    ];
+    await post('default', '/entity-types', { code: 'brand', label: 'Brand', asset_roles });
+    const document = await exportOf('default');
+    expect(document.entity_types).toMatchObject([{ asset_roles }]);
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).entity_types).toMatchObject([{ asset_roles }]);
+
+    // The order of roles is no difference
+    document.entity_types![0]!.asset_roles!.reverse();
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    // A role that only the target has stays, unless removal is asked for
+    await post('target', '/asset-roles', { code: 'logo', label: 'Logo', kinds: ['image'] });
+    const [brand] = await db.entities.listEntityTypes('target');
+    await db.entities.updateEntityType({
+      id: brand!.id,
+      workspace_id: 'target',
+      asset_roles: [...brand!.asset_roles!, { role: 'logo', kinds: null }],
+      updated_at: new Date()
+    });
+    expect((await preview('target', document)).changes).not.toContainEqual(
+      expect.objectContaining({ section: 'entity_types' })
+    );
+
+    delete document.entity_types![0]!.asset_roles;
+    expect((await preview('target', document)).changes).not.toContainEqual(
+      expect.objectContaining({ section: 'entity_types' })
+    );
+    // A type made from an older document accepts every role, as it did where it came from
+    document.entity_types![0]!.code = 'maker';
+    document.families = [];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).entity_types).toContainEqual(
+      expect.objectContaining({ code: 'maker', asset_roles: null })
+    );
+  });
+
   it('updates whether translations need approval, and keeps it when older documents omit it', async () => {
     await post('target', '/locales', { code: 'sv-SE', label: 'Swedish' });
     const document = await exportOf('target');

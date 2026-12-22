@@ -268,5 +268,13 @@ export const assets: Translation<typeof en.assets> = {
   missingFromTheDam: 'DAM-systemet har inte längre den här filen, så den kan inte laddas ner.',
   couldNotSync: 'Kunde inte synka med DAM-systemet: {{reason}}',
   theLinkIsRemoved: 'Tillgången tas bort från biblioteket. Inget ändras i DAM-systemet.',
-  sameFileWasUsed: '{{file}} har samma fil som {{asset}}, som användes i stället'
+  sameFileWasUsed: '{{file}} har samma fil som {{asset}}, som användes i stället',
+  roleNotAccepted: 'Poster av den här typen tar inte detta i rollen',
+  roleNoLongerAccepted:
+    'Poster av den här typen tar inte längre detta i rollen. Flytta resursen till en annan roll eller ta bort länken.',
+  roleNoLongerAcceptedAbove:
+    'Poster av den här typen tar inte längre detta i rollen. Flytta resursen eller ta bort länken på posten där den är länkad.',
+  typeAcceptsNoAssets:
+    'Poster av den här typen tar inga resurser förrän resursroller har valts för den.',
+  openEntityType: 'Öppna entitetstypen'
 };

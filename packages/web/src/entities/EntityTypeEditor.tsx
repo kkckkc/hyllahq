@@ -1,17 +1,22 @@
 import { t } from '../i18n/i18n';
+import { narrowRoles, type TypeAssetRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
 import type { DocumentRequirement, Requirement } from '@hyllahq/api-types/requirementsContract';
 import { Button } from '@hyllahq/components/Button';
+import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { assetRolesQuery } from '../assets/entityAssetQueries';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CriteriaEditor } from '../quality/CriteriaEditor';
 import { PageHeader } from '../routes/PageHeader';
 import { AddAttributesDialog } from './AddAttributesDialog';
+import { AssetRolesEditor } from './AssetRolesEditor';
+import { DisallowedAssetLinks } from './DisallowedAssetLinks';
 import { EditableTitle } from './EditableTitle';
 import { EntityTypeIconField } from './EntityTypeIconField';
 import { DocumentRequirementsEditor } from './DocumentRequirementsEditor';
@@ -23,6 +28,7 @@ import {
   typeRequirementsQuery
 } from './entityTypeQueries';
 import styles from './EntityTypesPage.module.css';
+import { assetRolesChanged } from './typeAssetRolesDraft';
 import { RequirementsEditor } from './RequirementsEditor';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -47,6 +53,8 @@ export const EntityTypeEditor = ({
   const channels = useQuery(channelsQuery(workspace));
   const saved = useQuery(typeRequirementsQuery(workspace, entityType.id));
   const savedDocuments = useQuery(typeDocumentsQuery(workspace, entityType.id));
+  const assetRoles = useQuery(assetRolesQuery(workspace));
+  const toasts = useToast();
   const editable = canEdit && entityType.plugin === null;
 
   const [labelDraft, setLabelDraft] = useState<string | null>(null);
@@ -54,6 +62,7 @@ export const EntityTypeEditor = ({
   const [groupDraft, setGroupDraft] = useState<string[] | null>(null);
   const [requirementDraft, setRequirementDraft] = useState<Requirement[] | null>(null);
   const [documentDraft, setDocumentDraft] = useState<DocumentRequirement[] | null>(null);
+  const [assetRolesDraft, setAssetRolesDraft] = useState<TypeAssetRoles>();
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -61,7 +70,16 @@ export const EntityTypeEditor = ({
   const icon = iconDraft === undefined ? entityType.icon : iconDraft;
   const groupIds = groupDraft ?? entityType.base_group_ids;
   const requirements = requirementDraft ?? saved.data ?? [];
-  const documents = documentDraft ?? savedDocuments.data ?? [];
+  const acceptedRoles = assetRolesDraft === undefined ? entityType.asset_roles : assetRolesDraft;
+  // A document is no longer required in a role that stops being accepted
+  const documentRoles = new Set(
+    narrowRoles(assetRoles.data ?? [], acceptedRoles).flatMap(role =>
+      role.kinds.includes('document') ? [role.code] : []
+    )
+  );
+  const documents = (documentDraft ?? savedDocuments.data ?? []).filter(({ role_code }) =>
+    documentRoles.has(role_code)
+  );
 
   const savedRequirements = saved.data ?? [];
   const labelChanged = label.trim() !== '' && label !== entityType.label;
@@ -74,8 +92,18 @@ export const EntityTypeEditor = ({
     (requirementDraft.length !== savedRequirements.length ||
       requirementDraft.some(requirement => !hasRequirement(savedRequirements, requirement)));
   const documentsDirty = documentsChanged(documentDraft, savedDocuments.data ?? []);
+  const assetRolesDirty = assetRolesChanged(
+    assetRolesDraft,
+    entityType.asset_roles,
+    assetRoles.data ?? []
+  );
   const dirty =
-    labelChanged || iconChanged || groupsChanged || requirementsChanged || documentsDirty;
+    assetRolesDirty ||
+    labelChanged ||
+    iconChanged ||
+    groupsChanged ||
+    requirementsChanged ||
+    documentsDirty;
 
   const discard = () => {
     setLabelDraft(null);
@@ -83,19 +111,27 @@ export const EntityTypeEditor = ({
     setGroupDraft(null);
     setRequirementDraft(null);
     setDocumentDraft(null);
+    setAssetRolesDraft(undefined);
     setError(null);
   };
 
   const save = useMutation({
     mutationFn: async () => {
-      if (labelChanged || iconChanged || groupsChanged) {
-        await api.entityTypes.update({
+      if (labelChanged || iconChanged || groupsChanged || assetRolesDirty) {
+        const updated = await api.entityTypes.update({
           workspace,
           id: entityType.id,
           ...(labelChanged && { label }),
           ...(iconChanged && { icon }),
-          ...(groupsChanged && { base_group_ids: groupIds })
+          ...(groupsChanged && { base_group_ids: groupIds }),
+          ...(assetRolesDirty && { asset_roles: acceptedRoles })
         });
+        if (updated.warnings) {
+          toasts.add({
+            title: t('entities.savedWithNotes'),
+            description: updated.warnings.join('. ')
+          });
+        }
         await queryClient.invalidateQueries({ queryKey: entityTypesQuery(workspace).queryKey });
       }
       if (requirementsChanged) {
@@ -115,7 +151,9 @@ export const EntityTypeEditor = ({
     },
     onSuccess: async () => {
       await Promise.all(
-        ['families', 'requirements'].map(key => queryClient.invalidateQueries({ queryKey: [key] }))
+        ['families', 'requirements', 'entityAssets', 'disallowedLinks', 'completeness'].map(key =>
+          queryClient.invalidateQueries({ queryKey: [key] })
+        )
       );
       discard();
     },
@@ -190,9 +228,21 @@ export const EntityTypeEditor = ({
           onChange={setRequirementDraft}
         />
       </section>
+      <section aria-label={t('common.assetRoles')} className={styles.section}>
+        <h2 className={styles.sectionTitle}>{t('common.assetRoles')}</h2>
+        <p className={styles.muted}>{t('entities.assetRolesHint')}</p>
+        <AssetRolesEditor
+          roles={assetRoles.data ?? []}
+          value={acceptedRoles}
+          editable={editable && assetRoles.data !== undefined}
+          onChange={setAssetRolesDraft}
+        />
+      </section>
+      <DisallowedAssetLinks entityTypeId={entityType.id} roles={assetRoles.data ?? []} />
       <section aria-label={t('entities.requiredDocuments')} className={styles.section}>
         <p className={styles.muted}>{t('entities.requiredDocumentsHint')}</p>
         <DocumentRequirementsEditor
+          assetRoles={acceptedRoles}
           channels={channels.data ?? []}
           value={documents}
           editable={editable}

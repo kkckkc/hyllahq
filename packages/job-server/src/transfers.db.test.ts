@@ -1053,6 +1053,24 @@ describe('import structure', () => {
       await runJobs();
       expect(await db.assetLinks.listLinks('default', [chair, table])).toHaveLength(2);
       expect(requested.filter(url => url === '/sheet.pdf')).toHaveLength(2);
+
+      // Nothing is fetched for a role that records of the type do not accept
+      const { entity_type_id: id } = (await db.entities.getEntity('default', table))!;
+      await db.entities.updateEntityType({
+        id,
+        workspace_id: 'default',
+        asset_roles: [],
+        updated_at: new Date()
+      });
+      requested.length = 0;
+      await importColumns(`ERP,Files\nE-2,${origin}/sheet.pdf\n`, documents, {
+        source: 'import:refused'
+      });
+      await runJobs();
+      expect(requested).toEqual([]);
+      const { items } = await json<{ items: Run[] }>(call('GET', `${base}/transfers/runs`));
+      const messages = await Promise.all(items.map(item => errorsOf(item.id)));
+      expect(messages.flat().map(error => error.code)).toContain('asset_link_failed');
     } finally {
       server.close();
     }

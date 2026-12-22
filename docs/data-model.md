@@ -943,6 +943,13 @@ asset_locale_file  workspace_id, id, asset_id, purpose, locale, file_key, conten
   test report and safety information. `kinds` says which kinds of asset a role takes. A `single` role
   (the main image) allows one link per level; when another asset takes its place the old link moves
   to `demote_to`, or is unlinked when that is empty or cannot take it.
+- **Roles of a type (#480).** `entity_type.asset_roles` (JSON) says which roles records of the type
+  accept: a list of `{ role, kinds }`, where null `kinds` means every kind the role takes. A null
+  list accepts every role, also later ones; an empty list accepts no assets, which is how a type
+  starts. `narrowRoles` combines it with the roles of the workspace, and every new or moved link is
+  checked against the result. Links from before a type stopped accepting them are kept and resolve
+  as before; `/entity-types/{id}/disallowed-asset-links` lists them. Deleting a role, or a kind it
+  takes, takes it out of the types that name it.
 - **Links.** One asset can be linked on any number of records, and once per record and role. The
   link is on the level it belongs to, and nothing is copied down. `sort_order` orders a record's
   links within a role. An asset with links cannot be deleted (the reference has no `ON DELETE`

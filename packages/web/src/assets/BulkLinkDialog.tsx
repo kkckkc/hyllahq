@@ -1,3 +1,4 @@
+import { narrowRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import { MAX_BULK_LINKS, MAX_MATCHED_FILES } from '@hyllahq/api-types/assetLinksContract';
 import type { Asset } from '@hyllahq/api-types/assetsContract';
 import { Button } from '@hyllahq/components/Button';
@@ -17,6 +18,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
+import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -49,6 +51,8 @@ const problemText = (problem: BulkProblem) => {
       return t('assets.notATypeAssetsCan');
     case 'choose_role':
       return t('assets.bulkChooseRole');
+    case 'role_not_allowed':
+      return t('assets.roleNotAccepted');
     case 'role_kind_mismatch':
       return t('assets.bulkRoleKind');
     case 'already_linked':
@@ -76,6 +80,13 @@ export const BulkLinkDialog = ({ onClose }: { onClose: () => void }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const roles = useQuery(assetRolesQuery(workspace)).data ?? [];
+  const entityTypes = useQuery(entityTypesQuery(workspace)).data;
+  /** The roles that the record of a row accepts. */
+  const acceptedBy = ({ match }: BulkRow) =>
+    narrowRoles(
+      roles,
+      entityTypes?.find(type => type.id === match.entity_type_id)?.asset_roles ?? null
+    );
   const [files, setFiles] = useState<File[]>([]);
   const [system, setSystem] = useState('');
   const [separator, setSeparator] = useState('_');
@@ -111,7 +122,7 @@ export const BulkLinkDialog = ({ onClose }: { onClose: () => void }) => {
     );
   };
 
-  const problems = rows === null ? [] : bulkProblems(rows, roles);
+  const problems = rows === null ? [] : bulkProblems(rows, roles, acceptedBy);
   const isDone = (row: Row) => row.state === 'linked' || row.state === 'already_linked';
   const ready = (rows ?? []).flatMap((row, index) =>
     row.selected && !isDone(row) && problems[index] === null ? [index] : []
@@ -289,7 +300,7 @@ export const BulkLinkDialog = ({ onClose }: { onClose: () => void }) => {
                                 }
                               >
                                 <option value="">{t('transfers.choose')}</option>
-                                {roles
+                                {acceptedBy(row)
                                   .filter(role => row.kind && role.kinds.includes(row.kind))
                                   .map(role => (
                                     <option key={role.code} value={role.code}>

@@ -4,7 +4,8 @@ import type {
   AssetLinkAltDb,
   AssetLinkDb,
   AssetLinksDatabase,
-  AssetRoleDb
+  AssetRoleDb,
+  TypeLinkDb
 } from './assetLinksDatabase';
 import type { AssetKind } from './assetsDatabase';
 
@@ -142,6 +143,32 @@ export class PostgresAssetLinksDatabase extends PostgresDatabaseBase implements 
       SELECT * FROM asset_link WHERE workspace_id = ${workspaceId} AND asset_id = ${assetId}
       ORDER BY entity_id, sort_order, created_at, id
     `.catch(normalizePostgresError);
+  }
+
+  async listLinksOfType(
+    workspaceId: string,
+    entityTypeId: string,
+    pairs: readonly { role: string; kind: AssetKind }[],
+    page: { limit: number; offset: number }
+  ) {
+    if (pairs.length === 0) return { items: [], total: 0 };
+    const wanted = pairs.map(({ role, kind }) => `${role}:${kind}`);
+    const matching = this.sql`
+      FROM asset_link l
+      JOIN entity e ON e.workspace_id = l.workspace_id AND e.id = l.entity_id
+      JOIN asset a ON a.id = l.asset_id
+      WHERE l.workspace_id = ${workspaceId} AND e.entity_type_id = ${entityTypeId}
+        AND (l.role_code || ':' || a.kind) = ANY (${wanted}::text[])
+    `;
+    const counts = await this.sql<{ total: number }[]>`
+      SELECT COUNT(*)::int AS total ${matching}
+    `.catch(normalizePostgresError);
+    const items = await this.sql<TypeLinkDb[]>`
+      SELECT l.*, a.name AS asset_name, a.kind AS kind ${matching}
+      ORDER BY l.entity_id, l.role_code, l.sort_order, l.id
+      LIMIT ${page.limit} OFFSET ${page.offset}
+    `.catch(normalizePostgresError);
+    return { items: [...items], total: counts[0]?.total ?? 0 };
   }
 
   async listAlt(workspaceId: string, linkIds: readonly string[]) {

@@ -1,9 +1,11 @@
+import { allowsLink } from '@hyllahq/api-types/allowedAssetRoles';
 import { ORPCError } from '@orpc/server';
 import { found } from '../../utils/orpcHelpers';
 import { randomUUID } from 'node:crypto';
 import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChangeSetHandle } from '../history/historyService';
+import { rolesOfEntity } from '../entities/typeAssetRoles';
 import { entityChain } from '../values/valueService';
 import { isViewable } from '../workspace/recordAccess';
 import {
@@ -15,6 +17,7 @@ import {
 } from './assetLinkHistory';
 import { toAssets } from './assetService';
 import type { AssetLinkDb, AssetRoleDb } from './db/assetLinksDatabase';
+import type { AssetKind } from './db/assetsDatabase';
 import { resolveAssets } from './resolveAssets';
 
 /** What the changes of one request are written under; run it in the transaction that makes them. */
@@ -74,8 +77,9 @@ export const setAlt = async (
 
 /**
  * Makes room in a role that allows one link per level: the link that is there moves to the role
- * `demote_to`, or is unlinked when there is none, the asset is in it already or it does not take
- * the kind of asset. Returns the links the record has afterwards.
+ * `demote_to`, or is unlinked when there is none, the asset is in it already or the record does not
+ * take the kind of asset in it. `roles` are the ones the record accepts. Returns the links the
+ * record has afterwards.
  */
 const makeRoom = async (
   tx: DatabaseAdapter,
@@ -114,6 +118,36 @@ const makeRoom = async (
 
 export class LinkConflict extends Error {}
 
+/** A link that cannot be made; the message can be shown to the user. */
+export class LinkRefused extends Error {}
+
+/** Why a record does not accept a kind of asset in a role, or null; `roles` are the ones it accepts. */
+export const linkRefusal = (roles: readonly AssetRoleDb[], role: string, kind: AssetKind) => {
+  if (allowsLink(roles, role, kind)) return null;
+  return roles.some(one => one.code === role)
+    ? `Records of this type do not take a ${kind} in the role '${role}'`
+    : `Records of this type do not take assets in the role '${role}'`;
+};
+
+/** The roles the record accepts, which must take the asset in the role. */
+const requireAccepted = async (
+  tx: DatabaseAdapter,
+  workspaceId: string,
+  entityId: string,
+  assetId: string,
+  role: AssetRoleDb
+) => {
+  const roles = await rolesOfEntity(tx, workspaceId, entityId);
+  const asset = await tx.assets.getAsset(workspaceId, assetId);
+  if (asset === null) throw new LinkRefused('The asset is gone');
+  if (!role.kinds.includes(asset.kind)) {
+    throw new LinkRefused(`The role '${role.code}' does not take a ${asset.kind}`);
+  }
+  const refusal = linkRefusal(roles, role.code, asset.kind);
+  if (refusal !== null) throw new LinkRefused(refusal);
+  return new Map(roles.map(one => [one.code, one]));
+};
+
 /** Links an asset on a record, last in the role, making room first in a single role. */
 export const linkAsset = async (
   tx: DatabaseAdapter,
@@ -123,11 +157,11 @@ export const linkAsset = async (
   role: AssetRoleDb,
   id: string = randomUUID()
 ) => {
-  const roles = new Map((await tx.assetLinks.listRoles(context.workspaceId)).map(r => [r.code, r]));
   const own = await tx.assetLinks.listLinks(context.workspaceId, [entityId]);
   if (own.some(link => link.asset_id === assetId && link.role_code === role.code)) {
     throw new LinkConflict('The asset is already linked in this role');
   }
+  const roles = await requireAccepted(tx, context.workspaceId, entityId, assetId, role);
   const remaining = await makeRoom(tx, context, own, role, roles);
   const link: AssetLinkDb = {
     workspace_id: context.workspaceId,
@@ -144,9 +178,6 @@ export const linkAsset = async (
   return link;
 };
 
-/** A link that cannot be made; the message can be shown to the user. */
-export class LinkRefused extends Error {}
-
 /**
  * Links an asset on a record in a role unless it is linked there already, for links made in bulk.
  * `changes` is asked for only when there is something to link. Run it in a transaction, and
@@ -160,15 +191,12 @@ export const linkIfAbsent = async (
   const { workspaceId, entityId, assetId, roleCode } = target;
   const role = await tx.assetLinks.getRole(workspaceId, roleCode);
   if (role === null) throw new LinkRefused(`There is no asset role '${roleCode}'`);
-  const asset = await tx.assets.getAsset(workspaceId, assetId);
-  if (asset === null) throw new LinkRefused('The asset is gone');
-  if (!role.kinds.includes(asset.kind)) {
-    throw new LinkRefused(`The role '${role.code}' does not take a ${asset.kind}`);
-  }
   const own = await tx.assetLinks.listLinks(workspaceId, [entityId]);
   if (own.some(link => link.asset_id === assetId && link.role_code === role.code)) {
     return 'already_linked';
   }
+  // Before asking for the changes, so that a refused link opens no version
+  await requireAccepted(tx, workspaceId, entityId, assetId, role);
   await linkAsset(tx, await changes(), entityId, assetId, role);
   return 'linked';
 };
@@ -180,11 +208,11 @@ export const moveLink = async (
   link: AssetLinkDb,
   role: AssetRoleDb
 ) => {
-  const roles = new Map((await tx.assetLinks.listRoles(context.workspaceId)).map(r => [r.code, r]));
   const own = await tx.assetLinks.listLinks(context.workspaceId, [link.entity_id]);
   if (own.some(other => other.asset_id === link.asset_id && other.role_code === role.code)) {
     throw new LinkConflict('The asset is already linked in this role');
   }
+  const roles = await requireAccepted(tx, context.workspaceId, link.entity_id, link.asset_id, role);
   const remaining = await makeRoom(tx, context, own, role, roles, link.id);
   const moved = {
     ...link,
@@ -212,6 +240,7 @@ export const listEntityAssets = async (
     db.assetLinks.listHidden(workspaceId, chain),
     db.assetLinks.listRoles(workspaceId)
   ]);
+  const accepted = await rolesOfEntity(db, workspaceId, entityId);
   const singleRoles = new Set(roles.filter(role => role.single).map(role => role.code));
   // Nearest level first, then by role as configured; the order within a role is kept
   const roleOrder = new Map(roles.map((role, index) => [role.code, index]));
@@ -266,7 +295,8 @@ export const listEntityAssets = async (
             inherited: depth > 0,
             hidden_here,
             hidden_above,
-            effective
+            effective,
+            allowed: allowsLink(accepted, link.role_code, asset.kind)
           }
         ];
   });

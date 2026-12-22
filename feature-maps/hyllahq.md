@@ -274,6 +274,14 @@
       or the roles moving links to it do not fit is refused, such as removing a kind they use, or allowing only one
       link per level while a record has several.
 
+    - @id:hh.model.entity-type-asset-roles
+      Administrators can choose which asset roles the records of an entity type accept, and narrow the kinds of asset
+      (images, video, documents) in each. Variants follow their type. Other links are refused on the record, in bulk
+      linking, imports, proposals and received publications, and the Assets tab offers only the accepted roles. A new
+      type accepts no assets until roles are chosen; types from before this, and those of plugins, accept every role.
+      Assets that were linked before a type stopped accepting them stay in use, are marked on the Assets tab and are
+      listed on the entity type for review. A document is no longer required in a role that the type stops accepting.
+
     - @id:hh.model.category-trees
       Administrators can maintain category trees (a master taxonomy and channel-specific trees) for navigation and
       classification.
@@ -666,13 +674,15 @@
       Users with edit rights can link many files at once by naming them `<identifier>_<role>-<number>`, with an
       identifier from a chosen external system, a chosen separator and a default role for names without one. A preview
       shows the record and role each name matches, where roles can be chosen and files left out, before anything is
-      uploaded. A file the library already has is linked instead of added again, and failures are shown per file.
+      uploaded. Only the roles that the type of each record accepts can be chosen. A file the library already has is
+      linked instead of added again, and failures are shown per file.
 
     - @id:hh.assets.manage
       Users with edit rights can rename and tag an asset, replace its file, and delete it, which removes the file
       from storage. Anyone who can view data can download an asset's file. Files can be kept on disk or in
       S3-compatible storage (AWS S3, R2 and other providers), where downloads can be served directly from the bucket. A file of
-      a kind that a role of the asset's links does not take cannot replace the current one.
+      a kind that a role of the asset's links, or the type of a linked record, does not take cannot replace the
+      current one.
 
     - @id:hh.assets.links
       Users with edit rights can link an asset to a record in a role, on any level of its variant tree (model, colour,
@@ -1218,7 +1228,8 @@
     - @id:hh.assets.import-urls
       A column of an import can give the URLs of files to link on each record in a chosen asset role, separated by
       `|`. After the values are imported, a background job fetches the files, reuses those the library already has and
-      links them; it reports failures per row and URL. Only http and https addresses on public networks are fetched,
+      links them; it reports failures per row and URL, and fetches nothing for a role that the type of the record does
+      not accept. Only http and https addresses on public networks are fetched,
       including after redirects.
 
     - @id:hh.integration.json-sources

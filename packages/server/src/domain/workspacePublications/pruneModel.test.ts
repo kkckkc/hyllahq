@@ -89,6 +89,23 @@ describe('pruneModel', () => {
     expect(codes(prune(document, ['product/default']).asset_roles)).toEqual(['hero', 'extra']);
   });
 
+  it('keeps the roles that a type accepts as far as they are published', () => {
+    const named = {
+      ...document,
+      entity_types: document.entity_types!.map(item => ({
+        ...item,
+        asset_roles: [
+          { role: 'hero', kinds: null },
+          { role: 'unused', kinds: null }
+        ]
+      }))
+    };
+    expect(prune(named, ['product/default']).entity_types?.[0]?.asset_roles).toEqual([
+      { role: 'hero', kinds: null }
+    ]);
+    expect(prune(document, ['product/default']).entity_types?.[0]?.asset_roles).toBeNull();
+  });
+
   it('keeps the relation types in use, narrowed to the published types', () => {
     expect(prune(document, ['product/default']).relation_types).toEqual([
       relationType('made_of', ['product'], ['brand'])

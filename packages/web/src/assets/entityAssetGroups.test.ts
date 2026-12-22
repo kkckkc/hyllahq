@@ -47,6 +47,7 @@ const item = (id: string, overrides: Partial<EntityAsset> = {}): EntityAsset => 
   hidden_here: false,
   hidden_above: false,
   effective: true,
+  allowed: true,
   ...overrides
 });
 

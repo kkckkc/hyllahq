@@ -1131,6 +1131,8 @@ export const EntityDetailPage = ({
             <StructuralEditContext.Provider value={structural}>
               <EntityAssetsPanel
                 entityId={entityId}
+                entityTypeId={entityTypeId}
+                typeAssetRoles={entityType?.asset_roles ?? null}
                 treeItems={inTree ? treeItems : []}
                 attributes={attributes.data ?? []}
                 canEdit={canEdit}

@@ -1,13 +1,15 @@
+import { allowsLink, narrowRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import {
   assetLinksContract,
+  type AssetUsage,
   type BulkLinkResult,
   type FileMatchResult
 } from '@hyllahq/api-types/assetLinksContract';
-import { ASSET_CONTENT_TYPES } from '@hyllahq/api-types/assetsContract';
+import { ASSET_CONTENT_TYPES, ASSET_KINDS } from '@hyllahq/api-types/assetsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
-import type { AuthenticatedEvent } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
@@ -15,6 +17,7 @@ import {
   refreshAllCompleteness,
   refreshCompletenessBelow
 } from '../completeness/completenessService';
+import { pruneTypeRoles, rolesOfType } from '../entities/typeAssetRoles';
 import { openChangeSet } from '../history/historyService';
 import { entityDepth, readTitles } from '../variants/variantTree';
 import { valueReachesOf, viewableLocales, visibleTo } from '../workspace/recordAccess';
@@ -195,6 +198,15 @@ const router = base.router({
         ...new Set(matches.flatMap(({ match }) => ('entityId' in match ? [match.entityId] : [])))
       ];
       const loaded = await Promise.all(ids.map(id => db.entities.getEntity(workspace, id)));
+      const typeIds = new Map(
+        loaded.flatMap(entity => (entity ? [[entity.id, entity.entity_type_id] as const] : []))
+      );
+      const acceptedRoles = new Map<string, Promise<AssetRoleDb[]>>();
+      const acceptedBy = (typeId: string) => {
+        const accepted = acceptedRoles.get(typeId) ?? rolesOfType(db, workspace, typeId);
+        acceptedRoles.set(typeId, accepted);
+        return accepted;
+      };
       const seen = new Set(
         (
           await visibleTo(
@@ -232,6 +244,7 @@ const router = base.router({
           name,
           identifier: match.identifier,
           entity_id: null,
+          entity_type_id: null,
           title: null,
           role: null,
           order: 0,
@@ -244,7 +257,9 @@ const router = base.router({
         }
         // A record the caller cannot see is as good as none
         if (!seen.has(match.entityId)) continue;
+        const typeId = typeIds.get(match.entityId)!;
         result.entity_id = match.entityId;
+        result.entity_type_id = typeId;
         result.title = titles.get(match.entityId) ?? match.entityId;
         if (match.status === 'matched') {
           result.role = match.roleCode;
@@ -261,11 +276,13 @@ const router = base.router({
               ? match.status === 'unknown_role'
                 ? 'unknown_role'
                 : 'no_role'
-              : !role.kinds.includes(kind)
-                ? 'role_kind_mismatch'
-                : (await isLinked(match.entityId, role.code, name))
-                  ? 'already_linked'
-                  : 'ok';
+              : !(await acceptedBy(typeId)).some(accepted => accepted.code === role.code)
+                ? 'role_not_allowed'
+                : !allowsLink(await acceptedBy(typeId), role.code, kind)
+                  ? 'role_kind_mismatch'
+                  : (await isLinked(match.entityId, role.code, name))
+                    ? 'already_linked'
+                    : 'ok';
       }
       return results;
     }),
@@ -378,6 +395,14 @@ const router = base.router({
         await validateRole(tx, input.workspace, updated);
         await validateRoleChange(tx, input.workspace, existing, updated);
         await tx.assetLinks.updateRole(updated);
+        if (existing.kinds.some(kind => !updated.kinds.includes(kind))) {
+          await pruneTypeRoles(
+            tx,
+            auditContextOf(context.event, input.workspace),
+            input.workspace,
+            updated
+          );
+        }
         // Which inherited links are effective depends on `single`
         if (updated.single !== existing.single || updated.alt_required !== existing.alt_required) {
           await refreshAllCompleteness(tx, input.workspace);
@@ -389,7 +414,16 @@ const router = base.router({
     delete: base.assetRoles.delete.handler(async ({ input, context }) => {
       await requireRole(context.db, input.workspace, input.role);
       try {
-        await context.db.assetLinks.deleteRole(input.workspace, input.role);
+        await writing(context, input.workspace, async tx => {
+          await tx.assetLinks.deleteRole(input.workspace, input.role);
+          await pruneTypeRoles(
+            tx,
+            auditContextOf(context.event, input.workspace),
+            input.workspace,
+            // Gone, so it takes nothing
+            { code: input.role, kinds: [] }
+          );
+        });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'foreign') {
           throw new ORPCError('CONFLICT', {
@@ -533,46 +567,96 @@ const router = base.router({
     })
   },
 
+  disallowedAssetLinks: {
+    list: base.disallowedAssetLinks.list.handler(async ({ input, context }) => {
+      const { workspace, id, limit, offset } = input;
+      await requireWorkspace(context.db, workspace);
+      const type = found(
+        await context.db.entities.getEntityType(workspace, id),
+        'Entity type not found'
+      );
+      if (type.asset_roles === null) return { items: [], total: 0, restricted: 0 };
+      const roles = await context.db.assetLinks.listRoles(workspace);
+      const accepted = narrowRoles(roles, type.asset_roles);
+      const pairs = roles.flatMap(role =>
+        ASSET_KINDS.filter(kind => !allowsLink(accepted, role.code, kind)).map(kind => ({
+          role: role.code,
+          kind
+        }))
+      );
+      const page = await context.db.assetLinks.listLinksOfType(workspace, id, pairs, {
+        limit,
+        offset
+      });
+      const items = await describeLinks(context, workspace, page.items);
+      return {
+        items: items.map(({ link, usage }) => ({
+          ...usage,
+          asset_id: link.asset_id,
+          asset_name: link.asset_name,
+          kind: link.kind
+        })),
+        total: page.total,
+        restricted: page.items.length - items.length
+      };
+    })
+  },
+
   assetUsage: {
     list: base.assetUsage.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       found(await context.db.assets.getAsset(input.workspace, input.id), 'Asset not found');
       const links = await context.db.assetLinks.listLinksOfAsset(input.workspace, input.id);
-      const { access } = context.event.context;
-      const loaded = await Promise.all(
-        [...new Set(links.map(link => link.entity_id))].map(id =>
-          context.db.entities.getEntity(input.workspace, id)
-        )
-      );
-      const visibleEntities = await visibleTo(
-        context.db,
-        access!,
-        loaded.flatMap(entity => (entity ? [entity] : []))
-      );
-      const seen = new Set(visibleEntities.map(entity => entity.id));
-      const typeOf = new Map(visibleEntities.map(entity => [entity.id, entity.entity_type_id]));
-      const visible = links.filter(link => seen.has(link.entity_id));
-      const titles = await readTitles(
-        context.db,
-        input.workspace,
-        [...seen],
-        await valueReachesOf(context.db, access!, input.workspace, [...seen])
-      );
-      const items = [];
-      for (const link of visible) {
-        items.push({
-          link_id: link.id,
-          entity_id: link.entity_id,
-          entity_type_id: typeOf.get(link.entity_id)!,
-          title: titles.get(link.entity_id) ?? link.entity_id,
-          level: await entityDepth(context.db, input.workspace, link.entity_id),
-          role: link.role_code
-        });
-      }
-      return { items, restricted: links.length - visible.length };
+      const items = await describeLinks(context, input.workspace, links);
+      return {
+        items: items.map(({ usage }) => usage),
+        restricted: links.length - items.length
+      };
     })
   }
 });
+
+/** The links on records the caller can see, each with where it is. */
+const describeLinks = async <L extends AssetLinkDb>(
+  { db, event }: Context,
+  workspace: string,
+  links: readonly L[]
+): Promise<{ link: L; usage: AssetUsage }[]> => {
+  const access = event.context.access!;
+  const loaded = await Promise.all(
+    [...new Set(links.map(link => link.entity_id))].map(id => db.entities.getEntity(workspace, id))
+  );
+  const visible = await visibleTo(
+    db,
+    access,
+    loaded.flatMap(entity => (entity ? [entity] : []))
+  );
+  const typeOf = new Map(visible.map(entity => [entity.id, entity.entity_type_id]));
+  const seen = [...typeOf.keys()];
+  const titles = await readTitles(
+    db,
+    workspace,
+    seen,
+    await valueReachesOf(db, access, workspace, seen)
+  );
+  const described = [];
+  for (const link of links) {
+    const entity_type_id = typeOf.get(link.entity_id);
+    if (entity_type_id === undefined) continue;
+    described.push({
+      link,
+      usage: {
+        link_id: link.id,
+        entity_id: link.entity_id,
+        entity_type_id,
+        title: titles.get(link.entity_id) ?? link.entity_id,
+        level: await entityDepth(db, workspace, link.entity_id),
+        role: link.role_code
+      }
+    });
+  }
+  return described;
+};
 
 /** Runs changes under one change set, so that a request is one version of each record it changes. */
 const writing = <T>(
@@ -600,6 +684,7 @@ const writing = <T>(
       if (error instanceof LinkConflict) {
         throw new ORPCError('CONFLICT', { message: error.message });
       }
+      if (error instanceof LinkRefused) throw badRequest(error.message);
       throw error;
     });
 

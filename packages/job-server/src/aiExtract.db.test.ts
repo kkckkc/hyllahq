@@ -171,7 +171,7 @@ beforeEach(async () => {
     .join('; ');
   typeId = (
     await json<{ id: string }>(
-      call('POST', `${base}/entity-types`, { code: 'product', label: 'Product' })
+      call('POST', `${base}/entity-types`, { code: 'product', label: 'Product', asset_roles: null })
     )
   ).id;
   const group = randomUUID();

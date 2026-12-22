@@ -25,25 +25,34 @@ import {
 } from './entitiesDatabase';
 import type { AttributeFilter, FacetValue } from '@hyllahq/api-types/entitiesContract';
 
+// JSON is kept in a TEXT column, as in SQLite, so both drivers store the same thing
+type EntityTypeRow = Omit<EntityTypeDb, 'asset_roles'> & { asset_roles: string | null };
+
+const toEntityType = (row: EntityTypeRow): EntityTypeDb => ({
+  ...row,
+  asset_roles: row.asset_roles === null ? null : JSON.parse(row.asset_roles)
+});
+
 export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements EntitiesDatabase {
   async listEntityTypes(workspaceId: string) {
-    return await this.sql<EntityTypeDb[]>`
+    const rows = await this.sql<EntityTypeRow[]>`
       SELECT * FROM entity_type WHERE workspace_id = ${workspaceId} ORDER BY sort_order, code
     `.catch(normalizePostgresError);
+    return rows.map(toEntityType);
   }
 
   async getEntityType(workspaceId: string, id: string) {
-    const rows = await this.sql<EntityTypeDb[]>`
+    const rows = await this.sql<EntityTypeRow[]>`
       SELECT * FROM entity_type WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
-    return rows[0] ?? null;
+    return rows[0] ? toEntityType(rows[0]) : null;
   }
 
   async getEntityTypeByCode(workspaceId: string, code: string) {
-    const rows = await this.sql<EntityTypeDb[]>`
+    const rows = await this.sql<EntityTypeRow[]>`
       SELECT * FROM entity_type WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
-    return rows[0] ?? null;
+    return rows[0] ? toEntityType(rows[0]) : null;
   }
 
   async nextEntityTypeSortOrder(workspaceId: string) {
@@ -55,7 +64,11 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   }
 
   async createEntityType(entityType: NewEntityTypeDb) {
-    const row = { ...entityType, icon: entityType.icon ?? null };
+    const row = {
+      ...entityType,
+      icon: entityType.icon ?? null,
+      asset_roles: entityType.asset_roles ? JSON.stringify(entityType.asset_roles) : null
+    };
     await this.sql`INSERT INTO entity_type ${this.sql(row)}`.catch(normalizePostgresError);
   }
 
@@ -64,6 +77,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       UPDATE entity_type SET label = COALESCE(${update.label ?? null}, label),
         sort_order = COALESCE(${update.sort_order ?? null}, sort_order),
         icon = CASE WHEN ${update.icon !== undefined} THEN ${update.icon ?? null} ELSE icon END,
+        asset_roles = CASE WHEN ${update.asset_roles !== undefined}
+          THEN ${update.asset_roles ? JSON.stringify(update.asset_roles) : null}
+          ELSE asset_roles END,
         updated_at = ${update.updated_at}
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);

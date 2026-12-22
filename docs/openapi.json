@@ -29412,6 +29412,50 @@
                       "default_family_id": {
                         "type": "string"
                       },
+                      "asset_roles": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "role": {
+                                  "type": "string",
+                                  "description": "The code of the asset role"
+                                },
+                                "kinds": {
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "enum": [
+                                          "image",
+                                          "video",
+                                          "document"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                                }
+                              },
+                              "required": [
+                                "role",
+                                "kinds"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                      },
                       "warnings": {
                         "type": "array",
                         "items": {
@@ -29440,6 +29484,7 @@
                       "plugin",
                       "base_group_ids",
                       "default_family_id",
+                      "asset_roles",
                       "sort_order",
                       "created_at",
                       "updated_at"
@@ -29529,6 +29574,51 @@
                       "type": "string"
                     },
                     "default": []
+                  },
+                  "asset_roles": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "description": "The code of the asset role"
+                            },
+                            "kinds": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "enum": [
+                                      "image",
+                                      "video",
+                                      "document"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "kinds"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": [],
+                    "description": "The asset roles records of the type accept. A new type accepts none unless they are given; null accepts every role"
                   },
                   "sort_order": {
                     "type": "integer",
@@ -29630,6 +29720,50 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -29658,6 +29792,7 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "asset_roles",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -29777,6 +29912,50 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -29805,6 +29984,7 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "asset_roles",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -29896,6 +30076,50 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "asset_roles": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "description": "The code of the asset role"
+                            },
+                            "kinds": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "enum": [
+                                      "image",
+                                      "video",
+                                      "document"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "kinds"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Links there already in a role or kind that is no longer accepted are kept, and listed by `disallowed-asset-links`. Documents required in a role that no longer takes them stop being required, which `warnings` tells"
                   },
                   "sort_order": {
                     "type": "integer",
@@ -29993,6 +30217,50 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -30021,6 +30289,7 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "asset_roles",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -38931,6 +39200,10 @@
                           "effective": {
                             "type": "boolean",
                             "description": "The record has the asset: the link is not hidden and, in a role with one link per level, no link on a nearer level takes its place"
+                          },
+                          "allowed": {
+                            "type": "boolean",
+                            "description": "The entity type accepts the kind of asset in the role. A link from before the type stopped accepting it is kept, and works as before"
                           }
                         },
                         "required": [
@@ -38945,7 +39218,8 @@
                           "inherited",
                           "hidden_here",
                           "hidden_above",
-                          "effective"
+                          "effective",
+                          "allowed"
                         ]
                       }
                     },
@@ -97900,6 +98174,17 @@
                           }
                         ]
                       },
+                      "entity_type_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The type of the record, which limits its roles"
+                      },
                       "title": {
                         "anyOf": [
                           {
@@ -97935,6 +98220,7 @@
                           "unknown_record",
                           "unknown_role",
                           "no_role",
+                          "role_not_allowed",
                           "role_kind_mismatch",
                           "unsupported_type",
                           "already_linked",
@@ -97948,6 +98234,7 @@
                       "name",
                       "identifier",
                       "entity_id",
+                      "entity_type_id",
                       "title",
                       "role",
                       "order",
@@ -98910,6 +99197,10 @@
                       "effective": {
                         "type": "boolean",
                         "description": "The record has the asset: the link is not hidden and, in a role with one link per level, no link on a nearer level takes its place"
+                      },
+                      "allowed": {
+                        "type": "boolean",
+                        "description": "The entity type accepts the kind of asset in the role. A link from before the type stopped accepting it is kept, and works as before"
                       }
                     },
                     "required": [
@@ -98924,7 +99215,8 @@
                       "inherited",
                       "hidden_here",
                       "hidden_above",
-                      "effective"
+                      "effective",
+                      "allowed"
                     ]
                   }
                 }
@@ -99437,6 +99729,144 @@
                   },
                   "required": [
                     "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entity-types/{id}/disallowed-asset-links": {
+      "get": {
+        "operationId": "disallowedAssetLinks.list",
+        "description": "The links of records of the type in a role, or of a kind of asset, that the type does not accept. They were made before it stopped accepting them, and are kept until they are moved or unlinked\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The entity type"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "link_id": {
+                            "type": "string"
+                          },
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string",
+                            "description": "The type of the record, to link to it"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "Display title of the record"
+                          },
+                          "level": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "0 for a model, 1 for its colours, and so on"
+                          },
+                          "role": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          },
+                          "asset_id": {
+                            "type": "string"
+                          },
+                          "asset_name": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "image",
+                              "video",
+                              "document"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "link_id",
+                          "entity_id",
+                          "entity_type_id",
+                          "title",
+                          "level",
+                          "role",
+                          "asset_id",
+                          "asset_name",
+                          "kind"
+                        ]
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Every such link, also those that are not listed"
+                    },
+                    "restricted": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Links of this page on records the user cannot see, which are not listed"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "restricted"
                   ]
                 }
               }
@@ -110439,6 +110869,49 @@
                               "maxLength": 200
                             }
                           },
+                          "asset_roles": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "role": {
+                                      "type": "string",
+                                      "description": "The code of the asset role"
+                                    },
+                                    "kinds": {
+                                      "anyOf": [
+                                        {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "enum": [
+                                              "image",
+                                              "video",
+                                              "document"
+                                            ],
+                                            "type": "string"
+                                          }
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                                    }
+                                  },
+                                  "required": [
+                                    "role",
+                                    "kinds"
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "requirements": {
                             "type": "array",
                             "items": {
@@ -112362,6 +112835,49 @@
                                 "minLength": 1,
                                 "maxLength": 200
                               }
+                            },
+                            "asset_roles": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "role": {
+                                        "type": "string",
+                                        "description": "The code of the asset role"
+                                      },
+                                      "kinds": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                              "enum": [
+                                                "image",
+                                                "video",
+                                                "document"
+                                              ],
+                                              "type": "string"
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                                      }
+                                    },
+                                    "required": [
+                                      "role",
+                                      "kinds"
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "requirements": {
                               "type": "array",
@@ -114483,6 +114999,49 @@
                                 "minLength": 1,
                                 "maxLength": 200
                               }
+                            },
+                            "asset_roles": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "role": {
+                                        "type": "string",
+                                        "description": "The code of the asset role"
+                                      },
+                                      "kinds": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                              "enum": [
+                                                "image",
+                                                "video",
+                                                "document"
+                                              ],
+                                              "type": "string"
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                                      }
+                                    },
+                                    "required": [
+                                      "role",
+                                      "kinds"
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "requirements": {
                               "type": "array",

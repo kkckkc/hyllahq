@@ -108,6 +108,8 @@ export const compileDraft = (current: ModelDocument, draft: ModelDraft) => {
       icon: null,
       sort_order: nextOrder(types),
       plugin: null,
+      // As any new type, until roles are chosen for it
+      asset_roles: [],
       base_groups: [],
       requirements: []
     });

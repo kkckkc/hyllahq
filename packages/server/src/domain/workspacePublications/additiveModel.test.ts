@@ -112,6 +112,37 @@ describe('additiveModel', () => {
     expect(additiveModel(mine, theirs, theirs).changed).toBe(false);
   });
 
+  it('adds roles to a type that names its roles, without widening or limiting what it chose', () => {
+    const accepting = (asset_roles: ReturnType<typeof type>['asset_roles']) =>
+      model({
+        asset_roles: [assetRole('main'), assetRole('gallery')],
+        entity_types: [{ ...type('product'), asset_roles }]
+      });
+    const rolesAfter = (...models: Parameters<typeof additiveModel>) =>
+      additiveModel(...models).document.entity_types![0]!.asset_roles;
+    const main = { role: 'main', kinds: null };
+    const gallery = { role: 'gallery', kinds: null };
+
+    expect(rolesAfter(accepting([main]), accepting([main, gallery]), null)).toEqual([
+      main,
+      gallery
+    ]);
+    // Removed here since the last version, or accepted upstream all along
+    const both = accepting([main, gallery]);
+    expect(rolesAfter(accepting([main]), both, both)).toEqual([main]);
+    expect(rolesAfter(accepting([main]), both, accepting(null))).toEqual([main]);
+    expect(rolesAfter(accepting(null), both, null)).toBeNull();
+    expect(rolesAfter(accepting([main]), accepting(null), null)).toEqual([main]);
+    // A new type, with a kind that the role does not take here
+    expect(
+      rolesAfter(
+        model({ asset_roles: [assetRole('main')], entity_types: [] }),
+        accepting([{ role: 'main', kinds: ['video'] }, gallery]),
+        null
+      )
+    ).toEqual([gallery]);
+  });
+
   it('adds relation types that are missing and leaves the others as they are', () => {
     const theirs = model({
       ...published,
