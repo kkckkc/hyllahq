@@ -20,6 +20,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { currentUserQuery } from '../auth/session';
+import { NotificationSettings } from '../notifications/NotificationSettings';
 import { effectivePreferences } from '../i18n/browserPreferences';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
@@ -155,6 +156,13 @@ export const AccountPage = () => {
           </Button>
         </FormActions>
       </Form>
+      <section className={styles.notifications} aria-labelledby="notification-settings">
+        <h2 id="notification-settings" className={styles.heading}>
+          {t('notifications.notifyMeAbout')}
+        </h2>
+        <p className={styles.hint}>{t('account.notificationsHint')}</p>
+        <NotificationSettings />
+      </section>
     </div>
   );
 };

@@ -7,19 +7,16 @@ export type NavContext = {
   user: { is_admin: boolean; can_manage_users: boolean } | undefined;
 };
 
-export type PageSection = 'top' | 'products' | 'manage' | 'system' | 'settings';
+/**
+ * `inbox` holds the pages the Inbox opens, such as the full review of changes. They have no entry
+ * in the sidebar but the command palette finds them.
+ */
+export type PageSection = 'top' | 'inbox' | 'products' | 'manage' | 'system' | 'settings';
 
-export type NavGroupId = 'inbox' | 'model' | 'distribution' | 'quality' | 'data';
+export type NavGroupId = 'model' | 'distribution' | 'quality' | 'data';
 
 /** Pages that share one sidebar entry, which folds out to list them. */
 export const NAV_GROUPS = [
-  {
-    id: 'inbox',
-    section: 'top',
-    get label() {
-      return t('common.inbox');
-    }
-  },
   {
     id: 'model',
     section: 'manage',
@@ -55,8 +52,6 @@ export type NavGroup = (typeof NAV_GROUPS)[number];
 type Page = {
   id: string;
   label: string;
-  /** A label for the page in the list under its group, when it differs from `label`. */
-  childLabel?: string;
   section: PageSection;
   /** The sidebar entry the page shares with others; the page then has the section of the group. */
   group?: NavGroupId;
@@ -90,11 +85,7 @@ export const PAGES = [
     get label() {
       return t('common.inbox');
     },
-    get childLabel() {
-      return t('navigation.notifications');
-    },
     section: 'top',
-    group: 'inbox',
     to: '/$workspace/inbox',
     get keywords() {
       return t('navigation.keywordsInbox');
@@ -105,8 +96,7 @@ export const PAGES = [
     get label() {
       return t('common.changes');
     },
-    section: 'top',
-    group: 'inbox',
+    section: 'inbox',
     to: '/$workspace/changes'
   },
   {
@@ -114,8 +104,7 @@ export const PAGES = [
     get label() {
       return t('common.conflicts');
     },
-    section: 'top',
-    group: 'inbox',
+    section: 'inbox',
     to: '/$workspace/conflicts'
   },
   {
@@ -123,8 +112,7 @@ export const PAGES = [
     get label() {
       return t('tasks.heading');
     },
-    section: 'top',
-    group: 'inbox',
+    section: 'inbox',
     to: '/$workspace/tasks',
     visible: ({ access }: NavContext) =>
       access !== undefined && authorizeSomewhere(access, 'data.view')
@@ -497,10 +485,6 @@ export const visiblePages = (context: NavContext) =>
 
 export const groupOf = (page: NavPage): NavGroupId | undefined =>
   'group' in page ? page.group : undefined;
-
-/** The label of a page in the list under its group. */
-export const childLabel = (page: NavPage): string =>
-  'childLabel' in page ? page.childLabel : page.label;
 
 /** The pages of a group the user may see, in the order they are listed. */
 export const groupPages = (context: NavContext, group: NavGroupId) =>

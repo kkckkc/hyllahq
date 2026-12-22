@@ -12,8 +12,5 @@ export const routes: Translation<typeof en.routes> = {
   allWorkspaces: 'Alla arbetsytor',
   goodMorning: 'God morgon',
   goodAfternoon: 'God eftermiddag',
-  goodEvening: 'God kväll',
-  unitUnread: 'olästa',
-  unitToApprove: 'att godkänna',
-  unitToReview: 'att granska'
+  goodEvening: 'God kväll'
 };

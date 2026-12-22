@@ -10,33 +10,19 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
-import { useToast } from '@hyllahq/components/Toast';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCanSomewhere } from '../auth/workspaceAccess';
 import { displayValue } from '../catalog/levelAttributes';
-import { describeProvenance, sourceLabel } from '../catalog/valueProvenance';
+import { sourceLabel } from '../catalog/valueProvenance';
+import { InboxEyebrow } from '../routes/InboxEyebrow';
 import { PageHeader } from '../routes/PageHeader';
-import { conflictScope, resolutionActions, resolvedMessage, statusLabels } from './conflictFormat';
-import {
-  CONFLICT_PAGE_SIZE,
-  type ConflictsSearch,
-  conflictsQuery,
-  useResolveConflict
-} from './conflictQueries';
+import { conflictScope, resolutionActions, statusLabels } from './conflictFormat';
+import { CONFLICT_PAGE_SIZE, type ConflictsSearch, conflictsQuery } from './conflictQueries';
+import { useSettleConflict, Written } from './ConflictReview';
 import styles from './ConflictsPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-
-const Written = ({ provenance }: { provenance: ValueConflict['manual_provenance'] }) => {
-  if (!provenance) return null;
-  const details = describeProvenance(provenance);
-  return (
-    <span className={styles.muted} title={details.at}>
-      {details.writer}, {details.when}
-    </span>
-  );
-};
 
 /** One conflict: the record and attribute, both values, and the ways to settle it. */
 const ConflictRow = ({
@@ -135,10 +121,9 @@ export const ConflictsPage = ({
   onSearchChange: (search: ConflictsSearch) => void;
 }) => {
   const workspace = useWorkspaceId();
-  const toasts = useToast();
   const canResolve = useCanSomewhere('data.edit');
   const conflicts = useQuery(conflictsQuery(workspace, search));
-  const resolve = useResolveConflict();
+  const { pending, settle } = useSettleConflict();
 
   const status = search.status ?? 'open';
   const page = search.page ?? 1;
@@ -147,27 +132,10 @@ export const ConflictsPage = ({
   const last = Math.min(page * CONFLICT_PAGE_SIZE, total);
   const goTo = (next: number) => onSearchChange({ ...search, page: next <= 1 ? undefined : next });
 
-  const onResolve = (
-    conflict: ValueConflict,
-    resolution: (typeof resolutionActions)[number]['resolution']
-  ) =>
-    resolve.mutate(
-      { id: conflict.id, resolution, revision: conflict.revision },
-      {
-        onSuccess: () => toasts.add({ title: resolvedMessage(resolution, conflict.source) }),
-        onError: error =>
-          toasts.add({
-            title: t('common.couldNotResolveTheConflict'),
-            description: errorMessage(error),
-            type: 'danger'
-          })
-      }
-    );
-
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow={t('common.dataInOut')}
+        eyebrow={<InboxEyebrow />}
         title={t('common.conflicts')}
         subtitle={t('conflicts.upstreamChangesToValuesSet')}
       />
@@ -234,8 +202,8 @@ export const ConflictsPage = ({
                     key={conflict.id}
                     conflict={conflict}
                     canResolve={canResolve}
-                    pending={resolve.isPending}
-                    onResolve={resolution => onResolve(conflict, resolution)}
+                    pending={pending}
+                    onResolve={resolution => settle(conflict, resolution)}
                   />
                 ))}
               </TableBody>

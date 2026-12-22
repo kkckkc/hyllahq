@@ -1,6 +1,5 @@
 export const navigation = {
   home: 'Home',
-  notifications: 'Notifications',
   dataQuality: 'Data quality',
   unitWaiting: 'waiting for you',
   pagesOf: 'Pages in {{group}}',

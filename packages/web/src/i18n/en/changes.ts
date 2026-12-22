@@ -51,7 +51,6 @@ export const changes = {
   viewAll: 'All requests',
   approvedAndApplied: 'Approved and applied',
   backToDraft: 'Back to a draft',
-  data: 'Data',
   heldBack_one: '{{count, num}} change will be held back until it is approved.',
   heldBack_other: '{{count, num}} changes will be held back until they are approved.'
 };

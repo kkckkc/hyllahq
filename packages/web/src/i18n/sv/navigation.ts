@@ -3,7 +3,6 @@ import type { Translation } from '../translation';
 
 export const navigation: Translation<typeof en.navigation> = {
   home: 'Start',
-  notifications: 'Aviseringar',
   dataQuality: 'Datakvalitet',
   unitWaiting: 'väntar på dig',
   pagesOf: 'Sidor i {{group}}',

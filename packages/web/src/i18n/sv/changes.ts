@@ -53,7 +53,6 @@ export const changes: Translation<typeof en.changes> = {
   viewAll: 'Alla förslag',
   approvedAndApplied: 'Godkänt och infört',
   backToDraft: 'Tillbaka till utkast',
-  data: 'Data',
   heldBack_one: '{{count, num}} ändring hålls tillbaka tills den är godkänd.',
   heldBack_other: '{{count, num}} ändringar hålls tillbaka tills de är godkända.'
 };
