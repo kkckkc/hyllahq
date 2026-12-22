@@ -307,6 +307,19 @@ describe('roles limited to attribute groups', () => {
     expect((await call('GET', path(nor, title, 'en'), undefined, cookie)).status).toBe(403);
   });
 
+  it('does not tell of changes to other attributes by a history filter or export', async () => {
+    const { cookie } = await userWith('marketing', [{ role: 'editor', attribute_groups: [copy] }]);
+    const get = (query: string, who = cookie) =>
+      call('GET', `${base}/entities/${swe}/${query}`, undefined, who);
+    const hidden = await (await get('history?field=weight', admin)).json();
+    expect(hidden).toMatchObject({ total: 1 });
+    expect(await (await get('history?field=weight')).json()).toEqual({ items: [], total: 0 });
+    expect(await (await get('history?field=title')).json()).toMatchObject({ total: 2 });
+    const text = await (await get('history-export?format=jsonl')).text();
+    expect(text).toContain('Chair');
+    expect(text).not.toContain('weight-swe');
+  });
+
   it('leaves other attributes out of search, titles and the history', async () => {
     const { cookie } = await userWith('technical', [{ role: 'editor', attribute_groups: [tech] }]);
     const search = async (q: string) =>

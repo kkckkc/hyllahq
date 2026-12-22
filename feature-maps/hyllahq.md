@@ -634,6 +634,12 @@
       that asset has since been removed, including by a duplicate merge, the restore fails and changes nothing. Reading
       history needs access to the record. Alt-text changes are shown and counted only at locales the reader can access
       on that record. Restoring needs permission to edit the record.
+      The versions and their changes can be filtered by where a change came from (people, ERP and imports, AI, rules)
+      and by the name of the field. Changes through an API token count as imports, and what a rule derived from a
+      person's edit counts as the rule's.
+    - @id:hh.catalog.history-export
+      Anyone who can see a record can download its history from the History tab, with the filters set there, as CSV or
+      JSON lines. The file holds only what they can read, and names other users only to those who manage members.
 
     - @id:hh.catalog.audit-log
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,

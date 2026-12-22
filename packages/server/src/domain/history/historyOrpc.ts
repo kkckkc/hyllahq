@@ -1,5 +1,9 @@
-import { scopeOf } from '@hyllahq/api-types/permissions';
-import { historyContract, type HistoryVersion } from '@hyllahq/api-types/historyContract';
+import { authorize, scopeOf } from '@hyllahq/api-types/permissions';
+import {
+  historyContract,
+  type HistoryFilter,
+  type HistoryVersion
+} from '@hyllahq/api-types/historyContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -17,6 +21,9 @@ import {
   viewableLocales,
   viewableValues
 } from '../workspace/recordAccess';
+import { EXPORT_CONTENT_TYPES } from '../audit/auditExport';
+import { historyFile } from './historyExport';
+import { createMatcher, toVersions } from './historyFilter';
 import { netChanges, parseValueTargetKey, stateAt, summarize } from './historyService';
 import { NEWEST, RestoreError, restoreEntity } from './restoreService';
 
@@ -79,11 +86,65 @@ const readable = async <T extends { kind: string; target_key: string }>(
   });
 };
 
+const attributeLabels = async (db: DatabaseAdapter, workspace: string) => {
+  const attributes = await db.attributes.listAttributes(workspace, true);
+  const labels = new Map(attributes.map(attribute => [attribute.id, attribute.label]));
+  return (id: string) => labels.get(id);
+};
+
+/** Tells which changes a filter keeps; null when it has nothing to leave out. */
+const matcherOf = async (db: DatabaseAdapter, workspace: string, filter: HistoryFilter) =>
+  createMatcher(filter, filter.field ? await attributeLabels(db, workspace) : () => undefined);
+
+/**
+ * The versions of the record and those merged into it, with the changes the user can read and the
+ * filter keeps. What cannot be read goes first, so that a filter does not tell that it is there.
+ */
+const readVersions = async (
+  context: Context,
+  input: { workspace: string; id: string } & HistoryFilter,
+  ids: string[]
+) => {
+  const matches = await matcherOf(context.db, input.workspace, input);
+  const log = await context.db.history.listChangeLog(
+    input.workspace,
+    ids,
+    await readableLocales(context, input)
+  );
+  const visible = new Set(await readable(context, input.workspace, input.id, log));
+  return toVersions(log, input.id)
+    .map(({ version, changes }) => ({
+      version,
+      changes: changes.filter(
+        change => visible.has(change) && (matches === null || matches(change, version))
+      )
+    }))
+    .filter(({ changes }) => changes.length > 0);
+};
+
 const router = base.router({
   history: {
     list: base.history.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const { ids, lastMerge } = await mergedRecords(context.db, input.workspace, input.id);
+      if (input.source !== undefined || input.field?.trim()) {
+        const matching = await readVersions(context, input, ids);
+        return {
+          items: matching
+            .slice(input.offset, input.offset + input.limit)
+            .map(({ version, changes }) => ({
+              ...toVersion({ ...version, change_count: changes.length }, lastMerge),
+              summary: summarize(
+                changes.map(change => ({
+                  ...change,
+                  had_old: change.old_value !== null,
+                  has_new: change.new_value !== null
+                }))
+              )
+            })),
+          total: matching.length
+        };
+      }
       const locales = await readableLocales(context, input);
       const { items, total } = await context.db.history.listVersions(
         input.workspace,
@@ -130,9 +191,15 @@ const router = base.router({
         ),
         'Version not found'
       );
-      const changes = await readable(context, input.workspace, input.id, result.changes);
+      const matches = await matcherOf(context.db, input.workspace, input);
+      const changes = (await readable(context, input.workspace, input.id, result.changes)).filter(
+        change => matches === null || matches(change, result.version)
+      );
       return {
-        version: toVersion(result.version, lastMerge),
+        version: toVersion(
+          matches === null ? result.version : { ...result.version, change_count: changes.length },
+          lastMerge
+        ),
         changes: changes.map(toChange)
       };
     }),
@@ -176,23 +243,65 @@ const router = base.router({
           message: '`from` must be before `to`'
         });
       }
+      const to = input.to ?? NEWEST;
+      const locales = await readableLocales(context, input);
+      const matches = await matcherOf(context.db, input.workspace, input);
       const changes = await context.db.history.listChangesBetween(
         input.workspace,
         input.id,
         input.from,
-        input.to ?? NEWEST,
-        await readableLocales(context, input)
+        to,
+        locales
       );
+      const net = await readable(context, input.workspace, input.id, netChanges(changes));
+      const targetOf = (change: { kind: string; target_key: string }) =>
+        `${change.kind}\u0000${change.target_key}`;
+      // A net change can span versions, so it is kept when any change it is made of matches
+      const kept =
+        matches &&
+        new Set(
+          (await context.db.history.listChangeLog(input.workspace, [input.id], locales))
+            .filter(
+              change =>
+                change.sequence > input.from && change.sequence <= to && matches(change, change)
+            )
+            .map(targetOf)
+        );
       return {
-        changes: (await readable(context, input.workspace, input.id, netChanges(changes))).map(
-          change => ({
+        changes: net
+          .filter(change => kept === null || kept.has(targetOf(change)))
+          .map(change => ({
             kind: change.kind,
             target_key: change.target_key,
             old_value: change.old,
             new_value: change.new
-          })
-        )
+          }))
       };
+    }),
+
+    export: base.history.export.handler(async ({ input, context }) => {
+      const { db, event } = context;
+      await requireWorkspace(db, input.workspace);
+      const { ids } = await mergedRecords(db, input.workspace, input.id);
+      const changes = (await readVersions(context, input, ids)).flatMap(item => item.changes);
+
+      // As in the UI, who other people are is for those who manage the members
+      const managesMembers = authorize(event.context.access!, 'members.manage');
+      const actors = new Map([[event.context.user.id, event.context.user.display_name]]);
+      if (managesMembers) {
+        for (const id of new Set(changes.map(change => change.actor))) {
+          const user = id === null ? null : await db.auth.getUser(id);
+          if (user) actors.set(user.id, user.display_name);
+        }
+      }
+      const text = historyFile(input.format, changes, {
+        attribute: await attributeLabels(db, input.workspace),
+        actor: id => actors.get(id)
+      });
+      const day = new Date().toISOString().slice(0, 10);
+      return new File([text], `history-${input.id}-${day}.${input.format}`, {
+        type: EXPORT_CONTENT_TYPES[input.format]
+      });
     }),
 
     restore: base.history.restore.handler(async ({ input, context }) => {

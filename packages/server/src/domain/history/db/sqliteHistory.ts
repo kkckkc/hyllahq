@@ -4,6 +4,7 @@ import type {
   ChangeTargetDb,
   EntityChangeDb,
   HistoryDatabase,
+  LoggedChangeDb,
   HistoryVersionDb
 } from './historyDatabase';
 
@@ -144,6 +145,26 @@ export class SqliteHistoryDatabase extends SqliteDatabaseBase implements History
           had_old: Boolean(row['had_old']),
           has_new: Boolean(row['has_new'])
         }) as ChangeTargetDb
+    );
+  }
+
+  async listChangeLog(
+    workspaceId: string,
+    entityIds: readonly string[],
+    altLocales: 'all' | readonly string[] = 'all'
+  ) {
+    const { clause, params } = altVisibility(altLocales);
+    return this.all(
+      `SELECT e.*, c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at
+       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
+       WHERE e.workspace_id = ? AND ${ofEntities(entityIds)} ${clause}
+       ORDER BY c.sequence DESC, e.ordinal`,
+      [workspaceId, ...entityIds, ...params],
+      row =>
+        ({
+          ...mapChange(row),
+          created_at: new Date(row['created_at'] as string)
+        }) as LoggedChangeDb
     );
   }
 

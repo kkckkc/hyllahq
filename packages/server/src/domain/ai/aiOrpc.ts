@@ -800,8 +800,7 @@ const router = base.router({
       const reviewer = {
         workspaceId: workspace,
         actor: context.event.context.user.id,
-        token: tokenIdOf(context.event),
-        changeSource: auditSourceOf(context.event)
+        token: tokenIdOf(context.event)
       };
       const results = [];
       // One at a time: each is its own change, and one that fails leaves the others be
@@ -989,7 +988,11 @@ const router = base.router({
       await orSuggestionHttpError(
         reviewAlt(
           context.db,
-          { workspaceId: workspace, actor: context.event.context.user.id },
+          {
+            workspaceId: workspace,
+            actor: context.event.context.user.id,
+            token: tokenIdOf(context.event)
+          },
           { link, locale, proposal },
           decision
         )

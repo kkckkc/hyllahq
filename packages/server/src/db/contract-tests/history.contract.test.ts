@@ -177,6 +177,24 @@ for (const { driver, create, skip } of databases) {
       expect(rest.map(row => [row.change_set_id, row.entity_id])).toEqual([['c3', 'e2']]);
     });
 
+    it('logs all changes of records with their versions, newest version first', async () => {
+      await changeSet('c1', day(1));
+      await changeSet('c2', day(2));
+      await db.history.insertChanges([
+        change('c1', 0),
+        change('c1', 1, { entity_id: 'e3' }),
+        change('c2', 0, { kind: 'asset_alt', target_key: 'link|en' }),
+        change('c2', 1, { entity_id: 'e2', old_value: { value: 1 }, new_value: null })
+      ]);
+      const log = await db.history.listChangeLog('default', ['e1', 'e2'], ['sv-SE']);
+      expect(log).toMatchObject([
+        { sequence: 2, entity_id: 'e2', old_value: { value: 1 }, new_value: null, source: 'ui' },
+        { sequence: 1, entity_id: 'e1', new_value: { state: 'active', value: 'Shoe' } }
+      ]);
+      expect(log[0]!.created_at).toEqual(day(2));
+      expect(await db.history.listChangeLog('default', ['e1', 'e2'])).toHaveLength(3);
+    });
+
     it('applies alt-text locale limits before counting and paging versions', async () => {
       await changeSet('c1', day(1));
       await changeSet('c2', day(2));

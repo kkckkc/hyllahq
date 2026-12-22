@@ -1,5 +1,6 @@
 import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
 import { randomUUID } from 'node:crypto';
+import { aiSource } from '@hyllahq/api-types/attributeOwnership';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { FileStorage } from '../../storage/fileStorage';
@@ -123,8 +124,17 @@ export const reviewAlt = async (
 ) =>
   db.core.transaction(async tx => {
     const { workspaceId, actor } = context;
+    // Who proposed it never changes, so that can be read before the lock
+    const provider = (await tx.ai.getAltProposal(workspaceId, target.proposal))?.provider;
+    if (provider === undefined) throw new SuggestionNotFoundError('Suggestion not found');
     // Under the workspace write lock, so that no other change of the alt text is lost
-    const changeSet = await openChangeSet(tx, { workspaceId, actor });
+    const changeSet = await openChangeSet(tx, {
+      workspaceId,
+      actor,
+      token: context.token ?? null,
+      source: aiSource(provider),
+      message: decision === 'accept' ? 'Accepted an AI suggestion' : null
+    });
     const proposal = await tx.ai.getAltProposal(workspaceId, target.proposal);
     if (!proposal || proposal.link_id !== target.link || proposal.locale !== target.locale) {
       throw new SuggestionNotFoundError('Suggestion not found');

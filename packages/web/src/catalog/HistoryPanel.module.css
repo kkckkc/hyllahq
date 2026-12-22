@@ -9,6 +9,34 @@
   align-items: stretch;
 }
 
+.toolbar {
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+
+  & fieldset {
+    flex-wrap: wrap;
+  }
+}
+
+.fieldFilter {
+  flex: 0 1 16rem;
+  min-width: 10rem;
+}
+
+.exportButton {
+  margin-left: auto;
+}
+
+.exportError {
+  margin: 0;
+}
+
 .list {
   flex: 1 1 24rem;
   max-width: 100%;

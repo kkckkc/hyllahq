@@ -32,16 +32,25 @@ export const HISTORY_GROUPS: {
 /** What differs between two states of a record, by kind, each with a way back to its old value. */
 export const ChangeGroups = ({
   changes,
+  filtered,
   names,
   canRestore,
   onRestore
 }: {
   changes: HistoryChange[];
+  /** Whether a filter may have left changes out */
+  filtered: boolean;
   names: Names;
   canRestore: (change: HistoryChange) => boolean;
   onRestore: (change: HistoryChange) => void;
 }) => {
-  if (changes.length === 0) return <p className={styles.nothing}>{t('catalog.nothingDiffers')}</p>;
+  if (changes.length === 0) {
+    return (
+      <p className={styles.nothing}>
+        {filtered ? t('catalog.noChangesMatch') : t('catalog.nothingDiffers')}
+      </p>
+    );
+  }
   return (
     <>
       {HISTORY_GROUPS.map(group => {

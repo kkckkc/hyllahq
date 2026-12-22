@@ -305,6 +305,14 @@ describe('a proposal of the built-in provider', () => {
     expect(await review([id], 'accept')).toMatchObject([{ status: 'accepted' }]);
     expect(await shown('pitch')).toBe('Suggested');
     expect(await db.conflicts.listOpenForEntities('default', [record])).toEqual([]);
+    const { items } = await ok<{ items: { source: string; actor: string | null }[] }>(
+      'GET',
+      `${base}/entities/${record}/history?source=ai`
+    );
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      expect(item).toMatchObject({ source: 'ai:llm', actor: expect.any(String) });
+    }
     // A later hand edit wins again
     await set('pitch', 'Again');
     expect(await shown('pitch')).toBe('Again');

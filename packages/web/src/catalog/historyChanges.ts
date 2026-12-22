@@ -253,6 +253,33 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
   }
 };
 
+/** The kinds of change that go by one name whatever they are about, by that name. */
+const KIND_LABELS: Partial<Record<HistoryChange['kind'], () => string>> = {
+  conflict: () => t('catalog.conflict', { addressLabel: '' }),
+  catalog: () => t('catalog.catalog2', { key: '' }),
+  relation: () => t('catalog.relation'),
+  category: () => t('catalog.category'),
+  asset: () => t('catalog.asset'),
+  asset_alt: () => t('catalog.altTextLabel', { locale: '' }),
+  asset_hidden: () => t('catalog.inheritedAsset'),
+  identifier: () => t('catalog.identifierIn', { system: '' })
+};
+
+/**
+ * The kinds of change, and fields of the record as `field:<name>`, whose name in the language of
+ * the user matches the text. The server filters by field but does not know these names.
+ */
+export const matchingKinds = (text: string): string[] => {
+  const sought = text.trim().toLowerCase();
+  if (sought === '') return [];
+  return [
+    ...Object.entries(KIND_LABELS),
+    ...Object.entries(FIELD_LABELS).map(([field, label]) => [`field:${field}`, label] as const)
+  ]
+    .filter(([, label]) => label().toLowerCase().includes(sought))
+    .map(([kind]) => kind);
+};
+
 const SUMMARY_TEXT: Record<HistorySummary['action'], (label: string) => string> = {
   added: label => t('catalog.summaryAdded', { label }),
   changed: label => t('catalog.summaryChanged', { label }),

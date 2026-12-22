@@ -223,6 +223,7 @@ const applyProposal = async (
   };
   const writer = {
     ...context,
+    changeSource: address.source,
     rawRef: proposal.model,
     message: context.message ?? 'Accepted an AI suggestion'
   };
