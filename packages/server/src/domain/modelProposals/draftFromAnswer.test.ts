@@ -126,6 +126,56 @@ describe('draftFromAnswer', () => {
     expect(extended.attributes[0]!.groups).toHaveLength(1);
   });
 
+  it('preserves localized name columns when naming a reference entity', () => {
+    const current = testModel();
+    current.attributes![0]!.scope = { kind: 'entity_type', code: 'product' };
+    const { draft } = draftFromAnswer(
+      testAnswer({
+        entity_types: [
+          { code: 'product', label: 'Product', reference: false },
+          { code: 'brand', label: 'Brand', reference: true }
+        ],
+        attributes: [proposed('name', 'text')],
+        columns: [column('Name EN', 'name', 'en'), column('Name SV', 'name', 'sv')]
+      }),
+      profileColumns(['Name EN', 'Name SV'], [['Shoe', 'Sko']]),
+      current
+    );
+    const brandGroup = draft.groups.find(group => group.entity_type === 'brand')!.code;
+    expect(draft.attributes).toMatchObject([
+      { code: 'name', existing: true, localizable: true, groups: [] },
+      { code: 'name_2', existing: false, key_attribute: true, groups: [brandGroup] },
+      { code: 'brand', type: 'entity_reference', config: { entity_types: ['brand'] } }
+    ]);
+    expect(draft.columns).toMatchObject([
+      { attribute: 'name', locale: 'en' },
+      { attribute: 'name', locale: 'sv' }
+    ]);
+  });
+
+  it('preserves option mappings when generating a reference link with the same code', () => {
+    const { draft } = draftFromAnswer(
+      testAnswer({
+        entity_types: [
+          { code: 'product', label: 'Product', reference: false },
+          { code: 'brand', label: 'Brand', reference: true }
+        ],
+        attributes: [proposed('brand', 'select')],
+        columns: [column('Brand', 'brand')]
+      }),
+      profileColumns(['Brand'], [['Acme'], ['Other']]),
+      empty
+    );
+    expect(draft.attributes).toMatchObject([
+      { code: 'brand', type: 'select' },
+      { code: 'name', type: 'text', key_attribute: true },
+      { code: 'brand_2', type: 'entity_reference', config: { entity_types: ['brand'] } }
+    ]);
+    expect(draft.columns).toMatchObject([
+      { attribute: 'brand', locale: null, value_map: { Acme: 'acme', Other: 'other' } }
+    ]);
+  });
+
   it('keeps an existing group that a new family includes', () => {
     const current = testModel();
     current.attribute_groups!.push({
