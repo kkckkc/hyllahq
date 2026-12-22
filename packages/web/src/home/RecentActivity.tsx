@@ -5,6 +5,7 @@ import { t } from '../i18n/i18n';
 import { ago } from '../lib/ago';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './Home.module.css';
+import { hueOf, initialsOf } from './actorAvatar';
 import { homeActivityQuery } from './homeQueries';
 
 const text = (item: HomeActivity) => {
@@ -36,7 +37,17 @@ export const RecentActivity = () => {
   const line = (item: HomeActivity) => {
     const content = (
       <>
-        <span>{text(item)}</span>
+        <span
+          className={styles.avatar}
+          style={
+            item.actor === null ? undefined : { background: `oklch(0.5 0.1 ${hueOf(item.actor)})` }
+          }
+          title={item.actor ?? t('home.someone')}
+          aria-hidden="true"
+        >
+          {item.actor === null ? '' : initialsOf(item.actor)}
+        </span>
+        <span className={styles.activityText}>{text(item)}</span>
         <span className={styles.muted}>{ago(item.occurred_at)}</span>
       </>
     );

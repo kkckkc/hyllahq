@@ -82,6 +82,12 @@ const router = base.router({
       scoredTotals(context, input, (workspace, filter) =>
         context.db.completeness.overviewByFamily(workspace, filter)
       )
+    ),
+
+    byCategory: base.completeness.byCategory.handler(({ input, context }) =>
+      scoredTotals(context, input, (workspace, filter) =>
+        context.db.completeness.overviewByCategory(workspace, filter)
+      )
     )
   }
 });

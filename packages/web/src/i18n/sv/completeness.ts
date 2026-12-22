@@ -3,6 +3,12 @@ import type { Translation } from '../translation';
 
 export const completeness: Translation<typeof en.completeness> = {
   shareOfRequiredValuesFilled: 'Andel ifyllda obligatoriska värden per familj, kanal och språk',
+  shareOfRequiredValuesFilledByCategory:
+    'Andel ifyllda obligatoriska värden per kategori, kanal och språk',
+  completenessByCategoryChannelAnd: 'Fullständighet per kategori, kanal och språk',
+  rowsBy: 'Rader',
+  byFamily: 'Per familj',
+  byCategory: 'Per kategori',
   entityTypeOrFamily: 'entitetstyp eller familj',
   completenessByFamilyChannelAnd: 'Fullständighet per familj, kanal och språk',
   recordsScored: '{{records}} poster bedömda',

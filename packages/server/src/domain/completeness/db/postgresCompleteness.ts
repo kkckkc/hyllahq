@@ -1,6 +1,7 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   ChannelValidityRow,
+  CompletenessCategoryRow,
   CompletenessDatabase,
   CompletenessFamilyRow,
   CompletenessOverviewFilter,
@@ -38,22 +39,51 @@ export class PostgresCompletenessDatabase
   }
 
   async overview(workspaceId: string, filter: CompletenessOverviewFilter) {
-    return this.totals(workspaceId, filter, false);
+    return this.totals(workspaceId, filter, 'none');
   }
 
   async overviewByFamily(workspaceId: string, filter: CompletenessOverviewFilter) {
-    return (await this.totals(workspaceId, filter, true)) as CompletenessFamilyRow[];
+    return (await this.totals(workspaceId, filter, 'family')) as CompletenessFamilyRow[];
   }
 
-  /** Totals per channel and locale, and per family when asked. */
-  private async totals(workspaceId: string, filter: CompletenessOverviewFilter, byFamily: boolean) {
-    const family = byFamily ? this.sql`e.entity_type_id, e.family_id,` : this.sql``;
-    const rows = await this.sql<(CompletenessOverviewRow & Partial<CompletenessFamilyRow>)[]>`
+  async overviewByCategory(workspaceId: string, filter: CompletenessOverviewFilter) {
+    return (await this.totals(workspaceId, filter, 'category')) as CompletenessCategoryRow[];
+  }
+
+  /** Totals per channel and locale, and per family or category when asked. */
+  private async totals(
+    workspaceId: string,
+    filter: CompletenessOverviewFilter,
+    split: 'none' | 'family' | 'category'
+  ) {
+    const family =
+      split === 'family'
+        ? this.sql`e.entity_type_id, e.family_id,`
+        : split === 'category'
+          ? this.sql`e.entity_type_id, p.category_id,`
+          : this.sql``;
+    // Each record is placed in its categories and in every category above them
+    const placed =
+      split === 'category'
+        ? this.sql`WITH RECURSIVE placed(entity_id, category_id) AS (
+            SELECT ec.entity_id, ec.category_id FROM entity_category ec
+              WHERE ec.workspace_id = ${workspaceId}
+            UNION SELECT p.entity_id, k.parent_id FROM placed p
+              JOIN category k ON k.workspace_id = ${workspaceId} AND k.id = p.category_id
+              WHERE k.parent_id IS NOT NULL)`
+        : this.sql``;
+    const join =
+      split === 'category' ? this.sql`JOIN placed p ON p.entity_id = c.entity_id` : this.sql``;
+    const rows = await this.sql<
+      (CompletenessOverviewRow & Partial<CompletenessFamilyRow & CompletenessCategoryRow>)[]
+    >`
+      ${placed}
       SELECT ${family} c.channel, c.locale, COUNT(*)::int AS entities,
              SUM(CASE WHEN c.filled >= c.required THEN 1 ELSE 0 END)::int AS complete,
              SUM(c.required)::int AS required, SUM(c.filled)::int AS filled
       FROM completeness c
       JOIN entity e ON e.workspace_id = c.workspace_id AND e.id = c.entity_id
+      ${join}
       WHERE c.workspace_id = ${workspaceId} AND e.status <> 'archived'
         ${
           filter.entity_type_id === undefined

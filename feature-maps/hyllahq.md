@@ -408,6 +408,9 @@
       - @id:hh.localization.completeness.home
         The home page shows completeness as a heatmap of families by channel and locale for an entity type, with
         each cell opening the incomplete records of that family.
+      - @id:hh.localization.completeness.home.categories
+        The same heatmap can instead show the top categories of the master taxonomy as its rows, where a category counts
+        every record placed in it or below it, with each cell opening the incomplete records of that category.
 
   - @id:hh.home
     The home page of a workspace shows what needs the user, beside the completeness heatmap
@@ -415,13 +418,14 @@
     - @id:hh.home.attention
       Cards count the reviews waiting for the user (change requests they may approve and AI suggestions), open
       conflicts, records a channel rejected and assets whose licence expires within 30 days, each opening the
-      items. Cards with nothing waiting are left out.
+      items. Cards with nothing waiting are left out, and the whole block is hidden when nothing waits.
     - @id:hh.home.channel-health
       Each channel shows the share of its records that are valid (complete in every locale of the channel and not
       rejected), how many it rejected and its latest delivery.
     - @id:hh.home.activity
-      Recent activity lists the latest changes to records and settings, and each import, bulk edit or other
-      background job as one line, opening the record or the job.
+      Recent activity lists the 7 latest changes to records and settings, and each import, bulk edit or other
+      background job as one line, opening the record or the job. Each line shows an avatar with the initials of the user
+      who did it.
 
   - @id:hh.quality
     Content quality is measured beyond completeness.

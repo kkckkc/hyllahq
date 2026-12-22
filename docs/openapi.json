@@ -76230,6 +76230,105 @@
         }
       }
     },
+    "/workspaces/{workspace}/completeness/categories": {
+      "get": {
+        "operationId": "completeness.byCategory",
+        "description": "Completeness by category, channel and locale, optionally for one entity type. A record counts in each category it is placed in and in every category above those, so a category covers its whole subtree. Categories without scored records are left out\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cells": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "entities": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "complete": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Entities with a score of 100"
+                          },
+                          "required": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "filled": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "category_id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "locale",
+                          "entities",
+                          "complete",
+                          "required",
+                          "filled",
+                          "score",
+                          "entity_type_id",
+                          "category_id"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "cells"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/home/attention": {
       "get": {
         "operationId": "home.attention",

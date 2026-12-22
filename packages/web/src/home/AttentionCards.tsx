@@ -14,6 +14,8 @@ export const AttentionCards = () => {
   if (!attention.data) return null;
   const { data } = attention;
   const cards = attentionCards(data);
+  // With nothing waiting there is nothing to show
+  if (cards.length === 0) return null;
 
   const card = ({ key, count, tone }: AttentionCard): ReactNode => {
     const body = (label: string, detail: string) => (
@@ -100,11 +102,7 @@ export const AttentionCards = () => {
       <h2 id="needs-you-heading" className={styles.title}>
         {t('home.needsYou')}
       </h2>
-      {cards.length === 0 ? (
-        <p className={styles.muted}>{t('home.nothingNeedsYou')}</p>
-      ) : (
-        <div className={styles.cards}>{cards.map(card)}</div>
-      )}
+      <div className={styles.cards}>{cards.map(card)}</div>
     </section>
   );
 };

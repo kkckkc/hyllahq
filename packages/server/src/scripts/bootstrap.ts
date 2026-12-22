@@ -4,6 +4,7 @@ import { loadDbConfig, loadPluginConfig, loadStorageConfig } from '../config';
 import { createDatabase } from '../db/factory';
 import { resetDatabase } from '../db/reset';
 import { seedDemoAssets } from '../domain/assets/demoAssets';
+import { seedDemoAttention } from '../domain/demoAttention';
 import { seedDemoAttributes } from '../domain/attributes/demoAttributes';
 import { createAdminUser } from '../domain/auth/createAdminUser';
 import { seedDemoUsers } from '../domain/auth/demoUsers';
@@ -87,6 +88,11 @@ const main = async () => {
 
     const relations = await seedDemoRelations(db);
     console.log(`Added ${relations.types} relation types with ${relations.relations} relations.`);
+
+    const attention = await seedDemoAttention(db);
+    console.log(
+      `Left ${attention.conflicts} conflicts, ${attention.requests} change request and ${attention.licences} expiring licence waiting for review.`
+    );
 
     await syncAllWorkspaces(db, plugins);
   } finally {

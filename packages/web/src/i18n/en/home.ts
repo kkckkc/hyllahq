@@ -1,6 +1,5 @@
 export const home = {
   needsYou: 'Needs you',
-  nothingNeedsYou: 'Nothing is waiting for you.',
   reviews: 'Reviews waiting',
   reviewsDetail: '{{requests}} change requests · {{suggestions}} AI suggestions',
   conflicts: 'Upstream conflicts',

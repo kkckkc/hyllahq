@@ -78,6 +78,30 @@ export const completenessContract = {
             })
           )
         })
+      ),
+    byCategory: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/completeness/categories',
+        description:
+          'Completeness by category, channel and locale, optionally for one entity type. A record counts in each category it is placed in and in every category above those, so a category covers its whole subtree. Categories without scored records are left out'
+      })
+      .input(
+        z.object({
+          workspace: z.string(),
+          entity_type_id: z.string().optional()
+        })
+      )
+      .output(
+        z.object({
+          cells: z.array(
+            overviewCellSchema.extend({
+              entity_type_id: z.string(),
+              category_id: z.string()
+            })
+          )
+        })
       )
   }
 };

@@ -13,8 +13,11 @@ export const homeChannelsQuery = (workspace: string) =>
     queryFn: () => api.home.channels({ workspace })
   });
 
+/** How many entries the home page lists under recent activity. */
+const RECENT_ACTIVITY_COUNT = 7;
+
 export const homeActivityQuery = (workspace: string) =>
   queryOptions({
     queryKey: ['home', workspace, 'activity'],
-    queryFn: () => api.home.activity({ workspace, limit: 15 })
+    queryFn: () => api.home.activity({ workspace, limit: RECENT_ACTIVITY_COUNT })
   });
