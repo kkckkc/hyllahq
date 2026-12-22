@@ -1,4 +1,4 @@
-import { refreshCompleteness } from '../completeness/completenessService';
+import { refreshAllCompleteness, refreshCompleteness } from '../completeness/completenessService';
 import { randomUUID } from 'node:crypto';
 import { authorize } from '@hyllahq/api-types/permissions';
 import {
@@ -18,6 +18,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { recordAudit, snapshot } from '../audit/auditService';
+import { openChangeSet } from '../history/historyService';
 import { createRecord, requireEditableCatalogs } from './createEntity';
 import { requireFamilyChange, saveEntityUpdate } from './changeFamily';
 import { recordEntityEvent } from './entityAudit';
@@ -49,6 +50,7 @@ import { mergeEntities, previewMerge } from '../merges/mergeService';
 import { visibleMerge } from '../merges/mergedRecords';
 import { asksUnreadableLocale, catalogReach, reachedSearch } from './searchReach';
 import { readMainImages } from './mainImages';
+import { dropUnmetDocuments, typeRolesProblem } from './typeAssetRoles';
 import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 import { primaryIdentifierOf, requireUsableIdentifier } from './primaryIdentifier';
 
@@ -136,6 +138,15 @@ const requireGroups = async (db: DatabaseAdapter, workspace: string, ids: string
       message: 'Attribute group not found'
     });
   }
+};
+
+const requireAssetRoles = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  allowed: EntityTypeDb['asset_roles']
+) => {
+  const problem = typeRolesProblem(allowed, await db.assetLinks.listRoles(workspace));
+  if (problem !== null) throw new ORPCError('BAD_REQUEST', { message: problem });
 };
 
 /**
@@ -310,6 +321,10 @@ const router = base.router({
 
       const { entityType, family } = await orConflict(
         context.db.core.transaction(async tx => {
+          // Opened first, as it takes the write lock under which a role cannot change meanwhile
+          const audit = auditContext(context, input.workspace);
+          const changeSet = await openChangeSet(tx, audit);
+          await requireAssetRoles(tx, input.workspace, input.asset_roles);
           const result = await createEntityTypeWithDefaultFamily(tx, {
             workspaceId: input.workspace,
             code: input.code,
@@ -317,10 +332,11 @@ const router = base.router({
             icon: input.icon,
             plugin: null,
             baseGroupIds: input.base_group_ids,
+            assetRoles: input.asset_roles,
             identifierTypes: input.identifier_types,
             ...(input.sort_order === undefined ? {} : { sortOrder: input.sort_order })
           });
-          await recordAudit(tx, auditContext(context, input.workspace), [
+          await recordAudit(tx, { ...audit, changeSet }, [
             {
               kind: 'entity_type',
               targetId: result.entityType.id,
@@ -373,6 +389,15 @@ const router = base.router({
       }
 
       await context.db.core.transaction(async tx => {
+        // Opened first, as it takes the write lock under which roles and links cannot change
+        const audit = auditContext(context, input.workspace);
+        const changeSet = await openChangeSet(tx, audit);
+        if (input.asset_roles !== undefined) {
+          await requireAssetRoles(tx, input.workspace, input.asset_roles);
+          const dropped = await dropUnmetDocuments(tx, current, input.asset_roles);
+          if (dropped.length > 0) await refreshAllCompleteness(tx, input.workspace);
+          warnings.push(...dropped);
+        }
         const typeGroups = async () =>
           groupIdsByOwner(await tx.entities.listEntityTypeGroups(input.workspace)).get(
             current.id
@@ -384,6 +409,7 @@ const router = base.router({
           label: input.label,
           sort_order: input.sort_order,
           icon: input.icon,
+          asset_roles: input.asset_roles,
           updated_at: new Date()
         });
         if (input.base_group_ids !== undefined) {
@@ -393,7 +419,7 @@ const router = base.router({
           await tx.entities.getEntityType(input.workspace, current.id),
           'Entity type not found'
         );
-        await recordAudit(tx, auditContext(context, input.workspace), [
+        await recordAudit(tx, { ...audit, changeSet }, [
           {
             kind: 'entity_type',
             targetId: current.id,

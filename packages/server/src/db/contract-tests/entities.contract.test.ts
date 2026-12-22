@@ -16,6 +16,7 @@ const now = new Date('2026-01-01T12:00:00.000Z');
 
 const newType = (overrides: Partial<EntityTypeDb> = {}): EntityTypeDb => ({
   icon: null,
+  asset_roles: null,
   id: randomUUID(),
   workspace_id: 'default',
   code: 'product',
@@ -438,6 +439,35 @@ for (const { driver, create, skip } of databases) {
           updated_at: later
         })
       ).toBe(false);
+    });
+
+    it('tells a type that accepts every asset role from one that accepts none', async () => {
+      const { entityType } = await typeWithFamily();
+      const stored = async () =>
+        (await db.entities.getEntityType('default', entityType.id))?.asset_roles;
+      const update = (asset_roles?: EntityTypeDb['asset_roles']) =>
+        db.entities.updateEntityType({
+          id: entityType.id,
+          workspace_id: 'default',
+          asset_roles,
+          updated_at: now
+        });
+      expect(await stored()).toBeNull();
+      await update([]);
+      expect(await stored()).toEqual([]);
+      const some: EntityTypeDb['asset_roles'] = [
+        { role: 'main', kinds: null },
+        { role: 'size_chart', kinds: ['document'] }
+      ];
+      await update(some);
+      await update();
+      expect(await stored()).toEqual(some);
+      expect((await db.entities.listEntityTypes('default'))[0]?.asset_roles).toEqual(some);
+      await update(null);
+      expect(await stored()).toBeNull();
+      const created = newType({ code: 'brand', asset_roles: [] });
+      await db.entities.createEntityType(created);
+      expect(await db.entities.getEntityTypeByCode('default', 'brand')).toEqual(created);
     });
 
     it('numbers new items after the last one', async () => {

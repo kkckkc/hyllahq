@@ -4,7 +4,6 @@ import {
   defaultRole,
   kindOfFile,
   rolesFor,
-  altFor,
   missingLocalesOf,
   sectionsOf,
   stateOf
@@ -33,6 +32,7 @@ const item = (id: string, overrides: Partial<EntityAsset> = {}): EntityAsset => 
     duplicate_of: null,
     rights_status: 'unknown',
     locale_files: [],
+    default_alt: {},
     usage_count: 1,
     created_by: null,
     created_at: '2026-12-11T10:00:00.000Z',
@@ -47,6 +47,7 @@ const item = (id: string, overrides: Partial<EntityAsset> = {}): EntityAsset => 
   hidden_here: false,
   hidden_above: false,
   effective: true,
+  allowed: true,
   ...overrides
 });
 
@@ -150,19 +151,9 @@ describe('localised metadata', () => {
     expect(missingLocalesOf(document, ['en', 'sv-SE'])).toEqual(['en']);
   });
 
-  it('shows alt text along the fallback chain', () => {
-    const alt = { en: 'A jacket', de: 'Eine Jacke' };
-    expect(altFor(alt, 'de', ['en'])).toEqual({
-      text: 'Eine Jacke',
-      from: null
-    });
-    expect(altFor(alt, 'sv-FI', ['sv-SE', 'en'])).toEqual({
-      text: 'A jacket',
-      from: 'en'
-    });
-    expect(altFor({}, 'sv-FI', ['sv-SE', 'en'])).toEqual({
-      text: '',
-      from: null
-    });
+  it('counts the default alt text of the image, in its own locale only', () => {
+    const image = item('a', { alt: { en: 'A jacket' } });
+    image.asset.default_alt = { 'sv-SE': 'En jacka' };
+    expect(missingLocalesOf(image, ['en', 'sv-SE', 'sv-FI'])).toEqual(['sv-FI']);
   });
 });

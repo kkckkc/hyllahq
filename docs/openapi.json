@@ -29412,6 +29412,50 @@
                       "default_family_id": {
                         "type": "string"
                       },
+                      "asset_roles": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "role": {
+                                  "type": "string",
+                                  "description": "The code of the asset role"
+                                },
+                                "kinds": {
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "enum": [
+                                          "image",
+                                          "video",
+                                          "document"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                                }
+                              },
+                              "required": [
+                                "role",
+                                "kinds"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                      },
                       "identifier_types": {
                         "type": "array",
                         "items": {
@@ -29518,6 +29562,7 @@
                       "plugin",
                       "base_group_ids",
                       "default_family_id",
+                      "asset_roles",
                       "identifier_types",
                       "primary_identifier",
                       "sort_order",
@@ -29609,6 +29654,51 @@
                       "type": "string"
                     },
                     "default": []
+                  },
+                  "asset_roles": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "description": "The code of the asset role"
+                            },
+                            "kinds": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "enum": [
+                                      "image",
+                                      "video",
+                                      "document"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "kinds"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": [],
+                    "description": "The asset roles records of the type accept. A new type accepts none unless they are given; null accepts every role"
                   },
                   "identifier_types": {
                     "type": "array",
@@ -29744,6 +29834,50 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
                     "identifier_types": {
                       "type": "array",
                       "items": {
@@ -29850,6 +29984,7 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "asset_roles",
                     "identifier_types",
                     "primary_identifier",
                     "sort_order",
@@ -29971,6 +30106,50 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
                     "identifier_types": {
                       "type": "array",
                       "items": {
@@ -30077,6 +30256,7 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "asset_roles",
                     "identifier_types",
                     "primary_identifier",
                     "sort_order",
@@ -30170,6 +30350,50 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "asset_roles": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "description": "The code of the asset role"
+                            },
+                            "kinds": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "enum": [
+                                      "image",
+                                      "video",
+                                      "document"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "kinds"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Links there already in a role or kind that is no longer accepted are kept, and listed by `disallowed-asset-links`. Documents required in a role that no longer takes them stop being required, which `warnings` tells"
                   },
                   "sort_order": {
                     "type": "integer",
@@ -30267,6 +30491,50 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
                     "identifier_types": {
                       "type": "array",
                       "items": {
@@ -30373,6 +30641,7 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "asset_roles",
                     "identifier_types",
                     "primary_identifier",
                     "sort_order",
@@ -30554,6 +30823,50 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
                     "identifier_types": {
                       "type": "array",
                       "items": {
@@ -30660,6 +30973,7 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "asset_roles",
                     "identifier_types",
                     "primary_identifier",
                     "sort_order",
@@ -39742,6 +40056,16 @@
                                 },
                                 "description": "The captions of a video and the language versions of a document"
                               },
+                              "default_alt": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                              },
                               "usage_count": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -39878,6 +40202,7 @@
                               "expires_at",
                               "rights_status",
                               "locale_files",
+                              "default_alt",
                               "usage_count",
                               "duplicate_of",
                               "created_by",
@@ -39904,7 +40229,7 @@
                             "additionalProperties": {
                               "type": "string"
                             },
-                            "description": "The alt text of an image link by locale; empty for other kinds and when unset"
+                            "description": "The alt text the image link itself has by locale; empty for other kinds and when unset. A locale without one uses `default_alt` of the asset"
                           },
                           "channels": {
                             "type": "array",
@@ -39934,6 +40259,10 @@
                           "effective": {
                             "type": "boolean",
                             "description": "The record has the asset: the link is not hidden and, in a role with one link per level, no link on a nearer level takes its place"
+                          },
+                          "allowed": {
+                            "type": "boolean",
+                            "description": "The entity type accepts the kind of asset in the role. A link from before the type stopped accepting it is kept, and works as before"
                           }
                         },
                         "required": [
@@ -39948,7 +40277,8 @@
                           "inherited",
                           "hidden_here",
                           "hidden_above",
-                          "effective"
+                          "effective",
+                          "allowed"
                         ]
                       }
                     },
@@ -95826,7 +96156,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Images with a link that has no alt text in this locale, for records the caller can read in that locale"
+              "description": "Images with a link that has no alt text in this locale, neither its own nor the default of the image, for records the caller can read in that locale"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -96080,6 +96410,16 @@
                             },
                             "description": "The captions of a video and the language versions of a document"
                           },
+                          "default_alt": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            },
+                            "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                          },
                           "usage_count": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -96216,6 +96556,7 @@
                           "expires_at",
                           "rights_status",
                           "locale_files",
+                          "default_alt",
                           "usage_count",
                           "duplicate_of",
                           "created_by",
@@ -96490,6 +96831,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -96630,6 +96981,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -96647,7 +96999,7 @@
     "/workspaces/{workspace}/assets/{id}/merge": {
       "post": {
         "operationId": "assets.merge",
-        "description": "Merges a duplicate into the original: its links move to the original (dropped where the original already has the same link), its tags are added, and it is deleted. The caller must be able to edit every affected record or the entire merge is refused.\n\nAccess: `data.edit` in the workspace.",
+        "description": "Merges a duplicate into the original: its links move to the original (dropped where the original already has the same link), its tags are added, as is its default alt text in locales where the original has none, and it is deleted. The caller must be able to edit every affected record or the entire merge is refused.\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -96863,6 +97215,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -96999,6 +97361,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -97214,6 +97577,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -97350,6 +97723,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -97633,6 +98007,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -97769,6 +98153,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -98057,6 +98442,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -98193,6 +98588,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -98241,6 +98637,401 @@
                   },
                   "required": [
                     "deleted"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/assets/{id}/alt/{locale}": {
+      "put": {
+        "operationId": "assets.setDefaultAlt",
+        "description": "Sets the default alt text of an image in a locale, which every link of the image without alt text of its own there uses. Null or an empty text clears it. A grant limited to locales may only set those\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "image",
+                        "video",
+                        "document"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file name"
+                    },
+                    "content_type": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "In bytes"
+                    },
+                    "width": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of an image, in pixels"
+                    },
+                    "height": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of an image, in pixels"
+                    },
+                    "duration_ms": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of a video"
+                    },
+                    "has_thumbnail": {
+                      "type": "boolean",
+                      "description": "Whether the thumbnail endpoint has an image"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "source": {
+                      "enum": [
+                        "uploaded",
+                        "external_dam",
+                        "migrated"
+                      ],
+                      "type": "string",
+                      "description": "Where the asset comes from"
+                    },
+                    "licence": {
+                      "enum": [
+                        "owned",
+                        "licensed",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "Whether the workspace owns the asset or has a licence"
+                    },
+                    "licence_holder": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who owns the rights, when not the workspace"
+                    },
+                    "licence_note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Terms or a reference to the agreement"
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last day the asset may be used; for a document, when it is valid until"
+                    },
+                    "rights_status": {
+                      "enum": [
+                        "ok",
+                        "expiring",
+                        "expired",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence is unknown, otherwise `ok`"
+                    },
+                    "locale_files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "purpose": {
+                            "enum": [
+                              "caption",
+                              "version"
+                            ],
+                            "type": "string",
+                            "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "In bytes"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "locale",
+                          "size",
+                          "created_at"
+                        ]
+                      },
+                      "description": "The captions of a video and the language versions of a document"
+                    },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
+                    "usage_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many links to records the asset has"
+                    },
+                    "duplicate_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "enum": [
+                                "exact",
+                                "near"
+                              ],
+                              "type": "string",
+                              "description": "`exact`: the same file; `near`: a similar image"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset this one most likely duplicates, until merged or marked as not a duplicate"
+                    },
+                    "created_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "display_name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "display_name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who uploaded it"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "dam": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connector": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The name of the DAM"
+                            },
+                            "external_id": {
+                              "type": "string"
+                            },
+                            "synced_at": {
+                              "type": "string",
+                              "description": "When the asset was last brought up to date"
+                            },
+                            "missing": {
+                              "type": "boolean",
+                              "description": "The DAM no longer has it"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why the last synchronisation failed"
+                            }
+                          },
+                          "required": [
+                            "connector",
+                            "label",
+                            "external_id",
+                            "synced_at",
+                            "missing",
+                            "error"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name",
+                    "content_type",
+                    "size",
+                    "width",
+                    "height",
+                    "duration_ms",
+                    "has_thumbnail",
+                    "tags",
+                    "source",
+                    "licence",
+                    "licence_holder",
+                    "licence_note",
+                    "expires_at",
+                    "rights_status",
+                    "locale_files",
+                    "default_alt",
+                    "usage_count",
+                    "duplicate_of",
+                    "created_by",
+                    "created_at",
+                    "updated_at",
+                    "dam"
                   ]
                 }
               }
@@ -98677,6 +99468,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -98816,6 +99617,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -98923,6 +99725,17 @@
                           }
                         ]
                       },
+                      "entity_type_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The type of the record, which limits its roles"
+                      },
                       "title": {
                         "anyOf": [
                           {
@@ -98958,6 +99771,7 @@
                           "unknown_record",
                           "unknown_role",
                           "no_role",
+                          "role_not_allowed",
                           "role_kind_mismatch",
                           "unsupported_type",
                           "already_linked",
@@ -98971,6 +99785,7 @@
                       "name",
                       "identifier",
                       "entity_id",
+                      "entity_type_id",
                       "title",
                       "role",
                       "order",
@@ -99741,6 +100556,16 @@
                             },
                             "description": "The captions of a video and the language versions of a document"
                           },
+                          "default_alt": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            },
+                            "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                          },
                           "usage_count": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -99877,6 +100702,7 @@
                           "expires_at",
                           "rights_status",
                           "locale_files",
+                          "default_alt",
                           "usage_count",
                           "duplicate_of",
                           "created_by",
@@ -99903,7 +100729,7 @@
                         "additionalProperties": {
                           "type": "string"
                         },
-                        "description": "The alt text of an image link by locale; empty for other kinds and when unset"
+                        "description": "The alt text the image link itself has by locale; empty for other kinds and when unset. A locale without one uses `default_alt` of the asset"
                       },
                       "channels": {
                         "type": "array",
@@ -99933,6 +100759,10 @@
                       "effective": {
                         "type": "boolean",
                         "description": "The record has the asset: the link is not hidden and, in a role with one link per level, no link on a nearer level takes its place"
+                      },
+                      "allowed": {
+                        "type": "boolean",
+                        "description": "The entity type accepts the kind of asset in the role. A link from before the type stopped accepting it is kept, and works as before"
                       }
                     },
                     "required": [
@@ -99947,7 +100777,8 @@
                       "inherited",
                       "hidden_here",
                       "hidden_above",
-                      "effective"
+                      "effective",
+                      "allowed"
                     ]
                   }
                 }
@@ -100205,7 +101036,7 @@
     "/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}": {
       "put": {
         "operationId": "entityAssets.setAlt",
-        "description": "Sets the alt text of an image link, which is the record’s own, in a locale. Null or an empty text clears it, and the locale then falls back along its fallback chain\n\nAccess: `data.edit` in the workspace.",
+        "description": "Sets the alt text of an image link, which is the record’s own, in a locale. Null or an empty text clears it, and the locale then uses the default alt text of the image, or else falls back along its fallback chain\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -100468,6 +101299,144 @@
         }
       }
     },
+    "/workspaces/{workspace}/entity-types/{id}/disallowed-asset-links": {
+      "get": {
+        "operationId": "disallowedAssetLinks.list",
+        "description": "The links of records of the type in a role, or of a kind of asset, that the type does not accept. They were made before it stopped accepting them, and are kept until they are moved or unlinked\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The entity type"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "link_id": {
+                            "type": "string"
+                          },
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string",
+                            "description": "The type of the record, to link to it"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "Display title of the record"
+                          },
+                          "level": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "0 for a model, 1 for its colours, and so on"
+                          },
+                          "role": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          },
+                          "asset_id": {
+                            "type": "string"
+                          },
+                          "asset_name": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "image",
+                              "video",
+                              "document"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "link_id",
+                          "entity_id",
+                          "entity_type_id",
+                          "title",
+                          "level",
+                          "role",
+                          "asset_id",
+                          "asset_name",
+                          "kind"
+                        ]
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Every such link, also those that are not listed"
+                    },
+                    "restricted": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Links of this page on records the user cannot see, which are not listed"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "restricted"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/assets/{id}/usage": {
       "get": {
         "operationId": "assetUsage.list",
@@ -100545,11 +101514,18 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "Links on records the user cannot see, which are not listed"
+                    },
+                    "record_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many records link the asset, those the user cannot see included"
                     }
                   },
                   "required": [
                     "items",
-                    "restricted"
+                    "restricted",
+                    "record_count"
                   ]
                 }
               }
@@ -101290,6 +102266,16 @@
                                 },
                                 "description": "The captions of a video and the language versions of a document"
                               },
+                              "default_alt": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                              },
                               "usage_count": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -101426,6 +102412,7 @@
                               "expires_at",
                               "rights_status",
                               "locale_files",
+                              "default_alt",
                               "usage_count",
                               "duplicate_of",
                               "created_by",
@@ -101550,7 +102537,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "The alt text in the locale, or the first fallback that has it"
+                            "description": "The alt text in the locale, or the first fallback that has it. In each locale the text of the link comes before the default of the image"
                           },
                           "alt_locale": {
                             "anyOf": [
@@ -101562,6 +102549,21 @@
                               }
                             ],
                             "description": "The locale the alt text is from"
+                          },
+                          "alt_source": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "link",
+                                  "asset"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Whether the alt text is that of the link or the default of the image"
                           },
                           "version_locale": {
                             "anyOf": [
@@ -101598,6 +102600,7 @@
                           "renditions",
                           "alt",
                           "alt_locale",
+                          "alt_source",
                           "version_locale",
                           "caption_locale"
                         ]
@@ -102382,6 +103385,16 @@
                       },
                       "description": "The captions of a video and the language versions of a document"
                     },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -102518,6 +103531,7 @@
                     "expires_at",
                     "rights_status",
                     "locale_files",
+                    "default_alt",
                     "usage_count",
                     "duplicate_of",
                     "created_by",
@@ -102560,6 +103574,409 @@
                 "schema": {
                   "type": "string",
                   "contentMediaType": "*/*"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/assets/{link}/file": {
+      "put": {
+        "operationId": "assetFiles.replaceOnRecord",
+        "description": "Uploads a file as a new asset and gives it to one record in place of the asset it has by a link; other records keep the old asset. The record’s own link is pointed at the new asset, keeping its role, order, channels and alt text. A link of a record above is hidden on the record, and the new asset linked on it with the same role, channels and alt text. The new asset gets the default alt text of the old one. The body is the file itself. A file of a kind that the role does not take is refused, and nothing changes when the request fails\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The link, on the record or on one above it"
+            }
+          },
+          {
+            "name": "content-type",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "description": "Ignored: the type is read from the content"
+            }
+          },
+          {
+            "name": "content-disposition",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "description": "`attachment; filename=\"…\"` names the asset"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "*/*": {
+              "schema": {
+                "type": "string",
+                "contentMediaType": "*/*"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "image",
+                        "video",
+                        "document"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file name"
+                    },
+                    "content_type": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "In bytes"
+                    },
+                    "width": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of an image, in pixels"
+                    },
+                    "height": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of an image, in pixels"
+                    },
+                    "duration_ms": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Of a video"
+                    },
+                    "has_thumbnail": {
+                      "type": "boolean",
+                      "description": "Whether the thumbnail endpoint has an image"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "source": {
+                      "enum": [
+                        "uploaded",
+                        "external_dam",
+                        "migrated"
+                      ],
+                      "type": "string",
+                      "description": "Where the asset comes from"
+                    },
+                    "licence": {
+                      "enum": [
+                        "owned",
+                        "licensed",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "Whether the workspace owns the asset or has a licence"
+                    },
+                    "licence_holder": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who owns the rights, when not the workspace"
+                    },
+                    "licence_note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Terms or a reference to the agreement"
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last day the asset may be used; for a document, when it is valid until"
+                    },
+                    "rights_status": {
+                      "enum": [
+                        "ok",
+                        "expiring",
+                        "expired",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence is unknown, otherwise `ok`"
+                    },
+                    "locale_files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "purpose": {
+                            "enum": [
+                              "caption",
+                              "version"
+                            ],
+                            "type": "string",
+                            "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "In bytes"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "locale",
+                          "size",
+                          "created_at"
+                        ]
+                      },
+                      "description": "The captions of a video and the language versions of a document"
+                    },
+                    "default_alt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The default alt text of an image by locale, which its links use in a locale where they have none of their own. Limited to locales the caller can read; empty for other kinds"
+                    },
+                    "usage_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many links to records the asset has"
+                    },
+                    "duplicate_of": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "enum": [
+                                "exact",
+                                "near"
+                              ],
+                              "type": "string",
+                              "description": "`exact`: the same file; `near`: a similar image"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset this one most likely duplicates, until merged or marked as not a duplicate"
+                    },
+                    "created_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "display_name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "display_name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who uploaded it"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "dam": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connector": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "The name of the DAM"
+                            },
+                            "external_id": {
+                              "type": "string"
+                            },
+                            "synced_at": {
+                              "type": "string",
+                              "description": "When the asset was last brought up to date"
+                            },
+                            "missing": {
+                              "type": "boolean",
+                              "description": "The DAM no longer has it"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why the last synchronisation failed"
+                            }
+                          },
+                          "required": [
+                            "connector",
+                            "label",
+                            "external_id",
+                            "synced_at",
+                            "missing",
+                            "error"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the asset is linked from a DAM, which its file, name and rights follow"
+                    },
+                    "link_id": {
+                      "type": "string",
+                      "description": "The link of the record that has the new asset"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "name",
+                    "content_type",
+                    "size",
+                    "width",
+                    "height",
+                    "duration_ms",
+                    "has_thumbnail",
+                    "tags",
+                    "source",
+                    "licence",
+                    "licence_holder",
+                    "licence_note",
+                    "expires_at",
+                    "rights_status",
+                    "locale_files",
+                    "default_alt",
+                    "usage_count",
+                    "duplicate_of",
+                    "created_by",
+                    "created_at",
+                    "updated_at",
+                    "dam",
+                    "link_id"
+                  ]
                 }
               }
             }
@@ -110863,7 +112280,7 @@
     "/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}/ai/{proposal}": {
       "post": {
         "operationId": "ai.reviewAltProposal",
-        "description": "Accepts or rejects a proposed alt text. Accepting sets the alt text of the link in the locale\n\nAccess: `data.edit` in the workspace.",
+        "description": "Accepts or rejects a proposed alt text. Accepting sets the alt text of the link in the locale, or with `target` `asset` the default alt text of the image, for all its links\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -110920,6 +112337,15 @@
                       "reject"
                     ],
                     "type": "string"
+                  },
+                  "target": {
+                    "enum": [
+                      "link",
+                      "asset"
+                    ],
+                    "type": "string",
+                    "default": "link",
+                    "description": "What an accepted text is set on; ignored when rejecting"
                   }
                 },
                 "required": [
@@ -111505,6 +112931,49 @@
                               "minLength": 1,
                               "maxLength": 200
                             }
+                          },
+                          "asset_roles": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "role": {
+                                      "type": "string",
+                                      "description": "The code of the asset role"
+                                    },
+                                    "kinds": {
+                                      "anyOf": [
+                                        {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "enum": [
+                                              "image",
+                                              "video",
+                                              "document"
+                                            ],
+                                            "type": "string"
+                                          }
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                                    }
+                                  },
+                                  "required": [
+                                    "role",
+                                    "kinds"
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "identifier_types": {
                             "type": "array",
@@ -113507,6 +114976,49 @@
                                 "minLength": 1,
                                 "maxLength": 200
                               }
+                            },
+                            "asset_roles": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "role": {
+                                        "type": "string",
+                                        "description": "The code of the asset role"
+                                      },
+                                      "kinds": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                              "enum": [
+                                                "image",
+                                                "video",
+                                                "document"
+                                              ],
+                                              "type": "string"
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                                      }
+                                    },
+                                    "required": [
+                                      "role",
+                                      "kinds"
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "identifier_types": {
                               "type": "array",
@@ -115706,6 +117218,49 @@
                                 "minLength": 1,
                                 "maxLength": 200
                               }
+                            },
+                            "asset_roles": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "role": {
+                                        "type": "string",
+                                        "description": "The code of the asset role"
+                                      },
+                                      "kinds": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {
+                                              "enum": [
+                                                "image",
+                                                "video",
+                                                "document"
+                                              ],
+                                              "type": "string"
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                                      }
+                                    },
+                                    "required": [
+                                      "role",
+                                      "kinds"
+                                    ]
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "identifier_types": {
                               "type": "array",

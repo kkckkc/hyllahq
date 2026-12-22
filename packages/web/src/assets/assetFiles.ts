@@ -60,6 +60,19 @@ export const uploadOrReuseAsset = (workspace: string, file: File) =>
 export const replaceAssetFile = (workspace: string, id: string, file: File) =>
   send('PUT', assetFileUrl(workspace, id), file);
 
+/** Gives one record a new asset in place of the one it has by a link; others keep the old one. */
+export const replaceAssetOnRecord = (
+  workspace: string,
+  entityId: string,
+  link: string,
+  file: File
+) =>
+  send(
+    'PUT',
+    `/api/workspaces/${encodeURIComponent(workspace)}/entities/${encodeURIComponent(entityId)}/assets/${encodeURIComponent(link)}/file`,
+    file
+  ) as Promise<Asset & { link_id: string }>;
+
 const localeFilePath = (workspace: string, id: string, purpose: string, locale: string) =>
   `${assetFileUrl(workspace, id).replace(/\/file$/, '')}/locale-files/${purpose}/${encodeURIComponent(locale)}`;
 

@@ -136,6 +136,22 @@ export const assets = {
   chooseTheChannelsThatReceive:
     'Choose the channels that receive this asset. With none chosen it goes to every channel.',
   replace: 'Replace',
+  replaceAsset: 'Replace {{name}}?',
+  replaceUsedOn_one: 'This file is used on {{count, num}} record.',
+  replaceUsedOn_other: 'This file is used on {{count, num}} records.',
+  replaceInherited:
+    'This file is linked on {{levelName}}, and the records below that level inherit it.',
+  replaceWith: 'Replace it with {{file}} everywhere, or only on this record?',
+  replaceEverywhereWith: 'Replace it with {{file}} everywhere?',
+  replaceEverywhere: 'Replace everywhere',
+  replaceOnlyHere: 'Only on this record',
+  replaceOnlyHereUnsaved:
+    'To replace it only on this record, first save or discard the unsaved asset changes.',
+  replaceOnlyHerePropose:
+    'You cannot replace it only on this record, as your changes must be proposed.',
+  replaceOnlyHereNotUsed:
+    'It cannot be replaced only on this record, which hides it or uses another asset instead.',
+  replacedOnThisRecord: 'Replaced {{asset}} on this record',
   altTextInFor: 'Alt text in {{locale}} for {{name}}',
   couldNotSaveAltText: 'Could not save alt text',
   suggestAltTextFor: 'Suggest alt text in {{locale}} for {{name}}',
@@ -143,6 +159,16 @@ export const assets = {
   acceptAltTextFor: 'Accept the suggested alt text in {{locale}} for {{name}}',
   rejectAltTextFor: 'Reject the suggested alt text in {{locale}} for {{name}}',
   showsTheTextOf: 'Shows the text of {{from}}',
+  showsTheDefault: 'Shows the default of the image',
+  showsTheDefaultOf: 'Shows the default of the image in {{from}}',
+  setAsDefault: 'Set as default for this image',
+  setAsDefaultFor: 'Set as the default alt text in {{locale}} for {{name}}',
+  acceptAsDefault: 'Accept as default',
+  acceptAsDefaultFor: 'Accept the suggested alt text as the default in {{locale}} for {{name}}',
+  defaultAltText: 'Default alt text',
+  defaultAltTextIn: 'Default alt text in {{locale}}',
+  defaultAltTextHint: 'Used on every record that links the image and has no alt text of its own.',
+  imageDefault: ' (default of the image)',
   couldNotSaveTheUsage: 'Could not save the usage rights',
   licence: 'Licence',
   licenceHolder: 'Licence holder',
@@ -270,5 +296,12 @@ export const assets = {
   missingFromTheDam: 'The DAM no longer has this asset, so its file cannot be downloaded.',
   couldNotSync: 'Could not sync with the DAM: {{reason}}',
   theLinkIsRemoved: 'The asset is removed from the library. Nothing changes in the DAM.',
-  sameFileWasUsed: '{{file}} has the same file as {{asset}}, which was used instead'
+  sameFileWasUsed: '{{file}} has the same file as {{asset}}, which was used instead',
+  roleNotAccepted: 'Records of this type do not take this in the role',
+  roleNoLongerAccepted:
+    'Records of this type no longer take this in the role. Move it to another role or unlink it.',
+  roleNoLongerAcceptedAbove:
+    'Records of this type no longer take this in the role. Move or unlink it on the record it is linked on.',
+  typeAcceptsNoAssets: 'Records of this type take no assets until asset roles are chosen for it.',
+  openEntityType: 'Open the entity type'
 };

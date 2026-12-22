@@ -188,6 +188,13 @@ preview of an image. Name and tags are changed with `PATCH …/assets/{id}`.
 An asset is linked to a record in a role (`GET …/asset-roles` lists them) with
 `POST …/entities/{id}/assets` and `{ "asset_id": …, "role": "gallery" }`. The link belongs to that
 record's level of the variant tree, and the records below it inherit it.
+The entity type says which roles its records accept, as `asset_roles`: a list such as
+`[{ "role": "gallery", "kinds": null }, { "role": "size_chart", "kinds": ["document"] }]`, or `null`
+for every role. **A type created without `asset_roles` accepts no assets** until they are set with
+`PATCH …/entity-types/{id}`. Linking in a role or with a kind of asset that the type does not accept
+is refused (400). Links from before a type stopped accepting them are kept, have `allowed: false` and
+are listed by `GET …/entity-types/{id}/disallowed-asset-links`.
+
 `GET …/entities/{id}/assets` returns the links of the record and of every record above it, each
 with `inherited`, `hidden_here`, `hidden_above` and `effective`, the last being whether the record
 has the asset. A record hides an inherited link with `PUT …/entities/{id}/assets/{link}/hidden`
@@ -199,11 +206,14 @@ asset that is still linked cannot be deleted (409).
 
 Alt text belongs to an image link and is set per locale with
 `PUT …/entities/{id}/assets/{link}/alt/{locale}` and `{ "text": "A green jacket" }`; `null` or an
-empty text clears it. `GET …/entities/{id}/assets` returns it as `alt`, by locale. A video has a
+empty text clears it. `GET …/entities/{id}/assets` returns it as `alt`, by locale. An image can also
+have a default alt text per locale, set the same way with `PUT …/assets/{id}/alt/{locale}` and
+returned as `default_alt` of the asset. For the locale and then each of its fallbacks in turn, the
+text of the link comes before the default of the image. A video has a
 WebVTT caption and a document a PDF language version per locale: send the file itself with
 `PUT …/assets/{id}/locale-files/{caption|version}/{locale}`, and read or remove it with `GET` and
 `DELETE` on the same path. Each asset lists its files as `locale_files`. `GET …/assets` takes
-`missing_alt_locale` to find the images with a link that has no alt text in a locale. A role with
+`missing_alt_locale` to find the images with a link that has no alt text, its own or the default, in a locale. A role with
 `alt_required` makes alt text count towards completeness, where `missing` names `asset_alt:` and the
 link.
 

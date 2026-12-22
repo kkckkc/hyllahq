@@ -1,6 +1,7 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import {
   assetOf,
+  type AssetAltDb,
   type AssetDamLinkDb,
   type AssetDb,
   type AssetFilter,
@@ -110,7 +111,10 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
     return this.sql`AND a.kind = 'image' AND EXISTS (SELECT 1 FROM asset_link l
       WHERE l.asset_id = a.id AND NOT EXISTS (SELECT 1 FROM asset_link_alt t
         WHERE t.workspace_id = l.workspace_id AND t.link_id = l.id
-          AND t.locale = ${missingAltLocale}) ${visible})`;
+          AND t.locale = ${missingAltLocale})
+        AND NOT EXISTS (SELECT 1 FROM asset_alt d
+          WHERE d.workspace_id = a.workspace_id AND d.asset_id = a.id
+            AND d.locale = ${missingAltLocale}) ${visible})`;
   }
 
   private where(filter: AssetFilter) {
@@ -250,6 +254,33 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
       DELETE FROM asset WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
     return assetOf(asset);
+  }
+
+  async listDefaultAlt(workspaceId: string, assetIds: readonly string[]) {
+    if (assetIds.length === 0) return [];
+    return this.sql<AssetAltDb[]>`
+      SELECT * FROM asset_alt
+      WHERE workspace_id = ${workspaceId} AND asset_id = ANY (${[...assetIds]}::text[])
+      ORDER BY asset_id, locale
+    `.catch(normalizePostgresError);
+  }
+
+  async setDefaultAlt(alt: AssetAltDb) {
+    await this.sql`
+      INSERT INTO asset_alt ${this.sql(alt)}
+      ON CONFLICT (workspace_id, asset_id, locale)
+      DO UPDATE SET text = EXCLUDED.text, updated_by = EXCLUDED.updated_by,
+                    updated_at = EXCLUDED.updated_at
+    `.catch(normalizePostgresError);
+  }
+
+  async deleteDefaultAlt(workspaceId: string, assetId: string, locale: string) {
+    const rows = await this.sql`
+      DELETE FROM asset_alt
+      WHERE workspace_id = ${workspaceId} AND asset_id = ${assetId} AND locale = ${locale}
+      RETURNING asset_id
+    `.catch(normalizePostgresError);
+    return rows.length > 0;
   }
 
   async countAssets(workspaceId: string) {

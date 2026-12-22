@@ -101,6 +101,20 @@ export const entities = {
   noPrimaryIdentifier: 'None (show the id)',
   primaryIdentifierAttribute: '{{label}} (attribute)',
   primaryIdentifierType: '{{label}} (identifier type)',
+  acceptedAssetRoles: 'Accepted asset roles',
+  assetRolesHint:
+    'The roles in which records of this type, and their variants, can have assets. Assets that are linked already are kept.',
+  everyAssetRole: 'Every asset role, also those added later',
+  onlyChosenAssetRoles: 'Only the roles chosen here',
+  noAssetRolesChosen: 'No roles are chosen, so records of this type take no assets.',
+  acceptsKindInRole: '{{role}}: {{kind}}',
+  linksToReview: 'Linked assets to review',
+  linksToReviewHint:
+    'These were linked before the type stopped accepting them in the role. They are still used. Open the record to move or unlink them.',
+  linkedAsset: 'Asset',
+  linksOutOfReach: 'On this page, {{count}} more on records you do not have access to',
+  noDocumentRolesAccepted: 'The type accepts no asset role that takes documents.',
+  savedWithNotes: 'The entity type is saved',
   identifierTypes: 'Identifier types',
   identifierTypesHint:
     'The external identifiers records of this type can have, such as an ERP number or a GTIN. No others are accepted, by hand, through the API or in imports. Changes are saved at once.',

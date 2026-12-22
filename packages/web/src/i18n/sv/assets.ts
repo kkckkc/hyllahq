@@ -139,6 +139,21 @@ export const assets: Translation<typeof en.assets> = {
   chooseTheChannelsThatReceive:
     'Välj vilka kanaler som får resursen. Väljer du ingen går den till alla kanaler.',
   replace: 'Byt ut',
+  replaceAsset: 'Byta ut {{name}}?',
+  replaceUsedOn_one: 'Filen används på {{count, num}} post.',
+  replaceUsedOn_other: 'Filen används på {{count, num}} poster.',
+  replaceInherited: 'Filen är länkad på {{levelName}} och ärvs av posterna under den nivån.',
+  replaceWith: 'Vill du byta till {{file}} överallt eller bara på den här posten?',
+  replaceEverywhereWith: 'Vill du byta till {{file}} överallt?',
+  replaceEverywhere: 'Byt överallt',
+  replaceOnlyHere: 'Bara på den här posten',
+  replaceOnlyHereUnsaved:
+    'Spara eller släng de osparade resursändringarna först för att byta bara på den här posten.',
+  replaceOnlyHerePropose:
+    'Du kan inte byta bara på den här posten, eftersom dina ändringar måste föreslås.',
+  replaceOnlyHereNotUsed:
+    'Det går inte att byta bara på den här posten, som döljer filen eller använder en annan resurs i stället.',
+  replacedOnThisRecord: 'Bytte ut {{asset}} på den här posten',
   altTextInFor: 'Alt-text på {{locale}} för {{name}}',
   couldNotSaveAltText: 'Kunde inte spara alt-texten',
   suggestAltTextFor: 'Föreslå alt-text på {{locale}} för {{name}}',
@@ -146,6 +161,16 @@ export const assets: Translation<typeof en.assets> = {
   acceptAltTextFor: 'Godkänn den föreslagna alt-texten på {{locale}} för {{name}}',
   rejectAltTextFor: 'Avvisa den föreslagna alt-texten på {{locale}} för {{name}}',
   showsTheTextOf: 'Visar texten för {{from}}',
+  showsTheDefault: 'Visar bildens standardtext',
+  showsTheDefaultOf: 'Visar bildens standardtext på {{from}}',
+  setAsDefault: 'Använd som standard för bilden',
+  setAsDefaultFor: 'Använd som standardtext på {{locale}} för {{name}}',
+  acceptAsDefault: 'Godkänn som standard',
+  acceptAsDefaultFor: 'Godkänn den föreslagna alt-texten som standard på {{locale}} för {{name}}',
+  defaultAltText: 'Standardtext (alt-text)',
+  defaultAltTextIn: 'Standardtext (alt-text) på {{locale}}',
+  defaultAltTextHint: 'Används på alla poster som länkar bilden och saknar egen alt-text.',
+  imageDefault: ' (bildens standardtext)',
   couldNotSaveTheUsage: 'Kunde inte spara användningsrättigheterna',
   licence: 'Licens',
   licenceHolder: 'Licensinnehavare',
@@ -273,5 +298,13 @@ export const assets: Translation<typeof en.assets> = {
   missingFromTheDam: 'DAM-systemet har inte längre den här filen, så den kan inte laddas ner.',
   couldNotSync: 'Kunde inte synka med DAM-systemet: {{reason}}',
   theLinkIsRemoved: 'Tillgången tas bort från biblioteket. Inget ändras i DAM-systemet.',
-  sameFileWasUsed: '{{file}} har samma fil som {{asset}}, som användes i stället'
+  sameFileWasUsed: '{{file}} har samma fil som {{asset}}, som användes i stället',
+  roleNotAccepted: 'Poster av den här typen tar inte detta i rollen',
+  roleNoLongerAccepted:
+    'Poster av den här typen tar inte längre detta i rollen. Flytta resursen till en annan roll eller ta bort länken.',
+  roleNoLongerAcceptedAbove:
+    'Poster av den här typen tar inte längre detta i rollen. Flytta resursen eller ta bort länken på posten där den är länkad.',
+  typeAcceptsNoAssets:
+    'Poster av den här typen tar inga resurser förrän resursroller har valts för den.',
+  openEntityType: 'Öppna entitetstypen'
 };

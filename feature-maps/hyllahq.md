@@ -280,6 +280,14 @@
       or the roles moving links to it do not fit is refused, such as removing a kind they use, or allowing only one
       link per level while a record has several.
 
+    - @id:hh.model.entity-type-asset-roles
+      Administrators can choose which asset roles the records of an entity type accept, and narrow the kinds of asset
+      (images, video, documents) in each. Variants follow their type. Other links are refused on the record, in bulk
+      linking, imports, proposals and received publications, and the Assets tab offers only the accepted roles. A new
+      type accepts no assets until roles are chosen; types from before this, and those of plugins, accept every role.
+      Assets that were linked before a type stopped accepting them stay in use, are marked on the Assets tab and are
+      listed on the entity type for review. A document is no longer required in a role that the type stops accepting.
+
     - @id:hh.model.category-trees
       Administrators can maintain category trees (a master taxonomy and channel-specific trees) for navigation and
       classification.
@@ -329,7 +337,7 @@
       fallback chain. A locale can be switched off, which stops record editors and new channel links from offering it
       without touching its values. A locale can require translations made in the translation queue to be approved
       (see `hh.localization.translation-queue.review`).
-      A locale cannot be deleted while localized asset alt text, video captions or document language versions
+      A locale cannot be deleted while localized asset alt text (of a link or an image's default), video captions or document language versions
       still reference it.
 
     - @id:hh.localization.channels
@@ -412,7 +420,7 @@
         where an asset role requires it.
       - @id:hh.localization.completeness.alt-text
         An asset role can require alt text. Every image a record has in such a role then counts as a required value
-        for each locale of each channel, and only alt text in that exact locale fills it.
+        for each locale of each channel, and only alt text in that exact locale fills it, either the link's own or the image's default.
       - @id:hh.localization.completeness.filter
         Users can show the completeness of a channel and locale in the record list, and limit it to incomplete records.
       - @id:hh.localization.completeness.overview
@@ -674,25 +682,30 @@
       Users with edit rights can link many files at once by naming them `<identifier>_<role>-<number>`, with an
       identifier from a chosen external system, a chosen separator and a default role for names without one. A preview
       shows the record and role each name matches, where roles can be chosen and files left out, before anything is
-      uploaded. A file the library already has is linked instead of added again, and failures are shown per file.
+      uploaded. Only the roles that the type of each record accepts can be chosen. A file the library already has is
+      linked instead of added again, and failures are shown per file.
 
     - @id:hh.assets.manage
       Users with edit rights can rename and tag an asset, replace its file, and delete it, which removes the file
       from storage. Anyone who can view data can download an asset's file. Files can be kept on disk or in
       S3-compatible storage (AWS S3, R2 and other providers), where downloads can be served directly from the bucket. A file of
-      a kind that a role of the asset's links does not take cannot replace the current one.
+      a kind that a role of the asset's links, or the type of a linked record, does not take cannot replace the
+      current one.
 
     - @id:hh.assets.links
       Users with edit rights can link an asset to a record in a role, on any level of its variant tree (model, colour,
       size), and unlink it again. A record's Assets tab groups its assets into images, video and documents, links can
       be reordered within a role and moved to another role, and one asset can be linked to any number of records, such
       as a size chart shared by a family. Files can be uploaded straight from the tab to the current level or a level
-      above, choosing a role and level for each file, or picked from the library.
+      above, choosing a role and level for each file, or picked from the library. When a user replaces the file of an
+      asset that other records use too, they are told on how many records it is used and choose to replace it everywhere or
+      only on this record, which then gets the file as a new asset with the same role, channels and alt text.
 
     - @id:hh.assets.inheritance
       A record inherits the assets linked on the levels above it. A lower level can hide an inherited asset and show it
       again. A level has at most one main image, and a level without its own uses the nearest ancestor's. The tab
-      shows which assets a record has once inheritance and hiding are applied.
+      shows which assets a record has once inheritance and hiding are applied. Replacing the file of an inherited asset
+      only on this record hides the inherited one there and links the new file on the record.
 
     - @id:hh.assets.usage
       The asset library shows where each asset is used (record, level and role). Each visible record is labeled
@@ -706,7 +719,13 @@
       - @id:hh.assets.localized.alt-text
         Users with edit rights can write alt text for an image link in each locale, on the level that links the
         image. Readers see alt text only at locales they can access on the record, including inherited links. A locale
-        without alt text shows the first readable text in its fallback chain as a hint.
+        without alt text shows the image's default or the first readable text in its fallback chain as a hint.
+      - @id:hh.assets.localized.default-alt-text
+        Users with edit rights can give an image a default alt text per locale, in the asset library or from a
+        record's Assets tab, which every link of the image without its own text uses. For the locale and then each
+        fallback locale in turn, the link's own text wins over the image's default. Defaults are shown and edited
+        only at locales the user can access. Merging a duplicate image keeps the original's defaults and adds those
+        it lacks.
       - @id:hh.assets.localized.captions
         A video can have a WebVTT caption file per locale, which can be uploaded, replaced, downloaded and removed.
       - @id:hh.assets.localized.versions
@@ -714,10 +733,10 @@
         German.
       - @id:hh.assets.localized.missing
         The Assets tab shows, for each image, video and document, which locales lack alt text, captions or language
-        versions. Users limited to some locales can only change those.
+        versions. An image's default alt text counts. Users limited to some locales can only change those.
       - @id:hh.assets.localized.filter
-        The asset library can be limited to images with a link that has no alt text in a chosen locale, on records the
-        reader can access in that locale.
+        The asset library can be limited to images with a link that has no alt text in a chosen locale, neither its own nor
+        the image's default, on records the reader can access in that locale.
 
     - @id:hh.assets.channels
       Assets are delivered per channel.
@@ -738,7 +757,7 @@
         setting is turned off or the rights to the image end.
       - @id:hh.assets.channels.preview
         The Assets tab previews what shoppers see for a record, channel and locale: the assets delivered with their
-        renditions, alt text, captions and language versions (with the fallback locale used), and those held back with
+        renditions, alt text, captions and language versions (with the fallback locale used, and whether alt text is the image's default), and those held back with
         the reason, such as hidden, limited to other channels, expired rights or renditions not generated yet. The
         preview is available at readable locales on the record and uses only readable alt-text fallbacks.
       - @id:hh.assets.channels.rules
@@ -850,7 +869,7 @@
     - @id:hh.ai.image-alt-text
       Users who may edit a record's images in a locale can ask AI to write the alt text of an image link
       in that locale, in the Assets tab. The suggestion is shown under the field and sets the alt text
-      only when accepted. The model is told only what the user may read, and the alt text of the other
+      only when accepted, on the link or as the default of the image. The model is told only what the user may read, and the alt text of the other
       locales keeps the wording consistent.
     - @id:hh.ai.content-generation
       Administrators configure a tone of voice and character limits for titles, descriptions and bullet points
@@ -952,7 +971,7 @@
       preview. Publishing again updates the same records and leaves local edits, local-only records and assortment in
       place. A withdrawn record is archived in the receiving workspace with its edits and history, and comes back when it
       is published again. Each workspace manages its own roles. The images and documents of published records come with
-      them, with their roles, alt text and captions; publishing again updates them without undoing local changes, and
+      them, with their roles, alt text (including defaults) and captions; publishing again updates them without undoing local changes, and
       never deletes an asset. Relations between published records come along. The receiving workspace can map the
       publisher's category trees, channels and catalogs to its own to receive placements and their content, creating
       missing categories. Publishing again leaves relations, placements and content added there in place.
@@ -1234,7 +1253,8 @@
     - @id:hh.assets.import-urls
       A column of an import can give the URLs of files to link on each record in a chosen asset role, separated by
       `|`. After the values are imported, a background job fetches the files, reuses those the library already has and
-      links them; it reports failures per row and URL. Only http and https addresses on public networks are fetched,
+      links them; it reports failures per row and URL, and fetches nothing for a role that the type of the record does
+      not accept. Only http and https addresses on public networks are fetched,
       including after redirects.
 
     - @id:hh.integration.json-sources

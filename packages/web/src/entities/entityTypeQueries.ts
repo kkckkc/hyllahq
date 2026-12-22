@@ -63,3 +63,18 @@ export const variantDefinitionsQuery = (workspace: string, familyId: string) =>
     queryKey: ['variantDefinitions', workspace, familyId],
     queryFn: () => api.variantDefinitions.list({ workspace, family_id: familyId })
   });
+
+export const DISALLOWED_LINKS_PAGE = 50;
+
+/** The asset links of records of the type that it does not accept, a page at a time. */
+export const disallowedLinksQuery = (workspace: string, entityTypeId: string, offset: number) =>
+  queryOptions({
+    queryKey: ['disallowedLinks', workspace, entityTypeId, offset],
+    queryFn: () =>
+      api.disallowedAssetLinks.list({
+        workspace,
+        id: entityTypeId,
+        limit: DISALLOWED_LINKS_PAGE,
+        offset
+      })
+  });

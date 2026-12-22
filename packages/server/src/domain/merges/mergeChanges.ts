@@ -1,3 +1,4 @@
+import { allowsLink } from '@hyllahq/api-types/allowedAssetRoles';
 import type { MergeChoice, MergePreview, MergeSide } from '@hyllahq/api-types/entitiesContract';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import {
@@ -120,7 +121,7 @@ const planValues = (snapshot: MergeSnapshot, choices: Choices) => {
 };
 
 const planLinks = (snapshot: MergeSnapshot, choices: Choices) => {
-  const { tree, roles, links, assets } = snapshot;
+  const { tree, roles, acceptedRoles, links, assets } = snapshot;
   const ops: AssetOp[] = [];
   const conflicting: MergeChoice[] = [];
   const dropped: string[] = [];
@@ -133,7 +134,7 @@ const planLinks = (snapshot: MergeSnapshot, choices: Choices) => {
       role => choices[assetChoiceKey(entityId, role)] ?? 'survivor',
       (role, assetId) => {
         const kind = assets.get(assetId)?.kind;
-        return kind !== undefined && role.kinds.includes(kind);
+        return kind !== undefined && allowsLink(acceptedRoles, role.code, kind);
       }
     );
     ops.push(...plan.ops);

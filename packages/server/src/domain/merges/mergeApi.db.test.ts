@@ -199,6 +199,7 @@ beforeEach(async () => {
   const type = await ok('POST', `${base}/entity-types`, {
     code: 'product',
     label: 'Product',
+    asset_roles: null,
     base_group_ids: [groupId],
     identifier_types: [
       { code: 'erp', label: 'ERP', format: 'text' },

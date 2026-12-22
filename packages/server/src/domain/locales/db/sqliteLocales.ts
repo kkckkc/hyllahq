@@ -103,8 +103,12 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
        OR EXISTS (
          SELECT 1 FROM asset_link_alt WHERE workspace_id = ? AND locale = ?)
        OR EXISTS (
-         SELECT 1 FROM asset_locale_file WHERE workspace_id = ? AND locale = ?)`,
+         SELECT 1 FROM asset_locale_file WHERE workspace_id = ? AND locale = ?)
+       OR EXISTS (
+         SELECT 1 FROM asset_alt WHERE workspace_id = ? AND locale = ?)`,
       [
+        workspaceId,
+        code,
         workspaceId,
         code,
         workspaceId,

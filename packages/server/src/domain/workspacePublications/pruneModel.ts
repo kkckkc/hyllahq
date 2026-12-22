@@ -120,7 +120,12 @@ export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDoc
       })),
     entity_types: typeItems
       .filter(item => types.has(item.code))
-      .map(item => ({ ...item, requirements: [] })),
+      .map(item => ({
+        ...item,
+        // Only with the roles that are published along; null goes on accepting every role
+        asset_roles: item.asset_roles?.filter(({ role }) => roles.has(role)) ?? null,
+        requirements: []
+      })),
     families: familyItems
       .filter(item => types.has(item.entity_type) && families.has(familyKey(item)))
       .map(item => ({ ...item, requirements: [] })),

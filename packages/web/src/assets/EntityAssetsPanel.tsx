@@ -1,5 +1,6 @@
 import { useStructuralEdits } from '../changes/structuralEdits';
 import { t } from '../i18n/i18n';
+import { narrowRoles, type TypeAssetRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { AssetRole, EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { EntityTreeItem } from '@hyllahq/api-types/entitiesContract';
@@ -10,6 +11,7 @@ import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { useMustPropose } from '../auth/workspaceAccess';
 import { ancestorsOf, variantLabel } from '../catalog/variantTree';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AddAssetsDialog, type AddMode } from './AddAssetsDialog';
@@ -19,12 +21,17 @@ import { assetFacts, LICENCE_LABELS, rightsBadge, typeLabel } from './assetForma
 import { ChannelPreview } from './ChannelPreview';
 import { channelsText, ChannelsDialog } from './LinkChannels';
 import { Preview, useFilePicker } from './AssetLibraryPage';
+import { invalidateAssetData } from './assetCache';
 import { useReplaceAssetFile } from './assetQueries';
+import { ReplaceAssetDialog } from './ReplaceAssetDialog';
+import { type ReplaceScope, replaceScope } from './replaceScope';
 import {
   assetRolesQuery,
+  assetUsageQuery,
   entityAssetsQuery,
   useHideLink,
   useMoveLink,
+  useReplaceOnRecord,
   useUnlink
 } from './entityAssetQueries';
 import {
@@ -127,7 +134,12 @@ const Tile = ({
               {t('assets.channelsOnly', { channels: item.channels.map(channelLabel).join(', ') })}
             </span>
           )}
-          {rights && !item.inherited && (
+          {!item.allowed && (
+            <span className={styles.flag} title={t('assets.roleNotAccepted')}>
+              !
+            </span>
+          )}
+          {item.allowed && rights && !item.inherited && (
             <span className={styles.flag} title={rights.text} data-status={rights.status}>
               !
             </span>
@@ -161,16 +173,20 @@ const KIND_NOUNS = {
 const Details = ({
   item,
   roles,
+  acceptedRoles,
   canEdit,
   readableLocales,
   levelName,
   channelLabel,
   channelCount,
   locale,
-  entityId
+  entityId,
+  onReplaced
 }: {
   item: EntityAsset;
   roles: readonly AssetRole[];
+  /** The roles the link can move to. */
+  acceptedRoles: readonly AssetRole[];
   canEdit: boolean;
   readableLocales: 'all' | readonly string[];
   levelName: (id: string) => string;
@@ -178,26 +194,87 @@ const Details = ({
   channelCount: number;
   locale: string | null;
   entityId: string;
+  /** The link that has the new file, once it is replaced on this record only. */
+  onReplaced: (link: string) => void;
 }) => {
   const workspace = useWorkspaceId();
   const toasts = useToast();
   const [limiting, setLimiting] = useState(false);
   const queryClient = useQueryClient();
   const replace = useReplaceAssetFile(workspace);
+  const replaceHere = useReplaceOnRecord(workspace, entityId);
+  const structural = useStructuralEdits();
+  const mustPropose = useMustPropose().all;
+  const [checking, setChecking] = useState(false);
+  // The item is kept with the file, as another one may be selected before the question shows
+  const [asking, setAsking] = useState<{
+    item: EntityAsset;
+    file: File;
+    scope: ReplaceScope;
+  } | null>(null);
+  /** Unsaved changes show the assets as they were previewed, which is before the new file. */
+  const refreshPreview = () => {
+    const changes = structural?.changes ?? [];
+    if (changes.length > 0) structural?.refresh(changes).catch(() => undefined);
+  };
   // The file is the asset's, so every link of it shows the new one
-  const picker = useFilePicker(false, ([file]) => {
-    if (file === undefined) return;
+  const replaceEverywhere = (
+    { asset }: EntityAsset,
+    file: File,
+    onError?: (error: unknown) => void
+  ) =>
     replace.mutate(
-      { id: item.asset.id, file },
+      { id: asset.id, file },
       {
         onSuccess: () => {
-          void queryClient.invalidateQueries({ queryKey: ['entityAssets', workspace] });
-          toasts.add({ title: t('assets.replacedTheFileOf', { asset: item.asset.name }) });
+          setAsking(null);
+          void invalidateAssetData(queryClient, workspace);
+          refreshPreview();
+          toasts.add({ title: t('assets.replacedTheFileOf', { asset: asset.name }) });
         },
-        onError: fail(t('assets.couldNotReplaceTheFile'))
+        onError
       }
     );
+  const replaceOnlyHere = ({ id, asset }: EntityAsset, file: File) =>
+    replaceHere.mutate(
+      { link: id, file },
+      {
+        onSuccess: ({ link_id }) => {
+          setAsking(null);
+          refreshPreview();
+          onReplaced(link_id);
+          toasts.add({ title: t('assets.replacedOnThisRecord', { asset: asset.name }) });
+        }
+      }
+    );
+  const picker = useFilePicker(false, async ([file]) => {
+    if (file === undefined) return;
+    setChecking(true);
+    // The dialog shows the error of its own attempts only
+    replace.reset();
+    replaceHere.reset();
+    try {
+      // Read now, as another user may have linked the asset since the tab was opened
+      const usage = await queryClient.fetchQuery({
+        ...assetUsageQuery(workspace, item.asset.id),
+        staleTime: 0
+      });
+      const scope = replaceScope({
+        item,
+        usage,
+        changes: structural?.changes ?? [],
+        mustPropose
+      });
+      if (scope.ask) setAsking({ item, file, scope });
+      else replaceEverywhere(item, file, fail(t('assets.couldNotReplaceTheFile')));
+    } catch (error) {
+      fail(t('assets.couldNotReplaceTheFile'))(error);
+    } finally {
+      setChecking(false);
+    }
   });
+  const replacing = checking || replace.isPending || replaceHere.isPending;
+  const replaceError = replace.error ?? replaceHere.error;
   const move = useMoveLink(workspace, entityId);
   const unlink = useUnlink(workspace, entityId);
   const state = stateOf(item);
@@ -205,7 +282,7 @@ const Details = ({
   // An unknown licence is already told by the licence row, so only expiry is flagged here
   const badge = rightsBadge(item.asset);
   const rights = badge?.status === 'unknown' ? null : badge;
-  const choices = rolesFor(roles, item.asset.kind).map(choice => ({
+  const choices = rolesFor(acceptedRoles, item.asset.kind).map(choice => ({
     value: choice.code,
     label: choice.label
   }));
@@ -230,7 +307,8 @@ const Details = ({
         <dd>
           {canEdit && !item.inherited ? (
             <Select
-              items={choices}
+              // With the role it has, which can be one that is no longer accepted
+              items={[{ value: item.role, label: role?.label ?? item.role }, ...choices]}
               value={item.role}
               onValueChange={value =>
                 move.mutate(
@@ -274,6 +352,13 @@ const Details = ({
       {!item.inherited && STATE_NOTES[state] && (
         <p className={styles.detailNote}>{STATE_NOTES[state]}</p>
       )}
+      {!item.allowed && (
+        <p className={styles.detailAlert} role="alert">
+          {item.inherited
+            ? t('assets.roleNoLongerAcceptedAbove')
+            : t('assets.roleNoLongerAccepted')}
+        </p>
+      )}
       {rights && !item.inherited && (
         <p className={styles.detailAlert} role="alert" data-status={rights.status}>
           {rights.text}
@@ -308,10 +393,10 @@ const Details = ({
               size="sm"
               variant="outline"
               tone="neutral"
-              disabled={replace.isPending}
+              disabled={replacing}
               onClick={picker.open}
             >
-              {replace.isPending ? t('assets.replacing') : t('assets.replace')}
+              {replacing ? t('assets.replacing') : t('assets.replace')}
             </Button>
           )}
           {picker.element}
@@ -348,6 +433,29 @@ const Details = ({
           )}
         </div>
       )}
+      {asking && (
+        <ReplaceAssetDialog
+          name={asking.item.asset.name}
+          file={asking.file.name}
+          scope={asking.scope}
+          from={asking.item.inherited ? levelName(asking.item.entity_id) : null}
+          error={replaceError ? errorMessage(replaceError) : undefined}
+          pending={replacing}
+          onOnlyHere={() => {
+            replace.reset();
+            replaceOnlyHere(asking.item, asking.file);
+          }}
+          onEverywhere={() => {
+            replaceHere.reset();
+            replaceEverywhere(asking.item, asking.file);
+          }}
+          onClose={() => {
+            setAsking(null);
+            replace.reset();
+            replaceHere.reset();
+          }}
+        />
+      )}
       {limiting && (
         <ChannelsDialog item={item} entityId={entityId} onClose={() => setLimiting(false)} />
       )}
@@ -381,6 +489,8 @@ const EMPTY_TEXT = {
  */
 export const EntityAssetsPanel = ({
   entityId,
+  entityTypeId,
+  typeAssetRoles,
   treeItems,
   attributes,
   canEdit,
@@ -389,6 +499,9 @@ export const EntityAssetsPanel = ({
   locale
 }: {
   entityId: string;
+  entityTypeId: string;
+  /** The roles that records of the type accept. */
+  typeAssetRoles: TypeAssetRoles;
   treeItems: readonly EntityTreeItem[];
   attributes: readonly Attribute[];
   canEdit: boolean;
@@ -423,6 +536,8 @@ export const EntityAssetsPanel = ({
   const structural = useStructuralEdits();
   const items = structural?.preview?.assets ?? links.data ?? [];
   const roleList = roles.data ?? [];
+  const acceptedRoles = narrowRoles(roleList, typeAssetRoles);
+  const acceptsNone = roles.data !== undefined && acceptedRoles.length === 0;
   const channelLabel = (code: string) =>
     channels.data?.find(channel => channel.code === code)?.label ?? code;
   const sections = sectionsOf(items);
@@ -448,12 +563,21 @@ export const EntityAssetsPanel = ({
     <div className={styles.root}>
       <div className={styles.bar}>
         <span>{levels.length > 1 && t('assets.assetsOnTheLevelsAbove')}</span>
+        {acceptsNone && (
+          <span>
+            {t('assets.typeAcceptsNoAssets')}{' '}
+            <Link to="/$workspace/entity-types/$entityTypeId" params={{ workspace, entityTypeId }}>
+              {t('assets.openEntityType')}
+            </Link>
+          </span>
+        )}
         <span className={styles.spacer} />
         {canEdit && (
           <>
             <Button
               variant="outline"
               tone="neutral"
+              disabled={acceptsNone}
               onClick={() => setAdding({ mode: 'library', files: [] })}
             >
               {t('assets.linkFromLibrary')}
@@ -462,12 +586,15 @@ export const EntityAssetsPanel = ({
               <Button
                 variant="outline"
                 tone="neutral"
+                disabled={acceptsNone}
                 onClick={() => setAdding({ mode: 'dam', files: [] })}
               >
                 {t('assets.linkFromDam')}
               </Button>
             )}
-            <Button onClick={picker.open}>{t('assets.uploadTo', { here })}</Button>
+            <Button disabled={acceptsNone} onClick={picker.open}>
+              {t('assets.uploadTo', { here })}
+            </Button>
             {picker.element}
           </>
         )}
@@ -512,6 +639,7 @@ export const EntityAssetsPanel = ({
           <Details
             item={selected}
             roles={roleList}
+            acceptedRoles={acceptedRoles}
             canEdit={canEdit}
             readableLocales={readableLocales}
             levelName={levelName}
@@ -519,6 +647,7 @@ export const EntityAssetsPanel = ({
             channelCount={channels.data?.length ?? 0}
             locale={locale}
             entityId={entityId}
+            onReplaced={setSelectedId}
           />
         )}
         {adding && (
@@ -526,7 +655,7 @@ export const EntityAssetsPanel = ({
             mode={adding.mode}
             files={adding.files}
             levels={levels}
-            roles={roleList}
+            roles={acceptedRoles}
             onClose={() => setAdding(null)}
           />
         )}

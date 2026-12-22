@@ -16,6 +16,7 @@ export type BulkProblem =
   | 'forbidden'
   | 'unsupported_type'
   | 'choose_role'
+  | 'role_not_allowed'
   | 'role_kind_mismatch'
   | 'already_linked'
   | 'single_role_taken';
@@ -24,14 +25,22 @@ export type BulkProblem =
 export const takesRole = ({ match }: BulkRow) =>
   match.entity_id !== null && match.status !== 'forbidden' && match.status !== 'unsupported_type';
 
-const problemOfOne = (row: BulkRow, roles: readonly AssetRole[]): BulkProblem | null => {
+const problemOfOne = (
+  row: BulkRow,
+  roles: readonly AssetRole[],
+  accepted: readonly AssetRole[]
+): BulkProblem | null => {
   const { status } = row.match;
   if (status === 'ambiguous' || status === 'forbidden' || status === 'unsupported_type') {
     return status;
   }
   if (row.match.entity_id === null) return 'unknown_record';
-  const role = roles.find(candidate => candidate.code === row.role);
-  if (role === undefined) return 'choose_role';
+  const role = accepted.find(candidate => candidate.code === row.role);
+  if (role === undefined) {
+    return roles.some(candidate => candidate.code === row.role)
+      ? 'role_not_allowed'
+      : 'choose_role';
+  }
   if (row.kind !== null && !role.kinds.includes(row.kind)) return 'role_kind_mismatch';
   return status === 'already_linked' && row.role === row.match.role ? 'already_linked' : null;
 };
@@ -53,13 +62,15 @@ export const linkOrder = (rows: readonly BulkRow[]) =>
 
 /**
  * Why each row cannot be linked as it is, or null. In a role with one link per level only the
- * first selected file of a record can be linked.
+ * first selected file of a record can be linked. `acceptedBy` gives the roles that the record of a
+ * row accepts.
  */
 export const bulkProblems = (
   rows: readonly BulkRow[],
-  roles: readonly AssetRole[]
+  roles: readonly AssetRole[],
+  acceptedBy: (row: BulkRow) => readonly AssetRole[] = () => roles
 ): (BulkProblem | null)[] => {
-  const problems = rows.map(row => problemOfOne(row, roles));
+  const problems = rows.map(row => problemOfOne(row, roles, acceptedBy(row)));
   const single = new Set(roles.filter(role => role.single).map(role => role.code));
   const taken = new Set<string>();
   for (const index of linkOrder(rows)) {

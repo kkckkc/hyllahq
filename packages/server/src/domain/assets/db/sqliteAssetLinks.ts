@@ -4,7 +4,8 @@ import type {
   AssetLinkAltDb,
   AssetLinkDb,
   AssetLinksDatabase,
-  AssetRoleDb
+  AssetRoleDb,
+  TypeLinkDb
 } from './assetLinksDatabase';
 import type { AssetKind } from './assetsDatabase';
 
@@ -198,6 +199,29 @@ export class SqliteAssetLinksDatabase extends SqliteDatabaseBase implements Asse
       [workspaceId, assetId],
       mapLink
     );
+  }
+
+  async listLinksOfType(
+    workspaceId: string,
+    entityTypeId: string,
+    pairs: readonly { role: string; kind: AssetKind }[],
+    page: { limit: number; offset: number }
+  ) {
+    if (pairs.length === 0) return { items: [], total: 0 };
+    const matching = `FROM asset_link l
+       JOIN entity e ON e.workspace_id = l.workspace_id AND e.id = l.entity_id
+       JOIN asset a ON a.id = l.asset_id
+       WHERE l.workspace_id = ? AND e.entity_type_id = ?
+         AND (l.role_code || ':' || a.kind) IN (${marks(pairs)})`;
+    const params = [workspaceId, entityTypeId, ...pairs.map(({ role, kind }) => `${role}:${kind}`)];
+    const count = this.get<{ total: number }>(`SELECT COUNT(*) AS total ${matching}`, params);
+    const items = this.all(
+      `SELECT l.*, a.name AS asset_name, a.kind AS kind ${matching}
+       ORDER BY l.entity_id, l.role_code, l.sort_order, l.id LIMIT ? OFFSET ?`,
+      [...params, page.limit, page.offset],
+      row => mapLink(row) as TypeLinkDb
+    );
+    return { items, total: count?.total ?? 0 };
   }
 
   async listAlt(workspaceId: string, linkIds: readonly string[]) {

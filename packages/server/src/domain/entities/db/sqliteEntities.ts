@@ -37,6 +37,7 @@ const dates = (row: Record<string, unknown>) => ({
 
 const mapEntityType = (row: Record<string, unknown>): EntityTypeDb => ({
   ...(row as EntityTypeDb),
+  asset_roles: row['asset_roles'] === null ? null : JSON.parse(row['asset_roles'] as string),
   ...dates(row)
 });
 
@@ -90,9 +91,9 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
 
   async createEntityType(entityType: NewEntityTypeDb) {
     this.run(
-      `INSERT INTO entity_type (id, workspace_id, code, label, icon, plugin, sort_order, created_at,
-         updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO entity_type (id, workspace_id, code, label, icon, plugin, asset_roles, sort_order,
+         created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         entityType.id,
         entityType.workspace_id,
@@ -100,6 +101,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         entityType.label,
         entityType.icon ?? null,
         entityType.plugin,
+        entityType.asset_roles ? JSON.stringify(entityType.asset_roles) : null,
         entityType.sort_order,
         entityType.created_at.toISOString(),
         entityType.updated_at.toISOString()
@@ -111,13 +113,16 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     const result = this.run(
       `UPDATE entity_type
        SET label = COALESCE(?, label), sort_order = COALESCE(?, sort_order),
-           icon = CASE WHEN ? THEN ? ELSE icon END, updated_at = ?
+           icon = CASE WHEN ? THEN ? ELSE icon END,
+           asset_roles = CASE WHEN ? THEN ? ELSE asset_roles END, updated_at = ?
        WHERE workspace_id = ? AND id = ?`,
       [
         update.label ?? null,
         update.sort_order ?? null,
         update.icon === undefined ? 0 : 1,
         update.icon ?? null,
+        update.asset_roles === undefined ? 0 : 1,
+        update.asset_roles ? JSON.stringify(update.asset_roles) : null,
         update.updated_at.toISOString(),
         update.workspace_id,
         update.id

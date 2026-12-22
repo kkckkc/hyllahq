@@ -55,7 +55,10 @@ export const entityAssetSchema = z.object({
   sort_order: z.number().int(),
   alt: z
     .record(z.string(), z.string())
-    .describe('The alt text of an image link by locale; empty for other kinds and when unset'),
+    .describe(
+      'The alt text the image link itself has by locale; empty for other kinds and when unset. A ' +
+        'locale without one uses `default_alt` of the asset'
+    ),
   channels: z
     .array(z.string())
     .describe('The channels the link is limited to; empty when it goes to every channel'),
@@ -70,6 +73,12 @@ export const entityAssetSchema = z.object({
     .describe(
       'The record has the asset: the link is not hidden and, in a role with one link per level, ' +
         'no link on a nearer level takes its place'
+    ),
+  allowed: z
+    .boolean()
+    .describe(
+      'The entity type accepts the kind of asset in the role. A link from before the type stopped ' +
+        'accepting it is kept, and works as before'
     )
 });
 
@@ -86,11 +95,20 @@ export const assetUsageSchema = z.object({
 
 export type AssetUsage = z.infer<typeof assetUsageSchema>;
 
+export const disallowedLinkSchema = assetUsageSchema.extend({
+  asset_id: z.string(),
+  asset_name: z.string(),
+  kind: assetKindSchema
+});
+
+export type DisallowedLink = z.infer<typeof disallowedLinkSchema>;
+
 export const fileMatchStatusSchema = z.enum([
   'ok',
   'unknown_record',
   'unknown_role',
   'no_role',
+  'role_not_allowed',
   'role_kind_mismatch',
   'unsupported_type',
   'already_linked',
@@ -102,6 +120,7 @@ export const fileMatchSchema = z.object({
   name: z.string(),
   identifier: z.string().describe('The identifier read from the name'),
   entity_id: z.string().nullable(),
+  entity_type_id: z.string().nullable().describe('The type of the record, which limits its roles'),
   title: z.string().nullable().describe('Display title of the record'),
   role: codeSchema.nullable(),
   order: z.number().int().describe('The number in the name, which orders the files of a role'),
@@ -270,7 +289,8 @@ export const assetLinksContract = {
         path: '/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}',
         description:
           'Sets the alt text of an image link, which is the record’s own, in a locale. ' +
-          'Null or an empty text clears it, and the locale then falls back along its fallback chain'
+          'Null or an empty text clears it, and the locale then uses the default ' +
+          'alt text of the image, or else falls back along its fallback chain'
       })
       .input(
         linkParams.extend({
@@ -318,6 +338,35 @@ export const assetLinksContract = {
       .input(linkParams)
       .output(ok)
   },
+  disallowedAssetLinks: {
+    list: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entity-types/{id}/disallowed-asset-links',
+        description:
+          'The links of records of the type in a role, or of a kind of asset, that the type does ' +
+          'not accept. They were made before it stopped accepting them, and are kept until they ' +
+          'are moved or unlinked'
+      })
+      .input(
+        workspaceParam.extend({
+          id: z.string().describe('The entity type'),
+          limit: z.coerce.number().int().min(1).max(100).default(50),
+          offset: z.coerce.number().int().min(0).default(0)
+        })
+      )
+      .output(
+        z.object({
+          items: z.array(disallowedLinkSchema),
+          total: z.number().int().describe('Every such link, also those that are not listed'),
+          restricted: z
+            .number()
+            .int()
+            .describe('Links of this page on records the user cannot see, which are not listed')
+        })
+      )
+  },
   assetUsage: {
     list: oc
       .meta(access({ capability: 'data.view' }))
@@ -333,7 +382,11 @@ export const assetLinksContract = {
           restricted: z
             .number()
             .int()
-            .describe('Links on records the user cannot see, which are not listed')
+            .describe('Links on records the user cannot see, which are not listed'),
+          record_count: z
+            .number()
+            .int()
+            .describe('How many records link the asset, those the user cannot see included')
         })
       )
   }

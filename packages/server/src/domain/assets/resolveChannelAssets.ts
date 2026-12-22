@@ -1,4 +1,5 @@
 import type { DeliveryMode, HeldBackReason } from '@hyllahq/api-types/assetDeliveryContract';
+import { resolveAlt } from '@hyllahq/api-types/altText';
 import type { ResolvedLink, ResolvableLink } from './resolveAssets';
 import type { AssetRenditionDb, ChannelAssetConfigDb } from './db/assetDeliveryDatabase';
 import type { AssetLocaleFileDb } from './db/assetsDatabase';
@@ -26,7 +27,10 @@ export type ChannelAssetsRequest<A extends ChannelAsset, L extends ResolvableLin
   config: ChannelAssetConfigDb;
   /** The renditions made for the channel, of any asset. */
   renditions: readonly AssetRenditionDb[];
+  /** The alt texts of the links themselves, by link. */
   alt: ReadonlyMap<string, Readonly<Record<string, string>>>;
+  /** The default alt texts of the images, by asset. */
+  defaultAlt: ReadonlyMap<string, Readonly<Record<string, string>>>;
   localeFiles: readonly AssetLocaleFileDb[];
 };
 
@@ -49,6 +53,7 @@ export type ChannelAssetEntry<A extends ChannelAsset, L extends ResolvableLink> 
   renditions: ChannelRenditionState[];
   alt: string | null;
   alt_locale: string | null;
+  alt_source: 'link' | 'asset' | null;
   version_locale: string | null;
   caption_locale: string | null;
 };
@@ -67,7 +72,8 @@ export const renditionSpec = (rendition: ChannelAssetConfigDb['renditions'][numb
  * What a channel receives of the assets a record has, in a locale. A link is held back when the
  * record hides it, when another link takes its place in a single role, when it is limited to other
  * channels, when the rights to the asset have expired, and, for an image, until every rendition of the channel is generated from its current
- * file. Alt text, captions and language versions follow the locale's fallback chain.
+ * file. Alt text, captions and language versions follow the locale's fallback chain; `resolveAlt` says
+ * when the default alt text of an image is used.
  */
 export const resolveChannelAssets = <A extends ChannelAsset, L extends ResolvableLink>(
   request: ChannelAssetsRequest<A, L>
@@ -124,10 +130,14 @@ export const resolveChannelAssets = <A extends ChannelAsset, L extends Resolvabl
       reason = 'rendition_pending';
     }
 
-    const altTexts = request.alt.get(entry.link.id) ?? {};
-    const altLocale =
+    const alt =
       asset.kind === 'image'
-        ? (chain.find(locale => altTexts[locale] !== undefined) ?? null)
+        ? resolveAlt(
+            request.alt.get(entry.link.id) ?? {},
+            request.defaultAlt.get(asset.id) ?? {},
+            request.locale,
+            request.fallbacks
+          )
         : null;
     return [
       {
@@ -143,8 +153,9 @@ export const resolveChannelAssets = <A extends ChannelAsset, L extends Resolvabl
               ? ('file' as const)
               : config[asset.kind],
         renditions,
-        alt: altLocale === null ? null : (altTexts[altLocale] ?? null),
-        alt_locale: altLocale,
+        alt: alt?.text ?? null,
+        alt_locale: alt?.locale ?? null,
+        alt_source: alt?.source ?? null,
         version_locale: asset.kind === 'document' ? fileIn(asset.id, 'version') : null,
         caption_locale: asset.kind === 'video' ? fileIn(asset.id, 'caption') : null
       }

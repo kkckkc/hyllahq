@@ -1,7 +1,8 @@
 // A stand-in for an OpenAI-compatible model, so that AI suggestions can be tested without one. It
 // answers every chat completion with the same value, streamed as the real API streams; asked to
 // classify a record, it picks the first category offered, sure of it, and no family; asked to read
-// a file, it gives a brand, asked to tag an image, one tag, and asked to design a data model, one
+// a file, it gives a brand, asked to tag an image, one tag, asked for
+// alt text, always the same one, and asked to design a data model, one
 // for articles with a title, a colour and a note.
 import { createServer } from 'node:http';
 
@@ -56,6 +57,7 @@ const answerTo = body => {
     });
   }
   if (text.includes('You tag images')) return '{"tags": ["stub-tag"]}';
+  if (text.includes('You write alt text')) return '{"alt": "Stub alt text"}';
   if (text.includes('You rank replacement categories')) {
     const replacement = text
       .split('\n')

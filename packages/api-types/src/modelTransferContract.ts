@@ -11,6 +11,7 @@ import { sourcesSchema } from './attributeOwnership';
 import { assetRuleTypeSchema, deliveryModeSchema, renditionSchema } from './assetDeliveryContract';
 import { assetKindSchema } from './assetsContract';
 import { capabilitySchema } from './permissions';
+import { typeAssetRolesSchema } from './allowedAssetRoles';
 import { entityTypeIconSchema } from './entityTypeIcons';
 import { identifierTypeCodeSchema, identifierTypeSchema } from './identifierTypes';
 import { criterionKinds } from './quality';
@@ -75,6 +76,8 @@ export const modelSectionSchemas = {
     sort_order: sortOrder,
     plugin: z.string().nullable(),
     base_groups: codes,
+    /** Absent in documents from before types had it, whose types accept every role. */
+    asset_roles: typeAssetRolesSchema.optional(),
     identifier_types: z
       .array(identifierTypeSchema)
       .optional()

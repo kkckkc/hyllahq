@@ -9,6 +9,7 @@ import { AssetUploadError } from '../assets/assetIngest';
 import { LinkConflict, LinkRefused, linkIfAbsent } from '../assets/assetLinkService';
 import { ingestAsset } from '../assets/assetService';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
+import { rolesOfEntity } from '../entities/typeAssetRoles';
 import { type ChangeSetHandle, openChangeSet } from '../history/historyService';
 import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
 import type { JobDefinition } from '../jobs/jobDefinition';
@@ -114,7 +115,8 @@ export const createAssetFetchJob = (
             workspaceId,
             userId,
             name: fileNameFromDisposition(response.disposition) ?? nameOfUrl(response.url),
-            body: response.body
+            body: response.body,
+            altLocales: 'all'
           },
           { reuseExact: true }
         );
@@ -147,6 +149,10 @@ export const createAssetFetchJob = (
       message
     });
 
+    /** The codes of the roles that a record accepts. */
+    const acceptedRoles = async (entityId: string) =>
+      new Set((await rolesOfEntity(db, workspaceId, entityId)).map(role => role.code));
+
     /** What a row asks for; null when it asks for nothing. */
     const plan = async (input: InputRecord): Promise<PlannedRow | null> => {
       if (input.blank || input.key === '') return null;
@@ -176,7 +182,25 @@ export const createAssetFetchJob = (
             rowError(input, entityId, column, 'forbidden', 'You do not have access to this record')
           );
         row.requests = [];
+        return row;
       }
+      // Nor for a role that records of the type do not accept
+      const accepted = await acceptedRoles(entityId);
+      const refused = new Set(
+        row.requests.map(({ column }) => column).filter(({ role_code }) => !accepted.has(role_code))
+      );
+      row.requests = row.requests.filter(({ column }) => !refused.has(column));
+      row.errors.push(
+        ...[...refused].map(column =>
+          rowError(
+            input,
+            entityId,
+            column,
+            'asset_link_failed',
+            `Records of this type do not take assets in the role '${column.role_code}'`
+          )
+        )
+      );
       return row;
     };
 

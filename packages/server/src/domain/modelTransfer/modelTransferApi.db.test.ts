@@ -321,6 +321,47 @@ describe('copying the model between workspaces', () => {
     expect((await exportOf('target')).entity_types).toMatchObject([{ icon: null }]);
   });
 
+  it('carries the asset roles of types, and keeps them when older documents omit them', async () => {
+    const asset_roles = [
+      { role: 'main', kinds: null },
+      { role: 'size_chart', kinds: ['document'] }
+    ];
+    await post('default', '/entity-types', { code: 'brand', label: 'Brand', asset_roles });
+    const document = await exportOf('default');
+    expect(document.entity_types).toMatchObject([{ asset_roles }]);
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).entity_types).toMatchObject([{ asset_roles }]);
+
+    // The order of roles is no difference
+    document.entity_types![0]!.asset_roles!.reverse();
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    // A role that only the target has stays, unless removal is asked for
+    await post('target', '/asset-roles', { code: 'logo', label: 'Logo', kinds: ['image'] });
+    const [brand] = await db.entities.listEntityTypes('target');
+    await db.entities.updateEntityType({
+      id: brand!.id,
+      workspace_id: 'target',
+      asset_roles: [...brand!.asset_roles!, { role: 'logo', kinds: null }],
+      updated_at: new Date()
+    });
+    expect((await preview('target', document)).changes).not.toContainEqual(
+      expect.objectContaining({ section: 'entity_types' })
+    );
+
+    delete document.entity_types![0]!.asset_roles;
+    expect((await preview('target', document)).changes).not.toContainEqual(
+      expect.objectContaining({ section: 'entity_types' })
+    );
+    // A type made from an older document accepts every role, as it did where it came from
+    document.entity_types![0]!.code = 'maker';
+    document.families = [];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).entity_types).toContainEqual(
+      expect.objectContaining({ code: 'maker', asset_roles: null })
+    );
+  });
+
   it('carries identifier types, keeps those older documents omit and refuses to remove used ones', async () => {
     const erp = { code: 'erp', label: 'ERP', format: 'text' };
     const type = await post('target', '/entity-types', {

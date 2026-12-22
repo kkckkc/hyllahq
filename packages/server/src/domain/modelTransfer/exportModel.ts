@@ -256,6 +256,7 @@ export const exportModel = async (
       icon: type.icon,
       sort_order: type.sort_order,
       plugin: type.plugin,
+      asset_roles: type.asset_roles,
       base_groups: (typeGroups.get(type.id) ?? []).map(groupCode),
       identifier_types: (identifierTypes.get(type.id) ?? []).map(({ code, label, format }) => ({
         code,

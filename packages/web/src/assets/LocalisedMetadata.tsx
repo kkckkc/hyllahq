@@ -1,5 +1,6 @@
-import { authorize } from '@hyllahq/api-types/permissions';
-import { useAccess } from '../auth/workspaceAccess';
+import { resolveAlt } from '@hyllahq/api-types/altText';
+import { authorize, localesAnywhere } from '@hyllahq/api-types/permissions';
+import { useAccess, useMustPropose } from '../auth/workspaceAccess';
 import { entityCatalogsQuery } from '../catalog/entityClassificationQueries';
 import { t } from '../i18n/i18n';
 import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
@@ -23,7 +24,8 @@ import { fallbackChainOf } from '../locales/localeDraft';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { localeFileUrl } from './assetFiles';
 import { formatSize } from './assetFormat';
-import { altFor, LOCALISED_NOUN, missingLocalesOf } from './entityAssetGroups';
+import { useSetDefaultAlt } from './assetQueries';
+import { LOCALISED_NOUN, missingLocalesOf } from './entityAssetGroups';
 import { useSetAlt, useSetLocaleFile } from './entityAssetQueries';
 import styles from './LocalisedMetadata.module.css';
 
@@ -127,6 +129,7 @@ const AltRow = ({
   chain,
   canEdit,
   canSuggest,
+  canSetDefault,
   proposal,
   entityId
 }: {
@@ -136,6 +139,8 @@ const AltRow = ({
   canEdit: boolean;
   /** Whether AI can be asked for the alt text, which it is where it can be edited */
   canSuggest: boolean;
+  /** Whether the default of the image can be set from here, for every record that links it */
+  canSetDefault: boolean;
   /** The open AI proposal for the link in this locale */
   proposal: AiAltProposal | undefined;
   entityId: string;
@@ -146,7 +151,22 @@ const AltRow = ({
   const suggest = useSuggestAlt(entityId);
   const review = useReviewAlt(entityId);
   const own = item.alt[locale] ?? '';
-  const fallback = altFor(item.alt, locale, chain);
+  const setDefault = useSetDefaultAlt(workspace);
+  const shown = resolveAlt(item.alt, item.asset.default_alt, locale, chain);
+  const decide = (decision: 'accept' | 'reject', target?: 'asset') => {
+    if (proposal === undefined) return;
+    review.mutate(
+      { link: item.id, locale, proposal: proposal.id, decision, target },
+      {
+        onError: error =>
+          toasts.add({
+            title: t('ai.couldNotReview'),
+            description: errorMessage(error),
+            type: 'danger'
+          })
+      }
+    );
+  };
 
   return (
     <li className={styles.row}>
@@ -159,7 +179,7 @@ const AltRow = ({
           readOnly={!canEdit}
           maxLength={1000}
           aria-label={t('assets.altTextInFor', { locale, name: item.asset.name })}
-          placeholder={fallback.from === null ? '' : fallback.text}
+          placeholder={own === '' ? (shown?.text ?? '') : ''}
           onBlur={event => {
             const text = event.currentTarget.value.trim();
             if (text === own) return;
@@ -215,27 +235,56 @@ const AltRow = ({
                   decision === 'accept' ? 'assets.acceptAltTextFor' : 'assets.rejectAltTextFor',
                   { locale, name: item.asset.name }
                 )}
-                onClick={() =>
-                  review.mutate(
-                    { link: item.id, locale, proposal: proposal.id, decision },
-                    {
-                      onError: error =>
-                        toasts.add({
-                          title: t('ai.couldNotReview'),
-                          description: errorMessage(error),
-                          type: 'danger'
-                        })
-                    }
-                  )
-                }
+                onClick={() => decide(decision)}
               >
                 {t(decision === 'accept' ? 'ai.accept' : 'ai.reject')}
               </Button>
             ))}
+          {proposal.can_review && canSetDefault && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={review.isPending}
+              aria-label={t('assets.acceptAsDefaultFor', { locale, name: item.asset.name })}
+              onClick={() => decide('accept', 'asset')}
+            >
+              {t('assets.acceptAsDefault')}
+            </Button>
+          )}
         </div>
       )}
-      {own === '' && fallback.from !== null && (
-        <span className={styles.hint}>{t('assets.showsTheTextOf', { from: fallback.from })}</span>
+      {own === '' && shown !== null && (
+        <span className={styles.hint}>
+          {shown.source === 'link'
+            ? t('assets.showsTheTextOf', { from: shown.locale })
+            : shown.locale === locale
+              ? t('assets.showsTheDefault')
+              : t('assets.showsTheDefaultOf', { from: shown.locale })}
+        </span>
+      )}
+      {canSetDefault && own !== '' && own !== item.asset.default_alt[locale] && (
+        <Button
+          size="sm"
+          variant="ghost"
+          tone="neutral"
+          disabled={setDefault.isPending}
+          aria-label={t('assets.setAsDefaultFor', { locale, name: item.asset.name })}
+          onClick={() =>
+            setDefault.mutate(
+              { id: item.asset.id, locale, text: own },
+              {
+                onError: error =>
+                  toasts.add({
+                    title: t('assets.couldNotSaveAltText'),
+                    description: errorMessage(error),
+                    type: 'danger'
+                  })
+              }
+            )
+          }
+        >
+          {t('assets.setAsDefault')}
+        </Button>
       )}
     </li>
   );
@@ -265,8 +314,10 @@ export const LocalisedMetadata = ({
   const access = useAccess();
   const catalogs = useQuery(entityCatalogsQuery(workspace, entityId));
   const catalogCodes = (catalogs.data ?? []).map(catalog => catalog.code);
-  // Suggestions are applied on their own, so they are not offered while edits are staged
-  const staging = useStructuralEdits() !== null;
+  // Suggestions and the default of an image are saved on their own, so they are not offered while
+  // there are staged edits, or to those who may only propose changes
+  const mustPropose = useMustPropose().all;
+  const staging = (useStructuralEdits()?.changes.length ?? 0) > 0 || mustPropose;
   const status = useQuery({
     ...aiStatusQuery(workspace),
     enabled: item.asset.kind === 'image' && !item.inherited && !staging
@@ -298,6 +349,10 @@ export const LocalisedMetadata = ({
     });
 
   const current = locale !== null && codes.includes(locale) ? locale : codes[0]!;
+  // The default belongs to the image, so it takes the right to edit the locale on any record
+  const editableAnywhere = access === undefined ? [] : localesAnywhere(access, 'data.edit');
+  const canSetDefault =
+    !staging && (editableAnywhere === 'all' || editableAnywhere.includes(current));
   const title = noun[0]!.toUpperCase() + noun.slice(1);
 
   return (
@@ -311,6 +366,7 @@ export const LocalisedMetadata = ({
             chain={fallbackChainOf(enabled, current).filter(fallback => codes.includes(fallback))}
             canEdit={editable(current)}
             canSuggest={aiWrites && !staging && editable(current)}
+            canSetDefault={canSetDefault}
             proposal={(proposals.data?.items ?? []).find(
               candidate => candidate.link === item.id && candidate.locale === current
             )}

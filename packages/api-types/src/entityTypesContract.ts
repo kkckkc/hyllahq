@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
+import { typeAssetRolesSchema } from './allowedAssetRoles';
 import { entityTypeIconSchema } from './entityTypeIcons';
 import { identifierTypeSchema, primaryIdentifierSchema } from './identifierTypes';
 import { z } from 'zod';
@@ -32,6 +33,9 @@ const entityTypeSchema = z.object({
   plugin: z.string().nullable().describe('The plugin that owns the type; null for your own types'),
   base_group_ids: z.array(z.string()).describe('Groups every family of the type includes'),
   default_family_id: z.string(),
+  asset_roles: typeAssetRolesSchema.describe(
+    'The asset roles records of the type accept; null accepts every role, an empty list none'
+  ),
   identifier_types: z
     .array(identifierTypeSchema)
     .describe('The external identifiers records of the type can have; no others are accepted'),
@@ -101,6 +105,12 @@ export const entityTypesContract = {
           label,
           icon: entityTypeIconSchema.nullable().optional(),
           base_group_ids: z.array(z.string()).default([]),
+          asset_roles: typeAssetRolesSchema
+            .default([])
+            .describe(
+              'The asset roles records of the type accept. A new type accepts none unless they are ' +
+                'given; null accepts every role'
+            ),
           identifier_types: z.array(identifierTypeSchema).max(100).default([]),
           sort_order: z.number().int().optional()
         })
@@ -117,6 +127,13 @@ export const entityTypesContract = {
           label: label.optional(),
           icon: entityTypeIconSchema.nullable().optional().describe('Use null to reset the icon'),
           base_group_ids: z.array(z.string()).optional(),
+          asset_roles: typeAssetRolesSchema
+            .optional()
+            .describe(
+              'Links there already in a role or kind that is no longer accepted are kept, and ' +
+                'listed by `disallowed-asset-links`. Documents required in a role that no longer ' +
+                'takes them stop being required, which `warnings` tells'
+            ),
           sort_order: z.number().int().optional()
         })
       )
