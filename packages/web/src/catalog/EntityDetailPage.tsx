@@ -87,6 +87,8 @@ import { MergedRecord } from './MergedRecord';
 import { MoveVariantDialog } from './MoveVariantDialog';
 import { ClassificationPanel } from './ClassificationPanel';
 import { EntityAssetsPanel } from '../assets/EntityAssetsPanel';
+import { unlinkedAssets } from '../assets/unusedAssets';
+import { useOfferUnusedAssets } from '../assets/useOfferUnusedAssets';
 import { entityAssetsQuery } from '../assets/entityAssetQueries';
 import { QualityPanel } from '../quality/QualityPanel';
 import { HistoryPanel } from './HistoryPanel';
@@ -375,10 +377,13 @@ export const EntityDetailPage = ({
     onError: failure => setErrors({ page: errorMessage(failure) })
   });
 
+  const unusedAssets = useOfferUnusedAssets();
   const save = useMutation({
     // One at a time: each write is a change set of the same record
     mutationFn: async () => {
       if (structural.changes.length > 0) {
+        // Read before saving, as the links are gone afterwards
+        const unlinked = unlinkedAssets(structural.changes, assetLinks.data ?? []);
         await api.changeRequests.apply({
           workspace,
           entity_id: entityId,
@@ -386,7 +391,7 @@ export const EntityDetailPage = ({
           structural_changes: structural.changes,
           ...(structural.preview ? { expected_structure: structural.preview.revision } : {})
         });
-        return {};
+        return { failed: {}, unlinked };
       }
       const failed: Record<string, string> = {};
       for (const [key, edit] of Object.entries(pending)) {
@@ -406,9 +411,9 @@ export const EntityDetailPage = ({
           failed[key] = errorMessage(failure);
         }
       }
-      return failed;
+      return { failed, unlinked: [] };
     },
-    onSuccess: async failed => {
+    onSuccess: async ({ failed, unlinked }) => {
       // What was saved is no longer pending; what was rejected stays, with its message
       setPending(current =>
         Object.fromEntries(Object.entries(current).filter(([key]) => key in failed))
@@ -417,6 +422,7 @@ export const EntityDetailPage = ({
       if (structural.changes.length > 0) {
         structural.replace([]);
         await invalidateAssetData(queryClient, workspace);
+        void unusedAssets.offer(unlinked);
         await queryClient.invalidateQueries({ queryKey: ['entities'] });
       }
       // The variants below inherit from the record, so their values are read again too
@@ -1481,6 +1487,7 @@ export const EntityDetailPage = ({
           )}
         </footer>
       )}
+      {unusedAssets.dialog}
       {dialog === 'propose' && (
         <ProposeDialog
           entityId={entityId}
