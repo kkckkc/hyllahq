@@ -7,6 +7,7 @@ HyllaHQ PIM
 - Node.js 26 (see `.nvmrc`)
 - pnpm 11
 - Optionally Docker, for PostgreSQL
+- Optionally FFmpeg (`ffmpeg`) and Poppler (`pdftoppm`) for video and PDF thumbnails
 
 ## Getting started
 
@@ -845,6 +846,16 @@ of a record from its header, and delete it. Changing the family keeps values out
 as dormant values; it is not possible for a variant tree. `entities.delete` removes the record with
 its values, identifiers, category links and relations, keeps its change history, and is refused with
 409 while the record has variants.
+
+### Asset thumbnails
+
+The job server generates WebP thumbnails for newly uploaded or replaced MP4 videos (a frame) and
+PDF documents (the first page). Image thumbnails are made during upload. The Docker image includes
+FFmpeg, Poppler and fallback fonts. For a job server running directly on the host, install
+`ffmpeg` and `poppler-utils` on Debian or Ubuntu, or `ffmpeg` and `poppler` with Homebrew on macOS.
+Both executables must be on the job server's PATH. If a renderer is missing or cannot read the
+file, the asset remains available and shows its kind icon. Existing video and PDF assets get
+previews when their files are replaced.
 
 ### S3-compatible file storage
 

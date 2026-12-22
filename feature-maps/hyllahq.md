@@ -633,7 +633,9 @@
     - @id:hh.assets.upload
       Users with edit rights can upload JPG, PNG, WebP, TIFF, MP4 and PDF files up to a configurable size. Each
       asset records its kind, file name, type, size, image dimensions or video duration, and who uploaded it and
-      when; images get a thumbnail.
+      when; images get a thumbnail immediately, and newly uploaded or replaced videos and PDFs get a frame or
+      first-page preview from a background job. The library and the Assets tab show the kind icon until a
+      thumbnail is available, and refresh the preview automatically.
 
     - @id:hh.assets.bulk-link
       Users with edit rights can link many files at once by naming them `<identifier>_<role>-<number>`, with an

@@ -88,7 +88,7 @@ export const seedDemoAssets = async (
         }
       });
     } catch (error) {
-      await removeFiles(storage, workspaceId, { file_key: fileKey, has_thumbnail: true });
+      await removeFiles(storage, workspaceId, { file_key: fileKey });
       throw error;
     }
   }

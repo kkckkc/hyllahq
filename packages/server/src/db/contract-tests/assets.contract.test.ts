@@ -205,6 +205,30 @@ for (const { driver, create, skip } of databases) {
       expect(await db.assets.updateAsset({ ...updated, id: randomUUID() })).toBe(false);
     });
 
+    it('publishes the current file thumbnail once and preserves it across metadata edits', async () => {
+      const asset = newAsset({
+        kind: 'document',
+        content_type: 'application/pdf',
+        has_thumbnail: false
+      });
+      await db.assets.createAsset(asset);
+      expect(await db.assets.markThumbnailAvailable('hemma', asset.id, asset.file_key)).toBe(false);
+      expect(await db.assets.markThumbnailAvailable('default', asset.id, 'old-key')).toBe(false);
+      expect(await db.assets.markThumbnailAvailable('default', asset.id, asset.file_key)).toBe(
+        true
+      );
+      expect(await db.assets.markThumbnailAvailable('default', asset.id, asset.file_key)).toBe(
+        false
+      );
+      await db.assets.updateAsset({ ...asset, name: 'renamed.pdf' });
+      expect(await db.assets.getAsset('default', asset.id)).toMatchObject({
+        has_thumbnail: true,
+        name: 'renamed.pdf'
+      });
+      await db.assets.updateAsset({ ...asset, file_key: randomUUID() });
+      expect(await db.assets.getAsset('default', asset.id)).toMatchObject({ has_thumbnail: false });
+    });
+
     it('keeps source, licence and expiry, and lists assets by when they expire', async () => {
       const soon = newAsset({
         name: 'soon.jpg',

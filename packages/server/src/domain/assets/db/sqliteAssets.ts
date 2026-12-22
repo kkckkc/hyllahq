@@ -250,7 +250,9 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
     const changed =
       this.run(
         `UPDATE asset SET kind = ?, name = ?, content_type = ?, size = ?, sha256 = ?, file_key = ?,
-           width = ?, height = ?, duration_ms = ?, has_thumbnail = ?, source = ?, licence = ?,
+           width = ?, height = ?, duration_ms = ?,
+           has_thumbnail = CASE WHEN file_key = ? AND has_thumbnail = 1 THEN 1 ELSE ? END,
+           source = ?, licence = ?,
            licence_holder = ?, licence_note = ?, expires_at = ?, phash = ?, duplicate_of = ?,
            duplicate_kind = ?, duplicate_dismissed = ?, updated_by = ?, updated_at = ?
          WHERE workspace_id = ? AND id = ?`,
@@ -264,6 +266,7 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
           asset.width,
           asset.height,
           asset.duration_ms,
+          asset.file_key,
           asset.has_thumbnail ? 1 : 0,
           asset.source,
           asset.licence,
@@ -285,6 +288,15 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
       this.insertTags(asset.id, asset.tags);
     }
     return changed;
+  }
+
+  async markThumbnailAvailable(workspaceId: string, id: string, fileKey: string) {
+    return (
+      this.run(
+        'UPDATE asset SET has_thumbnail = 1 WHERE workspace_id = ? AND id = ? AND file_key = ? AND has_thumbnail = 0',
+        [workspaceId, id, fileKey]
+      ).changes === 1
+    );
   }
 
   async deleteAsset(workspaceId: string, id: string) {

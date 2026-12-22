@@ -2,7 +2,7 @@ import { useStructuralEdits } from '../changes/structuralEdits';
 import type { LocaleFilePurpose } from '@hyllahq/api-types/assetsContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
-import { invalidateAssetData } from './assetCache';
+import { invalidateAssetData, thumbnailRefreshInterval } from './assetCache';
 import { deleteLocaleFile, setLocaleFile } from './assetFiles';
 
 export const assetRolesQuery = (workspace: string) =>
@@ -15,7 +15,8 @@ export const assetRolesQuery = (workspace: string) =>
 export const entityAssetsQuery = (workspace: string, entityId: string) =>
   queryOptions({
     queryKey: ['entityAssets', workspace, entityId],
-    queryFn: () => api.entityAssets.list({ workspace, id: entityId })
+    queryFn: () => api.entityAssets.list({ workspace, id: entityId }),
+    refetchInterval: query => thumbnailRefreshInterval(query.state.data?.map(item => item.asset))
   });
 
 export const assetUsageQuery = (workspace: string, assetId: string) =>

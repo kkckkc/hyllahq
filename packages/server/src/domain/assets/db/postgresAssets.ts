@@ -216,7 +216,9 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
       UPDATE asset SET kind = ${asset.kind}, name = ${asset.name},
         content_type = ${asset.content_type}, size = ${asset.size}, sha256 = ${asset.sha256},
         file_key = ${asset.file_key}, width = ${asset.width}, height = ${asset.height},
-        duration_ms = ${asset.duration_ms}, has_thumbnail = ${asset.has_thumbnail},
+        duration_ms = ${asset.duration_ms},
+        has_thumbnail = CASE WHEN file_key = ${asset.file_key} AND has_thumbnail
+          THEN TRUE ELSE ${asset.has_thumbnail} END,
         source = ${asset.source}, licence = ${asset.licence},
         licence_holder = ${asset.licence_holder}, licence_note = ${asset.licence_note},
         expires_at = ${asset.expires_at}, phash = ${asset.phash},
@@ -230,6 +232,15 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
     );
     await this.insertTags(asset.id, asset.tags);
     return true;
+  }
+
+  async markThumbnailAvailable(workspaceId: string, id: string, fileKey: string) {
+    const result = await this.sql`
+      UPDATE asset SET has_thumbnail = TRUE
+      WHERE workspace_id = ${workspaceId} AND id = ${id}
+        AND file_key = ${fileKey} AND NOT has_thumbnail
+    `.catch(normalizePostgresError);
+    return result.count === 1;
   }
 
   async deleteAsset(workspaceId: string, id: string) {

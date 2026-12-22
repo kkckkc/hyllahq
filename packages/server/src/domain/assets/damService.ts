@@ -17,6 +17,7 @@ import { findDuplicate } from './assetDuplicates';
 import { cleanFileName } from './assetFileNames';
 import { tooLarge } from './assetIngest';
 import { enqueueRenditions } from './assetRenditionStore';
+import { enqueueThumbnail } from './assetThumbnailQueue';
 import { ASSET_SCOPE, removeFiles, type StoredFile, storeFile } from './assetService';
 
 /** How long a call to a DAM that returns no file may take. */
@@ -262,6 +263,7 @@ export const linkDamAsset = async (
         error: null
       });
       if (file.kind === 'image') await enqueueRenditions(tx, workspaceId, id);
+      await enqueueThumbnail(tx, workspaceId, id, file);
       return null;
     });
   } catch (error) {

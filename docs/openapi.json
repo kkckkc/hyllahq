@@ -101028,7 +101028,7 @@
     "/workspaces/{workspace}/assets/{id}/thumbnail": {
       "get": {
         "operationId": "assetFiles.thumbnail",
-        "description": "A small WebP preview of an image asset; 404 when it has none\n\nAccess: `data.view` in the workspace.",
+        "description": "A small WebP preview of an asset; 404 when it has none\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
