@@ -42,7 +42,8 @@ type Context = {
   source?: string;
 };
 
-const NEWEST = Number.MAX_SAFE_INTEGER;
+/** Past the last version, for reading all changes since one. */
+export const NEWEST = Number.MAX_SAFE_INTEGER;
 
 // Remove links before recreating them so a link can reuse the same asset and role.
 // Apply alt text after the links are in their target state.
@@ -270,6 +271,7 @@ const restoreOther = async (
  * Returns a record to its state as of a version by writing the difference as a new version. The
  * whole restore is one change set, labelled with the version it returns to. Returns the sequence
  * of the new version, or null when the record already is as it was. Run in a transaction.
+ * With `target` only that is returned to what it was, and everything else is left.
  * `authorizeValue` throws for a value the caller may not change, before anything is written.
  */
 export const restoreEntity = async (
@@ -279,7 +281,8 @@ export const restoreEntity = async (
   sequence: number,
   authorizeValue?: (target: ReturnType<typeof parseValueTargetKey>) => Promise<void>,
   authorizeCatalog?: (code: string) => Promise<void>,
-  authorizeRecord?: (id: string) => Promise<void>
+  authorizeRecord?: (id: string) => Promise<void>,
+  target?: Pick<Net, 'kind' | 'target_key'>
 ) => {
   const { workspaceId } = context;
   const entity = await tx.entities.getEntity(workspaceId, entityId);
@@ -296,7 +299,12 @@ export const restoreEntity = async (
   // A conflict decision is not part of the state of the record, so there is nothing to undo
   const net = netChanges(
     await tx.history.listChangesBetween(workspaceId, entityId, sequence, NEWEST)
-  ).filter(change => change.kind !== 'conflict');
+  ).filter(
+    change =>
+      change.kind !== 'conflict' &&
+      (target === undefined ||
+        (change.kind === target.kind && change.target_key === target.target_key))
+  );
   if (net.length === 0) return null;
   if (authorizeValue) {
     for (const change of net) {
@@ -335,7 +343,7 @@ export const restoreEntity = async (
     actor: context.actor,
     token: context.token ?? null,
     source: context.source ?? 'ui',
-    message: `Restored version ${sequence}`
+    message: target ? `Restored one value from version ${sequence}` : `Restored version ${sequence}`
   });
   const scoped = { ...context, changeSet };
 

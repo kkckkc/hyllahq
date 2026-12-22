@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { describeChange, referencedRecords } from './historyChanges';
+import {
+  describeChange,
+  describeStateItem,
+  describeSummary,
+  referencedRecords
+} from './historyChanges';
 
 const names = { attribute: (id: string) => (id === 'a1' ? 'Title' : id) };
 
@@ -94,7 +99,7 @@ describe('describeChange', () => {
         },
         names
       )
-    ).toMatchObject({ label: 'family', before: 'f1', after: 'f2' });
+    ).toMatchObject({ label: 'Family', before: 'f1', after: 'f2' });
     expect(
       describeChange(
         {
@@ -234,5 +239,81 @@ describe('referencedRecords', () => {
         id === 'ref' ? { type: 'entity_reference', config: {} } : undefined
       )
     ).toEqual({ entity: ['e1', 'e2', 'e3'], asset: [] });
+  });
+});
+
+describe('describeSummary', () => {
+  it('says what a version did, and how much more there is', () => {
+    expect(
+      describeSummary(
+        {
+          change_count: 4,
+          summary: [
+            { kind: 'value', target_key: 'a1|sv||web|ui', action: 'changed' },
+            { kind: 'field', target_key: 'status', action: 'added' }
+          ]
+        },
+        names
+      )
+    ).toBe('Edited Title (sv, web) · Added Status · +2 more');
+  });
+
+  it('says that a record was created instead of naming its first fields', () => {
+    expect(
+      describeSummary(
+        {
+          change_count: 5,
+          summary: [{ kind: 'field', target_key: 'entity_type_id', action: 'added' }]
+        },
+        names
+      )
+    ).toBe('Created the record');
+  });
+
+  it('falls back to the number of changes when none can be named', () => {
+    expect(describeSummary({ change_count: 2, summary: [] }, names)).toBe('2 changes');
+  });
+});
+
+describe('describeStateItem', () => {
+  const item = (value: unknown, state = 'active') => ({
+    kind: 'value' as const,
+    target_key: 'a1||||ui',
+    value: { state, value }
+  });
+
+  it('writes rich text out in full', () => {
+    const long = 'word '.repeat(60).trim();
+    expect(
+      describeStateItem(item(`<p>${long}</p>`, 'proposed'), {
+        ...names,
+        attributeOf: () => ({ type: 'rich_text', config: {} })
+      })
+    ).toEqual({ label: 'Title', text: `${long} (proposed)` });
+  });
+
+  it('writes the rows of a table, a line each', () => {
+    const config = {
+      columns: [
+        { code: 'm', label: 'Material', kind: 'text' },
+        { code: 's', label: 'Size', kind: 'select', options: [{ code: 'l', label: 'Large' }] }
+      ]
+    };
+    expect(
+      describeStateItem(item([{ m: 'Wool', s: 'l' }, { m: 'Silk' }]), {
+        ...names,
+        attributeOf: () => ({ type: 'table', config })
+      }).text
+    ).toBe('Material: Wool, Size: Large\nMaterial: Silk');
+  });
+
+  it('names the status and the family', () => {
+    const of = (target_key: string, value: string) =>
+      describeStateItem(
+        { kind: 'field', target_key, value },
+        { ...names, family: id => (id === 'f1' ? 'Shoes' : undefined) }
+      );
+    expect(of('status', 'draft')).toEqual({ label: 'Status', text: 'Draft' });
+    expect(of('family_id', 'f1')).toEqual({ label: 'Family', text: 'Shoes' });
   });
 });

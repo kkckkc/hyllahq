@@ -94,6 +94,40 @@ for (const { driver, create, skip } of databases) {
       expect(await db.history.listChangesAt('default', ['e1'], 9)).toBeNull();
     });
 
+    it('lists what versions changed without the values', async () => {
+      await changeSet('c1', day(1));
+      await changeSet('c2', day(2));
+      await changeSet('c3', day(3));
+      await db.history.insertChanges([
+        change('c1', 0),
+        change('c2', 0, { new_value: null, old_value: 'x' }),
+        change('c2', 1, { kind: 'asset_alt', target_key: 'l1|en' }),
+        change('c2', 2, { entity_id: 'other' }),
+        change('c3', 0, { kind: 'catalog', target_key: 'web', old_value: true, new_value: false })
+      ]);
+
+      const targets = await db.history.listChangeTargets('default', ['e1'], [2, 3], ['sv']);
+      expect(targets).toEqual([
+        {
+          sequence: 2,
+          entity_id: 'e1',
+          kind: 'value',
+          target_key: 'a1||||ui',
+          had_old: true,
+          has_new: false
+        },
+        {
+          sequence: 3,
+          entity_id: 'e1',
+          kind: 'catalog',
+          target_key: 'web',
+          had_old: true,
+          has_new: true
+        }
+      ]);
+      expect(await db.history.listChangeTargets('default', ['e1'], [])).toEqual([]);
+    });
+
     it('lists the changes between two sequences in order', async () => {
       await changeSet('c1', day(1));
       await changeSet('c2', day(2));

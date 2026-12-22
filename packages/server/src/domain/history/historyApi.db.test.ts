@@ -289,4 +289,106 @@ describe('version history API', () => {
     expect((await call('GET', `${base}/entities/${a.id}/identifiers`)).status).toBe(200);
     expect(await db.relations.getRelation('default', relation.id)).toBeNull();
   });
+
+  /** A record with a title and a note, each edited once after a first version that sets both. */
+  const twoValues = async () => {
+    const { title, type } = await setup();
+    const [group] = (await (await call('GET', `${base}/attribute-groups`)).json()) as {
+      id: string;
+    }[];
+    const note = await post('/attributes', {
+      code: 'note',
+      label: 'Note',
+      type: 'text',
+      config: {},
+      group_ids: [group!.id]
+    });
+    const entity = await post('/entities', {
+      entity_type_id: type.id,
+      values: [{ attribute_id: title.id, locale: '*', channel: '*', value: 'Shoe' }]
+    });
+    expect((await put(entity.id, title.id, 'Boot')).status).toBe(200);
+    expect((await put(entity.id, note.id, 'New')).status).toBe(200);
+    const [, , first] = await versions(entity.id);
+    const path = `${base}/entities/${entity.id}`;
+    const valuesNow = async () =>
+      Object.fromEntries(
+        (
+          (await (await call('GET', `${path}/values?locale=*&channel=*`)).json()) as {
+            attribute_id: string;
+            value: unknown;
+          }[]
+        ).map(item => [item.attribute_id, item.value])
+      );
+    const restoreValue = (attributeId: string, sequence = first!.sequence, cookie = admin) =>
+      call(
+        'POST',
+        `${path}/history/${sequence}/restore`,
+        { target: { kind: 'value', target_key: `${attributeId}||||ui` } },
+        cookie
+      );
+    return { title, note, entity, first: first!, path, valuesNow, restoreValue };
+  };
+
+  it('restores one value and leaves everything else', async () => {
+    const { title, note, entity, first, valuesNow, restoreValue } = await twoValues();
+    expect((await restoreValue(title.id, first.sequence, member)).status).toBe(403);
+
+    const restored = await restoreValue(title.id);
+    expect(restored.status, await restored.clone().text()).toBe(200);
+    const { sequence } = (await restored.json()) as { sequence: number };
+    expect(await valuesNow()).toEqual({ [title.id]: 'Shoe', [note.id]: 'New' });
+    const list = await versions(entity.id);
+    expect(list).toHaveLength(4);
+    expect(list[0]).toMatchObject({
+      sequence,
+      change_count: 1,
+      message: `Restored one value from version ${first.sequence}`
+    });
+
+    // As it was already, so there is no new version
+    expect(await (await restoreValue(title.id)).json()).toEqual({ sequence: null });
+    // It was not set then
+    expect((await restoreValue(note.id)).status).toBe(200);
+    expect(await valuesNow()).toEqual({ [title.id]: 'Shoe' });
+  });
+
+  it('summarizes versions, compares with now and shows the state of a version', async () => {
+    const { title, note, first, path } = await twoValues();
+    const list = (await (await call('GET', `${path}/history`)).json()) as {
+      items: { summary: unknown[] }[];
+    };
+    expect(list.items.map(item => item.summary.length)).toEqual([1, 1, 3]);
+    expect(list.items[0]!.summary).toEqual([
+      { kind: 'value', target_key: `${note.id}||||ui`, action: 'added' }
+    ]);
+    expect(list.items[1]!.summary).toEqual([
+      { kind: 'value', target_key: `${title.id}||||ui`, action: 'changed' }
+    ]);
+
+    const compared = await call('GET', `${path}/history-compare?from=${first.sequence}`);
+    const { changes } = (await compared.json()) as { changes: Change[] };
+    expect(changes.map(change => [change.target_key, change.old_value])).toEqual([
+      [`${title.id}||||ui`, { state: 'active', value: 'Shoe' }],
+      [`${note.id}||||ui`, null]
+    ]);
+
+    const state = await call('GET', `${path}/history/${first.sequence}/state`);
+    expect(state.status, await state.clone().text()).toBe(200);
+    const body = (await state.json()) as {
+      complete: boolean;
+      version: Version;
+      items: { kind: string; target_key: string; value: unknown }[];
+    };
+    expect(body).toMatchObject({ complete: true, version: { sequence: first.sequence } });
+    expect(body.items.filter(item => item.kind === 'value')).toEqual([
+      {
+        kind: 'value',
+        target_key: `${title.id}||||ui`,
+        value: { state: 'active', value: 'Shoe' }
+      }
+    ]);
+    expect(body.items).toContainEqual({ kind: 'field', target_key: 'status', value: 'draft' });
+    expect((await call('GET', `${path}/history/9999/state`)).status).toBe(404);
+  });
 });

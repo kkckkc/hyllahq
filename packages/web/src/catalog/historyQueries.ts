@@ -14,7 +14,9 @@ export const historyListQuery = (workspace: string, entityId: string, page: numb
         limit: HISTORY_PAGE_SIZE,
         offset: (page - 1) * HISTORY_PAGE_SIZE
       }),
-    placeholderData: keepPreviousData
+    placeholderData: keepPreviousData,
+    // Saving on another tab adds versions, so it is read again each time the tab opens
+    staleTime: 0
   });
 
 /** What one version changed. */
@@ -24,14 +26,29 @@ export const historyVersionQuery = (workspace: string, entityId: string, sequenc
     queryFn: () => api.history.get({ workspace, id: entityId, sequence })
   });
 
-/** The net change from after version `from` up to and including version `to`. */
+/** What was set on the record as of a version. */
+export const historyStateQuery = (workspace: string, entityId: string, sequence: number) =>
+  queryOptions({
+    queryKey: ['history', workspace, entityId, 'state', sequence],
+    queryFn: () => api.history.state({ workspace, id: entityId, sequence })
+  });
+
+/** The net change from version `from` to version `to`, or to the saved record without `to`. */
 export const historyCompareQuery = (
   workspace: string,
   entityId: string,
   from: number,
-  to: number
+  to?: number
 ) =>
   queryOptions({
-    queryKey: ['history', workspace, entityId, 'compare', from, to],
-    queryFn: () => api.history.compare({ workspace, id: entityId, from, to })
+    queryKey: ['history', workspace, entityId, 'compare', from, to ?? 'now'],
+    queryFn: () =>
+      api.history.compare({
+        workspace,
+        id: entityId,
+        from,
+        ...(to === undefined ? {} : { to })
+      }),
+    // What the record is now changes with every save; two versions never do
+    ...(to === undefined ? { staleTime: 0 } : {})
   });

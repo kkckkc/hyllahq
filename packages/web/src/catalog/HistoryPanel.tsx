@@ -2,21 +2,30 @@ import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { actorKind, groupByDay, timeLabel } from '../audit/auditDisplay';
 import { currentUserQuery } from '../auth/session';
-import { useCan } from '../auth/workspaceAccess';
+import { useCan, useMustPropose } from '../auth/workspaceAccess';
 import { hueOf, initialsOf } from '../home/actorAvatar';
 import { membersQuery } from '../members/memberQueries';
 import { invalidateAssetData } from '../assets/assetCache';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
-import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { HistoryChange, HistoryVersion } from '@hyllahq/api-types/historyContract';
-import { describeChange, referencedRecords } from './historyChanges';
+import {
+  attributeIdOf,
+  describeChange,
+  describeSummary,
+  type Names,
+  referencedRecords
+} from './historyChanges';
+import { ChangeGroups } from './ChangeGroups';
+import { VersionView } from './VersionView';
 import { useRecordNames } from '../attributeTypes/useRecordNames';
-import type { NameResolvers } from '../attributeTypes/formatStoredValue';
+import { familiesQuery } from '../entities/entityTypeQueries';
+import detailStyles from './EntityDetailPage.module.css';
 import styles from './HistoryPanel.module.css';
 import {
   HISTORY_PAGE_SIZE,
@@ -27,103 +36,43 @@ import {
 import { relativeTime } from './relativeTime';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
-const GROUPS: {
-  key: string;
-  kinds: HistoryChange['kind'][];
-  title: () => string;
-}[] = [
-  { key: 'record', kinds: ['field'], title: () => t('common.record') },
-  { key: 'values', kinds: ['value'], title: () => t('common.values') },
-  {
-    key: 'classification',
-    kinds: ['catalog', 'category', 'relation'],
-    title: () => t('catalog.classification')
-  },
-  {
-    key: 'identifiers',
-    kinds: ['identifier'],
-    title: () => t('catalog.identifiers')
-  },
-  {
-    key: 'assets',
-    kinds: ['asset', 'asset_hidden', 'asset_alt'],
-    title: () => t('common.assets')
-  },
-  { key: 'conflicts', kinds: ['conflict'], title: () => t('common.conflicts') }
-];
+/** What is about to be restored: a whole version, or one change to what it was as of a version. */
+type Restoring = { sequence: number; change?: HistoryChange };
 
-const Changes = ({
-  changes,
-  attributeName,
-  attributeOf,
-  resolve
-}: {
-  changes: HistoryChange[];
-  attributeName: (id: string) => string;
-  attributeOf: (id: string) => Attribute | undefined;
-  resolve: NameResolvers;
-}) => {
-  if (changes.length === 0) return <p className={styles.nothing}>{t('catalog.nothingDiffers')}</p>;
-  return (
-    <>
-      {GROUPS.map(group => {
-        const lines = changes
-          .filter(change => group.kinds.includes(change.kind))
-          .map(change => ({
-            key: `${change.kind}:${change.target_key}`,
-            line: describeChange(change, {
-              attribute: attributeName,
-              attributeOf,
-              resolve
-            })
-          }));
-        if (lines.length === 0) return null;
-        return (
-          <section key={group.key} className={styles.group} aria-label={group.title()}>
-            <div className={styles.groupHead}>
-              <h3 className={styles.groupTitle}>{group.title()}</h3>
-              <span className={styles.muted}>
-                {t('catalog.changeCount', { count: lines.length })}
-              </span>
-            </div>
-            <ul className={styles.changes}>
-              {lines.map(({ key, line }) => (
-                <li key={key} className={styles.change}>
-                  <span className={styles.label}>{line.label}</span>
-                  <span className={styles.diff}>
-                    <span className={styles.old} data-empty={line.before === undefined}>
-                      <span aria-hidden="true">− </span>
-                      {line.before ?? t('catalog.emptyValue')}
-                    </span>
-                    <span className={styles.new} data-empty={line.after === undefined}>
-                      <span aria-hidden="true">+ </span>
-                      {line.after ?? t('catalog.emptyValue')}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
-    </>
-  );
-};
+/** The fields of a record that a restore can put back; the others say how it is built. */
+const RESTORABLE_FIELDS = ['status', 'family_id'];
 
 /**
- * The versions of a record. One version is shown with what it changed; two are compared. A
- * version can be restored, which writes a new version and keeps the others.
+ * The versions of a record. One version is compared with the record as it is saved now, or shown
+ * with what it changed; two are compared with each other. A version, or one old value, can be
+ * restored, which writes a new version and keeps the others. `openVersion` is shown read-only in
+ * place of the list.
  */
-export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit: boolean }) => {
+export const HistoryPanel = ({
+  entityTypeId,
+  entityId,
+  canEdit,
+  openVersion
+}: {
+  entityTypeId: string;
+  entityId: string;
+  canEdit: boolean;
+  openVersion?: number | undefined;
+}) => {
   const workspace = useWorkspaceId();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toasts = useToast();
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<number[]>([]);
-  const [restoring, setRestoring] = useState<number | null>(null);
+  // Null until one is picked
+  const [chosenView, setView] = useState<'now' | 'changed' | null>(null);
+  const [restoring, setRestoring] = useState<Restoring | null>(null);
+  const policy = useMustPropose();
 
   const versions = useQuery(historyListQuery(workspace, entityId, page));
   const attributes = useQuery(attributesQuery(workspace));
+  const families = useQuery(familiesQuery(workspace, entityTypeId));
   const canSeeMembers = useCan('members.manage');
   const members = useQuery({
     ...membersQuery(workspace),
@@ -149,30 +98,64 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
   const comparing = from !== undefined && to !== undefined;
   const single = selected.length === 1 ? selected[0] : undefined;
   const chosen = versions.data?.items.find(version => version.sequence === single);
+  const latest = page === 1 ? versions.data?.items[0]?.sequence : undefined;
+  // A version of a merged-away record says nothing about this one as a whole
+  const ofThisRecord = (chosen?.merged_record ?? null) === null;
+  // The latest version is the record as it is now, so there it is what it changed that tells more
+  const view = !ofThisRecord ? 'changed' : (chosenView ?? (single === latest ? 'changed' : 'now'));
   const detail = useQuery({
     ...historyVersionQuery(workspace, entityId, single ?? 0),
-    enabled: single !== undefined
+    enabled: single !== undefined && view === 'changed'
   });
+  const sinceThen = useQuery({
+    ...historyCompareQuery(workspace, entityId, single ?? 0),
+    enabled: single !== undefined && view === 'now'
+  });
+  const shown = single === undefined ? undefined : view === 'now' ? sinceThen.data : detail.data;
   const comparison = useQuery({
     ...historyCompareQuery(workspace, entityId, from ?? 0, to ?? 0),
     enabled: comparing
   });
   const resolve = useRecordNames(
     workspace,
-    referencedRecords(
-      [...(detail.data?.changes ?? []), ...(comparison.data?.changes ?? [])],
-      attributeOf
-    )
+    referencedRecords([...(shown?.changes ?? []), ...(comparison.data?.changes ?? [])], attributeOf)
   );
 
+  const names: Names = {
+    attribute: attributeName,
+    attributeOf,
+    resolve,
+    family: id => families.data?.find(family => family.id === id)?.label
+  };
+
+  const showVersion = (version: number | undefined, replace = false) =>
+    navigate({
+      to: '/$workspace/catalog/$entityTypeId/$entityId',
+      params: { workspace, entityTypeId, entityId },
+      search: { tab: 'history', ...(version === undefined ? {} : { version }) },
+      replace
+    });
+
   const restore = useMutation({
-    mutationFn: (sequence: number) => api.history.restore({ workspace, id: entityId, sequence }),
-    onSuccess: async result => {
+    mutationFn: ({ sequence, change }: Restoring) =>
+      api.history.restore({
+        workspace,
+        id: entityId,
+        sequence,
+        ...(change ? { target: { kind: change.kind, target_key: change.target_key } } : {})
+      }),
+    onSuccess: async (result, { change }) => {
       setRestoring(null);
+      if (openVersion !== undefined) void showVersion(undefined, true);
       setSelected([]);
       setPage(1);
       toasts.add({
-        title: result.sequence === null ? t('catalog.alreadyAsItWas') : t('catalog.versionRestored')
+        title:
+          result.sequence === null
+            ? t('catalog.alreadyAsItWas')
+            : change
+              ? t('catalog.oldValueRestored')
+              : t('catalog.versionRestored')
       });
       await queryClient.invalidateQueries({ queryKey: ['entities'] });
       await invalidateAssetData(queryClient, workspace);
@@ -187,11 +170,67 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
     );
 
   // Versions from before a merge, on either record, cannot be restored
+  const mayRestore = canEdit && !policy.all;
   const canRestore = (sequence: number) =>
-    canEdit &&
+    mayRestore &&
     versions.data?.items.find(version => version.sequence === sequence)?.restorable !== false;
+  const canRestoreChange = (sequence: number) => (change: HistoryChange) => {
+    if (!canRestore(sequence) || change.kind === 'conflict') return false;
+    if (change.kind === 'field') {
+      return RESTORABLE_FIELDS.includes(change.target_key) && change.old_value !== null;
+    }
+    // The change policy has everyone propose the values of some attributes
+    const groups = change.kind === 'value' ? attributeOf(attributeIdOf(change.target_key)) : null;
+    return !groups?.group_ids.some(group => policy.attributeGroups.includes(group));
+  };
+  // The old value of what a version changed is the one just before that version
+  const singleFrom = single === undefined ? 0 : view === 'now' ? single : single - 1;
+  const restoringLine = restoring?.change && describeChange(restoring.change, names);
 
-  const latest = versions.data?.items[0]?.sequence;
+  const dialog = (
+    <ConfirmDialog
+      open={restoring !== null}
+      title={
+        restoringLine
+          ? t('catalog.restoreOldValueTitle', { label: restoringLine.label })
+          : t('catalog.restoreVersion2', { restoring: restoring?.sequence ?? '' })
+      }
+      description={
+        !restoringLine
+          ? t('catalog.theRecordReturnsToHow')
+          : restoringLine.before === undefined
+            ? t('catalog.valueIsRemoved')
+            : t('catalog.valueReturnsTo', { value: restoringLine.before })
+      }
+      error={restore.isError ? errorMessage(restore.error) : undefined}
+      pending={restore.isPending}
+      confirmLabel={t('catalog.restore')}
+      onConfirm={() => restoring !== null && restore.mutate(restoring)}
+      onClose={() => {
+        setRestoring(null);
+        restore.reset();
+      }}
+    />
+  );
+
+  if (openVersion !== undefined) {
+    return (
+      <>
+        <VersionView
+          entityId={entityId}
+          sequence={openVersion}
+          names={names}
+          attributes={attributes.data ?? []}
+          whoOf={whoOf}
+          canRestore={mayRestore}
+          onRestore={() => setRestoring({ sequence: openVersion })}
+          onBack={() => void showVersion(undefined)}
+        />
+        {dialog}
+      </>
+    );
+  }
+
   const total = versions.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
 
@@ -250,9 +289,7 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
                           )}
                         </span>
                         <span className={styles.summary}>
-                          {t('catalog.changeCount', {
-                            count: version.change_count
-                          })}
+                          {describeSummary(version, names)}
                           {version.message ? ` · ${version.message}` : ''}
                           {version.merged_record === null
                             ? ''
@@ -303,32 +340,61 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
           <>
             <div className={styles.detailHead}>
               <div className={styles.detailTitles}>
-                <h2 className={styles.detailTitle}>{t('catalog.version2', { single })}</h2>
+                <h2 className={styles.detailTitle}>
+                  {view === 'now'
+                    ? t('catalog.versionComparedWithNow', { sequence: single })
+                    : t('catalog.version2', { single })}
+                </h2>
                 {chosen && (
                   <span className={styles.muted}>
                     {whoOf(chosen)} · {relativeTime(chosen.created_at)}
                   </span>
                 )}
               </div>
-              {detail.data && (
+              {shown && (
                 <span className={styles.muted}>
                   {t('catalog.changeCount', {
-                    count: detail.data.changes.length
+                    count: shown.changes.length
                   })}
                 </span>
               )}
+              {ofThisRecord && (
+                <>
+                  <fieldset aria-label={t('catalog.versionShows')} className={detailStyles.tabs}>
+                    <button
+                      type="button"
+                      className={detailStyles.tab}
+                      aria-pressed={view === 'now'}
+                      onClick={() => setView('now')}
+                    >
+                      {t('catalog.comparedWithNow')}
+                    </button>
+                    <button
+                      type="button"
+                      className={detailStyles.tab}
+                      aria-pressed={view === 'changed'}
+                      onClick={() => setView('changed')}
+                    >
+                      {t('catalog.whatItChanged')}
+                    </button>
+                  </fieldset>
+                  <Button variant="outline" tone="neutral" onClick={() => void showVersion(single)}>
+                    {t('catalog.openVersionReadOnly', { sequence: single })}
+                  </Button>
+                </>
+              )}
               {canRestore(single) && (
-                <Button onClick={() => setRestoring(single)}>
+                <Button onClick={() => setRestoring({ sequence: single })}>
                   {t('catalog.restoreThisVersion')}
                 </Button>
               )}
             </div>
-            {detail.data && (
-              <Changes
-                changes={detail.data.changes}
-                attributeName={attributeName}
-                attributeOf={attributeOf}
-                resolve={resolve}
+            {shown && (
+              <ChangeGroups
+                changes={shown.changes}
+                names={names}
+                canRestore={change => singleFrom > 0 && canRestoreChange(single)(change)}
+                onRestore={change => setRestoring({ sequence: singleFrom, change })}
               />
             )}
           </>
@@ -349,36 +415,24 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
                 </span>
               )}
               {canRestore(from) && (
-                <Button onClick={() => setRestoring(from)}>
+                <Button onClick={() => setRestoring({ sequence: from })}>
                   {t('catalog.restoreVersion', { from })}
                 </Button>
               )}
             </div>
             {comparison.data && (
-              <Changes
+              <ChangeGroups
                 changes={comparison.data.changes}
-                attributeName={attributeName}
-                attributeOf={attributeOf}
-                resolve={resolve}
+                names={names}
+                canRestore={canRestoreChange(from)}
+                onRestore={change => setRestoring({ sequence: from, change })}
               />
             )}
           </>
         )}
       </section>
 
-      <ConfirmDialog
-        open={restoring !== null}
-        title={t('catalog.restoreVersion2', { restoring })}
-        description={t('catalog.theRecordReturnsToHow')}
-        error={restore.isError ? errorMessage(restore.error) : undefined}
-        pending={restore.isPending}
-        confirmLabel={t('catalog.restore')}
-        onConfirm={() => restoring !== null && restore.mutate(restoring)}
-        onClose={() => {
-          setRestoring(null);
-          restore.reset();
-        }}
-      />
+      {dialog}
     </div>
   );
 };

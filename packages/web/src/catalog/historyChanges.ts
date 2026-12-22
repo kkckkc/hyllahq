@@ -1,6 +1,14 @@
 import { placeParts } from './contentScope';
 import { t } from '../i18n/i18n';
-import type { HistoryChange } from '@hyllahq/api-types/historyContract';
+import type {
+  HistoryChange,
+  HistoryListItem,
+  HistoryStateItem,
+  HistorySummary
+} from '@hyllahq/api-types/historyContract';
+import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/entitiesContract';
+import { plainText } from '@hyllahq/api-types/quality';
+import { statusLabel } from './statusLabel';
 import { formatValue } from '../audit/auditDiff';
 import {
   formatStoredValue,
@@ -17,16 +25,17 @@ export type ChangeLine = {
   after: string | undefined;
 };
 
-type Names = {
+export type Names = {
   attribute: (id: string) => string;
   /** The definition of an attribute, so that its values read by their type */
   attributeOf?: (id: string) => ValueAttribute | undefined;
   /** The names of the records and assets that values and relations point at */
   resolve?: NameResolvers;
+  family?: (id: string) => string | undefined;
 };
 
 /** The attribute that an `attribute|locale|catalog|channel|source` key points at. */
-const attributeIdOf = (key: string) => key.split('|')[0] ?? '';
+export const attributeIdOf = (key: string) => key.split('|')[0] ?? '';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -126,6 +135,24 @@ const shownConflict = (
   return t('catalog.dismissedConflict', { manual, upstream });
 };
 
+const FIELD_LABELS: Record<string, () => string> = {
+  status: () => t('common.status'),
+  family_id: () => t('common.family'),
+  parent_id: () => t('catalog.parentRecord')
+};
+
+/** What a field of the record holds: the status in words, and what an id points at by its name. */
+const shownField = (field: string, value: unknown, names: Names): string => {
+  if (typeof value === 'string') {
+    if (field === 'status' && (entityStatuses as readonly string[]).includes(value)) {
+      return statusLabel(value as EntityStatus);
+    }
+    if (field === 'family_id') return names.family?.(value) ?? value;
+    if (field === 'parent_id') return names.resolve?.entity?.(value) ?? value;
+  }
+  return formatValue(value);
+};
+
 /** One change as a line of text. A created or removed target has no before or no after. */
 export const describeChange = (change: HistoryChange, names: Names): ChangeLine => {
   const { kind, target_key: key, old_value: old, new_value: next } = change;
@@ -154,9 +181,9 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
     case 'field':
       return {
         kind,
-        label: key.replace(/_id$/, '').replaceAll('_', ' '),
-        before: present(old, formatValue(old)),
-        after: present(next, formatValue(next))
+        label: FIELD_LABELS[key]?.() ?? key.replace(/_id$/, '').replaceAll('_', ' '),
+        before: present(old, shownField(key, old, names)),
+        after: present(next, shownField(key, next, names))
       };
     case 'catalog':
       return {
@@ -224,4 +251,81 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
       };
     }
   }
+};
+
+const SUMMARY_TEXT: Record<HistorySummary['action'], (label: string) => string> = {
+  added: label => t('catalog.summaryAdded', { label }),
+  changed: label => t('catalog.summaryChanged', { label }),
+  removed: label => t('catalog.summaryRemoved', { label })
+};
+
+/** What a version did in one line, such as "Edited Title (sv_SE) · +2 more". */
+export const describeSummary = (
+  { summary, change_count }: Pick<HistoryListItem, 'summary' | 'change_count'>,
+  names: Names
+): string => {
+  if (summary.length === 0) return t('catalog.changeCount', { count: change_count });
+  // A new record sets all of its fields at once, which says less than that it is new
+  const created = summary.some(
+    item => item.kind === 'field' && item.target_key === 'entity_type_id' && item.action === 'added'
+  );
+  if (created) return t('catalog.summaryCreated');
+  const more = change_count - summary.length;
+  return [
+    ...summary.map(({ kind, target_key, action }) =>
+      SUMMARY_TEXT[action](
+        describeChange({ kind, target_key, old_value: null, new_value: null }, names).label
+      )
+    ),
+    ...(more > 0 ? [t('catalog.summaryMore', { count: more })] : [])
+  ].join(' · ');
+};
+
+/** The rows of a table value, a line each: `Material: Wool, Share: 80`. */
+const tableLines = (rows: unknown[], config: unknown): string => {
+  const columns = isRecord(config) && Array.isArray(config['columns']) ? config['columns'] : [];
+  return rows
+    .filter(isRecord)
+    .map(row =>
+      columns
+        .filter(isRecord)
+        .filter(column => row[String(column['code'])] !== undefined)
+        .map(column => {
+          const cell = formatStoredValue(row[String(column['code'])], {
+            type: String(column['kind']),
+            config: column
+          });
+          return `${String(column['label'] ?? column['code'])}: ${cell}`;
+        })
+        .join(', ')
+    )
+    .join('\n');
+};
+
+/**
+ * One thing a version held, as a label and its text. Unlike in a list of changes, where one line
+ * is enough, rich text and tables are written out in full.
+ */
+export const describeStateItem = (
+  { kind, target_key, value }: HistoryStateItem,
+  names: Names
+): { label: string; text: string } => {
+  const { label, after = '' } = describeChange(
+    { kind, target_key, old_value: null, new_value: value },
+    names
+  );
+  if (kind !== 'value' || !isRecord(value)) return { label, text: after };
+  const attribute = names.attributeOf?.(attributeIdOf(target_key));
+  const stored = value['value'];
+  const full =
+    attribute?.type === 'rich_text' && typeof stored === 'string'
+      ? plainText(stored)
+      : attribute?.type === 'table' && Array.isArray(stored)
+        ? tableLines(stored, attribute.config)
+        : undefined;
+  if (full === undefined) return { label, text: after };
+  return {
+    label,
+    text: value['state'] === 'active' ? full : `${full} (${String(value['state'])})`
+  };
 };

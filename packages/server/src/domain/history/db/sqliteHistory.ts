@@ -1,6 +1,7 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   ChangeCursor,
+  ChangeTargetDb,
   EntityChangeDb,
   HistoryDatabase,
   HistoryVersionDb
@@ -120,6 +121,30 @@ export class SqliteHistoryDatabase extends SqliteDatabaseBase implements History
       mapChange
     );
     return { version, changes };
+  }
+
+  async listChangeTargets(
+    workspaceId: string,
+    entityIds: readonly string[],
+    sequences: readonly number[],
+    altLocales: 'all' | readonly string[] = 'all'
+  ) {
+    const { clause, params } = altVisibility(altLocales);
+    return this.all(
+      `SELECT c.sequence, e.entity_id, e.kind, e.target_key,
+         e.old_value IS NOT NULL AS had_old, e.new_value IS NOT NULL AS has_new
+       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
+       WHERE e.workspace_id = ? AND ${ofEntities(entityIds)}
+         AND c.sequence IN (SELECT value FROM json_each(?)) ${clause}
+       ORDER BY c.sequence, e.ordinal`,
+      [workspaceId, ...entityIds, JSON.stringify(sequences), ...params],
+      row =>
+        ({
+          ...row,
+          had_old: Boolean(row['had_old']),
+          has_new: Boolean(row['has_new'])
+        }) as ChangeTargetDb
+    );
   }
 
   async listValueChangesByJob(

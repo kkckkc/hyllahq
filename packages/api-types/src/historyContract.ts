@@ -50,6 +50,26 @@ export const historyVersionSchema = z.object({
 
 export type HistoryVersion = z.infer<typeof historyVersionSchema>;
 
+export const historySummarySchema = historyChangeSchema
+  .pick({ kind: true, target_key: true })
+  .extend({ action: z.enum(['added', 'changed', 'removed']) });
+
+export type HistorySummary = z.infer<typeof historySummarySchema>;
+
+export const historyListItemSchema = historyVersionSchema.extend({
+  summary: z
+    .array(historySummarySchema)
+    .describe('The first changes of the version that the caller may read, at most three')
+});
+
+export type HistoryListItem = z.infer<typeof historyListItemSchema>;
+
+export const historyStateItemSchema = historyChangeSchema
+  .pick({ kind: true, target_key: true })
+  .extend({ value: z.unknown().describe('What the target held, in the form changes hold it') });
+
+export type HistoryStateItem = z.infer<typeof historyStateItemSchema>;
+
 const entityParam = z.object({ workspace: z.string(), id: z.string() });
 
 export const historyContract = {
@@ -70,7 +90,7 @@ export const historyContract = {
       )
       .output(
         z.object({
-          items: z.array(historyVersionSchema),
+          items: z.array(historyListItemSchema),
           total: z.number().int()
         })
       ),
@@ -91,18 +111,39 @@ export const historyContract = {
         })
       ),
 
+    state: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/history/{sequence}/state',
+        description:
+          'What was set on the record itself as of a version, without inherited values. Values and alt text the caller cannot read are left out.'
+      })
+      .input(entityParam.extend({ sequence: z.coerce.number().int().min(1) }))
+      .output(
+        z.object({
+          version: historyVersionSchema,
+          complete: z
+            .boolean()
+            .describe(
+              'False when history does not reach back to the creation of the record, so what never changed since is missing'
+            ),
+          items: z.array(historyStateItemSchema)
+        })
+      ),
+
     compare: oc
       .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/history-compare',
         description:
-          'The net change between two versions: the value before `from` against the value as of `to`. Equal values are left out. Alt text is limited to readable locales.'
+          'The net change between two versions: the value as of `from` against the value as of `to`, or against the record as it is now without `to`. Equal values are left out. Alt text is limited to readable locales.'
       })
       .input(
         entityParam.extend({
           from: z.coerce.number().int().min(0),
-          to: z.coerce.number().int().min(1)
+          to: z.coerce.number().int().min(1).optional()
         })
       )
       .output(z.object({ changes: z.array(historyChangeSchema) })),
@@ -113,9 +154,17 @@ export const historyContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/history/{sequence}/restore',
         description:
-          'Returns the record to its state as of the version. Writes a new version; earlier ones are kept.'
+          'Returns the record, or only `target`, to its state as of the version. Writes a new version; earlier ones are kept.'
       })
-      .input(entityParam.extend({ sequence: z.coerce.number().int().min(1) }))
+      .input(
+        entityParam.extend({
+          sequence: z.coerce.number().int().min(1),
+          target: historyChangeSchema
+            .pick({ kind: true, target_key: true })
+            .optional()
+            .describe('The one thing to restore; everything else is left as it is')
+        })
+      )
       .output(
         z.object({
           sequence: z.number().int().nullable().describe('Null when nothing differed')

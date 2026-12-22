@@ -2,6 +2,7 @@ import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   ChangeCursor,
+  ChangeTargetDb,
   EntityChangeDb,
   HistoryDatabase,
   HistoryVersionDb
@@ -97,6 +98,23 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
         .toSorted((a, b) => a.ordinal - b.ordinal)
         .map(({ sequence: _sequence, ...change }) => change)
     };
+  }
+
+  async listChangeTargets(
+    workspaceId: string,
+    entityIds: readonly string[],
+    sequences: readonly number[],
+    altLocales: 'all' | readonly string[] = 'all'
+  ) {
+    const rows = await this.sql<ChangeTargetDb[]>`
+      SELECT c.sequence, e.entity_id, e.kind, e.target_key,
+        e.old_value IS NOT NULL AS had_old, e.new_value IS NOT NULL AS has_new
+      FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
+      WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ANY(${[...entityIds]}::text[])
+        AND c.sequence = ANY(${[...sequences]}::int[]) ${this.altVisibility(altLocales)}
+      ORDER BY c.sequence, e.ordinal
+    `.catch(normalizePostgresError);
+    return [...rows];
   }
 
   async listValueChangesByJob(

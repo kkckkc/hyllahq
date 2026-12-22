@@ -1,0 +1,45 @@
+.view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1rem 1.25rem 1.5rem;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-foreground-muted);
+  font-size: 0.8125rem;
+}
+
+.items {
+  margin: 0;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(9rem, 16rem) minmax(0, 1fr);
+  gap: 0.875rem;
+  padding: 0.625rem 0.875rem;
+  border-top: 1px solid var(--color-border-subtle);
+
+  & > dt {
+    overflow-wrap: anywhere;
+    color: var(--color-foreground-muted);
+  }
+
+  & > dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  @media (max-width: 62rem) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}

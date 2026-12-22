@@ -624,8 +624,11 @@
     - @id:hh.catalog.version-history
       A record's History tab lists its versions, one per change made in one go (for example a create with its first
       values, or a restore). A version shows what it changed in fields, values, catalogs, relations, categories,
-      identifiers, asset links and localized alt text. Two versions can be compared, and restoring an earlier version
-      saves the changes as a new version. A restore puts each asset link back on the asset it had in that version. If
+      identifiers, asset links and localized alt text, and the list says in words what each version did. A version is
+      compared with the saved record, or with another version. Restoring an earlier version, or only one old value from
+      it, saves the changes as a new version. Values that the change policy has the user propose cannot be restored
+      directly. A version can also be opened read-only, at an address of its own, to see what was set on the record
+      itself then; inherited values are not included. A restore puts each asset link back on the asset it had in that version. If
       that asset has since been removed, including by a duplicate merge, the restore fails and changes nothing. Reading
       history needs access to the record. Alt-text changes are shown and counted only at locales the reader can access
       on that record. Restoring needs permission to edit the record.

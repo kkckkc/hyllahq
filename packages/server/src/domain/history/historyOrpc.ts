@@ -7,6 +7,7 @@ import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import { requireDirectWrite } from '../changePolicy/changePolicyService';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { ValueError } from '../values/valueService';
 import type { EntityChangeDb, HistoryVersionDb } from './db/historyDatabase';
@@ -16,8 +17,8 @@ import {
   viewableLocales,
   viewableValues
 } from '../workspace/recordAccess';
-import { netChanges, parseValueTargetKey } from './historyService';
-import { RestoreError, restoreEntity } from './restoreService';
+import { netChanges, parseValueTargetKey, stateAt, summarize } from './historyService';
+import { NEWEST, RestoreError, restoreEntity } from './restoreService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -83,14 +84,38 @@ const router = base.router({
     list: base.history.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const { ids, lastMerge } = await mergedRecords(context.db, input.workspace, input.id);
+      const locales = await readableLocales(context, input);
       const { items, total } = await context.db.history.listVersions(
         input.workspace,
         ids,
         input.limit,
         input.offset,
-        await readableLocales(context, input)
+        locales
       );
-      return { items: items.map(version => toVersion(version, lastMerge)), total };
+      const targets = await readable(
+        context,
+        input.workspace,
+        input.id,
+        await context.db.history.listChangeTargets(
+          input.workspace,
+          ids,
+          items.map(version => version.sequence),
+          locales
+        )
+      );
+      const bySequence = Map.groupBy(targets, target => target.sequence);
+      return {
+        items: items.map(version => ({
+          ...toVersion(version, lastMerge),
+          summary: summarize(
+            (bySequence.get(version.sequence) ?? []).filter(
+              // As the count: a version that changed the record itself is about those changes only
+              target => target.entity_id === (version.merged_record ?? input.id)
+            )
+          )
+        })),
+        total
+      };
     }),
 
     get: base.history.get.handler(async ({ input, context }) => {
@@ -112,9 +137,41 @@ const router = base.router({
       };
     }),
 
+    state: base.history.state.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const { ids, lastMerge } = await mergedRecords(context.db, input.workspace, input.id);
+      const locales = await readableLocales(context, input);
+      const { version } = found(
+        await context.db.history.listChangesAt(input.workspace, ids, input.sequence, locales),
+        'Version not found'
+      );
+      if (version.merged_record !== null) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'The version is of a record that was merged into this one'
+        });
+      }
+      const changes = await context.db.history.listChangesBetween(
+        input.workspace,
+        input.id,
+        0,
+        NEWEST,
+        locales
+      );
+      return {
+        version: toVersion(version, lastMerge),
+        complete: changes.some(
+          change =>
+            change.kind === 'field' &&
+            change.target_key === 'entity_type_id' &&
+            change.old_value === null
+        ),
+        items: await readable(context, input.workspace, input.id, stateAt(changes, input.sequence))
+      };
+    }),
+
     compare: base.history.compare.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      if (input.from >= input.to) {
+      if (input.to !== undefined && input.from >= input.to) {
         throw new ORPCError('BAD_REQUEST', {
           message: '`from` must be before `to`'
         });
@@ -123,7 +180,7 @@ const router = base.router({
         input.workspace,
         input.id,
         input.from,
-        input.to,
+        input.to ?? NEWEST,
         await readableLocales(context, input)
       );
       return {
@@ -148,16 +205,20 @@ const router = base.router({
             auditContextOf(context.event, input.workspace),
             input.id,
             input.sequence,
-            ({ attributeId, locale, catalog, channel }) =>
-              requireRecordRight(
+            async ({ attributeId, locale, catalog, channel }) => {
+              const attributeGroups = groups.get(attributeId) ?? [];
+              await requireRecordRight(
                 tx,
                 context.event.context.access!,
                 input.workspace,
                 input.id,
                 'data.edit',
                 true,
-                { locale, catalog, channel, attributeGroups: groups.get(attributeId) ?? [] }
-              ),
+                { locale, catalog, channel, attributeGroups }
+              );
+              // The route names no attribute, so the policy per attribute group is checked here
+              requireDirectWrite(context.event.context.access!, attributeGroups);
+            },
             async code => {
               const reach = scopeOf(context.event.context.access!, 'data.edit');
               if (reach !== 'all' && !reach.includes(code))
@@ -173,7 +234,8 @@ const router = base.router({
                 id,
                 'data.edit',
                 true
-              )
+              ),
+            input.target
           );
         });
         return { sequence };
