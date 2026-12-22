@@ -269,7 +269,7 @@ describe('runInSandbox with warm executors', () => {
 });
 
 describe('runInSandbox concurrency', () => {
-  const limited = { ...config, maxConcurrentPerWorkspace: 8 };
+  const limited = { ...config, maxConcurrentPerWorkspace: 1 };
   const slow = `globalThis.pull = async () => { await host.fetch({ url: 'https://api.example.com/' }); return {}; };`;
   const delayed = (ms: number) => async () => {
     await new Promise(resolve => setTimeout(resolve, ms));
