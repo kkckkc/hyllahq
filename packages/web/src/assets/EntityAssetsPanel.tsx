@@ -6,6 +6,7 @@ import type { EntityTreeItem } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useToast } from '@hyllahq/components/Toast';
+import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -287,6 +288,21 @@ const Details = ({
       />
       {canEdit && (
         <div className={styles.actions}>
+          <Button
+            size="sm"
+            variant="outline"
+            tone="neutral"
+            nativeButton={false}
+            render={
+              <Link
+                to="/$workspace/assets"
+                params={{ workspace }}
+                search={{ q: item.asset.name }}
+              />
+            }
+          >
+            {t('assets.open')}
+          </Button>
           {!item.asset.dam && (
             <Button
               size="sm"
@@ -295,7 +311,7 @@ const Details = ({
               disabled={replace.isPending}
               onClick={picker.open}
             >
-              {replace.isPending ? t('assets.replacing') : t('common.replaceFile')}
+              {replace.isPending ? t('assets.replacing') : t('assets.replace')}
             </Button>
           )}
           {picker.element}

@@ -355,7 +355,7 @@
   padding-top: 0.625rem;
   border-top: var(--border-width) solid var(--color-border-subtle);
 
-  & button[data-size] {
+  & [data-size] {
     height: 1.75rem;
     padding-inline: 0.6875rem;
     font-size: 0.8125rem;
