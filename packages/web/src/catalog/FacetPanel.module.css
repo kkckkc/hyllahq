@@ -199,34 +199,26 @@
   }
 }
 
-.candidate {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  min-height: 2rem;
-  padding: 0 0.5rem;
+.candidates {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--color-foreground-strong);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-
-  &:disabled {
-    color: var(--color-foreground-muted);
-    cursor: default;
-  }
-
-  &:hover:not(:disabled) {
-    background: var(--color-border-subtle);
-  }
 }
 
-.cta {
-  color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+.candidate {
+  border-radius: var(--radius);
+
+  /* The whole row is the target, not only the text */
+  & label {
+    min-height: 2rem;
+    padding: 0 0.25rem;
+    cursor: pointer;
+  }
+
+  &:hover {
+    background: var(--color-border-subtle);
+  }
 }
 
 .note {
