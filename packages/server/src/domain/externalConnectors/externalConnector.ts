@@ -42,7 +42,10 @@ import type { ReturnedTranslation, TranslationSegment } from '../../plugins/tran
 import { decryptSecret, type EncryptionSecret } from '../ai/aiEncryption';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { runInSandbox, type SandboxRun } from './sandbox/sandboxRunner';
-import { SandboxError, type SandboxEntry } from './sandbox/protocol';
+import { hostDownload, DownloadFailed, type DownloadPolicy } from './sandbox/hostFetch';
+import { HostFetchRefused, SandboxError, type SandboxEntry } from './sandbox/protocol';
+import type { DamAsset, DamPreview, PluginDam } from '../../plugins/dams';
+import { FileNotFoundError } from '../../storage/fileStorage';
 import type { SpellChecker } from '../../spellcheck/spellChecker';
 import type { NotificationMessage } from '../../plugins/notificationChannels';
 import type { ExternalConnectorBundleDb } from './db/externalConnectorsDatabase';
@@ -60,20 +63,32 @@ export type ExternalConnectorEnv = {
   encryption?: EncryptionSecret | undefined;
   /** Replaces the sandbox; for tests. */
   run?: (run: SandboxRun, config: ExternalConnectorConfig) => ReturnType<typeof runInSandbox>;
+  /** Replaces the downloads of files the host makes for a guest; for tests. */
+  download?: (
+    request: { url: string; headers?: Record<string, string> },
+    policy: DownloadPolicy
+  ) => Promise<ReadableStream<Uint8Array>>;
 };
+
+/** How long downloading one file for a guest may take. */
+const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 
 const INTERACTIVE_ENTRIES: ReadonlySet<SandboxEntry> = new Set([
   'suggest',
   'classify',
   'tag',
   'describe',
-  'derive'
+  'derive',
+  'search',
+  'get',
+  'read',
+  'preview'
 ]);
 
 /** What a bundle can run; manifests stored before push was supported name none. */
 export const directionsOf = (
   manifest: ExternalConnectorManifest
-): readonly ('pull' | 'push' | 'translate' | 'ai' | 'rule' | 'notify' | 'spellcheck')[] =>
+): readonly ('pull' | 'push' | 'translate' | 'ai' | 'rule' | 'notify' | 'spellcheck' | 'dam')[] =>
   manifest.directions ?? EXTERNAL_CONNECTOR_DEFAULT_DIRECTIONS;
 
 /** The hosts a run may request: approved by the installation and declared by the bundle. */
@@ -83,6 +98,12 @@ export const effectiveHosts = (approved: readonly string[], manifest: ExternalCo
 type LoadedInstallation = {
   bundle: ExternalConnectorBundleDb;
   config: Record<string, string>;
+  /** Downloads a file for the guest: only from the approved hosts, with the credential. */
+  download: (
+    request: { url: string; headers?: Record<string, string> },
+    maxBytes: number,
+    signal: AbortSignal
+  ) => Promise<ReadableStream<Uint8Array>>;
   /** Runs one entry of the pinned bundle; failures that running again would not change are permanent. */
   invoke: (
     entry: SandboxEntry,
@@ -135,6 +156,15 @@ const loadExternalInstallation = async (
   return {
     bundle,
     config: installation.config,
+    download: (request, maxBytes, signal) =>
+      (env.download ?? hostDownload)(request, {
+        approvedHosts,
+        credential,
+        allowPrivateNetworks: env.config.allowPrivateNetworks,
+        timeoutMs: DOWNLOAD_TIMEOUT_MS,
+        maxBytes,
+        signal
+      }),
     invoke: async (entry, input, signal, onEmit) => {
       try {
         return await run(
@@ -779,4 +809,137 @@ export const loadExternalSpellChecker = async (
       return { status: 'checked', issues };
     }
   };
+};
+
+/** Where a guest has the bytes of a file; the host requests it, the guest never sees the bytes. */
+const downloadDescriptorSchema = z.object({
+  url: z.string().min(1).max(2000),
+  headers: z.record(z.string().max(100), z.string().max(2000)).optional(),
+  content_type: z.string().max(200).optional(),
+  size: z.number().int().nonnegative().optional()
+});
+
+const damPageSchema = z.object({
+  assets: z.array(z.unknown()).max(500),
+  next_cursor: z.string().max(2000).nullish()
+});
+
+/** The installations of a workspace that connect a DAM, as `sandbox.<installation>`. */
+export const listExternalDams = async (
+  db: DatabaseAdapter,
+  workspaceId: string
+): Promise<{ code: string; label: string; preview: boolean }[]> => {
+  const installations = (await db.externalConnectors.listInstallations(workspaceId)).filter(
+    installation => installation.enabled
+  );
+  if (installations.length === 0) return [];
+  const bundles = new Map(
+    (await db.externalConnectors.listBundles(workspaceId)).map(bundle => [bundle.id, bundle])
+  );
+  return installations.flatMap(installation => {
+    const manifest = bundles.get(installation.bundle_id)?.manifest;
+    if (!manifest || !directionsOf(manifest).includes('dam')) return [];
+    return [
+      {
+        code: `${EXTERNAL_PREFIX}${installation.code}`,
+        label: manifest.label,
+        preview: manifest.dam_preview === true
+      }
+    ];
+  });
+};
+
+/**
+ * The DAM of an installation whose bundle has the direction `dam`. The guest finds and describes
+ * assets; for a file it only says where it is, and the host downloads it. The assets are checked
+ * by the caller (the same schema as for plugins); a result that is not the shape of one fails.
+ */
+export const loadExternalDam = async (
+  db: DatabaseAdapter,
+  env: ExternalConnectorEnv,
+  workspaceId: string,
+  connector: string,
+  maxFileBytes: number
+): Promise<{ dam: PluginDam<unknown>; config: Record<string, string> }> => {
+  const { bundle, config, invoke, download } = await loadExternalInstallation(
+    db,
+    env,
+    workspaceId,
+    connector,
+    undefined
+  );
+  if (!directionsOf(bundle.manifest).includes('dam')) {
+    throw new PermanentJobError(`The connector '${connector}' is not a DAM`);
+  }
+  const invalid = (reason: string) =>
+    new PermanentJobError(`${connector} returned an invalid result: ${reason}`);
+
+  const fileOf = async (entry: 'read' | 'preview', id: string, signal: AbortSignal) => {
+    const result = await invoke(entry, { id, config }, signal);
+    if (result.page === null || result.page === undefined) return null;
+    const descriptor = downloadDescriptorSchema.safeParse(result.page);
+    if (!descriptor.success) throw invalid('it is not a download descriptor');
+    if (descriptor.data.size !== undefined && descriptor.data.size > maxFileBytes) {
+      throw new PermanentJobError(`${connector}: the file is larger than ${maxFileBytes} bytes`);
+    }
+    try {
+      const body = await download(
+        {
+          url: descriptor.data.url,
+          ...(descriptor.data.headers ? { headers: descriptor.data.headers } : {})
+        },
+        maxFileBytes,
+        signal
+      );
+      return { body, content_type: descriptor.data.content_type };
+    } catch (error) {
+      if (error instanceof DownloadFailed && error.status === 404) {
+        throw new FileNotFoundError(`${connector}:${id}`);
+      }
+      if (error instanceof HostFetchRefused)
+        throw new PermanentJobError(`${connector}: ${error.message}`);
+      throw error;
+    }
+  };
+
+  const dam: PluginDam<unknown> = {
+    code: externalCodeOf(connector),
+    label: bundle.manifest.label,
+    search: async (query, context) => {
+      const result = await invoke(
+        'search',
+        { text: query.text ?? null, cursor: query.cursor ?? null, config },
+        context.signal
+      );
+      const page = damPageSchema.safeParse(result.page);
+      if (!page.success) throw invalid('it does not have the shape of a page');
+      return {
+        assets: page.data.assets as DamAsset[],
+        ...(page.data.next_cursor ? { next_cursor: page.data.next_cursor } : {})
+      };
+    },
+    get: async (id, context) => {
+      const result = await invoke('get', { id, config }, context.signal);
+      return result.page === null || result.page === undefined ? null : (result.page as DamAsset);
+    },
+    read: async (id, context) => {
+      const file = await fileOf('read', id, context.signal);
+      if (file === null) throw new FileNotFoundError(`${connector}:${id}`);
+      return file.body;
+    },
+    ...(bundle.manifest.dam_preview === true
+      ? {
+          preview: async (
+            id: string,
+            context: { signal: AbortSignal }
+          ): Promise<DamPreview | null> => {
+            const file = await fileOf('preview', id, context.signal);
+            return file === null
+              ? null
+              : { content_type: file.content_type ?? 'application/octet-stream', body: file.body };
+          }
+        }
+      : {})
+  };
+  return { dam, config };
 };

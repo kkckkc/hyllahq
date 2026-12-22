@@ -41,15 +41,20 @@ export const isApprovedHost = (host: string, approved: readonly string[]) =>
       : host === allowed;
   });
 
-/**
- * Makes the requests of a guest: only to approved hosts, never into private networks, with the
- * credentials of the installation, without following redirects (which could leave the approved
- * hosts with the credential), and within the size and time limits.
- */
-export const hostFetch = async (
+/** The request as the host makes it, after the checks that apply to every request of a guest. */
+type CheckedRequest = {
+  url: URL;
+  method: 'GET' | 'POST';
+  headers: Record<string, string>;
+  body: Buffer | undefined;
+};
+
+const checkRequest = (
   request: GuestFetchRequest,
-  policy: HostFetchPolicy
-): Promise<GuestFetchResponse> => {
+  policy: Pick<HostFetchPolicy, 'approvedHosts' | 'credential' | 'allowPrivateNetworks'> &
+    Pick<HostFetchPolicy, 'maxRequestBytes'>,
+  accept: string
+): CheckedRequest => {
   const problem = urlProblem(request.url, {
     allowPrivateNetworks: policy.allowPrivateNetworks,
     requireHttps: !policy.allowPrivateNetworks
@@ -69,7 +74,7 @@ export const hostFetch = async (
     throw new HostFetchRefused('The request is too large');
   }
   const headers: Record<string, string> = {
-    accept: 'application/json',
+    accept,
     'accept-encoding': 'identity'
   };
   for (const [name, value] of Object.entries(request.headers ?? {})) {
@@ -79,6 +84,19 @@ export const hostFetch = async (
   }
   if (policy.credential !== null) headers['authorization'] = `Bearer ${policy.credential}`;
   if (body) headers['content-length'] = String(body.length);
+  return { url, method, headers, body };
+};
+
+/**
+ * Makes the requests of a guest: only to approved hosts, never into private networks, with the
+ * credentials of the installation, without following redirects (which could leave the approved
+ * hosts with the credential), and within the size and time limits.
+ */
+export const hostFetch = async (
+  request: GuestFetchRequest,
+  policy: HostFetchPolicy
+): Promise<GuestFetchResponse> => {
+  const { url, method, headers, body } = checkRequest(request, policy, 'application/json');
 
   const timeout = AbortSignal.timeout(policy.timeoutMs);
   const signal = policy.signal ? AbortSignal.any([policy.signal, timeout]) : timeout;
@@ -128,5 +146,130 @@ export const hostFetch = async (
       );
     });
     outgoing.end(body);
+  });
+};
+
+/** What the guest asks the host to download: a file too large to pass through the guest. */
+export type DownloadPolicy = {
+  approvedHosts: readonly string[];
+  credential: string | null;
+  allowPrivateNetworks: boolean;
+  /** The whole download, not only the wait for the first byte */
+  timeoutMs: number;
+  /** More than this and the stream fails */
+  maxBytes: number;
+  signal?: AbortSignal;
+};
+
+/** A download that failed with the status of the answer; the caller maps it. */
+export class DownloadFailed extends Error {
+  constructor(
+    message: string,
+    readonly status: number | null
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Downloads a file for a guest as a stream: under the same checks as `hostFetch` (approved hosts,
+ * no private networks, the credential set by the host, no redirects) but not buffered. The stream
+ * fails when it exceeds `maxBytes` or `timeoutMs`, and ends the request when it is cancelled.
+ */
+export const hostDownload = async (
+  request: Pick<GuestFetchRequest, 'url' | 'headers'>,
+  policy: DownloadPolicy
+): Promise<ReadableStream<Uint8Array>> => {
+  const { url, headers } = checkRequest(
+    { ...request, method: 'GET' },
+    { ...policy, maxRequestBytes: 0 },
+    '*/*'
+  );
+  const timeout = AbortSignal.timeout(policy.timeoutMs);
+  const abort = new AbortController();
+  const signal = AbortSignal.any([
+    abort.signal,
+    timeout,
+    ...(policy.signal ? [policy.signal] : [])
+  ]);
+  return new Promise((resolve, reject) => {
+    const transport = url.protocol === 'https:' ? https : http;
+    const outgoing = transport.request(
+      url,
+      {
+        method: 'GET',
+        headers,
+        signal,
+        agent: false,
+        ...(policy.allowPrivateNetworks ? {} : { lookup: guardedLookup })
+      },
+      response => {
+        const status = response.statusCode ?? 0;
+        if (status < 200 || status >= 300) {
+          response.destroy();
+          reject(new DownloadFailed(`The download answered with status ${status}`, status));
+          return;
+        }
+        let size = 0;
+        resolve(
+          new ReadableStream<Uint8Array>({
+            start: controller => {
+              let finished = false;
+              const finish = (error?: Error) => {
+                if (finished) return;
+                finished = true;
+                if (error) controller.error(error);
+                else controller.close();
+              };
+              response.on('data', (chunk: Buffer) => {
+                if (finished) return;
+                size += chunk.length;
+                if (size > policy.maxBytes) {
+                  finish(new HostFetchRefused('The file is too large'));
+                  response.destroy();
+                  return;
+                }
+                controller.enqueue(new Uint8Array(chunk));
+                // Reads no faster than the consumer
+                if (controller.desiredSize !== null && controller.desiredSize <= 0)
+                  response.pause();
+              });
+              response.on('end', () => finish());
+              response.on('error', error =>
+                finish(
+                  timeout.aborted
+                    ? new HostFetchFailed(`The download took longer than ${policy.timeoutMs} ms`)
+                    : new HostFetchFailed(error.message)
+                )
+              );
+              response.on('close', () => {
+                if (!response.complete) {
+                  finish(
+                    timeout.aborted
+                      ? new HostFetchFailed(`The download took longer than ${policy.timeoutMs} ms`)
+                      : new HostFetchFailed('The download was interrupted')
+                  );
+                }
+              });
+            },
+            pull: () => {
+              response.resume();
+            },
+            cancel: () => {
+              abort.abort();
+              response.destroy();
+            }
+          })
+        );
+      }
+    );
+    outgoing.on('error', error => {
+      reject(
+        timeout.aborted
+          ? new HostFetchFailed(`No answer within ${policy.timeoutMs} ms`)
+          : new HostFetchFailed(error.message)
+      );
+    });
+    outgoing.end();
   });
 };

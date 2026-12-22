@@ -1,6 +1,6 @@
-import { findDam } from '../../plugins/extensions';
 import { FileNotFoundError, type FileStorage } from '../../storage/fileStorage';
 import { ASSET_SCOPE } from './assetService';
+import { connectedDam, DamNotFound, type DamAccess } from './damService';
 import type { AssetRowDb } from './db/assetsDatabase';
 
 /** How long reading a file from a DAM may take, the download of it included. */
@@ -13,17 +13,20 @@ const READ_TIMEOUT_MS = 10 * 60_000;
 export const openAssetFile = async (
   storage: FileStorage,
   workspaceId: string,
-  asset: Pick<AssetRowDb, 'file_key'> & Partial<Pick<AssetRowDb, 'dam'>>
+  asset: Pick<AssetRowDb, 'file_key'> & Partial<Pick<AssetRowDb, 'dam'>>,
+  access: DamAccess = { maxFileBytes: Number.MAX_SAFE_INTEGER }
 ): Promise<ReadableStream<Uint8Array>> => {
   const link = asset.dam;
   if (!link) return storage.read(workspaceId, ASSET_SCOPE, asset.file_key);
-  const dam = findDam(link.connector);
-  if (dam === undefined || link.missing) {
-    throw new FileNotFoundError(`${link.connector}:${link.external_id}`);
+  if (link.missing) throw new FileNotFoundError(`${link.connector}:${link.external_id}`);
+  let connected: Awaited<ReturnType<typeof connectedDam>>;
+  try {
+    connected = await connectedDam(access, link.connector, workspaceId);
+  } catch (error) {
+    if (error instanceof DamNotFound) {
+      throw new FileNotFoundError(`${link.connector}:${link.external_id}`);
+    }
+    throw error;
   }
-  return dam.item.read(link.external_id, {
-    config: dam.config,
-    workspaceId,
-    signal: AbortSignal.timeout(READ_TIMEOUT_MS)
-  });
+  return connected.dam.read(link.external_id, connected.context(READ_TIMEOUT_MS));
 };

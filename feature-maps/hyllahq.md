@@ -707,8 +707,8 @@
         the record's completeness for the channel.
 
     - @id:hh.assets.dam
-      Assets in an external DAM can be linked instead of uploaded. It takes a DAM connector from a plugin; none for a
-      DAM product is included.
+      Assets in an external DAM can be linked instead of uploaded. It takes a DAM connector from a plugin or from a
+      sandboxed bundle a workspace uploads; none for a DAM product is included.
       - @id:hh.assets.dam.link
         Users with edit rights search a connected DAM and link assets from the asset library or a record's Assets tab.
         A linked asset has roles, inheritance and channel delivery like an uploaded one, while its original stays in
@@ -1281,6 +1281,11 @@
       hosts and credential as a connector, and choose it as the workspace's spell checker instead of the one the server is
       set up with. The host validates what it reports, and a checker that crashes or fails is tried again later instead of
       the text counting as correct.
+    - @id:hh.extensibility.plugin-sandboxed-dams @status:partial
+      A workspace administrator can install a DAM connector as a sandboxed bundle with the same pinned version, approved
+      hosts and credential as a connector, and users link its assets like those of a plugin DAM. The bundle finds and
+      describes assets; for a file it only says where it is, and the server downloads it from an approved host within
+      size and time limits, so the credential never reaches the bundle.
     - @id:hh.extensibility.plugin-sandbox-quotas
       Sandboxed bundles share the server fairly: a cap on how many run at once, a smaller cap for each workspace, a quota of
       runs and busy time per minute, and calls someone waits for go before background jobs. A rule in a write is skipped

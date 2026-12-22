@@ -67,7 +67,8 @@ export const createTagJob = (
         const proposals = await askTags(db, writer, provider, asset, {
           storage: dependencies.storage,
           timeoutMs: dependencies.config.timeoutMs,
-          signal
+          signal,
+          external: dependencies.external
         });
         return { assetId, name: asset.name, proposals };
       } catch (error) {

@@ -1,3 +1,4 @@
+import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
 import { randomUUID } from 'node:crypto';
 import { ASSET_MAX_TAGS } from '@hyllahq/api-types/assetsContract';
 import type { DatabaseAdapter } from '../../db/database';
@@ -25,7 +26,17 @@ export const askTags = async (
   context: WriteContext,
   provider: AvailableProvider,
   asset: AssetRowDb,
-  { storage, timeoutMs, signal }: { storage: FileStorage; timeoutMs: number; signal?: AbortSignal }
+  {
+    storage,
+    timeoutMs,
+    signal,
+    external
+  }: {
+    storage: FileStorage;
+    timeoutMs: number;
+    signal?: AbortSignal;
+    external?: ExternalConnectorEnv | undefined;
+  }
 ): Promise<AiTagProposalDb[]> => {
   const { workspaceId } = context;
   if (!provider.tag) {
@@ -34,7 +45,7 @@ export const askTags = async (
   if (asset.kind !== 'image') {
     throw new UnreadableFileError('unsupported', 'Only images can be tagged');
   }
-  const content = await readFileContent(storage, workspaceId, asset);
+  const content = await readFileContent(storage, workspaceId, asset, undefined, { db, external });
   if (content.kind !== 'image') {
     throw new UnreadableFileError('unsupported', 'Only images can be tagged');
   }

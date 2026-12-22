@@ -1,3 +1,5 @@
+import type { DatabaseAdapter } from '../../db/database';
+import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
 import sharp from 'sharp';
 import { getDocumentProxy } from 'unpdf';
 import { bytesOf, type FileStorage } from '../../storage/fileStorage';
@@ -76,7 +78,9 @@ export const readFileContent = async (
   workspaceId: string,
   file: { content_type: string; size: number } & Parameters<typeof openAssetFile>[2],
   /** Where the file is kept; language versions are apart from the assets themselves */
-  scope: string = ASSET_SCOPE
+  scope: string = ASSET_SCOPE,
+  /** Reaches the DAMs of bundles, for a file that is linked from one */
+  dam?: { db: DatabaseAdapter; external?: ExternalConnectorEnv | undefined }
 ): Promise<FileContent> => {
   if (!isReadableType(file.content_type)) {
     throw new UnreadableFileError('unsupported', 'Only images and PDF documents can be read');
@@ -89,7 +93,7 @@ export const readFileContent = async (
     // A language version is always kept here; an asset itself may be in a DAM
     bytes = await bytesOf(
       scope === ASSET_SCOPE
-        ? await openAssetFile(storage, workspaceId, file)
+        ? await openAssetFile(storage, workspaceId, file, { ...dam, maxFileBytes: MAX_FILE_BYTES })
         : await storage.read(workspaceId, scope, file.file_key)
     );
   } catch {

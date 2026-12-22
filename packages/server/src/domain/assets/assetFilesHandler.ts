@@ -14,6 +14,7 @@ import { checkCaller } from '../../utils/access';
 import { createLogger } from '../../utils/logger';
 import { contentDisposition, fileNameFromDisposition } from './assetFileNames';
 import { AssetUploadError, tooLarge } from './assetIngest';
+import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
 import { openAssetFile } from './assetOriginal';
 import {
   CONTENT_TYPES,
@@ -133,6 +134,8 @@ export type AssetFilesDependencies = {
   db: DatabaseAdapter;
   storage: FileStorage;
   maxFileBytes: number;
+  /** Runs the DAMs of bundles; without it only those of plugins are reached */
+  external?: ExternalConnectorEnv | undefined;
 };
 
 /**
@@ -142,6 +145,7 @@ export type AssetFilesDependencies = {
  */
 export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
   const { db, storage, maxFileBytes } = deps;
+  const damAccess = { db, external: deps.external, maxFileBytes };
 
   const upload = async (event: AuthenticatedEvent, workspaceId: string, id?: string) => {
     const declared = Number(event.req.headers.get('content-length') ?? Number.NaN);
@@ -202,8 +206,8 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
       if (redirect !== null) return redirect;
     }
     const content = linked
-      ? await callDam(() => openAssetFile(storage, workspaceId, asset))
-      : await openAssetFile(storage, workspaceId, asset);
+      ? await callDam(() => openAssetFile(storage, workspaceId, asset, damAccess))
+      : await openAssetFile(storage, workspaceId, asset, damAccess);
     return new Response(content, {
       headers: {
         ...FILE_HEADERS,
@@ -217,7 +221,7 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
   };
 
   const damPreview = async (workspaceId: string, connector: string, externalId: string) => {
-    const { dam, context } = connectedDam(connector, workspaceId);
+    const { dam, context } = await connectedDam(damAccess, connector, workspaceId);
     const preview = await callDam(async () => dam.preview?.(externalId, context()) ?? null);
     // Only images are passed on, as they are shown in the app's origin
     if (preview === null || !/^image\/(jpeg|png|webp|gif)$/.test(preview.content_type)) {
