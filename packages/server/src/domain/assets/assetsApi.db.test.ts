@@ -181,6 +181,8 @@ beforeEach(async () => {
   viewer = await userWith('viewer', 'viewer');
 });
 
+afterEach(() => db.core.close());
+
 const countAssets = async () =>
   ((await (await call('GET', assets)).json()) as { total: number }).total;
 
