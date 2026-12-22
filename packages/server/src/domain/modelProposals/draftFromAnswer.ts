@@ -310,7 +310,8 @@ export const draftFromAnswer = (
           existing: false
         };
     attributes.push(attribute);
-    attributeByRaw.set(proposed.code, attribute);
+    // Keep the model's column mapping if a synthesized attribute uses the same raw code.
+    if (!attributeByRaw.has(proposed.code)) attributeByRaw.set(proposed.code, attribute);
     return attribute;
   };
   for (const proposed of answer.attributes) {
