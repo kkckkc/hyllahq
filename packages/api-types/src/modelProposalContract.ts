@@ -85,11 +85,20 @@ export const modelDraftSchema = z.object({
 const unmappedColumnSchema = z.object({
   column: z.string(),
   reason: z
-    .enum(['no_attribute', 'reference', 'needs_unit', 'no_locale', 'duplicate', 'values'])
+    .enum([
+      'no_attribute',
+      'reference',
+      'needs_unit',
+      'no_locale',
+      'not_in_family',
+      'duplicate',
+      'values'
+    ])
     .describe(
       'no_attribute: no attribute was chosen; reference: the records it names do not exist yet; ' +
         'needs_unit: measurements are imported with their unit in the cell; no_locale: a ' +
-        'localizable attribute without a locale; duplicate: another column gives the same value; ' +
+        'localizable attribute without a locale; not_in_family: the family of new records does ' +
+        'not have the attribute; duplicate: another column gives the same value; ' +
         'values: sampled cells cannot be read as values of the attribute'
     )
 });

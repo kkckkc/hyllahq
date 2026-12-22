@@ -61,6 +61,8 @@ export const modelProposals = {
   unmapped_reference: 'the records it refers to do not exist yet',
   unmapped_needs_unit: 'measurements are imported with their unit in the cell, such as 12 kg',
   unmapped_no_locale: 'a translated attribute needs a language',
+  unmapped_not_in_family:
+    'the family of new records does not have the attribute; choose a family that has it, or only update records',
   unmapped_duplicate: 'another column gives the same value',
   unmapped_values: 'its values cannot be read as values of the attribute'
 };

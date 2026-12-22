@@ -865,8 +865,9 @@
       preview is confirmed.
       - @id:hh.ai.model-proposal.import-source
         The columns of the file can be saved as an import source together with the model, to import the file
-        with afterwards. Columns that cannot be imported yet, such as references to records that do not exist and
-        measurements without a unit, are listed with the reason.
+        with afterwards. Columns that cannot be imported yet, such as references to records that do not exist,
+        measurements without a unit and attributes that the family of new records does not have, are listed with
+        the reason.
 
   - @id:hh.comments
     Users discuss a record or one of its values where it is edited.

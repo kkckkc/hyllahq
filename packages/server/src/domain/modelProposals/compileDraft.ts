@@ -6,6 +6,7 @@ import {
   type ModelDocument,
   type ModelItem
 } from '@hyllahq/api-types/modelTransferContract';
+import { effectiveAttributeIds } from '../entities/familyRules';
 import type { ModelProblem } from '../modelTransfer/diffModel';
 import { cellToValue } from '../transfers/csvValues';
 
@@ -47,6 +48,28 @@ const cellProblem = (
   });
   if (readable) return null;
   return attribute.type === 'measurement' ? 'needs_unit' : 'values';
+};
+
+/**
+ * The codes of the attributes that records created in the family have. Null when the type or the
+ * family is not in the model, which the import of the model reports.
+ */
+const attributesOfNewRecords = (
+  create: { entity_type: string; family: string },
+  types: readonly ModelItem<'entity_types'>[],
+  families: readonly ModelItem<'families'>[],
+  attributes: readonly ModelItem<'attributes'>[]
+): ReadonlySet<string> | null => {
+  const type = types.find(other => other.code === create.entity_type);
+  const family = families.find(
+    f => f.entity_type === create.entity_type && f.code === create.family
+  );
+  // A new type gets its default family when it is created, so the model may not have it yet
+  if (!type || (!family && create.family !== 'default')) return null;
+  const memberships = attributes.flatMap(({ code, groups }) =>
+    groups.map(group => ({ attribute_id: code, group_id: group }))
+  );
+  return new Set(effectiveAttributeIds(type.base_groups, family?.groups ?? [], memberships));
 };
 
 /**
@@ -187,6 +210,8 @@ export const compileDraft = (current: ModelDocument, draft: ModelDraft) => {
   if (source !== null) {
     const columns: SourceColumn[] = [];
     const targets = new Set<string>();
+    const available =
+      source.create && attributesOfNewRecords(source.create, types, families, attributes);
     for (const column of draft.columns) {
       if (column.column === source.match.column) continue;
       const attribute = attributes.find(a => a.code === column.attribute && !a.archived);
@@ -199,6 +224,10 @@ export const compileDraft = (current: ModelDocument, draft: ModelDraft) => {
       const problem = attribute.scopable ? 'values' : cellProblem(attribute, column);
       if (problem !== null) {
         leaveOut(problem);
+        continue;
+      }
+      if (available !== null && !available.has(attribute.code)) {
+        leaveOut('not_in_family');
         continue;
       }
       const locale = attribute.localizable ? column.locale! : '*';
