@@ -296,5 +296,12 @@ export const assets = {
   missingFromTheDam: 'The DAM no longer has this asset, so its file cannot be downloaded.',
   couldNotSync: 'Could not sync with the DAM: {{reason}}',
   theLinkIsRemoved: 'The asset is removed from the library. Nothing changes in the DAM.',
-  sameFileWasUsed: '{{file}} has the same file as {{asset}}, which was used instead'
+  sameFileWasUsed: '{{file}} has the same file as {{asset}}, which was used instead',
+  roleNotAccepted: 'Records of this type do not take this in the role',
+  roleNoLongerAccepted:
+    'Records of this type no longer take this in the role. Move it to another role or unlink it.',
+  roleNoLongerAcceptedAbove:
+    'Records of this type no longer take this in the role. Move or unlink it on the record it is linked on.',
+  typeAcceptsNoAssets: 'Records of this type take no assets until asset roles are chosen for it.',
+  openEntityType: 'Open the entity type'
 };

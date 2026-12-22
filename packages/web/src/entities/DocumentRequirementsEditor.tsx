@@ -1,3 +1,4 @@
+import { narrowRoles, type TypeAssetRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import type { DocumentRequirement } from '@hyllahq/api-types/requirementsContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
@@ -22,12 +23,15 @@ import styles from './EntityTypesPage.module.css';
  * loosen it.
  */
 export const DocumentRequirementsEditor = ({
+  assetRoles,
   channels,
   value,
   inherited = [],
   editable,
   onChange
 }: {
+  /** The roles records of the type accept, as only those can be required. */
+  assetRoles: TypeAssetRoles;
   channels: { code: string; label: string }[];
   value: DocumentRequirement[];
   inherited?: DocumentRequirement[];
@@ -36,9 +40,13 @@ export const DocumentRequirementsEditor = ({
 }) => {
   const workspace = useWorkspaceId();
   const roles = useQuery(assetRolesQuery(workspace));
-  const documentRoles = (roles.data ?? []).filter(role => role.kinds.includes('document'));
+  const documentRoles = narrowRoles(roles.data ?? [], assetRoles).filter(role =>
+    role.kinds.includes('document')
+  );
   if (channels.length === 0)
     return <span className={styles.muted}>{t('entities.noChannelsYet')}</span>;
+  if (documentRoles.length === 0 && roles.data?.some(role => role.kinds.includes('document')))
+    return <span className={styles.muted}>{t('entities.noDocumentRolesAccepted')}</span>;
   if (documentRoles.length === 0)
     return <span className={styles.muted}>{t('entities.noDocumentRolesYet')}</span>;
 

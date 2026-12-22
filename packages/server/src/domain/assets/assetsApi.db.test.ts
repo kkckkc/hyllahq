@@ -1,3 +1,4 @@
+import type { TypeAssetRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import { randomUUID } from 'node:crypto';
 import type { Asset } from '@hyllahq/api-types/assetsContract';
 import sharp from 'sharp';
@@ -573,11 +574,17 @@ describe('asset files', () => {
   });
 
   /** A record to link assets on. */
-  const record = async () => {
+  const record = async (asset_roles: TypeAssetRoles = null) => {
     const [entityTypeId, familyId, id] = [randomUUID(), randomUUID(), randomUUID()];
     const shared = { workspace_id: 'default', created_at: now, updated_at: now };
     const named = { code: 'linked', label: 'Linked', sort_order: 0 };
-    await db.entities.createEntityType({ ...shared, ...named, id: entityTypeId, plugin: null });
+    await db.entities.createEntityType({
+      ...shared,
+      ...named,
+      id: entityTypeId,
+      plugin: null,
+      asset_roles
+    });
     await db.entities.createFamily({
       ...shared,
       ...named,
@@ -637,6 +644,18 @@ describe('asset files', () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ kind: 'document' });
+  });
+
+  it('refuses a file of a kind that the type of a linked record does not accept', async () => {
+    const asset = await upload(files['png']!, 'sizes.png');
+    await linkOn(await record([{ role: 'size_chart', kinds: ['image'] }]), asset.id, 'size_chart');
+
+    const response = await send('PUT', `${assets}/${asset.id}/file`, files['pdf']!, null);
+
+    expect(response.status).toBe(409);
+    expect((await response.json()) as object).toMatchObject({
+      message: expect.stringContaining('does not take a document there')
+    });
   });
 
   it('deletes an asset and removes its files from storage', async () => {

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { allowsLink } from '@hyllahq/api-types/allowedAssetRoles';
 import { dateOf, rightsStatus } from '@hyllahq/api-types/assetRights';
 import { ASSET_CONTENT_TYPES, type Asset } from '@hyllahq/api-types/assetsContract';
 import type { DatabaseAdapter } from '../../db/database';
@@ -7,6 +8,7 @@ import { type FileStorage, streamOf } from '../../storage/fileStorage';
 import { createLogger } from '../../utils/logger';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { openChangeSet } from '../history/historyService';
+import { rolesOfEntity } from '../entities/typeAssetRoles';
 import { findDuplicate } from './assetDuplicates';
 import { createIngest } from './assetIngest';
 import { toLocaleFile } from './assetLocaleFiles';
@@ -356,7 +358,7 @@ export class LinkedAssetConflict extends Error {
   }
 }
 
-/** Refuses a kind that a role of the asset does not take; returns the records it is linked on. */
+/** Refuses a kind that a role of the asset, or the type of a record it is on, does not take; returns the records it is linked on. */
 const requireLinkableKind = async (
   db: DatabaseAdapter,
   workspaceId: string,
@@ -372,6 +374,14 @@ const requireLinkableKind = async (
     const names = refusing.map(role => `'${role.code}'`).join(', ');
     throw new AssetKindConflict(
       `The asset is linked in the role ${names}, which does not take a ${kind}`
+    );
+  }
+  for (const link of links) {
+    if (allowsLink(await rolesOfEntity(db, workspaceId, link.entity_id), link.role_code, kind)) {
+      continue;
+    }
+    throw new AssetKindConflict(
+      `The asset is linked in the role '${link.role_code}' on a record whose type does not take a ${kind} there`
     );
   }
   return [...new Set(links.map(link => link.entity_id))];

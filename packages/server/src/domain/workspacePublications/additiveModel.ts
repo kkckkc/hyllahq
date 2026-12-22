@@ -6,6 +6,9 @@ type Coded = { code: string };
 type Column = Coded & { options?: Coded[] };
 type Config = { options?: Coded[]; columns?: Column[]; entity_types?: string[] };
 
+type AssetRoles = ModelItem<'entity_types'>['asset_roles'];
+type AssetRoleEntry = NonNullable<AssetRoles>[number];
+
 /** What is published and neither here nor removed here since the last version. */
 const missingFrom = <T>(
   mine: readonly T[],
@@ -143,6 +146,32 @@ export const additiveModel = (
     old: readonly string[] = []
   ) => [...mine, ...known(missingFrom(mine, incoming, old, self), groups)];
 
+  const roleKinds = new Map(
+    [...(current.asset_roles ?? []), ...newRoles].map(role => [role.code, role.kinds])
+  );
+  /** The entries for roles there are here, with only the kinds the role takes here. */
+  const fitting = (entries: readonly AssetRoleEntry[]): AssetRoleEntry[] =>
+    entries.flatMap<AssetRoleEntry>(({ role, kinds }) => {
+      const taken = roleKinds.get(role);
+      if (taken === undefined) return [];
+      if (kinds === null) return [{ role, kinds }];
+      const fit = kinds.filter(kind => taken.includes(kind));
+      return fit.length === 0 ? [] : [{ role, kinds: fit }];
+    });
+  /** The roles a type here accepts, with those upstream has added since the last version. */
+  const withRoles = (
+    mine: AssetRoles,
+    incoming: AssetRoles,
+    old: ModelItem<'entity_types'> | undefined
+  ): AssetRoles => {
+    // Nothing to add to a type that accepts every role, or when upstream names none in particular
+    if (!mine || !incoming || (old && !old.asset_roles)) return mine;
+    return [
+      ...mine,
+      ...fitting(missingFrom(mine, incoming, old?.asset_roles ?? [], entry => entry.role))
+    ];
+  };
+
   const mismatched: string[] = [];
   const document: ModelDocument = {
     format: current.format,
@@ -210,6 +239,11 @@ export const additiveModel = (
         if (mine.plugin !== null) return extended;
         return {
           ...extended,
+          asset_roles: withRoles(
+            mine.asset_roles,
+            published.asset_roles,
+            earlier.types.get(mine.code)
+          ),
           base_groups: withGroups(
             mine.base_groups,
             published.base_groups,
@@ -217,7 +251,11 @@ export const additiveModel = (
           )
         };
       }),
-      ...newTypes.map(item => ({ ...item, base_groups: known(item.base_groups, groups) }))
+      ...newTypes.map(item => ({
+        ...item,
+        asset_roles: item.asset_roles ? fitting(item.asset_roles) : null,
+        base_groups: known(item.base_groups, groups)
+      }))
     ],
     families: [
       ...(current.families ?? []).map(mine => {

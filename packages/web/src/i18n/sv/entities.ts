@@ -98,6 +98,20 @@ export const entities: Translation<typeof en.entities> = {
   editLevel: 'Redigera nivå {{level}}, {{attributes}}',
   familyAttributesNote:
     'En familj har attributen i grupperna du väljer, utöver dem i entitetstypens grundgrupper. Ändringen sparas när du sparar familjen.',
+  acceptedAssetRoles: 'Tillåtna resursroller',
+  assetRolesHint:
+    'De roller som poster av den här typen, och deras varianter, kan ha resurser i. Resurser som redan är länkade behålls.',
+  everyAssetRole: 'Alla resursroller, även de som läggs till senare',
+  onlyChosenAssetRoles: 'Bara rollerna som väljs här',
+  noAssetRolesChosen: 'Inga roller är valda, så poster av den här typen tar inga resurser.',
+  acceptsKindInRole: '{{role}}: {{kind}}',
+  linksToReview: 'Länkade resurser att se över',
+  linksToReviewHint:
+    'De länkades innan typen slutade ta dem i rollen. De används fortfarande. Öppna posten för att flytta dem eller ta bort länken.',
+  linkedAsset: 'Resurs',
+  linksOutOfReach: 'På den här sidan finns {{count}} till på poster som du inte har åtkomst till',
+  noDocumentRolesAccepted: 'Typen tar ingen resursroll för dokument.',
+  savedWithNotes: 'Entitetstypen är sparad',
   identifierTypes: 'Identifierartyper',
   identifierTypesHint:
     'De externa identifierare som poster av den här typen kan ha, till exempel ett ERP-nummer eller ett GTIN. Inga andra godtas, vare sig för hand, via API:et eller vid import. Ändringar sparas direkt.',

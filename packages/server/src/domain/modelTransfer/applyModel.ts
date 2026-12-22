@@ -600,6 +600,14 @@ const planSteps = ({
     }
   });
 
+  // After the asset roles they name. Plugin types accept every role
+  upserts('entity_types', async ({ db, api }, item) => {
+    if (item.plugin !== null || item.asset_roles === undefined) return;
+    const mine = await createLookup(db, workspace).entityType(item.code);
+    if (!mine || isDeepStrictEqual(mine.asset_roles, item.asset_roles)) return;
+    await api.entityTypes.update({ workspace, id: mine.id, asset_roles: item.asset_roles });
+  });
+
   // After the asset roles that their rules name
   upserts('channels', async ({ api }, item) => {
     const mine = await api.channelAssets.get({ workspace, channel: item.code });

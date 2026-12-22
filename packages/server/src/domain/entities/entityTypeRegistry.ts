@@ -71,7 +71,8 @@ export const createEntityTypeRegistry = () => {
             code: entityType.fullCode,
             label: entityType.label,
             plugin: entityType.plugin,
-            baseGroupIds
+            baseGroupIds,
+            assetRoles: null
           });
           await recordAudit(tx, { workspaceId }, [
             {

@@ -89,6 +89,12 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
   },
   entity_types: item => ({
     ...item,
+    asset_roles:
+      item.asset_roles &&
+      sortedBy(item.asset_roles, entry => entry.role).map(({ role, kinds }) => ({
+        role,
+        kinds: kinds && (sorted(kinds) as typeof kinds)
+      })),
     ...(item.identifier_types && {
       identifier_types: sortedBy(item.identifier_types, type => type.code)
     }),
@@ -325,6 +331,14 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           ...type,
           // Documents exported before icons were added leave the target's choice alone.
           icon: type.icon === undefined ? (mine?.icon ?? null) : type.icon,
+          // So do those from before asset roles were; a new type then accepts every role, as it did.
+          asset_roles:
+            type.asset_roles === undefined
+              ? (mine?.asset_roles ?? null)
+              : type.asset_roles && [
+                  ...type.asset_roles,
+                  ...(mine?.asset_roles?.filter(({ role }) => local.assetRoles.has(role)) ?? [])
+                ],
           base_groups: withLocal(type.base_groups, mine?.base_groups, local.groups),
           identifier_types,
           requirements: localRequirements(mine?.requirements, type.requirements)

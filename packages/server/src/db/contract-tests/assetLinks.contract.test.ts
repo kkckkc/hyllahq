@@ -130,6 +130,31 @@ for (const { driver, create, skip } of databases) {
       return link;
     };
 
+    it('pages through the links of a type in given roles and kinds', async () => {
+      const [one, two] = [await entity(), await entity()];
+      const image = await asset();
+      const links = [
+        linkOf(one, image.id, 'main'),
+        linkOf(two, image.id, 'main'),
+        linkOf(two, image.id, 'gallery')
+      ];
+      for (const link of links) await db.assetLinks.createLink(link);
+      const read = (pairs: { role: string; kind: AssetDb['kind'] }[], offset = 0) =>
+        db.assetLinks.listLinksOfType('default', entityTypeId, pairs, { limit: 1, offset });
+      const main = [{ role: 'main', kind: 'image' as const }];
+      const [first, second] = [await read(main), await read(main, 1)];
+      expect([first.total, second.total]).toEqual([2, 2]);
+      expect([...first.items, ...second.items].map(link => link.id).sort()).toEqual(
+        [links[0]!.id, links[1]!.id].sort()
+      );
+      expect(first.items[0]).toMatchObject({ asset_name: 'front.jpg', kind: 'image' });
+      expect(await read([{ role: 'main', kind: 'video' }])).toEqual({ items: [], total: 0 });
+      expect(await read([])).toEqual({ items: [], total: 0 });
+      expect(
+        await db.assetLinks.listLinksOfType('default', randomUUID(), main, { limit: 1, offset: 0 })
+      ).toEqual({ items: [], total: 0 });
+    });
+
     it('keeps roles with their kinds, order and demotion, and starts with the defaults', async () => {
       // The default workspace has the roles every workspace starts with
       const defaults = await db.assetLinks.listRoles('default');

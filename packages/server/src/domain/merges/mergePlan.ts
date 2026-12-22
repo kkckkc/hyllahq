@@ -186,7 +186,7 @@ export type AssetPlan = {
 /**
  * What becomes of the asset links of a merged record. In a single role the picked side keeps the
  * role and the other goes to the role it demotes to, or is unlinked. `takes` says whether a role
- * takes the kind of an asset.
+ * takes the kind of an asset on these records.
  */
 export const planAssets = (
   survivor: readonly AssetLinkDb[],

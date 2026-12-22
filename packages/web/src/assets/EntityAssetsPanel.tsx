@@ -1,5 +1,6 @@
 import { useStructuralEdits } from '../changes/structuralEdits';
 import { t } from '../i18n/i18n';
+import { narrowRoles, type TypeAssetRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { AssetRole, EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { EntityTreeItem } from '@hyllahq/api-types/entitiesContract';
@@ -133,7 +134,12 @@ const Tile = ({
               {t('assets.channelsOnly', { channels: item.channels.map(channelLabel).join(', ') })}
             </span>
           )}
-          {rights && !item.inherited && (
+          {!item.allowed && (
+            <span className={styles.flag} title={t('assets.roleNotAccepted')}>
+              !
+            </span>
+          )}
+          {item.allowed && rights && !item.inherited && (
             <span className={styles.flag} title={rights.text} data-status={rights.status}>
               !
             </span>
@@ -167,6 +173,7 @@ const KIND_NOUNS = {
 const Details = ({
   item,
   roles,
+  acceptedRoles,
   canEdit,
   readableLocales,
   levelName,
@@ -178,6 +185,8 @@ const Details = ({
 }: {
   item: EntityAsset;
   roles: readonly AssetRole[];
+  /** The roles the link can move to. */
+  acceptedRoles: readonly AssetRole[];
   canEdit: boolean;
   readableLocales: 'all' | readonly string[];
   levelName: (id: string) => string;
@@ -273,7 +282,7 @@ const Details = ({
   // An unknown licence is already told by the licence row, so only expiry is flagged here
   const badge = rightsBadge(item.asset);
   const rights = badge?.status === 'unknown' ? null : badge;
-  const choices = rolesFor(roles, item.asset.kind).map(choice => ({
+  const choices = rolesFor(acceptedRoles, item.asset.kind).map(choice => ({
     value: choice.code,
     label: choice.label
   }));
@@ -298,7 +307,8 @@ const Details = ({
         <dd>
           {canEdit && !item.inherited ? (
             <Select
-              items={choices}
+              // With the role it has, which can be one that is no longer accepted
+              items={[{ value: item.role, label: role?.label ?? item.role }, ...choices]}
               value={item.role}
               onValueChange={value =>
                 move.mutate(
@@ -341,6 +351,13 @@ const Details = ({
       )}
       {!item.inherited && STATE_NOTES[state] && (
         <p className={styles.detailNote}>{STATE_NOTES[state]}</p>
+      )}
+      {!item.allowed && (
+        <p className={styles.detailAlert} role="alert">
+          {item.inherited
+            ? t('assets.roleNoLongerAcceptedAbove')
+            : t('assets.roleNoLongerAccepted')}
+        </p>
       )}
       {rights && !item.inherited && (
         <p className={styles.detailAlert} role="alert" data-status={rights.status}>
@@ -472,6 +489,8 @@ const EMPTY_TEXT = {
  */
 export const EntityAssetsPanel = ({
   entityId,
+  entityTypeId,
+  typeAssetRoles,
   treeItems,
   attributes,
   canEdit,
@@ -480,6 +499,9 @@ export const EntityAssetsPanel = ({
   locale
 }: {
   entityId: string;
+  entityTypeId: string;
+  /** The roles that records of the type accept. */
+  typeAssetRoles: TypeAssetRoles;
   treeItems: readonly EntityTreeItem[];
   attributes: readonly Attribute[];
   canEdit: boolean;
@@ -514,6 +536,8 @@ export const EntityAssetsPanel = ({
   const structural = useStructuralEdits();
   const items = structural?.preview?.assets ?? links.data ?? [];
   const roleList = roles.data ?? [];
+  const acceptedRoles = narrowRoles(roleList, typeAssetRoles);
+  const acceptsNone = roles.data !== undefined && acceptedRoles.length === 0;
   const channelLabel = (code: string) =>
     channels.data?.find(channel => channel.code === code)?.label ?? code;
   const sections = sectionsOf(items);
@@ -539,12 +563,21 @@ export const EntityAssetsPanel = ({
     <div className={styles.root}>
       <div className={styles.bar}>
         <span>{levels.length > 1 && t('assets.assetsOnTheLevelsAbove')}</span>
+        {acceptsNone && (
+          <span>
+            {t('assets.typeAcceptsNoAssets')}{' '}
+            <Link to="/$workspace/entity-types/$entityTypeId" params={{ workspace, entityTypeId }}>
+              {t('assets.openEntityType')}
+            </Link>
+          </span>
+        )}
         <span className={styles.spacer} />
         {canEdit && (
           <>
             <Button
               variant="outline"
               tone="neutral"
+              disabled={acceptsNone}
               onClick={() => setAdding({ mode: 'library', files: [] })}
             >
               {t('assets.linkFromLibrary')}
@@ -553,12 +586,15 @@ export const EntityAssetsPanel = ({
               <Button
                 variant="outline"
                 tone="neutral"
+                disabled={acceptsNone}
                 onClick={() => setAdding({ mode: 'dam', files: [] })}
               >
                 {t('assets.linkFromDam')}
               </Button>
             )}
-            <Button onClick={picker.open}>{t('assets.uploadTo', { here })}</Button>
+            <Button disabled={acceptsNone} onClick={picker.open}>
+              {t('assets.uploadTo', { here })}
+            </Button>
             {picker.element}
           </>
         )}
@@ -603,6 +639,7 @@ export const EntityAssetsPanel = ({
           <Details
             item={selected}
             roles={roleList}
+            acceptedRoles={acceptedRoles}
             canEdit={canEdit}
             readableLocales={readableLocales}
             levelName={levelName}
@@ -618,7 +655,7 @@ export const EntityAssetsPanel = ({
             mode={adding.mode}
             files={adding.files}
             levels={levels}
-            roles={roleList}
+            roles={acceptedRoles}
             onClose={() => setAdding(null)}
           />
         )}

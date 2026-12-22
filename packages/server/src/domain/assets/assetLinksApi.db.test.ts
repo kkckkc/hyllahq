@@ -187,6 +187,7 @@ beforeEach(async () => {
   const type = await create(`${base}/entity-types`, {
     code: 'product',
     label: 'Product',
+    asset_roles: null,
     base_group_ids: [group.id]
   });
   typeId = type.id;
@@ -780,6 +781,7 @@ describe('where an asset is used', () => {
     const copy = await create(`${base}/attribute-groups`, { code: 'copy', label: 'Copy' });
     const tech = await create(`${base}/attribute-groups`, { code: 'tech', label: 'Technical' });
     const type = await create(`${base}/entity-types`, {
+      asset_roles: null,
       code: 'equipment',
       label: 'Equipment',
       base_group_ids: [copy.id, tech.id]
@@ -1272,6 +1274,219 @@ const rowOf = async (id: string) => {
   return row;
 };
 
+describe('asset roles of the entity type', () => {
+  type Allowed = { role: string; kinds: string[] | null }[] | null;
+  const typePath = `${base}/entity-types`;
+  const allow = async (asset_roles: Allowed) => {
+    const response = await call('PATCH', `${typePath}/${typeId}`, { asset_roles });
+    expect(response.status, await response.clone().text()).toBe(200);
+    return (await response.json()) as { asset_roles: Allowed; warnings?: string[] };
+  };
+  const messageOf = async (response: Response, status = 400) => {
+    expect(response.status, await response.clone().text()).toBe(status);
+    return ((await response.json()) as { message: string }).message;
+  };
+  const review = async (query = '') => {
+    const response = await call('GET', `${typePath}/${typeId}/disallowed-asset-links${query}`);
+    expect(response.status).toBe(200);
+    return (await response.json()) as { items: Json[]; total: number; restricted: number };
+  };
+  const only = (...codes: string[]) => codes.map(role => ({ role, kinds: null }));
+
+  it('starts a new type without roles, and validates those given', async () => {
+    const brand = await create(typePath, { code: 'brand', label: 'Brand' });
+    expect(brand['asset_roles']).toEqual([]);
+    const record = await create(`${base}/entities`, { entity_type_id: brand.id });
+    const front = await assetNamed('front.jpg');
+    expect(await messageOf(await link(record.id, front.id, 'main'))).toContain("role 'main'");
+
+    const patch = (asset_roles: unknown) =>
+      call('PATCH', `${typePath}/${brand.id}`, { asset_roles });
+    expect(await messageOf(await patch(only('nope')))).toContain("'nope' not found");
+    expect(await messageOf(await patch(only('main', 'main')))).toContain('more than once');
+    expect(await messageOf(await patch([{ role: 'main', kinds: ['video'] }]))).toContain('video');
+    expect((await patch([{ role: 'main', kinds: [] }])).status).toBe(400);
+    expect((await patch(only('main'))).status).toBe(200);
+    await linked(record.id, front.id, 'main');
+  });
+
+  it('refuses links and moves the type does not accept, on variants too', async () => {
+    await allow([...only('gallery'), { role: 'size_chart', kinds: ['document'] }]);
+    const image = await assetNamed('sizes.jpg');
+    const document = await assetNamed('sizes.pdf', 'document');
+    for (const record of [model, mossM]) {
+      expect(await messageOf(await link(record.id, image.id, 'detail'))).toContain("'detail'");
+      expect(await messageOf(await link(record.id, image.id, 'size_chart'))).toContain('image');
+    }
+    await linked(mossM.id, document.id, 'size_chart');
+    const own = await linked(mossM.id, image.id, 'gallery');
+    const move = (role: string) =>
+      call('PATCH', `${entityAssets}/${mossM.id}/assets/${own.id}`, { role });
+    expect(await messageOf(await move('detail'))).toContain("'detail'");
+    expect(await messageOf(await move('size_chart'))).toContain('image');
+  });
+
+  it('previews and links files by the roles of each record', async () => {
+    await db.externalIdentifiers.add({
+      workspace_id: 'default',
+      entity_id: model.id,
+      system: 'sku',
+      id: 'SKU1',
+      created_at: now
+    });
+    await allow([...only('gallery'), { role: 'size_chart', kinds: ['document'] }]);
+    const preview = await call('POST', `${base}/asset-links/preview`, {
+      system: 'sku',
+      names: ['SKU1_gallery.jpg', 'SKU1_main.jpg', 'SKU1_size_chart.jpg']
+    });
+    expect(await preview.json()).toMatchObject([
+      { status: 'ok', entity_type_id: typeId },
+      { status: 'role_not_allowed', role: 'main' },
+      { status: 'role_kind_mismatch' }
+    ]);
+    const { id: asset_id } = await assetNamed('front.jpg');
+    const response = await call('POST', `${base}/asset-links`, {
+      items: ['main', 'size_chart', 'gallery'].map(role => ({
+        asset_id,
+        entity_id: model.id,
+        role
+      }))
+    });
+    expect(await response.json()).toMatchObject([
+      { status: 'error' },
+      { status: 'error' },
+      { status: 'linked' }
+    ]);
+  });
+
+  it('keeps the links there are, flags them and lists them for review', async () => {
+    const front = await linked(model.id, (await assetNamed('front.jpg')).id, 'main');
+    const chart = await linked(moss.id, (await assetNamed('sizes.jpg')).id, 'size_chart');
+    await linked(moss.id, (await assetNamed('back.jpg')).id, 'gallery');
+    expect(await review()).toEqual({ items: [], total: 0, restricted: 0 });
+
+    await allow([...only('gallery'), { role: 'size_chart', kinds: ['document'] }]);
+    expect(await has(moss.id)).toEqual(
+      expect.arrayContaining(['main:front.jpg', 'size_chart:sizes.jpg', 'gallery:back.jpg'])
+    );
+    expect(
+      Object.fromEntries((await list(moss.id)).map(item => [item.role, item.allowed]))
+    ).toEqual({ main: false, size_chart: false, gallery: true });
+    const { items, total } = await review();
+    expect(total).toBe(2);
+    expect(items).toHaveLength(2);
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ link_id: front.id, asset_name: 'front.jpg', kind: 'image' }),
+        expect.objectContaining({ link_id: chart.id, entity_id: moss.id, role: 'size_chart' })
+      ])
+    );
+    expect(await review('?limit=1&offset=1')).toMatchObject({ items: [items[1]], total: 2 });
+
+    // Linking what is linked already is no news, and the link can move to a role that fits
+    const again = await call('POST', `${base}/asset-links`, {
+      items: [{ asset_id: front['asset_id'], entity_id: model.id, role: 'main' }]
+    });
+    expect(await again.json()).toMatchObject([{ status: 'already_linked' }]);
+    const moved = await call('PATCH', `${entityAssets}/${model.id}/assets/${front.id}`, {
+      role: 'gallery'
+    });
+    expect(moved.status).toBe(200);
+    expect((await review()).total).toBe(1);
+  });
+
+  it('counts the links to review on records out of reach', async () => {
+    await create(`${base}/catalogs`, { code: 'closed', label: 'Closed' });
+    await linked(model.id, (await assetNamed('front.jpg')).id, 'main');
+    await allow([]);
+    const scoped = await userWith('scoped', [{ role: 'viewer', catalogs: ['closed'] }]);
+    const response = await call(
+      'GET',
+      `${typePath}/${typeId}/disallowed-asset-links`,
+      undefined,
+      scoped
+    );
+    expect(await response.json()).toEqual({ items: [], total: 1, restricted: 1 });
+  });
+
+  it('unlinks a replaced main image when the type does not accept the gallery', async () => {
+    await allow(only('main'));
+    await linked(model.id, (await assetNamed('old.jpg')).id, 'main');
+    await linked(model.id, (await assetNamed('new.jpg')).id, 'main');
+    expect(await has(model.id)).toEqual(['main:new.jpg']);
+  });
+
+  it('refuses a proposal and a restore that would make such a link', async () => {
+    const front = await assetNamed('front.jpg');
+    const own = await linked(moss.id, front.id, 'detail');
+    const history = await call('GET', `${base}/entities/${moss.id}/history`);
+    const { items } = (await history.json()) as { items: { sequence: number }[] };
+    await call('DELETE', `${entityAssets}/${moss.id}/assets/${own.id}`);
+    const proposal = {
+      entity_id: moss.id,
+      title: 'Link',
+      structural_changes: [
+        {
+          kind: 'asset.link',
+          entity_id: moss.id,
+          link_id: randomUUID(),
+          asset_id: front.id,
+          role: 'detail'
+        }
+      ],
+      submit: true
+    };
+    const request = await create(`${base}/change-requests`, proposal);
+    await allow(only('gallery'));
+    const proposed = await call('POST', `${base}/change-requests`, proposal);
+    expect(await messageOf(proposed)).toContain("'detail'");
+
+    const approved = await call('POST', `${base}/change-requests/${request.id}/approve`, {});
+    // Approving calls every change that can no longer be made stale
+    expect(approved.status).toBe(409);
+    const restored = await call(
+      'POST',
+      `${base}/entities/${moss.id}/history/${items[0]!.sequence}/restore`
+    );
+    expect(restored.status).toBeGreaterThanOrEqual(400);
+    expect(await restored.text()).toContain("'detail'");
+    expect(await list(moss.id)).toEqual([]);
+  });
+
+  it('follows roles that are deleted or take fewer kinds', async () => {
+    await allow([
+      ...only('gallery', 'swatch'),
+      { role: 'size_chart', kinds: ['image'] },
+      { role: 'main', kinds: ['image'] }
+    ]);
+    expect((await call('DELETE', `${base}/asset-roles/swatch`)).status).toBe(200);
+    const narrowed = await call('PATCH', `${base}/asset-roles/size_chart`, {
+      kinds: ['document']
+    });
+    expect(narrowed.status).toBe(200);
+    const type = await call('GET', `${typePath}/${typeId}`);
+    expect(await type.json()).toMatchObject({
+      asset_roles: [
+        { role: 'gallery', kinds: null },
+        { role: 'main', kinds: ['image'] }
+      ]
+    });
+  });
+
+  it('stops requiring documents in roles that are no longer accepted', async () => {
+    await create(`${base}/channels`, { code: 'web', label: 'Web' });
+    const path = `${typePath}/${typeId}/document-requirements`;
+    const required = [{ channel: 'web', role_code: 'certificate' }];
+    const set = await call('PUT', path, { requirements: required });
+    expect(set.status, await set.clone().text()).toBe(200);
+
+    const { warnings } = await allow(only('gallery'));
+    expect(warnings).toEqual([expect.stringContaining('Certificate')]);
+    expect(await (await call('GET', path)).json()).toEqual([]);
+    expect((await call('PUT', path, { requirements: required })).status).toBe(400);
+  });
+});
+
 describe('asset link proposals', () => {
   it('approves role, order, channels, localized alt text and inherited visibility together', async () => {
     await create(`${base}/locales`, { code: 'en', label: 'English' });
@@ -1400,6 +1615,24 @@ describe('replacing an asset on one record only', () => {
     expect(await list(moss.id)).toEqual(before);
     expect(await count()).toBe(assets);
   };
+
+  it('follows the asset roles of the entity type', async () => {
+    const chart = await assetNamed('chart.jpg');
+    const inherited = await linked(model.id, chart.id, 'size_chart');
+    const own = await linked(moss.id, chart.id, 'size_chart');
+    const allow = async (asset_roles: unknown) =>
+      expect((await call('PATCH', `${base}/entity-types/${typeId}`, { asset_roles })).status).toBe(
+        200
+      );
+    await allow([{ role: 'size_chart', kinds: ['image'] }]);
+    await refuses(409, () => replace(moss.id, own.id, pdf));
+    await refuses(409, () => replace(moss.id, inherited.id, pdf));
+
+    // A link the type no longer accepts can get another image, but no new link is made in its role
+    await allow([]);
+    await refuses(409, () => replace(black.id, inherited.id));
+    await replaced(moss.id, own.id);
+  });
 
   it('points the record’s own link at the new asset, keeping the rest of it', async () => {
     await setUp();

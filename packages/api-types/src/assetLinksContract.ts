@@ -73,6 +73,12 @@ export const entityAssetSchema = z.object({
     .describe(
       'The record has the asset: the link is not hidden and, in a role with one link per level, ' +
         'no link on a nearer level takes its place'
+    ),
+  allowed: z
+    .boolean()
+    .describe(
+      'The entity type accepts the kind of asset in the role. A link from before the type stopped ' +
+        'accepting it is kept, and works as before'
     )
 });
 
@@ -89,11 +95,20 @@ export const assetUsageSchema = z.object({
 
 export type AssetUsage = z.infer<typeof assetUsageSchema>;
 
+export const disallowedLinkSchema = assetUsageSchema.extend({
+  asset_id: z.string(),
+  asset_name: z.string(),
+  kind: assetKindSchema
+});
+
+export type DisallowedLink = z.infer<typeof disallowedLinkSchema>;
+
 export const fileMatchStatusSchema = z.enum([
   'ok',
   'unknown_record',
   'unknown_role',
   'no_role',
+  'role_not_allowed',
   'role_kind_mismatch',
   'unsupported_type',
   'already_linked',
@@ -105,6 +120,7 @@ export const fileMatchSchema = z.object({
   name: z.string(),
   identifier: z.string().describe('The identifier read from the name'),
   entity_id: z.string().nullable(),
+  entity_type_id: z.string().nullable().describe('The type of the record, which limits its roles'),
   title: z.string().nullable().describe('Display title of the record'),
   role: codeSchema.nullable(),
   order: z.number().int().describe('The number in the name, which orders the files of a role'),
@@ -321,6 +337,35 @@ export const assetLinksContract = {
       })
       .input(linkParams)
       .output(ok)
+  },
+  disallowedAssetLinks: {
+    list: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entity-types/{id}/disallowed-asset-links',
+        description:
+          'The links of records of the type in a role, or of a kind of asset, that the type does ' +
+          'not accept. They were made before it stopped accepting them, and are kept until they ' +
+          'are moved or unlinked'
+      })
+      .input(
+        workspaceParam.extend({
+          id: z.string().describe('The entity type'),
+          limit: z.coerce.number().int().min(1).max(100).default(50),
+          offset: z.coerce.number().int().min(0).default(0)
+        })
+      )
+      .output(
+        z.object({
+          items: z.array(disallowedLinkSchema),
+          total: z.number().int().describe('Every such link, also those that are not listed'),
+          restricted: z
+            .number()
+            .int()
+            .describe('Links of this page on records the user cannot see, which are not listed')
+        })
+      )
   },
   assetUsage: {
     list: oc

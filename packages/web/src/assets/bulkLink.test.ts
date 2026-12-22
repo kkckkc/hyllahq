@@ -12,6 +12,7 @@ const row = (name: string, match: Partial<FileMatchResult> = {}): BulkRow => ({
     name,
     identifier: 'SKU1',
     entity_id: 'e1',
+    entity_type_id: 't1',
     title: 'One',
     role: 'gallery',
     order: 0,
@@ -24,6 +25,15 @@ const row = (name: string, match: Partial<FileMatchResult> = {}): BulkRow => ({
 });
 
 describe('bulkProblems', () => {
+  it('goes by the roles that the record accepts', () => {
+    const files = [row('a'), row('b', { entity_type_id: 't2' }), row('c', { role: 'unknown' })];
+    expect(
+      bulkProblems(files, roles, ({ match }) =>
+        match.entity_type_id === 't2' ? roles.slice(0, 1) : roles
+      )
+    ).toEqual([null, 'role_not_allowed', 'choose_role']);
+  });
+
   it('asks for a role and a record', () => {
     expect(
       bulkProblems(

@@ -3,6 +3,7 @@ import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AssetKind } from '../assets/db/assetsDatabase';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
+import { rolesOfType } from '../entities/typeAssetRoles';
 import type { RelationDb } from '../relations/db/relationsDatabase';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { subtree } from '../values/valueService';
@@ -156,7 +157,9 @@ export const readSnapshot = async (
     acyclic,
     links,
     hidden: await db.assetLinks.listHidden(workspace, ids),
-    roles: await db.assetLinks.listRoles(workspace)
+    roles: await db.assetLinks.listRoles(workspace),
+    /** The roles the type of the records accepts. */
+    acceptedRoles: await rolesOfType(db, workspace, roots.survivor.entity_type_id)
   };
 };
 
@@ -176,7 +179,8 @@ export const revisionOf = (snapshot: MergeSnapshot) => {
     sorted(snapshot.categories.map(row => [row.entity_id, row.category.id])),
     sorted(snapshot.relations),
     sorted(snapshot.links),
-    sorted(snapshot.hidden)
+    sorted(snapshot.hidden),
+    sorted(snapshot.acceptedRoles)
   ];
   return createHash('sha256').update(JSON.stringify(state)).digest('hex');
 };

@@ -1,12 +1,14 @@
 import type { Asset } from '@hyllahq/api-types/assetsContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
+import { rolesOfEntity } from '../entities/typeAssetRoles';
 import { openChangeSet } from '../history/historyService';
 import { entityChain } from '../values/valueService';
 import { findDuplicate } from './assetDuplicates';
 import { channelsOf, recordLinkChange } from './assetLinkHistory';
 import {
   linkAsset,
+  linkRefusal,
   LinkConflict,
   type LinkContext,
   setAlt,
@@ -119,6 +121,17 @@ export const replaceAssetOnRecord = async (
         throw new AssetKindConflict(`The role '${role.code}' does not take a ${file.kind}`);
       }
       const inherited = link.entity_id !== entityId;
+      // A link from before the type stopped accepting it can get a new file, but not of another
+      // kind. An inherited one becomes a new link of the record, which has to be accepted.
+      const replaced = await tx.assets.getAsset(workspaceId, link.asset_id);
+      if (inherited || replaced?.kind !== file.kind) {
+        const refusal = linkRefusal(
+          await rolesOfEntity(tx, workspaceId, entityId),
+          role.code,
+          file.kind
+        );
+        if (refusal !== null) throw new AssetKindConflict(refusal);
+      }
       if (inherited) await requireEffective(tx, workspaceId, chain, link);
 
       const duplicate = await findDuplicate(tx, workspaceId, { ...file, excludeId: null });

@@ -127,6 +127,7 @@ beforeEach(async () => {
   const type = await post<{ id: string; default_family_id: string }>(`${base}/entity-types`, {
     code: 'product',
     label: 'Product',
+    asset_roles: null,
     base_group_ids: [group.id]
   });
   typeId = type.id;

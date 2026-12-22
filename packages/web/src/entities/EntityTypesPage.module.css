@@ -111,3 +111,15 @@
   flex-direction: column;
   gap: 0.75rem;
 }
+
+.sectionTitle {
+  margin: 0;
+  color: var(--color-foreground-strong);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.pager {
+  display: flex;
+  gap: 0.5rem;
+}

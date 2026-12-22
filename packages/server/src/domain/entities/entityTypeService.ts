@@ -10,6 +10,8 @@ export type NewEntityType = {
   icon?: EntityTypeDb['icon'];
   plugin: string | null;
   baseGroupIds: string[];
+  /** Null accepts every asset role, an empty list none. */
+  assetRoles: EntityTypeDb['asset_roles'];
   identifierTypes?: readonly IdentifierType[];
   sortOrder?: number;
 };
@@ -30,6 +32,7 @@ export const createEntityTypeWithDefaultFamily = async (
     label: input.label,
     icon: input.icon ?? null,
     plugin: input.plugin,
+    asset_roles: input.assetRoles,
     sort_order: input.sortOrder ?? (await tx.entities.nextEntityTypeSortOrder(input.workspaceId)),
     created_at: now,
     updated_at: now
