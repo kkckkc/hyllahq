@@ -874,6 +874,58 @@ describe('structural change requests', () => {
     expect((await recordHistory()).length).toBe(before + 1);
   });
 
+  it('proposes, reviews and approves catalog membership and identifiers', async () => {
+    expect(
+      (await call('POST', `${base}/catalogs`, { code: 'proposed_catalog', label: 'Proposed' }))
+        .status
+    ).toBe(201);
+    const structural_changes = [
+      { kind: 'catalog.set', entity_id: model, catalog_code: 'proposed_catalog', mode: 'include' },
+      { kind: 'identifier.add', entity_id: model, system: 'erp', identifier: 'A-1' }
+    ];
+    const preview = await call(
+      'POST',
+      `${base}/entities/${model}/edit-preview`,
+      { structural_changes },
+      editor
+    );
+    expect(preview.status).toBe(200);
+    expect(await preview.json()).toMatchObject({
+      catalogs: expect.arrayContaining([
+        expect.objectContaining({ code: 'proposed_catalog', included: true })
+      ]),
+      identifiers: [expect.objectContaining({ system: 'erp', id: 'A-1' })]
+    });
+    const request = await proposed('ignored', { items: [], structural_changes, submit: true });
+    expect(await db.externalIdentifiers.listForEntity('default', model)).toEqual([]);
+    expect(await db.catalogs.listOverrides('default', [model])).toEqual([]);
+    expect((await act(request.id, 'approve', {}, editor)).status).toBe(403);
+    const approved = await act(request.id, 'approve', {}, approver);
+    expect(approved.status).toBe(200);
+    expect(((await approved.json()) as ChangeRequest).structural?.diffs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'catalog', label: 'Proposed', after: true }),
+        expect.objectContaining({ kind: 'identifier' })
+      ])
+    );
+    expect(await db.externalIdentifiers.listForEntity('default', model)).toMatchObject([
+      { system: 'erp', id: 'A-1' }
+    ]);
+    expect(await db.catalogs.listOverrides('default', [model])).toMatchObject([
+      { catalog_code: 'proposed_catalog', included: true }
+    ]);
+    // Removing an identifier that is gone makes the request stale
+    const removal = await proposed('ignored', {
+      items: [],
+      structural_changes: [
+        { kind: 'identifier.remove', entity_id: model, system: 'erp', identifier: 'A-1' }
+      ],
+      submit: true
+    });
+    await db.externalIdentifiers.remove('default', model, 'erp', 'A-1');
+    expect((await act(removal.id, 'approve', {}, approver)).status).toBe(409);
+  });
+
   it('requires refresh and resubmission when a structural proposal becomes stale', async () => {
     const categoryId = await category('stale');
     const structural_changes = [

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { entityAssetSchema } from './assetLinksContract';
 import { channelCategorySchema } from './taxonomiesContract';
 import { categorySchema } from './categoriesContract';
+import { assortmentModeSchema, assortmentSettingSchema } from './catalogsContract';
 import { entityRelationSchema } from './relationsContract';
 
 const entity = { entity_id: z.string() };
@@ -53,13 +54,39 @@ export const structuralChangeSchema = z.discriminatedUnion('kind', [
     ...link,
     locale: z.string(),
     text: z.string().max(1000).nullable()
+  }),
+  z.object({
+    kind: z.literal('catalog.set'),
+    ...entity,
+    catalog_code: z.string(),
+    mode: assortmentModeSchema
+  }),
+  z.object({
+    kind: z.literal('identifier.add'),
+    ...entity,
+    system: z.string().min(1).max(64),
+    identifier: z.string().min(1).max(256)
+  }),
+  z.object({
+    kind: z.literal('identifier.remove'),
+    ...entity,
+    system: z.string().min(1).max(64),
+    identifier: z.string().min(1).max(256)
   })
 ]);
 export type StructuralChange = z.infer<typeof structuralChangeSchema>;
 
 export const structuralDiffSchema = z.object({
   entity_id: z.string(),
-  kind: z.enum(['category', 'relation', 'asset', 'asset_hidden', 'asset_alt']),
+  kind: z.enum([
+    'category',
+    'relation',
+    'asset',
+    'asset_hidden',
+    'asset_alt',
+    'catalog',
+    'identifier'
+  ]),
   target_key: z.string(),
   before: z.unknown(),
   after: z.unknown(),
@@ -82,6 +109,8 @@ export const structuralPreviewSchema = z.object({
   categories: z.array(categorySchema),
   channel_categories: z.array(channelCategorySchema),
   relations: z.array(entityRelationSchema),
-  assets: z.array(entityAssetSchema)
+  assets: z.array(entityAssetSchema),
+  catalogs: z.array(assortmentSettingSchema),
+  identifiers: z.array(z.object({ system: z.string(), id: z.string(), created_at: z.string() }))
 });
 export type StructuralPreview = z.infer<typeof structuralPreviewSchema>;

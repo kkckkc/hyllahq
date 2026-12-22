@@ -69,13 +69,27 @@ const StructuralRow = ({ diff }: { diff: StructuralDiff }) => {
     relation: t('catalog.relations'),
     asset: t('common.assets'),
     asset_hidden: t('changes.assetVisibility'),
-    asset_alt: t('assets.nounAltText')
+    asset_alt: t('assets.nounAltText'),
+    catalog: t('common.catalogs'),
+    identifier: t('catalog.identifiers')
   };
   const render = (value: unknown) => {
+    if (diff.kind === 'catalog')
+      return value === true
+        ? t('catalog.inCatalog')
+        : value === false
+          ? t('catalog.assortmentNotIncluded')
+          : t('catalog.assortmentInherit');
     if (value === null) return <span className={styles.muted}>{t('common.noValue')}</span>;
     if (typeof value !== 'object') return displayValue(value);
     const state = value as Record<string, unknown>;
     if (diff.kind === 'category') return diff.label ?? displayValue(value);
+    if (diff.kind === 'identifier')
+      return (
+        <span>
+          {displayValue(state['system'])} · {displayValue(state['identifier'])}
+        </span>
+      );
     if (diff.kind === 'relation')
       return (
         <div>

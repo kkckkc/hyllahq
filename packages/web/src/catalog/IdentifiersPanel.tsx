@@ -1,3 +1,4 @@
+import { useStructuralEdits } from '../changes/structuralEdits';
 import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { PlusIcon } from '@hyllahq/components/icons';
@@ -22,6 +23,7 @@ type Identifier = { system: string; id: string };
 
 /** The identifiers a record has in other systems. An identifier is edited by replacing it. */
 export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canEdit: boolean }) => {
+  const structural = useStructuralEdits();
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const toasts = useToast();
@@ -35,7 +37,7 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
     retry: () => void;
   } | null>(null);
 
-  const list = identifiers.data ?? [];
+  const list = structural?.preview?.identifiers ?? identifiers.data ?? [];
   const closeForm = () => {
     setFormOpen(false);
     setEditing(null);
@@ -57,6 +59,17 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
     mutationFn: async (next: { system: string; identifier: string }) => {
       if (editing?.system === next.system && editing.id === next.identifier) return;
       // Add first, so that a refused new value leaves the old one in place
+      if (structural) {
+        await structural.stage({ kind: 'identifier.add', entity_id: entityId, ...next });
+        if (editing)
+          await structural.stage({
+            kind: 'identifier.remove',
+            entity_id: entityId,
+            system: editing.system,
+            identifier: editing.id
+          });
+        return;
+      }
       await api.externalIdentifiers.add({ workspace, id: entityId, ...next });
       if (editing) await api.externalIdentifiers.remove(address(editing));
     },
@@ -67,7 +80,16 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
     onError: failure => setError(errorMessage(failure))
   });
   const remove = useMutation({
-    mutationFn: (item: Identifier) => api.externalIdentifiers.remove(address(item)),
+    mutationFn: async (item: Identifier) => {
+      if (structural)
+        await structural.stage({
+          kind: 'identifier.remove',
+          entity_id: entityId,
+          system: item.system,
+          identifier: item.id
+        });
+      else await api.externalIdentifiers.remove(address(item));
+    },
     onError: (failure, item) =>
       setFailure({
         message: t('catalog.couldntRemoveNothingWasChanged', {
@@ -88,6 +110,7 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
     }
     if (editing?.system === item.system && editing.id === item.id) closeForm();
     await refresh();
+    if (structural) return;
     toasts.add({
       title: t('catalog.removed2', { system: item.system, item: item.id }),
       actionProps: {

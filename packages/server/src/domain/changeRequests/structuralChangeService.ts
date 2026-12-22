@@ -20,6 +20,8 @@ import {
   setLinkHidden,
   type LinkContext
 } from '../assets/assetLinkService';
+import { assortmentSettings, changeAssortment } from '../catalogs/assortmentService';
+import { addIdentifier, removeIdentifier } from '../externalIdentifiers/identifierService';
 import { categoryRef } from '../categories/categoryRefs';
 import { readTitles } from '../variants/variantTree';
 import { listChannelCategories } from '../categories/taxonomiesOrpc';
@@ -155,7 +157,7 @@ const applyAsset = async (
   db: DatabaseAdapter,
   context: LinkContext,
   anchor: string,
-  change: Exclude<StructuralChange, { category_id: string } | { source_id: string }>
+  change: Extract<StructuralChange, { kind: `asset.${string}` }>
 ) => {
   const workspace = context.workspaceId;
   const id = change.entity_id;
@@ -213,6 +215,43 @@ const applyAsset = async (
   }
 };
 
+const applyCatalog = async (
+  db: DatabaseAdapter,
+  actor: Actor,
+  changeSet: ChangeSetHandle,
+  author: string,
+  change: Extract<StructuralChange, { kind: 'catalog.set' }>
+) => {
+  // The right on the record is checked by requireStructuralRights; the author's reach when proposing
+  await changeAssortment(
+    db,
+    { workspaceId: actor.workspaceId, actor: author, access: actor.access, changeSet },
+    change.entity_id,
+    change.catalog_code,
+    change.mode,
+    { checkReach: author === actor.userId, checkRight: false }
+  );
+};
+
+const applyIdentifier = async (
+  db: DatabaseAdapter,
+  actor: Actor,
+  changeSet: ChangeSetHandle,
+  author: string,
+  change: Extract<StructuralChange, { kind: 'identifier.add' | 'identifier.remove' }>
+) => {
+  const context = { workspaceId: actor.workspaceId, actor: author, changeSet };
+  try {
+    if (change.kind === 'identifier.add')
+      await addIdentifier(db, context, change.entity_id, change.system, change.identifier);
+    else await removeIdentifier(db, context, change.entity_id, change.system, change.identifier);
+  } catch (error) {
+    // A removal that finds nothing is a stale request
+    if (error instanceof ORPCError && error.code === 'NOT_FOUND') throw conflict(error.message);
+    throw error;
+  }
+};
+
 export const applyStructure = async (
   db: DatabaseAdapter,
   actor: Actor,
@@ -231,6 +270,10 @@ export const applyStructure = async (
     try {
       if ('category_id' in change) await applyCategory(db, context, change);
       else if ('source_id' in change) await applyRelation(db, context, change);
+      else if (change.kind === 'catalog.set')
+        await applyCatalog(db, actor, changeSet, author, change);
+      else if (change.kind === 'identifier.add' || change.kind === 'identifier.remove')
+        await applyIdentifier(db, actor, changeSet, author, change);
       else {
         await applyAsset(db, context, anchor, change);
         assets.add(change.entity_id);
@@ -245,7 +288,15 @@ export const applyStructure = async (
   if (assets.size > 0) await refreshCompletenessBelow(db, actor.workspaceId, [...assets]);
   const rows = await db.history.listChangeSet(actor.workspaceId, changeSet.id);
   const structural = rows.filter(row =>
-    ['category', 'relation', 'asset', 'asset_hidden', 'asset_alt'].includes(row.kind)
+    [
+      'category',
+      'relation',
+      'asset',
+      'asset_hidden',
+      'asset_alt',
+      'catalog',
+      'identifier'
+    ].includes(row.kind)
   );
   const diffs = [...Map.groupBy(structural, row => row.entity_id)].flatMap(([entity_id, entries]) =>
     netChanges(entries).map(row => ({
@@ -304,7 +355,15 @@ export const rehearseStructure = async (
                 actor.workspaceId,
                 anchor,
                 await viewableLocales(inner, actor.access, actor.workspaceId, anchor)
-              )
+              ),
+              catalogs: await assortmentSettings(inner, actor.access, actor.workspaceId, anchor),
+              identifiers: (
+                await inner.externalIdentifiers.listForEntity(actor.workspaceId, anchor)
+              ).map(({ system, id, created_at }) => ({
+                system,
+                id,
+                created_at: created_at.toISOString()
+              }))
             }
           : undefined;
         throw new Rehearsed(structure, projection);
@@ -410,6 +469,11 @@ export const visibleDiffs = async (db: DatabaseAdapter, actor: Actor, diffs: Str
       const ref = await categoryRef(db, actor.workspaceId, diff.target_key);
       const tree = await db.categories.getTree(actor.workspaceId, ref.tree_code);
       label = [tree?.label ?? ref.tree_code, ...ref.path].join(' › ');
+    }
+    if (diff.kind === 'catalog') {
+      label =
+        (await db.catalogs.getCatalog(actor.workspaceId, diff.target_key))?.label ??
+        diff.target_key;
     }
     if (diff.kind === 'relation' && typeof state?.['type_code'] === 'string') {
       label =
