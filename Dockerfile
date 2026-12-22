@@ -32,7 +32,10 @@ RUN pnpm install --frozen-lockfile --prod \
 # --- Runtime -------------------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
 ARG PNPM_VERSION
-RUN npm install -g pnpm@${PNPM_VERSION}
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg poppler-utils fonts-liberation \
+  && rm -rf /var/lib/apt/lists/* \
+  && npm install -g pnpm@${PNPM_VERSION}
 ENV NODE_ENV=production \
     PORT=3100 \
     DB_DRIVER=sqlite \

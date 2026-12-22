@@ -144,8 +144,11 @@ export type AssetsDatabase = {
     from: string | null,
     to: string
   ): Promise<AssetRowDb[]>;
-  /** Saves every field but the workspace and creation, and replaces the tags. */
+  /** Saves every field but the workspace and creation, and replaces the tags.
+   * A published thumbnail stays available while the file key is the same. */
   updateAsset(asset: AssetDb): Promise<boolean>;
+  /** Claims publication of a thumbnail for the current file, in the transaction storing it. */
+  markThumbnailAvailable(workspaceId: string, id: string, fileKey: string): Promise<boolean>;
   /** Returns what was deleted, so that its files can be removed too. */
   deleteAsset(workspaceId: string, id: string): Promise<AssetDb | null>;
   /** The locale files of any of the assets, by asset, purpose and locale. */

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Asset } from '@hyllahq/api-types/assetsContract';
 import sharp from 'sharp';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../auth/authProviderRegistry';
@@ -14,6 +14,9 @@ import { bytesOf } from '../../storage/fileStorage';
 import { createMemoryStorage } from '../../storage/memoryStorage';
 import { createAdminUser } from '../auth/createAdminUser';
 import { ASSET_SCOPE, THUMBNAIL_SCOPE } from './assetService';
+import * as renderer from './assetThumbnail';
+import { createAssetThumbnailJob } from './assetThumbnailJob';
+import { assetThumbnailJob, type AssetThumbnailPayload } from './assetThumbnailQueue';
 
 const MAX_BYTES = 200_000;
 const config = loadServerConfig({
@@ -182,6 +185,133 @@ const countAssets = async () =>
   ((await (await call('GET', assets)).json()) as { total: number }).total;
 
 const fileKeyOf = async (id: string) => (await db.assets.getAsset('default', id))!.file_key;
+
+const queuedThumbnails = async () =>
+  (await db.jobs.listRuns({ jobType: assetThumbnailJob.type, limit: 100, offset: 0 })).items;
+
+const runThumbnail = async (
+  payload: AssetThumbnailPayload,
+  signal = new AbortController().signal
+) =>
+  createAssetThumbnailJob(db, storage, { db, maxFileBytes: MAX_BYTES }).handler({
+    runId: randomUUID(),
+    payload,
+    attempt: 1,
+    signal,
+    workspaceId: null,
+    createdBy: null,
+    checkpoint: null,
+    commitChunk: async work => {
+      await db.core.transaction(async tx => {
+        await work(tx);
+      });
+    }
+  });
+
+describe('background thumbnails', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(['mp4', 'pdf'])('queues and publishes a thumbnail for %s', async extension => {
+    const render = vi
+      .spyOn(renderer, 'renderThumbnail')
+      .mockResolvedValue(
+        new Uint8Array(await sharp(files['png']!).resize(400, 300).webp().toBuffer())
+      );
+    const asset = await upload(files[extension]!, `asset.${extension}`);
+    const key = await fileKeyOf(asset.id);
+    expect(asset.has_thumbnail).toBe(false);
+    expect(render).not.toHaveBeenCalled();
+    const [run] = await queuedThumbnails();
+    const payload = assetThumbnailJob.payloadSchema.parse(run!.payload);
+    expect(payload).toEqual({ workspaceId: 'default', assetId: asset.id, fileKey: key });
+    expect((await call('GET', `${assets}/${asset.id}/thumbnail`)).status).toBe(404);
+    expect(await runThumbnail(payload)).toEqual({ rendered: 1 });
+    expect(await runThumbnail(payload)).toEqual({ skipped: true });
+    expect(render).toHaveBeenCalledTimes(1);
+
+    const response = await call('GET', `${assets}/${asset.id}/thumbnail`, undefined, viewer);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('etag')).toBe(`"${key}"`);
+    expect(await sharp(new Uint8Array(await response.arrayBuffer())).metadata()).toMatchObject({
+      format: 'webp',
+      width: 400,
+      height: 300
+    });
+    expect(await (await call('GET', `${assets}/${asset.id}`)).json()).toMatchObject({
+      has_thumbnail: true
+    });
+  });
+
+  it('leaves the icon when a renderer is unavailable', async () => {
+    vi.spyOn(renderer, 'renderThumbnail').mockRejectedValue(
+      new renderer.ThumbnailUnavailable('renderer missing')
+    );
+    const asset = await upload(files['pdf']!, 'document.pdf');
+    const [run] = await queuedThumbnails();
+    expect(await runThumbnail(assetThumbnailJob.payloadSchema.parse(run!.payload))).toEqual({
+      skipped: true
+    });
+    expect((await call('GET', `${assets}/${asset.id}/thumbnail`)).status).toBe(404);
+    expect(await storage.exists('default', ASSET_SCOPE, await fileKeyOf(asset.id))).toBe(true);
+  });
+
+  it('retries a failed thumbnail write and removes the preview when the asset is deleted', async () => {
+    const asset = await upload(files['pdf']!, 'document.pdf');
+    const [run] = await queuedThumbnails();
+    const payload = assetThumbnailJob.payloadSchema.parse(run!.payload);
+    vi.spyOn(renderer, 'renderThumbnail').mockResolvedValue(
+      new Uint8Array(await sharp(files['png']!).resize(400, 300).webp().toBuffer())
+    );
+    vi.spyOn(storage, 'write').mockRejectedValueOnce(new Error('storage unavailable'));
+    await expect(runThumbnail(payload)).rejects.toThrow('storage unavailable');
+    expect((await db.assets.getAsset('default', asset.id))?.has_thumbnail).toBe(false);
+    expect(await runThumbnail(payload)).toEqual({ rendered: 1 });
+    expect(await storage.exists('default', THUMBNAIL_SCOPE, payload.fileKey)).toBe(true);
+    expect((await call('DELETE', `${assets}/${asset.id}`)).status).toBe(200);
+    expect(await storage.exists('default', THUMBNAIL_SCOPE, payload.fileKey)).toBe(false);
+  });
+
+  it.each(['replace', 'delete'])(
+    'discards a preview when the file is changed during rendering (%s)',
+    async action => {
+      const asset = await upload(files['pdf']!, 'document.pdf');
+      const [run] = await queuedThumbnails();
+      const payload = assetThumbnailJob.payloadSchema.parse(run!.payload);
+      vi.spyOn(renderer, 'renderThumbnail').mockImplementation(async () => {
+        if (action === 'replace') {
+          expect(
+            (await send('PUT', `${assets}/${asset.id}/file`, files['mp4']!, 'video.mp4')).status
+          ).toBe(200);
+        } else {
+          expect((await call('DELETE', `${assets}/${asset.id}`)).status).toBe(200);
+        }
+        return new Uint8Array([1, 2, 3]);
+      });
+      expect(await runThumbnail(payload)).toEqual({ skipped: true });
+      expect(await storage.exists('default', THUMBNAIL_SCOPE, payload.fileKey)).toBe(false);
+      if (action === 'replace') {
+        const current = await db.assets.getAsset('default', asset.id);
+        expect(current?.has_thumbnail).toBe(false);
+        expect(await queuedThumbnails()).toHaveLength(2);
+        expect(await runThumbnail(payload)).toEqual({ skipped: true });
+      }
+    }
+  );
+
+  it('does not publish a cancelled render', async () => {
+    const asset = await upload(files['pdf']!, 'document.pdf');
+    const [run] = await queuedThumbnails();
+    const payload = assetThumbnailJob.payloadSchema.parse(run!.payload);
+    const abort = new AbortController();
+    vi.spyOn(renderer, 'renderThumbnail').mockImplementation(async () => {
+      abort.abort(new Error('cancelled'));
+      return new Uint8Array([1, 2, 3]);
+    });
+    await expect(runThumbnail(payload, abort.signal)).rejects.toThrow('cancelled');
+    expect(await storage.exists('default', THUMBNAIL_SCOPE, payload.fileKey)).toBe(false);
+    expect((await db.assets.getAsset('default', asset.id))?.has_thumbnail).toBe(false);
+  });
+});
 
 describe('asset upload', () => {
   it.each([

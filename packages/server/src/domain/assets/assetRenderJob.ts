@@ -5,6 +5,7 @@ import type { AnyJobDefinition, JobDefinition } from '../jobs/jobDefinition';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { createAssetPhashJob } from './assetPhashJob';
+import { createAssetThumbnailJob } from './assetThumbnailJob';
 import { createAssetRightsJob } from './assetRightsJob';
 import type { ExternalConnectorEnv } from '../externalConnectors/externalConnector';
 import { openAssetFile } from './assetOriginal';
@@ -168,6 +169,7 @@ export const createAssetJobs = (
 ): AnyJobDefinition[] => [
   createAssetDamSyncJob(db, storage, maxFileBytes, external),
   createAssetRenderJob(db, storage, { external, maxFileBytes }),
+  createAssetThumbnailJob(db, storage, { db, external, maxFileBytes }),
   createAssetRightsJob(db),
   createAssetPhashJob(db, storage)
 ];

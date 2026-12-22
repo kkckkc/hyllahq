@@ -358,7 +358,7 @@ export const assetFilesContract = {
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/assets/{id}/thumbnail',
-        description: 'A small WebP preview of an image asset; 404 when it has none'
+        description: 'A small WebP preview of an asset; 404 when it has none'
       })
       .input(assetParams)
       .output(z.file()),

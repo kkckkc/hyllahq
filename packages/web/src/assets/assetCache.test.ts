@@ -1,6 +1,19 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import { invalidateAssetData } from './assetCache';
+import { invalidateAssetData, thumbnailRefreshInterval } from './assetCache';
+
+describe('thumbnail refresh', () => {
+  it('polls only when a video or PDF thumbnail is missing', () => {
+    expect(thumbnailRefreshInterval(undefined)).toBe(false);
+    expect(thumbnailRefreshInterval([{ content_type: 'image/png', has_thumbnail: false }])).toBe(
+      false
+    );
+    for (const content_type of ['video/mp4', 'application/pdf']) {
+      expect(thumbnailRefreshInterval([{ content_type, has_thumbnail: false }])).toBe(15_000);
+      expect(thumbnailRefreshInterval([{ content_type, has_thumbnail: true }])).toBe(false);
+    }
+  });
+});
 
 const keysOf = (workspace: string) => [
   ['entityAssets', workspace, 'model'],

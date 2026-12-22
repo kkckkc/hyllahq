@@ -182,15 +182,12 @@ const KindIcon = ({ kind, size }: { kind: AssetKind; size: number }) =>
 /** The thumbnail of an asset, or the icon of its kind when it has none. */
 export const Preview = ({ asset, size }: { asset: Asset; size: 'card' | 'large' }) => {
   const workspace = useWorkspaceId();
+  const src = `${assetThumbnailUrl(workspace, asset.id)}?v=${encodeURIComponent(asset.updated_at)}`;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   return (
     <span className={styles.preview} data-size={size} data-kind={asset.kind}>
-      {asset.has_thumbnail ? (
-        <img
-          src={`${assetThumbnailUrl(workspace, asset.id)}?v=${encodeURIComponent(asset.updated_at)}`}
-          alt=""
-          loading="lazy"
-          decoding="async"
-        />
+      {asset.has_thumbnail && failedSrc !== src ? (
+        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailedSrc(src)} />
       ) : (
         <KindIcon kind={asset.kind} size={size === 'card' ? 22 : 36} />
       )}

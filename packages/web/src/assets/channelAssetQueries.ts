@@ -2,7 +2,7 @@ import { useStructuralEdits } from '../changes/structuralEdits';
 import type { ChannelAssetConfig } from '@hyllahq/api-types/assetDeliveryContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
-import { invalidateAssetData } from './assetCache';
+import { invalidateAssetData, thumbnailRefreshInterval } from './assetCache';
 
 export const channelAssetsQuery = (workspace: string, channel: string) =>
   queryOptions({
@@ -19,7 +19,9 @@ export const assetPreviewQuery = (
 ) =>
   queryOptions({
     queryKey: ['assetPreview', workspace, entityId, channel, locale],
-    queryFn: () => api.assetPreview.get({ workspace, id: entityId, channel, locale })
+    queryFn: () => api.assetPreview.get({ workspace, id: entityId, channel, locale }),
+    refetchInterval: query =>
+      thumbnailRefreshInterval(query.state.data?.items.map(item => item.asset))
   });
 
 export const useSaveChannelAssets = (workspace: string, channel: string) => {

@@ -12,6 +12,7 @@ import { createIngest } from './assetIngest';
 import { toLocaleFile } from './assetLocaleFiles';
 import { readImage, readMp4Duration } from './assetMetadata';
 import { enqueueRenditions } from './assetRenditionStore';
+import { enqueueThumbnail } from './assetThumbnailQueue';
 import {
   type AssetDb,
   type AssetLocaleFileDb,
@@ -93,13 +94,15 @@ export const toAssets = async (
 export const removeFiles = async (
   storage: FileStorage,
   workspaceId: string,
-  file: Pick<AssetDb, 'file_key' | 'has_thumbnail'>
+  file: Pick<AssetDb, 'file_key'>
 ) => {
-  try {
-    await storage.delete(workspaceId, ASSET_SCOPE, file.file_key);
-    if (file.has_thumbnail) await storage.delete(workspaceId, THUMBNAIL_SCOPE, file.file_key);
-  } catch (error) {
-    logger.error(`Could not remove the files of asset file ${file.file_key}`, error);
+  // A background job may have published a thumbnail since the asset was read for deletion.
+  for (const scope of [ASSET_SCOPE, THUMBNAIL_SCOPE]) {
+    try {
+      await storage.delete(workspaceId, scope, file.file_key);
+    } catch (error) {
+      logger.error(`Could not remove ${scope} of asset file ${file.file_key}`, error);
+    }
   }
 };
 
@@ -163,10 +166,7 @@ export const storeFile = async (
     }
     return file;
   } catch (error) {
-    await removeFiles(storage, workspaceId, {
-      file_key: fileKey,
-      has_thumbnail: true
-    });
+    await removeFiles(storage, workspaceId, { file_key: fileKey });
     throw error;
   }
 };
@@ -256,6 +256,7 @@ export const ingestAsset = async (
       });
       // The renditions channels take are made in the background
       if (file.kind === 'image') await enqueueRenditions(tx, workspaceId, id);
+      await enqueueThumbnail(tx, workspaceId, id, file);
       return null;
     })
   );
@@ -343,6 +344,7 @@ export const swapAssetFile = async (
     }
     await enqueueRenditions(tx, workspaceId, id);
   }
+  await enqueueThumbnail(tx, workspaceId, id, file);
   // Alt text and the asset rules of channels depend on the kind
   await refreshCompletenessBelow(tx, workspaceId, relinked);
 };

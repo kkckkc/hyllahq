@@ -5,6 +5,7 @@ import type { FileStorage } from '../../storage/fileStorage';
 import { findDuplicate } from '../assets/assetDuplicates';
 import { LOCALE_FILE_SCOPE, removeLocaleFiles } from '../assets/assetLocaleFiles';
 import { enqueueRenditions } from '../assets/assetRenditionStore';
+import { enqueueThumbnail } from '../assets/assetThumbnailQueue';
 import {
   ASSET_SCOPE,
   AssetKindConflict,
@@ -69,12 +70,9 @@ export const discardStaged = async (
   staged: readonly StagedAsset[],
   used: ReadonlySet<string> = new Set()
 ) => {
-  for (const { item, fileKey, localeKeys } of staged) {
+  for (const { fileKey, localeKeys } of staged) {
     if (fileKey !== null && !used.has(fileKey)) {
-      await removeFiles(storage, workspace, {
-        file_key: fileKey,
-        has_thumbnail: item.data.has_thumbnail
-      });
+      await removeFiles(storage, workspace, { file_key: fileKey });
     }
     await removeLocaleFiles(
       storage,
@@ -253,6 +251,7 @@ export const receiveAsset = async (
       updated_at: now
     });
     if (data.kind === 'image') await enqueueRenditions(tx, workspace, assetId);
+    await enqueueThumbnail(tx, workspace, assetId, file);
     result.used.push(staged.fileKey);
     result.changed = true;
   } else {

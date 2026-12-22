@@ -11,6 +11,7 @@ import {
 } from '@hyllahq/api-types/assetsContract';
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
+import { thumbnailRefreshInterval } from './assetCache';
 import { replaceAssetFile, uploadAsset } from './assetFiles';
 
 export const ASSET_PAGE_SIZE = 60;
@@ -71,7 +72,8 @@ export const assetsQuery = (workspace: string, search: AssetSearch) =>
         limit: ASSET_PAGE_SIZE,
         offset: ((search.page ?? 1) - 1) * ASSET_PAGE_SIZE
       }),
-    placeholderData: keepPreviousData
+    placeholderData: keepPreviousData,
+    refetchInterval: query => thumbnailRefreshInterval(query.state.data?.items)
   });
 
 export const assetTagsQuery = (workspace: string) =>
