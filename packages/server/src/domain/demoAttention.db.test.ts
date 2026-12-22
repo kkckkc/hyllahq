@@ -15,7 +15,7 @@ const createDatabase = seededTestDatabase(async seeded => {
   await seedDemoLocales(seeded);
   await seedDemoAttributes(seeded);
   await seedDemoEntityTypes(seeded);
-  await seedDemoEntities(seeded);
+  await seedDemoEntities(seeded, 'default', 'test');
   await seedDemoUsers(seeded, argon2PasswordHasher);
 });
 

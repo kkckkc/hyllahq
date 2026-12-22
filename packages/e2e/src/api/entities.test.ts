@@ -50,9 +50,7 @@ describe.each(drivers)('API on $driver', ({ driver, skip }) => {
     await editor.entities.delete({ workspace, id: created.id });
 
     const viewer = await login('demo-viewer');
-    expect((await viewer.entities.search({ workspace, entity_type_id: product.id })).total).toBe(
-      105
-    );
+    expect((await viewer.entities.search({ workspace, entity_type_id: product.id })).total).toBe(5);
     await expect(
       viewer.entities.create({ workspace, entity_type_id: product.id })
     ).rejects.toMatchObject({

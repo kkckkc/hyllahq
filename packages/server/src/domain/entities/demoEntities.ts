@@ -10,7 +10,9 @@ import {
   demoFamilies,
   demoItemId,
   demoMaterials,
-  demoProducts
+  demoProducts,
+  type SeedDataset,
+  testProducts
 } from './demoProducts';
 
 type Tree = {
@@ -24,7 +26,11 @@ const emptyCounts = () => ({ products: 0, variants: 0, brands: 0, materials: 0 }
  * Seeds a fresh demo catalog. Leaves a workspace alone when its product type already has records.
  * Seed the locales, attributes and entity types first.
  */
-export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'default') =>
+export const seedDemoEntities = async (
+  db: DatabaseAdapter,
+  workspaceId = 'default',
+  dataset: SeedDataset = 'demo'
+) =>
   db.core.transaction(async tx => {
     const counts = emptyCounts();
     const product = await tx.entities.getEntityTypeByCode(workspaceId, 'product');
@@ -196,7 +202,8 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
       return id;
     };
 
-    for (const [index, demo] of demoProducts.entries()) {
+    const products = dataset === 'test' ? testProducts : demoProducts;
+    for (const [index, demo] of products.entries()) {
       const familyId = families.get(demo.family)!;
       const definitionId = demo.colours.length > 0 ? definition?.id : undefined;
       const root = await addProduct(

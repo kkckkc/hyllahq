@@ -1305,6 +1305,7 @@
       apparel variants, brands and materials, Retail and Trade assortments, three category trees, translated
       values, and downloadable sample photos with persistent storage. Local demo accounts show workspace
       administration, editing, read-only access, and catalog- and locale-limited translation.
+      Bootstrap also offers a compact five-product catalog for automated tests.
 
     - @id:hh.operations.jobs
       Background and recurring jobs run on one or more job servers with retries; platform administrators can inspect

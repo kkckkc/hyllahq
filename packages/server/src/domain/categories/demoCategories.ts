@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
-import { demoProducts } from '../entities/demoProducts';
+import { demoProducts, type SeedDataset, testProducts } from '../entities/demoProducts';
 
 type DemoCategory = {
   code: string;
@@ -71,7 +71,11 @@ const trees = [
 ] as const;
 
 /** Adds demo trees and classifies active demo products. Seed the channels and entities first. */
-export const seedDemoCategories = async (db: DatabaseAdapter, workspaceId = 'default') =>
+export const seedDemoCategories = async (
+  db: DatabaseAdapter,
+  workspaceId = 'default',
+  dataset: SeedDataset = 'demo'
+) =>
   db.core.transaction(async tx => {
     if ((await tx.categories.listTrees(workspaceId)).length > 0) return { trees: 0, categories: 0 };
 
@@ -126,7 +130,8 @@ export const seedDemoCategories = async (db: DatabaseAdapter, workspaceId = 'def
       }
     }
 
-    for (const [index, demo] of demoProducts.entries()) {
+    const products = dataset === 'test' ? testProducts : demoProducts;
+    for (const [index, demo] of products.entries()) {
       if (demo.status !== 'active') continue;
       const id = await tx.externalIdentifiers.findEntityId(workspaceId, 'erp', demo.erpId);
       if (!id) continue;

@@ -36,10 +36,12 @@ jobs:
         include:
           - name: test:db-contract
             command: test:db-contract
-          - name: test:db 1/2
-            command: test:db --shard=1/2
-          - name: test:db 2/2
-            command: test:db --shard=2/2
+          - name: test:db 1/3
+            command: test:db --shard=1/3
+          - name: test:db 2/3
+            command: test:db --shard=2/3
+          - name: test:db 3/3
+            command: test:db --shard=3/3
           - name: test:e2e:api
             command: test:e2e:api
     env:

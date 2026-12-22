@@ -8,7 +8,7 @@ import { createAuthProvider } from '../../auth/authProviderRegistry';
 import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
-import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
+import { seededTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { bytesOf, streamOf } from '../../storage/fileStorage';
 import { createMemoryStorage } from '../../storage/memoryStorage';
 import { createAdminUser } from '../auth/createAdminUser';
@@ -148,14 +148,9 @@ const list = async (entityId: string, cookie = admin) => {
 const has = async (entityId: string) =>
   (await list(entityId)).filter(a => a.effective).map(a => `${a.role}:${a.asset.name}`);
 
-beforeEach(async () => {
-  db = await createTestDatabase();
-  await createAdminUser(db, argon2PasswordHasher, {
-    username: 'admin',
-    password
-  });
+const createApplication = () => {
   storage = createMemoryStorage();
-  app = createApp({
+  return createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
@@ -166,6 +161,15 @@ beforeEach(async () => {
     }),
     tokenService: createJwtTokenService(config.jwt)
   });
+};
+
+const createDatabase = seededTestDatabase(async seeded => {
+  db = seeded;
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
+  app = createApplication();
   admin = await login('admin');
 
   const group = await create(`${base}/attribute-groups`, {
@@ -214,6 +218,11 @@ beforeEach(async () => {
     axis_values: { [colour]: 'Black' }
   });
   mossM = await entity({ parent_id: moss.id, axis_values: { [size]: 'M' } });
+});
+
+beforeEach(async () => {
+  db = await createDatabase();
+  app = createApplication();
 });
 
 afterEach(() => db.core.close());

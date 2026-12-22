@@ -4,7 +4,7 @@ import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { seedDemoAttributes } from '../attributes/demoAttributes';
 import { seedDemoLocales } from '../locales/demoLocales';
 import { seedDemoEntities } from './demoEntities';
-import { demoProducts } from './demoProducts';
+import { demoProducts, testProducts } from './demoProducts';
 import { seedDemoEntityTypes } from './demoEntityTypes';
 
 const none = { products: 0, variants: 0, brands: 0, materials: 0 };
@@ -20,6 +20,34 @@ describe('demo entities', () => {
 
   it('does nothing without the product type', async () => {
     expect(await seedDemoEntities(db)).toEqual(none);
+  });
+
+  it('seeds the compact test catalog with the original ERP identifiers', async () => {
+    await seedDemoLocales(db);
+    await seedDemoAttributes(db);
+    await seedDemoEntityTypes(db);
+
+    expect(await seedDemoEntities(db, 'default', 'test')).toEqual({
+      products: 5,
+      variants: 9,
+      brands: 6,
+      materials: 10
+    });
+    expect(await seedDemoEntities(db, 'default', 'test')).toEqual(none);
+    const type = (await db.entities.getEntityTypeByCode('default', 'product'))!;
+    const { items, total } = await db.entities.searchEntities('default', {
+      entity_type_id: type.id,
+      limit: 50,
+      offset: 0
+    });
+    expect(total).toBe(5);
+    expect(testProducts).toEqual(demoProducts.slice(0, 5));
+    expect(items.map(item => item.title)).toEqual(testProducts.map(product => product.name));
+    for (const [index, product] of testProducts.entries()) {
+      expect(await db.externalIdentifiers.findEntityId('default', 'erp', product.erpId)).toBe(
+        items[index]!.entity.id
+      );
+    }
   });
 
   // Seeding the full catalog can exceed Vitest's default timeout on PostgreSQL in CI.
