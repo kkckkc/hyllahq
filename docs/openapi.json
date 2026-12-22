@@ -32146,6 +32146,12 @@
                             },
                             "additionalProperties": {},
                             "description": "The values of the axes of the level, by attribute id; empty for the root"
+                          },
+                          "overrides": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "How many attributes the record sets itself over a value set on a record above it"
                           }
                         },
                         "required": [
@@ -32154,7 +32160,8 @@
                           "level",
                           "status",
                           "title",
-                          "axis_values"
+                          "axis_values",
+                          "overrides"
                         ]
                       }
                     }
@@ -76041,6 +76048,100 @@
                   },
                   "required": [
                     "cells"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/tree/completeness": {
+      "get": {
+        "operationId": "completeness.forTree",
+        "description": "How complete each visible record of the variant tree is for each channel and locale, without the missing attributes\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "cells": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "channel": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "description": "'' when the channel has no enabled locale"
+                                },
+                                "required": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "filled": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "score": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Whole percentage, 100 when nothing is required"
+                                }
+                              },
+                              "required": [
+                                "channel",
+                                "locale",
+                                "required",
+                                "filled",
+                                "score"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "cells"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
                   ]
                 }
               }

@@ -525,7 +525,9 @@
       Users can set a record's status (draft, active, archived), change its family, and delete it.
 
     - @id:hh.catalog.variants
-      Records can form variant trees with inherited values, a matrix for creating missing combinations, per-variant
+      Records can form variant trees with inherited values, a Variants tab that lists the tree as a grid
+      (what exists and what is offered but missing, with completeness per channel, override counts, filters, and an
+      inspector showing where each value comes from) for creating missing combinations, per-variant
       overrides of overridable attributes, and moving variants between parents. A button in the top bar of a record in a tree, coloured
       for the root, an intermediate level or a leaf, opens the tree to switch to another variant.
 

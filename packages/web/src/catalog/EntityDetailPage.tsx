@@ -955,7 +955,11 @@ export const EntityDetailPage = ({
               aria-current={tab === 'variants' ? 'page' : undefined}
             >
               {t('catalog.variants')}{' '}
-              <span className={styles.countBadge}>{format().number(treeItems.length - 1)}</span>
+              <span className={styles.countBadge}>
+                {format().number(
+                  treeItems.filter(item => item.level === (definition?.levels.length ?? 0)).length
+                )}
+              </span>
             </Link>
           )}
           <Link
@@ -1117,6 +1121,8 @@ export const EntityDetailPage = ({
               definition={definition}
               attributes={attributes.data ?? []}
               canEdit={canEdit}
+              locale={locale ?? ''}
+              scope={scope}
             />
           ) : (
             <div className={styles.body}>

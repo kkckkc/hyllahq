@@ -263,6 +263,19 @@ describe('completeness API', () => {
     expect((await cells(size))[0]).toMatchObject({ filled: 1, score: 100 });
   });
 
+  it('scores every record of a variant tree in one call', async () => {
+    await require([sku]);
+    await call('PUT', path(model, sku), { value: 'A-1' });
+    const response = await call('GET', `${base}/entities/${size}/tree/completeness`);
+    expect(response.status).toBe(200);
+    const { items } = (await response.json()) as {
+      items: { id: string; cells: { score: number; filled: number }[] }[];
+    };
+    expect(items.map(item => item.id).toSorted()).toEqual([model, size].toSorted());
+    expect(items.find(item => item.id === size)?.cells[0]).toMatchObject({ filled: 1, score: 100 });
+    expect(items.find(item => item.id === size)?.cells[0]).not.toHaveProperty('missing');
+  });
+
   it('rescores when the requirements or the channel locales change', async () => {
     await call('PUT', path(model, sku), { value: 'A-1' });
     await require([sku]);

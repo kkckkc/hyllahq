@@ -21,3 +21,10 @@ export const completenessByCategoryQuery = (workspace: string) =>
     queryKey: ['completeness', 'byCategory', workspace],
     queryFn: () => api.completeness.byCategory({ workspace })
   });
+
+/** How complete every visible record of the record's variant tree is, by channel and locale. */
+export const treeCompletenessQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: ['completeness', 'tree', workspace, entityId],
+    queryFn: () => api.completeness.forTree({ workspace, id: entityId })
+  });
