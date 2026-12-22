@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import type { BuiltInFacetId } from './facetFilters';
 
-const read = <T>(key: string, parse: (stored: unknown) => T): T => {
+/** What is stored under a key; null when nothing, or something broken, is. */
+const readStored = (key: string): unknown => {
   try {
-    return parse(JSON.parse(localStorage.getItem(key) ?? 'null'));
+    return JSON.parse(localStorage.getItem(key) ?? 'null');
   } catch {
-    return parse(null);
+    return null;
   }
 };
 
@@ -16,32 +18,68 @@ const write = (key: string, value: unknown) => {
   }
 };
 
-const useStored = <T>(key: string, parse: (stored: unknown) => T) => {
-  const [value, setValue] = useState(() => read(key, parse));
+/** A remembered value. It follows its key: another key gives what is stored under that one. */
+const useStored = <T>(key: string, read: (key: string) => T) => {
+  const [held, setHeld] = useState(() => ({ key, value: read(key) }));
+  const current = held.key === key ? held : { key, value: read(key) };
+  if (current !== held) setHeld(current);
   return [
-    value,
-    (next: T) => {
-      setValue(next);
-      write(key, next);
+    current.value,
+    (value: T) => {
+      setHeld({ key, value });
+      write(key, value);
     }
   ] as const;
 };
 
-/** The ids in what was stored; none when it is something else. */
-export const parseIds = (stored: unknown): string[] =>
-  Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [];
+/** Whether the panel is shown was once remembered for all record types together. */
+export const SHARED_OPEN_KEY = 'hyllahq.catalog.facets';
 
-const parseOpen = (stored: unknown) => stored !== false;
+export const facetsOpenKey = (workspace: string, entityTypeId: string) =>
+  `hyllahq.catalog.facetsOpen.${workspace}.${entityTypeId}`;
 
-/** Whether the facet panel is shown, remembered per browser. It starts shown. */
-export const useFacetsOpen = () => useStored('hyllahq.catalog.facets', parseOpen);
+export const addedFacetsKey = (workspace: string, entityTypeId: string) =>
+  `hyllahq.catalog.facets.${workspace}.${entityTypeId}`;
 
-/** The attributes the user added as facets of one record type, remembered per browser. */
-export const useAddedFacets = (workspace: string, entityTypeId: string) => {
-  const [ids, setIds] = useStored(`hyllahq.catalog.facets.${workspace}.${entityTypeId}`, parseIds);
+export const hiddenFacetsKey = (workspace: string, entityTypeId: string) =>
+  `hyllahq.catalog.hiddenFacets.${workspace}.${entityTypeId}`;
+
+/** The ids stored under a key; none when it holds something else. */
+export const readIds = (key: string): string[] => {
+  const stored = readStored(key);
+  return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [];
+};
+
+/** Whether the panel is shown: as chosen for the record type, else as once chosen for all of them. */
+export const readFacetsOpen = (key: string): boolean => {
+  const stored = readStored(key);
+  return typeof stored === 'boolean' ? stored : readStored(SHARED_OPEN_KEY) !== false;
+};
+
+/** Whether the facet panel is shown, remembered per browser and record type. It starts shown. */
+export const useFacetsOpen = (workspace: string, entityTypeId: string) =>
+  useStored(facetsOpenKey(workspace, entityTypeId), readFacetsOpen);
+
+const withId = (ids: readonly string[], id: string, on: boolean) => {
+  const others = ids.filter(other => other !== id);
+  return on ? [...others, id] : others;
+};
+
+/**
+ * The facets the user chose to see for one record type, remembered per browser: the attributes that
+ * were added, and the built-in facets that were hidden, so that new built-in ones start shown.
+ */
+export const useFacetPreferences = (workspace: string, entityTypeId: string) => {
+  const [added, setAdded] = useStored(addedFacetsKey(workspace, entityTypeId), readIds);
+  const [hidden, setHidden] = useStored(hiddenFacetsKey(workspace, entityTypeId), readIds);
   return {
-    ids,
-    add: (id: string) => ids.includes(id) || setIds([...ids, id]),
-    remove: (id: string) => setIds(ids.filter(other => other !== id))
+    added,
+    hidden,
+    showAttribute: (id: string, shown: boolean) => setAdded(withId(added, id, shown)),
+    showBuiltIn: (id: BuiltInFacetId, shown: boolean) => setHidden(withId(hidden, id, !shown)),
+    reset: () => {
+      setAdded([]);
+      setHidden([]);
+    }
   };
 };

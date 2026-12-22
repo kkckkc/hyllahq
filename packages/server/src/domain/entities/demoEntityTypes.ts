@@ -54,7 +54,12 @@ export const seedDemoEntityTypes = async (db: DatabaseAdapter, workspaceId = 'de
       baseGroupIds: groups
         .filter(group => demoGroups.some(demo => demo.code === group.code))
         .map(group => group.id),
-      assetRoles: rolesOf(DEFAULT_ASSET_ROLES.map(role => role.code))
+      assetRoles: rolesOf(DEFAULT_ASSET_ROLES.map(role => role.code)),
+      identifierTypes: [
+        { code: 'erp', label: 'ERP', format: 'text' },
+        { code: 'gtin', label: 'GTIN', format: 'gtin' },
+        { code: 'supplier', label: 'Supplier', format: 'text' }
+      ]
     });
     for (const { code, label, icon, assetRoles } of referenceTypes) {
       if ((await tx.entities.getEntityTypeByCode(workspaceId, code)) !== null) continue;

@@ -143,6 +143,10 @@ export const entitySearchFilterShape = {
     .describe(
       'Only records that, or whose variants, are in any of these categories or one below them'
     ),
+  identifier_system: z
+    .string()
+    .optional()
+    .describe('Only records that, or whose variants, have an external identifier in this system'),
   channel: z
     .string()
     .optional()

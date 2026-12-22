@@ -16,6 +16,10 @@ import { createRecord, type RecordWriter, requireEditableCatalogs } from '../ent
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { recordEntityEvent } from '../entities/entityAudit';
 import { identifierChange } from '../externalIdentifiers/identifierHistory';
+import {
+  orIdentifierProblem,
+  requireIdentifierType
+} from '../externalIdentifiers/identifierService';
 import { type ChangeSetHandle, openChangeSet, recordHistory } from '../history/historyService';
 import { toStored } from '../values/valuesOrpc';
 import {
@@ -218,6 +222,9 @@ const createMatched = async (
       values: record.values.filter(value => value.value !== null)
     },
     async (tx, changeSet, entity) => {
+      await orIdentifierProblem(
+        requireIdentifierType(tx, workspace, entity.entity_type_id, system, id)
+      );
       try {
         await tx.externalIdentifiers.add({
           workspace_id: workspace,

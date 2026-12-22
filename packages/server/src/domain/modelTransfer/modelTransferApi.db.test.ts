@@ -84,7 +84,8 @@ const buildModel = async (workspace: string) => {
   const type = await post(workspace, '/entity-types', {
     code: 'product',
     label: 'Product',
-    icon: 'box'
+    icon: 'box',
+    identifier_types: [{ code: 'erp', label: 'ERP', format: 'text' }]
   });
   const family = await post(workspace, `/entity-types/${type.id}/families`, {
     code: 'shirt',
@@ -361,6 +362,40 @@ describe('copying the model between workspaces', () => {
     );
   });
 
+  it('carries identifier types, keeps those older documents omit and refuses to remove used ones', async () => {
+    const erp = { code: 'erp', label: 'ERP', format: 'text' };
+    const type = await post('target', '/entity-types', {
+      code: 'brand',
+      label: 'Brand',
+      identifier_types: [erp]
+    });
+    const document = await exportOf('target');
+    const brand = document.entity_types![0]!;
+    expect(brand.identifier_types).toEqual([erp]);
+
+    delete brand.identifier_types;
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    brand.identifier_types = [
+      { code: 'erp', label: 'ERP number', format: 'digits' },
+      { code: 'gtin', label: 'GTIN', format: 'gtin' }
+    ];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).entity_types![0]!.identifier_types).toEqual(
+      brand.identifier_types
+    );
+
+    const record = await post('target', '/entities', { entity_type_id: type.id });
+    await send('POST', `/workspaces/target/entities/${record.id}/identifiers`, {
+      system: 'erp',
+      identifier: '1'
+    });
+    brand.identifier_types = [];
+    const refused = await preview('target', document);
+    expect(refused.problems).toMatchObject([{ section: 'entity_types', key: 'brand' }]);
+    expect(refused.problems[0]!.message).toContain('in use on 1 record');
+  });
+
   it('updates whether translations need approval, and keeps it when older documents omit it', async () => {
     await post('target', '/locales', { code: 'sv-SE', label: 'Swedish' });
     const document = await exportOf('target');
@@ -562,6 +597,12 @@ describe('copying the model between workspaces', () => {
       columns: [{ column: 'x', attribute_id: extra.id }]
     });
     await post('target', '/roles', { label: 'Spare', capabilities: ['workspace.view'] });
+
+    await post('target', `/entity-types/${type.id}/identifier-types`, {
+      code: 'pim',
+      label: 'PIM',
+      format: 'digits'
+    });
 
     const report = await apply('target', model, { remove: true });
     expect(report).toMatchObject({ applied: true, problems: [] });

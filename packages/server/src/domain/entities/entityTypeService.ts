@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { IdentifierType } from '@hyllahq/api-types/identifierTypes';
 import type { DatabaseAdapter } from '../../db/database';
 import type { EntityTypeDb, FamilyDb } from './db/entitiesDatabase';
 
@@ -11,6 +12,7 @@ export type NewEntityType = {
   baseGroupIds: string[];
   /** Null accepts every asset role, an empty list none. */
   assetRoles: EntityTypeDb['asset_roles'];
+  identifierTypes?: readonly IdentifierType[];
   sortOrder?: number;
 };
 
@@ -37,6 +39,15 @@ export const createEntityTypeWithDefaultFamily = async (
   };
   await tx.entities.createEntityType(entityType);
   await tx.entities.setEntityTypeGroups(input.workspaceId, entityType.id, input.baseGroupIds);
+  for (const { code, label, format } of input.identifierTypes ?? []) {
+    await tx.entities.createIdentifierType({
+      workspace_id: input.workspaceId,
+      entity_type_id: entityType.id,
+      code,
+      label,
+      format
+    });
+  }
 
   const family: FamilyDb = {
     id: randomUUID(),

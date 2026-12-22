@@ -202,7 +202,8 @@ beforeEach(async () => {
   const type = await json('POST', '/entity-types', {
     code: 'product',
     label: 'Product',
-    base_group_ids: [group]
+    base_group_ids: [group],
+    identifier_types: [{ code: 'erp', label: 'ERP', format: 'text' }]
   });
   typeId = type.id;
   familyId = type['default_family_id'] as string;

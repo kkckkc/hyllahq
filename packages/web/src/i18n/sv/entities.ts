@@ -111,5 +111,23 @@ export const entities: Translation<typeof en.entities> = {
   linkedAsset: 'Resurs',
   linksOutOfReach: 'På den här sidan finns {{count}} till på poster som du inte har åtkomst till',
   noDocumentRolesAccepted: 'Typen tar ingen resursroll för dokument.',
-  savedWithNotes: 'Entitetstypen är sparad'
+  savedWithNotes: 'Entitetstypen är sparad',
+  identifierTypes: 'Identifierartyper',
+  identifierTypesHint:
+    'De externa identifierare som poster av den här typen kan ha, till exempel ett ERP-nummer eller ett GTIN. Inga andra godtas, vare sig för hand, via API:et eller vid import. Ändringar sparas direkt.',
+  identifierFormats: { text: 'Valfri text', digits: 'Endast siffror', gtin: 'GTIN' },
+  identifierFormatHint:
+    'Formatet kontrolleras när en identifierare läggs till. Identifierare som poster redan har lämnas som de är.',
+  newIdentifierType: 'Ny identifierartyp',
+  addIdentifierType: 'Lägg till identifierartyp',
+  changeIdentifierType: 'Ändra {{label}}',
+  removeIdentifierType: 'Ta bort {{label}}',
+  usedIdentifierTypesStay:
+    'En typ kan tas bort när ingen post har en sådan identifierare. Välj ett antal för att se posterna.',
+  showRecordsWithIdentifier_one: 'Visa {{count, num}} post med {{label}}',
+  showRecordsWithIdentifier_other: 'Visa {{count, num}} poster med {{label}}',
+  recordsWithIdentifier: 'Poster med {{label}}',
+  recordsWithIdentifierHint: 'En post visas en gång för sig själv och sina varianter.',
+  firstOfRecords: 'De första {{shown, num}} av {{total, num}} poster visas.',
+  undefinedIdentifierType: '{{code}} (inte definierad)'
 };

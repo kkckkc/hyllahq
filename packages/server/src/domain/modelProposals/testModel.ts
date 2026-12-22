@@ -46,6 +46,7 @@ export const testModel = (): ModelDocument => ({
       plugin: null,
       asset_roles: null,
       base_groups: ['basics'],
+      identifier_types: [],
       requirements: []
     },
     {
@@ -56,6 +57,7 @@ export const testModel = (): ModelDocument => ({
       plugin: 'dpp',
       asset_roles: null,
       base_groups: [],
+      identifier_types: [],
       requirements: []
     }
   ],

@@ -393,6 +393,25 @@ const planSteps = ({
     }
   });
 
+  // Before the import sources, which can only create records with identifiers their type takes
+  upserts('entity_types', async ({ db, api }, item) => {
+    if (item.identifier_types === undefined) return;
+    const entity_type_id = await createLookup(db, workspace).typeId(item.code);
+    const stored = await db.entities.listIdentifierTypes(workspace, entity_type_id);
+    const wanted = new Set(item.identifier_types.map(({ code }) => code));
+    for (const type of item.identifier_types) {
+      const mine = stored.find(({ code }) => code === type.code);
+      if (!mine) await api.identifierTypes.create({ workspace, entity_type_id, ...type });
+      else if (mine.label !== type.label || mine.format !== type.format) {
+        await api.identifierTypes.update({ workspace, entity_type_id, ...type });
+      }
+    }
+    for (const { code } of stored) {
+      if (!wanted.has(code)) {
+        await api.identifierTypes.delete({ workspace, entity_type_id, code });
+      }
+    }
+  });
   upserts('entity_types', async ({ db, api }, item) => {
     // Plugin types keep the groups the plugin gave them
     if (item.plugin !== null) return;

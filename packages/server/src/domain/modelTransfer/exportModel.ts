@@ -72,6 +72,10 @@ export const exportModel = async (
   const memberships = await db.attributes.listMemberships(workspace);
   const types = await db.entities.listEntityTypes(workspace);
   const typeGroups = groupedByOwner(await db.entities.listEntityTypeGroups(workspace));
+  const identifierTypes = Map.groupBy(
+    await db.entities.listIdentifierTypes(workspace),
+    identifierType => identifierType.entity_type_id
+  );
   const families: FamilyDb[] = await db.entities.listFamilies(workspace);
   const familyGroups = groupedByOwner(await db.entities.listFamilyGroups(workspace));
   const requirements = await db.requirements.listRequirements(workspace);
@@ -240,6 +244,11 @@ export const exportModel = async (
       plugin: type.plugin,
       asset_roles: type.asset_roles,
       base_groups: (typeGroups.get(type.id) ?? []).map(groupCode),
+      identifier_types: (identifierTypes.get(type.id) ?? []).map(({ code, label, format }) => ({
+        code,
+        label,
+        format
+      })),
       requirements: requirementsOf('entity_type', type.id)
     })),
     families: families.map(family => ({

@@ -122,7 +122,11 @@ beforeEach(async () => {
     await ok<{ id: string }>('POST', `${base}/entity-types`, admin, {
       code: 'product',
       label: 'Product',
-      base_group_ids: []
+      base_group_ids: [],
+      identifier_types: [
+        { code: 'erp', label: 'ERP', format: 'text' },
+        { code: 'gtin', label: 'GTIN', format: 'text' }
+      ]
     })
   ).id;
 });

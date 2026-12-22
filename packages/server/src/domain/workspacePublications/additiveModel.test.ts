@@ -68,6 +68,24 @@ describe('additiveModel', () => {
     expect(document.entity_types?.[0]?.base_groups).toEqual(['basic', 'extra']);
   });
 
+  it('adds identifier types, also to the type of a plugin, and keeps those here', () => {
+    const erp = { code: 'erp', label: 'ERP', format: 'text' as const };
+    const gtin = { code: 'gtin', label: 'GTIN', format: 'gtin' as const };
+    const withTypes = (identifier_types: (typeof erp | typeof gtin)[], plugin: string | null) =>
+      model({
+        ...published,
+        entity_types: [{ ...type('product', ['basic', 'extra']), plugin, identifier_types }]
+      });
+    for (const plugin of [null, 'dpp']) {
+      const mine = withTypes([{ ...erp, label: 'Local' }], plugin);
+      const theirs = withTypes([erp, gtin], plugin);
+      expect(additiveModel(mine, theirs, null).document.entity_types![0]!.identifier_types).toEqual(
+        [{ ...erp, label: 'Local' }, gtin]
+      );
+      expect(additiveModel(mine, theirs, theirs).changed).toBe(false);
+    }
+  });
+
   it('does not bring back what was removed here since the last version', () => {
     const mine = model({
       ...published,

@@ -7,6 +7,7 @@ import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
+import { allowIdentifiers } from '../../db/contract-tests/identifierTypes';
 import { createAdminUser } from '../auth/createAdminUser';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -18,6 +19,7 @@ let db: DatabaseAdapter;
 let app: ReturnType<typeof createApp>;
 let admin: string;
 let member: string;
+let typeId: string;
 let parent: string;
 let variant: string;
 
@@ -76,7 +78,7 @@ beforeEach(async () => {
   admin = await login('admin');
   member = await login('member');
 
-  const typeId = randomUUID();
+  typeId = randomUUID();
   const familyId = randomUUID();
   await db.entities.createEntityType({
     id: typeId,
@@ -88,6 +90,7 @@ beforeEach(async () => {
     created_at: now,
     updated_at: now
   });
+  await allowIdentifiers(db, typeId, 'erp', 'gtin', 'supplier');
   await db.entities.createFamily({
     id: familyId,
     workspace_id: 'default',
@@ -178,5 +181,78 @@ describe('external identifiers API', () => {
       (await call('GET', `${base}/entities/${parent}/identifiers`, undefined, member)).status
     ).toBe(200);
     expect((await call('GET', `${base}/identifiers/erp/1001`, undefined, member)).status).toBe(200);
+  });
+});
+
+describe('identifier types API', () => {
+  const types = (id = typeId) => `${base}/entity-types/${id}/identifier-types`;
+  const gln = { code: 'gln', label: 'GLN', format: 'digits' };
+
+  it('adds, lists with their use, changes and deletes types, and logs it', async () => {
+    expect((await call('POST', types(), gln)).status).toBe(201);
+    expect((await call('POST', types(), gln)).status).toBe(409);
+    expect((await call('POST', types(), { ...gln, code: 'a|b' })).status).toBe(400);
+    expect((await call('POST', types(randomUUID()), gln)).status).toBe(404);
+    await add(parent, 'gln', '1');
+    await add(parent, 'gln', '2');
+    await add(variant, 'gln', '3');
+
+    const changed = await call('PATCH', `${types()}/gln`, { label: 'Location' });
+    expect(await changed.json()).toEqual({ ...gln, label: 'Location' });
+    const list = (await (await call('GET', types())).json()) as { code: string }[];
+    expect(list.at(-1)).toEqual({ ...gln, label: 'Location', usage_count: 2 });
+    const [type] = (await (await call('GET', `${base}/entity-types`)).json()) as {
+      identifier_types: { code: string }[];
+    }[];
+    expect(type!.identifier_types.map(({ code }) => code)).toEqual([
+      'erp',
+      'gtin',
+      'supplier',
+      'gln'
+    ]);
+
+    const refused = await call('DELETE', `${types()}/gln`);
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain('in use on 2 records');
+    expect((await add(parent, 'gln', '4')).status).toBe(200);
+
+    expect((await call('DELETE', `${types()}/supplier`)).status).toBe(200);
+    expect((await call('DELETE', `${types()}/supplier`)).status).toBe(404);
+    expect((await call('PATCH', `${types()}/supplier`, { label: 'x' })).status).toBe(404);
+    const { items } = (await (await call('GET', `${base}/audit`)).json()) as {
+      items: { target_kind: string }[];
+    };
+    expect(items.filter(item => item.target_kind === 'entity_type')).toHaveLength(3);
+  });
+
+  it('refuses identifiers of other types and in another format', async () => {
+    const unknown = await add(parent, 'sku', '1');
+    expect(unknown.status).toBe(400);
+    expect(await unknown.text()).toContain('allowed: erp, gtin, supplier');
+    await call('PATCH', `${types()}/gtin`, { format: 'gtin' });
+    expect((await add(parent, 'gtin', '4006381333932')).status).toBe(400);
+    expect((await add(parent, 'gtin', '4006381333931')).status).toBe(200);
+  });
+
+  it('can be set on the entity type of a plugin', async () => {
+    const id = randomUUID();
+    await db.entities.createEntityType({
+      id,
+      workspace_id: 'default',
+      code: 'dpp.passport',
+      label: 'Passport',
+      plugin: 'dpp',
+      sort_order: 1,
+      created_at: now,
+      updated_at: now
+    });
+    expect((await call('POST', types(id), gln)).status).toBe(201);
+  });
+
+  it('lets anyone read but only administrators change', async () => {
+    expect((await call('GET', types(), undefined, member)).status).toBe(200);
+    expect((await call('POST', types(), gln, member)).status).toBe(403);
+    expect((await call('PATCH', `${types()}/erp`, { label: 'x' }, member)).status).toBe(403);
+    expect((await call('DELETE', `${types()}/erp`, undefined, member)).status).toBe(403);
   });
 });

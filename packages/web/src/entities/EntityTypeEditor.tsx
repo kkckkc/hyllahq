@@ -29,6 +29,7 @@ import {
 } from './entityTypeQueries';
 import styles from './EntityTypesPage.module.css';
 import { assetRolesChanged } from './typeAssetRolesDraft';
+import { IdentifierTypesEditor } from './IdentifierTypesEditor';
 import { RequirementsEditor } from './RequirementsEditor';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -254,7 +255,8 @@ export const EntityTypeEditor = ({
           </p>
         )}
       </section>
-      {/* Criteria are not part of the type, so a plugin's type can have them too */}
+      {/* Neither is part of the type as a plugin gives it, so a plugin's type can have them too */}
+      <IdentifierTypesEditor entityTypeId={entityType.id} editable={canEdit} />
       <CriteriaEditor entityTypeId={entityType.id} editable={canEdit} />
       {adding && (
         <AddAttributesDialog

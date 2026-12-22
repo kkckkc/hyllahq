@@ -14,12 +14,12 @@ import {
 } from '@hyllahq/components/Dialog';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
-import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../channels/channelQueries';
+import { IdentifierSystemSelect } from '../entities/IdentifierSystemSelect';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { transfersKey } from './transferQueries';
@@ -64,7 +64,7 @@ export const ExportDialog = ({
         content_catalog: scope.catalog,
         channel: scope.channel,
         ...(catalog === '' ? {} : { catalog }),
-        ...(system.trim() === '' ? {} : { identifier_system: system.trim() })
+        ...(system === '' ? {} : { identifier_system: system })
       }),
     onSuccess: run => {
       queryClient.invalidateQueries({ queryKey: transfersKey(workspace) });
@@ -163,7 +163,13 @@ export const ExportDialog = ({
             )}
             <Field>
               <FieldLabel>{t('transfers.identifierColumnOptionalEG')}</FieldLabel>
-              <Input value={system} onChange={event => setSystem(event.target.value)} />
+              <IdentifierSystemSelect
+                className={styles.select}
+                aria-label={t('transfers.identifierColumnOptionalEG')}
+                value={system}
+                placeholder={t('transfers.noIdentifierColumn')}
+                onChange={setSystem}
+              />
             </Field>
             {start.error && (
               <p className={styles.error} role="alert">

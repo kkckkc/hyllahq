@@ -7,7 +7,9 @@ const systemSchema = z
   .string()
   .min(1)
   .max(64)
-  .describe('The other system, e.g. erp, gtin, supplier');
+  .describe(
+    'The other system: the code of an identifier type of the entity type, e.g. erp or gtin'
+  );
 const identifierSchema = z.string().min(1).max(256).describe('The id in that system');
 
 const externalIdentifierSchema = z.object({
@@ -41,7 +43,9 @@ export const externalIdentifiersContract = {
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/identifiers',
-        description: 'An identifier is unique within its system, across all entities'
+        description:
+          'An identifier is unique within its system, across all entities. The system must be an ' +
+          'identifier type of the entity type, and the identifier must have its format'
       })
       .input(
         entityParams.extend({

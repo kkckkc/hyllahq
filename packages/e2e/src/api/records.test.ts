@@ -20,6 +20,13 @@ describe.each(drivers)('bulk API on $driver', ({ driver, skip }) => {
     const workspace = 'default';
     const types = await server.api.entityTypes.list({ workspace });
     const product = types.find(type => type.code === 'product')!;
+    await server.api.identifierTypes.create({
+      workspace,
+      entity_type_id: product.id,
+      code: 'e2e',
+      label: 'E2E',
+      format: 'text'
+    });
     const attributes = await server.api.attributes.list({ workspace });
     const text = attributes.find(attribute => attribute.type === 'text' && !attribute.localizable)!;
 

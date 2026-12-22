@@ -108,5 +108,23 @@ export const entities = {
   linkedAsset: 'Asset',
   linksOutOfReach: 'On this page, {{count}} more on records you do not have access to',
   noDocumentRolesAccepted: 'The type accepts no asset role that takes documents.',
-  savedWithNotes: 'The entity type is saved'
+  savedWithNotes: 'The entity type is saved',
+  identifierTypes: 'Identifier types',
+  identifierTypesHint:
+    'The external identifiers records of this type can have, such as an ERP number or a GTIN. No others are accepted, by hand, through the API or in imports. Changes are saved at once.',
+  identifierFormats: { text: 'Any text', digits: 'Digits only', gtin: 'GTIN' },
+  identifierFormatHint:
+    'The format is checked when an identifier is added. Identifiers that records already have stay as they are.',
+  newIdentifierType: 'New identifier type',
+  addIdentifierType: 'Add identifier type',
+  changeIdentifierType: 'Change {{label}}',
+  removeIdentifierType: 'Remove {{label}}',
+  usedIdentifierTypesStay:
+    'A type can be removed once no record has such an identifier. Choose a number to see the records.',
+  showRecordsWithIdentifier_one: 'Show the {{count, num}} record with {{label}}',
+  showRecordsWithIdentifier_other: 'Show the {{count, num}} records with {{label}}',
+  recordsWithIdentifier: 'Records with {{label}}',
+  recordsWithIdentifierHint: 'A record is listed once for itself and its variants.',
+  firstOfRecords: 'The first {{shown, num}} of {{total, num}} records are shown.',
+  undefinedIdentifierType: '{{code}} (not defined)'
 };

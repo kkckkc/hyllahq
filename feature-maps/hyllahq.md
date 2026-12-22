@@ -504,8 +504,10 @@
       for a channel and locale, outdated translations, and attribute values:
       choices for select, multi-select, yes/no and reference attributes (such as a product's brand, named by the
       referenced record's title), and ranges for numbers, measurements and dates. Users
-      add the attributes they filter by from a searchable list; the list is remembered per browser and record type.
-      The filter panel can be hidden into a Filters button that shows how many filters are set. Values can be read in
+      choose which filters show, both the built-in ones and attributes, from a searchable list, and can reset the choice
+      to the default. A hidden filter still shows while it narrows the list.
+      The filter panel can be hidden into a Filters button that shows how many filters are set. The shown filters and
+      whether the panel is hidden are remembered per browser and record type. Values can be read in
       one locale and channel. A product matches when it or one of its variants does. Status, family, category and
       choice values show how many records have them, counted with every other filter applied. Filters are kept in
       the URL and in saved views.
@@ -699,7 +701,9 @@
     - @id:hh.assets.usage
       The asset library shows where each asset is used (record, level and role). Each visible record is labeled
       with a title the user can read or with its record ID if no title is readable. An asset that is still linked
-      cannot be deleted. Unused assets can be listed and deleted in bulk.
+      cannot be deleted. Unused assets can be listed and deleted in bulk. When a user who may delete assets saves an
+      unlink that leaves an asset without links to any record, they are offered to delete it, unless it comes from an
+      external DAM. The asset is kept unless they confirm.
 
     - @id:hh.assets.localized
       Assets carry locale-specific text and files.
@@ -1166,7 +1170,13 @@
       notification. Alerts can be paused.
 
     - @id:hh.integration.external-identifiers
-      Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system.
+      Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system. Only the
+      identifier types of the record's entity type can be used.
+
+    - @id:hh.integration.identifier-types
+      Administrators define per entity type which external identifiers its records can have, each with a code, a label
+      and a format (any text, digits only, or a GTIN with a correct check digit). Others are refused by hand, through
+      the API and in imports. They see how many and which records use a type, and can remove it once none do.
 
     - @id:hh.integration.csv-import
       Users can upload a CSV file or an Excel workbook (.xlsx, choosing the sheet and the row with the column names),
