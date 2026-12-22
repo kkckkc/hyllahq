@@ -2,7 +2,7 @@ import type { ModelDraft } from '@hyllahq/api-types/modelProposalContract';
 import { describe, expect, it } from 'vitest';
 import { diffModel, reconcile } from '../modelTransfer/diffModel';
 import { compileDraft } from './compileDraft';
-import { testModel } from './testModel';
+import { testAttribute, testModel } from './testModel';
 
 const draftOf = (overrides: Partial<ModelDraft> = {}): ModelDraft => ({
   entity_types: [{ code: 'product', label: 'Ignored', existing: true, reference: false }],
@@ -147,5 +147,120 @@ describe('compileDraft', () => {
       { column: 'Titel', reason: 'duplicate' },
       { column: 'Notes', reason: 'no_attribute' }
     ]);
+  });
+
+  describe('with an import source that creates records', () => {
+    const shoesDraft = (create: { entity_type: string; family: string } | null) =>
+      draftOf({
+        families: [{ entity_type: 'product', code: 'shoes', label: 'Shoes', existing: false }],
+        groups: [
+          {
+            code: 'details',
+            label: 'Details',
+            existing: false,
+            entity_type: 'product',
+            families: []
+          },
+          {
+            code: 'shoe_details',
+            label: 'Shoe details',
+            existing: false,
+            entity_type: 'product',
+            families: ['shoes']
+          }
+        ],
+        attributes: [
+          attribute('material'),
+          attribute('colour', 'text', {}, { groups: ['shoe_details'] })
+        ],
+        columns: [
+          column('SKU', null),
+          column('Material', 'material', ['Leather']),
+          column('Colour', 'colour', ['Red'])
+        ],
+        import_source: {
+          code: 'erp',
+          name: 'ERP',
+          match: { column: 'SKU', system: 'erp' },
+          create
+        }
+      });
+    const compiled = (draft: ModelDraft, current = testModel()) => {
+      const { document, unmapped, problems } = compileDraft(current, draft);
+      return {
+        mapped: document.import_sources?.flatMap(s => s.columns.map(c => c.column)),
+        unmapped,
+        problems
+      };
+    };
+
+    it('leaves out attributes that the family of new records does not have', () => {
+      expect(compiled(shoesDraft({ entity_type: 'product', family: 'default' }))).toEqual({
+        mapped: ['Material'],
+        unmapped: [{ column: 'Colour', reason: 'not_in_family' }],
+        problems: []
+      });
+    });
+
+    it('maps attributes of the family, and any when no records are created', () => {
+      const all = { mapped: ['Material', 'Colour'], unmapped: [], problems: [] };
+      expect(compiled(shoesDraft({ entity_type: 'product', family: 'shoes' }))).toEqual(all);
+      expect(compiled(shoesDraft(null))).toEqual(all);
+    });
+
+    it('knows the default family that a new type gets', () => {
+      const draft = shoesDraft({ entity_type: 'article', family: 'default' });
+      draft.entity_types = [
+        { code: 'article', label: 'Article', existing: false, reference: false }
+      ];
+      draft.families[0]!.entity_type = 'article';
+      for (const group of draft.groups) group.entity_type = 'article';
+      expect(compiled(draft)).toEqual({
+        mapped: ['Material'],
+        unmapped: [{ column: 'Colour', reason: 'not_in_family' }],
+        problems: []
+      });
+    });
+
+    it('counts the groups that the workspace already has', () => {
+      const current = testModel();
+      current.attribute_groups!.push({
+        ...current.attribute_groups![0]!,
+        code: 'shoe_details'
+      });
+      current.families!.push({
+        ...current.families![0]!,
+        code: 'shoes',
+        groups: ['shoe_details']
+      });
+      current.attributes!.push(testAttribute('colour', { groups: ['shoe_details'] }));
+      const draftFor = (family: string) => {
+        const draft = shoesDraft({ entity_type: 'product', family });
+        draft.families[0]!.existing = true;
+        draft.groups = draft.groups.filter(group => group.code === 'details');
+        draft.attributes[1] = attribute('colour', 'text', {}, { groups: [], existing: true });
+        return draft;
+      };
+      expect(compiled(draftFor('shoes'), current).mapped).toEqual(['Material', 'Colour']);
+      expect(compiled(draftFor('default'), current)).toEqual({
+        mapped: ['Material'],
+        unmapped: [{ column: 'Colour', reason: 'not_in_family' }],
+        problems: []
+      });
+    });
+
+    it('refuses a source of which the family has none of the attributes', () => {
+      const draft = shoesDraft({ entity_type: 'product', family: 'default' });
+      draft.columns = draft.columns.filter(({ column: name }) => name !== 'Material');
+      const { unmapped, problems } = compiled(draft);
+      expect(unmapped).toEqual([{ column: 'Colour', reason: 'not_in_family' }]);
+      expect(problems).toEqual([
+        {
+          section: 'import_sources',
+          key: 'erp',
+          message: 'None of the columns can be imported'
+        }
+      ]);
+    });
   });
 });

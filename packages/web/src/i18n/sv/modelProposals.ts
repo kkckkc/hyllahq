@@ -64,6 +64,8 @@ export const modelProposals: Translation<typeof en.modelProposals> = {
   unmapped_reference: 'posterna den hänvisar till finns inte än',
   unmapped_needs_unit: 'mått importeras med sin enhet i cellen, till exempel 12 kg',
   unmapped_no_locale: 'ett attribut som översätts behöver ett språk',
+  unmapped_not_in_family:
+    'familjen för nya poster har inte attributet; välj en familj som har det, eller uppdatera bara poster',
   unmapped_duplicate: 'en annan kolumn ger samma värde',
   unmapped_values: 'värdena kan inte läsas som värden för attributet'
 };

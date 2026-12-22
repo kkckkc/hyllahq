@@ -177,7 +177,8 @@ added to it. An item marked `existing` can only gain groups. Types of plugins ca
 
 `import_source` in the draft also saves the columns as an import source. A column is left out, and reported in
 `unmapped_columns`, when its sampled cells cannot be imported as values of its attribute: measurements need their unit
-in the cell, and references need records that exist.
+in the cell, and references need records that exist. When the source creates records, a column is also left out if the
+family of the new records does not have its attribute (`not_in_family`).
 
 ## Delivery credentials
 

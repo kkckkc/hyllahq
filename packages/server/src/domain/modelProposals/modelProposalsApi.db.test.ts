@@ -290,6 +290,26 @@ describe('model proposals', () => {
     expect(source!.columns.map(column => column.column)).not.toContain('Stock');
   });
 
+  it('leaves out columns that another family for new records does not have', async () => {
+    const { draft } = await propose();
+    const planned = await preview(draft);
+    draft.import_source!.create!.family = 'default';
+    const before = await exported();
+    expect((await apply(draft, planned.plan_hash)).applied).toBe(false);
+    expect(await exported()).toEqual(before);
+
+    const report = await preview(draft);
+    expect(report.problems).toEqual([]);
+    expect(report.unmapped_columns).toEqual([
+      { column: 'Brand', reason: 'reference' },
+      { column: 'Colour', reason: 'not_in_family' }
+    ]);
+    expect((await apply(draft, report.plan_hash)).applied).toBe(true);
+    const [source] = (await exported()).import_sources!;
+    expect(source!.create).toMatchObject({ entity_type: 'product', family: 'default' });
+    expect(source!.columns.map(column => column.column)).toEqual(['Name EN', 'Name SV', 'Stock']);
+  });
+
   it('is for those who may edit the schema', async () => {
     const user = await db.auth.createUser({
       id: randomUUID(),
