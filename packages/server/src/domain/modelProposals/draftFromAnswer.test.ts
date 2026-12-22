@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { compileDraft } from './compileDraft';
 import { draftFromAnswer } from './draftFromAnswer';
 import { profileColumns } from './sampleProfile';
 import { proposed, testAnswer, testAttribute, testModel } from './testModel';
@@ -89,6 +90,143 @@ describe('draftFromAnswer', () => {
     expect(tags!.config).toMatchObject({ options: [{ code: 'new' }, { code: 'sale' }] });
     expect(weight!.config).toEqual({ family: 'weight', default_unit: 'kg' });
     expect(score!.config).toEqual({ decimals: 2 });
+  });
+
+  it('keeps values apart that share a shortened label', () => {
+    const [first, second] = [`${'A'.repeat(200)}X`, `${'A'.repeat(200)}Y`];
+    const short = Array.from({ length: 20 }, (_, index) => `Value ${index}`);
+    const { draft } = draftFromAnswer(
+      testAnswer({
+        attributes: [proposed('material', 'select')],
+        columns: [column('Material', 'material')],
+        main: { entity_type: 'product', identifier_column: 'SKU', identifier_system: 'ERP' }
+      }),
+      profileColumns(
+        ['SKU', 'Material'],
+        [...short, first, second].map((value, index) => [`${index}`, value])
+      ),
+      testModel()
+    );
+    const { options } = draft.attributes[0]!.config as {
+      options: { code: string; label: string }[];
+    };
+    const [one, other] = options.slice(-2);
+    expect(one!.label).toBe(other!.label);
+    expect(one!.code).not.toBe(other!.code);
+    expect(draft.attributes[0]!.config).toEqual({ options });
+
+    const { document, problems, unmapped } = compileDraft(testModel(), draft);
+    expect(problems).toEqual([]);
+    expect(unmapped).toEqual([]);
+    expect(document.import_sources![0]!.columns).toMatchObject([
+      { column: 'Material', value_map: { [first!]: one!.code, [second!]: other!.code } }
+    ]);
+  });
+
+  it('maps values to their own options when their codes clash', () => {
+    const { draft } = draftFromAnswer(
+      testAnswer({
+        attributes: [proposed('colour', 'select')],
+        columns: [column('Colour', 'colour')]
+      }),
+      profileColumns(['Colour'], [['Red 2'], ['Red'], ['Red!'], ['red_2']]),
+      empty
+    );
+    expect(draft.columns[0]!.value_map).toEqual({
+      'Red 2': 'red_2',
+      Red: 'red',
+      'Red!': 'red_3',
+      red_2: 'red_2_2'
+    });
+  });
+
+  describe('with the options of an existing attribute', () => {
+    const long = 'A'.repeat(200);
+    const mapped = (
+      options: { code: string; label: string; retired?: boolean }[],
+      ...columns: string[][]
+    ) => {
+      const current = testModel();
+      current.attributes!.push(testAttribute('colour', { type: 'select', config: { options } }));
+      const names = columns.map((_, index) => `Colour ${index}`);
+      const height = Math.max(...columns.map(values => values.length));
+      const { draft, notes } = draftFromAnswer(
+        testAnswer({
+          attributes: [proposed('colour', 'select')],
+          columns: names.map(name => column(name, 'colour'))
+        }),
+        profileColumns(
+          names,
+          Array.from({ length: height }, (_, row) => columns.map(values => values[row] ?? ''))
+        ),
+        current
+      );
+      expect(draft.attributes[0]!.existing).toBe(true);
+      return { maps: draft.columns.map(c => c.value_map), notes };
+    };
+
+    it('matches labels and codes regardless of case, but not retired options', () => {
+      const { maps, notes } = mapped(
+        [
+          { code: 'rd', label: 'Red' },
+          { code: 'bl', label: 'Blue', retired: true }
+        ],
+        ['RED', 'Rd', 'Blue']
+      );
+      expect(maps).toEqual([{ RED: 'rd', Rd: 'rd' }]);
+      expect(notes).toEqual(['colour has no option for: Blue']);
+    });
+
+    it('prefers the option with exactly the label', () => {
+      const { maps, notes } = mapped(
+        [
+          { code: 'country', label: 'US' },
+          { code: 'pronoun', label: 'us' }
+        ],
+        ['US', 'us', 'Us']
+      );
+      expect(maps).toEqual([{ US: 'country', us: 'pronoun' }]);
+      expect(notes).toEqual(['colour has more than one possible match for: Us']);
+    });
+
+    it('does not guess between a label and a code', () => {
+      const { maps, notes } = mapped(
+        [
+          { code: 'red', label: 'Crimson' },
+          { code: 'scarlet', label: 'Red' }
+        ],
+        ['red', 'Red', 'Crimson']
+      );
+      expect(maps).toEqual([{ Red: 'scarlet', Crimson: 'red' }]);
+      expect(notes).toEqual(['colour has more than one possible match for: red']);
+    });
+
+    it('does not guess between options with the same label', () => {
+      const { maps, notes } = mapped(
+        [
+          { code: 'one', label: long },
+          { code: 'two', label: long }
+        ],
+        [`${long}X`, long]
+      );
+      expect(maps).toEqual([{}]);
+      expect(notes).toEqual([
+        `colour has more than one possible match for: ${'A'.repeat(80)}…, ${'A'.repeat(80)}…`
+      ]);
+    });
+
+    it('matches a shortened label only when one value of the file can be meant', () => {
+      const options = [{ code: 'one', label: long }];
+      expect(mapped(options, [`${long}X`]).maps).toEqual([{ [`${long}X`]: 'one' }]);
+      expect(mapped(options, [`${long}X`, `${long}x`]).maps).toEqual([
+        { [`${long}X`]: 'one', [`${long}x`]: 'one' }
+      ]);
+      expect(mapped(options, [`${long}X`, `${long}Y`]).maps).toEqual([{}]);
+      expect(mapped(options, [`${long}X`, long]).maps).toEqual([{ [long]: 'one' }]);
+      const apart = mapped(options, [`${long}X`], [`${long}Y`]);
+      expect(apart.maps).toEqual([{}, {}]);
+      expect(apart.notes).toHaveLength(2);
+    });
   });
 
   it('falls back to simpler types, and says so', () => {
