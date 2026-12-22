@@ -5,7 +5,9 @@ import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { errorMessage } from '../attributes/attributeQueries';
+import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
+import { formatStoredValue, referencedIds } from '../attributeTypes/formatStoredValue';
+import { useRecordNames } from '../attributeTypes/useRecordNames';
 import { currentUserQuery } from '../auth/session';
 import { useCan } from '../auth/workspaceAccess';
 import { membersQuery } from '../members/memberQueries';
@@ -322,7 +324,27 @@ const summaryOf = (entry: AuditEntry) => {
 };
 
 const Changes = ({ entry }: { entry: AuditEntry }) => {
+  const workspace = useWorkspaceId();
   const fields = changedFields(entry.old_value, entry.new_value);
+  // What a value is shown as depends on its attribute; other targets are shown as they are
+  const isValue = entry.target_kind === 'value';
+  const attributes = useQuery({ ...attributesQuery(workspace), enabled: isValue });
+  const attribute = isValue
+    ? attributes.data?.find(item => item.id === entry.target_id)
+    : undefined;
+  const held = fields.filter(({ field }) => field === 'value');
+  const ids = held.map(({ before, after }) => [
+    referencedIds(before, attribute),
+    referencedIds(after, attribute)
+  ]);
+  const resolve = useRecordNames(workspace, {
+    entity: ids.flat().flatMap(found => found.entity),
+    asset: ids.flat().flatMap(found => found.asset)
+  });
+  const show = (field: string, value: unknown) =>
+    isValue && field === 'value'
+      ? formatStoredValue(value, attribute, resolve)
+      : formatValue(value);
   if (fields.length === 0) return <p className={styles.muted}>{t('audit.noFieldChanged')}</p>;
   return (
     <ul className={styles.changes}>
@@ -330,9 +352,9 @@ const Changes = ({ entry }: { entry: AuditEntry }) => {
         <li key={field} className={styles.change}>
           <span className={styles.field}>{field}</span>
           <span className={styles.diff}>
-            {before !== undefined && <del className={styles.old}>{formatValue(before)}</del>}
+            {before !== undefined && <del className={styles.old}>{show(field, before)}</del>}
             {before !== undefined && after !== undefined && <span aria-hidden="true">→</span>}
-            {after !== undefined && <ins className={styles.new}>{formatValue(after)}</ins>}
+            {after !== undefined && <ins className={styles.new}>{show(field, after)}</ins>}
           </span>
         </li>
       ))}

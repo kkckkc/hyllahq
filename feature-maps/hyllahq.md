@@ -634,6 +634,8 @@
       (including which catalogs a record is in), value changes, and changes to workspace members and roles. The log
       also shows security events about the workspace's members and API tokens, such as sign-ins, failed sign-ins,
       lockouts and use of a token from a new address. The installation can limit how long changes are kept.
+      Value changes are written by the type of their attribute, such as prices with their currency, options by label
+      and references by the name of the record or asset, as they are in record history and the merge dialog.
     - @id:hh.catalog.audit-export
       Users who can view the audit log can download it, filtered or for the last 90 days, as CSV or JSON lines.
       Large exports run as a job, and the inbox links to the file when it is ready.

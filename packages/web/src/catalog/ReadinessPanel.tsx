@@ -1,3 +1,4 @@
+import { formatStoredValue } from '../attributeTypes/formatStoredValue';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { EntityTree, EntityTreeItem } from '@hyllahq/api-types/entitiesContract';
@@ -61,32 +62,7 @@ const statusLabel = (status: ReadinessStatus) =>
       ? t('readiness.statusWarning')
       : t('readiness.statusReady');
 
-/** A measurement or price as the channel's templated text writes it, such as "120 g". */
-const amountOf = (value: unknown) => {
-  if (typeof value !== 'object' || value === null || !('amount' in value)) return null;
-  const { amount, unit, currency } = value as {
-    amount: unknown;
-    unit?: unknown;
-    currency?: unknown;
-  };
-  const suffix = unit ?? currency;
-  return suffix === undefined ? null : `${String(amount)} ${String(suffix)}`;
-};
-
-const formatValue = (value: unknown): string => {
-  if (value === null || value === undefined) return '';
-  const amount = amountOf(value);
-  if (amount !== null) return amount;
-  if (Array.isArray(value) && value.length > 0 && value.every(item => amountOf(item) !== null)) {
-    return value.map(item => amountOf(item)).join(', ');
-  }
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  if (Array.isArray(value) && value.every(item => typeof item !== 'object')) {
-    return value.join(', ');
-  }
-  return JSON.stringify(value);
-};
+const formatValue = (value: unknown): string => formatStoredValue(value, undefined);
 
 type Props = {
   entityId: string;

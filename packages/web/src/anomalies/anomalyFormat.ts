@@ -1,33 +1,19 @@
 import type { Anomaly } from '@hyllahq/api-types/anomaliesContract';
+import { formatStoredValue, type ValueAttribute } from '../attributeTypes/formatStoredValue';
 import { format, t } from '../i18n/i18n';
 
-type Config = { options?: { code: string; label: string }[] };
+type Attribute = ValueAttribute | undefined;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** One value of an attribute as text: a number with its unit or currency, or an option label. */
-export const anomalyValue = (value: unknown, config: Config | undefined): string => {
-  if (typeof value === 'boolean') return value ? t('common.yes') : t('common.no');
-  if (typeof value === 'number') return format().number(value, { maximumFractionDigits: 20 });
-  if (typeof value === 'string') {
-    return config?.options?.find(option => option.code === value)?.label ?? value;
-  }
-  if (isRecord(value)) {
-    const amount = Number(value['amount']);
-    const unit = value['unit'] ?? value['currency'];
-    return `${format().number(amount, { maximumFractionDigits: 20 })} ${String(unit)}`;
-  }
-  return '';
-};
-
 /** The suspicious value: of the prices of a record, the one that was flagged. */
-export const flaggedValue = (anomaly: Anomaly, config: Config | undefined) =>
-  anomalyValue(
+export const flaggedValue = (anomaly: Anomaly, attribute: Attribute) =>
+  formatStoredValue(
     Array.isArray(anomaly.value)
       ? anomaly.value.find(price => isRecord(price) && price['currency'] === anomaly.currency)
       : anomaly.value,
-    config
+    attribute
   );
 
 const unitHint = (hint: Anomaly['detail']['unit_hint']) => {
@@ -39,9 +25,9 @@ const unitHint = (hint: Anomaly['detail']['unit_hint']) => {
 };
 
 /** Why a value is listed; what it was compared with is left out for some users. */
-export const anomalyReason = (anomaly: Anomaly, config: Config | undefined): string => {
+export const anomalyReason = (anomaly: Anomaly, attribute: Attribute): string => {
   const { expected, peers, unit_hint } = anomaly.detail;
-  const shown = expected === undefined ? undefined : anomalyValue(expected, config);
+  const shown = expected === undefined ? undefined : formatStoredValue(expected, attribute);
   const reason = (() => {
     switch (anomaly.kind) {
       case 'outlier':

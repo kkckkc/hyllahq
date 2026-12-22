@@ -43,7 +43,8 @@ describe('anomaly texts', () => {
     );
     expect(
       anomalyReason(anomaly({ kind: 'sibling_mismatch', detail: { expected: 'co' } }), {
-        options: [{ code: 'co', label: 'Cotton' }]
+        type: 'select',
+        config: { options: [{ code: 'co', label: 'Cotton' }] }
       })
     ).toBe('The other variants have Cotton.');
   });
