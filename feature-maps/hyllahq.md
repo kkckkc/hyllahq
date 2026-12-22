@@ -590,10 +590,9 @@
       the approver and any API token used. The request keeps the approval attribution even when no values change.
       A value set by hand that changed since it was proposed is flagged and needs an explicit overwrite. Approvers
       are told of submitted requests and authors of decisions in the inbox.
-      Users can also propose category assignments, relations and asset links, including roles, order, visibility,
-      channels and localized alt text. Edits across tabs can be saved or proposed together. The review shows
-      automatic replacements and stale structural requests must be refreshed and resubmitted by their author.
-      Catalogs and identifiers are changed directly.
+      Users can also propose category assignments, relations, asset links (including roles, order, visibility,
+      channels and localized alt text), catalog membership and external identifiers. Edits across tabs can be
+      saved or proposed together. The review shows automatic replacements and stale structural requests must be refreshed and resubmitted by their author.
 
     - @id:hh.catalog.change-history
       Changes to records are kept, including after a record is deleted.

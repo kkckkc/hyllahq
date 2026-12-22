@@ -37893,6 +37893,88 @@
                             "locale",
                             "text"
                           ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "catalog.set"
+                            },
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "catalog_code": {
+                              "type": "string"
+                            },
+                            "mode": {
+                              "enum": [
+                                "inherit",
+                                "include",
+                                "exclude"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entity_id",
+                            "catalog_code",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "identifier.add"
+                            },
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "system": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "identifier": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entity_id",
+                            "system",
+                            "identifier"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "identifier.remove"
+                            },
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "system": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "identifier": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entity_id",
+                            "system",
+                            "identifier"
+                          ]
                         }
                       ]
                     }
@@ -37930,7 +38012,9 @@
                               "relation",
                               "asset",
                               "asset_hidden",
-                              "asset_alt"
+                              "asset_alt",
+                              "catalog",
+                              "identifier"
                             ],
                             "type": "string"
                           },
@@ -38700,6 +38784,71 @@
                           "effective"
                         ]
                       }
+                    },
+                    "catalogs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "workspace": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "mode": {
+                            "enum": [
+                              "inherit",
+                              "include",
+                              "exclude"
+                            ],
+                            "type": "string"
+                          },
+                          "inherited": {
+                            "type": "boolean"
+                          },
+                          "included": {
+                            "type": "boolean"
+                          },
+                          "editable": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "workspace",
+                          "code",
+                          "label",
+                          "mode",
+                          "inherited",
+                          "included",
+                          "editable"
+                        ]
+                      }
+                    },
+                    "identifiers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "system": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "system",
+                          "id",
+                          "created_at"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -38708,7 +38857,9 @@
                     "categories",
                     "channel_categories",
                     "relations",
-                    "assets"
+                    "assets",
+                    "catalogs",
+                    "identifiers"
                   ]
                 }
               }
@@ -39143,6 +39294,88 @@
                             "link_id",
                             "locale",
                             "text"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "catalog.set"
+                            },
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "catalog_code": {
+                              "type": "string"
+                            },
+                            "mode": {
+                              "enum": [
+                                "inherit",
+                                "include",
+                                "exclude"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entity_id",
+                            "catalog_code",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "identifier.add"
+                            },
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "system": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "identifier": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entity_id",
+                            "system",
+                            "identifier"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "identifier.remove"
+                            },
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "system": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "identifier": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entity_id",
+                            "system",
+                            "identifier"
                           ]
                         }
                       ]
@@ -39857,6 +40090,88 @@
                                         "locale",
                                         "text"
                                       ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "catalog.set"
+                                        },
+                                        "entity_id": {
+                                          "type": "string"
+                                        },
+                                        "catalog_code": {
+                                          "type": "string"
+                                        },
+                                        "mode": {
+                                          "enum": [
+                                            "inherit",
+                                            "include",
+                                            "exclude"
+                                          ],
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "entity_id",
+                                        "catalog_code",
+                                        "mode"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "identifier.add"
+                                        },
+                                        "entity_id": {
+                                          "type": "string"
+                                        },
+                                        "system": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64
+                                        },
+                                        "identifier": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 256
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "entity_id",
+                                        "system",
+                                        "identifier"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "identifier.remove"
+                                        },
+                                        "entity_id": {
+                                          "type": "string"
+                                        },
+                                        "system": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64
+                                        },
+                                        "identifier": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 256
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "entity_id",
+                                        "system",
+                                        "identifier"
+                                      ]
                                     }
                                   ]
                                 }
@@ -39875,7 +40190,9 @@
                                         "relation",
                                         "asset",
                                         "asset_hidden",
-                                        "asset_alt"
+                                        "asset_alt",
+                                        "catalog",
+                                        "identifier"
                                       ],
                                       "type": "string"
                                     },
@@ -40387,6 +40704,88 @@
                             "link_id",
                             "locale",
                             "text"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "catalog.set"
+                            },
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "catalog_code": {
+                              "type": "string"
+                            },
+                            "mode": {
+                              "enum": [
+                                "inherit",
+                                "include",
+                                "exclude"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entity_id",
+                            "catalog_code",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "identifier.add"
+                            },
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "system": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "identifier": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entity_id",
+                            "system",
+                            "identifier"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "identifier.remove"
+                            },
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "system": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "identifier": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entity_id",
+                            "system",
+                            "identifier"
                           ]
                         }
                       ]
@@ -40986,6 +41385,88 @@
                                   "locale",
                                   "text"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "catalog.set"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "catalog_code": {
+                                    "type": "string"
+                                  },
+                                  "mode": {
+                                    "enum": [
+                                      "inherit",
+                                      "include",
+                                      "exclude"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "catalog_code",
+                                  "mode"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.add"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.remove"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
                               }
                             ]
                           }
@@ -41004,7 +41485,9 @@
                                   "relation",
                                   "asset",
                                   "asset_hidden",
-                                  "asset_alt"
+                                  "asset_alt",
+                                  "catalog",
+                                  "identifier"
                                 ],
                                 "type": "string"
                               },
@@ -41724,6 +42207,88 @@
                                   "locale",
                                   "text"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "catalog.set"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "catalog_code": {
+                                    "type": "string"
+                                  },
+                                  "mode": {
+                                    "enum": [
+                                      "inherit",
+                                      "include",
+                                      "exclude"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "catalog_code",
+                                  "mode"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.add"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.remove"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
                               }
                             ]
                           }
@@ -41742,7 +42307,9 @@
                                   "relation",
                                   "asset",
                                   "asset_hidden",
-                                  "asset_alt"
+                                  "asset_alt",
+                                  "catalog",
+                                  "identifier"
                                 ],
                                 "type": "string"
                               },
@@ -42246,6 +42813,88 @@
                             "link_id",
                             "locale",
                             "text"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "catalog.set"
+                            },
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "catalog_code": {
+                              "type": "string"
+                            },
+                            "mode": {
+                              "enum": [
+                                "inherit",
+                                "include",
+                                "exclude"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entity_id",
+                            "catalog_code",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "identifier.add"
+                            },
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "system": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "identifier": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entity_id",
+                            "system",
+                            "identifier"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "identifier.remove"
+                            },
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "system": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "identifier": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "entity_id",
+                            "system",
+                            "identifier"
                           ]
                         }
                       ]
@@ -42837,6 +43486,88 @@
                                   "locale",
                                   "text"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "catalog.set"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "catalog_code": {
+                                    "type": "string"
+                                  },
+                                  "mode": {
+                                    "enum": [
+                                      "inherit",
+                                      "include",
+                                      "exclude"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "catalog_code",
+                                  "mode"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.add"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.remove"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
                               }
                             ]
                           }
@@ -42855,7 +43586,9 @@
                                   "relation",
                                   "asset",
                                   "asset_hidden",
-                                  "asset_alt"
+                                  "asset_alt",
+                                  "catalog",
+                                  "identifier"
                                 ],
                                 "type": "string"
                               },
@@ -43531,6 +44264,88 @@
                                   "locale",
                                   "text"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "catalog.set"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "catalog_code": {
+                                    "type": "string"
+                                  },
+                                  "mode": {
+                                    "enum": [
+                                      "inherit",
+                                      "include",
+                                      "exclude"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "catalog_code",
+                                  "mode"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.add"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.remove"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
                               }
                             ]
                           }
@@ -43549,7 +44364,9 @@
                                   "relation",
                                   "asset",
                                   "asset_hidden",
-                                  "asset_alt"
+                                  "asset_alt",
+                                  "catalog",
+                                  "identifier"
                                 ],
                                 "type": "string"
                               },
@@ -44225,6 +45042,88 @@
                                   "locale",
                                   "text"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "catalog.set"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "catalog_code": {
+                                    "type": "string"
+                                  },
+                                  "mode": {
+                                    "enum": [
+                                      "inherit",
+                                      "include",
+                                      "exclude"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "catalog_code",
+                                  "mode"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.add"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.remove"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
                               }
                             ]
                           }
@@ -44243,7 +45142,9 @@
                                   "relation",
                                   "asset",
                                   "asset_hidden",
-                                  "asset_alt"
+                                  "asset_alt",
+                                  "catalog",
+                                  "identifier"
                                 ],
                                 "type": "string"
                               },
@@ -44919,6 +45820,88 @@
                                   "locale",
                                   "text"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "catalog.set"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "catalog_code": {
+                                    "type": "string"
+                                  },
+                                  "mode": {
+                                    "enum": [
+                                      "inherit",
+                                      "include",
+                                      "exclude"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "catalog_code",
+                                  "mode"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.add"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.remove"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
                               }
                             ]
                           }
@@ -44937,7 +45920,9 @@
                                   "relation",
                                   "asset",
                                   "asset_hidden",
-                                  "asset_alt"
+                                  "asset_alt",
+                                  "catalog",
+                                  "identifier"
                                 ],
                                 "type": "string"
                               },
@@ -45633,6 +46618,88 @@
                                   "locale",
                                   "text"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "catalog.set"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "catalog_code": {
+                                    "type": "string"
+                                  },
+                                  "mode": {
+                                    "enum": [
+                                      "inherit",
+                                      "include",
+                                      "exclude"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "catalog_code",
+                                  "mode"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.add"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.remove"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
                               }
                             ]
                           }
@@ -45651,7 +46718,9 @@
                                   "relation",
                                   "asset",
                                   "asset_hidden",
-                                  "asset_alt"
+                                  "asset_alt",
+                                  "catalog",
+                                  "identifier"
                                 ],
                                 "type": "string"
                               },
@@ -46347,6 +47416,88 @@
                                   "locale",
                                   "text"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "catalog.set"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "catalog_code": {
+                                    "type": "string"
+                                  },
+                                  "mode": {
+                                    "enum": [
+                                      "inherit",
+                                      "include",
+                                      "exclude"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "catalog_code",
+                                  "mode"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.add"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier.remove"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "identifier": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "entity_id",
+                                  "system",
+                                  "identifier"
+                                ]
                               }
                             ]
                           }
@@ -46365,7 +47516,9 @@
                                   "relation",
                                   "asset",
                                   "asset_hidden",
-                                  "asset_alt"
+                                  "asset_alt",
+                                  "catalog",
+                                  "identifier"
                                 ],
                                 "type": "string"
                               },

@@ -1,9 +1,7 @@
-import { recordChanges } from '../history/historyService';
-import { identifierChange } from './identifierHistory';
+import { addIdentifier, removeIdentifier } from './identifierService';
 import { externalIdentifiersContract } from '@hyllahq/api-types/externalIdentifiersContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
-import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { visibleTo } from '../workspace/recordAccess';
@@ -44,45 +42,30 @@ const router = base.router({
 
     add: identifiers.add.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      const identifier: ExternalIdentifierDb = {
-        workspace_id: input.workspace,
-        system: input.system,
-        id: input.identifier,
-        entity_id: input.id,
-        created_at: new Date()
-      };
-      try {
-        await context.db.core.transaction(async tx => {
-          await tx.externalIdentifiers.add(identifier);
-          await recordChanges(tx, historyContext(context, input.workspace), [
-            identifierChange(input.id, input.system, input.identifier, false)
-          ]);
-        });
-      } catch (error) {
-        if (error instanceof DatabaseError && error.code === 'unique') {
-          throw new ORPCError('CONFLICT', {
-            message: `Identifier is already in use in system ${input.system}`
-          });
-        }
-        throw error;
-      }
-      return toApi(identifier);
+      return toApi(
+        await context.db.core.transaction(tx =>
+          addIdentifier(
+            tx,
+            historyContext(context, input.workspace),
+            input.id,
+            input.system,
+            input.identifier
+          )
+        )
+      );
     }),
 
     remove: identifiers.remove.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      await context.db.core.transaction(async tx => {
-        const removed = await tx.externalIdentifiers.remove(
-          input.workspace,
+      await context.db.core.transaction(tx =>
+        removeIdentifier(
+          tx,
+          historyContext(context, input.workspace),
           input.id,
           input.system,
           input.identifier
-        );
-        if (!removed) throw new ORPCError('NOT_FOUND', { message: 'Identifier not found' });
-        await recordChanges(tx, historyContext(context, input.workspace), [
-          identifierChange(input.id, input.system, input.identifier, true)
-        ]);
-      });
+        )
+      );
       return { ok: true };
     }),
 

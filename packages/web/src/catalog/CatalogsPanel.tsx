@@ -3,6 +3,7 @@ import { Button } from '@hyllahq/components/Button';
 import { ChevronDownIcon } from '@hyllahq/components/icons';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useStructuralEdits } from '../changes/structuralEdits';
 import { t } from '../i18n/i18n';
 import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
@@ -30,6 +31,7 @@ export const CatalogsPanel = ({
   canEdit: boolean;
   inherited: boolean;
 }) => {
+  const structural = useStructuralEdits();
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const settings = useQuery({
@@ -37,8 +39,16 @@ export const CatalogsPanel = ({
     queryFn: () => api.assortment.settings({ workspace, id: entityId })
   });
   const update = useMutation({
-    mutationFn: ({ catalog, mode }: { catalog: string; mode: AssortmentMode }) =>
-      api.assortment.set({ workspace, id: entityId, catalog, mode }),
+    mutationFn: async ({ catalog, mode }: { catalog: string; mode: AssortmentMode }) => {
+      if (structural)
+        await structural.stage({
+          kind: 'catalog.set',
+          entity_id: entityId,
+          catalog_code: catalog,
+          mode
+        });
+      else await api.assortment.set({ workspace, id: entityId, catalog, mode });
+    },
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['entities'] }),
@@ -55,7 +65,7 @@ export const CatalogsPanel = ({
       ]);
     }
   });
-  const catalogs = settings.data ?? [];
+  const catalogs = structural?.preview?.catalogs ?? settings.data ?? [];
   const modes: AssortmentMode[] = inherited
     ? ['inherit', 'include', 'exclude']
     : ['include', 'exclude'];
