@@ -95,6 +95,12 @@ export const entities = {
   editLevel: 'Edit level {{level}}, {{attributes}}',
   familyAttributesNote:
     'A family has the attributes of the groups you choose, besides those of the base groups of its entity type. The change is kept when you save the family.',
+  primaryIdentifier: 'Primary identifier',
+  primaryIdentifierHint:
+    'Shown below the title of a record instead of its id. Choose an identifier type, or a text attribute that must be unique, has no locales or channels and is not local to a family. A record without a value shows its id. Changes are saved at once.',
+  noPrimaryIdentifier: 'None (show the id)',
+  primaryIdentifierAttribute: '{{label}} (attribute)',
+  primaryIdentifierType: '{{label}} (identifier type)',
   acceptedAssetRoles: 'Accepted asset roles',
   assetRolesHint:
     'The roles in which records of this type, and their variants, can have assets. Assets that are linked already are kept.',

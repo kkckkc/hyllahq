@@ -29489,6 +29489,51 @@
                         },
                         "description": "The external identifiers records of the type can have; no others are accepted"
                       },
+                      "primary_identifier": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "attribute"
+                                  },
+                                  "attribute_id": {
+                                    "type": "string",
+                                    "description": "A unique text attribute without locales or channels that applies to the type"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "attribute_id"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "identifier_type"
+                                  },
+                                  "code": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_-]{1,64}$",
+                                    "description": "An identifier type of the entity type"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "code"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "What is shown to identify records of the type; null shows their id"
+                      },
                       "warnings": {
                         "type": "array",
                         "items": {
@@ -29519,6 +29564,7 @@
                       "default_family_id",
                       "asset_roles",
                       "identifier_types",
+                      "primary_identifier",
                       "sort_order",
                       "created_at",
                       "updated_at"
@@ -29865,6 +29911,51 @@
                       },
                       "description": "The external identifiers records of the type can have; no others are accepted"
                     },
+                    "primary_identifier": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "attribute"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "A unique text attribute without locales or channels that applies to the type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "identifier_type"
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_-]{1,64}$",
+                                  "description": "An identifier type of the entity type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "code"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What is shown to identify records of the type; null shows their id"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -29895,6 +29986,7 @@
                     "default_family_id",
                     "asset_roles",
                     "identifier_types",
+                    "primary_identifier",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -30091,6 +30183,51 @@
                       },
                       "description": "The external identifiers records of the type can have; no others are accepted"
                     },
+                    "primary_identifier": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "attribute"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "A unique text attribute without locales or channels that applies to the type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "identifier_type"
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_-]{1,64}$",
+                                  "description": "An identifier type of the entity type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "code"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What is shown to identify records of the type; null shows their id"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -30121,6 +30258,7 @@
                     "default_family_id",
                     "asset_roles",
                     "identifier_types",
+                    "primary_identifier",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -30430,6 +30568,51 @@
                       },
                       "description": "The external identifiers records of the type can have; no others are accepted"
                     },
+                    "primary_identifier": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "attribute"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "A unique text attribute without locales or channels that applies to the type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "identifier_type"
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_-]{1,64}$",
+                                  "description": "An identifier type of the entity type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "code"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What is shown to identify records of the type; null shows their id"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -30460,6 +30643,339 @@
                     "default_family_id",
                     "asset_roles",
                     "identifier_types",
+                    "primary_identifier",
+                    "sort_order",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entity-types/{id}/primary-identifier": {
+      "put": {
+        "operationId": "entityTypes.setPrimaryIdentifier",
+        "description": "Chooses what identifies the records of the type, also for the entity types of plugins\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "primary_identifier": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "attribute"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "A unique text attribute without locales or channels that applies to the type"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "attribute_id"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "identifier_type"
+                              },
+                              "code": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9_-]{1,64}$",
+                                "description": "An identifier type of the entity type"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "code"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Use null to show the id of the records"
+                  }
+                },
+                "required": [
+                  "primary_identifier"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 130,
+                      "pattern": "^([a-z][a-z0-9_]*\\.)?[a-z][a-z0-9_]*$"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "box",
+                            "tag",
+                            "layers",
+                            "barcode",
+                            "basket",
+                            "bag",
+                            "cart",
+                            "warehouse",
+                            "truck",
+                            "clipboard",
+                            "grid",
+                            "folder",
+                            "file",
+                            "book",
+                            "image",
+                            "palette",
+                            "shirt",
+                            "shoe",
+                            "watch",
+                            "laptop",
+                            "phone",
+                            "wrench",
+                            "chair",
+                            "lamp",
+                            "plant",
+                            "leaf",
+                            "bottle",
+                            "flask",
+                            "gem",
+                            "ruler"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Navigation icon; null uses the default icon"
+                    },
+                    "plugin": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The plugin that owns the type; null for your own types"
+                    },
+                    "base_group_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Groups every family of the type includes"
+                    },
+                    "default_family_id": {
+                      "type": "string"
+                    },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
+                    "identifier_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_-]{1,64}$",
+                            "description": "The system the identifiers belong to, e.g. erp or gtin"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "format": {
+                            "enum": [
+                              "text",
+                              "digits",
+                              "gtin"
+                            ],
+                            "type": "string",
+                            "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label",
+                          "format"
+                        ]
+                      },
+                      "description": "The external identifiers records of the type can have; no others are accepted"
+                    },
+                    "primary_identifier": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "attribute"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "A unique text attribute without locales or channels that applies to the type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "identifier_type"
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_-]{1,64}$",
+                                  "description": "An identifier type of the entity type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "code"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What is shown to identify records of the type; null shows their id"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Soft guards, such as using a group that is local to another family"
+                    },
+                    "sort_order": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workspace",
+                    "code",
+                    "label",
+                    "icon",
+                    "plugin",
+                    "base_group_ids",
+                    "default_family_id",
+                    "asset_roles",
+                    "identifier_types",
+                    "primary_identifier",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -31251,6 +31767,10 @@
                           "title": {
                             "type": "string",
                             "description": "The title of the root record; its id when it has none"
+                          },
+                          "identifier": {
+                            "type": "string",
+                            "description": "The primary identifier the entity type defines, as the record itself has it; left out when it has none"
                           },
                           "variant": {
                             "type": "boolean"
@@ -32087,6 +32607,10 @@
                             "type": "string",
                             "description": "The first text value of the record, key attributes first; its id when it has none"
                           },
+                          "identifier": {
+                            "type": "string",
+                            "description": "The primary identifier the entity type defines, as the record itself has it; left out when it has none"
+                          },
                           "values": {
                             "type": "object",
                             "propertyNames": {
@@ -32608,6 +33132,10 @@
                     },
                     "updated_at": {
                       "type": "string"
+                    },
+                    "identifier": {
+                      "type": "string",
+                      "description": "The primary identifier the entity type defines, as the record itself has it; left out when it has none"
                     },
                     "merged_from": {
                       "type": "object",
@@ -112681,6 +113209,51 @@
                             },
                             "description": "Left as they are when left out"
                           },
+                          "primary_identifier": {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "attribute"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "identifier_type"
+                                      },
+                                      "code": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9_-]{1,64}$"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "code"
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "What identifies the records of the type; left as it is when left out"
+                          },
                           "requirements": {
                             "type": "array",
                             "items": {
@@ -114680,6 +115253,51 @@
                                 ]
                               },
                               "description": "Left as they are when left out"
+                            },
+                            "primary_identifier": {
+                              "anyOf": [
+                                {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "attribute"
+                                        },
+                                        "attribute": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "attribute"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "identifier_type"
+                                        },
+                                        "code": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9_-]{1,64}$"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "code"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "What identifies the records of the type; left as it is when left out"
                             },
                             "requirements": {
                               "type": "array",
@@ -116877,6 +117495,51 @@
                                 ]
                               },
                               "description": "Left as they are when left out"
+                            },
+                            "primary_identifier": {
+                              "anyOf": [
+                                {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "attribute"
+                                        },
+                                        "attribute": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "attribute"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "identifier_type"
+                                        },
+                                        "code": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9_-]{1,64}$"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "code"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "What identifies the records of the type; left as it is when left out"
                             },
                             "requirements": {
                               "type": "array",

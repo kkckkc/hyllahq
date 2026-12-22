@@ -1,3 +1,4 @@
+import { canBePrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
 import type { ModelDocument, ModelItem } from '@hyllahq/api-types/modelTransferContract';
 import { isDeepStrictEqual } from 'node:util';
 import { itemKeys, itemsOf, keyed } from '../modelTransfer/diffModel';
@@ -289,6 +290,21 @@ export const additiveModel = (
       }))
     ];
   }
+  // A new type is identified as published only when the attribute here can do so
+  const attributesHere = keyed(document, 'attributes');
+  const newTypeCodes = new Set(newTypes.map(codeOf));
+  document.entity_types = document.entity_types?.map(type => {
+    const primary = type.primary_identifier;
+    if (!newTypeCodes.has(type.code) || primary?.kind !== 'attribute') return type;
+    const attribute = attributesHere.get(primary.attribute);
+    const applies =
+      attribute !== undefined &&
+      canBePrimaryIdentifier(attribute) &&
+      attribute.scope.kind !== 'family' &&
+      (attribute.scope.kind !== 'entity_type' || attribute.scope.code === type.code);
+    return applies ? type : { ...type, primary_identifier: null };
+  });
+
   const newRelationTypes = missingFrom(
     current.relation_types ?? [],
     published.relation_types ?? [],

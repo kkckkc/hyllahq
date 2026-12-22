@@ -98,6 +98,12 @@ export const entities: Translation<typeof en.entities> = {
   editLevel: 'Redigera nivå {{level}}, {{attributes}}',
   familyAttributesNote:
     'En familj har attributen i grupperna du väljer, utöver dem i entitetstypens grundgrupper. Ändringen sparas när du sparar familjen.',
+  primaryIdentifier: 'Primär identifierare',
+  primaryIdentifierHint:
+    'Visas under postens titel i stället för dess id. Välj en identifierartyp, eller ett textattribut som måste vara unikt, saknar språk och kanaler och inte är lokalt för en familj. En post utan värde visar sitt id. Ändringar sparas direkt.',
+  noPrimaryIdentifier: 'Ingen (visa id)',
+  primaryIdentifierAttribute: '{{label}} (attribut)',
+  primaryIdentifierType: '{{label}} (identifierartyp)',
   acceptedAssetRoles: 'Tillåtna resursroller',
   assetRolesHint:
     'De roller som poster av den här typen, och deras varianter, kan ha resurser i. Resurser som redan är länkade behålls.',

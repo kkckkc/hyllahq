@@ -13,7 +13,7 @@ import { assetKindSchema } from './assetsContract';
 import { capabilitySchema } from './permissions';
 import { typeAssetRolesSchema } from './allowedAssetRoles';
 import { entityTypeIconSchema } from './entityTypeIcons';
-import { identifierTypeSchema } from './identifierTypes';
+import { identifierTypeCodeSchema, identifierTypeSchema } from './identifierTypes';
 import { criterionKinds } from './quality';
 import { ruleModes } from './rulesContract';
 import { attributeColumnSchema, linkColumnSchema, matchSchema } from './transfersContract';
@@ -82,6 +82,14 @@ export const modelSectionSchemas = {
       .array(identifierTypeSchema)
       .optional()
       .describe('Left as they are when left out'),
+    primary_identifier: z
+      .discriminatedUnion('kind', [
+        z.object({ kind: z.literal('attribute'), attribute: code }),
+        z.object({ kind: z.literal('identifier_type'), code: identifierTypeCodeSchema })
+      ])
+      .nullable()
+      .optional()
+      .describe('What identifies the records of the type; left as it is when left out'),
     requirements: z.array(requirementSchema)
   }),
   families: z.object({

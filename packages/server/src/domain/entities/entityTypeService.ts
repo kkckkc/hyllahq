@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { IdentifierType } from '@hyllahq/api-types/identifierTypes';
+import type { IdentifierType, PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
 import type { DatabaseAdapter } from '../../db/database';
 import type { EntityTypeDb, FamilyDb } from './db/entitiesDatabase';
 
@@ -13,6 +13,7 @@ export type NewEntityType = {
   /** Null accepts every asset role, an empty list none. */
   assetRoles: EntityTypeDb['asset_roles'];
   identifierTypes?: readonly IdentifierType[];
+  primaryIdentifier?: PrimaryIdentifier;
   sortOrder?: number;
 };
 
@@ -47,6 +48,13 @@ export const createEntityTypeWithDefaultFamily = async (
       label,
       format
     });
+  }
+  if (input.primaryIdentifier) {
+    await tx.entities.setPrimaryIdentifier(
+      input.workspaceId,
+      entityType.id,
+      input.primaryIdentifier
+    );
   }
 
   const family: FamilyDb = {

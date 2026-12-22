@@ -5,7 +5,7 @@ import type {
   FacetValue
 } from '@hyllahq/api-types/entitiesContract';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
-import type { IdentifierType } from '@hyllahq/api-types/identifierTypes';
+import type { IdentifierType, PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
 import type { ListingStatus, SignalKind } from '@hyllahq/api-types/signalsContract';
 
 export type EntityTypeDb = {
@@ -29,6 +29,9 @@ export type IdentifierTypeDb = IdentifierType & {
   entity_type_id: string;
   sort_order: number;
 };
+
+/** What identifies the records of an entity type; types without a choice have none. */
+export type PrimaryIdentifierDb = { entity_type_id: string; identifier: PrimaryIdentifier };
 
 export type FamilyDb = {
   id: string;
@@ -221,6 +224,21 @@ export const MIN_INDEXED_QUERY = 3;
 /** Escapes `%`, `_` and the escape character itself, for `LIKE ... ESCAPE '\'`. */
 export const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 
+/** A stored primary identifier, of which one of the two is set. */
+export type PrimaryIdentifierRow = {
+  entity_type_id: string;
+  attribute_id: string | null;
+  identifier_type_code: string | null;
+};
+
+export const mapPrimaryIdentifier = (row: PrimaryIdentifierRow): PrimaryIdentifierDb => ({
+  entity_type_id: row.entity_type_id,
+  identifier:
+    row.attribute_id === null
+      ? { kind: 'identifier_type', code: row.identifier_type_code! }
+      : { kind: 'attribute', attribute_id: row.attribute_id }
+});
+
 /** An attribute group attached to an entity type (a base group) or to a family. */
 export type GroupLinkDb = { owner_id: string; group_id: string };
 
@@ -257,6 +275,24 @@ export type EntitiesDatabase = {
   deleteIdentifierType(workspaceId: string, entityTypeId: string, code: string): Promise<boolean>;
   /** How many entities of the type, variants and archived ones too, have identifiers per system. */
   countIdentifierUse(workspaceId: string, entityTypeId: string): Promise<Map<string, number>>;
+
+  listPrimaryIdentifiers(workspaceId: string): Promise<PrimaryIdentifierDb[]>;
+  /** Null removes it. Throws a `foreign` DatabaseError for an unknown attribute or identifier type. */
+  setPrimaryIdentifier(
+    workspaceId: string,
+    entityTypeId: string,
+    identifier: PrimaryIdentifier | null
+  ): Promise<void>;
+  /**
+   * The primary identifier of each of these entities that has one itself, by entity id: the shared
+   * value of the attribute, unless its family lacks it or it is out of `value_reach`, or the
+   * oldest external identifier of the type. Inherited values are left out.
+   */
+  primaryIdentifiersOf(
+    workspaceId: string,
+    ids: readonly string[],
+    filter: Pick<EntityMatchFilter, 'value_reach'>
+  ): Promise<Map<string, string>>;
 
   listFamilies(workspaceId: string, entityTypeId?: string): Promise<FamilyDb[]>;
   getFamily(workspaceId: string, id: string): Promise<FamilyDb | null>;

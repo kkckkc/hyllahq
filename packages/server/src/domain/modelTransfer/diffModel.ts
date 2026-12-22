@@ -320,8 +320,13 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
       const mine = existing.types.get(type.code);
       // Documents exported before identifier types were added leave the target's alone
       const identifier_types = type.identifier_types ?? mine?.identifier_types ?? [];
+      const primary_identifier =
+        type.primary_identifier === undefined ? mine?.primary_identifier : type.primary_identifier;
+      const identified = primary_identifier === undefined ? {} : { primary_identifier };
       // They are the workspace's own, also on the type of a plugin
-      if (mine && mine.plugin !== null) return [{ ...mine, identifier_types }];
+      if (mine && mine.plugin !== null) {
+        return [{ ...mine, identifier_types, ...identified }];
+      }
       if (type.plugin !== null) {
         needsPlugin('entity_types', type.code);
         return [];
@@ -341,6 +346,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
                 ],
           base_groups: withLocal(type.base_groups, mine?.base_groups, local.groups),
           identifier_types,
+          ...identified,
           requirements: localRequirements(mine?.requirements, type.requirements)
         }
       ];

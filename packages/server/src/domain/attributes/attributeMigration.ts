@@ -1,3 +1,4 @@
+import { primaryIdentifierProblem } from '../entities/primaryIdentifier';
 import { CellError } from '@hyllahq/api-types/attributeTypes/definition';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { isDeepStrictEqual } from 'node:util';
@@ -156,6 +157,15 @@ const plan = async (
       }
     }
   }
+
+  const identifierProblem = await primaryIdentifierProblem(db, workspaceId, attribute, {
+    ...attribute,
+    type,
+    config,
+    localizable,
+    scopable
+  });
+  if (identifierProblem) blocked(identifierProblem);
 
   const entityIds = await db.values.listAttributeEntityIds(workspaceId, attribute.id);
   const candidates = (await db.values.listCandidates(workspaceId, entityIds)).filter(

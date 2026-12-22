@@ -2,7 +2,7 @@ import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { typeAssetRolesSchema } from './allowedAssetRoles';
 import { entityTypeIconSchema } from './entityTypeIcons';
-import { identifierTypeSchema } from './identifierTypes';
+import { identifierTypeSchema, primaryIdentifierSchema } from './identifierTypes';
 import { z } from 'zod';
 
 const simpleCode = '[a-z][a-z0-9_]*';
@@ -39,6 +39,9 @@ const entityTypeSchema = z.object({
   identifier_types: z
     .array(identifierTypeSchema)
     .describe('The external identifiers records of the type can have; no others are accepted'),
+  primary_identifier: primaryIdentifierSchema
+    .nullable()
+    .describe('What is shown to identify records of the type; null shows their id'),
   warnings: z
     .array(z.string())
     .optional()
@@ -132,6 +135,22 @@ export const entityTypesContract = {
                 'takes them stop being required, which `warnings` tells'
             ),
           sort_order: z.number().int().optional()
+        })
+      )
+      .output(entityTypeSchema),
+    setPrimaryIdentifier: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/entity-types/{id}/primary-identifier',
+        description:
+          'Chooses what identifies the records of the type, also for the entity types of plugins'
+      })
+      .input(
+        idParams.extend({
+          primary_identifier: primaryIdentifierSchema
+            .nullable()
+            .describe('Use null to show the id of the records')
         })
       )
       .output(entityTypeSchema)

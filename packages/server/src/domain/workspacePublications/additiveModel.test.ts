@@ -86,6 +86,26 @@ describe('additiveModel', () => {
     }
   });
 
+  it('takes the primary identifier of a new type only when the attribute here can identify records', () => {
+    const sku = (config: Record<string, unknown>) => ({
+      ...attribute('sku', ['basic'], 'text', config),
+      localizable: false
+    });
+    const primary_identifier = { kind: 'attribute' as const, attribute: 'sku' };
+    const theirs = model({
+      ...published,
+      attributes: [sku({ unique: true })],
+      entity_types: [{ ...type('product', ['basic']), primary_identifier }]
+    });
+    const added = (mine: typeof published) =>
+      additiveModel(mine, theirs, null).document.entity_types![0]!.primary_identifier;
+    expect(added(empty)).toEqual(primary_identifier);
+    expect(added(model({ ...empty, attributes: [sku({})] }))).toBeNull();
+    // A type that is here keeps its own choice
+    const mine = model({ ...theirs, entity_types: [type('product', ['basic'])] });
+    expect(added(mine)).toBeUndefined();
+  });
+
   it('does not bring back what was removed here since the last version', () => {
     const mine = model({
       ...published,
