@@ -8,9 +8,11 @@ export const threadPlace = (
   thread: Pick<CommentThread, 'attribute_id' | 'locale' | 'catalog' | 'channel'>,
   attributes: readonly Attribute[],
   catalogs: readonly { code: string; label: string }[],
-  channels: readonly { code: string; label: string }[]
+  channels: readonly { code: string; label: string }[],
+  /** What to call the record itself; "The record" when not given */
+  recordName?: string
 ) => {
-  if (thread.attribute_id === null) return t('comments.theRecord');
+  if (thread.attribute_id === null) return recordName ?? t('comments.theRecord');
   return [
     attributes.find(attribute => attribute.id === thread.attribute_id)?.label ??
       thread.attribute_id,

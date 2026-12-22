@@ -1057,7 +1057,9 @@ export const EntityDetailPage = ({
         <div className={styles.tabContent}>
           {tab === 'comments' ? (
             <CommentsPanel
+              entityTypeId={entityTypeId}
               entityId={entityId}
+              recordTitle={title}
               selection={comments ?? 'all'}
               threadId={thread}
               threads={threads}
@@ -1065,13 +1067,6 @@ export const EntityDetailPage = ({
               catalogs={catalogs.data ?? []}
               channels={channelList}
               cellOf={attribute => valueCell(attribute, locale, scope)}
-              onShow={shown => {
-                if (shown.locale !== '*') setLocale(shown.locale);
-                if (shown.attribute_id !== null) {
-                  setScope({ catalog: shown.catalog, channel: shown.channel });
-                }
-                showComments(shown.attribute_id ?? 'record', shown.id);
-              }}
               onShowAll={() => showComments('all')}
             />
           ) : tab === 'history' ? (

@@ -27,7 +27,7 @@ test('discusses a value from the record page and the inbox', async ({ page, brow
 
   await page.goto(`/default/catalog/${typeId}/${id}`);
   await page.getByRole('button', { name: /^Comment: Brand\./ }).click();
-  const panel = page.getByRole('complementary', { name: 'Comments' });
+  const panel = page.getByRole('region', { name: 'Comments' });
   const field = panel.getByRole('combobox', { name: /^New comment on Brand/ });
   await field.pressSequentially('Is this the right brand? @Commen');
   await panel.getByRole('option', { name: displayName }).click();
@@ -56,6 +56,6 @@ test('discusses a value from the record page and the inbox', async ({ page, brow
 
   await details.getByRole('link', { name: 'Open in editor' }).click();
   await expect(other).toHaveURL(/comments=/);
-  await expect(other.getByRole('complementary', { name: 'Comments' })).toContainText('Yes, it is.');
+  await expect(other.getByRole('region', { name: 'Comments' })).toContainText('Yes, it is.');
   await context.close();
 });
