@@ -129,6 +129,8 @@ export const catalog: Translation<typeof en.catalog> = {
   noCategorizedRecords: 'Inga kategoriserade poster',
   noValues: 'Inga värden',
   filters: 'Filter',
+  emptyValue: '(tomt)',
+  aMember: 'En teammedlem',
   nothingDiffers: 'Inget skiljer sig.',
   alreadyAsItWas: 'Redan som det var',
   versionRestored: 'Versionen återställd',

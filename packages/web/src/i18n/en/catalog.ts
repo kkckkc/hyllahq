@@ -126,6 +126,8 @@ export const catalog = {
   noCategorizedRecords: 'No categorized records',
   noValues: 'No values',
   filters: 'Filters',
+  emptyValue: '(empty)',
+  aMember: 'A team member',
   nothingDiffers: 'Nothing differs.',
   alreadyAsItWas: 'Already as it was',
   versionRestored: 'Version restored',

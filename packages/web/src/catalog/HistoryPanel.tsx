@@ -3,10 +3,16 @@ import { Button } from '@hyllahq/components/Button';
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { actorKind, groupByDay, timeLabel } from '../audit/auditDisplay';
+import { currentUserQuery } from '../auth/session';
+import { useCan } from '../auth/workspaceAccess';
+import { hueOf, initialsOf } from '../home/actorAvatar';
+import { membersQuery } from '../members/memberQueries';
 import { invalidateAssetData } from '../assets/assetCache';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
+import type { HistoryChange, HistoryVersion } from '@hyllahq/api-types/historyContract';
 import { describeChange } from './historyChanges';
 import styles from './HistoryPanel.module.css';
 import {
@@ -18,28 +24,70 @@ import {
 import { relativeTime } from './relativeTime';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
+const GROUPS: { key: string; kinds: HistoryChange['kind'][]; title: () => string }[] = [
+  { key: 'record', kinds: ['field'], title: () => t('common.record') },
+  { key: 'values', kinds: ['value'], title: () => t('common.values') },
+  {
+    key: 'classification',
+    kinds: ['catalog', 'category', 'relation'],
+    title: () => t('catalog.classification')
+  },
+  { key: 'identifiers', kinds: ['identifier'], title: () => t('catalog.identifiers') },
+  {
+    key: 'assets',
+    kinds: ['asset', 'asset_hidden', 'asset_alt'],
+    title: () => t('common.assets')
+  },
+  { key: 'conflicts', kinds: ['conflict'], title: () => t('common.conflicts') }
+];
+
 const Changes = ({
   changes,
   attributeName
 }: {
-  changes: Parameters<typeof describeChange>[0][];
+  changes: HistoryChange[];
   attributeName: (id: string) => string;
 }) => {
-  if (changes.length === 0) return <p className={styles.muted}>{t('catalog.nothingDiffers')}</p>;
+  if (changes.length === 0) return <p className={styles.nothing}>{t('catalog.nothingDiffers')}</p>;
   return (
-    <ul className={styles.changes}>
-      {changes.map(change => {
-        const line = describeChange(change, { attribute: attributeName });
+    <>
+      {GROUPS.map(group => {
+        const lines = changes
+          .filter(change => group.kinds.includes(change.kind))
+          .map(change => ({
+            key: `${change.kind}:${change.target_key}`,
+            line: describeChange(change, { attribute: attributeName })
+          }));
+        if (lines.length === 0) return null;
         return (
-          <li key={`${change.kind}:${change.target_key}`}>
-            <span className={styles.label}>{line.label}</span>{' '}
-            {line.before !== undefined && <span className={styles.old}>{line.before}</span>}
-            {line.before !== undefined && line.after !== undefined && ' → '}
-            {line.after !== undefined && <span>{line.after}</span>}
-          </li>
+          <section key={group.key} className={styles.group} aria-label={group.title()}>
+            <div className={styles.groupHead}>
+              <h3 className={styles.groupTitle}>{group.title()}</h3>
+              <span className={styles.muted}>
+                {t('catalog.changeCount', { count: lines.length })}
+              </span>
+            </div>
+            <ul className={styles.changes}>
+              {lines.map(({ key, line }) => (
+                <li key={key} className={styles.change}>
+                  <span className={styles.label}>{line.label}</span>
+                  <span className={styles.diff}>
+                    <span className={styles.old} data-empty={line.before === undefined}>
+                      <span aria-hidden="true">− </span>
+                      {line.before ?? t('catalog.emptyValue')}
+                    </span>
+                    <span className={styles.new} data-empty={line.after === undefined}>
+                      <span aria-hidden="true">+ </span>
+                      {line.after ?? t('catalog.emptyValue')}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
         );
       })}
-    </ul>
+    </>
   );
 };
 
@@ -57,12 +105,26 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
 
   const versions = useQuery(historyListQuery(workspace, entityId, page));
   const attributes = useQuery(attributesQuery(workspace));
+  const canSeeMembers = useCan('members.manage');
+  const members = useQuery({ ...membersQuery(workspace), enabled: canSeeMembers });
+  const user = useQuery(currentUserQuery);
+  const whoOf = (version: HistoryVersion) => {
+    const kind = actorKind(version);
+    if (version.actor === null) return version.job ?? t('common.system');
+    if (kind === 'token') return version.token ?? t('audit.actorToken');
+    return (
+      members.data?.find(member => member.user_id === version.actor)?.display_name ??
+      (version.actor === user.data?.id ? user.data.display_name : undefined) ??
+      t('catalog.aMember')
+    );
+  };
   const attributeName = (id: string) =>
     (attributes.data ?? []).find(attribute => attribute.id === id)?.label ?? id;
 
   const [from, to] = [...selected].sort((a, b) => a - b);
   const comparing = from !== undefined && to !== undefined;
   const single = selected.length === 1 ? selected[0] : undefined;
+  const chosen = versions.data?.items.find(version => version.sequence === single);
   const detail = useQuery({
     ...historyVersionQuery(workspace, entityId, single ?? 0),
     enabled: single !== undefined
@@ -98,46 +160,78 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
     canEdit &&
     versions.data?.items.find(version => version.sequence === sequence)?.restorable !== false;
 
+  const latest = versions.data?.items[0]?.sequence;
   const total = versions.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
 
   return (
     <div className={styles.panel}>
       <div className={styles.list}>
-        <ul className={styles.items} aria-label={t('catalog.versions')}>
-          {(versions.data?.items ?? []).map(version => (
-            <li
-              key={version.sequence}
-              className={styles.row}
-              data-selected={selected.includes(version.sequence)}
-            >
-              <input
-                type="checkbox"
-                aria-label={t('catalog.selectVersion', { sequence: version.sequence })}
-                checked={selected.includes(version.sequence)}
-                onChange={() => toggle(version.sequence)}
-              />
-              <button
-                type="button"
-                className={styles.rowText}
-                onClick={() => setSelected([version.sequence])}
-              >
-                <span className={styles.sequence}>
-                  {t('catalog.version', { sequence: version.sequence })}
-                </span>
-                <span className={styles.muted}>
-                  {relativeTime(version.created_at)} ·{' '}
-                  {t('catalog.changeCount', { count: version.change_count })}
-                  {version.message ? ` · ${version.message}` : ''}
-                  {version.token === null ? '' : t('catalog.apiToken', { token: version.token })}
-                  {version.merged_record === null
-                    ? ''
-                    : t('catalog.ofMergedRecord', { merged_record: version.merged_record })}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {groupByDay(versions.data?.items ?? [], new Date()).map(group => (
+          <div key={group.day}>
+            <div className={styles.day}>{group.day}</div>
+            <ul className={styles.items} aria-label={`${t('catalog.versions')} · ${group.day}`}>
+              {group.entries.map(version => {
+                const who = whoOf(version);
+                const kind = actorKind(version);
+                const isSelected = selected.includes(version.sequence);
+                return (
+                  <li
+                    key={version.sequence}
+                    className={styles.row}
+                    data-selected={isSelected}
+                    data-current={version.sequence === latest}
+                  >
+                    <input
+                      type="checkbox"
+                      aria-label={t('catalog.selectVersion', { sequence: version.sequence })}
+                      checked={isSelected}
+                      onChange={() => toggle(version.sequence)}
+                    />
+                    <button
+                      type="button"
+                      className={styles.rowButton}
+                      aria-pressed={isSelected}
+                      onClick={() => setSelected([version.sequence])}
+                    >
+                      <span
+                        className={styles.avatar}
+                        data-kind={kind}
+                        style={
+                          kind === 'person'
+                            ? { background: `oklch(0.5 0.1 ${hueOf(who)})` }
+                            : undefined
+                        }
+                        aria-hidden="true"
+                      >
+                        {initialsOf(who)}
+                      </span>
+                      <span className={styles.rowText}>
+                        <span className={styles.rowHead}>
+                          <span className={styles.sequence}>{`v${version.sequence}`}</span>
+                          <span className={styles.who}>{who}</span>
+                          {kind !== 'person' && (
+                            <span className={styles.tag}>
+                              {kind === 'token' ? t('audit.actorToken') : t('audit.actorSystem')}
+                            </span>
+                          )}
+                        </span>
+                        <span className={styles.summary}>
+                          {t('catalog.changeCount', { count: version.change_count })}
+                          {version.message ? ` · ${version.message}` : ''}
+                          {version.merged_record === null
+                            ? ''
+                            : t('catalog.ofMergedRecord', { merged_record: version.merged_record })}
+                        </span>
+                      </span>
+                      <span className={styles.time}>{timeLabel(version.created_at)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
         {versions.isSuccess && total === 0 && (
           <p className={styles.empty}>{t('catalog.thisRecordHasNoVersions')}</p>
         )}
@@ -166,14 +260,26 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
 
       <section className={styles.detail} aria-label={t('catalog.versionDetails')}>
         {selected.length === 0 && (
-          <p className={styles.muted}>{t('catalog.selectAVersionToSee')}</p>
+          <p className={styles.nothing}>{t('catalog.selectAVersionToSee')}</p>
         )}
         {single !== undefined && (
           <>
             <div className={styles.detailHead}>
-              <h2 className={styles.detailTitle}>{t('catalog.version2', { single })}</h2>
+              <div className={styles.detailTitles}>
+                <h2 className={styles.detailTitle}>{t('catalog.version2', { single })}</h2>
+                {chosen && (
+                  <span className={styles.muted}>
+                    {whoOf(chosen)} · {relativeTime(chosen.created_at)}
+                  </span>
+                )}
+              </div>
+              {detail.data && (
+                <span className={styles.muted}>
+                  {t('catalog.changeCount', { count: detail.data.changes.length })}
+                </span>
+              )}
               {canRestore(single) && (
-                <Button variant="outline" tone="neutral" onClick={() => setRestoring(single)}>
+                <Button onClick={() => setRestoring(single)}>
                   {t('catalog.restoreThisVersion')}
                 </Button>
               )}
@@ -184,11 +290,18 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
         {comparing && (
           <>
             <div className={styles.detailHead}>
-              <h2 className={styles.detailTitle}>
-                {t('catalog.versionComparedWithVersion', { from, to })}
-              </h2>
+              <div className={styles.detailTitles}>
+                <h2 className={styles.detailTitle}>
+                  {t('catalog.versionComparedWithVersion', { from, to })}
+                </h2>
+              </div>
+              {comparison.data && (
+                <span className={styles.muted}>
+                  {t('catalog.changeCount', { count: comparison.data.changes.length })}
+                </span>
+              )}
               {canRestore(from) && (
-                <Button variant="outline" tone="neutral" onClick={() => setRestoring(from)}>
+                <Button onClick={() => setRestoring(from)}>
                   {t('catalog.restoreVersion', { from })}
                 </Button>
               )}
