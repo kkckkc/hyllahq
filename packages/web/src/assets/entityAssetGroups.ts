@@ -1,3 +1,4 @@
+import { resolveAlt } from '@hyllahq/api-types/altText';
 import { t } from '../i18n/i18n';
 import { ASSET_CONTENT_TYPES, type AssetKind } from '@hyllahq/api-types/assetsContract';
 import type { AssetRole, EntityAsset } from '@hyllahq/api-types/assetLinksContract';
@@ -86,9 +87,11 @@ export const LOCALISED_NOUN: Record<AssetKind, string> = {
   }
 };
 
-/** Whether the link has alt text, a caption or a language version in the locale. */
+/** Whether the link has alt text (its own or the default of the image), a caption or a language version in the locale. */
 export const hasLocalised = (item: EntityAsset, locale: string) => {
-  if (item.asset.kind === 'image') return (item.alt[locale] ?? '').trim() !== '';
+  if (item.asset.kind === 'image') {
+    return resolveAlt(item.alt, item.asset.default_alt, locale, []) !== null;
+  }
   const purpose = item.asset.kind === 'video' ? 'caption' : 'version';
   return item.asset.locale_files.some(file => file.purpose === purpose && file.locale === locale);
 };
@@ -96,21 +99,3 @@ export const hasLocalised = (item: EntityAsset, locale: string) => {
 /** The locales without alt text, caption or language version for a link, in the order given. */
 export const missingLocalesOf = (item: EntityAsset, locales: readonly string[]) =>
   locales.filter(locale => !hasLocalised(item, locale));
-
-/**
- * The alt text a locale shows: its own, else that of the first locale of its fallback chain that
- * has one. `from` is that locale, or null when the text is the locale's own or there is none.
- */
-export const altFor = (
-  alt: Readonly<Record<string, string>>,
-  locale: string,
-  chain: readonly string[]
-) => {
-  for (const code of [locale, ...chain]) {
-    const text = alt[code];
-    if (text !== undefined && text.trim() !== '') {
-      return { text, from: code === locale ? null : code };
-    }
-  }
-  return { text: '', from: null };
-};

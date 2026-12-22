@@ -39,6 +39,7 @@ export const publishedAsset = async (
   const asset = await db.assets.getAsset(workspace, id);
   if (asset === null) return null;
   const files = await db.assets.listLocaleFiles(workspace, [id]);
+  const alts = asset.kind === 'image' ? await db.assets.listDefaultAlt(workspace, [id]) : [];
   return {
     name: asset.name,
     kind: asset.kind,
@@ -68,6 +69,9 @@ export const publishedAsset = async (
             missing: asset.dam.missing
           }
         }),
+    ...(alts.length === 0
+      ? {}
+      : { alt: Object.fromEntries(alts.map(alt => [alt.locale, alt.text])) }),
     locale_files: files.map(file => ({
       purpose: file.purpose,
       locale: file.locale,
@@ -166,6 +170,7 @@ export const capturePublication = async (
     if (asset === null) return false;
     assets.set(id, asset);
     for (const file of asset.locale_files) needs.locales.add(file.locale);
+    for (const locale of Object.keys(asset.alt ?? {})) needs.locales.add(locale);
     return true;
   };
 

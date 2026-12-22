@@ -610,7 +610,8 @@ const router = base.router({
       const items = await describeLinks(context, input.workspace, links);
       return {
         items: items.map(({ usage }) => usage),
-        restricted: links.length - items.length
+        restricted: links.length - items.length,
+        record_count: new Set(links.map(link => link.entity_id)).size
       };
     })
   }

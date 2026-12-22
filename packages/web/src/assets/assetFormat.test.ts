@@ -29,6 +29,7 @@ const asset = (overrides: Partial<Asset>): Asset => ({
   duplicate_of: null,
   rights_status: 'unknown',
   locale_files: [],
+  default_alt: {},
   usage_count: 0,
   created_by: null,
   created_at: '2026-12-11T10:00:00.000Z',

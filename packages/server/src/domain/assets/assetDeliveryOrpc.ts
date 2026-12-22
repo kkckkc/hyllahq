@@ -136,7 +136,8 @@ const router = base.router({
           await toAssets(
             context.db,
             workspace,
-            delivery.entries.map(entry => entry.asset)
+            delivery.entries.map(entry => entry.asset),
+            locales
           )
         ).map(asset => [asset.id, asset])
       );
@@ -153,6 +154,7 @@ const router = base.router({
           renditions: entry.renditions,
           alt: entry.alt,
           alt_locale: entry.alt_locale,
+          alt_source: entry.alt_source,
           version_locale: entry.version_locale,
           caption_locale: entry.caption_locale
         })),

@@ -115,7 +115,8 @@ export const createAssetFetchJob = (
             workspaceId,
             userId,
             name: fileNameFromDisposition(response.disposition) ?? nameOfUrl(response.url),
-            body: response.body
+            body: response.body,
+            altLocales: 'all'
           },
           { reuseExact: true }
         );

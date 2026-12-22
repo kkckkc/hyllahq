@@ -317,6 +317,64 @@ for (const { driver, create, skip } of databases) {
       expect(await missing('de')).toEqual([complete.id, partial.id].sort());
     });
 
+    const defaultAlt = (assetId: string, code: string, text: string) => ({
+      workspace_id: 'default',
+      asset_id: assetId,
+      locale: code,
+      text,
+      updated_by: null,
+      updated_at: now
+    });
+
+    it('keeps a default alt text per asset and locale, and removes it with the asset', async () => {
+      const image = await asset();
+      const other = await asset();
+      await db.assets.setDefaultAlt(defaultAlt(image.id, 'sv-SE', 'En jacka'));
+      await db.assets.setDefaultAlt(defaultAlt(image.id, 'en', 'A jacket'));
+      await db.assets.setDefaultAlt(defaultAlt(image.id, 'en', 'A green jacket'));
+      await db.assets.setDefaultAlt(defaultAlt(other.id, 'en', 'Another'));
+
+      expect(await db.assets.listDefaultAlt('default', [image.id])).toEqual([
+        defaultAlt(image.id, 'en', 'A green jacket'),
+        defaultAlt(image.id, 'sv-SE', 'En jacka')
+      ]);
+      expect(await db.assets.listDefaultAlt('default', [])).toEqual([]);
+
+      expect(await db.locales.isLocaleInUse('default', 'sv-SE')).toBe(true);
+      expect(await codeOf(db.locales.deleteLocale('default', 'sv-SE'))).toBe('foreign');
+      expect(await db.assets.deleteDefaultAlt('default', image.id, 'sv-SE')).toBe(true);
+      expect(await db.assets.deleteDefaultAlt('default', image.id, 'sv-SE')).toBe(false);
+      expect(await db.locales.isLocaleInUse('default', 'sv-SE')).toBe(false);
+
+      expect(await codeOf(db.assets.setDefaultAlt(defaultAlt(image.id, 'de', 'x')))).toBe(
+        'foreign'
+      );
+      expect(await codeOf(db.assets.setDefaultAlt(defaultAlt(randomUUID(), 'en', 'x')))).toBe(
+        'foreign'
+      );
+
+      await db.assets.deleteAsset('default', image.id);
+      expect(await db.assets.listDefaultAlt('default', [image.id, other.id])).toHaveLength(1);
+    });
+
+    it('does not find an image with a default alt text in the locale', async () => {
+      const image = await asset();
+      await link(image.id);
+      await db.assets.setDefaultAlt(defaultAlt(image.id, 'en', 'A jacket'));
+      const total = async (code: string) =>
+        (
+          await db.assets.listAssets({
+            workspaceId: 'default',
+            missingAltLocale: code,
+            sort: 'recent',
+            limit: 50,
+            offset: 0
+          })
+        ).total;
+      expect(await total('en')).toBe(0);
+      expect(await total('sv-SE')).toBe(1);
+    });
+
     it('uses the root catalog of each asset link when filtering for missing alt text', async () => {
       const root = (await db.entities.getEntity('default', entityId))!;
       const child = randomUUID();

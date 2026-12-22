@@ -1,6 +1,7 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import {
   assetOf,
+  type AssetAltDb,
   type AssetDamLinkDb,
   type AssetDb,
   type AssetFilter,
@@ -75,6 +76,11 @@ const mapFile = (row: Record<string, unknown>): AssetLocaleFileDb => ({
   created_at: new Date(row['created_at'] as string)
 });
 
+const mapAlt = (row: Record<string, unknown>): AssetAltDb => ({
+  ...(row as unknown as AssetAltDb),
+  updated_at: new Date(row['updated_at'] as string)
+});
+
 const conditions = (filter: AssetFilter) => {
   const clauses = ['a.workspace_id = ?'];
   const params: unknown[] = [filter.workspaceId];
@@ -97,9 +103,11 @@ const conditions = (filter: AssetFilter) => {
     clauses.push(
       `EXISTS (SELECT 1 FROM asset_link l WHERE l.asset_id = a.id AND a.kind = 'image'
          AND NOT EXISTS (SELECT 1 FROM asset_link_alt t WHERE t.workspace_id = l.workspace_id
-           AND t.link_id = l.id AND t.locale = ?) ${visible})`
+           AND t.link_id = l.id AND t.locale = ?)
+         AND NOT EXISTS (SELECT 1 FROM asset_alt d WHERE d.workspace_id = a.workspace_id
+           AND d.asset_id = a.id AND d.locale = ?) ${visible})`
     );
-    params.push(filter.missingAltLocale);
+    params.push(filter.missingAltLocale, filter.missingAltLocale);
     if (catalogs !== undefined) {
       params.push(filter.workspaceId, JSON.stringify(catalogs));
     }
@@ -378,6 +386,45 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
       file.id
     ]);
     return file;
+  }
+
+  async listDefaultAlt(workspaceId: string, assetIds: readonly string[]) {
+    if (assetIds.length === 0) return [];
+    return this.all(
+      `SELECT * FROM asset_alt
+       WHERE workspace_id = ? AND asset_id IN (${assetIds.map(() => '?').join(', ')})
+       ORDER BY asset_id, locale`,
+      [workspaceId, ...assetIds],
+      mapAlt
+    );
+  }
+
+  async setDefaultAlt(alt: AssetAltDb) {
+    this.run(
+      `INSERT INTO asset_alt (workspace_id, asset_id, locale, text, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (workspace_id, asset_id, locale)
+       DO UPDATE SET text = excluded.text, updated_by = excluded.updated_by,
+                     updated_at = excluded.updated_at`,
+      [
+        alt.workspace_id,
+        alt.asset_id,
+        alt.locale,
+        alt.text,
+        alt.updated_by,
+        alt.updated_at.toISOString()
+      ]
+    );
+  }
+
+  async deleteDefaultAlt(workspaceId: string, assetId: string, locale: string) {
+    return (
+      this.run('DELETE FROM asset_alt WHERE workspace_id = ? AND asset_id = ? AND locale = ?', [
+        workspaceId,
+        assetId,
+        locale
+      ]).changes === 1
+    );
   }
 
   async countAssets(workspaceId: string) {

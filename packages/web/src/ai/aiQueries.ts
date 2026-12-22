@@ -291,8 +291,10 @@ export const useReviewAlt = (entityId: string) => {
       locale: string;
       proposal: string;
       decision: 'accept' | 'reject';
+      /** What an accepted text is set on: the link, or the image as its default */
+      target?: 'link' | 'asset';
     }) => api.ai.reviewAltProposal({ workspace, id: entityId, ...input }),
-    // Accepting changes the alt text of the link, and what depends on it
+    // Accepting changes the alt text of the link or image, and what depends on it
     onSettled: () => invalidateAssetData(queryClient, workspace)
   });
 };

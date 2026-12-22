@@ -11,6 +11,7 @@ import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { useMustPropose } from '../auth/workspaceAccess';
 import { ancestorsOf, variantLabel } from '../catalog/variantTree';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AddAssetsDialog, type AddMode } from './AddAssetsDialog';
@@ -20,12 +21,17 @@ import { assetFacts, LICENCE_LABELS, rightsBadge, typeLabel } from './assetForma
 import { ChannelPreview } from './ChannelPreview';
 import { channelsText, ChannelsDialog } from './LinkChannels';
 import { Preview, useFilePicker } from './AssetLibraryPage';
+import { invalidateAssetData } from './assetCache';
 import { useReplaceAssetFile } from './assetQueries';
+import { ReplaceAssetDialog } from './ReplaceAssetDialog';
+import { type ReplaceScope, replaceScope } from './replaceScope';
 import {
   assetRolesQuery,
+  assetUsageQuery,
   entityAssetsQuery,
   useHideLink,
   useMoveLink,
+  useReplaceOnRecord,
   useUnlink
 } from './entityAssetQueries';
 import {
@@ -174,7 +180,8 @@ const Details = ({
   channelLabel,
   channelCount,
   locale,
-  entityId
+  entityId,
+  onReplaced
 }: {
   item: EntityAsset;
   roles: readonly AssetRole[];
@@ -187,26 +194,87 @@ const Details = ({
   channelCount: number;
   locale: string | null;
   entityId: string;
+  /** The link that has the new file, once it is replaced on this record only. */
+  onReplaced: (link: string) => void;
 }) => {
   const workspace = useWorkspaceId();
   const toasts = useToast();
   const [limiting, setLimiting] = useState(false);
   const queryClient = useQueryClient();
   const replace = useReplaceAssetFile(workspace);
+  const replaceHere = useReplaceOnRecord(workspace, entityId);
+  const structural = useStructuralEdits();
+  const mustPropose = useMustPropose().all;
+  const [checking, setChecking] = useState(false);
+  // The item is kept with the file, as another one may be selected before the question shows
+  const [asking, setAsking] = useState<{
+    item: EntityAsset;
+    file: File;
+    scope: ReplaceScope;
+  } | null>(null);
+  /** Unsaved changes show the assets as they were previewed, which is before the new file. */
+  const refreshPreview = () => {
+    const changes = structural?.changes ?? [];
+    if (changes.length > 0) structural?.refresh(changes).catch(() => undefined);
+  };
   // The file is the asset's, so every link of it shows the new one
-  const picker = useFilePicker(false, ([file]) => {
-    if (file === undefined) return;
+  const replaceEverywhere = (
+    { asset }: EntityAsset,
+    file: File,
+    onError?: (error: unknown) => void
+  ) =>
     replace.mutate(
-      { id: item.asset.id, file },
+      { id: asset.id, file },
       {
         onSuccess: () => {
-          void queryClient.invalidateQueries({ queryKey: ['entityAssets', workspace] });
-          toasts.add({ title: t('assets.replacedTheFileOf', { asset: item.asset.name }) });
+          setAsking(null);
+          void invalidateAssetData(queryClient, workspace);
+          refreshPreview();
+          toasts.add({ title: t('assets.replacedTheFileOf', { asset: asset.name }) });
         },
-        onError: fail(t('assets.couldNotReplaceTheFile'))
+        onError
       }
     );
+  const replaceOnlyHere = ({ id, asset }: EntityAsset, file: File) =>
+    replaceHere.mutate(
+      { link: id, file },
+      {
+        onSuccess: ({ link_id }) => {
+          setAsking(null);
+          refreshPreview();
+          onReplaced(link_id);
+          toasts.add({ title: t('assets.replacedOnThisRecord', { asset: asset.name }) });
+        }
+      }
+    );
+  const picker = useFilePicker(false, async ([file]) => {
+    if (file === undefined) return;
+    setChecking(true);
+    // The dialog shows the error of its own attempts only
+    replace.reset();
+    replaceHere.reset();
+    try {
+      // Read now, as another user may have linked the asset since the tab was opened
+      const usage = await queryClient.fetchQuery({
+        ...assetUsageQuery(workspace, item.asset.id),
+        staleTime: 0
+      });
+      const scope = replaceScope({
+        item,
+        usage,
+        changes: structural?.changes ?? [],
+        mustPropose
+      });
+      if (scope.ask) setAsking({ item, file, scope });
+      else replaceEverywhere(item, file, fail(t('assets.couldNotReplaceTheFile')));
+    } catch (error) {
+      fail(t('assets.couldNotReplaceTheFile'))(error);
+    } finally {
+      setChecking(false);
+    }
   });
+  const replacing = checking || replace.isPending || replaceHere.isPending;
+  const replaceError = replace.error ?? replaceHere.error;
   const move = useMoveLink(workspace, entityId);
   const unlink = useUnlink(workspace, entityId);
   const state = stateOf(item);
@@ -325,10 +393,10 @@ const Details = ({
               size="sm"
               variant="outline"
               tone="neutral"
-              disabled={replace.isPending}
+              disabled={replacing}
               onClick={picker.open}
             >
-              {replace.isPending ? t('assets.replacing') : t('assets.replace')}
+              {replacing ? t('assets.replacing') : t('assets.replace')}
             </Button>
           )}
           {picker.element}
@@ -364,6 +432,29 @@ const Details = ({
             </>
           )}
         </div>
+      )}
+      {asking && (
+        <ReplaceAssetDialog
+          name={asking.item.asset.name}
+          file={asking.file.name}
+          scope={asking.scope}
+          from={asking.item.inherited ? levelName(asking.item.entity_id) : null}
+          error={replaceError ? errorMessage(replaceError) : undefined}
+          pending={replacing}
+          onOnlyHere={() => {
+            replace.reset();
+            replaceOnlyHere(asking.item, asking.file);
+          }}
+          onEverywhere={() => {
+            replaceHere.reset();
+            replaceEverywhere(asking.item, asking.file);
+          }}
+          onClose={() => {
+            setAsking(null);
+            replace.reset();
+            replaceHere.reset();
+          }}
+        />
       )}
       {limiting && (
         <ChannelsDialog item={item} entityId={entityId} onClose={() => setLimiting(false)} />
@@ -556,6 +647,7 @@ export const EntityAssetsPanel = ({
             channelCount={channels.data?.length ?? 0}
             locale={locale}
             entityId={entityId}
+            onReplaced={setSelectedId}
           />
         )}
         {adding && (

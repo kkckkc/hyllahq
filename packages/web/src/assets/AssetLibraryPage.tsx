@@ -27,6 +27,7 @@ import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { assetFileUrl, assetThumbnailUrl } from './assetFiles';
 import { BulkLinkDialog } from './BulkLinkDialog';
+import { DefaultAltText } from './DefaultAltText';
 import { DamPickerDialog } from './DamPickerDialog';
 import { damsQuery } from './damQueries';
 import { AssetTagSuggestions } from '../ai/AssetTagSuggestions';
@@ -531,6 +532,12 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
         {/* The rights of a linked asset are kept in its DAM */}
         <RightsPanel asset={asset} canEdit={canEdit && !asset.dam} />
       </div>
+      {asset.kind === 'image' && (
+        <div className={styles.block}>
+          <span className={styles.label}>{t('assets.defaultAltText')}</span>
+          <DefaultAltText asset={asset} canEdit={canEdit} />
+        </div>
+      )}
       <div className={styles.block}>
         <span className={styles.label}>{t('assets.tags')}</span>
         <TagEditor asset={asset} canEdit={canEdit} />

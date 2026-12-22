@@ -259,7 +259,9 @@ export const listEntityAssets = async (
     const asset = await db.assets.getAsset(workspaceId, assetId);
     if (asset !== null) rows.push(asset);
   }
-  const assets = new Map((await toAssets(db, workspaceId, rows)).map(asset => [asset.id, asset]));
+  const assets = new Map(
+    (await toAssets(db, workspaceId, rows, altLocales)).map(asset => [asset.id, asset])
+  );
   const altByLink = new Map<string, Record<string, string>>();
   for (const alt of await db.assetLinks.listAlt(
     workspaceId,

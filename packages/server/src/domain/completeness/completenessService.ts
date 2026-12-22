@@ -138,7 +138,7 @@ type AltCell = {
 /**
  * The alt text an entity must have: one cell per image it has in a role that requires alt text,
  * channel and enabled locale of the channel. Like a value, alt text counts only in the exact
- * locale, so a fallback does not make it complete.
+ * locale, so a fallback does not make it complete, but the default of the image in it does.
  */
 const requiredAltCells = async (
   db: DatabaseAdapter,
@@ -168,6 +168,8 @@ const requiredAltCells = async (
     workspaceId,
     imageLinks.map(({ link }) => link.id)
   );
+  const defaults = await db.assets.listDefaultAlt(workspaceId, [...images]);
+  const hasDefault = new Set(defaults.map(entry => `${entry.asset_id}\u0000${entry.locale}`));
   const has = new Set(alt.map(entry => `${entry.link_id}\u0000${entry.locale}`));
   const cells: AltCell[] = [];
   for (const channel of context.channels) {
@@ -179,7 +181,9 @@ const requiredAltCells = async (
           channel: channel.code,
           rowLocale,
           linkId: link.id,
-          filled: has.has(`${link.id}\u0000${rowLocale}`)
+          filled:
+            has.has(`${link.id}\u0000${rowLocale}`) ||
+            hasDefault.has(`${link.asset_id}\u0000${rowLocale}`)
         });
       }
     }
