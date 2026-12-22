@@ -115,6 +115,22 @@ describe('reconcile', () => {
     });
   });
 
+  it('keeps the approval setting of a language when the document has none', () => {
+    const current = document({ locales: [{ ...locale('sv'), review_translations: true }] });
+    const incoming = document({ locales: [locale('en'), locale('sv')] });
+    const result = reconcile(current, incoming, false).document;
+    expect(result.locales).toMatchObject([
+      { code: 'en', review_translations: false },
+      { code: 'sv', review_translations: true }
+    ]);
+    expect(summary(current, result)).toEqual([['en', 'add']]);
+
+    const off = document({ locales: [{ ...locale('sv'), review_translations: false }] });
+    expect(summary(current, reconcile(current, off, false).document)).toEqual([
+      ['sv', 'change', 'review_translations']
+    ]);
+  });
+
   it('keeps links to what only the target has unless removal is asked for', () => {
     const current = document({
       locales: [locale('de'), locale('en')],
