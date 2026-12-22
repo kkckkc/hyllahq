@@ -241,7 +241,7 @@ describe('dormant values', () => {
     const listValues = async () => {
       const { status, body } = await call(
         'GET',
-        `${base}/entities/search?entity_type_id=${type.id}`
+        `${base}/entities/search?entity_type_id=${type.id}&attribute_ids=${weight.id}`
       );
       expect(status).toBe(200);
       expect(body.items).toHaveLength(1);

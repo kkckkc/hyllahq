@@ -151,8 +151,8 @@ test('previews bulk find and replace with the selected channel scope', async ({ 
 });
 
 test('starts bulk find and replace with the grid channel', async ({ page }) => {
-  await page.getByRole('button', { name: 'More actions' }).click();
-  await page.getByRole('menuitem', { name: 'Bulk edit', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Select all on this page' }).check();
+  await page.getByRole('button', { name: 'Bulk edit', exact: true }).click();
   const gridChannel = page.getByRole('combobox', { name: 'Content for' });
   const dialog = page.getByRole('dialog', { name: 'Bulk action' });
   const openFindReplace = async () => {

@@ -753,7 +753,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   private titlesOf(
     workspaceId: string,
     ids: readonly string[],
-    reach: { sql: string; params: string[] }
+    reach: { sql: string; params: string[] },
+    preferredLocale?: string
   ) {
     const titles = new Map<string, string>();
     if (ids.length === 0) return titles;
@@ -764,8 +765,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
          AND v.entity_id IN (SELECT value FROM json_each(?))
          ${reach.sql}
        ORDER BY a.key_attribute ASC, a.sort_order DESC, a.code DESC,
-         v.locale DESC, v.channel DESC, v.source DESC`,
-      [workspaceId, JSON.stringify(ids), ...reach.params],
+         (v.locale = ?) ASC, v.locale DESC, v.channel DESC, v.source DESC`,
+      [workspaceId, JSON.stringify(ids), ...reach.params, preferredLocale ?? null],
       row => row
     );
     // Rows come in reverse order, so the first by key order is written last and wins
@@ -910,7 +911,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     const titles = this.titlesOf(
       workspaceId,
       rows.map(row => row['id'] as string),
-      titled
+      titled,
+      filter.locale
     );
 
     return {

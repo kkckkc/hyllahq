@@ -12,7 +12,14 @@ import {
 } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
-import { FilterIcon, MoreIcon } from '@hyllahq/components/icons';
+import {
+  ChevronDownIcon,
+  CloseIcon,
+  FilterIcon,
+  MoreIcon,
+  PlusIcon,
+  SearchIcon
+} from '@hyllahq/components/icons';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
@@ -36,6 +43,7 @@ import type { Channel } from '@hyllahq/api-types/channelsContract';
 import { CreateReleaseDialog, ReleasesDialog } from '../channels/ReleaseDialogs';
 import { channelsQuery } from '../channels/channelQueries';
 import { localesQuery } from '../locales/localeQueries';
+import { assetThumbnailUrl } from '../assets/assetFiles';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
 import { BulkActionDialog } from './bulk/BulkActionDialog';
@@ -103,6 +111,31 @@ export type CatalogSearch = {
 };
 
 const ALL = 'all';
+
+/** The small thumbnail of a record's main image; a blank tile when it has none or cannot be loaded. */
+const MainImage = ({ image }: { image?: { asset_id: string; updated_at: string } }) => {
+  const workspace = useWorkspaceId();
+  const src = image
+    ? `${assetThumbnailUrl(workspace, image.asset_id)}?v=${encodeURIComponent(image.updated_at)}`
+    : null;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  return src === null || failedSrc === src ? (
+    <span className={styles.thumbnail} aria-hidden="true" />
+  ) : (
+    <img
+      className={styles.thumbnail}
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailedSrc(src)}
+    />
+  );
+};
+
+/** How complete a record is, for the colour of its bar. */
+const completenessLevel = (percent: number) =>
+  percent >= 100 ? 'complete' : percent >= 80 ? 'good' : percent >= 50 ? 'partial' : 'low';
 /** The attribute types whose values have a short text form, as the list shows them. */
 const listColumnTypes: readonly string[] = [
   'text',
@@ -364,6 +397,9 @@ export const CatalogPage = ({
   const onPage = pageIds.filter(selection.has).length;
   const selectedCount = selection.all ? total : selection.ids.size;
 
+  const canExtract = canEdit && providers.some(provider => provider.extracts);
+  const aiActions = canEdit && (canGenerate || canExtract || canClassify);
+
   const canSaveView = view === undefined || differsFromView(search, view);
 
   return (
@@ -376,14 +412,19 @@ export const CatalogPage = ({
             {facetFilterCount > 0 && <span className={styles.badge}>{facetFilterCount}</span>}
           </Button>
         )}
-        <Input
-          className={styles.search}
-          type="search"
-          aria-label={t('catalog.searchRecords')}
-          placeholder={t('catalog.searchNameIdentifierOrAny')}
-          value={typed}
-          onChange={event => setTyped(event.target.value)}
-        />
+        <div className={styles.searchField}>
+          <span className={styles.searchIcon}>
+            <SearchIcon />
+          </span>
+          <Input
+            className={styles.search}
+            type="search"
+            aria-label={t('catalog.searchRecords')}
+            placeholder={t('catalog.searchNameIdentifierOrAny')}
+            value={typed}
+            onChange={event => setTyped(event.target.value)}
+          />
+        </div>
         {typed !== '' && !isSearchable(typed) && (
           <span className={styles.muted} role="status">
             {t('catalog.typeAtLeastCharactersTo', { MIN_SEARCH_LENGTH })}
@@ -393,15 +434,15 @@ export const CatalogPage = ({
           {channels.data && channels.data.length > 0 && (
             <Select
               items={[
-                { value: ALL, label: t('catalog.anyChannel') },
+                { value: ALL, label: t('catalog.any') },
                 ...channels.data.map(channel => ({ value: channel.code, label: channel.label }))
               ]}
               value={search.channel ?? ALL}
               onValueChange={value => chooseChannel(value === ALL ? undefined : String(value))}
             >
-              <SelectTrigger aria-label={t('common.channel')} />
+              <SelectTrigger aria-label={t('common.channel')} label={t('common.channel')} />
               <SelectContent>
-                <SelectItem value={ALL}>{t('catalog.anyChannel')}</SelectItem>
+                <SelectItem value={ALL}>{t('catalog.any')}</SelectItem>
                 {channels.data.map(channel => (
                   <SelectItem key={channel.code} value={channel.code}>
                     {channel.label}
@@ -413,10 +454,10 @@ export const CatalogPage = ({
           {locales.data && locales.data.length > 0 && (
             <Select
               items={[
-                { value: ALL, label: t('catalog.valuesInAnyLocale') },
+                { value: ALL, label: t('catalog.any') },
                 ...locales.data.map(locale => ({
                   value: locale.code,
-                  label: t('catalog.valuesIn', { locale: locale.label })
+                  label: locale.label
                 }))
               ]}
               value={search.locale ?? ALL}
@@ -428,12 +469,12 @@ export const CatalogPage = ({
                 })
               }
             >
-              <SelectTrigger aria-label={t('catalog.localeOfValues')} />
+              <SelectTrigger aria-label={t('catalog.localeOfValues')} label={t('common.locale')} />
               <SelectContent>
-                <SelectItem value={ALL}>{t('catalog.valuesInAnyLocale')}</SelectItem>
+                <SelectItem value={ALL}>{t('catalog.any')}</SelectItem>
                 {locales.data.map(locale => (
                   <SelectItem key={locale.code} value={locale.code}>
-                    {t('catalog.valuesIn', { locale: locale.label })}
+                    {locale.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -484,6 +525,7 @@ export const CatalogPage = ({
                   })
                 }
               >
+                <PlusIcon />
                 {t('catalog.newRecord')}
               </Button>
             )}
@@ -496,19 +538,6 @@ export const CatalogPage = ({
                 <MoreIcon />
               </MenuTrigger>
               <MenuContent align="end">
-                {canEdit && (
-                  <MenuItem
-                    onClick={() =>
-                      void navigate({
-                        to: '/$workspace/catalog/$entityTypeId/grid',
-                        params: { workspace, entityTypeId },
-                        search
-                      })
-                    }
-                  >
-                    {view ? t('catalog.openInBulkEdit', { total }) : t('catalog.bulkEdit')}
-                  </MenuItem>
-                )}
                 {canSaveView && (
                   <MenuItem onClick={() => setSavingView(true)}>
                     {view ? t('catalog.saveAsNewView') : t('catalog.saveView')}
@@ -594,84 +623,11 @@ export const CatalogPage = ({
           {records.error && <p role="alert">{errorMessage(records.error)}</p>}
           {records.data && (
             <>
-              {canSelect && selectedCount > 0 && (
-                <div className={styles.selection} role="status">
-                  <span>{t('catalog.selected', { total: format().number(selectedCount) })}</span>
-                  {!selection.all && total > selection.ids.size && (
-                    <Button variant="ghost" size="sm" onClick={selection.selectAll}>
-                      {t('catalog.selectAllMatching', { total: format().number(total) })}
-                    </Button>
-                  )}
-                  {canEdit && (
-                    <Button size="sm" onClick={() => setBulkOpen(true)}>
-                      {t('catalog.bulkAction')}
-                    </Button>
-                  )}
-                  {canEdit && canGenerate && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      tone="neutral"
-                      onClick={() => setGenerateOpen(true)}
-                    >
-                      {t('ai.generateContent')}
-                    </Button>
-                  )}
-                  {canEdit && providers.some(provider => provider.extracts) && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      tone="neutral"
-                      onClick={() => setExtractOpen(true)}
-                    >
-                      {t('ai.extractFromFiles')}
-                    </Button>
-                  )}
-                  {canEdit && canClassify && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      tone="neutral"
-                      onClick={() => setClassifyOpen(true)}
-                    >
-                      {t('ai.suggestClassification')}
-                    </Button>
-                  )}
-                  {canEdit && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      tone="neutral"
-                      onClick={() => setTaskSelection(selectionOf(entityTypeId, selection, filter))}
-                    >
-                      {t('tasks.assign')}
-                    </Button>
-                  )}
-                  {canRelease && (
-                    <Button size="sm" onClick={() => setReleaseOpen(true)}>
-                      {t('channels.createRelease')}
-                    </Button>
-                  )}
-                  {canRelease && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      tone="neutral"
-                      onClick={() => setPublishOpen(true)}
-                    >
-                      {t('workspacePublications.publishToWorkspace')}
-                    </Button>
-                  )}
-                  <Button variant="ghost" tone="neutral" size="sm" onClick={selection.clear}>
-                    {t('catalog.clear')}
-                  </Button>
-                </div>
-              )}
               <Table>
                 <TableHeader>
                   <TableRow>
                     {canSelect && (
-                      <TableHead>
+                      <TableHead className={styles.selectCell}>
                         <Checkbox
                           aria-label={t('common.selectAllOnThisPage')}
                           checked={pageIds.length > 0 && onPage === pageIds.length}
@@ -680,7 +636,10 @@ export const CatalogPage = ({
                         />
                       </TableHead>
                     )}
-                    <TableHead>{t('common.record')}</TableHead>
+                    <TableHead className={styles.imageCell}>
+                      <span className={styles.visuallyHidden}>{t('catalog.image')}</span>
+                    </TableHead>
+                    <TableHead className={styles.recordCell}>{t('common.record')}</TableHead>
                     <TableHead>{t('common.family')}</TableHead>
                     {records.data.columns.map(column => (
                       <TableHead key={column.attribute_id}>{column.label}</TableHead>
@@ -695,10 +654,10 @@ export const CatalogPage = ({
                 </TableHeader>
                 <TableBody>
                   {records.data.items.map(
-                    ({ entity, title, family_label, values, completeness, signal }) => (
+                    ({ entity, title, family_label, values, completeness, signal, main_image }) => (
                       <TableRow key={entity.id}>
                         {canSelect && (
-                          <TableCell>
+                          <TableCell className={styles.selectCell}>
                             <Checkbox
                               aria-label={t('catalog.select', { title })}
                               checked={selection.has(entity.id)}
@@ -711,7 +670,10 @@ export const CatalogPage = ({
                             />
                           </TableCell>
                         )}
-                        <TableCell>
+                        <TableCell className={styles.imageCell}>
+                          <MainImage image={main_image} />
+                        </TableCell>
+                        <TableCell className={styles.recordCell}>
                           <Link
                             to="/$workspace/catalog/$entityTypeId/$entityId"
                             params={{
@@ -733,7 +695,20 @@ export const CatalogPage = ({
                         ))}
                         {scoring !== undefined && (
                           <TableCell>
-                            {completeness === undefined ? '-' : format().percent(completeness)}
+                            {completeness === undefined ? (
+                              '-'
+                            ) : (
+                              <span className={styles.completeness}>
+                                <span className={styles.track} aria-hidden="true">
+                                  <span
+                                    className={styles.fill}
+                                    data-level={completenessLevel(completeness)}
+                                    style={{ width: `${completeness}%` }}
+                                  />
+                                </span>
+                                {format().percent(completeness)}
+                              </span>
+                            )}
                           </TableCell>
                         )}
                         {signalKind !== undefined && (
@@ -787,6 +762,115 @@ export const CatalogPage = ({
                   {t('common.next')}
                 </Button>
               </div>
+              {canSelect && selectedCount > 0 && (
+                <section className={styles.selection} aria-label={t('catalog.selectionActions')}>
+                  <span role="status">
+                    {t('catalog.selected', { total: format().number(selectedCount) })}
+                  </span>
+                  {!selection.all &&
+                    total > selection.ids.size &&
+                    pageIds.length > 0 &&
+                    onPage === pageIds.length && (
+                      <button
+                        type="button"
+                        className={styles.selectAll}
+                        onClick={selection.selectAll}
+                      >
+                        {t('catalog.selectAllMatching', { total: format().number(total) })}
+                      </button>
+                    )}
+                  {canEdit && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      tone="neutral"
+                      onClick={() =>
+                        void navigate({
+                          to: '/$workspace/catalog/$entityTypeId/grid',
+                          params: { workspace, entityTypeId },
+                          // Only the ticked records, unless everything the filters match is selected
+                          search: selection.all
+                            ? search
+                            : { ...search, records: [...selection.ids] }
+                        })
+                      }
+                    >
+                      {t('catalog.bulkEdit')}
+                    </Button>
+                  )}
+                  {canEdit && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      tone="neutral"
+                      onClick={() => setBulkOpen(true)}
+                    >
+                      {t('catalog.bulkAction')}
+                    </Button>
+                  )}
+                  {canEdit && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      tone="neutral"
+                      onClick={() => setTaskSelection(selectionOf(entityTypeId, selection, filter))}
+                    >
+                      {t('tasks.assign')}
+                    </Button>
+                  )}
+                  {aiActions && (
+                    <Menu>
+                      <MenuTrigger render={<Button size="sm" variant="outline" tone="neutral" />}>
+                        {t('catalog.aiActions')}
+                        <ChevronDownIcon />
+                      </MenuTrigger>
+                      <MenuContent align="start">
+                        {canGenerate && (
+                          <MenuItem onClick={() => setGenerateOpen(true)}>
+                            {t('ai.generateContent')}
+                          </MenuItem>
+                        )}
+                        {canExtract && (
+                          <MenuItem onClick={() => setExtractOpen(true)}>
+                            {t('ai.extractFromFiles')}
+                          </MenuItem>
+                        )}
+                        {canClassify && (
+                          <MenuItem onClick={() => setClassifyOpen(true)}>
+                            {t('ai.suggestClassification')}
+                          </MenuItem>
+                        )}
+                      </MenuContent>
+                    </Menu>
+                  )}
+                  {canRelease && (
+                    <Menu>
+                      <MenuTrigger render={<Button size="sm" variant="outline" tone="neutral" />}>
+                        {t('catalog.releaseActions')}
+                        <ChevronDownIcon />
+                      </MenuTrigger>
+                      <MenuContent align="start">
+                        <MenuItem onClick={() => setReleaseOpen(true)}>
+                          {t('channels.createRelease')}
+                        </MenuItem>
+                        <MenuItem onClick={() => setPublishOpen(true)}>
+                          {t('workspacePublications.publishToWorkspace')}
+                        </MenuItem>
+                      </MenuContent>
+                    </Menu>
+                  )}
+                  <Button
+                    className={styles.selectionClear}
+                    variant="ghost"
+                    tone="neutral"
+                    size="sm"
+                    aria-label={t('catalog.clearSelection')}
+                    onClick={selection.clear}
+                  >
+                    <CloseIcon />
+                  </Button>
+                </section>
+              )}
             </>
           )}
         </div>

@@ -31329,6 +31329,24 @@
                             },
                             "description": "Display text per key attribute id; attributes without a value are left out"
                           },
+                          "main_image": {
+                            "type": "object",
+                            "properties": {
+                              "asset_id": {
+                                "type": "string",
+                                "description": "The asset whose thumbnail endpoint has the image"
+                              },
+                              "updated_at": {
+                                "type": "string",
+                                "description": "Changes when the asset does, for caching the thumbnail"
+                              }
+                            },
+                            "required": [
+                              "asset_id",
+                              "updated_at"
+                            ],
+                            "description": "The record’s own main image, when it has one with a thumbnail"
+                          },
                           "completeness": {
                             "type": "integer",
                             "minimum": -9007199254740991,

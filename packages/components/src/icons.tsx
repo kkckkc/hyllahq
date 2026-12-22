@@ -84,3 +84,10 @@ export const MoreIcon = () => (
     <circle cx="12.5" cy="8" r="0.5" />
   </Icon>
 );
+
+export const SearchIcon = () => (
+  <Icon>
+    <circle cx="7" cy="7" r="4.5" />
+    <path d="m10.5 10.5 3 3" />
+  </Icon>
+);

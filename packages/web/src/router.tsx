@@ -65,7 +65,7 @@ import { ArchivedPage } from './catalog/ArchivedPage';
 import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
 import { parseAttributeFilters, parseIdList } from './catalog/facetFilters';
 import { parseSignalSearch } from './catalog/signalSearch';
-import { RecordGridPage } from './catalog/grid/RecordGridPage';
+import { RecordGridPage, type GridSearch } from './catalog/grid/RecordGridPage';
 import { EntityDetailPage } from './catalog/EntityDetailPage';
 import { NewEntityPage } from './catalog/NewEntityPage';
 import { AiSettingsPage } from './ai/AiSettingsPage';
@@ -224,57 +224,59 @@ const homeRoute = createRoute({
   component: HomePage
 });
 
+const validateCatalogSearch = (search: Record<string, unknown>): CatalogSearch => {
+  const page = Number(search['page']);
+  const status = entityStatuses.find(candidate => candidate === search['status']);
+  return {
+    ...(typeof search['q'] === 'string' && search['q'] !== '' ? { q: search['q'] } : {}),
+    ...(status ? { status } : {}),
+    ...(parseIdList(search['families'] ?? search['family']).length > 0
+      ? { families: parseIdList(search['families'] ?? search['family']) }
+      : {}),
+    ...(typeof search['catalog'] === 'string' && search['catalog'] !== ''
+      ? { catalog: search['catalog'] }
+      : {}),
+    ...(parseIdList(search['categories'] ?? search['category']).length > 0
+      ? { categories: parseIdList(search['categories'] ?? search['category']) }
+      : {}),
+    ...(typeof search['channel'] === 'string' && search['channel'] !== ''
+      ? { channel: search['channel'] }
+      : {}),
+    ...(typeof search['locale'] === 'string' && search['locale'] !== ''
+      ? { locale: search['locale'] }
+      : {}),
+    ...(parseAttributeFilters(search['attributes']).length > 0
+      ? { attributes: parseAttributeFilters(search['attributes']) }
+      : {}),
+    ...(typeof search['outdated'] === 'string' && search['outdated'] !== ''
+      ? { outdated: search['outdated'] }
+      : {}),
+    ...(typeof search['completenessChannel'] === 'string' &&
+    search['completenessChannel'] !== '' &&
+    typeof search['completenessLocale'] === 'string'
+      ? {
+          completenessChannel: search['completenessChannel'],
+          completenessLocale: search['completenessLocale']
+        }
+      : {}),
+    ...(search['incomplete'] === true || search['incomplete'] === 'true'
+      ? { incomplete: true }
+      : {}),
+    ...parseSignalSearch(search),
+    ...(Array.isArray(search['columns'])
+      ? { columns: search['columns'].filter(column => typeof column === 'string') }
+      : {}),
+    ...(typeof search['view'] === 'string' && search['view'] !== ''
+      ? { view: search['view'] }
+      : {}),
+    ...(Number.isInteger(page) && page > 1 ? { page } : {})
+  };
+};
+
 const catalogRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'catalog/$entityTypeId',
-  validateSearch: (search: Record<string, unknown>): CatalogSearch => {
-    const page = Number(search['page']);
-    const status = entityStatuses.find(candidate => candidate === search['status']);
-    return {
-      ...(typeof search['q'] === 'string' && search['q'] !== '' ? { q: search['q'] } : {}),
-      ...(status ? { status } : {}),
-      ...(parseIdList(search['families'] ?? search['family']).length > 0
-        ? { families: parseIdList(search['families'] ?? search['family']) }
-        : {}),
-      ...(typeof search['catalog'] === 'string' && search['catalog'] !== ''
-        ? { catalog: search['catalog'] }
-        : {}),
-      ...(parseIdList(search['categories'] ?? search['category']).length > 0
-        ? { categories: parseIdList(search['categories'] ?? search['category']) }
-        : {}),
-      ...(typeof search['channel'] === 'string' && search['channel'] !== ''
-        ? { channel: search['channel'] }
-        : {}),
-      ...(typeof search['locale'] === 'string' && search['locale'] !== ''
-        ? { locale: search['locale'] }
-        : {}),
-      ...(parseAttributeFilters(search['attributes']).length > 0
-        ? { attributes: parseAttributeFilters(search['attributes']) }
-        : {}),
-      ...(typeof search['outdated'] === 'string' && search['outdated'] !== ''
-        ? { outdated: search['outdated'] }
-        : {}),
-      ...(typeof search['completenessChannel'] === 'string' &&
-      search['completenessChannel'] !== '' &&
-      typeof search['completenessLocale'] === 'string'
-        ? {
-            completenessChannel: search['completenessChannel'],
-            completenessLocale: search['completenessLocale']
-          }
-        : {}),
-      ...(search['incomplete'] === true || search['incomplete'] === 'true'
-        ? { incomplete: true }
-        : {}),
-      ...parseSignalSearch(search),
-      ...(Array.isArray(search['columns'])
-        ? { columns: search['columns'].filter(column => typeof column === 'string') }
-        : {}),
-      ...(typeof search['view'] === 'string' && search['view'] !== ''
-        ? { view: search['view'] }
-        : {}),
-      ...(Number.isInteger(page) && page > 1 ? { page } : {})
-    };
-  },
+  validateSearch: validateCatalogSearch,
   component: () => {
     const navigate = catalogRoute.useNavigate();
     return (
@@ -291,7 +293,12 @@ const gridRoute = createRoute({
   beforeLoad: requireCan('data.edit'),
   getParentRoute: () => workspaceRoute,
   path: 'catalog/$entityTypeId/grid',
-  validateSearch: catalogRoute.options.validateSearch!,
+  validateSearch: (search: Record<string, unknown>): GridSearch => ({
+    ...validateCatalogSearch(search),
+    ...(parseIdList(search['records']).length > 0
+      ? { records: parseIdList(search['records']) }
+      : {})
+  }),
   component: () => (
     <RecordGridPage
       entityTypeId={gridRoute.useParams().entityTypeId}

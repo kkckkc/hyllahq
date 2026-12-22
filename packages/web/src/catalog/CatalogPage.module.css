@@ -13,9 +13,24 @@
   background: var(--color-surface);
 }
 
-.search {
+.searchField {
+  position: relative;
   flex: 1 1 20rem;
   max-width: 32rem;
+}
+
+.searchIcon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0.625rem;
+  display: flex;
+  align-items: center;
+  color: var(--color-foreground-muted);
+  pointer-events: none;
+}
+
+.search {
+  padding-inline-start: 2rem;
 }
 
 /* Which channel and locale the values shown belong to, at the end of the bar */
@@ -52,11 +67,37 @@
   padding: 1.25rem;
 }
 
+/* The actions on the selected records, kept at the bottom of the screen while the list scrolls */
 .selection {
+  position: sticky;
+  inset-block-end: 1rem;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-background-3);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.25);
+}
+
+.selectAll {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary-bg);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.selectionClear {
+  margin-inline-start: auto;
 }
 
 .filters {
@@ -162,4 +203,74 @@
   background: var(--color-primary-bg);
   color: var(--color-primary-fg);
   font-size: 0.6875rem;
+}
+
+/* Completeness as a small bar with the percentage after it */
+.completeness {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  display: block;
+  width: 2.75rem;
+  height: 0.25rem;
+  border-radius: 0.125rem;
+  background: var(--color-background-3);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: oklch(0.62 0.13 25);
+
+  &[data-level="partial"] {
+    background: oklch(0.62 0.13 75);
+  }
+
+  &[data-level="good"] {
+    background: oklch(0.62 0.13 258);
+  }
+
+  &[data-level="complete"] {
+    background: oklch(0.62 0.13 145);
+  }
+}
+
+.thumbnail {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius);
+  background: var(--color-background-2);
+  object-fit: cover;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The checkbox and image columns take only what they hold, with a small gap before the title */
+.selectCell {
+  width: 1%;
+  /* No line box around the checkbox, which would push it off the middle of the row */
+  line-height: 0;
+  padding-inline-end: 0.75rem;
+}
+
+.imageCell {
+  width: 1%;
+  padding-inline: 0.25rem 0;
+}
+
+.recordCell {
+  padding-inline-start: 0.625rem;
 }

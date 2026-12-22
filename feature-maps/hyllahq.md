@@ -479,7 +479,8 @@
     - @id:hh.catalog.list
       Users can list, search and filter records, including by catalog and channel. A channel narrows the list to
       the records of its catalog. Free-text search takes at
-      least three characters and matches identifiers and the values shown. Values in key attribute columns
+      least three characters and matches identifiers and the values shown. A record's main image shows as a small
+      thumbnail beside its title. Values in key attribute columns
       disappear when a change to attribute group membership puts the attribute outside the record's family, and
       return if the family includes the attribute again.
 
@@ -497,7 +498,9 @@
 
     - @id:hh.catalog.list-columns
       Users can choose which text, number, date, select and yes/no attributes the record list shows as columns,
-      instead of the key attributes.
+      instead of the key attributes. By default the list shows the key attributes except the one that names the
+      records, which is already shown as the record's title. Completeness, when scored for a channel and locale,
+      is shown as a coloured bar with the percentage.
 
     - @id:hh.catalog.saved-views
       Users can save the list's filters and columns as a named view, private or shared with everyone in the
@@ -547,7 +550,8 @@
       and catalog or channel. They edit cells in place, paste ranges from a spreadsheet, fill down and find and
       replace over text cells. Values that come from a parent are shown as inherited and attributes owned by another
       source are read-only. Text, number, date, select and yes/no attributes can be edited here; other types are
-      edited on the record.
+      edited on the record. The grid opens from the list's selection toolbar, on the records ticked there only, or on
+      everything the filters match when all matching records are selected.
 
     - @id:hh.catalog.bulk-preview
       Edits made in the grid are saved only after a review: the server checks every record with the rules of a real

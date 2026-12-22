@@ -43,6 +43,9 @@ import { visibleMerge } from '../merges/mergedRecords';
 import { asksUnreadableLocale, catalogReach, reachedSearch } from './searchReach';
 import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 
+/** The role of the main image of a record, one of the roles a workspace starts with. */
+const MAIN_IMAGE_ROLE = 'main';
+
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement({ ...entityTypesContract, ...entitiesContract })
@@ -570,11 +573,22 @@ const router = base.router({
         await reachedSearch(db, access, workspace, filter)
       );
       const asked = attribute_ids === undefined ? undefined : new Set(attribute_ids);
+      // The first key text attribute names the records, so it is not repeated as a column unless asked for
+      const titleAttribute = everyAttribute.find(
+        attribute =>
+          attribute.type === 'text' &&
+          attribute.key_attribute &&
+          !attribute.archived &&
+          appliesToType(attribute, filter.entity_type_id) &&
+          attributeReach(attribute.id)
+      );
       const columnAttributes = everyAttribute.filter(
         attribute =>
           !attribute.archived &&
           (asked?.has(attribute.id) ??
-            (attribute.key_attribute && appliesToType(attribute, filter.entity_type_id))) &&
+            (attribute.key_attribute &&
+              attribute.id !== titleAttribute?.id &&
+              appliesToType(attribute, filter.entity_type_id))) &&
           attributeReach(attribute.id)
       );
       const reachFor = authorize(access, 'data.view')
@@ -590,6 +604,32 @@ const router = base.router({
           });
         })
       );
+      // The main image of each record, as its own link in the role: a listed record is a root
+      const mainImages = new Map<string, { asset_id: string; updated_at: string }>();
+      if (items.length > 0) {
+        const links = await db.assetLinks.listLinks(
+          workspace,
+          items.map(({ entity }) => entity.id)
+        );
+        const mainLinks = new Map<string, string>();
+        for (const link of links) {
+          if (link.role_code === MAIN_IMAGE_ROLE && !mainLinks.has(link.entity_id)) {
+            mainLinks.set(link.entity_id, link.asset_id);
+          }
+        }
+        const assets = new Map<string, { updated_at: string } | null>();
+        for (const assetId of new Set(mainLinks.values())) {
+          const asset = await db.assets.getAsset(workspace, assetId);
+          assets.set(
+            assetId,
+            asset?.has_thumbnail ? { updated_at: asset.updated_at.toISOString() } : null
+          );
+        }
+        for (const [entityId, assetId] of mainLinks) {
+          const asset = assets.get(assetId);
+          if (asset) mainImages.set(entityId, { asset_id: assetId, updated_at: asset.updated_at });
+        }
+      }
       return {
         total,
         columns: columnAttributes.map(({ id, label }) => ({
@@ -600,11 +640,15 @@ const router = base.router({
           entity: toEntity(entity),
           family_label,
           title: title ?? entity.id,
+          ...(mainImages.has(entity.id) ? { main_image: mainImages.get(entity.id) } : {}),
           ...(completeness === null ? {} : { completeness }),
           ...(signal === null ? {} : { signal }),
           values: Object.fromEntries(
             columnAttributes.flatMap(attribute => {
-              const text = listDisplayValue(attribute, resolved[index]?.[attribute.id]);
+              const text = listDisplayValue(attribute, resolved[index]?.[attribute.id], {
+                locale: filter.locale,
+                channel: filter.channel
+              });
               return text === null ? [] : [[attribute.id, text]];
             })
           )
