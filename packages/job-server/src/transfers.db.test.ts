@@ -8,6 +8,7 @@ import { createJwtTokenService } from '@hyllahq/server/auth/jwtTokenService';
 import { loadServerConfig } from '@hyllahq/server/config';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
+import { allowIdentifiers } from '@hyllahq/server/db/contract-tests/identifierTypes';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { createAssetFetchJob } from '@hyllahq/server/domain/transfers/assetFetchJob';
 import { parseCsv } from '@hyllahq/server/domain/transfers/csv';
@@ -152,6 +153,7 @@ beforeEach(async () => {
     created_at: now,
     updated_at: now
   });
+  await allowIdentifiers(db, typeId, 'erp', 'gtin');
   await db.entities.createFamily({
     id: familyId,
     workspace_id: 'default',
@@ -931,6 +933,35 @@ describe('import sources', () => {
       expect(run.progress).toMatchObject({ changed: 1, failed: 0 });
       const stool = (await json<{ id: string }>(call('GET', `${base}/identifiers/erp/3`))).id;
       expect(await value(stool, name, 'en')).toBe('Stool');
+    });
+
+    it('creates no record with an identifier its type does not take', async () => {
+      const create = { entity_type_id: typeId, family_id: familyId, catalog_codes: [] };
+      const mapping = {
+        name: 'SKU',
+        columns: [{ column: 'Name', attribute_id: name, locale: 'en' }],
+        create
+      };
+      const undefinedType = await call('POST', `${base}/import-sources`, {
+        ...mapping,
+        code: 'sku',
+        match: { column: 'ERP', system: 'sku' }
+      });
+      expect(undefinedType.status).toBe(400);
+      expect(await undefinedType.text()).toContain('cannot have sku identifiers');
+
+      await call('PATCH', `${base}/entity-types/${typeId}/identifier-types/erp`, {
+        format: 'digits'
+      });
+      const source = await createSource({ create });
+      const run = await push(source.id, [
+        { ERP: 'N-1', Name: 'Stool' },
+        { ERP: 77, Name: 'Bench' }
+      ]);
+      expect(run.progress).toMatchObject({ changed: 1, failed: 1 });
+      expect(await errorsOf(run.id)).toMatchObject([
+        { record_key: 'N-1', code: 'identifier_format' }
+      ]);
     });
 
     it('refuses pushes that are not records, too many, too large or not allowed', async () => {

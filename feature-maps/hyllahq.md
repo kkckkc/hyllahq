@@ -1150,7 +1150,13 @@
       notification. Alerts can be paused.
 
     - @id:hh.integration.external-identifiers
-      Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system.
+      Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system. Only the
+      identifier types of the record's entity type can be used.
+
+    - @id:hh.integration.identifier-types
+      Administrators define per entity type which external identifiers its records can have, each with a code, a label
+      and a format (any text, digits only, or a GTIN with a correct check digit). Others are refused by hand, through
+      the API and in imports. They see how many and which records use a type, and can remove it once none do.
 
     - @id:hh.integration.csv-import
       Users can upload a CSV file or an Excel workbook (.xlsx, choosing the sheet and the row with the column names),

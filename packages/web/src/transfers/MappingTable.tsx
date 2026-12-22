@@ -17,6 +17,7 @@ import { assetRolesQuery } from '../assets/entityAssetQueries';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { categoryTreesQuery } from '../categories/categoryQueries';
 import { channelsQuery } from '../channels/channelQueries';
+import { IdentifierSystemSelect } from '../entities/IdentifierSystemSelect';
 import { relationTypesQuery } from '../relations/relationQueries';
 import { localesQuery } from '../locales/localeQueries';
 import {
@@ -211,12 +212,12 @@ const LinkEditor = ({
     );
   }
   const system = (
-    <Input
+    <IdentifierSystemSelect
       aria-label={t('transfers.linkSystem', { column: draft.column })}
-      size="sm"
+      className={styles.select}
+      data-unmapped={link.system === '' || undefined}
       value={link.system}
-      placeholder={t('transfers.linkSystemPlaceholder')}
-      onChange={event => onChange({ ...link, system: event.target.value.trim() })}
+      onChange={system => onChange({ ...link, system })}
     />
   );
   if (link.kind === 'parent') {
@@ -405,16 +406,15 @@ export const MappingTable = ({
                     />
                   )}
                   {!isKey && attribute && takesReferenceSystem(attribute) && (
-                    <Input
+                    <IdentifierSystemSelect
                       aria-label={t('transfers.identifierSystemOfTheReferences', {
                         column: draft.column
                       })}
-                      size="sm"
+                      className={styles.select}
                       value={draft.reference_system ?? ''}
                       placeholder={t('transfers.recordIdsOrASystem')}
-                      onChange={event => {
+                      onChange={system => {
                         const { reference_system: _, ...rest } = draft;
-                        const system = event.target.value.trim();
                         change(system === '' ? rest : { ...rest, reference_system: system });
                       }}
                     />

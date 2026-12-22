@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { entityTypeIconSchema } from './entityTypeIcons';
+import { identifierTypeSchema } from './identifierTypes';
 import { z } from 'zod';
 
 const simpleCode = '[a-z][a-z0-9_]*';
@@ -31,6 +32,9 @@ const entityTypeSchema = z.object({
   plugin: z.string().nullable().describe('The plugin that owns the type; null for your own types'),
   base_group_ids: z.array(z.string()).describe('Groups every family of the type includes'),
   default_family_id: z.string(),
+  identifier_types: z
+    .array(identifierTypeSchema)
+    .describe('The external identifiers records of the type can have; no others are accepted'),
   warnings: z
     .array(z.string())
     .optional()
@@ -60,6 +64,10 @@ const familySchema = z.object({
 const workspaceParam = z.object({ workspace: z.string() });
 const idParams = workspaceParam.extend({ id: z.string() });
 const label = z.string().min(1).max(200);
+const identifierTypeParams = workspaceParam.extend({
+  entity_type_id: z.string(),
+  code: identifierTypeSchema.shape.code
+});
 
 /** Anyone signed in can read; changes require an administrator. */
 export const entityTypesContract = {
@@ -90,6 +98,7 @@ export const entityTypesContract = {
           label,
           icon: entityTypeIconSchema.nullable().optional(),
           base_group_ids: z.array(z.string()).default([]),
+          identifier_types: z.array(identifierTypeSchema).max(100).default([]),
           sort_order: z.number().int().optional()
         })
       )
@@ -109,6 +118,53 @@ export const entityTypesContract = {
         })
       )
       .output(entityTypeSchema)
+  },
+  identifierTypes: {
+    list: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entity-types/{entity_type_id}/identifier-types'
+      })
+      .input(workspaceParam.extend({ entity_type_id: z.string() }))
+      .output(
+        z.array(
+          identifierTypeSchema.extend({
+            usage_count: z
+              .number()
+              .int()
+              .describe('Records and variants of the type that have such an identifier')
+          })
+        )
+      ),
+    create: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entity-types/{entity_type_id}/identifier-types',
+        description: 'Also for the entity types of plugins',
+        successStatus: 201
+      })
+      .input(workspaceParam.extend({ entity_type_id: z.string(), ...identifierTypeSchema.shape }))
+      .output(identifierTypeSchema),
+    update: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'PATCH',
+        path: '/workspaces/{workspace}/entity-types/{entity_type_id}/identifier-types/{code}',
+        description: 'A changed format is checked on identifiers added from then on'
+      })
+      .input(identifierTypeParams.extend(identifierTypeSchema.omit({ code: true }).partial().shape))
+      .output(identifierTypeSchema),
+    delete: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/entity-types/{entity_type_id}/identifier-types/{code}',
+        description: 'Refused while a record of the entity type has such an identifier'
+      })
+      .input(identifierTypeParams)
+      .output(z.object({ ok: z.boolean() }))
   },
   families: {
     list: oc

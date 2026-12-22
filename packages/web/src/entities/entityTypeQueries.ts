@@ -7,6 +7,14 @@ export const entityTypesQuery = (workspace: string) =>
     queryFn: () => api.entityTypes.list({ workspace })
   });
 
+/** With how many records use each; refreshed with the entity types. */
+export const identifierTypesQuery = (workspace: string, entityTypeId: string) =>
+  queryOptions({
+    queryKey: ['entityTypes', workspace, 'identifierTypes', entityTypeId],
+    queryFn: () => api.identifierTypes.list({ workspace, entity_type_id: entityTypeId }),
+    staleTime: 0
+  });
+
 export const familiesQuery = (workspace: string, entityTypeId: string) =>
   queryOptions({
     queryKey: ['families', workspace, entityTypeId],

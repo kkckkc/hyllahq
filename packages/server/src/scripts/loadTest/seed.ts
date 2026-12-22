@@ -111,6 +111,13 @@ const seedModel = async (db: DatabaseAdapter) => {
     sources: null
   });
   await db.entities.setEntityTypeGroups(WORKSPACE, entityTypeId, [group]);
+  await db.entities.createIdentifierType({
+    workspace_id: WORKSPACE,
+    entity_type_id: entityTypeId,
+    code: 'sku',
+    label: 'SKU',
+    format: 'text'
+  });
 
   const options = Array.from({ length: OPTIONS }, (_, index) => ({
     code: `option_${index}`,

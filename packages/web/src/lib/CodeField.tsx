@@ -20,10 +20,13 @@ export const useCodeDraft = (label: string, existing?: string) => {
 export const CodeField = ({
   code,
   locked,
+  pattern = '[a-z][a-z0-9_]*',
   onChange
 }: {
   code: string;
   locked: boolean;
+  /** What a code can be, when not the usual */
+  pattern?: string;
   onChange: (code: string) => void;
 }) => (
   <Field>
@@ -31,7 +34,7 @@ export const CodeField = ({
     <Input
       required
       readOnly={locked}
-      pattern="[a-z][a-z0-9_]*"
+      pattern={pattern}
       maxLength={64}
       value={code}
       onChange={event => onChange(event.target.value)}

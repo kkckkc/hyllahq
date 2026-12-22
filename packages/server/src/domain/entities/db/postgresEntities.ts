@@ -12,6 +12,7 @@ import type {
   EntityTypeUpdateDb,
   FamilyDb,
   GroupLinkDb,
+  IdentifierTypeDb,
   NewEntityTypeDb,
   QuickSearchFilter,
   QuickSearchRow
@@ -88,6 +89,63 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         VALUES (${workspaceId}, ${entityTypeId}, ${groupId}, ${index})
       `.catch(normalizePostgresError);
     }
+  }
+
+  async listIdentifierTypes(workspaceId: string, entityTypeId?: string) {
+    return await this.sql<IdentifierTypeDb[]>`
+      SELECT * FROM entity_type_identifier_type
+      WHERE workspace_id = ${workspaceId}
+        AND (${entityTypeId ?? null}::text IS NULL OR entity_type_id = ${entityTypeId ?? null})
+      ORDER BY entity_type_id, sort_order, code
+    `.catch(normalizePostgresError);
+  }
+
+  async lockIdentifierType(workspaceId: string, entityTypeId: string, code: string) {
+    const rows = await this.sql<IdentifierTypeDb[]>`
+      SELECT * FROM entity_type_identifier_type
+      WHERE workspace_id = ${workspaceId} AND entity_type_id = ${entityTypeId} AND code = ${code}
+      FOR KEY SHARE
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async createIdentifierType(identifierType: Omit<IdentifierTypeDb, 'sort_order'>) {
+    const { workspace_id, entity_type_id, code, label, format } = identifierType;
+    await this.sql`
+      INSERT INTO entity_type_identifier_type
+        (workspace_id, entity_type_id, code, label, format, sort_order)
+      VALUES (${workspace_id}, ${entity_type_id}, ${code}, ${label}, ${format},
+        (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM entity_type_identifier_type
+         WHERE workspace_id = ${workspace_id} AND entity_type_id = ${entity_type_id}))
+    `.catch(normalizePostgresError);
+  }
+
+  async updateIdentifierType(identifierType: Omit<IdentifierTypeDb, 'sort_order'>) {
+    const { workspace_id, entity_type_id, code, label, format } = identifierType;
+    const result = await this.sql`
+      UPDATE entity_type_identifier_type SET label = ${label}, format = ${format}
+      WHERE workspace_id = ${workspace_id} AND entity_type_id = ${entity_type_id}
+        AND code = ${code}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async deleteIdentifierType(workspaceId: string, entityTypeId: string, code: string) {
+    const result = await this.sql`
+      DELETE FROM entity_type_identifier_type
+      WHERE workspace_id = ${workspaceId} AND entity_type_id = ${entityTypeId} AND code = ${code}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async countIdentifierUse(workspaceId: string, entityTypeId: string) {
+    const rows = await this.sql<{ system: string; count: number }[]>`
+      SELECT i.system, COUNT(DISTINCT i.entity_id)::int AS count FROM external_identifier i
+      JOIN entity e ON e.workspace_id = i.workspace_id AND e.id = i.entity_id
+      WHERE i.workspace_id = ${workspaceId} AND e.entity_type_id = ${entityTypeId}
+      GROUP BY i.system
+    `.catch(normalizePostgresError);
+    return new Map(rows.map(row => [row.system, row.count]));
   }
 
   async listFamilies(workspaceId: string, entityTypeId?: string) {
@@ -499,6 +557,18 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           UNION SELECT p.id, p.parent_id FROM entity p JOIN placed ON p.id = placed.parent_id
             WHERE p.workspace_id = ${workspaceId})
         SELECT id FROM placed WHERE parent_id IS NULL)`
+      }
+      ${
+        filter.identifier_system === undefined
+          ? this.sql``
+          : this.sql`AND e.id IN (WITH RECURSIVE holder(id, parent_id) AS (
+          SELECT en.id, en.parent_id FROM external_identifier xi
+            JOIN entity en ON en.workspace_id = xi.workspace_id AND en.id = xi.entity_id
+            WHERE xi.workspace_id = ${workspaceId} AND xi.system = ${filter.identifier_system}
+            ${this.membershipCondition(filter, this.sql`en.workspace_id`, this.sql`en.id`)}
+          UNION SELECT p.id, p.parent_id FROM entity p JOIN holder ON p.id = holder.parent_id
+            WHERE p.workspace_id = ${workspaceId})
+        SELECT id FROM holder WHERE parent_id IS NULL)`
       }
       ${(filter.attribute_filters ?? []).reduce(
         (all, one) => this.sql`${all} AND ${this.attributeCondition(workspaceId, filter, one)}`,

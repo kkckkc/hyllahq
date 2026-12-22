@@ -177,7 +177,11 @@ beforeEach(async () => {
   const type = await create(`${base}/entity-types`, {
     code: 'product',
     label: 'Product',
-    base_group_ids: [group.id]
+    base_group_ids: [group.id],
+    identifier_types: [
+      { code: 'erp', label: 'ERP', format: 'text' },
+      { code: 'gtin', label: 'GTIN', format: 'text' }
+    ]
   });
   typeId = type.id;
   familyId = type['default_family_id'] as string;
@@ -353,6 +357,18 @@ describe('bulk write', () => {
     });
     expect(response.results[1]?.status).toBe('created');
     expect(await db.externalIdentifiers.findEntityId('default', 'erp', '1001')).toBeNull();
+  });
+
+  it('refuses to create a record with an identifier its type does not have', async () => {
+    const response = await bulk([
+      { ...upsert('1'), match: { identifier: { system: 'sku', id: '1' } } },
+      upsert('1002')
+    ]);
+    expect(response.results.map(result => result.error?.code ?? result.status)).toEqual([
+      'invalid',
+      'created'
+    ]);
+    expect(response.results[0]!.error!.message).toContain('cannot have sku identifiers');
   });
 
   it('reports a record that matches nothing and says nothing of how to create it', async () => {

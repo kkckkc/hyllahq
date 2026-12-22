@@ -16,6 +16,10 @@ import { requireFamilyChange, saveEntityUpdate } from '../entities/changeFamily'
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { recordEntityEvent } from '../entities/entityAudit';
 import { identifierChange } from '../externalIdentifiers/identifierHistory';
+import {
+  IdentifierTypeError,
+  requireIdentifierType
+} from '../externalIdentifiers/identifierService';
 import { type ChangeSetHandle, openChangeSet, recordHistory } from '../history/historyService';
 import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
 import type { JobDefinition } from '../jobs/jobDefinition';
@@ -602,6 +606,13 @@ const receiveValues = async (
     if (holder === entityId) continue;
     if (holder !== null) {
       fail(null, 'identifier_taken', `Another record here has the ${system} identifier '${id}'`);
+      continue;
+    }
+    try {
+      await requireIdentifierType(tx, workspace, entity.entity_type_id, system, id);
+    } catch (error) {
+      if (!(error instanceof IdentifierTypeError)) throw error;
+      fail(null, error.code, error.message);
       continue;
     }
     await tx.externalIdentifiers.add({

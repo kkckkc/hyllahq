@@ -129,6 +129,10 @@ describe('compileDraft', () => {
       })
     );
     expect(problems).toEqual([]);
+    // The records the source creates get such identifiers
+    expect(document.entity_types![0]!.identifier_types).toEqual([
+      { code: 'erp', label: 'erp', format: 'text' }
+    ]);
     expect(document.import_sources).toMatchObject([
       {
         columns: [

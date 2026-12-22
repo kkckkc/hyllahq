@@ -37,6 +37,7 @@ export const createModelApi = (
     attributes: attributes.attributes,
     attributeGroups: attributes.attributeGroups,
     entityTypes: entities.entityTypes,
+    identifierTypes: entities.identifierTypes,
     families: entities.families,
     variantDefinitions: createRouterClient(variantsRouter, { context }).variantDefinitions,
     requirements: createRouterClient(requirementsRouter, { context }).requirements,

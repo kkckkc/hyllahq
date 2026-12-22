@@ -1,3 +1,4 @@
+import { identifierTypeCodeSchema } from '@hyllahq/api-types/identifierTypes';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import type { ModelDraft, UnmappedColumn } from '@hyllahq/api-types/modelProposalContract';
 import {
@@ -86,6 +87,7 @@ export const compileDraft = (current: ModelDocument, draft: ModelDraft) => {
       sort_order: nextOrder(types),
       plugin: null,
       base_groups: [],
+      identifier_types: [],
       requirements: []
     });
   }
@@ -224,6 +226,19 @@ export const compileDraft = (current: ModelDocument, draft: ModelDraft) => {
     } else if (columns.length === 0) {
       refuse('import_sources', source.code, 'None of the columns can be imported');
     } else {
+      // Records it creates get their identifier, which their type has to take
+      const system = source.match.system;
+      const created = types.find(type => type.code === source.create?.entity_type);
+      if (created && !created.identifier_types?.some(type => type.code === system)) {
+        const code = identifierTypeCodeSchema.safeParse(system);
+        if (!code.success) {
+          refuse('import_sources', source.code, `'${system}': ${code.error.issues[0]!.message}`);
+        }
+        created.identifier_types = [
+          ...(created.identifier_types ?? []),
+          { code: system, label: system, format: 'text' }
+        ];
+      }
       sources.push({
         code: source.code,
         name: source.name,

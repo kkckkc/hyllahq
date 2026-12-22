@@ -29412,6 +29412,39 @@
                       "default_family_id": {
                         "type": "string"
                       },
+                      "identifier_types": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,64}$",
+                              "description": "The system the identifiers belong to, e.g. erp or gtin"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "format": {
+                              "enum": [
+                                "text",
+                                "digits",
+                                "gtin"
+                              ],
+                              "type": "string",
+                              "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "label",
+                            "format"
+                          ]
+                        },
+                        "description": "The external identifiers records of the type can have; no others are accepted"
+                      },
                       "warnings": {
                         "type": "array",
                         "items": {
@@ -29440,6 +29473,7 @@
                       "plugin",
                       "base_group_ids",
                       "default_family_id",
+                      "identifier_types",
                       "sort_order",
                       "created_at",
                       "updated_at"
@@ -29527,6 +29561,40 @@
                     "type": "array",
                     "items": {
                       "type": "string"
+                    },
+                    "default": []
+                  },
+                  "identifier_types": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,64}$",
+                          "description": "The system the identifiers belong to, e.g. erp or gtin"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "format": {
+                          "enum": [
+                            "text",
+                            "digits",
+                            "gtin"
+                          ],
+                          "type": "string",
+                          "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "label",
+                        "format"
+                      ]
                     },
                     "default": []
                   },
@@ -29630,6 +29698,39 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "identifier_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_-]{1,64}$",
+                            "description": "The system the identifiers belong to, e.g. erp or gtin"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "format": {
+                            "enum": [
+                              "text",
+                              "digits",
+                              "gtin"
+                            ],
+                            "type": "string",
+                            "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label",
+                          "format"
+                        ]
+                      },
+                      "description": "The external identifiers records of the type can have; no others are accepted"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -29658,6 +29759,7 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "identifier_types",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -29777,6 +29879,39 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "identifier_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_-]{1,64}$",
+                            "description": "The system the identifiers belong to, e.g. erp or gtin"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "format": {
+                            "enum": [
+                              "text",
+                              "digits",
+                              "gtin"
+                            ],
+                            "type": "string",
+                            "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label",
+                          "format"
+                        ]
+                      },
+                      "description": "The external identifiers records of the type can have; no others are accepted"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -29805,6 +29940,7 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "identifier_types",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -29993,6 +30129,39 @@
                     "default_family_id": {
                       "type": "string"
                     },
+                    "identifier_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_-]{1,64}$",
+                            "description": "The system the identifiers belong to, e.g. erp or gtin"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "format": {
+                            "enum": [
+                              "text",
+                              "digits",
+                              "gtin"
+                            ],
+                            "type": "string",
+                            "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label",
+                          "format"
+                        ]
+                      },
+                      "description": "The external identifiers records of the type can have; no others are accepted"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -30021,9 +30190,328 @@
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
+                    "identifier_types",
                     "sort_order",
                     "created_at",
                     "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entity-types/{entity_type_id}/identifier-types": {
+      "get": {
+        "operationId": "identifierTypes.list",
+        "description": "Access: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_-]{1,64}$",
+                        "description": "The system the identifiers belong to, e.g. erp or gtin"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "format": {
+                        "enum": [
+                          "text",
+                          "digits",
+                          "gtin"
+                        ],
+                        "type": "string",
+                        "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                      },
+                      "usage_count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Records and variants of the type that have such an identifier"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "label",
+                      "format",
+                      "usage_count"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "identifierTypes.create",
+        "description": "Also for the entity types of plugins\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9_-]{1,64}$",
+                    "description": "The system the identifiers belong to, e.g. erp or gtin"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "format": {
+                    "enum": [
+                      "text",
+                      "digits",
+                      "gtin"
+                    ],
+                    "type": "string",
+                    "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                  }
+                },
+                "required": [
+                  "code",
+                  "label",
+                  "format"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,64}$",
+                      "description": "The system the identifiers belong to, e.g. erp or gtin"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "format": {
+                      "enum": [
+                        "text",
+                        "digits",
+                        "gtin"
+                      ],
+                      "type": "string",
+                      "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "label",
+                    "format"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entity-types/{entity_type_id}/identifier-types/{code}": {
+      "patch": {
+        "operationId": "identifierTypes.update",
+        "description": "A changed format is checked on identifiers added from then on\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "description": "The system the identifiers belong to, e.g. erp or gtin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "format": {
+                    "enum": [
+                      "text",
+                      "digits",
+                      "gtin"
+                    ],
+                    "type": "string",
+                    "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,64}$",
+                      "description": "The system the identifiers belong to, e.g. erp or gtin"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "format": {
+                      "enum": [
+                        "text",
+                        "digits",
+                        "gtin"
+                      ],
+                      "type": "string",
+                      "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "label",
+                    "format"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "identifierTypes.delete",
+        "description": "Refused while a record of the entity type has such an identifier\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{1,64}$",
+              "description": "The system the identifiers belong to, e.g. erp or gtin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }
@@ -30969,6 +31457,17 @@
             "allowReserved": true
           },
           {
+            "name": "identifier_system",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Only records that, or whose variants, have an external identifier in this system"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "channel",
             "in": "query",
             "required": false,
@@ -31475,6 +31974,17 @@
             },
             "style": "deepObject",
             "explode": true,
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "identifier_system",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Only records that, or whose variants, have an external identifier in this system"
+            },
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -32736,6 +33246,16 @@
             },
             "style": "deepObject",
             "explode": true,
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "identifier_system",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Only records that, or whose variants, have an external identifier in this system"
+            },
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -49271,6 +49791,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
+                          },
                           "channel": {
                             "type": "string",
                             "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -49671,6 +50195,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
                           },
                           "channel": {
                             "type": "string",
@@ -54116,7 +54644,7 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 64,
-                        "description": "The other system, e.g. erp, gtin, supplier"
+                        "description": "The other system: the code of an identifier type of the entity type, e.g. erp or gtin"
                       },
                       "id": {
                         "type": "string",
@@ -54142,7 +54670,7 @@
       },
       "post": {
         "operationId": "externalIdentifiers.add",
-        "description": "An identifier is unique within its system, across all entities\n\nAccess: `data.edit` in the workspace.",
+        "description": "An identifier is unique within its system, across all entities. The system must be an identifier type of the entity type, and the identifier must have its format\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -54173,7 +54701,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
-                    "description": "The other system, e.g. erp, gtin, supplier"
+                    "description": "The other system: the code of an identifier type of the entity type, e.g. erp or gtin"
                   },
                   "identifier": {
                     "type": "string",
@@ -54202,7 +54730,7 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 64,
-                      "description": "The other system, e.g. erp, gtin, supplier"
+                      "description": "The other system: the code of an identifier type of the entity type, e.g. erp or gtin"
                     },
                     "id": {
                       "type": "string",
@@ -54256,7 +54784,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The other system, e.g. erp, gtin, supplier"
+              "description": "The other system: the code of an identifier type of the entity type, e.g. erp or gtin"
             }
           },
           {
@@ -54314,7 +54842,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64,
-              "description": "The other system, e.g. erp, gtin, supplier"
+              "description": "The other system: the code of an identifier type of the entity type, e.g. erp or gtin"
             }
           },
           {
@@ -64255,6 +64783,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
                           },
                           "channel": {
                             "type": "string",
@@ -88514,6 +89046,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
+                          },
                           "channel": {
                             "type": "string",
                             "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -89051,6 +89587,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
                           },
                           "channel": {
                             "type": "string",
@@ -102198,6 +102738,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
+                          },
                           "channel": {
                             "type": "string",
                             "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -102432,6 +102976,10 @@
                         },
                         "description": "Only records that, or whose variants, are in any of these categories or one below them"
                       },
+                      "identifier_system": {
+                        "type": "string",
+                        "description": "Only records that, or whose variants, have an external identifier in this system"
+                      },
                       "channel": {
                         "type": "string",
                         "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -102626,6 +103174,10 @@
                             "type": "string"
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                        },
+                        "identifier_system": {
+                          "type": "string",
+                          "description": "Only records that, or whose variants, have an external identifier in this system"
                         },
                         "channel": {
                           "type": "string",
@@ -102870,6 +103422,10 @@
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
                         },
+                        "identifier_system": {
+                          "type": "string",
+                          "description": "Only records that, or whose variants, have an external identifier in this system"
+                        },
                         "channel": {
                           "type": "string",
                           "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -103107,6 +103663,10 @@
                         },
                         "description": "Only records that, or whose variants, are in any of these categories or one below them"
                       },
+                      "identifier_system": {
+                        "type": "string",
+                        "description": "Only records that, or whose variants, have an external identifier in this system"
+                      },
                       "channel": {
                         "type": "string",
                         "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -103295,6 +103855,10 @@
                             "type": "string"
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                        },
+                        "identifier_system": {
+                          "type": "string",
+                          "description": "Only records that, or whose variants, have an external identifier in this system"
                         },
                         "channel": {
                           "type": "string",
@@ -103581,6 +104145,10 @@
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
                         },
+                        "identifier_system": {
+                          "type": "string",
+                          "description": "Only records that, or whose variants, have an external identifier in this system"
+                        },
                         "channel": {
                           "type": "string",
                           "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -103821,6 +104389,10 @@
                             "type": "string"
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                        },
+                        "identifier_system": {
+                          "type": "string",
+                          "description": "Only records that, or whose variants, have an external identifier in this system"
                         },
                         "channel": {
                           "type": "string",
@@ -106115,6 +106687,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
+                          },
                           "channel": {
                             "type": "string",
                             "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -106933,6 +107509,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
                           },
                           "channel": {
                             "type": "string",
@@ -108217,6 +108797,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
                           },
                           "channel": {
                             "type": "string",
@@ -110174,6 +110758,39 @@
                               "maxLength": 200
                             }
                           },
+                          "identifier_types": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_-]{1,64}$",
+                                  "description": "The system the identifiers belong to, e.g. erp or gtin"
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "format": {
+                                  "enum": [
+                                    "text",
+                                    "digits",
+                                    "gtin"
+                                  ],
+                                  "type": "string",
+                                  "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "label",
+                                "format"
+                              ]
+                            },
+                            "description": "Left as they are when left out"
+                          },
                           "requirements": {
                             "type": "array",
                             "items": {
@@ -112097,6 +112714,39 @@
                                 "minLength": 1,
                                 "maxLength": 200
                               }
+                            },
+                            "identifier_types": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_-]{1,64}$",
+                                    "description": "The system the identifiers belong to, e.g. erp or gtin"
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "format": {
+                                    "enum": [
+                                      "text",
+                                      "digits",
+                                      "gtin"
+                                    ],
+                                    "type": "string",
+                                    "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "label",
+                                  "format"
+                                ]
+                              },
+                              "description": "Left as they are when left out"
                             },
                             "requirements": {
                               "type": "array",
@@ -114218,6 +114868,39 @@
                                 "minLength": 1,
                                 "maxLength": 200
                               }
+                            },
+                            "identifier_types": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_-]{1,64}$",
+                                    "description": "The system the identifiers belong to, e.g. erp or gtin"
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "format": {
+                                    "enum": [
+                                      "text",
+                                      "digits",
+                                      "gtin"
+                                    ],
+                                    "type": "string",
+                                    "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "label",
+                                  "format"
+                                ]
+                              },
+                              "description": "Left as they are when left out"
                             },
                             "requirements": {
                               "type": "array",
@@ -117825,6 +118508,10 @@
                                   },
                                   "description": "Only records that, or whose variants, are in any of these categories or one below them"
                                 },
+                                "identifier_system": {
+                                  "type": "string",
+                                  "description": "Only records that, or whose variants, have an external identifier in this system"
+                                },
                                 "channel": {
                                   "type": "string",
                                   "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -118067,6 +118754,10 @@
                                 "type": "string"
                               },
                               "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                            },
+                            "identifier_system": {
+                              "type": "string",
+                              "description": "Only records that, or whose variants, have an external identifier in this system"
                             },
                             "channel": {
                               "type": "string",
@@ -118446,6 +119137,10 @@
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
                               },
+                              "identifier_system": {
+                                "type": "string",
+                                "description": "Only records that, or whose variants, have an external identifier in this system"
+                              },
                               "channel": {
                                 "type": "string",
                                 "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -118692,6 +119387,10 @@
                                 "type": "string"
                               },
                               "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                            },
+                            "identifier_system": {
+                              "type": "string",
+                              "description": "Only records that, or whose variants, have an external identifier in this system"
                             },
                             "channel": {
                               "type": "string",
@@ -119069,6 +119768,10 @@
                                   "type": "string"
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                              },
+                              "identifier_system": {
+                                "type": "string",
+                                "description": "Only records that, or whose variants, have an external identifier in this system"
                               },
                               "channel": {
                                 "type": "string",
@@ -119546,6 +120249,10 @@
                                   "type": "string"
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                              },
+                              "identifier_system": {
+                                "type": "string",
+                                "description": "Only records that, or whose variants, have an external identifier in this system"
                               },
                               "channel": {
                                 "type": "string",
@@ -120539,6 +121246,10 @@
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
                               },
+                              "identifier_system": {
+                                "type": "string",
+                                "description": "Only records that, or whose variants, have an external identifier in this system"
+                              },
                               "channel": {
                                 "type": "string",
                                 "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
@@ -120996,6 +121707,10 @@
                                   "type": "string"
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                              },
+                              "identifier_system": {
+                                "type": "string",
+                                "description": "Only records that, or whose variants, have an external identifier in this system"
                               },
                               "channel": {
                                 "type": "string",
