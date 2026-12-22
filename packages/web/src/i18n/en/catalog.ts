@@ -56,6 +56,7 @@ export const catalog = {
   selected: '{{total}} selected',
   selectAllMatching: 'Select all {{total}} matching',
   selectionActions: 'Actions on the selected records',
+  image: 'Image',
   clearSelection: 'Clear selection',
   aiActions: 'AI',
   releaseActions: 'Release',

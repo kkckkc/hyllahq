@@ -59,6 +59,7 @@ export const catalog: Translation<typeof en.catalog> = {
   selected: '{{total}} markerade',
   selectAllMatching: 'Markera alla {{total}} matchande',
   selectionActions: 'Åtgärder för de valda posterna',
+  image: 'Bild',
   clearSelection: 'Rensa urval',
   aiActions: 'AI',
   releaseActions: 'Release',

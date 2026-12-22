@@ -367,6 +367,33 @@ describe('asset roles', () => {
 });
 
 describe('linking assets', () => {
+  it('shows the main image with a thumbnail in the record list', async () => {
+    const withThumbnail = { ...(await assetNamed('main.jpg')), has_thumbnail: true };
+    await db.assets.updateAsset(withThumbnail);
+    const without = await assetNamed('plain.jpg');
+    const search = async () => {
+      const response = await call('GET', `${base}/entities/search?entity_type_id=${typeId}`);
+      expect(response.status).toBe(200);
+      return (
+        (await response.json()) as { items: { entity: { id: string }; main_image?: unknown }[] }
+      ).items;
+    };
+    expect((await search())[0]?.main_image).toBeUndefined();
+
+    await linked(model.id, without.id, 'main');
+    expect((await search())[0]?.main_image).toBeUndefined();
+
+    await db.assetLinks.deleteLink(
+      'default',
+      (await db.assetLinks.listLinks('default', [model.id]))[0]!.id
+    );
+    await linked(model.id, withThumbnail.id, 'gallery');
+    expect((await search())[0]?.main_image).toBeUndefined();
+
+    await linked(model.id, withThumbnail.id, 'main');
+    expect((await search())[0]?.main_image).toMatchObject({ asset_id: withThumbnail.id });
+  });
+
   it('links an asset in a role and lists it, last in the role', async () => {
     const front = await assetNamed('front.jpg');
     const back = await assetNamed('back.jpg');

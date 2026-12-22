@@ -43,6 +43,7 @@ import type { Channel } from '@hyllahq/api-types/channelsContract';
 import { CreateReleaseDialog, ReleasesDialog } from '../channels/ReleaseDialogs';
 import { channelsQuery } from '../channels/channelQueries';
 import { localesQuery } from '../locales/localeQueries';
+import { assetThumbnailUrl } from '../assets/assetFiles';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
 import { BulkActionDialog } from './bulk/BulkActionDialog';
@@ -110,6 +111,27 @@ export type CatalogSearch = {
 };
 
 const ALL = 'all';
+
+/** The small thumbnail of a record's main image; a blank tile when it has none or cannot be loaded. */
+const MainImage = ({ image }: { image?: { asset_id: string; updated_at: string } }) => {
+  const workspace = useWorkspaceId();
+  const src = image
+    ? `${assetThumbnailUrl(workspace, image.asset_id)}?v=${encodeURIComponent(image.updated_at)}`
+    : null;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  return src === null || failedSrc === src ? (
+    <span className={styles.thumbnail} aria-hidden="true" />
+  ) : (
+    <img
+      className={styles.thumbnail}
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailedSrc(src)}
+    />
+  );
+};
 
 /** How complete a record is, for the colour of its bar. */
 const completenessLevel = (percent: number) =>
@@ -605,7 +627,7 @@ export const CatalogPage = ({
                 <TableHeader>
                   <TableRow>
                     {canSelect && (
-                      <TableHead>
+                      <TableHead className={styles.selectCell}>
                         <Checkbox
                           aria-label={t('common.selectAllOnThisPage')}
                           checked={pageIds.length > 0 && onPage === pageIds.length}
@@ -614,7 +636,10 @@ export const CatalogPage = ({
                         />
                       </TableHead>
                     )}
-                    <TableHead>{t('common.record')}</TableHead>
+                    <TableHead className={styles.imageCell}>
+                      <span className={styles.visuallyHidden}>{t('catalog.image')}</span>
+                    </TableHead>
+                    <TableHead className={styles.recordCell}>{t('common.record')}</TableHead>
                     <TableHead>{t('common.family')}</TableHead>
                     {records.data.columns.map(column => (
                       <TableHead key={column.attribute_id}>{column.label}</TableHead>
@@ -629,10 +654,10 @@ export const CatalogPage = ({
                 </TableHeader>
                 <TableBody>
                   {records.data.items.map(
-                    ({ entity, title, family_label, values, completeness, signal }) => (
+                    ({ entity, title, family_label, values, completeness, signal, main_image }) => (
                       <TableRow key={entity.id}>
                         {canSelect && (
-                          <TableCell>
+                          <TableCell className={styles.selectCell}>
                             <Checkbox
                               aria-label={t('catalog.select', { title })}
                               checked={selection.has(entity.id)}
@@ -645,7 +670,10 @@ export const CatalogPage = ({
                             />
                           </TableCell>
                         )}
-                        <TableCell>
+                        <TableCell className={styles.imageCell}>
+                          <MainImage image={main_image} />
+                        </TableCell>
+                        <TableCell className={styles.recordCell}>
                           <Link
                             to="/$workspace/catalog/$entityTypeId/$entityId"
                             params={{

@@ -239,3 +239,38 @@
     background: oklch(0.62 0.13 145);
   }
 }
+
+.thumbnail {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius);
+  background: var(--color-background-2);
+  object-fit: cover;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The checkbox and image columns take only what they hold, with a small gap before the title */
+.selectCell {
+  width: 1%;
+  /* No line box around the checkbox, which would push it off the middle of the row */
+  line-height: 0;
+  padding-inline-end: 0.75rem;
+}
+
+.imageCell {
+  width: 1%;
+  padding-inline: 0.25rem 0;
+}
+
+.recordCell {
+  padding-inline-start: 0.625rem;
+}

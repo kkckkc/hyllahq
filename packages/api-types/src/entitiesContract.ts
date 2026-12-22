@@ -61,6 +61,13 @@ export const entitySearchItemSchema = z.object({
   values: z
     .record(z.string(), z.string())
     .describe('Display text per key attribute id; attributes without a value are left out'),
+  main_image: z
+    .object({
+      asset_id: z.string().describe('The asset whose thumbnail endpoint has the image'),
+      updated_at: z.string().describe('Changes when the asset does, for caching the thumbnail')
+    })
+    .optional()
+    .describe('The record’s own main image, when it has one with a thumbnail'),
   completeness: z
     .number()
     .int()

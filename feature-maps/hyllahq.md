@@ -479,7 +479,8 @@
     - @id:hh.catalog.list
       Users can list, search and filter records, including by catalog and channel. A channel narrows the list to
       the records of its catalog. Free-text search takes at
-      least three characters and matches identifiers and the values shown. Values in key attribute columns
+      least three characters and matches identifiers and the values shown. A record's main image shows as a small
+      thumbnail beside its title. Values in key attribute columns
       disappear when a change to attribute group membership puts the attribute outside the record's family, and
       return if the family includes the attribute again.
 
