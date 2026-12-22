@@ -65,5 +65,7 @@ export const attributeTypes: Translation<typeof en.attributeTypes> = {
   notAnOption: 'Inte ett av alternativen',
   sampleText: 'Skaltyg av återvunnen polyamid',
   columnCount_one: '{{count, num}} kolumn',
-  columnCount_other: '{{count, num}} kolumner'
+  columnCount_other: '{{count, num}} kolumner',
+  rowCount_one: '{{count, num}} rad',
+  rowCount_other: '{{count, num}} rader'
 };

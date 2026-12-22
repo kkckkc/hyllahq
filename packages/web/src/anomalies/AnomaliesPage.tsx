@@ -225,7 +225,6 @@ export const AnomaliesPage = () => {
           <TableBody>
             {items.map(item => {
               const attribute = attributes.data?.find(a => a.id === item.attribute_id);
-              const config = attribute?.config as Parameters<typeof flaggedValue>[1];
               const label = attribute?.label ?? item.attribute_id;
               const record = item.title ?? item.entity_id;
               const scope = [
@@ -267,9 +266,9 @@ export const AnomaliesPage = () => {
                     {label}
                     {scope.length > 0 && <span className={styles.scope}>{scope.join(', ')}</span>}
                   </TableCell>
-                  <TableCell>{flaggedValue(item, config)}</TableCell>
+                  <TableCell>{flaggedValue(item, attribute)}</TableCell>
                   <TableCell>{kindLabel(item.kind)}</TableCell>
-                  <TableCell>{anomalyReason(item, config)}</TableCell>
+                  <TableCell>{anomalyReason(item, attribute)}</TableCell>
                 </TableRow>
               );
             })}

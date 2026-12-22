@@ -62,5 +62,7 @@ export const attributeTypes = {
   notAnOption: 'Not one of the options',
   sampleText: 'Recycled polyamide shell',
   columnCount_one: '{{count, num}} column',
-  columnCount_other: '{{count, num}} columns'
+  columnCount_other: '{{count, num}} columns',
+  rowCount_one: '{{count, num}} row',
+  rowCount_other: '{{count, num}} rows'
 };
