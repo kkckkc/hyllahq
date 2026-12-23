@@ -33,7 +33,8 @@ const recordFilter = async (
   const reach = catalogReach(access);
   if (root_matches !== 'true') {
     const { catalog, q, outdated_locale, completeness_channel, ...rest } = search;
-    const { completeness_locale, completeness_max, category_ids, channel, ...unscoped } = rest;
+    const { completeness_locale, completeness_max, completeness_min, ...unlimited } = rest;
+    const { category_ids, channel, ...unscoped } = unlimited;
     const { identifier_system, uncategorized_tree, ...others } = unscoped;
     const { locale, attribute_filters, ...withSignals } = others;
     const {
@@ -52,6 +53,7 @@ const recordFilter = async (
       completeness_channel,
       completeness_locale,
       completeness_max,
+      completeness_min,
       category_ids,
       uncategorized_tree,
       identifier_system,

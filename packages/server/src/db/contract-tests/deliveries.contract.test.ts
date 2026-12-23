@@ -196,6 +196,7 @@ for (const { driver, create, skip } of databases) {
         true
       );
       expect(await db.releases.updatePublication('default', id, 0, { data, due: now })).toBe(false);
+      const criteria = { filter: {}, view_name: 'Mine', matched: 2, ineligible: 1, not_ready: 0 };
       expect(await db.releases.duePublications(now, 10)).toEqual([]);
       expect(await db.releases.duePublications(later, 10)).toEqual([
         { workspace_id: 'default', channel_code: 'web', id }
@@ -216,8 +217,18 @@ for (const { driver, create, skip } of databases) {
       ).toBe(false);
       expect(await db.releases.listRecords(id)).toEqual([]);
       expect(
-        await db.releases.updatePublication('default', id, 1, { data, due: null, capture })
+        await db.releases.updatePublication('default', id, 1, {
+          data,
+          due: null,
+          capture,
+          criteria
+        })
       ).toBe(true);
+      // An update that resolves nothing keeps what is stored
+      await db.releases.updatePublication('default', id, 2, { data, due: null });
+      expect(await db.releases.getCriteria('default', 'web', id)).toMatchObject({
+        resolved: criteria
+      });
       expect(
         await db.releases.list('default', 'web', { ready: true, offset: 0, limit: 10 })
       ).toEqual([]);
@@ -277,6 +288,11 @@ for (const { driver, create, skip } of databases) {
       });
       expect(await db.releases.getRequest('default', id)).toMatchObject({
         selection: { ids: ['one'] }
+      });
+      expect(await db.releases.getCriteria('default', 'web', id)).toEqual({
+        selection: { entity_type_id: 'product', ids: ['one'] },
+        created_by: userId,
+        resolved: null
       });
       const ready = { ready: true, limit: 10, offset: 0 };
       expect(await db.releases.list('default', 'web', ready)).toEqual([]);

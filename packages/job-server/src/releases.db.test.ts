@@ -5,7 +5,11 @@ import type {
   HistoryLiveChannel,
   HistoryRelease
 } from '../../api-types/src/historyContract';
-import type { Release, RollbackPreview } from '../../api-types/src/releasesContract';
+import type {
+  Release,
+  ReleaseCriteria,
+  RollbackPreview
+} from '../../api-types/src/releasesContract';
 import { createApp } from '@hyllahq/server/app';
 import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
 import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
@@ -1219,4 +1223,185 @@ it('shows in the history of a record which version was released and is live', as
     label: 'Web'
   });
   expect((await historyOf(product)).releases).toEqual([marker]);
+});
+
+const criteriaOf = (id: string, query = '') =>
+  json<ReleaseCriteria>(call('GET', `${channel}/releases/${id}/criteria${query}`));
+
+const releaseMatching = (criteria: Record<string, unknown>, more: Record<string, unknown> = {}) =>
+  post<Release>(`${channel}/releases`, {
+    name: 'Matching',
+    locale: 'en',
+    selection: { entity_type_id: typeId, ...criteria },
+    ...more
+  });
+
+const saveView = (query: Record<string, unknown>) =>
+  post<{ id: string }>(`${base}/saved-views`, {
+    name: 'Ready soon',
+    entity_type_id: typeId,
+    query
+  });
+
+const viewPath = (id: string) => `${base}/saved-views/${id}`;
+
+/** Requires a name on the products of the channel. */
+const requireNames = () =>
+  json(
+    call('PUT', `${base}/entity-types/${typeId}/requirements`, {
+      requirements: [{ attribute_id: attribute, channel: 'web', required: true }]
+    })
+  );
+
+it('finds the records of its criteria when the job runs and keeps the criteria', async () => {
+  const filter = { status: 'active' };
+  const release = await releaseMatching({ filter });
+  expect(await criteriaOf(release.id)).toMatchObject({
+    kind: 'search',
+    filter,
+    view: null,
+    frozen: false,
+    counts: null
+  });
+  await json(call('PATCH', `${base}/entities/${draft}`, { status: 'active' }));
+  await runJobs();
+  expect(await releaseOf(release.id)).toMatchObject({ status: 'ready', selected_products: 2 });
+  expect(await criteriaOf(release.id)).toMatchObject({
+    filter,
+    frozen: true,
+    counts: { matched: 2, not_ready: 0 }
+  });
+});
+
+it('follows a saved view until the records are captured', async () => {
+  const view = await saveView({ status: 'draft' });
+  const release = await releaseMatching({ view_id: view.id });
+  await json(call('PATCH', viewPath(view.id), { query: { status: 'active' } }));
+  await runJobs();
+  expect(await releaseOf(release.id)).toMatchObject({ status: 'ready', selected_products: 1 });
+  await json(call('PATCH', viewPath(view.id), { query: {}, name: 'Renamed' }));
+  const used = {
+    filter: { status: 'active' },
+    view: { id: view.id, name: 'Ready soon' },
+    frozen: true
+  };
+  expect(await criteriaOf(release.id)).toMatchObject(used);
+  await json(call('DELETE', viewPath(view.id)));
+  expect(await criteriaOf(release.id)).toMatchObject(used);
+});
+
+it('says why criteria cannot be used, and checks again once they can', async () => {
+  const target = await fileTarget('Ordinary');
+  const publication = { timing: { mode: 'now' }, targets: [target.id] };
+  const view = await saveView({ status: 'active' });
+  const gone = await releaseMatching({ view_id: view.id }, { publication });
+  const empty = await releaseMatching({ filter: { status: 'archived' } }, { publication });
+  await json(call('DELETE', viewPath(view.id)));
+  for (let count = 0; count < 2; count++) await runJobs();
+  expect((await releaseOf(gone.id)).publication).toMatchObject({
+    state: 'failed',
+    error: 'view_unavailable'
+  });
+  expect(await criteriaOf(gone.id)).toMatchObject({
+    filter: null,
+    view: { id: view.id, name: null }
+  });
+  const failed = await releaseOf(empty.id);
+  expect(failed.publication).toMatchObject({ state: 'failed', error: 'no_matches' });
+
+  await json(call('PATCH', `${base}/entities/${draft}`, { status: 'archived' }));
+  await post(`${channel}/releases/${empty.id}/precheck`, {
+    revision: failed.publication!.revision,
+    options: publication
+  });
+  await runJobs();
+  expect((await releaseOf(empty.id)).publication?.state).toBe('checked');
+  expect(await criteriaOf(empty.id)).toMatchObject({
+    ready: true,
+    frozen: false,
+    counts: { matched: 1, ineligible: 1, not_ready: 0 }
+  });
+});
+
+it("does not follow another member's private view", async () => {
+  const view = await saveView({});
+  const release = await releaseMatching({ view_id: view.id });
+  const stored = (await db.savedViews.getView('default', view.id))!;
+  const getView = vi
+    .spyOn(Object.getPrototypeOf(db.savedViews), 'getView')
+    .mockResolvedValue({ ...stored, user_id: 'someone else' });
+  await runJobs();
+  expect(await releaseOf(release.id)).toMatchObject({
+    status: 'failed',
+    error: 'The saved view of the release is gone or no longer shared'
+  });
+  expect(
+    (
+      await call('POST', `${channel}/releases`, {
+        name: 'No',
+        locale: 'en',
+        selection: { entity_type_id: typeId, view_id: view.id }
+      })
+    ).status
+  ).toBe(400);
+  getView.mockRestore();
+});
+
+it("scores completeness for the release's own channel and locale", async () => {
+  await requireNames();
+  // The name is only there in English, so nothing is complete in Swedish
+  const limit = { status: 'active', completeness_min: 100 };
+  const elsewhere = { ...limit, completeness_channel: 'web', completeness_locale: 'sv' };
+  const preview = (locale: string) =>
+    call('POST', `${channel}/releases/criteria-preview`, {
+      locale,
+      selection: { entity_type_id: typeId, filter: elsewhere }
+    });
+  expect(await json(preview('en'))).toEqual({
+    total: 1,
+    filter: { ...elsewhere, completeness_locale: 'en' }
+  });
+  expect(await json(preview('sv'))).toMatchObject({ total: 0 });
+  // Nothing is scored without a locale here, where every record would pass as complete
+  expect((await preview('')).status).toBe(400);
+  const release = await releaseMatching({ filter: elsewhere });
+  await runJobs();
+  expect(await criteriaOf(release.id)).toMatchObject({
+    filter: { completeness_locale: 'en', completeness_min: 100 },
+    counts: { matched: 1 }
+  });
+});
+
+it('leaves records with blocking issues out of a snapshot that asks for ready ones', async () => {
+  await requireNames();
+  await json(call('PATCH', `${base}/entities/${draft}`, { status: 'active' }));
+  const ready = await releaseMatching({ filter: {}, ready: true });
+  await runJobs();
+  expect(await releaseOf(ready.id)).toMatchObject({
+    status: 'ready',
+    selected_products: 2,
+    excluded_products: 1,
+    records: 1
+  });
+  expect(await criteriaOf(ready.id)).toMatchObject({
+    ready: true,
+    counts: { matched: 2, ineligible: 0, not_ready: 1 }
+  });
+  const all = await releaseMatching({ filter: {} });
+  await runJobs();
+  expect(await releaseOf(all.id)).toMatchObject({ excluded_products: 0, records: 2 });
+});
+
+it('shows a release made from a selection with its ids', async () => {
+  const release = await createRelease([product, draft]);
+  expect(await criteriaOf(release.id, '?limit=1&offset=1')).toMatchObject({
+    kind: 'selection',
+    total: 2,
+    ids: [draft]
+  });
+  const refused = { entity_type_id: typeId, ids: [product], ready: true };
+  expect(
+    (await call('POST', `${channel}/releases`, { name: 'No', locale: 'en', selection: refused }))
+      .status
+  ).toBe(400);
 });

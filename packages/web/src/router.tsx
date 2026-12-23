@@ -266,6 +266,11 @@ const validateCatalogSearch = (search: Record<string, unknown>): CatalogSearch =
     ...(search['incomplete'] === true || search['incomplete'] === 'true'
       ? { incomplete: true }
       : {}),
+    ...(Number.isInteger(Number(search['completenessMin'])) &&
+    Number(search['completenessMin']) >= 1 &&
+    Number(search['completenessMin']) <= 100
+      ? { completenessMin: Number(search['completenessMin']) }
+      : {}),
     ...parseSignalSearch(search),
     ...(Array.isArray(search['columns'])
       ? { columns: search['columns'].filter(column => typeof column === 'string') }

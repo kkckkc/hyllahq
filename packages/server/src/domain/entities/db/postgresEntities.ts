@@ -694,6 +694,11 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           : this.sql``
       }
       ${
+        scored && filter.completeness_min !== undefined
+          ? this.sql`AND ${score} >= ${filter.completeness_min}`
+          : this.sql``
+      }
+      ${
         signal === null || signalRows === null || !signal.narrows
           ? this.sql``
           : this.sql`AND e.id IN (SELECT r.root_id FROM ${signalRows} r WHERE TRUE

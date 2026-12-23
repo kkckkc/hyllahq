@@ -11,7 +11,11 @@ export const viewSearch = (view: SavedView): CatalogSearch => ({
 const sorted = (filter: object) =>
   JSON.stringify(Object.entries(filter).sort(([a], [b]) => a.localeCompare(b)));
 
+/** Whether the list shows other records than the view saved, whatever its columns. */
+export const filtersDifferFromView = (search: CatalogSearch, view: SavedView) =>
+  sorted(filterOf(search)) !== sorted(view.query);
+
 /** Whether the list shows something else than the view saved. */
 export const differsFromView = (search: CatalogSearch, view: SavedView) =>
-  sorted(filterOf(search)) !== sorted(view.query) ||
+  filtersDifferFromView(search, view) ||
   JSON.stringify(search.columns ?? null) !== JSON.stringify(view.columns);

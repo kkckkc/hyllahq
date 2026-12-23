@@ -1,11 +1,14 @@
 import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
-import { isSearchable } from '@hyllahq/api-types/entitiesContract';
+import { type EntitySearchFilterInput, isSearchable } from '@hyllahq/api-types/entitiesContract';
 import { t } from '../i18n/i18n';
 
 export type RuleNames = {
   entityType: (id: string) => string;
   family: (id: string) => string;
   catalog: (code: string) => string;
+  category: (id: string) => string;
+  channel: (code: string) => string;
+  locale: (code: string) => string;
   attribute: (id: string) => string;
   /** How a value of an attribute reads, which an option shows by its label */
   value: (attributeId: string, value: string) => string;
@@ -17,18 +20,44 @@ const STATUS_LABELS: Record<string, () => string> = {
   archived: () => t('categories.ruleStatusArchived')
 };
 
-/** Criteria the editor does not offer, which a rule can still hold when made through the API. */
-const EDITED = new Set([
+/** What is put in words, or narrows nothing by itself; any other criterion is only counted. */
+const WORDED = new Set([
   'entity_type_id',
   'status',
   'family_ids',
   'catalog',
   'q',
-  'attribute_filters'
+  'attribute_filters',
+  'category_ids',
+  'channel',
+  'locale',
+  'completeness_channel',
+  'completeness_locale',
+  'completeness_min',
+  'completeness_max',
+  'signal_sort'
 ]);
 
+type Criteria = EntitySearchFilterInput & { entity_type_id: string };
+
+const completenessWords = (rule: Criteria, names: RuleNames) => {
+  const { completeness_min: min, completeness_max: max } = rule;
+  const phrases = [
+    ...(min === undefined ? [] : [t('categories.ruleCompleteAtLeast', { min })]),
+    ...(max === undefined
+      ? []
+      : [max === 99 ? t('categories.ruleIncomplete') : t('categories.ruleCompleteAtMost', { max })])
+  ];
+  if (rule.completeness_channel === undefined) return phrases;
+  const where = [
+    names.channel(rule.completeness_channel),
+    ...(rule.completeness_locale ? [names.locale(rule.completeness_locale)] : [])
+  ].join(' · ');
+  return phrases.map(criterion => t('categories.ruleCompleteFor', { criterion, where }));
+};
+
 /** The criteria of a rule as the phrases a person reads, the record type first. Call when shown. */
-export const ruleWords = (rule: CategoryRule, names: RuleNames) => {
+export const ruleWords = (rule: Criteria, names: RuleNames) => {
   const phrases = [t('categories.ruleType', { type: names.entityType(rule.entity_type_id) })];
   if (rule.status) {
     phrases.push(
@@ -42,6 +71,15 @@ export const ruleWords = (rule: CategoryRule, names: RuleNames) => {
   }
   if (rule.catalog)
     phrases.push(t('categories.ruleCatalog', { catalog: names.catalog(rule.catalog) }));
+  if (rule.category_ids?.length) {
+    phrases.push(
+      t('categories.ruleCategories', {
+        categories: rule.category_ids.map(names.category).join(', ')
+      })
+    );
+  }
+  if (rule.channel)
+    phrases.push(t('categories.ruleChannel', { channel: names.channel(rule.channel) }));
   if (rule.q) phrases.push(t('categories.ruleText', { text: rule.q }));
   for (const filter of rule.attribute_filters ?? []) {
     const attribute = names.attribute(filter.attribute_id);
@@ -63,8 +101,11 @@ export const ruleWords = (rule: CategoryRule, names: RuleNames) => {
       );
     }
   }
+  if (rule.locale && rule.attribute_filters?.length)
+    phrases.push(t('categories.ruleLocale', { locale: names.locale(rule.locale) }));
+  phrases.push(...completenessWords(rule, names));
   const others = Object.entries(rule).filter(
-    ([key, value]) => !EDITED.has(key) && value !== undefined
+    ([key, value]) => !WORDED.has(key) && value !== undefined
   ).length;
   if (others > 0) phrases.push(t('categories.ruleOthers', { count: others }));
   return phrases;

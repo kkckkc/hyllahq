@@ -764,6 +764,10 @@ for (const { driver, create, skip } of databases) {
       expect(await atMost(50)).toEqual([shirt.id]);
       expect(await atMost(99)).toEqual([shirt.id]);
       expect(await atMost(100)).toEqual([shirt.id, trousers.id, bare.id]);
+      const atLeast = (min: number) =>
+        ids({ completeness_channel: 'web', completeness_locale: 'sv', completeness_min: min });
+      expect(await atLeast(50)).toEqual([shirt.id, trousers.id, bare.id]);
+      expect(await atLeast(51)).toEqual([trousers.id, bare.id]);
 
       // Text: values, ignoring case; identifiers; id; never proposed values or variants
       expect(await ids({ q: 'red SHIRT' })).toEqual([shirt.id]);

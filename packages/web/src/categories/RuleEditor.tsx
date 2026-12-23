@@ -1,21 +1,25 @@
+import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
 import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { facetAttributesOf, facetLabel, Options, Range } from '../catalog/FacetPanel';
 import { withAttributeFilter } from '../catalog/facetFilters';
 import { catalogsQuery } from '../catalogs/catalogQueries';
+import { channelsQuery } from '../channels/channelQueries';
 import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
+import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { categoryQuery } from './categoryQueries';
 import { cleanRule, type RuleNames, ruleWords } from './ruleWords';
 import styles from './CategoryTreesPage.module.css';
 
-/** How ids in a rule read, once the types, families and catalogs are loaded. */
-const useRuleNames = (entityTypeId: string): RuleNames => {
+/** How ids in a rule read, once what they name is loaded. */
+const useRuleNames = (entityTypeId: string, categoryIds: readonly string[] = []): RuleNames => {
   const workspace = useWorkspaceId();
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
   const families =
@@ -25,7 +29,16 @@ const useRuleNames = (entityTypeId: string): RuleNames => {
     }).data ?? [];
   const catalogs = useQuery(catalogsQuery(workspace)).data ?? [];
   const attributes = useQuery(attributesQuery(workspace)).data ?? [];
+  const channels = useQuery(channelsQuery(workspace)).data ?? [];
+  const locales = useQuery(localesQuery(workspace)).data ?? [];
+  const categories = useQueries({
+    queries: categoryIds.map(id => categoryQuery(workspace, id)),
+    combine: results => results.flatMap(({ data }) => (data ? [data] : []))
+  });
   return {
+    category: id => categories.find(category => category.id === id)?.label ?? id,
+    channel: code => channels.find(channel => channel.code === code)?.label ?? code,
+    locale: code => locales.find(locale => locale.code === code)?.label ?? code,
     attribute: id => attributes.find(attribute => attribute.id === id)?.label ?? id,
     value: (id, value) => {
       const attribute = attributes.find(candidate => candidate.id === id);
@@ -37,10 +50,12 @@ const useRuleNames = (entityTypeId: string): RuleNames => {
   };
 };
 
-/** The criteria of a smart category in words. */
-export const RuleSummary = ({ rule }: { rule: CategoryRule }) => (
-  <>{ruleWords(rule, useRuleNames(rule.entity_type_id)).join(' · ')}</>
-);
+/** Search criteria in words: those of a smart category or a release. */
+export const RuleSummary = ({
+  rule
+}: {
+  rule: EntitySearchFilterInput & { entity_type_id: string };
+}) => <>{ruleWords(rule, useRuleNames(rule.entity_type_id, rule.category_ids)).join(' · ')}</>;
 
 /** The values an attribute must hold, for the attributes of the record type. */
 const AttributeCriteria = ({

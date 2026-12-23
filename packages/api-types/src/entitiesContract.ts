@@ -198,6 +198,13 @@ export const entitySearchFilterShape = {
     .max(100)
     .optional()
     .describe('Only records whose completeness is at most this percentage, so 99 is incomplete'),
+  completeness_min: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe('Only records whose completeness is at least this percentage'),
   signal_channel: z
     .string()
     .optional()

@@ -77,7 +77,7 @@ import { PAGE_SIZE, entityFacetQuery, entitySearchQuery } from './entitySearchQu
 import { savedViewsQuery } from './views/savedViewQueries';
 import { SavedViewsPanel } from './views/SavedViewsPanel';
 import { ViewBar } from './views/ViewBar';
-import { differsFromView } from './views/viewState';
+import { differsFromView, filtersDifferFromView } from './views/viewState';
 import { viewSearch } from './views/viewState';
 import { relativeTime } from './relativeTime';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -108,6 +108,8 @@ export type CatalogSearch = {
   completenessLocale?: string;
   /** Only records that are not fully complete */
   incomplete?: boolean;
+  /** Only records at least this complete, in percent */
+  completenessMin?: number;
   /** With the kind: filters and sorts by the latest channel signal of the record or its variants */
   signalChannel?: string;
   signalKind?: SignalKind;
@@ -337,7 +339,12 @@ export const CatalogPage = ({
       ...base,
       channel: code,
       ...(code === undefined
-        ? { completenessChannel: undefined, completenessLocale: undefined, incomplete: undefined }
+        ? {
+            completenessChannel: undefined,
+            completenessLocale: undefined,
+            incomplete: undefined,
+            completenessMin: undefined
+          }
         : scoringOf(scorings, code, base.locale)),
       ...signal,
       page: undefined
@@ -492,6 +499,7 @@ export const CatalogPage = ({
       completenessChannel: undefined,
       completenessLocale: undefined,
       incomplete: undefined,
+      completenessMin: undefined,
       ...NO_SIGNAL,
       page: undefined
     });
@@ -661,6 +669,12 @@ export const CatalogPage = ({
                 {canSaveView && (
                   <MenuItem onClick={() => setSavingView(true)}>
                     {view ? t('catalog.saveAsNewView') : t('catalog.saveView')}
+                  </MenuItem>
+                )}
+                {/* A release cannot follow the sub-filter of archived records */}
+                {canRelease && search.archive === undefined && (
+                  <MenuItem onClick={() => setReleaseOpen(true)}>
+                    {t('channels.createRelease')}
                   </MenuItem>
                 )}
                 {canManageMembers && search.status === 'archived' && (
@@ -1107,13 +1121,16 @@ export const CatalogPage = ({
           )}
         </div>
       </div>
-      {releaseOpen && selectedCount > 0 && (
+      {releaseOpen && (
         <CreateReleaseDialog
           channels={channels.data ?? []}
-          selection={selectionOf(entityTypeId, selection, filter)}
-          selected={selectedCount}
+          entityTypeId={entityTypeId}
+          selectedIds={selection.all ? [] : [...selection.ids]}
+          filter={search.archive === undefined ? filter : undefined}
+          views={views.data ?? []}
+          openView={view && !filtersDifferFromView(search, view) ? view.id : undefined}
           onCreated={(channel, release) => {
-            setInitialRelease(release.publication ? release.id : undefined);
+            setInitialRelease(release.id);
             setReleaseOpen(false);
             setReleaseChannel(channel);
           }}

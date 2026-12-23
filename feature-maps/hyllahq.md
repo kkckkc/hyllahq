@@ -446,7 +446,8 @@
         An asset role can require alt text. Every image a record has in such a role then counts as a required value
         for each locale of each channel, and only alt text in that exact locale fills it, either the link's own or the image's default.
       - @id:hh.localization.completeness.filter
-        Users can show the completeness of a channel and locale in the record list, and limit it to incomplete records.
+        Users can show the completeness of a channel and locale in the record list, and limit it to incomplete records
+        or to those at least a chosen percentage complete.
       - @id:hh.localization.completeness.overview
         An overview shows completeness by channel and locale for an entity type, linking to the incomplete records.
       - @id:hh.localization.completeness.home
@@ -1195,8 +1196,12 @@
       their mapped axes.
 
     - @id:hh.integration.channel-releases
-      Administrators with workspace-wide record access can create a release for one channel and locale from checked
-      products or all records matching the catalog filters. A background job captures the shaped channel export of
+      Administrators with workspace-wide record access can create a release for one channel and locale from what the
+      record list is searching for, from a saved view, or from only the checked products. The dialog shows the
+      criteria in words and how many records match now. The release keeps its criteria and finds the records when its
+      job runs, follows later changes to a saved view until then, and can be opened to see the criteria used, or the
+      records it was made from. Completeness criteria are always those of the release's own channel and locale, and a
+      release can be limited to records without blocking readiness issues. A background job captures the shaped channel export of
       eligible active records and variants as it starts. The release shows when it was captured, the export count and
       how many selected products were excluded. Later edits to records or the channel do not change the release.
       Administrators can manually send a ready release to a matching delivery target and see it in the target's

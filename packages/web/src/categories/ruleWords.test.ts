@@ -5,6 +5,9 @@ const names = {
   entityType: (id: string) => `type ${id}`,
   family: (id: string) => `family ${id}`,
   catalog: (code: string) => `catalog ${code}`,
+  category: (id: string) => `category ${id}`,
+  channel: (code: string) => `channel ${code}`,
+  locale: (code: string) => `locale ${code}`,
   attribute: (id: string) => `attribute ${id}`,
   value: (_id: string, value: string) => value
 };
@@ -21,7 +24,42 @@ describe('ruleWords', () => {
   });
 
   it('counts the criteria the editor does not offer', () => {
-    expect(ruleWords({ entity_type_id: 'p', completeness_max: 99 }, names)).toHaveLength(2);
+    const words = ruleWords(
+      { entity_type_id: 'p', outdated_locale: 'sv', identifier_system: 'gtin' },
+      names
+    );
+    expect(words).toHaveLength(2);
+    expect(words[1]).toContain('2');
+  });
+
+  it('names categories, the channel and completeness with where it is scored', () => {
+    const words = ruleWords(
+      {
+        entity_type_id: 'p',
+        category_ids: ['a', 'b'],
+        channel: 'web',
+        locale: 'sv',
+        completeness_channel: 'web',
+        completeness_locale: 'en',
+        completeness_min: 80
+      },
+      names
+    );
+    // The locale only says which attribute values are read, and there is no such criterion
+    expect(words).toHaveLength(4);
+    expect(words[1]).toContain('category a, category b');
+    expect(words[2]).toContain('channel web');
+    expect(words[3]).toContain('80');
+    expect(words[3]).toContain('channel web · locale en');
+  });
+
+  it('says nothing of a scoring that limits nothing', () => {
+    expect(
+      ruleWords(
+        { entity_type_id: 'p', completeness_channel: 'web', completeness_locale: 'en' },
+        names
+      )
+    ).toHaveLength(1);
   });
 });
 
