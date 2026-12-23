@@ -510,7 +510,7 @@
       for a channel and locale, outdated translations, and attribute values:
       choices for select, multi-select, yes/no and reference attributes (such as a product's brand, named by the
       referenced record's title), and ranges for numbers, measurements and dates. Users
-      choose which filters show, both the built-in ones and attributes, from a searchable list, and can reset the choice
+      choose which filters show, both the built-in ones and attributes, from a list, and can reset the choice
       to the default. A hidden filter still shows while it narrows the list.
       The filter panel can be hidden into a Filters button that shows how many filters are set. The shown filters and
       whether the panel is hidden are remembered per browser and record type. Values can be read in

@@ -12,13 +12,17 @@
   gap: 0.5rem;
 }
 
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  /* In line with the group titles and the facets below */
+  padding-inline-start: 0.25rem;
+}
+
 .heading {
   color: var(--color-foreground-strong);
   font-weight: 600;
-}
-
-.spacer {
-  flex: 1;
 }
 
 .scroll {
@@ -77,7 +81,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  padding: 0 0.25rem 0.75rem;
+  /* The values start under the title's text: past its chevron and gap, less the quarter rem a value's own padding adds */
+  padding: 0 0.25rem 0.75rem 1.375rem;
 }
 
 .values {
@@ -227,6 +232,11 @@
   font-size: 0.71875rem;
 }
 
+/* Lines up with the values above it */
+.facetBody .note {
+  padding-inline: 0;
+}
+
 /* A link in the shape of a button: no box, only the text */
 .clear {
   padding: 0;
@@ -256,4 +266,62 @@
    The accent as text is the primary background; primary-fg is the text that sits on it. */
 .clearAll {
   color: var(--color-primary-bg);
+}
+
+/* A facet with a menu beside its title keeps the menu next to the title */
+.facetToggle[data-fit="true"] {
+  flex: 0 1 auto;
+}
+
+.facetSpacer {
+  flex: 1;
+}
+
+/* The word Clear, set like the counts below it and ending where they end */
+.clearFacet {
+  padding: 0 0.25rem 0 0;
+  border: 0;
+  background: none;
+  color: var(--color-foreground-muted);
+  font: inherit;
+  font-size: 0.71875rem;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-foreground-strong);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* In the top right corner of the side column, above the saved views when there are any */
+.hide {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-foreground-muted);
+  cursor: pointer;
+
+  & svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  &:hover {
+    color: var(--color-foreground-strong);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
 }

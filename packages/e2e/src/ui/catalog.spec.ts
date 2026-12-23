@@ -79,7 +79,8 @@ test('only shows facets for attributes in use by the entity type families', asyn
     .getByRole('link', { name: 'Brand', exact: true })
     .click();
   const filters = page.getByRole('region', { name: 'Filters' });
-  await expect(filters.getByText('Category', { exact: true })).toBeVisible();
+  // The facet is named after the category tree it lists, which has a menu to change it
+  await expect(filters.getByRole('button', { name: 'Category tree' })).toBeVisible();
   await filters.getByRole('button', { name: 'Customize filters' }).click();
   const customize = page.getByRole('region', { name: 'Customize filters' });
   await expect(customize.getByRole('checkbox', { name: 'Category' })).toBeChecked();
@@ -90,7 +91,9 @@ test('only shows facets for attributes in use by the entity type families', asyn
 test('remembers which filters are shown and resets them', async ({ page }) => {
   const filters = page.getByRole('region', { name: 'Filters', exact: true });
   const customize = page.getByRole('region', { name: 'Customize filters' });
-  const category = filters.getByRole('region', { name: 'Category', exact: true });
+  const category = filters
+    .getByRole('region')
+    .filter({ has: page.getByRole('button', { name: 'Category tree' }) });
   await expect(category).toBeVisible();
   await filters.getByRole('button', { name: 'Customize filters' }).click();
   await customize.getByRole('checkbox', { name: 'Category' }).click();
@@ -114,7 +117,10 @@ test('shows a hidden filter while it narrows the list, and clears it when hidden
   await family.locator('button[aria-pressed]').first().click();
   await expect(page).toHaveURL(/families=/);
   const narrowed = page.url();
-  await family.getByRole('button', { name: 'Remove the Family filter' }).click();
+  await filters.getByRole('button', { name: 'Customize filters' }).click();
+  const customize = page.getByRole('region', { name: 'Customize filters' });
+  await customize.getByRole('checkbox', { name: 'Family' }).click();
+  await customize.getByRole('button', { name: 'Back to filters' }).click();
   await expect(family).toHaveCount(0);
   await expect(page).not.toHaveURL(/families=/);
   await page.goto(narrowed);
