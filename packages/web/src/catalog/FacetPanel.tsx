@@ -6,7 +6,14 @@ import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract'
 import type { EntitySearchFilterInput, FacetValue } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '@hyllahq/components/icons';
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, MoreIcon } from '@hyllahq/components/icons';
+import {
+  Menu,
+  MenuContent,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger
+} from '@hyllahq/components/Menu';
 import { Input } from '@hyllahq/components/Input';
 import {
   LISTING_STATUSES,
@@ -34,6 +41,7 @@ import {
   withAttributeFilter
 } from './facetFilters';
 import { useFacetPreferences } from './facetPreferences';
+import type { Channel } from '@hyllahq/api-types/channelsContract';
 import { kindLabel, statusLabel } from './signalFormat';
 import { NO_SIGNAL } from './signalSearch';
 
@@ -95,29 +103,28 @@ const useFacet = ({ entityTypeId, filter }: FacetProps, facetId: string) => {
 const Facet = ({
   title,
   defaultOpen,
-  forceOpen = false,
   selected,
   onClear,
-  onRemove,
+  action,
   children
 }: {
   title: string;
+  /** Sits right next to the title, as the menu that changes what the facet lists */
+  action?: ReactNode;
   defaultOpen: boolean;
-  /** Open whatever was chosen, as while the user is looking for a filter */
-  forceOpen?: boolean;
   selected: boolean;
   onClear: () => void;
-  onRemove?: () => void;
   children: ReactNode;
 }) => {
   const [open, setOpen] = useState(defaultOpen);
-  const shown = open || forceOpen;
+  const shown = open;
   return (
     <section className={styles.facet} aria-label={title}>
       <div className={styles.facetHead}>
         <button
           type="button"
           className={styles.facetToggle}
+          data-fit={action !== undefined}
           aria-expanded={shown}
           onClick={() => setOpen(!shown)}
         >
@@ -126,26 +133,17 @@ const Facet = ({
           </span>
           {title}
         </button>
+        {action}
+        {action !== undefined && <span className={styles.facetSpacer} />}
         {selected && (
           <button
             type="button"
-            className={styles.clear}
+            className={styles.clearFacet}
             aria-label={t('catalog.clearFacet', { facet: title })}
             onClick={onClear}
           >
             {t('catalog.clear')}
           </button>
-        )}
-        {onRemove && (
-          <Button
-            variant="ghost"
-            tone="neutral"
-            size="sm"
-            aria-label={t('catalog.removeFacet', { facet: title })}
-            onClick={onRemove}
-          >
-            <CloseIcon />
-          </Button>
         )}
       </div>
       {shown && <div className={styles.facetBody}>{children}</div>}
@@ -214,14 +212,8 @@ const Families = ({
 };
 
 /** The categories of the trees that records of the search are in, one tree at a time. */
-const Categories = ({
-  chosen,
-  onChoose,
-  ...facet
-}: FacetProps & {
-  chosen: readonly string[];
-  onChoose: (categories: string[] | undefined) => void;
-}) => {
+/** The category trees that can be listed as a facet, and the one listed: the header channel's by default. */
+const useCategoryTrees = (chosen: readonly string[], preferredTrees: readonly string[]) => {
   const workspace = useWorkspaceId();
   const trees = useQuery(categoryTreesQuery(workspace));
   // Imported taxonomies are too large to list as facets
@@ -229,16 +221,69 @@ const Categories = ({
   const categories = useQueries({
     queries: treeList.map(tree => categoriesQuery(workspace, tree.code))
   });
-  const counts = useFacet(facet, 'category');
   const [picked, setPicked] = useState<string>();
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  // Another channel in the header goes back to its tree
+  const preferredKey = preferredTrees.join('|');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the header channel's trees change
+  useEffect(() => setPicked(undefined), [preferredKey]);
   const holdingChosen = treeList.findIndex((_, index) =>
     categories[index]?.data?.some(one => chosen.includes(one.id))
   );
+  const preferred = treeList.findIndex(tree => preferredTrees.includes(tree.code));
   const index = Math.max(
     0,
-    picked === undefined ? holdingChosen : treeList.findIndex(tree => tree.code === picked)
+    picked === undefined
+      ? holdingChosen >= 0
+        ? holdingChosen
+        : preferred
+      : treeList.findIndex(tree => tree.code === picked)
   );
+  return { treeList, categories, index, pick: setPicked };
+};
+
+/** Changes which category tree the facet lists. */
+const TreeMenu = ({
+  trees,
+  index,
+  onPick
+}: {
+  trees: readonly { code: string; label: string }[];
+  index: number;
+  onPick: (code: string) => void;
+}) => (
+  <Menu>
+    <MenuTrigger
+      render={
+        <Button variant="ghost" tone="neutral" size="sm" aria-label={t('catalog.categoryTree')} />
+      }
+    >
+      <MoreIcon />
+    </MenuTrigger>
+    <MenuContent align="start">
+      <MenuRadioGroup value={trees[index]?.code} onValueChange={value => onPick(String(value))}>
+        {trees.map(tree => (
+          <MenuRadioItem key={tree.code} value={tree.code} closeOnClick>
+            {tree.label}
+          </MenuRadioItem>
+        ))}
+      </MenuRadioGroup>
+    </MenuContent>
+  </Menu>
+);
+
+/** The categories of one tree that records of the search are in. */
+const Categories = ({
+  chosen,
+  trees: { treeList, categories, index },
+  onChoose,
+  ...facet
+}: FacetProps & {
+  chosen: readonly string[];
+  trees: ReturnType<typeof useCategoryTrees>;
+  onChoose: (categories: string[] | undefined) => void;
+}) => {
+  const counts = useFacet(facet, 'category');
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const all = categories[index]?.data ?? [];
   // A category is listed when records are in it or below it, or when it is the chosen one, and so
   // are the categories above it, which keep it reachable
@@ -261,22 +306,6 @@ const Categories = ({
     return <span className={styles.note}>{t('catalog.noCategorizedRecords')}</span>;
   return (
     <>
-      {treeList.length > 1 && (
-        <Select
-          items={treeList.map(tree => ({ value: tree.code, label: tree.label }))}
-          value={treeList[index]?.code}
-          onValueChange={value => setPicked(String(value))}
-        >
-          <SelectTrigger aria-label={t('catalog.categoryTree')} size="sm" />
-          <SelectContent>
-            {treeList.map(tree => (
-              <SelectItem key={tree.code} value={tree.code}>
-                {tree.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
       {rows.length === 0 ? (
         <span className={styles.note}>{t('catalog.noCategorizedRecords')}</span>
       ) : (
@@ -452,7 +481,22 @@ const Range = ({
   );
 };
 
-/** Completeness is scored for one channel and locale at a time; that is chosen here. */
+/** The completeness scoring of a channel, in the locale if it serves it, else in its first one. */
+export const scoringOf = (
+  scorings: readonly { value: string }[],
+  channel: string,
+  locale?: string
+): Partial<CatalogSearch> => {
+  const own = scorings.filter(option => option.value.startsWith(`${channel}|`));
+  const [code, scoredLocale] = (
+    own.find(option => option.value === `${channel}|${locale ?? ''}`) ?? own[0]
+  )?.value.split('|') ?? [undefined, undefined];
+  return code === undefined
+    ? {}
+    : { completenessChannel: code, completenessLocale: scoredLocale ?? '' };
+};
+
+/** Completeness is scored for the channel and locale picked in the header. */
 const Completeness = ({
   scorings,
   scoring,
@@ -463,41 +507,28 @@ const Completeness = ({
   scoring: string | undefined;
   search: CatalogSearch;
   onChange: (next: Partial<CatalogSearch>) => void;
-}) => (
-  <>
-    <Select
-      items={[{ value: ALL, label: t('catalog.notScored') }, ...scorings]}
-      value={scoring ?? ALL}
-      onValueChange={value => {
-        const [channel, locale] = String(value).split('|');
-        onChange({
-          completenessChannel: value === ALL ? undefined : channel,
-          completenessLocale: value === ALL ? undefined : (locale ?? ''),
-          incomplete: value === ALL ? undefined : search.incomplete
-        });
-      }}
-    >
-      <SelectTrigger aria-label={t('catalog.completenessFor')} size="sm" />
-      <SelectContent>
-        <SelectItem value={ALL}>{t('catalog.notScored')}</SelectItem>
-        {scorings.map(option => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-    {scoring !== undefined && (
+}) => {
+  if (scoring === undefined) {
+    const own =
+      search.channel === undefined ? undefined : scoringOf(scorings, search.channel, search.locale);
+    return own === undefined || own.completenessChannel === undefined ? (
+      <span className={styles.note}>{t('catalog.pickChannelToScore')}</span>
+    ) : (
       <div className={styles.values}>
-        <Choice
-          label={t('catalog.incompleteOnly')}
-          chosen={search.incomplete === true}
-          onChoose={chosen => onChange({ incomplete: chosen ? true : undefined })}
-        />
+        <Choice label={t('catalog.scoreForPicks')} chosen={false} onChoose={() => onChange(own)} />
       </div>
-    )}
-  </>
-);
+    );
+  }
+  return (
+    <div className={styles.values}>
+      <Choice
+        label={t('catalog.incompleteOnly')}
+        chosen={search.incomplete === true}
+        onChoose={chosen => onChange({ incomplete: chosen ? true : undefined })}
+      />
+    </div>
+  );
+};
 
 /** The signal a channel reports to filter and sort the records by: its latest value counts. */
 const SignalFilter = ({
@@ -538,54 +569,44 @@ const SignalFilter = ({
     />
   );
   const chosenStatuses = search.signalStatuses ?? [];
+  // The signals are those of the channel picked in the header
+  const channel = search.signalChannel ?? search.channel;
+  if (channel === undefined) return <span className={styles.note}>{t('signals.pickChannel')}</span>;
   return (
     <>
+      {channel !== search.channel && (
+        <span className={styles.note}>
+          {t('signals.ofChannel', {
+            channel: channels.find(one => one.code === channel)?.label ?? channel
+          })}
+        </span>
+      )}
       <Select
         items={[
           { value: ALL, label: t('signals.anyChannel') },
-          ...channels.map(channel => ({ value: channel.code, label: channel.label }))
+          ...SIGNAL_KINDS.map(one => ({ value: one, label: kindLabel(one) }))
         ]}
-        value={search.signalChannel ?? ALL}
+        value={kind ?? ALL}
         onValueChange={value =>
           onChange(
             value === ALL
               ? NO_SIGNAL
-              : { signalChannel: String(value), signalKind: kind ?? 'rating' }
+              : { ...NO_SIGNAL, signalChannel: channel, signalKind: value as SignalKind }
           )
         }
       >
-        <SelectTrigger aria-label={t('signals.filterChannel')} size="sm" />
+        <SelectTrigger aria-label={t('signals.filterKind')} size="sm" />
         <SelectContent>
           <SelectItem value={ALL}>{t('signals.anyChannel')}</SelectItem>
-          {channels.map(channel => (
-            <SelectItem key={channel.code} value={channel.code}>
-              {channel.label}
+          {SIGNAL_KINDS.map(one => (
+            <SelectItem key={one} value={one}>
+              {kindLabel(one)}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
-      {search.signalChannel !== undefined && kind !== undefined && (
+      {kind !== undefined && (
         <>
-          <Select
-            items={SIGNAL_KINDS.map(one => ({ value: one, label: kindLabel(one) }))}
-            value={kind}
-            onValueChange={value =>
-              onChange({
-                ...NO_SIGNAL,
-                signalChannel: search.signalChannel,
-                signalKind: value as SignalKind
-              })
-            }
-          >
-            <SelectTrigger aria-label={t('signals.filterKind')} size="sm" />
-            <SelectContent>
-              {SIGNAL_KINDS.map(one => (
-                <SelectItem key={one} value={one}>
-                  {kindLabel(one)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           {kind === 'listing_status' ? (
             <div className={styles.values}>
               {LISTING_STATUSES.map(status => (
@@ -635,6 +656,10 @@ type BuiltInFacet = {
   id: BuiltInFacetId;
   section: 'record' | 'quality';
   title: string;
+  /** What the panel shows instead of the title, when the facet is named after what it lists */
+  heading?: string;
+  /** Sits next to the heading */
+  action?: ReactNode;
   /** Whether there is anything to choose from */
   applies: boolean;
   /** Whether it narrows the list */
@@ -666,11 +691,6 @@ const CustomizeFacets = ({
 }) => {
   const workspace = useWorkspaceId();
   const groups = useQuery(attributeGroupsQuery(workspace));
-  const [typed, setTyped] = useState('');
-  // The button that opened this is gone, so the keyboard goes on from here
-  const searchBox = useRef<HTMLInputElement>(null);
-  useEffect(() => searchBox.current?.focus(), []);
-  const needle = typed.trim().toLowerCase();
   const builtInRows = (section: BuiltInFacet['section']) =>
     builtIns
       .filter(facet => facet.section === section)
@@ -695,12 +715,7 @@ const CustomizeFacets = ({
           onToggle: (next: boolean) => onToggleAttribute(attribute, next)
         }))
     }))
-  ]
-    .map(section => ({
-      ...section,
-      rows: section.rows.filter(row => row.title.toLowerCase().includes(needle))
-    }))
-    .filter(({ rows }) => rows.length > 0);
+  ].filter(({ rows }) => rows.length > 0);
   return (
     <section className={styles.panel} aria-label={t('catalog.customizeFilters')}>
       <div className={styles.header}>
@@ -715,15 +730,6 @@ const CustomizeFacets = ({
         </Button>
         <span className={styles.heading}>{t('catalog.customizeFilters')}</span>
       </div>
-      <Input
-        ref={searchBox}
-        size="sm"
-        type="search"
-        aria-label={t('catalog.findAFilter')}
-        placeholder={t('catalog.findAFilter')}
-        value={typed}
-        onChange={event => setTyped(event.target.value)}
-      />
       <div className={styles.scroll}>
         {sections.map(({ id, title, rows }) => (
           <fieldset key={id} className={styles.candidates}>
@@ -744,9 +750,6 @@ const CustomizeFacets = ({
             ))}
           </fieldset>
         ))}
-        {sections.length === 0 && (
-          <span className={styles.note}>{t('catalog.noFilterMatches')}</span>
-        )}
       </div>
       <Button variant="outline" tone="neutral" size="sm" onClick={onReset}>
         {t('catalog.resetFilters')}
@@ -783,7 +786,7 @@ export const FacetPanel = ({
   candidates: readonly Attribute[];
   scorings: readonly { value: string; label: string }[];
   scoring: string | undefined;
-  channels: readonly { code: string; label: string }[];
+  channels: readonly Pick<Channel, 'code' | 'label' | 'category_trees'>[];
   locales: readonly { code: string; label: string }[];
   catalogs: readonly { code: string; label: string }[];
   anyFilter: boolean;
@@ -793,7 +796,6 @@ export const FacetPanel = ({
   const workspace = useWorkspaceId();
   const preferences = useFacetPreferences(workspace, entityTypeId);
   const [customizing, setCustomizing] = useState(false);
-  const [typed, setTyped] = useState('');
   // Coming back from customizing, the keyboard goes on from the button that led there
   const customizeButton = useRef<HTMLButtonElement>(null);
   const customized = useRef(false);
@@ -806,6 +808,13 @@ export const FacetPanel = ({
     onSearchChange({ ...search, ...next, page: undefined });
   const filters = search.attributes ?? [];
   const attributes = shownFacetAttributes(candidates, preferences.added, filters);
+  // The trees of the channel in the header, the ones it browses by before the ones it exports
+  const channelTrees = [
+    ...(channels.find(one => one.code === search.channel)?.category_trees ?? [])
+  ]
+    .sort((a, b) => Number(b.role === 'navigation') - Number(a.role === 'navigation'))
+    .map(one => one.tree_code);
+  const categoryTrees = useCategoryTrees(search.categories ?? [], channelTrees);
   const allBuiltIns: BuiltInFacet[] = [
     {
       id: 'family',
@@ -849,6 +858,16 @@ export const FacetPanel = ({
       id: 'category',
       section: 'record',
       title: t('catalog.category'),
+      // The tree listed names the facet, and a menu next to it changes the tree
+      heading: categoryTrees.treeList[categoryTrees.index]?.label,
+      action:
+        categoryTrees.treeList.length > 1 ? (
+          <TreeMenu
+            trees={categoryTrees.treeList}
+            index={categoryTrees.index}
+            onPick={categoryTrees.pick}
+          />
+        ) : undefined,
       applies: true,
       selected: search.categories !== undefined,
       defaultOpen: true,
@@ -856,6 +875,7 @@ export const FacetPanel = ({
       body: (
         <Categories
           {...facet}
+          trees={categoryTrees}
           chosen={search.categories ?? []}
           onChoose={chosenCategories => change({ categories: chosenCategories })}
         />
@@ -935,53 +955,46 @@ export const FacetPanel = ({
     );
   }
 
-  const needle = typed.trim().toLowerCase();
-  const found = (title: string) => needle === '' || title.toLowerCase().includes(needle);
   const builtInFacets = (section: BuiltInFacet['section']) =>
     shownBuiltIns
-      .filter(one => one.section === section && found(one.title))
+      .filter(one => one.section === section)
       .map(one => (
         <Facet
           key={one.id}
-          title={one.title}
+          title={one.heading ?? one.title}
+          action={one.action}
           defaultOpen={one.defaultOpen}
-          forceOpen={needle !== ''}
           selected={one.selected}
           onClear={() => change(one.cleared)}
-          onRemove={() => toggleBuiltIn(one, false)}
         >
           {one.body}
         </Facet>
       ));
-  const own = attributes
-    .filter(attribute => found(attribute.label))
-    .map(attribute => {
-      const current = filters.find(one => one.attribute_id === attribute.id);
-      const set = (next: { values?: string[]; min?: string; max?: string }) =>
-        change({ attributes: withAttributeFilter(filters, attribute.id, next) });
-      return (
-        <Facet
-          key={attribute.id}
-          title={attribute.label}
-          defaultOpen={current !== undefined}
-          forceOpen={needle !== ''}
-          selected={current !== undefined}
-          onClear={() => set({})}
-          onRemove={() => toggleAttribute(attribute, false)}
-        >
-          {filterOfType(attribute) === 'choice' ? (
-            <Options
-              {...facet}
-              attribute={attribute}
-              chosen={current?.values ?? []}
-              onChange={values => set({ values })}
-            />
-          ) : (
-            <Range attribute={attribute} min={current?.min} max={current?.max} onChange={set} />
-          )}
-        </Facet>
-      );
-    });
+  const own = attributes.map(attribute => {
+    const current = filters.find(one => one.attribute_id === attribute.id);
+    const set = (next: { values?: string[]; min?: string; max?: string }) =>
+      change({ attributes: withAttributeFilter(filters, attribute.id, next) });
+    return (
+      <Facet
+        key={attribute.id}
+        title={attribute.label}
+        defaultOpen={current !== undefined}
+        selected={current !== undefined}
+        onClear={() => set({})}
+      >
+        {filterOfType(attribute) === 'choice' ? (
+          <Options
+            {...facet}
+            attribute={attribute}
+            chosen={current?.values ?? []}
+            onChange={values => set({ values })}
+          />
+        ) : (
+          <Range attribute={attribute} min={current?.min} max={current?.max} onChange={set} />
+        )}
+      </Facet>
+    );
+  });
   const sections = [
     { title: t('catalog.facetsRecord'), facets: builtInFacets('record') },
     { title: t('catalog.facetsQuality'), facets: builtInFacets('quality') },
@@ -990,34 +1003,26 @@ export const FacetPanel = ({
   return (
     <section className={styles.panel} aria-label={t('catalog.filters')}>
       <div className={styles.header}>
-        <span className={styles.heading}>{t('catalog.filters')}</span>
+        <div className={styles.title}>
+          <span className={styles.heading}>{t('catalog.filters')}</span>
+          <button
+            type="button"
+            className={`${styles.clear} ${styles.clearAll}`}
+            disabled={!anyFilter}
+            onClick={onClearAll}
+          >
+            {t('catalog.clearAll')}
+          </button>
+        </div>
         <button
           type="button"
-          className={`${styles.clear} ${styles.clearAll}`}
-          disabled={!anyFilter}
-          onClick={onClearAll}
-        >
-          {t('catalog.clearAll')}
-        </button>
-        <span className={styles.spacer} />
-        <Button
-          variant="ghost"
-          tone="neutral"
-          size="sm"
+          className={styles.hide}
           aria-label={t('catalog.hideFilters')}
           onClick={onHide}
         >
-          <ChevronLeftIcon />
-        </Button>
+          <CloseIcon />
+        </button>
       </div>
-      <Input
-        size="sm"
-        type="search"
-        aria-label={t('catalog.findAFilter')}
-        placeholder={t('catalog.findAFilter')}
-        value={typed}
-        onChange={event => setTyped(event.target.value)}
-      />
       <div className={styles.scroll}>
         {sections.map(({ title, facets }) => (
           <div key={title}>
@@ -1026,9 +1031,7 @@ export const FacetPanel = ({
           </div>
         ))}
         {sections.length === 0 && (
-          <span className={styles.note}>
-            {needle === '' ? t('catalog.noFiltersShown') : t('catalog.noFilterMatches')}
-          </span>
+          <span className={styles.note}>{t('catalog.noFiltersShown')}</span>
         )}
       </div>
       <Button

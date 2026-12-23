@@ -52,6 +52,8 @@
 }
 
 .side {
+  /* The button that hides it sits in its corner */
+  position: relative;
   display: flex;
   flex: 0 0 15rem;
   flex-direction: column;

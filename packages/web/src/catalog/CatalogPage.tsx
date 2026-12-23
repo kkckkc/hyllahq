@@ -68,7 +68,7 @@ import { filterOf } from './searchFilter';
 import { shownIdentifier } from './shownIdentifier';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { ColumnChooser } from './ColumnChooser';
-import { FacetPanel, facetAttributesOf, facetLabel, measureOf } from './FacetPanel';
+import { FacetPanel, facetAttributesOf, facetLabel, measureOf, scoringOf } from './FacetPanel';
 import { fromBaseAmount, withAttributeFilter } from './facetFilters';
 import { readContentContext, setContentContext } from './contentContextPreferences';
 import { useFacetsOpen } from './facetPreferences';
@@ -313,15 +313,26 @@ export const CatalogPage = ({
   });
   const [facetsOpen, setFacetsOpen] = useFacetsOpen(workspace, entityTypeId);
 
+  const scoredIn = (channel: string, locale: string): Partial<CatalogSearch> =>
+    scorings.some(option => option.value === `${channel}|${locale}`)
+      ? { completenessChannel: channel, completenessLocale: locale }
+      : {};
+
   const withChannel = (base: CatalogSearch, code: string | undefined): CatalogSearch => {
-    const scored = scorings.find(option => option.value.startsWith(`${code}|`));
-    const [channel, locale] = scored?.value.split('|') ?? [];
+    // Completeness and signals are those of the channel in the header, so they follow it
+    const signal =
+      base.signalKind === undefined
+        ? {}
+        : code === undefined
+          ? NO_SIGNAL
+          : { signalChannel: code, signalLocale: undefined };
     return {
       ...base,
       channel: code,
-      ...(channel === undefined
-        ? {}
-        : { completenessChannel: channel, completenessLocale: locale ?? '' }),
+      ...(code === undefined
+        ? { completenessChannel: undefined, completenessLocale: undefined, incomplete: undefined }
+        : scoringOf(scorings, code, base.locale)),
+      ...signal,
       page: undefined
     };
   };
@@ -541,13 +552,18 @@ export const CatalogPage = ({
                 }))
               ]}
               value={search.locale ?? ALL}
-              onValueChange={value =>
+              onValueChange={value => {
+                const locale = value === ALL ? undefined : String(value);
                 onSearchChange({
                   ...search,
-                  locale: value === ALL ? undefined : String(value),
+                  locale,
+                  // The channel in the header is scored in the locale, where it serves it
+                  ...(search.completenessChannel === undefined || locale === undefined
+                    ? {}
+                    : scoredIn(search.completenessChannel, locale)),
                   page: undefined
-                })
-              }
+                });
+              }}
             >
               <SelectTrigger aria-label={t('catalog.localeOfValues')} label={t('common.locale')} />
               <SelectContent>
@@ -566,9 +582,13 @@ export const CatalogPage = ({
         {facetsOpen && (
           <div className={styles.side}>
             <SavedViewsPanel
+              entityTypeId={entityTypeId}
               views={views.data ?? []}
               current={search.view}
               onOpen={opened => onSearchChange(viewSearch(opened))}
+              onDeleted={deleted => {
+                if (deleted.id === search.view) onSearchChange({ ...search, view: undefined });
+              }}
             />
             <FacetPanel
               // Another record type has other facets, so what was open is forgotten
