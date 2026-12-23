@@ -5,7 +5,7 @@ import {
   type CreateRecords
 } from '@hyllahq/api-types/transfersContract';
 import type { DatabaseAdapter } from '../../db/database';
-import { isCategorizable } from '../categories/classificationService';
+import { isCategorizable } from '../categories/categorizable';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import {
   IdentifierTypeError,

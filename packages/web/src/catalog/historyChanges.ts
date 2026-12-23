@@ -92,6 +92,12 @@ export const referencedRecords = (
 const shownCategory = (value: unknown): string | undefined =>
   isRecord(value) ? `${String(value['tree_code'])} / ${String(value['label'])}` : undefined;
 
+/** What was decided for the record in a smart category, whatever its criteria say. */
+const shownOverride = (value: unknown): string | undefined =>
+  isRecord(value)
+    ? `${value['override'] === 'pin' ? t('categories.pinned') : t('categories.excluded')} · ${shownCategory(value)}`
+    : undefined;
+
 const present = (value: unknown, text: string | undefined) => (value == null ? undefined : text);
 
 /**
@@ -212,6 +218,13 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
         before: shownCategory(old),
         after: shownCategory(next)
       };
+    case 'category_override':
+      return {
+        kind,
+        label: t('categories.override'),
+        before: shownOverride(old),
+        after: shownOverride(next)
+      };
     case 'asset':
       return {
         kind,
@@ -259,6 +272,7 @@ const KIND_LABELS: Partial<Record<HistoryChange['kind'], () => string>> = {
   catalog: () => t('catalog.catalog2', { key: '' }),
   relation: () => t('catalog.relation'),
   category: () => t('catalog.category'),
+  category_override: () => t('categories.override'),
   asset: () => t('catalog.asset'),
   asset_alt: () => t('catalog.altTextLabel', { locale: '' }),
   asset_hidden: () => t('catalog.inheritedAsset'),

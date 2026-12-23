@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { entityAssetSchema } from './assetLinksContract';
 import { channelCategorySchema } from './taxonomiesContract';
-import { categorySchema } from './categoriesContract';
+import { categorySchema, recordCategorySchema } from './categoriesContract';
 import { assortmentModeSchema, assortmentSettingSchema } from './catalogsContract';
 import { entityRelationSchema } from './relationsContract';
 
@@ -80,6 +80,7 @@ export const structuralDiffSchema = z.object({
   entity_id: z.string(),
   kind: z.enum([
     'category',
+    'category_override',
     'relation',
     'asset',
     'asset_hidden',
@@ -106,7 +107,8 @@ export const structuralReviewSchema = z.object({
 export const structuralPreviewSchema = z.object({
   revision: z.string(),
   diffs: z.array(structuralDiffSchema),
-  categories: z.array(categorySchema),
+  categories: z.array(recordCategorySchema),
+  excluded_categories: z.array(categorySchema),
   channel_categories: z.array(channelCategorySchema),
   relations: z.array(entityRelationSchema),
   assets: z.array(entityAssetSchema),

@@ -53,6 +53,27 @@ export const categoryEntitiesQuery = (workspace: string, id: string, page: numbe
     placeholderData: keepPreviousData
   });
 
+/** A page of the records in a category and why they are there, or of those excluded from it. */
+export const categoryMembersQuery = (
+  workspace: string,
+  id: string,
+  state: 'included' | 'excluded',
+  page: number
+) =>
+  queryOptions({
+    queryKey: ['categories', workspace, 'members', id, state, page],
+    queryFn: () =>
+      api.categories.members({
+        workspace,
+        id,
+        state,
+        limit: CATEGORY_PAGE_SIZE,
+        offset: (page - 1) * CATEGORY_PAGE_SIZE
+      }),
+    // Keeps the rows on screen while the next page loads
+    placeholderData: keepPreviousData
+  });
+
 export const categorySearchQuery = (workspace: string, tree: string, query: string, limit = 25) =>
   queryOptions({
     queryKey: ['categories', workspace, tree, 'search', query, limit],

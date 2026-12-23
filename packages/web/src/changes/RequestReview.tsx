@@ -52,6 +52,7 @@ const ItemRow = ({ item, decided }: { item: ChangeRequestItem; decided: boolean 
 const StructuralRow = ({ diff }: { diff: StructuralDiff }) => {
   const labels = {
     category: t('common.categories'),
+    category_override: t('categories.override'),
     relation: t('catalog.relations'),
     asset: t('common.assets'),
     asset_hidden: t('changes.assetVisibility'),
@@ -70,6 +71,8 @@ const StructuralRow = ({ diff }: { diff: StructuralDiff }) => {
     if (typeof value !== 'object') return displayValue(value);
     const state = value as Record<string, unknown>;
     if (diff.kind === 'category') return diff.label ?? displayValue(value);
+    if (diff.kind === 'category_override')
+      return state['override'] === 'pin' ? t('categories.pinned') : t('categories.excluded');
     if (diff.kind === 'identifier')
       return (
         <span>

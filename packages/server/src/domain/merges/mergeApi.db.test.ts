@@ -319,6 +319,37 @@ describe('merging records', () => {
     expect((await shown(holder.id, related)).value).toEqual([survivor.id]);
   });
 
+  it('moves pins in smart categories, but no exclusions', async () => {
+    await ok('POST', `${base}/category-trees`, { code: 'master', label: 'Master', kind: 'master' });
+    const smart = (code: string, rule: object) =>
+      ok('POST', `${base}/category-trees/master/categories`, {
+        code,
+        label: code,
+        rule: { entity_type_id: typeId, ...rule }
+      });
+    const survivor = await record();
+    const duplicate = await record();
+    const archived = await smart('archived', { status: 'archived' });
+    const kept = await smart('kept', { status: 'archived' });
+    const all = await smart('all', {});
+    await ok('POST', `${base}/entities/${duplicate.id}/categories`, { category_id: archived.id });
+    await ok('DELETE', `${base}/entities/${duplicate.id}/categories/${all.id}`);
+    await ok('POST', `${base}/entities/${duplicate.id}/categories`, { category_id: kept.id });
+    await ok('POST', `${base}/entities/${survivor.id}/categories`, { category_id: kept.id });
+
+    await merge(duplicate.id, survivor.id);
+
+    const placed = await ok<{ code: string; reason: string }[]>(
+      'GET',
+      `${base}/entities/${survivor.id}/categories`
+    );
+    expect(placed.map(one => `${one.code}:${one.reason}`).sort()).toEqual([
+      'all:rule',
+      'archived:pinned',
+      'kept:pinned'
+    ]);
+  });
+
   it('moves channel signals to the survivor', async () => {
     const [merged, survivor] = [await record(), await record()];
     await db.locales.createChannel({

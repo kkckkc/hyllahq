@@ -9,6 +9,7 @@ export const historyKindSchema = z.enum([
   'catalog',
   'relation',
   'category',
+  'category_override',
   'identifier',
   'asset',
   'asset_hidden',

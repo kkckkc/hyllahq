@@ -26,11 +26,11 @@ const TREE_HUES = [258, 190, 60, 310, 150, 20];
 export const treeColour = (index: number): string =>
   `oklch(0.7 0.13 ${TREE_HUES[index % TREE_HUES.length]})`;
 
-export type CategoryGroup = {
+export type CategoryGroup<C extends Category = Category> = {
   tree: CategoryTree;
   colour: string;
   categories: {
-    category: Category;
+    category: C;
     path: string;
     /** The path above the category itself, with a trailing separator; empty for a root */
     prefix: string;
@@ -42,11 +42,11 @@ export type CategoryGroup = {
  * The assigned categories grouped by tree, in tree order. `all` holds every category of the trees,
  * so that paths can be built; a tree without assignments is left out.
  */
-export const groupCategories = (
-  assigned: Category[],
+export const groupCategories = <C extends Category>(
+  assigned: C[],
   trees: CategoryTree[],
   all: Category[]
-): CategoryGroup[] =>
+): CategoryGroup<C>[] =>
   trees
     .map((tree, index) => ({
       tree,

@@ -32,7 +32,7 @@ import type { JobRunDb } from '../jobs/db/jobsDatabase';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { formatCsvRecord, parseCsv, UTF8_BOM } from './csv';
 import { PermanentJobError } from '../jobs/jobRetry';
-import { isCategorizable } from '../categories/classificationService';
+import { isCategorizable } from '../categories/categorizable';
 import { etimColumns } from './bmecatMapping';
 import { scanBmecat } from './bmecatReader';
 import { createExportJob } from './exportJob';

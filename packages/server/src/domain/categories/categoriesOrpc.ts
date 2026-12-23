@@ -1,6 +1,6 @@
 import { recordAudit, snapshot } from '../audit/auditService';
 import { openChangeSet } from '../history/historyService';
-import { assignCategory, removeCategory, requireManual } from './classificationService';
+import { assignCategory, removeCategory } from './classificationService';
 import { randomUUID } from 'node:crypto';
 import { categoriesContract } from '@hyllahq/api-types/categoriesContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -9,7 +9,7 @@ import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { isViewable, rootOf } from '../workspace/recordAccess';
-import { authorize, localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
+import { type Access, authorize, localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
 import { catalogReach, reachedSearch } from '../entities/searchReach';
 import { mustPropose } from '../changePolicy/changePolicyService';
 import { createOrpcHandler } from '../../utils/orpcHandler';
@@ -17,7 +17,7 @@ import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
 import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { categoryPaths } from './categoryPaths';
-import { reconcileCategory } from './smartCategories';
+import { reasonOf, reconcileCategory } from './smartCategories';
 import { placeAmong, wouldCreateCycle } from './categoryTree';
 import type { CategoryDb, CategoryTreeDb } from './db/categoriesDatabase';
 
@@ -87,6 +87,31 @@ export const toCategory = ({ workspace_id, created_at, retired_at, ...category }
   created_at: created_at.toISOString()
 });
 
+/** The categories a record is in, each with why it is there. */
+export const recordCategories = async (db: DatabaseAdapter, workspace: string, id: string) => {
+  const overrides = new Map(
+    (await db.categories.listOverridesForEntity(workspace, id)).map(row => [
+      row.category_id,
+      row.kind
+    ])
+  );
+  return (await db.categories.listForEntity(workspace, id)).map(category => ({
+    ...toCategory(category),
+    reason: reasonOf(category, overrides.get(category.id) ?? null)
+  }));
+};
+
+/** The smart categories a record is excluded from. */
+export const excludedCategories = async (db: DatabaseAdapter, workspace: string, id: string) => {
+  const excluded = (await db.categories.listOverridesForEntity(workspace, id)).filter(
+    ({ kind }) => kind === 'exclude'
+  );
+  const categories = await Promise.all(
+    excluded.map(({ category_id }) => db.categories.getCategory(workspace, category_id))
+  );
+  return categories.flatMap(category => (category ? [toCategory(category)] : []));
+};
+
 /** The categories of an imported taxonomy only change by importing it again. */
 const requireEditable = async (db: DatabaseAdapter, workspace: string, treeCode: string) => {
   if ((await db.categories.getTree(workspace, treeCode))?.source) {
@@ -154,6 +179,61 @@ const channelsUsing = async (db: DatabaseAdapter, workspace: string, tree: strin
   (await db.locales.listChannels(workspace)).filter(channel =>
     channel.category_trees.some(link => link.tree_code === tree)
   );
+
+/** Records as the page of a category lists them, in the order of `ids`. */
+const describeRecords = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  categoryId: string,
+  ids: readonly string[]
+) => {
+  if (ids.length === 0) return [];
+  const byId = new Map(
+    (await db.entities.getEntities(workspace, [...ids])).map(entity => [entity.id, entity])
+  );
+  // A variant is named by the root of its tree
+  const rows = await Promise.all(
+    ids
+      .flatMap(id => byId.get(id) ?? [])
+      .map(async entity => ({ entity, rootId: (await rootOf(db, entity)).id }))
+  );
+  const reached = await reachedSearch(db, access, workspace, {});
+  const [titles, identifiers, placements, memberships, trees] = await Promise.all([
+    db.entities.entityTitles(workspace, [...new Set(rows.map(row => row.rootId))], reached),
+    db.entities.primaryIdentifiersOf(workspace, ids, reached),
+    db.categories.listForEntities(workspace, ids),
+    db.catalogs.listEffectiveForEntities(workspace, ids),
+    db.categories.listTrees(workspace)
+  ]);
+  const others = placements.filter(({ category }) => category.id !== categoryId);
+  const paths = await categoryPaths(
+    db,
+    workspace,
+    others.map(({ category }) => category)
+  );
+  const treeLabels = new Map(trees.map(tree => [tree.code, tree.label]));
+  const othersOf = Map.groupBy(others, row => row.entity_id);
+  const catalogsOf = Map.groupBy(memberships, row => row.entity_id);
+  const proposes = mustPropose(access);
+  return rows.map(({ entity, rootId }) => ({
+    entity: toEntity(entity),
+    title: titles.get(rootId) ?? entity.id,
+    ...(identifiers.has(entity.id) ? { identifier: identifiers.get(entity.id) } : {}),
+    variant: entity.parent_id !== null,
+    editable:
+      !proposes &&
+      authorize(access, 'data.edit', {
+        catalogs: (catalogsOf.get(entity.id) ?? []).map(row => row.catalog_code)
+      }),
+    also_in: (othersOf.get(entity.id) ?? []).map(({ category }) => ({
+      id: category.id,
+      tree_code: category.tree_code,
+      tree_label: treeLabels.get(category.tree_code) ?? category.tree_code,
+      path: paths.get(category.id)?.path ?? [category.label]
+    }))
+  }));
+};
 
 const router = base.router({
   categoryTrees: {
@@ -519,62 +599,42 @@ const router = base.router({
     }),
 
     entities: base.categories.entities.handler(async ({ input, context }) => {
-      await requireCategory(context.db, input.workspace, input.id);
       const { db } = context;
-      const { workspace, limit, offset } = input;
+      const { workspace, id, limit, offset } = input;
+      await requireCategory(db, workspace, id);
       const access = context.event.context.access!;
-      const { ids, total } = await db.categories.pageEntityIds(workspace, input.id, {
+      const { ids, total } = await db.categories.pageEntityIds(workspace, id, {
         ...catalogReach(access),
         limit,
         offset
       });
-      if (ids.length === 0) return { items: [], total };
-      const byId = new Map(
-        (await db.entities.getEntities(workspace, ids)).map(entity => [entity.id, entity])
-      );
-      // A variant is named by the root of its tree
-      const rows = await Promise.all(
-        ids
-          .flatMap(id => byId.get(id) ?? [])
-          .map(async entity => ({ entity, rootId: (await rootOf(db, entity)).id }))
-      );
-      const reached = await reachedSearch(db, access, workspace, {});
-      const [titles, identifiers, placements, memberships, trees] = await Promise.all([
-        db.entities.entityTitles(workspace, [...new Set(rows.map(row => row.rootId))], reached),
-        db.entities.primaryIdentifiersOf(workspace, ids, reached),
-        db.categories.listForEntities(workspace, ids),
-        db.catalogs.listEffectiveForEntities(workspace, ids),
-        db.categories.listTrees(workspace)
-      ]);
-      const others = placements.filter(({ category }) => category.id !== input.id);
-      const paths = await categoryPaths(
-        db,
-        workspace,
-        others.map(({ category }) => category)
-      );
-      const treeLabels = new Map(trees.map(tree => [tree.code, tree.label]));
-      const othersOf = Map.groupBy(others, row => row.entity_id);
-      const catalogsOf = Map.groupBy(memberships, row => row.entity_id);
-      const proposes = mustPropose(access);
+      return { items: await describeRecords(db, access, workspace, id, ids), total };
+    }),
+
+    members: base.categories.members.handler(async ({ input, context }) => {
+      const { db } = context;
+      const { workspace, id, state, limit, offset } = input;
+      const category = await requireCategory(db, workspace, id);
+      const access = context.event.context.access!;
+      const { items, total } = await db.categories.listMembers(workspace, id, {
+        ...catalogReach(access),
+        state,
+        limit,
+        offset
+      });
+      const members = new Map(items.map(item => [item.entity_id, item]));
+      const records = await describeRecords(db, access, workspace, id, [...members.keys()]);
       return {
         total,
-        items: rows.map(({ entity, rootId }) => ({
-          entity: toEntity(entity),
-          title: titles.get(rootId) ?? entity.id,
-          ...(identifiers.has(entity.id) ? { identifier: identifiers.get(entity.id) } : {}),
-          variant: entity.parent_id !== null,
-          editable:
-            !proposes &&
-            authorize(access, 'data.edit', {
-              catalogs: (catalogsOf.get(entity.id) ?? []).map(row => row.catalog_code)
-            }),
-          also_in: (othersOf.get(entity.id) ?? []).map(({ category }) => ({
-            id: category.id,
-            tree_code: category.tree_code,
-            tree_label: treeLabels.get(category.tree_code) ?? category.tree_code,
-            path: paths.get(category.id)?.path ?? [category.label]
-          }))
-        }))
+        items: records.map(record => {
+          const { override, overridden_at, overridden_by } = members.get(record.entity.id)!;
+          return {
+            ...record,
+            reason: state === 'excluded' ? ('excluded' as const) : reasonOf(category, override),
+            overridden_at: overridden_at?.toISOString() ?? null,
+            overridden_by
+          };
+        })
       };
     })
   },
@@ -582,13 +642,17 @@ const router = base.router({
   classification: {
     list: base.classification.list.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      return (await context.db.categories.listForEntity(input.workspace, input.id)).map(toCategory);
+      return recordCategories(context.db, input.workspace, input.id);
+    }),
+
+    exclusions: base.classification.exclusions.handler(async ({ input, context }) => {
+      await requireEntity(context.db, input.workspace, input.id);
+      return excludedCategories(context.db, input.workspace, input.id);
     }),
 
     add: base.classification.add.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
       const category = await requireCategory(context.db, input.workspace, input.category_id);
-      requireManual(category);
       await context.db.core.transaction(async tx => {
         const writer = historyContext(context, input.workspace);
         const changeSet = await openChangeSet(tx, writer);
@@ -599,7 +663,7 @@ const router = base.router({
 
     remove: base.classification.remove.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      requireManual(await requireCategory(context.db, input.workspace, input.category_id));
+      await requireCategory(context.db, input.workspace, input.category_id);
       await context.db.core.transaction(async tx => {
         const writer = historyContext(context, input.workspace);
         const changeSet = await openChangeSet(tx, writer);

@@ -269,10 +269,11 @@ test('adds products to a category from its page, and removes one with undo', asy
   await row.getByRole('link', { name }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 
-  // The records of a smart category are listed, but follow its criteria
+  // The records of a smart category are listed with the same details, and excluded instead of removed
   const follows = await smart(typeId!);
   await page.goto(`/default/category-trees/${tree}/${follows.id}`);
   await expect(row).toBeVisible();
-  await expect(products.getByRole('button', { name: 'Add products' })).toHaveCount(0);
+  await expect(row.getByRole('link', { name: 'Garden' })).toBeVisible();
+  await expect(row).toContainText('By rule');
   await expect(products.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
 });

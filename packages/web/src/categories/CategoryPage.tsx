@@ -12,6 +12,7 @@ import { CategoryDialog } from './CategoryDialog';
 import { CriteriaSummary } from '../criteria/CriteriaSummary';
 import { categoriesQuery, categoryStatsQuery, categoryTreesQuery } from './categoryQueries';
 import { CategoryProducts } from './CategoryProducts';
+import { SmartCategoryProducts } from './SmartCategoryProducts';
 import { CategoryStats } from './CategoryStats';
 import { ancestorIds } from './categoryTreeDraft';
 import { ChannelMappingsCard } from './ChannelMappingsCard';
@@ -150,7 +151,11 @@ export const CategoryPage = ({
         </p>
       )}
       <CategoryStats key={`stats-${category.id}`} categoryId={category.id} />
-      <CategoryProducts key={`products-${category.id}`} category={category} />
+      {category.rule === null ? (
+        <CategoryProducts key={`products-${category.id}`} category={category} />
+      ) : (
+        <SmartCategoryProducts key={`products-${category.id}`} category={category} />
+      )}
       {children.length === 0 ? (
         <p className={styles.muted}>{t('categories.noChildCategories')}</p>
       ) : (
