@@ -143,7 +143,7 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
   const records = await page.request.get(
     `/api/workspaces/franchise/categories/${shelf!.id}/entities`
   );
-  expect(await records.json()).toHaveLength(1);
+  expect(await records.json()).toMatchObject({ total: 1 });
   // Left as it was for the other tests
   for (const path of [
     `entities/${entityId}/categories/${category.id}`,

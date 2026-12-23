@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { CategoryEntity } from '@hyllahq/api-types/categoriesContract';
 import type { RankedReplacement, TaxonomyUpdate } from '@hyllahq/api-types/taxonomiesContract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
@@ -535,7 +536,197 @@ describe('classification API', () => {
     const entities = await (
       await call('GET', `${base}/categories/${shoes.id}/entities`, undefined, member)
     ).json();
-    expect(entities.map((item: { id: string }) => item.id)).toEqual([product]);
+    // The product has no text value, so it is titled by its id; a viewer cannot change it
+    expect(entities).toMatchObject({
+      total: 1,
+      items: [
+        {
+          entity: { id: product },
+          title: product,
+          variant: false,
+          editable: false,
+          also_in: [
+            { id: apparel.id, tree_code: 'google', tree_label: 'google', path: ['apparel'] }
+          ]
+        }
+      ]
+    });
+  });
+
+  describe('the records of a category', () => {
+    const addRecord = async (parentId: string | null = null) => {
+      const id = randomUUID();
+      await db.entities.createEntity({
+        ...(await db.entities.getEntity('default', product))!,
+        id,
+        parent_id: parentId
+      });
+      return id;
+    };
+    const listed = async (id: string, query = '', cookie = admin) => {
+      const response = await call(
+        'GET',
+        `${base}/categories/${id}/entities${query}`,
+        undefined,
+        cookie
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as { items: CategoryEntity[]; total: number };
+    };
+    const idsOf = ({ items }: { items: CategoryEntity[] }) => items.map(({ entity }) => entity.id);
+    const place = (entity: string, category: string, seconds = 0) =>
+      db.categories.addToCategory(
+        'default',
+        entity,
+        category,
+        new Date(now.getTime() + seconds * 1000)
+      );
+    const editorWith = async (username: string, catalogs: string[]) => {
+      const user = await db.auth.createUser({
+        id: randomUUID(),
+        username,
+        email: null,
+        display_name: username,
+        auth_provider: 'local',
+        password_hash: await argon2PasswordHasher.hash(password),
+        is_active: true,
+        is_admin: false,
+        created_at: now,
+        updated_at: now
+      });
+      await db.workspaces.setMemberGrants(
+        'default',
+        user.id,
+        [{ role_id: 'editor', catalogs, locales: [], attribute_groups: [] }],
+        now
+      );
+      return login(username);
+    };
+
+    it('pages through those placed in the category itself, with names and identifiers', async () => {
+      await createTree('master', 'master');
+      const garden = await createCategory('master', 'garden');
+      const tools = await createCategory('master', 'tools', garden.id);
+      const variant = await addRecord(product);
+      const below = await addRecord();
+      const entity = (await db.entities.getEntity('default', product))!;
+
+      const name = randomUUID();
+      await db.attributes.createAttribute({
+        id: name,
+        workspace_id: 'default',
+        code: 'name',
+        label: 'Name',
+        description: '',
+        type: 'text',
+        config: {},
+        localizable: false,
+        scopable: false,
+        key_attribute: true,
+        overridable: true,
+        sources: null,
+        scope_kind: 'global',
+        scope_id: null,
+        archived: false,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      const groupId = randomUUID();
+      await db.attributes.createGroup({
+        id: groupId,
+        workspace_id: 'default',
+        code: 'basics',
+        label: 'Basics',
+        sources: null,
+        scope_kind: 'global',
+        scope_id: null,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      await db.attributes.setAttributeGroups('default', name, [groupId]);
+      await db.entities.setFamilyGroups('default', entity.family_id, [groupId]);
+      const saved = await call('PUT', `${base}/entities/${product}/values/${name}/*/*/*`, {
+        value: 'Spade'
+      });
+      expect(saved.status, await saved.clone().text()).toBe(200);
+      await db.entities.createIdentifierType({
+        workspace_id: 'default',
+        entity_type_id: entity.entity_type_id,
+        code: 'sku',
+        label: 'SKU',
+        format: 'text'
+      });
+      await db.entities.setPrimaryIdentifier('default', entity.entity_type_id, {
+        kind: 'identifier_type',
+        code: 'sku'
+      });
+      const identified = await call('POST', `${base}/entities/${product}/identifiers`, {
+        system: 'sku',
+        identifier: 'SP-1'
+      });
+      expect(identified.ok, await identified.clone().text()).toBe(true);
+
+      await place(product, garden.id);
+      await place(product, tools.id);
+      await place(variant, garden.id, 1);
+      await place(below, tools.id);
+
+      const all = await listed(garden.id);
+      expect(all.total).toBe(2);
+      // The latest placed first, and a variant is named by its root
+      expect(all.items).toMatchObject([
+        { entity: { id: variant }, title: 'Spade', variant: true, also_in: [] },
+        {
+          entity: { id: product },
+          title: 'Spade',
+          identifier: 'SP-1',
+          variant: false,
+          editable: true,
+          also_in: [{ id: tools.id, path: ['garden', 'tools'] }]
+        }
+      ]);
+      const second = await listed(garden.id, '?limit=1&offset=1');
+      expect([idsOf(second), second.total]).toEqual([[product], 2]);
+      expect(await listed((await createCategory('master', 'empty')).id)).toEqual({
+        items: [],
+        total: 0
+      });
+      expect((await call('GET', `${base}/categories/${randomUUID()}/entities`)).status).toBe(404);
+    });
+
+    it('holds a user to their catalogs, and tells what they may change directly', async () => {
+      await createTree('master', 'master');
+      const garden = await createCategory('master', 'garden');
+      const hidden = await addRecord();
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code: 'sweden',
+        label: 'Sweden',
+        created_at: now
+      });
+      await db.catalogs.addToCatalog('default', product, 'sweden', now);
+      await place(product, garden.id);
+      await place(hidden, garden.id, 1);
+
+      const swedish = await editorWith('swedish', ['sweden']);
+      const seen = await listed(garden.id, '', swedish);
+      expect([idsOf(seen), seen.total]).toEqual([[product], 1]);
+      expect(seen.items[0]!.editable).toBe(true);
+      expect((await listed(garden.id, '', member)).items.map(({ editable }) => editable)).toEqual([
+        false,
+        false
+      ]);
+
+      const policy = await call('PUT', `${base}/change-policy`, {
+        role_ids: ['editor'],
+        user_ids: [],
+        attribute_group_ids: []
+      });
+      expect(policy.status, await policy.clone().text()).toBe(200);
+      expect((await listed(garden.id, '', swedish)).items[0]!.editable).toBe(false);
+    });
   });
 
   it('counts the products and variants in a category and those below it', async () => {
@@ -614,9 +805,9 @@ describe('smart categories', () => {
     const members = async () =>
       (
         (await (await call('GET', `${base}/categories/${category.id}/entities`)).json()) as {
-          id: string;
-        }[]
-      ).map(entity => entity.id);
+          items: CategoryEntity[];
+        }
+      ).items.map(({ entity }) => entity.id);
     // The only product is a draft
     expect(await members()).toEqual([]);
 

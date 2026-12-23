@@ -76659,7 +76659,7 @@
     "/workspaces/{workspace}/categories/{id}/entities": {
       "get": {
         "operationId": "categories.entities",
-        "description": "Access: `data.view` in the workspace.",
+        "description": "The records and variants placed in the category itself, not in one below it, latest first, as far as the user may see\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -76677,6 +76677,30 @@
               "type": "string",
               "description": "The category"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {
@@ -76685,71 +76709,143 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "workspace": {
-                        "type": "string"
-                      },
-                      "entity_type_id": {
-                        "type": "string"
-                      },
-                      "family_id": {
-                        "type": "string"
-                      },
-                      "parent_id": {
-                        "anyOf": [
-                          {
-                            "type": "string"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "workspace": {
+                                "type": "string"
+                              },
+                              "entity_type_id": {
+                                "type": "string"
+                              },
+                              "family_id": {
+                                "type": "string"
+                              },
+                              "parent_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Set for variants"
+                              },
+                              "variant_definition_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The variant definition of the tree; every entity of a tree has the same"
+                              },
+                              "status": {
+                                "enum": [
+                                  "draft",
+                                  "active",
+                                  "archived"
+                                ],
+                                "type": "string"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              },
+                              "updated_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "workspace",
+                              "entity_type_id",
+                              "family_id",
+                              "parent_id",
+                              "variant_definition_id",
+                              "status",
+                              "created_at",
+                              "updated_at"
+                            ]
                           },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "Set for variants"
-                      },
-                      "variant_definition_id": {
-                        "anyOf": [
-                          {
-                            "type": "string"
+                          "title": {
+                            "type": "string",
+                            "description": "The first text value of the record, or of its root for a variant; its id when none"
                           },
-                          {
-                            "type": "null"
+                          "identifier": {
+                            "type": "string",
+                            "description": "The primary identifier the entity type defines, as the record itself has it; left out when it has none"
+                          },
+                          "variant": {
+                            "type": "boolean"
+                          },
+                          "editable": {
+                            "type": "boolean",
+                            "description": "Whether the user may change the categories of the record without a proposal"
+                          },
+                          "also_in": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "tree_code": {
+                                  "type": "string"
+                                },
+                                "tree_label": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "The labels from the root down to the category"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "tree_code",
+                                "tree_label",
+                                "path"
+                              ]
+                            },
+                            "description": "The other categories the record is placed in, of any tree"
                           }
-                        ],
-                        "description": "The variant definition of the tree; every entity of a tree has the same"
-                      },
-                      "status": {
-                        "enum": [
-                          "draft",
-                          "active",
-                          "archived"
-                        ],
-                        "type": "string"
-                      },
-                      "created_at": {
-                        "type": "string"
-                      },
-                      "updated_at": {
-                        "type": "string"
+                        },
+                        "required": [
+                          "entity",
+                          "title",
+                          "variant",
+                          "editable",
+                          "also_in"
+                        ]
                       }
                     },
-                    "required": [
-                      "id",
-                      "workspace",
-                      "entity_type_id",
-                      "family_id",
-                      "parent_id",
-                      "variant_definition_id",
-                      "status",
-                      "created_at",
-                      "updated_at"
-                    ]
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ]
                 }
               }
             }

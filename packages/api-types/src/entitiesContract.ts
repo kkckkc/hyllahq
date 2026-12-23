@@ -56,7 +56,7 @@ export const entitySchema = z.object({
   updated_at: z.string()
 });
 
-const identifierSchema = z
+export const identifierSchema = z
   .string()
   .optional()
   .describe(
