@@ -111,6 +111,7 @@ for (const { driver, create, skip } of databases) {
         sort_order: 0,
         external_id: null,
         retired_at: null,
+        rule: null,
         created_at: at(0)
       });
     });

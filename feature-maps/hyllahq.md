@@ -294,6 +294,13 @@
       - @id:hh.model.category-trees.overview
         A category page shows how many products and variants it holds, with those below it, and how many products are
         incomplete, as far as the user may see. Open products lists them, and Rename and Move are separate actions.
+      - @id:hh.model.category-trees.smart-categories
+        A category in an own tree can be smart: its records follow search criteria (record type, status, family,
+        catalog, text and attribute values) instead of being picked by hand. The dialog shows the criteria in words and how many
+        records match now with a few of them listed, and records join and leave within a few minutes of a change. Smart categories count
+        in the tree, filters, channel mappings and exports like manual ones, and are marked "By rule" on a
+        record. Records cannot be added to or removed from one by hand, and a rule cannot use categories.
+        Changing the rule is audited. Imported taxonomies stay manual.
 
     - @id:hh.model.external-taxonomies
       Channel-specific category structures can be imported from retailers and kept up to date.

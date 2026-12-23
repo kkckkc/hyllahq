@@ -15,6 +15,7 @@ const mapTree = (row: Record<string, unknown>): CategoryTreeDb => ({
 const mapCategory = (row: Record<string, unknown>): CategoryDb => ({
   ...(row as CategoryDb),
   retired_at: row['retired_at'] === null ? null : new Date(row['retired_at'] as string),
+  rule: row['rule'] === null ? null : JSON.parse(row['rule'] as string),
   created_at: new Date(row['created_at'] as string)
 });
 
@@ -113,8 +114,8 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
     this.run(
       `INSERT INTO category
          (workspace_id, id, tree_code, parent_id, code, label, sort_order, external_id, retired_at,
-          created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          rule, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       this.categoryValues(category)
     );
   }
@@ -130,17 +131,38 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
       category.sort_order,
       category.external_id,
       category.retired_at?.toISOString() ?? null,
+      category.rule === null ? null : JSON.stringify(category.rule),
       category.created_at.toISOString()
     ];
   }
 
   async updateCategory(category: CategoryDb) {
-    this.run('UPDATE category SET label = ?, sort_order = ? WHERE workspace_id = ? AND id = ?', [
-      category.label,
-      category.sort_order,
-      category.workspace_id,
-      category.id
-    ]);
+    this.run(
+      'UPDATE category SET label = ?, sort_order = ?, rule = ? WHERE workspace_id = ? AND id = ?',
+      [
+        category.label,
+        category.sort_order,
+        category.rule === null ? null : JSON.stringify(category.rule),
+        category.workspace_id,
+        category.id
+      ]
+    );
+  }
+
+  async listSmartCategories(workspaceId: string) {
+    return this.all(
+      'SELECT * FROM category WHERE workspace_id = ? AND rule IS NOT NULL ORDER BY tree_code, id',
+      [workspaceId],
+      mapCategory
+    );
+  }
+
+  async listSmartWorkspaceIds() {
+    return this.all(
+      'SELECT DISTINCT workspace_id FROM category WHERE rule IS NOT NULL',
+      [],
+      row => row['workspace_id'] as string
+    );
   }
 
   async moveCategory(workspaceId: string, id: string, parentId: string | null) {
@@ -213,8 +235,8 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
       const statement = this.db.prepare(
         `INSERT INTO category
            (workspace_id, id, tree_code, parent_id, code, label, sort_order, external_id,
-            retired_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            retired_at, rule, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (workspace_id, id) DO UPDATE SET
            parent_id = excluded.parent_id, label = excluded.label,
            sort_order = excluded.sort_order, retired_at = excluded.retired_at`

@@ -78,6 +78,7 @@ export const createCategories = async (
         sort_order,
         external_id: null,
         retired_at: null,
+        rule: null,
         created_at: new Date()
       };
       await tx.categories.createCategory(category);

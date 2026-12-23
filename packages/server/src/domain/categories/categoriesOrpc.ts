@@ -1,6 +1,6 @@
 import { recordAudit, snapshot } from '../audit/auditService';
 import { openChangeSet } from '../history/historyService';
-import { assignCategory, removeCategory } from './classificationService';
+import { assignCategory, removeCategory, requireManual } from './classificationService';
 import { randomUUID } from 'node:crypto';
 import { categoriesContract } from '@hyllahq/api-types/categoriesContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -14,7 +14,9 @@ import { catalogReach, reachedSearch } from '../entities/searchReach';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
+import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { categoryPaths } from './categoryPaths';
+import { reconcileCategory } from './smartCategories';
 import { wouldCreateCycle } from './categoryTree';
 import type { CategoryDb, CategoryTreeDb } from './db/categoriesDatabase';
 
@@ -89,6 +91,16 @@ const requireEditable = async (db: DatabaseAdapter, workspace: string, treeCode:
   if ((await db.categories.getTree(workspace, treeCode))?.source) {
     throw new ORPCError('CONFLICT', {
       message: 'The categories of an imported taxonomy are read-only'
+    });
+  }
+};
+
+/** A rule is about a record type that exists. Categories are left out of it by its shape. */
+const requireRule = async (db: DatabaseAdapter, workspace: string, rule: CategoryRule) => {
+  const types = await db.entities.listEntityTypes(workspace);
+  if (!types.some(type => type.id === rule.entity_type_id)) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'The record type of the criteria was not found'
     });
   }
 };
@@ -283,6 +295,7 @@ const router = base.router({
           });
         }
       }
+      if (input.rule !== null) await requireRule(context.db, input.workspace, input.rule);
       const category: CategoryDb = {
         workspace_id: input.workspace,
         id: randomUUID(),
@@ -293,12 +306,19 @@ const router = base.router({
         sort_order: input.sort_order,
         external_id: null,
         retired_at: null,
+        rule: input.rule,
         created_at: new Date()
       };
       await orConflict(
         context.db.core.transaction(async tx => {
           await tx.categories.createCategory(category);
           await auditCategory(tx, context, input.workspace, 'create', undefined, category);
+          await reconcileCategory(
+            tx,
+            input.workspace,
+            category,
+            historyContext(context, input.workspace).actor
+          );
         }),
         'Category'
       );
@@ -311,11 +331,22 @@ const router = base.router({
       const updated = {
         ...existing,
         label: input.label ?? existing.label,
-        sort_order: input.sort_order ?? existing.sort_order
+        sort_order: input.sort_order ?? existing.sort_order,
+        rule: input.rule === undefined ? existing.rule : input.rule
       };
+      if (input.rule) await requireRule(context.db, input.workspace, input.rule);
       await context.db.core.transaction(async tx => {
         await tx.categories.updateCategory(updated);
         await auditCategory(tx, context, input.workspace, 'update', existing, updated);
+        // A changed rule moves records in or out at once; a manual category keeps its records
+        if (input.rule !== undefined) {
+          await reconcileCategory(
+            tx,
+            input.workspace,
+            updated,
+            historyContext(context, input.workspace).actor
+          );
+        }
       });
       return toCategory(updated);
     }),
@@ -350,6 +381,12 @@ const router = base.router({
       await requireEditable(context.db, input.workspace, existing.tree_code);
       await orForeign(
         context.db.core.transaction(async tx => {
+          // The records a rule placed go with it; a manual placement still blocks the delete
+          if (existing.rule !== null) {
+            for (const entityId of await tx.categories.listEntityIds(input.workspace, input.id)) {
+              await tx.categories.removeFromCategory(input.workspace, entityId, input.id);
+            }
+          }
           await tx.categories.deleteCategory(input.workspace, input.id);
           await auditCategory(tx, context, input.workspace, 'delete', existing, undefined);
         }),
@@ -428,6 +465,25 @@ const router = base.router({
       };
     }),
 
+    previewRule: base.categories.previewRule.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      await requireRule(context.db, input.workspace, input.rule);
+      const access = context.event.context.access!;
+      const { items, total } = await context.db.entities.searchEntities(input.workspace, {
+        ...(await reachedSearch(context.db, access, input.workspace, input.rule)),
+        limit: 10,
+        offset: 0
+      });
+      return {
+        total,
+        sample: items.map(({ entity, title, family_label }) => ({
+          id: entity.id,
+          title,
+          family_label
+        }))
+      };
+    }),
+
     entities: base.categories.entities.handler(async ({ input, context }) => {
       await requireCategory(context.db, input.workspace, input.id);
       const ids = await context.db.categories.listEntityIds(input.workspace, input.id);
@@ -448,6 +504,7 @@ const router = base.router({
     add: base.classification.add.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
       const category = await requireCategory(context.db, input.workspace, input.category_id);
+      requireManual(category);
       await context.db.core.transaction(async tx => {
         const writer = historyContext(context, input.workspace);
         const changeSet = await openChangeSet(tx, writer);
@@ -458,6 +515,7 @@ const router = base.router({
 
     remove: base.classification.remove.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
+      requireManual(await requireCategory(context.db, input.workspace, input.category_id));
       await context.db.core.transaction(async tx => {
         const writer = historyContext(context, input.workspace);
         const changeSet = await openChangeSet(tx, writer);

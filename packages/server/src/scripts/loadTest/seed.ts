@@ -235,6 +235,7 @@ const seedModel = async (db: DatabaseAdapter) => {
       sort_order: order,
       external_id: null,
       retired_at: null,
+      rule: null,
       created_at: now
     });
   for (let top = 0; top < TOP_CATEGORIES; top++) {
