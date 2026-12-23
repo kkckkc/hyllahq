@@ -928,7 +928,16 @@
         on, and says how many variants take the value from there.
     - @id:hh.comments.mentions
       Typing `@` offers the people who can see the record or value. Those mentioned get an inbox notification
-      that leads to the thread, as do earlier writers in a thread when someone replies.
+      that leads to the thread, as do the followers of a thread when someone replies.
+    - @id:hh.comments.following
+      Whoever starts a thread, writes in it or is mentioned in it follows it. A thread shows its followers, and
+      anyone who can see it can follow or unfollow it; an unfollow stays when someone replies again, but a mention
+      still tells the person.
+    - @id:hh.comments.notification-level
+      For each record, users choose what they are told about its comments: all activity (mentions and replies in
+      threads they follow), mentions only, or nothing. The panel says what is sent and where. The choice decides
+      whether they are told; their notification preferences (`hh.notifications.preferences`) decide whether in the
+      inbox, by email or in the digest.
     - @id:hh.comments.access
       Anyone who can see a record or value, viewers included, can read and write its threads; nobody else can.
       API tokens cannot.

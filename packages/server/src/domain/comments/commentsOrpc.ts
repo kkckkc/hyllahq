@@ -11,9 +11,12 @@ import { valueReachesOf } from '../workspace/recordAccess';
 import {
   audienceOf,
   createThread,
+  getNotificationLevel,
   listThreads,
   loadThread,
   replyToThread,
+  setNotificationLevel,
+  setThreadFollowing,
   setThreadResolved,
   toApiThreads,
   type Viewer
@@ -76,6 +79,36 @@ const router = base.router({
 
     reply: base.comments.reply.handler(async ({ input, context }) =>
       replyToThread(context.db, await viewerOf(context, input.workspace), input.threadId, input)
+    ),
+
+    follow: base.comments.follow.handler(async ({ input, context }) =>
+      setThreadFollowing(
+        context.db,
+        await viewerOf(context, input.workspace),
+        input.threadId,
+        input.following
+      )
+    ),
+
+    getNotificationLevel: base.comments.getNotificationLevel.handler(
+      async ({ input, context }) => ({
+        level: await getNotificationLevel(
+          context.db,
+          await viewerOf(context, input.workspace),
+          input.entityId
+        )
+      })
+    ),
+
+    setNotificationLevel: base.comments.setNotificationLevel.handler(
+      async ({ input, context }) => ({
+        level: await setNotificationLevel(
+          context.db,
+          await viewerOf(context, input.workspace),
+          input.entityId,
+          input.level
+        )
+      })
     ),
 
     setResolved: base.comments.setResolved.handler(async ({ input, context }) =>

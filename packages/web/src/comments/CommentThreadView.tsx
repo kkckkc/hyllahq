@@ -7,7 +7,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { Avatar } from './Avatar';
 import { CommentComposer } from './CommentComposer';
 import styles from './Comments.module.css';
-import { useReply, useSetResolved } from './commentQueries';
+import { useReply, useSetFollowing, useSetResolved } from './commentQueries';
 import { mentionSegments } from './mentionText';
 
 /** The comments of a thread, with a reply field and resolving. */
@@ -22,6 +22,7 @@ export const CommentThreadView = ({
   const workspace = useWorkspaceId();
   const reply = useReply(workspace, thread.id);
   const resolve = useSetResolved(workspace, thread.id);
+  const follow = useSetFollowing(workspace, thread.id);
   const resolved = thread.resolved_at !== null;
   const collapse = onCollapse && (
     <Button
@@ -33,6 +34,20 @@ export const CommentThreadView = ({
       onClick={onCollapse}
     >
       {t('comments.collapse')}
+    </Button>
+  );
+
+  const followButton = (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      tone="neutral"
+      aria-pressed={thread.following}
+      disabled={follow.isPending}
+      onClick={() => follow.mutate(!thread.following)}
+    >
+      {thread.following ? t('comments.unfollow') : t('comments.follow')}
     </Button>
   );
 
@@ -68,7 +83,17 @@ export const CommentThreadView = ({
           </li>
         ))}
       </ol>
-      {resolve.error && <p role="alert">{errorMessage(resolve.error)}</p>}
+      <div className={styles.followers}>
+        <span className={styles.meta}>
+          {thread.followers.length === 0
+            ? t('comments.noFollowers')
+            : t('comments.followedBy', { names: thread.followers.map(f => f.name).join(', ') })}
+        </span>
+        {followButton}
+      </div>
+      {(resolve.error ?? follow.error) && (
+        <p role="alert">{errorMessage(resolve.error ?? follow.error)}</p>
+      )}
       {resolved ? (
         <div className={styles.buttons}>
           <Button
