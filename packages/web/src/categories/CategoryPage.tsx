@@ -9,14 +9,16 @@ import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { PageHeader } from '../routes/PageHeader';
 import { CategoryDialog } from './CategoryDialog';
-import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
+import { categoriesQuery, categoryStatsQuery, categoryTreesQuery } from './categoryQueries';
+import { CategoryStats } from './CategoryStats';
 import { ancestorIds } from './categoryTreeDraft';
 import { ChannelMappingsCard } from './ChannelMappingsCard';
 import { ExternalCategoryPage } from './ExternalPages';
 import styles from './CategoryTreesPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
-type Dialogs = { kind: 'edit' } | { kind: 'addChild' } | { kind: 'delete' } | null;
+type Dialogs =
+  { kind: 'rename' } | { kind: 'move' } | { kind: 'addChild' } | { kind: 'delete' } | null;
 
 /** One category of a tree, with what can be done to it. */
 export const CategoryPage = ({
@@ -37,6 +39,7 @@ export const CategoryPage = ({
   });
   const [dialog, setDialog] = useState<Dialogs>(null);
   const canEdit = useCan('schema.edit');
+  const stats = useQuery(categoryStatsQuery(workspace, categoryId)).data;
 
   const categoryList = categories.data ?? [];
   const category = categoryList.find(candidate => candidate.id === categoryId);
@@ -83,17 +86,34 @@ export const CategoryPage = ({
         title={category.label}
         subtitle={<code>{category.code}</code>}
       >
+        {stats?.entity_type_id && stats.products > 0 && (
+          <Button
+            nativeButton={false}
+            render={
+              <Link
+                to="/$workspace/catalog/$entityTypeId"
+                params={{ workspace, entityTypeId: stats.entity_type_id }}
+                search={{ categories: [category.id] }}
+              />
+            }
+          >
+            {t('categories.openProducts', { count: stats.products })}
+          </Button>
+        )}
         {canEdit && (
           <>
+            <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'rename' })}>
+              {t('categories.rename')}
+            </Button>
+            <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'move' })}>
+              {t('categories.move')}
+            </Button>
             <Button
               variant="outline"
               tone="neutral"
               onClick={() => setDialog({ kind: 'addChild' })}
             >
               {t('categories.addChild')}
-            </Button>
-            <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'edit' })}>
-              {t('common.edit')}
             </Button>
             <Button
               variant="outline"
@@ -108,6 +128,7 @@ export const CategoryPage = ({
           </>
         )}
       </PageHeader>
+      <CategoryStats key={`stats-${category.id}`} categoryId={category.id} />
       {children.length === 0 ? (
         <p className={styles.muted}>{t('categories.noChildCategories')}</p>
       ) : (
@@ -128,9 +149,10 @@ export const CategoryPage = ({
         </>
       )}
       <ChannelMappingsCard key={category.id} categoryId={category.id} />
-      {dialog?.kind === 'edit' && (
+      {(dialog?.kind === 'rename' || dialog?.kind === 'move') && (
         <CategoryDialog
-          key={`edit-${category.id}`}
+          key={`${dialog.kind}-${category.id}`}
+          mode={dialog.kind}
           treeCode={treeCode}
           category={category}
           parentId={null}

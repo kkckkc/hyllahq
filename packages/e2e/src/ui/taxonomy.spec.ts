@@ -93,6 +93,13 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
     await page.request.get(`/api/workspaces/default/category-trees/${master.code}/categories`)
   ).json();
   await page.goto(`/default/category-trees/${master.code}/${category.id}`);
+  // The category shows what it holds, and renaming and moving are separate actions
+  await expect(page.getByText('Variants', { exact: true })).toBeVisible();
+  await expect(page.getByText('Incomplete', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  const moveDialog = page.getByRole('dialog', { name: /^Move / });
+  await expect(moveDialog.getByRole('textbox', { name: 'Name' })).toHaveCount(0);
+  await moveDialog.getByRole('button', { name: 'Cancel' }).click();
   const mappings = page.getByRole('region', { name: 'Channel mappings' });
   await mappings.getByRole('button', { name: 'Map' }).click();
   await mappings.getByRole('combobox', { name: 'Search Google test' }).fill('Gait');

@@ -26,6 +26,13 @@ export const categoryQuery = (workspace: string, id: string) =>
     queryFn: () => api.categories.get({ workspace, id })
   });
 
+/** What a category and the categories below it hold, as far as the user may see. */
+export const categoryStatsQuery = (workspace: string, id: string) =>
+  queryOptions({
+    queryKey: ['categories', workspace, 'stats', id],
+    queryFn: () => api.categories.stats({ workspace, id })
+  });
+
 export const categorySearchQuery = (workspace: string, tree: string, query: string, limit = 25) =>
   queryOptions({
     queryKey: ['categories', workspace, tree, 'search', query, limit],
