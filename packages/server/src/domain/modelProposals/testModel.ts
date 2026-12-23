@@ -45,6 +45,7 @@ export const testModel = (): ModelDocument => ({
       sort_order: 2,
       plugin: null,
       asset_roles: null,
+      can_be_categorized: false,
       base_groups: ['basics'],
       identifier_types: [],
       requirements: []
@@ -56,6 +57,7 @@ export const testModel = (): ModelDocument => ({
       sort_order: 3,
       plugin: 'dpp',
       asset_roles: null,
+      can_be_categorized: false,
       base_groups: [],
       identifier_types: [],
       requirements: []

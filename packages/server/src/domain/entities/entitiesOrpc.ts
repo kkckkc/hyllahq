@@ -350,6 +350,7 @@ const router = base.router({
             plugin: null,
             baseGroupIds: input.base_group_ids,
             assetRoles: input.asset_roles,
+            canBeCategorized: input.can_be_categorized,
             identifierTypes: input.identifier_types,
             ...(input.sort_order === undefined ? {} : { sortOrder: input.sort_order })
           });
@@ -415,6 +416,14 @@ const router = base.router({
           if (dropped.length > 0) await refreshAllCompleteness(tx, input.workspace);
           warnings.push(...dropped);
         }
+        if (input.can_be_categorized === false) {
+          const placed = await tx.categories.countPlaced(input.workspace, current.id);
+          if (placed > 0) {
+            throw new ORPCError('CONFLICT', {
+              message: `${placed} ${placed === 1 ? 'record of the type is' : 'records of the type are'} still placed in categories`
+            });
+          }
+        }
         const typeGroups = async () =>
           groupIdsByOwner(await tx.entities.listEntityTypeGroups(input.workspace)).get(
             current.id
@@ -427,6 +436,7 @@ const router = base.router({
           sort_order: input.sort_order,
           icon: input.icon,
           asset_roles: input.asset_roles,
+          can_be_categorized: input.can_be_categorized,
           updated_at: new Date()
         });
         if (input.base_group_ids !== undefined) {

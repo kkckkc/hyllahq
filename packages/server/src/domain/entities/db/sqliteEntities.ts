@@ -38,6 +38,7 @@ const dates = (row: Record<string, unknown>) => ({
 const mapEntityType = (row: Record<string, unknown>): EntityTypeDb => ({
   ...(row as EntityTypeDb),
   asset_roles: row['asset_roles'] === null ? null : JSON.parse(row['asset_roles'] as string),
+  can_be_categorized: row['can_be_categorized'] === 1,
   ...dates(row)
 });
 
@@ -91,9 +92,9 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
 
   async createEntityType(entityType: NewEntityTypeDb) {
     this.run(
-      `INSERT INTO entity_type (id, workspace_id, code, label, icon, plugin, asset_roles, sort_order,
-         created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO entity_type (id, workspace_id, code, label, icon, plugin, asset_roles,
+         can_be_categorized, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         entityType.id,
         entityType.workspace_id,
@@ -102,6 +103,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         entityType.icon ?? null,
         entityType.plugin,
         entityType.asset_roles ? JSON.stringify(entityType.asset_roles) : null,
+        entityType.can_be_categorized ? 1 : 0,
         entityType.sort_order,
         entityType.created_at.toISOString(),
         entityType.updated_at.toISOString()
@@ -114,7 +116,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       `UPDATE entity_type
        SET label = COALESCE(?, label), sort_order = COALESCE(?, sort_order),
            icon = CASE WHEN ? THEN ? ELSE icon END,
-           asset_roles = CASE WHEN ? THEN ? ELSE asset_roles END, updated_at = ?
+           asset_roles = CASE WHEN ? THEN ? ELSE asset_roles END,
+           can_be_categorized = COALESCE(?, can_be_categorized), updated_at = ?
        WHERE workspace_id = ? AND id = ?`,
       [
         update.label ?? null,
@@ -123,6 +126,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         update.icon ?? null,
         update.asset_roles === undefined ? 0 : 1,
         update.asset_roles ? JSON.stringify(update.asset_roles) : null,
+        update.can_be_categorized === undefined ? null : Number(update.can_be_categorized),
         update.updated_at.toISOString(),
         update.workspace_id,
         update.id
@@ -729,6 +733,27 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         JSON.stringify(filter.category_ids),
         workspaceId,
         workspaceId,
+        ...membership.params,
+        workspaceId
+      );
+    }
+    if (filter.uncategorized_tree !== undefined) {
+      const membership = this.membershipCondition(filter, 'en.workspace_id', 'en.id');
+      // Without the check of the tree, one that was deleted would match every record
+      conditions.push(`EXISTS (SELECT 1 FROM category_tree ct
+          WHERE ct.workspace_id = e.workspace_id AND ct.code = ?)
+        AND e.id NOT IN (WITH RECURSIVE placed(id, parent_id) AS (
+          SELECT en.id, en.parent_id FROM category c
+            JOIN entity_category ec ON ec.workspace_id = c.workspace_id AND ec.category_id = c.id
+            JOIN entity en ON en.workspace_id = ec.workspace_id AND en.id = ec.entity_id
+            WHERE c.workspace_id = ? AND c.tree_code = ? ${membership.sql}
+          UNION SELECT p.id, p.parent_id FROM entity p JOIN placed ON p.id = placed.parent_id
+            WHERE p.workspace_id = ?)
+        SELECT id FROM placed WHERE parent_id IS NULL)`);
+      params.push(
+        filter.uncategorized_tree,
+        workspaceId,
+        filter.uncategorized_tree,
         ...membership.params,
         workspaceId
       );

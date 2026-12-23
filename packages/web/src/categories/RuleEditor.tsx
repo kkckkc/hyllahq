@@ -171,11 +171,14 @@ export const RuleEditor = ({
           value={rule.entity_type_id}
           onChange={event => set({ entity_type_id: event.target.value, family_ids: undefined })}
         >
-          {types.map(type => (
-            <option key={type.id} value={type.id}>
-              {type.label}
-            </option>
-          ))}
+          {types
+            // A type that can no longer be categorised still shows in the rule that holds it
+            .filter(type => type.can_be_categorized || type.id === rule.entity_type_id)
+            .map(type => (
+              <option key={type.id} value={type.id}>
+                {type.label}
+              </option>
+            ))}
         </select>
       </Field>
       <Field>

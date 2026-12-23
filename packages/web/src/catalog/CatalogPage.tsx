@@ -72,6 +72,7 @@ import { FacetPanel, facetAttributesOf, facetLabel, measureOf, scoringOf } from 
 import { fromBaseAmount, withAttributeFilter } from './facetFilters';
 import { readContentContext, setContentContext } from './contentContextPreferences';
 import { useFacetsOpen } from './facetPreferences';
+import { categoryTreesQuery } from '../categories/categoryQueries';
 import { PAGE_SIZE, entityFacetQuery, entitySearchQuery } from './entitySearchQueries';
 import { savedViewsQuery } from './views/savedViewQueries';
 import { SavedViewsPanel } from './views/SavedViewsPanel';
@@ -92,6 +93,8 @@ export type CatalogSearch = {
   catalog?: string;
   /** Category ids: only records in any of them or below them */
   categories?: string[];
+  /** A category tree code: only records in no category of that tree */
+  uncategorized?: string;
   /** A channel code: only records in its assortment, filtered on its values */
   channel?: string;
   /** The locale attribute filters read */
@@ -226,6 +229,10 @@ export const CatalogPage = ({
       page
     })
   );
+  const trees = useQuery({
+    ...categoryTreesQuery(workspace),
+    enabled: search.uncategorized !== undefined
+  });
   const statusCounts = useQuery(entityFacetQuery(workspace, entityTypeId, listFilter, 'status'));
   const archiveInfo = useQuery({
     queryKey: ['archived', workspace, entityTypeId, 'counts'],
@@ -419,6 +426,17 @@ export const CatalogPage = ({
     ...(search.categories === undefined
       ? []
       : [{ key: 'category', label: t('catalog.category'), next: { categories: undefined } }]),
+    ...(search.uncategorized === undefined
+      ? []
+      : [
+          {
+            key: 'uncategorized',
+            label: t('catalog.uncategorizedIn', {
+              tree: trees.data?.find(one => one.code === search.uncategorized)?.label ?? '…'
+            }),
+            next: { uncategorized: undefined }
+          }
+        ]),
     ...(search.signalChannel === undefined || search.signalKind === undefined
       ? []
       : [
@@ -467,6 +485,7 @@ export const CatalogPage = ({
       view: undefined,
       families: undefined,
       categories: undefined,
+      uncategorized: undefined,
       catalog: undefined,
       attributes: undefined,
       outdated: undefined,
@@ -594,6 +613,7 @@ export const CatalogPage = ({
               // Another record type has other facets, so what was open is forgotten
               key={entityTypeId}
               entityTypeId={entityTypeId}
+              canBeCategorized={entityType.can_be_categorized}
               filter={listFilter}
               search={search}
               onSearchChange={onSearchChange}
@@ -1144,6 +1164,7 @@ export const CatalogPage = ({
       )}
       {classifyOpen && (
         <ClassifyManyDialog
+          canBeCategorized={entityType.can_be_categorized}
           selection={selectionOf(entityTypeId, selection, filter)}
           selectionLabel={selectedText(selectedCount)}
           onClose={() => setClassifyOpen(false)}

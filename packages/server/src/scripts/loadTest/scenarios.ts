@@ -147,7 +147,8 @@ export const scenariosOf = (client: Client, catalog: SeededCatalog): Scenario[] 
     searching('search: no filter', {}),
     searching('search: halfway through', { offset: Math.floor(records / 10) }),
     searching('search: two attribute filters', optionFilter),
-    searching('search: category', { category_id: categoryId }),
+    searching('search: category', { 'category_ids[0]': categoryId }),
+    searching('search: uncategorized', { uncategorized_tree: 'master' }),
     searching('search: incomplete in a locale', {
       completeness_channel: 'web',
       completeness_locale: 'sv',
@@ -158,6 +159,12 @@ export const scenariosOf = (client: Client, catalog: SeededCatalog): Scenario[] 
     searching('text search: one product', { q: skuOf(5) }, 'text_search'),
     quickSearching('quick search: common word', 'linen'),
     quickSearching('quick search: one product', skuOf(5)),
+    {
+      name: 'categories: counts of a tree',
+      target: 'facets',
+      users: readers,
+      run: user => client(user, 'GET', '/category-trees/master/counts')
+    },
     { name: 'facets: no filter', target: 'facets', users: readers, run: facets({}) },
     { name: 'facets: filtered', target: 'facets', users: readers, run: facets(optionFilter) },
     {

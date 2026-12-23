@@ -170,6 +170,12 @@
       within each type that add their own groups. Each entity type can have a navigation icon chosen from a set
       of catalog icons.
 
+    - @id:hh.model.entity-types.categorized
+      Administrators can choose whether the records of an entity type can be placed in categories. A new type cannot
+      until it is switched on. Records of other types are refused in every category tree, whether on the record, in
+      imports, proposals, AI suggestions, restored versions or received publications, and show no categories. It
+      cannot be switched off while records of the type are placed in a category.
+
     - @id:hh.model.primary-identifier
       Administrators can choose what identifies the records of an entity type: a unique text attribute without locales
       or channels, or one of the type's external identifiers. The record list, the record page and quick search then
@@ -303,7 +309,12 @@
         records match now with a few of them listed, and records join and leave within a few minutes of a change. Smart categories count
         in the tree, filters, channel mappings and exports like manual ones, and are marked "By rule" on a
         record. Records cannot be added to or removed from one by hand, and a rule cannot use categories.
-        Changing the rule is audited. Imported taxonomies stay manual.
+        Changing the rule is audited. Imported taxonomies stay manual, and only records of types that can be
+        categorised can be matched.
+      - @id:hh.model.category-trees.counts
+        Every category of the master taxonomy and the workspace's own trees shows how many records are in it or below
+        it, counting a record with its variants once. An Uncategorised entry for each entity type that can be
+        categorised shows the records in no category of the tree and opens them in the record list. Users limited to some catalogs count only the records in them.
 
     - @id:hh.model.external-taxonomies
       Channel-specific category structures can be imported from retailers and kept up to date.
@@ -519,7 +530,8 @@
 
     - @id:hh.catalog.faceted-search
       Beside the record list, users can narrow records by one or several families, catalog, one or several categories
-      (with the categories below them, one category tree at a time; a record matches any of those chosen), completeness
+      (with the categories below them, one category tree at a time; a record matches any of those chosen), being in no category of a tree
+      (opened from the category tree), completeness
       for a channel and locale, outdated translations, and attribute values:
       choices for select, multi-select, yes/no and reference attributes (such as a product's brand, named by the
       referenced record's title), and ranges for numbers, measurements and dates. Users

@@ -35,6 +35,8 @@ const useSave = (mutationFn: () => Promise<unknown>, onClose: () => void) => {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['categoryTrees'] });
       await queryClient.invalidateQueries({ queryKey: ['categories'] });
+      // Moving a category moves its records in the counts of those above it
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
       onClose();
     },
     onError: setError
@@ -197,7 +199,9 @@ export const CategoryDialog = ({
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
   const [smart, setSmart] = useState(category?.rule != null);
   const [draft, setDraft] = useState<CategoryRule | null>(category?.rule ?? null);
-  const rule: CategoryRule = draft ?? { entity_type_id: types[0]?.id ?? '' };
+  const rule: CategoryRule = draft ?? {
+    entity_type_id: types.find(type => type.can_be_categorized)?.id ?? ''
+  };
   const [label, setLabel] = useState(category?.label ?? '');
   const [parent, setParent] = useState(category?.parent_id ?? parentId ?? '');
   const { code, setCode, locked } = useCodeDraft(label, category?.code);

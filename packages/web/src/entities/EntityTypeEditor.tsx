@@ -4,6 +4,7 @@ import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
 import type { DocumentRequirement, Requirement } from '@hyllahq/api-types/requirementsContract';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Button } from '@hyllahq/components/Button';
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -65,6 +66,7 @@ export const EntityTypeEditor = ({
   const [requirementDraft, setRequirementDraft] = useState<Requirement[] | null>(null);
   const [documentDraft, setDocumentDraft] = useState<DocumentRequirement[] | null>(null);
   const [assetRolesDraft, setAssetRolesDraft] = useState<TypeAssetRoles>();
+  const [categorizedDraft, setCategorizedDraft] = useState<boolean>();
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -99,7 +101,10 @@ export const EntityTypeEditor = ({
     entityType.asset_roles,
     assetRoles.data ?? []
   );
+  const canBeCategorized = categorizedDraft ?? entityType.can_be_categorized;
+  const categorizedChanged = canBeCategorized !== entityType.can_be_categorized;
   const dirty =
+    categorizedChanged ||
     assetRolesDirty ||
     labelChanged ||
     iconChanged ||
@@ -114,19 +119,21 @@ export const EntityTypeEditor = ({
     setRequirementDraft(null);
     setDocumentDraft(null);
     setAssetRolesDraft(undefined);
+    setCategorizedDraft(undefined);
     setError(null);
   };
 
   const save = useMutation({
     mutationFn: async () => {
-      if (labelChanged || iconChanged || groupsChanged || assetRolesDirty) {
+      if (labelChanged || iconChanged || groupsChanged || assetRolesDirty || categorizedChanged) {
         const updated = await api.entityTypes.update({
           workspace,
           id: entityType.id,
           ...(labelChanged && { label }),
           ...(iconChanged && { icon }),
           ...(groupsChanged && { base_group_ids: groupIds }),
-          ...(assetRolesDirty && { asset_roles: acceptedRoles })
+          ...(assetRolesDirty && { asset_roles: acceptedRoles }),
+          ...(categorizedChanged && { can_be_categorized: canBeCategorized })
         });
         if (updated.warnings) {
           toasts.add({
@@ -216,6 +223,16 @@ export const EntityTypeEditor = ({
         onChange={setIconDraft}
         disabled={!editable || save.isPending}
       />
+      <section aria-label={t('common.categories')} className={styles.section}>
+        <Checkbox
+          checked={canBeCategorized}
+          onCheckedChange={checked => setCategorizedDraft(checked === true)}
+          disabled={!editable || save.isPending}
+        >
+          {t('entities.canBeCategorized')}
+        </Checkbox>
+        <p className={styles.muted}>{t('entities.canBeCategorizedHint')}</p>
+      </section>
       <section aria-label={t('entities.requiredInEveryFamilyPer')} className={styles.section}>
         <p className={styles.muted}>{t('entities.everyFamilyIncludesTheAttributes')}</p>
         <RequirementsEditor

@@ -154,5 +154,5 @@ test('finds a category of an own tree and opens its path', async ({ page }) => {
   // Enter opens the best match
   await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'Äpplen' })).toBeVisible();
-  await expect(sidebar.getByRole('link')).toHaveText(['Fruit', 'Äpplen', 'Tools']);
+  await expect(sidebar.getByRole('link')).toHaveText(['Fruit', 'Äpplen', 'Tools', 'Uncategorised']);
 });

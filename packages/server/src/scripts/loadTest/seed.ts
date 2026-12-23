@@ -57,6 +57,9 @@ export const idOf = (kind: string, ...index: (number | string)[]) => {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 };
 
+/** Few products are in no category, some of them ones the viewer can see. */
+const UNCATEGORIZED_EVERY = 45;
+
 export const productId = (index: number) => idOf('product', index);
 export const skuOf = (index: number) => `SKU-${String(index).padStart(7, '0')}`;
 export const isInOutlet = (index: number) => index % 5 === 0;
@@ -87,7 +90,8 @@ const seedModel = async (db: DatabaseAdapter) => {
     id: entityTypeId,
     code: 'product',
     label: 'Product',
-    plugin: null
+    plugin: null,
+    can_be_categorized: true
   });
   const familyIds = FAMILIES.map(code => idOf('family', code));
   for (const [index, code] of FAMILIES.entries()) {
@@ -515,16 +519,18 @@ export const seedCatalog = async (
           created_at: createdAt
         }))
       );
-      categoryEntities.push({
-        workspace_id: WORKSPACE,
-        entity_id: root.id,
-        category_id: idOf(
-          'category',
-          index % TOP_CATEGORIES,
-          Math.floor(index / TOP_CATEGORIES) % SUBCATEGORIES
-        ),
-        created_at: createdAt
-      });
+      if (index % UNCATEGORIZED_EVERY !== 0) {
+        categoryEntities.push({
+          workspace_id: WORKSPACE,
+          entity_id: root.id,
+          category_id: idOf(
+            'category',
+            index % TOP_CATEGORIES,
+            Math.floor(index / TOP_CATEGORIES) % SUBCATEGORIES
+          ),
+          created_at: createdAt
+        });
+      }
       identifiers.push({
         workspace_id: WORKSPACE,
         system: 'sku',

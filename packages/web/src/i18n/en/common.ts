@@ -145,5 +145,6 @@ export const common = {
   status_archived: 'Archived',
   distribution: 'Distribution',
   unknown: 'Unknown',
-  notFound: 'Page not found'
+  notFound: 'Page not found',
+  uncategorized: 'Uncategorised'
 };

@@ -6,6 +6,7 @@ import type {
   CategoryTreeDb,
   TaxonomyUpdateDb
 } from './categoriesDatabase';
+import { type CategoryCountRow, toCategoryCounts } from './categoriesDatabase';
 
 const mapTree = (row: Record<string, unknown>): CategoryTreeDb => ({
   ...(row as CategoryTreeDb),
@@ -217,6 +218,74 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
         [workspaceId, entityId, categoryId]
       ).changes > 0
     );
+  }
+
+  async countPlaced(workspaceId: string, entityTypeId: string) {
+    return this.get<{ count: number }>(
+      `SELECT COUNT(DISTINCT ec.entity_id) AS count FROM entity_category ec
+       JOIN entity e ON e.workspace_id = ec.workspace_id AND e.id = ec.entity_id
+       WHERE ec.workspace_id = ? AND e.entity_type_id = ?`,
+      [workspaceId, entityTypeId]
+    )!.count;
+  }
+
+  async countByCategory(
+    workspaceId: string,
+    treeCode: string,
+    { in_catalogs }: { in_catalogs?: readonly string[] }
+  ) {
+    const membership = (entity: string) =>
+      in_catalogs === undefined
+        ? ''
+        : `AND EXISTS (SELECT 1 FROM effective_catalog_entity m
+             WHERE m.workspace_id = ${entity}.workspace_id AND m.entity_id = ${entity}.id
+               AND m.catalog_code IN (SELECT value FROM json_each(?)))`;
+    const catalogs = in_catalogs === undefined ? [] : [JSON.stringify(in_catalogs)];
+    // Each category with those above it, and each placement up to its root record, are worked out
+    // apart, so that records are joined to the categories above only once
+    const rows = this.all(
+      `WITH RECURSIVE
+         above(id, category_id) AS (
+           SELECT id, id FROM category WHERE workspace_id = ? AND tree_code = ?
+           UNION SELECT above.id, k.parent_id FROM above
+             JOIN category k ON k.workspace_id = ? AND k.id = above.category_id
+             WHERE k.parent_id IS NOT NULL),
+         climb(id, parent_id, category_id) AS (
+           SELECT en.id, en.parent_id, ec.category_id FROM category c
+             JOIN entity_category ec ON ec.workspace_id = c.workspace_id AND ec.category_id = c.id
+             JOIN entity en ON en.workspace_id = ec.workspace_id AND en.id = ec.entity_id
+             WHERE c.workspace_id = ? AND c.tree_code = ? ${membership('en')}
+           UNION SELECT p.id, p.parent_id, climb.category_id FROM climb
+             JOIN entity p ON p.id = climb.parent_id WHERE p.workspace_id = ?),
+         placed(root_id, entity_type_id, category_id) AS MATERIALIZED (
+           SELECT r.id, r.entity_type_id, climb.category_id FROM climb
+             JOIN entity r ON r.workspace_id = ? AND r.id = climb.id
+             JOIN entity_type t ON t.workspace_id = r.workspace_id AND t.id = r.entity_type_id
+             WHERE climb.parent_id IS NULL AND t.can_be_categorized = 1 ${membership('r')})
+       SELECT above.category_id, placed.entity_type_id, COUNT(DISTINCT placed.root_id) AS count
+         FROM placed JOIN above ON above.id = placed.category_id
+         GROUP BY above.category_id, placed.entity_type_id
+       UNION ALL SELECT NULL, t.id,
+         (SELECT COUNT(*) FROM entity e WHERE e.workspace_id = t.workspace_id
+            AND e.entity_type_id = t.id AND e.parent_id IS NULL ${membership('e')})
+         - (SELECT COUNT(DISTINCT root_id) FROM placed WHERE placed.entity_type_id = t.id)
+         FROM entity_type t WHERE t.workspace_id = ? AND t.can_be_categorized = 1`,
+      [
+        workspaceId,
+        treeCode,
+        workspaceId,
+        workspaceId,
+        treeCode,
+        ...catalogs,
+        workspaceId,
+        workspaceId,
+        ...catalogs,
+        ...catalogs,
+        workspaceId
+      ],
+      row => row as CategoryCountRow
+    );
+    return toCategoryCounts(rows);
   }
 
   async listPlacements(workspaceId: string, treeCode: string) {
