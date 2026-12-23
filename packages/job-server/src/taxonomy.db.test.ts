@@ -340,6 +340,24 @@ describe('external taxonomies', () => {
       records: 1,
       excluded_products: 1
     });
+
+    // By criteria they count as not ready, whether or not the release asks for ready ones
+    for (const ready of [false, true]) {
+      const { id } = await json('POST', '/channels/web/releases', {
+        name: `Criteria ${ready}`,
+        locale: '',
+        selection: { entity_type_id: entity!.entity_type_id, filter: {}, ready }
+      });
+      await runJobs();
+      expect(await json('GET', `/channels/web/releases/${id}`)).toMatchObject({
+        status: 'ready',
+        records: 1,
+        excluded_products: 1
+      });
+      expect(await json('GET', `/channels/web/releases/${id}/criteria`)).toMatchObject({
+        counts: { matched: 2, ineligible: 0, not_ready: 1 }
+      });
+    }
   });
 
   it('carries the mappings, but not the taxonomy, with the model', async () => {

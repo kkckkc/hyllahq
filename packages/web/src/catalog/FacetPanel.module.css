@@ -226,6 +226,10 @@
   }
 }
 
+.bound {
+  flex-shrink: 0;
+}
+
 .note {
   padding: 0 0.25rem;
   color: var(--color-foreground-muted);

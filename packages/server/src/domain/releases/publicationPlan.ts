@@ -19,8 +19,14 @@ import {
   loadExportShaping
 } from '../variants/flattenExport';
 import { captureAccess } from './releaseAccess';
+import { resolveCriteria } from './releaseCriteria';
 import { lineageOf, releaseLocaleMatches } from './releaseJob';
-import type { PlannedTarget, PublicationData, ReleaseRequest } from './db/releasesDatabase';
+import type {
+  PlannedTarget,
+  PublicationData,
+  ReleaseRequest,
+  ResolvedCriteria
+} from './db/releasesDatabase';
 
 const stableJson = (value: unknown) =>
   JSON.stringify(value, (_key, item: unknown) => {
@@ -87,10 +93,19 @@ export const buildPublication = async (
     throw new PermanentJobError('The channel or its release locale is gone');
   }
 
-  const products =
-    plan.state === 'waiting_reviews'
-      ? plan.product_ids
-      : await resolveSelection(db, access, workspace, selection);
+  // While it waits for reviews the products are settled, whatever the criteria match by then
+  const settled = plan.state === 'waiting_reviews';
+  const resolved =
+    settled || selection.ids !== undefined
+      ? null
+      : await resolveCriteria(db, access, request, channel);
+  const products = settled
+    ? plan.product_ids
+    : (resolved?.products ??
+      (await resolveSelection(db, access, workspace, {
+        entity_type_id: selection.entity_type_id,
+        ids: selection.ids
+      })));
   const excluded = new Set(plan.options.exclusions);
   const selected = new Set(products.filter(id => !excluded.has(id)));
   const entities = await db.entities.listEntities(workspace, {
@@ -151,11 +166,14 @@ export const buildPublication = async (
 
   const completeness = await loadCompletenessContext(db, workspace);
   const rows: ExportedEntity[] = [];
+  let ineligible = 0;
+  let not_ready = 0;
   for (const [index, product] of products.entries()) {
     if (index % 25 === 0) await setImmediate();
     signal.throwIfAborted();
     const group = exported.get(product);
     if (!group || !selected.has(product)) {
+      if (!excluded.has(product)) ineligible += 1;
       issues.push({
         product_id: product,
         entity_id: product,
@@ -181,7 +199,10 @@ export const buildPublication = async (
         });
       }
     }
-    if (readiness?.status === 'blocked') continue;
+    if (readiness?.status === 'blocked') {
+      not_ready += 1;
+      continue;
+    }
     for (const entity of group) {
       rows.push({
         entity_id: entity.id,
@@ -239,10 +260,15 @@ export const buildPublication = async (
     approval_role === null
       ? null
       : ((await db.workspaces.getRole(workspace, approval_role))?.label ?? null);
+  const criteria: ResolvedCriteria | undefined =
+    resolved === null
+      ? undefined
+      : { ...resolved.criteria, matched: products.length, ineligible, not_ready };
   const sequence = await db.values.currentSequence(workspace);
   return {
     pending,
     products,
+    criteria,
     targets,
     issues,
     fingerprint: fingerprint([products, targets, issues, snapshot]),

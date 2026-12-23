@@ -55,6 +55,8 @@ export const catalog: Translation<typeof en.catalog> = {
   outdatedTranslations: 'Inaktuella översättningar',
   completenessFor: 'Fullständighet för',
   incompleteOnly: 'Bara ofullständiga',
+  completeAtLeast: 'Minst',
+  completeAtLeastPercent: 'Fullständiga till minst, i procent',
   pickChannelToScore: 'Välj en kanal ovan för att poängsätta fullständighet',
   scoreForPicks: 'Poängsätt för kanalen ovan',
   removeFilter: 'Ta bort filtret {{chip}}',

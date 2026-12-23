@@ -36,6 +36,18 @@ describe('a saved view in the list URL', () => {
     expect(differsFromView({ ...search, columns: undefined }, view)).toBe(true);
   });
 
+  it('keeps a lower limit of completeness apart from incomplete', () => {
+    const query = { ...view.query, completeness_max: undefined, completeness_min: 80 };
+    const search = viewSearch({ ...view, query });
+    expect(search).toMatchObject({ completenessMin: 80 });
+    expect(search.incomplete).toBeUndefined();
+    expect(filterOf(search)).toEqual({
+      completeness_channel: 'web',
+      completeness_locale: '',
+      completeness_min: 80
+    });
+  });
+
   it('leaves out a saved search that is too short, and says the view differs', () => {
     const short = { ...view, query: { q: 'ab' } };
     expect(filterOf(viewSearch(short))).toEqual({});

@@ -52,6 +52,8 @@ export const catalog = {
   outdatedTranslations: 'Outdated translations',
   completenessFor: 'Completeness for',
   incompleteOnly: 'Incomplete only',
+  completeAtLeast: 'At least',
+  completeAtLeastPercent: 'Complete to at least, in percent',
   pickChannelToScore: 'Pick a channel above to score completeness',
   scoreForPicks: 'Score for the channel above',
   removeFilter: 'Remove filter {{chip}}',

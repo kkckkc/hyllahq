@@ -5,10 +5,11 @@ import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
 import { MODEL_READS, withCachedReads } from '../../db/cachedReads';
 import type { DatabaseAdapter } from '../../db/database';
-import { resolveSelection } from '../bulkActions/selection';
+import { loadCompletenessContext } from '../completeness/completenessService';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { CancelledJobError, PermanentJobError } from '../jobs/jobRetry';
+import { readinessOf } from '../readiness/readinessService';
 import {
   type ExportedEntity,
   exportEntityValues,
@@ -18,6 +19,7 @@ import {
 } from '../variants/flattenExport';
 import type { ReleaseCapture, ReleaseRequest } from './db/releasesDatabase';
 import { captureAccess } from './releaseAccess';
+import { resolveCriteria } from './releaseCriteria';
 
 export const releaseJobType = {
   type: RELEASE_JOB_TYPE,
@@ -53,10 +55,9 @@ const capture = async (
     throw new PermanentJobError('The channel or its release locale is gone');
   }
 
-  const roots =
-    selection.ids === undefined
-      ? await resolveSelection(db, access, workspace, selection)
-      : [...new Set(selection.ids)];
+  const resolved =
+    selection.ids === undefined ? await resolveCriteria(db, access, request, channel) : null;
+  const roots = resolved?.products ?? [...new Set(selection.ids)];
   const entities = await db.entities.listEntities(workspace, {
     entity_type_id: selection.entity_type_id,
     root_ids: roots
@@ -78,21 +79,39 @@ const capture = async (
   };
   const parents = new Set(entities.map(entity => entity.parent_id));
   const shaping = await loadExportShaping(db, channel, locale);
+  const candidates = entities.flatMap(entity => {
+    const { root, depth, active } = lineageOf(entity, byId);
+    return eligible(entity) &&
+      active &&
+      isExportedAt(depth, channel.syndication_level ?? 0, parents.has(entity.id))
+      ? [{ entity, root, depth }]
+      : [];
+  });
+  const byRoot = Map.groupBy(candidates, ({ root }) => root);
+  const blocked = new Set<string>();
+  if (selection.ready) {
+    const context = await loadCompletenessContext(db, workspace);
+    for (const [index, [root, group]] of [...byRoot].entries()) {
+      if (index % 25 === 0) await setImmediate();
+      signal.throwIfAborted();
+      const [readiness] = await readinessOf(db, workspace, root, access, {
+        channel: channel_code,
+        locale,
+        exported: group.map(({ entity }) => entity.id),
+        context,
+        taxonomy: shaping.taxonomy
+      });
+      if (readiness?.status === 'blocked') blocked.add(root);
+    }
+  }
   const included = new Set<string>();
   const exported: ExportedEntity[] = [];
   const rootsByEntity = new Map<string, string>();
-  for (const [index, entity] of entities.entries()) {
+  for (const [index, { entity, root, depth }] of candidates.entries()) {
     // Let SQLite's worker service its heartbeats during an otherwise synchronous series of reads.
     if (index % 100 === 0) await setImmediate();
     signal.throwIfAborted();
-    const { root, depth, active } = lineageOf(entity, byId);
-    if (
-      !eligible(entity) ||
-      !active ||
-      !isExportedAt(depth, channel.syndication_level ?? 0, parents.has(entity.id))
-    ) {
-      continue;
-    }
+    if (blocked.has(root)) continue;
     const extras = await exportExtras(db, shaping, entity.id, root);
     if (extras.missing_category) continue;
     exported.push({
@@ -105,7 +124,11 @@ const capture = async (
     rootsByEntity.set(entity.id, root);
   }
   if (exported.length === 0) {
-    throw new PermanentJobError('The selection has no active records that this channel exports');
+    throw new PermanentJobError(
+      byRoot.size > 0
+        ? 'No matching records are ready for this channel and locale'
+        : 'The selection has no active records that this channel exports'
+    );
   }
   const sequence = await db.values.currentSequence(workspace);
   return {
@@ -115,7 +138,18 @@ const capture = async (
     records: exported.length,
     snapshot: JSON.stringify(exported),
     roots: Object.fromEntries(rootsByEntity),
-    versions: exported.map(({ entity_id }) => ({ entity_id, sequence }))
+    versions: exported.map(({ entity_id }) => ({ entity_id, sequence })),
+    ...(resolved === null
+      ? {}
+      : {
+          criteria: {
+            ...resolved.criteria,
+            matched: roots.length,
+            ineligible: roots.length - byRoot.size,
+            // Those held back for want of a category too, whether or not readiness was asked for
+            not_ready: byRoot.size - included.size
+          }
+        })
   };
 };
 

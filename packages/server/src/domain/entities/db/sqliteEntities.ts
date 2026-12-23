@@ -812,6 +812,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       conditions.push(`${scoreSql} <= ?`);
       params.push(...scoreParams, filter.completeness_max);
     }
+    if (scored && filter.completeness_min !== undefined) {
+      conditions.push(`${scoreSql} >= ?`);
+      params.push(...scoreParams, filter.completeness_min);
+    }
     if (filter.outdated_locale !== undefined) {
       const condition = this.outdatedCondition(workspaceId, filter, filter.outdated_locale);
       conditions.push(condition.sql);

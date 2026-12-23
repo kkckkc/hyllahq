@@ -29,6 +29,9 @@ import styles from './ChannelsPage.module.css';
 import { ChoiceSelect } from './ChoiceSelect';
 import { reasonLabel } from './DeliveryRejections';
 import { deliveriesQuery, useDeliveryMutations } from './deliveryQueries';
+import { PAGE, Pagination } from './Pagination';
+import { ReleaseCriteriaPanel } from './ReleaseCriteria';
+import { publicationError } from './releaseText';
 
 export const publicationStatus = (state: Publication['state']) =>
   t(`channels.publication_${state}`);
@@ -102,18 +105,20 @@ export const PublicationOptionsFields = ({
             <p className={styles.noTargets}>{t('channels.publicationNoTargets')}</p>
           )}
           {choices.map(target => (
-            <Checkbox
-              key={target.id}
-              checked={options.targets.includes(target.id)}
-              onCheckedChange={checked => {
-                const selected = checked
-                  ? [...options.targets, target.id]
-                  : options.targets.filter(id => id !== target.id);
-                onChange({ ...options, targets: selected });
-              }}
-            >
-              {target.name}
-            </Checkbox>
+            // A field of its own, or the label of the group would name the checkbox
+            <Field key={target.id}>
+              <Checkbox
+                checked={options.targets.includes(target.id)}
+                onCheckedChange={checked => {
+                  const selected = checked
+                    ? [...options.targets, target.id]
+                    : options.targets.filter(id => id !== target.id);
+                  onChange({ ...options, targets: selected });
+                }}
+              >
+                {target.name}
+              </Checkbox>
+            </Field>
           ))}
         </div>
       </Field>
@@ -165,8 +170,6 @@ const issueReason = ({ reason }: PublicationIssue) => {
   }
 };
 
-const PAGE = 25;
-
 const PublicationComparison = ({
   channel,
   id,
@@ -210,29 +213,6 @@ const PublicationComparison = ({
     </>
   );
 };
-
-const Pagination = ({
-  offset,
-  total,
-  onChange
-}: {
-  offset: number;
-  total: number;
-  onChange: (offset: number) => void;
-}) => (
-  <div>
-    {offset > 0 && (
-      <Button variant="ghost" onClick={() => onChange(Math.max(0, offset - PAGE))}>
-        {t('channels.publicationPreviousPage')}
-      </Button>
-    )}
-    {offset + PAGE < total && (
-      <Button variant="ghost" onClick={() => onChange(offset + PAGE)}>
-        {t('channels.publicationNextPage')}
-      </Button>
-    )}
-  </div>
-);
 
 export const PublicationPanel = ({
   release
@@ -288,15 +268,7 @@ export const PublicationPanel = ({
       </h3>
       <p role="status">{publicationStatus(plan.state)}</p>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
-      {plan.error && (
-        <p role="alert">
-          {t(
-            plan.error === 'stale_precheck'
-              ? 'channels.publicationChanged'
-              : 'channels.publicationJobError'
-          )}
-        </p>
-      )}
+      {plan.error && <p role="alert">{publicationError(plan.error)}</p>}
       {plan.options.timing.mode === 'scheduled' && (
         <p>
           {t('channels.publicationPlannedFor', { date: format().dateTime(plan.options.timing.at) })}
@@ -319,6 +291,7 @@ export const PublicationPanel = ({
           })}
         </p>
       )}
+      {!release.rollback && <ReleaseCriteriaPanel release={release} />}
       {plan.targets.length > 0 && (
         <Table>
           <TableHeader>

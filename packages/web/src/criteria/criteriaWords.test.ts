@@ -59,6 +59,21 @@ describe('criteriaWords', () => {
     }
   });
 
+  it('says the lower limit of completeness with where it is scored', () => {
+    const words = criteriaWords(
+      {
+        entity_type_id: 'p',
+        completeness_channel: 'web',
+        completeness_locale: 'en',
+        completeness_min: 80
+      },
+      names
+    );
+    expect(words).toHaveLength(2);
+    expect(words[1]).toContain('80');
+    expect(words[1]).toContain('channel web · locale en');
+  });
+
   it('leaves out what narrows nothing', () => {
     expect(
       criteriaWords(

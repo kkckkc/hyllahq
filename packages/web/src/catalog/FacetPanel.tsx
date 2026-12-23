@@ -496,6 +496,45 @@ export const scoringOf = (
     : { completenessChannel: code, completenessLocale: scoredLocale ?? '' };
 };
 
+/** A percentage; applied on Enter or when the box is left. */
+const AtLeast = ({
+  value,
+  onChange
+}: {
+  value: number | undefined;
+  onChange: (value: number | undefined) => void;
+}) => {
+  const applied = value === undefined ? '' : String(value);
+  const [typed, setTyped] = useState(applied);
+  useEffect(() => setTyped(applied), [applied]);
+  const apply = () => {
+    if (typed === applied) return;
+    const next = Math.min(100, Math.round(Number(typed)));
+    if (next >= 1) {
+      onChange(next);
+      setTyped(String(next));
+    } else {
+      onChange(undefined);
+      setTyped('');
+    }
+  };
+  return (
+    <div className={styles.range}>
+      <span className={styles.bound}>{t('catalog.completeAtLeast')}</span>
+      <Input
+        size="sm"
+        inputMode="numeric"
+        aria-label={t('catalog.completeAtLeastPercent')}
+        value={typed}
+        onChange={event => setTyped(event.target.value)}
+        onBlur={apply}
+        onKeyDown={event => event.key === 'Enter' && apply()}
+      />
+      <span className={styles.count}>%</span>
+    </div>
+  );
+};
+
 /** Completeness is scored for the channel and locale picked in the header. */
 const Completeness = ({
   scorings,
@@ -525,6 +564,10 @@ const Completeness = ({
         label={t('catalog.incompleteOnly')}
         chosen={search.incomplete === true}
         onChoose={chosen => onChange({ incomplete: chosen ? true : undefined })}
+      />
+      <AtLeast
+        value={search.completenessMin}
+        onChange={completenessMin => onChange({ completenessMin })}
       />
     </div>
   );
@@ -896,7 +939,8 @@ export const FacetPanel = ({
       cleared: {
         completenessChannel: undefined,
         completenessLocale: undefined,
-        incomplete: undefined
+        incomplete: undefined,
+        completenessMin: undefined
       },
       body: <Completeness scorings={scorings} scoring={scoring} search={search} onChange={change} />
     },
