@@ -113,7 +113,12 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   await next.locator('input[type=file]').setInputFiles(V2);
   await next.getByRole('button', { name: 'Import', exact: true }).click();
   await runImport(page);
-  await page.getByRole('link', { name: '1 → 2' }).click();
+  await expect(page.getByRole('link', { name: '1 → 2' })).toBeVisible();
+  // Every tree tells that the new version waits for a decision
+  await page.getByRole('tab', { name: /\(master\)/ }).click();
+  await expect(page.getByText('Google test has a new version, 2.')).toBeVisible();
+  await expect(page.getByText('1 item needs a decision')).toBeVisible();
+  await page.getByRole('link', { name: 'Review Google test' }).click();
   await expect(page.getByRole('radio', { name: /Leg Protectors/ })).toHaveCount(0);
   await page.getByRole('radio', { name: /Gaiter Covers/ }).check();
   await page.getByRole('button', { name: 'Suggest with AI for Apparel › Gaiters' }).click();
@@ -129,6 +134,7 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   await expect(
     page.getByRole('region', { name: 'Channel mappings' }).getByText('Leg Protectors (5)')
   ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Review Google test' })).toHaveCount(0);
 });
 
 test('finds a category of an own tree and opens its path', async ({ page }) => {

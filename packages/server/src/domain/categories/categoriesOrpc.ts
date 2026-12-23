@@ -18,7 +18,7 @@ import { toEntity } from '../entities/entitiesOrpc';
 import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { categoryPaths } from './categoryPaths';
 import { reconcileCategory } from './smartCategories';
-import { wouldCreateCycle } from './categoryTree';
+import { placeAmong, wouldCreateCycle } from './categoryTree';
 import type { CategoryDb, CategoryTreeDb } from './db/categoriesDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -375,23 +375,37 @@ const router = base.router({
       const existing = await requireCategory(context.db, input.workspace, input.id);
       await requireEditable(context.db, input.workspace, existing.tree_code);
       return context.db.core.transaction(async db => {
-        const siblings = await db.categories.listCategories(input.workspace, existing.tree_code);
+        const categories = await db.categories.listCategories(input.workspace, existing.tree_code);
         if (input.parent_id !== null) {
-          const parent = siblings.find(category => category.id === input.parent_id);
+          const parent = categories.find(category => category.id === input.parent_id);
           if (!parent) {
             throw new ORPCError('BAD_REQUEST', {
               message: 'The parent is not in the same tree'
             });
           }
         }
-        if (wouldCreateCycle(siblings, input.id, input.parent_id)) {
+        if (wouldCreateCycle(categories, input.id, input.parent_id)) {
           throw new ORPCError('CONFLICT', {
             message: 'A category cannot be moved under itself or its descendants'
           });
         }
         await db.categories.moveCategory(input.workspace, input.id, input.parent_id);
-        const moved = { ...existing, parent_id: input.parent_id };
-        await auditCategory(db, context, input.workspace, 'move', existing, moved);
+        let moved = { ...existing, parent_id: input.parent_id };
+        if (input.position !== undefined) {
+          // Siblings may share an order, so all of them are numbered by where they are now
+          const siblings = categories.filter(category => category.parent_id === input.parent_id);
+          const placed = placeAmong(siblings, moved, input.position);
+          for (const [sort_order, category] of placed.entries()) {
+            if (category.id === moved.id) moved = { ...moved, sort_order };
+            if (category.sort_order !== sort_order) {
+              await db.categories.updateCategory({ ...category, sort_order });
+            }
+          }
+        }
+        // The siblings only made room, so the log holds the category that was moved
+        if (moved.parent_id !== existing.parent_id || moved.sort_order !== existing.sort_order) {
+          await auditCategory(db, context, input.workspace, 'move', existing, moved);
+        }
         return toCategory(moved);
       });
     }),

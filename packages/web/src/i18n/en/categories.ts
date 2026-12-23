@@ -128,6 +128,12 @@ export const categories = {
   deleteTaxonomy:
     'The taxonomy, its categories and the mappings to them are deleted. It cannot be deleted while a channel uses it or a record is placed in it.',
   versionChanges: 'Changes brought by new versions',
+  newTree: 'New tree',
+  newVersionOf: '{{taxonomy}} has a new version, {{version}}.',
+  reviewUpdate: 'Review {{taxonomy}}',
+  reorderHint: 'Drag a category to move it, or focus it and press Alt and an arrow key.',
+  movedWithin: '{{category}} moved to place {{position}} of {{total}} in {{parent}}.',
+  movedAtTop: '{{category}} moved to place {{position}} of {{total}} at the top level.',
   needDecision_one: '{{count}} item needs a decision',
   needDecision_other: '{{count}} items need a decision',
   nothingToDecide: 'Nothing to decide',

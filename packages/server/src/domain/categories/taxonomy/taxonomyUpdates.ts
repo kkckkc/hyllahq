@@ -29,7 +29,9 @@ export const openDecisions = async (
   db: DatabaseAdapter,
   workspace: string,
   update: TaxonomyUpdateDb,
-  only?: { changeId: string; categoryId: string }
+  only?: { changeId: string; categoryId: string },
+  /** Off where only the number of decisions matters, as ranking a large taxonomy takes time */
+  withSuggestions = true
 ) => {
   const tree = (await db.categories.getTree(workspace, update.tree_code))!;
   const { categories, ref } = await loadCategoryRefs(db, workspace);
@@ -47,10 +49,9 @@ export const openDecisions = async (
   for (const id of data.overrides.values()) chosen.set(id, (chosen.get(id) ?? 0) + 1);
 
   const inTree = [...categories.values()].filter(c => c.tree_code === tree.code);
-  const suggest = suggester(
-    inTree.map(asIndexed),
-    inTree.filter(c => c.retired_at === null).map(asIndexed)
-  );
+  const suggest = withSuggestions
+    ? suggester(inTree.map(asIndexed), inTree.filter(c => c.retired_at === null).map(asIndexed))
+    : () => [];
 
   const changes = only
     ? update.changes.filter(change => change.id === only.changeId)

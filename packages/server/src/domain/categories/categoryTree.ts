@@ -23,6 +23,19 @@ export const wouldCreateCycle = (
   return false;
 };
 
+/**
+ * The categories of one parent, in order, with `moved` placed at a position among the others. A
+ * position past the end is the last.
+ */
+export const placeAmong = <T extends { id: string }>(
+  siblings: readonly T[],
+  moved: T,
+  position: number
+): T[] => {
+  const others = siblings.filter(sibling => sibling.id !== moved.id);
+  return [...others.slice(0, position), moved, ...others.slice(position)];
+};
+
 /** The labels from the root of the tree down to each category, by category id. */
 export const categoryPaths = (
   categories: readonly (Node & { label: string })[]

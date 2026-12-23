@@ -1,18 +1,41 @@
-.picker {
+.screen {
   display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding-bottom: 0.5rem;
-}
-
-.picker > :first-child {
   flex: 1;
-  min-width: 0;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .node {
+  position: relative;
   display: flex;
   align-items: center;
+}
+
+.node[data-dragged] {
+  opacity: 0.5;
+}
+
+.node[data-drop="inside"] {
+  border-radius: var(--radius);
+  outline: 2px solid var(--color-primary-bg);
+  outline-offset: -2px;
+}
+
+/* A line in the gap where the category lands */
+.node:is([data-drop="before"], [data-drop="after"])::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--drop-indent, 0) 0;
+  border-top: 2px solid var(--color-primary-bg);
+  pointer-events: none;
+}
+
+.node[data-drop="before"]::after {
+  top: -2px;
+}
+
+.node[data-drop="after"]::after {
+  bottom: -2px;
 }
 
 .chevron {
@@ -85,4 +108,14 @@ button.chevron:hover {
 
 .uncategorized {
   color: var(--color-foreground-muted);
+}
+
+/* Hidden from sight but read out; display: none would silence it */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
