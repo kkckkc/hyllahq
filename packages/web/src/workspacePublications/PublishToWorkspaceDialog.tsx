@@ -18,6 +18,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { workspacesQuery } from '../auth/workspaceAccess';
+import { ChoiceSelect } from '../channels/ChoiceSelect';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -43,9 +45,9 @@ export const PublishToWorkspaceDialog = ({
   const workspace = useWorkspaceId();
   const client = useQueryClient();
   const navigate = useNavigate();
-  const targetId = useId();
   const modeId = useId();
   const publications = useQuery(publicationsQuery(workspace));
+  const workspaces = useQuery(workspacesQuery);
   // Until one is chosen, the first publication is, or a new one when there is none
   const [chosen, setChosen] = useState<string>();
   const existing =
@@ -55,6 +57,12 @@ export const PublishToWorkspaceDialog = ({
   const [target, setTarget] = useState('');
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<Mode>('add');
+
+  // Workspaces that can still receive an offer: not this one, and not one it already publishes to
+  const taken = new Set((publications.data ?? []).map(item => item.target_workspace));
+  const targets = (workspaces.data ?? []).filter(
+    item => item.id !== workspace && !taken.has(item.id)
+  );
 
   const addable = existing !== undefined && canAddTo(existing.selections, selection);
   const withdrawable = selection.ids !== undefined && selection.ids.length <= MAX_RECORD_IDS;
@@ -120,22 +128,21 @@ export const PublishToWorkspaceDialog = ({
               </p>
             )}
             {(publications.data?.length ?? 0) > 0 && (
-              <div>
-                <label htmlFor={targetId}>{t('workspacePublications.publishTo')}</label>
-                <select
-                  id={targetId}
-                  className={styles.select}
+              <Field>
+                <FieldLabel>{t('workspacePublications.publishTo')}</FieldLabel>
+                <ChoiceSelect
+                  label={t('workspacePublications.publishTo')}
                   value={existing?.id ?? ''}
-                  onChange={event => setChosen(event.target.value)}
-                >
-                  {publications.data?.map(item => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} ({item.target_workspace})
-                    </option>
-                  ))}
-                  <option value="">{t('workspacePublications.anotherWorkspace')}</option>
-                </select>
-              </div>
+                  items={[
+                    ...(publications.data ?? []).map(item => ({
+                      value: item.id,
+                      label: `${item.name} (${item.target_workspace})`
+                    })),
+                    { value: '', label: t('workspacePublications.anotherWorkspace') }
+                  ]}
+                  onChange={setChosen}
+                />
+              </Field>
             )}
             {existing ? (
               <div>
@@ -169,15 +176,23 @@ export const PublishToWorkspaceDialog = ({
                   />
                 </Field>
                 <Field>
-                  <FieldLabel>{t('workspacePublications.workspaceId')}</FieldLabel>
-                  <Input
-                    required
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={40}
-                    value={target}
-                    onChange={event => setTarget(event.target.value)}
-                  />
+                  <FieldLabel>{t('workspacePublications.targetWorkspace')}</FieldLabel>
+                  {targets.length > 0 ? (
+                    <ChoiceSelect
+                      label={t('workspacePublications.targetWorkspace')}
+                      value={target}
+                      items={[
+                        { value: '', label: t('workspacePublications.chooseWorkspace') },
+                        ...targets.map(item => ({
+                          value: item.id,
+                          label: `${item.name} (${item.id})`
+                        }))
+                      ]}
+                      onChange={setTarget}
+                    />
+                  ) : (
+                    <p className={styles.muted}>{t('workspacePublications.noWorkspaces')}</p>
+                  )}
                   <FieldDescription>{t('workspacePublications.workspaceIdHelp')}</FieldDescription>
                 </Field>
               </>
@@ -187,7 +202,10 @@ export const PublishToWorkspaceDialog = ({
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" disabled={publications.isPending || save.isPending}>
+            <Button
+              type="submit"
+              disabled={publications.isPending || save.isPending || (!existing && target === '')}
+            >
               {t('common.save')}
             </Button>
           </DialogActions>

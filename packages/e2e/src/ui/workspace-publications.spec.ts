@@ -94,7 +94,8 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
 
   const offer = await chooseBackpack();
   await offer.getByRole('textbox', { name: 'Name' }).fill('Franchise range');
-  await offer.getByRole('textbox', { name: 'Workspace id' }).fill('franchise');
+  await offer.getByRole('combobox', { name: 'Workspace' }).click();
+  await page.getByRole('option', { name: /Franchise/ }).click();
   await offer.getByRole('button', { name: 'Save' }).click();
 
   const publication = page.getByRole('region', { name: 'Franchise range' });
