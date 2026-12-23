@@ -926,6 +926,14 @@
         marker when the value is different now, and the context panel shows the current value, its source and who
         changed it after the first comment. For a record in a variant tree it also lists the levels from the model down, marks the one the value is set
         on, and says how many variants take the value from there.
+      - @id:hh.comments.threads.target
+        A new comment on the Comments tab can be about the record, one of its variants, or a field. A field is
+        set with the record it is set on, its locale, and its channel or catalog.
+      - @id:hh.comments.threads.variants
+        A record's Comments tab also lists the threads on the variants below it, marked with the variant. They are
+        counted and filtered as Variant threads, and only those the reader can see are listed.
+      - @id:hh.comments.threads.shortcut
+        Pressing C on a focused field, when it does not take typed text, opens the Comments tab with a new comment on it.
     - @id:hh.comments.mentions
       Typing `@` offers the people who can see the record or value. Those mentioned get an inbox notification
       that leads to the thread, as do earlier writers in a thread when someone replies.

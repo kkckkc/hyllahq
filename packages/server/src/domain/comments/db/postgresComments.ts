@@ -50,6 +50,16 @@ export class PostgresCommentsDatabase extends PostgresDatabaseBase implements Co
     return rows.map(mapThread);
   }
 
+  async listThreadsForEntities(workspaceId: string, entityIds: readonly string[]) {
+    if (entityIds.length === 0) return [];
+    const rows = await this.sql<ThreadRow[]>`
+      SELECT * FROM comment_thread
+      WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${[...entityIds]})
+      ORDER BY created_at, id
+    `.catch(normalizePostgresError);
+    return rows.map(mapThread);
+  }
+
   async insertComment(comment: CommentDb) {
     await this.sql`
       INSERT INTO comment ${this.sql({ ...comment, mentions: JSON.stringify(comment.mentions) })}

@@ -21,6 +21,16 @@ const scopeLabel = (attribute: Attribute) =>
     .filter(Boolean)
     .join(' · ');
 
+/** Whether a key pressed on the element types a character into it. */
+const isTextEntry = (target: EventTarget) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    target.getAttribute('role') === 'combobox' ||
+    (target instanceof HTMLInputElement &&
+      !['checkbox', 'radio', 'button', 'submit'].includes(target.type)));
+
 /**
  * One attribute of a record for the selected locale and scope. It holds no state of its own: the
  * page keeps the unsaved edit and saves all of them together. A locked attribute belongs to
@@ -78,7 +88,7 @@ export const AttributeValueField = ({
   /** Confirms the translation still holds after its source changed */
   onMarkCurrent?: () => void;
   /** The open comment threads on this value, and how to show them */
-  comments?: { open: number; onShow: () => void } | undefined;
+  comments?: { open: number; onShow: () => void; onStart: () => void } | undefined;
   /** The field the inspector shows */
   selected?: boolean;
   onSelect?: () => void;
@@ -112,6 +122,13 @@ export const AttributeValueField = ({
       data-missing={missing || undefined}
       onFocus={onSelect}
       onClick={onSelect}
+      onKeyDown={event => {
+        if (!comments || event.key.toLowerCase() !== 'c') return;
+        if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        if (isTextEntry(event.target)) return;
+        event.preventDefault();
+        comments.onStart();
+      }}
     >
       <div className={styles.fieldHead}>
         <FieldLabel optional={false}>{attribute.label}</FieldLabel>

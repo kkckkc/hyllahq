@@ -450,3 +450,10 @@
   color: var(--color-foreground-strong);
   font-weight: 600;
 }
+
+.targetPicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

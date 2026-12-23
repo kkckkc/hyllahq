@@ -125,7 +125,8 @@ export const commentsContract = {
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{entityId}/comment-threads',
-        description: 'The threads of a record that the caller can see, oldest first'
+        description:
+          'The threads of a record and of the variants below it that the caller can see, oldest first'
       })
       .input(entityParam)
       .output(z.array(commentThreadSchema)),

@@ -1,26 +1,31 @@
-import { placeParts, scopeId, sharedScope, type ContentScope } from '../catalog/contentScope';
+import { placeParts, type ContentScope } from '../catalog/contentScope';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { CommentThread } from '@hyllahq/api-types/commentsContract';
+import type { EntityTreeItem } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { currentUserQuery } from '../auth/session';
 import { displayValue } from '../catalog/levelAttributes';
 import { relativeTime } from '../catalog/relativeTime';
 import { sourceLabel } from '../catalog/valueProvenance';
+import { descendantsOf } from '../catalog/variantTree';
+import { treeLabel } from '../catalog/VariantTreeLinks';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { Avatar } from './Avatar';
 import { CommentComposer } from './CommentComposer';
 import styles from './Comments.module.css';
 import { useStartThread } from './commentQueries';
+import { CommentTargetPicker } from './CommentTargetPicker';
+import { type CommentTarget, isComplete, targetFromSelection } from './commentTarget';
 import { CommentThreadView } from './CommentThreadView';
 import { threadPlace } from './threadPlace';
 import { type CommentSelection, isAtValue } from './threadSelection';
 
 type Status = 'open' | 'resolved' | 'all';
-type Kind = 'all' | 'record' | 'field';
+type Kind = 'all' | 'record' | 'variant' | 'field';
 
 const lastOf = (thread: CommentThread) => thread.comments.at(-1)?.created_at ?? thread.created_at;
 
@@ -35,6 +40,11 @@ export const CommentsPanel = ({
   attributes,
   catalogs,
   channels,
+  locales,
+  treeItems,
+  fieldAttributes,
+  defaultLocale,
+  compose,
   cellOf,
   onShowAll
 }: {
@@ -49,6 +59,15 @@ export const CommentsPanel = ({
   attributes: readonly Attribute[];
   catalogs: readonly { code: string; label: string }[];
   channels: readonly { code: string; label: string }[];
+  locales: readonly { code: string; label: string }[];
+  /** The records of the variant tree; empty outside one */
+  treeItems: readonly EntityTreeItem[];
+  /** The attributes of the record that a comment can be about */
+  fieldAttributes: readonly Attribute[];
+  /** The locale a comment on a field starts at */
+  defaultLocale: string;
+  /** Put the cursor in the new comment, as when it was asked for with a key */
+  compose: boolean;
   /** The locale and scope at which an attribute is being edited */
   cellOf: (attribute: Attribute) => ContentScope & { locale: string };
   /** Back to every thread, from those of one attribute or the record */
@@ -57,11 +76,29 @@ export const CommentsPanel = ({
   const workspace = useWorkspaceId();
   const user = useQuery(currentUserQuery);
   const attribute = attributes.find(candidate => candidate.id === selection);
-  const cell = attribute ? cellOf(attribute) : { locale: '*', ...sharedScope };
-  const start = useStartThread(workspace, entityId, {
-    attributeId: attribute?.id ?? null,
-    ...cell
-  });
+  const cell = attribute ? cellOf(attribute) : undefined;
+  const start = useStartThread(workspace);
+  const [target, setTarget] = useState<CommentTarget>(() =>
+    targetFromSelection(selection, entityId, attributes, cellOf)
+  );
+  // A button on a field, or a link, points the composer at it
+  const [pointedAt, setPointedAt] = useState(`${entityId}:${selection}`);
+  if (pointedAt !== `${entityId}:${selection}`) {
+    setPointedAt(`${entityId}:${selection}`);
+    setTarget(targetFromSelection(selection, entityId, attributes, cellOf));
+  }
+  const records = useMemo(() => {
+    const below = descendantsOf(treeItems, entityId);
+    return treeItems
+      .filter(item => below.has(item.id))
+      .map(item => ({ id: item.id, label: treeLabel(item, treeItems, attributes) }));
+  }, [treeItems, entityId, attributes]);
+  const variantOf = (id: string) =>
+    id === entityId ? null : (records.find(record => record.id === id)?.label ?? null);
+  const withVariant = (place: string, id: string) => {
+    const variant = variantOf(id);
+    return variant === null ? place : `${place} · ${variant}`;
+  };
   const [status, setStatus] = useState<Status>(() =>
     threads.some(thread => thread.id === threadId && thread.resolved_at !== null) ? 'all' : 'open'
   );
@@ -80,12 +117,13 @@ export const CommentsPanel = ({
     user.data !== undefined &&
     thread.comments.some(comment => comment.mentions.some(person => person.id === user.data?.id));
   const kindOf = (thread: CommentThread): Exclude<Kind, 'all'> =>
-    thread.attribute_id === null ? 'record' : 'field';
+    thread.attribute_id !== null ? 'field' : thread.entity_id === entityId ? 'record' : 'variant';
 
   const scoped = threads.filter(thread => {
     if (selection === 'all') return true;
-    if (selection === 'record') return thread.attribute_id === null;
-    return isAtValue(thread, selection, cell);
+    if (selection === 'record')
+      return thread.attribute_id === null && thread.entity_id === entityId;
+    return cell !== undefined && isAtValue(thread, entityId, selection, cell);
   });
   const byStatus = (thread: CommentThread) =>
     status === 'all' || (status === 'open') === (thread.resolved_at === null);
@@ -96,20 +134,23 @@ export const CommentsPanel = ({
     .sort((a, b) => lastOf(b).localeCompare(lastOf(a)));
   const count = (list: readonly CommentThread[]) => list.length;
 
-  const place = threadPlace(
-    { attribute_id: attribute?.id ?? null, ...cell },
-    attributes,
-    catalogs,
-    channels,
-    recordTitle
-  );
+  const placeOf = (thread: CommentThread) =>
+    withVariant(threadPlace(thread, attributes, catalogs, channels, recordTitle), thread.entity_id);
+  const place =
+    attribute && cell
+      ? threadPlace({ attribute_id: attribute.id, ...cell }, attributes, catalogs, channels)
+      : recordTitle;
   const titleOf = (thread: CommentThread) =>
     thread.attribute_id === null
-      ? recordTitle
+      ? (variantOf(thread.entity_id) ?? recordTitle)
       : (attributes.find(candidate => candidate.id === thread.attribute_id)?.label ??
         thread.attribute_id);
   const kindLabel = (thread: CommentThread) =>
-    kindOf(thread) === 'record' ? t('comments.kindRecord') : t('comments.kindField');
+    kindOf(thread) === 'record'
+      ? t('comments.kindRecord')
+      : kindOf(thread) === 'variant'
+        ? t('comments.kindVariant')
+        : t('comments.kindField');
   const scopeOf = (thread: CommentThread) => placeParts(thread, catalogs, channels);
 
   const statuses: { value: Status; label: string; n: number }[] = [
@@ -132,6 +173,15 @@ export const CommentsPanel = ({
       label: t('comments.kindRecord'),
       n: count(inStatus.filter(thread => kindOf(thread) === 'record'))
     },
+    ...(treeItems.length > 1
+      ? [
+          {
+            value: 'variant' as const,
+            label: t('comments.kindVariant'),
+            n: count(inStatus.filter(thread => kindOf(thread) === 'variant'))
+          }
+        ]
+      : []),
     {
       value: 'field',
       label: t('comments.kindField'),
@@ -140,6 +190,21 @@ export const CommentsPanel = ({
   ];
 
   const current = threads.find(thread => thread.id === expanded);
+  const newLabel = t('comments.newThread', {
+    place: withVariant(
+      target.kind === 'field'
+        ? threadPlace(
+            { ...target, attribute_id: target.attributeId },
+            attributes,
+            catalogs,
+            channels
+          )
+        : target.kind === 'variant'
+          ? (variantOf(target.entityId) ?? recordTitle)
+          : recordTitle,
+      target.kind === 'field' ? target.entityId : entityId
+    )
+  });
 
   const shownValue = (thread: CommentThread, value: unknown) =>
     displayValue(
@@ -159,13 +224,16 @@ export const CommentsPanel = ({
         className={styles.card}
         data-current={isExpanded}
         data-resolved={!open}
-        aria-label={threadPlace(thread, attributes, catalogs, channels, recordTitle)}
+        aria-label={placeOf(thread)}
       >
         <div className={styles.cardHead}>
           <span className={styles.chip} data-kind={kindOf(thread)}>
             {kindLabel(thread)}
           </span>
           <span className={styles.cardTitle}>{titleOf(thread)}</span>
+          {thread.attribute_id !== null && variantOf(thread.entity_id) !== null && (
+            <span className={styles.chip}>{variantOf(thread.entity_id)}</span>
+          )}
           {scopeOf(thread).map(part => (
             <span key={part} className={styles.chip}>
               {part}
@@ -207,9 +275,7 @@ export const CommentsPanel = ({
           <button
             type="button"
             className={styles.summary}
-            aria-label={t('comments.openThread', {
-              place: threadPlace(thread, attributes, catalogs, channels, recordTitle)
-            })}
+            aria-label={t('comments.openThread', { place: placeOf(thread) })}
             onClick={() => setExpanded(thread.id)}
           >
             <Avatar name={first?.author?.name ?? null} />
@@ -247,22 +313,29 @@ export const CommentsPanel = ({
     <div className={styles.panel}>
       <section className={styles.main} aria-label={t('comments.title')}>
         <div className={styles.newThread}>
-          <CommentComposer
-            // A draft belongs to what it was written about
-            key={`${selection}:${cell.locale}:${scopeId(cell)}`}
+          <CommentTargetPicker
+            target={target}
             entityId={entityId}
-            attributeId={attribute?.id ?? null}
-            locale={cell.locale}
-            label={t('comments.newThread', {
-              place: attribute ? place : recordTitle
-            })}
-            heading={t('comments.newThread', {
-              place: attribute ? place : recordTitle
-            })}
+            records={records}
+            fieldAttributes={fieldAttributes}
+            locales={locales}
+            catalogs={catalogs}
+            channels={channels}
+            defaultLocale={defaultLocale}
+            onChange={setTarget}
+          />
+          <CommentComposer
+            entityId={target.entityId}
+            attributeId={target.attributeId}
+            locale={target.locale}
+            label={newLabel}
+            heading={newLabel}
+            focus={compose}
             submitLabel={t('comments.comment')}
             pending={start.isPending}
             error={start.error}
-            onSubmit={(message, done) => start.mutate(message, { onSuccess: done })}
+            disabled={!isComplete(target, attributes)}
+            onSubmit={(message, done) => start.mutate({ ...message, target }, { onSuccess: done })}
           />
         </div>
 
@@ -332,7 +405,13 @@ export const CommentsPanel = ({
             <div className={styles.eyebrow}>{t('comments.commentedOn')}</div>
             <div className={styles.contextTitle}>{titleOf(current)}</div>
             <div className={styles.meta}>
-              {[kindLabel(current), ...scopeOf(current)].join(' · ')}
+              {[
+                kindLabel(current),
+                ...(current.attribute_id !== null && variantOf(current.entity_id) !== null
+                  ? [variantOf(current.entity_id)]
+                  : []),
+                ...scopeOf(current)
+              ].join(' · ')}
             </div>
             {current.current_value !== null && (
               <div className={styles.valueLine}>
@@ -386,7 +465,7 @@ export const CommentsPanel = ({
               <Link
                 className={styles.editorLink}
                 to="/$workspace/catalog/$entityTypeId/$entityId"
-                params={{ workspace, entityTypeId, entityId }}
+                params={{ workspace, entityTypeId, entityId: current.entity_id }}
                 search={{
                   ...(current.locale === '*' ? {} : { locale: current.locale }),
                   ...(current.channel === '*' ? {} : { channel: current.channel }),

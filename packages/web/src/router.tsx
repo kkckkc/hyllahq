@@ -346,6 +346,8 @@ type EntitySearch = {
   /** The comment threads shown beside the record: `all`, `record` or an attribute id */
   comments?: string;
   thread?: string;
+  /** Set to put the cursor in the new comment on the comments tab */
+  compose?: string;
   /** The version that the history tab shows read-only */
   version?: number;
 };
@@ -356,7 +358,15 @@ const entityRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): EntitySearch => {
     const tab = search['tab'];
     const text = (
-      key: 'catalog' | 'channel' | 'locale' | 'attribute' | 'comments' | 'thread' | 'draft'
+      key:
+        | 'catalog'
+        | 'channel'
+        | 'locale'
+        | 'attribute'
+        | 'comments'
+        | 'thread'
+        | 'draft'
+        | 'compose'
     ): EntitySearch => {
       const value = search[key];
       return typeof value === 'string' && value !== '' ? { [key]: value } : {};
@@ -379,13 +389,14 @@ const entityRoute = createRoute({
       ...text('attribute'),
       ...text('comments'),
       ...text('thread'),
+      ...text('compose'),
       ...text('draft'),
       ...(Number.isSafeInteger(version) && version > 0 ? { version } : {})
     };
   },
   component: () => {
     const { entityTypeId, entityId } = entityRoute.useParams();
-    const { tab, comments, thread, draft, version, ...focus } = entityRoute.useSearch();
+    const { tab, comments, thread, compose, draft, version, ...focus } = entityRoute.useSearch();
     return (
       <EntityDetailPage
         key={entityId}
@@ -396,6 +407,7 @@ const entityRoute = createRoute({
         focus={focus}
         comments={comments}
         thread={thread}
+        compose={compose !== undefined}
         draftId={draft}
         version={version}
       />

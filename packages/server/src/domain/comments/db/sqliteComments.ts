@@ -72,6 +72,17 @@ export class SqliteCommentsDatabase extends SqliteDatabaseBase implements Commen
     );
   }
 
+  async listThreadsForEntities(workspaceId: string, entityIds: readonly string[]) {
+    if (entityIds.length === 0) return [];
+    return this.all(
+      `SELECT * FROM comment_thread
+       WHERE workspace_id = ? AND entity_id IN (SELECT value FROM json_each(?))
+       ORDER BY created_at, id`,
+      [workspaceId, JSON.stringify(entityIds)],
+      mapThread
+    );
+  }
+
   async insertComment(comment: CommentDb) {
     this.run(
       `INSERT INTO comment (id, thread_id, author, body, mentions, created_at)

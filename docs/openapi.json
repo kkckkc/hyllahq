@@ -49094,7 +49094,7 @@
     "/workspaces/{workspace}/entities/{entityId}/comment-threads": {
       "get": {
         "operationId": "comments.listForEntity",
-        "description": "The threads of a record that the caller can see, oldest first\n\nAccess: `data.view` in the workspace; API tokens are refused.",
+        "description": "The threads of a record and of the variants below it that the caller can see, oldest first\n\nAccess: `data.view` in the workspace; API tokens are refused.",
         "parameters": [
           {
             "name": "workspace",

@@ -24,6 +24,8 @@ export const CommentComposer = ({
   pending,
   error,
   actions,
+  focus = false,
+  disabled = false,
   onSubmit
 }: {
   entityId: string;
@@ -36,6 +38,10 @@ export const CommentComposer = ({
   submitLabel: string;
   pending: boolean;
   error: unknown;
+  /** Put the cursor in the field when it appears */
+  focus?: boolean;
+  /** What is discussed is not chosen yet */
+  disabled?: boolean;
   /** More buttons beside the submit button */
   actions?: ReactNode;
   onSubmit: (message: CommentMessage, done: () => void) => void;
@@ -49,6 +55,10 @@ export const CommentComposer = ({
   const field = useRef<HTMLTextAreaElement>(null);
   const nextCaret = useRef<number | null>(null);
   const listId = useId();
+
+  useEffect(() => {
+    if (focus) field.current?.focus();
+  }, [focus]);
 
   const typed = mentionQuery(text, caret);
   const people = useQuery({
@@ -83,7 +93,7 @@ export const CommentComposer = ({
 
   const submit = () => {
     const body = text.trim();
-    if (body === '' || pending) return;
+    if (body === '' || pending || disabled) return;
     onSubmit({ body, mentions: mentionedIn(body, picked) }, () => {
       setText('');
       setCaret(0);
@@ -175,7 +185,7 @@ export const CommentComposer = ({
       )}
       {error !== null && error !== undefined && <p role="alert">{errorMessage(error)}</p>}
       <div className={styles.buttons}>
-        <Button type="submit" size="sm" disabled={pending}>
+        <Button type="submit" size="sm" disabled={pending || disabled}>
           {submitLabel}
         </Button>
         {actions}
