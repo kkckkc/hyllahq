@@ -307,7 +307,7 @@ export const listTasks = async (
 export const taskAssignees = async (
   db: DatabaseAdapter,
   actor: TaskActor,
-  input: { selection: TaskSelection } | { id: string }
+  input: ({ selection: TaskSelection } | { id: string }) & { query: string; limit: number }
 ) => {
   let scope: TaskScope;
   if ('selection' in input) {
@@ -317,7 +317,15 @@ export const taskAssignees = async (
     requireOpenManager(actor, row);
     scope = row.scope;
   }
-  return { items: await eligibleAssignees(db, actor.workspace, scope), total: scope.ids.length };
+  const needle = input.query.toLocaleLowerCase();
+  const matches = (await eligibleAssignees(db, actor.workspace, scope)).filter(option =>
+    option.name.toLocaleLowerCase().includes(needle)
+  );
+  return {
+    items: matches.slice(0, input.limit),
+    total: scope.ids.length,
+    has_more: matches.length > input.limit
+  };
 };
 
 export const createTask = async (

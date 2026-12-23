@@ -605,7 +605,7 @@
 
     - @id:hh.catalog.task-assignment
       Editors can assign a task for selected products or the products matching the current catalog filters to a
-      person or role with edit access to the full selection. The Tasks page, opened from the Inbox, shows assignments and their progress.
+      person or role with edit access to the full selection, found by searching people and roles by name. The Tasks page, opened from the Inbox, shows assignments and their progress.
       Assignees mark each product done or reopen it. Eligible holders of an assigned role share one checklist.
       Creators with edit access and workspace task administrators can reassign or cancel an open task.
 
