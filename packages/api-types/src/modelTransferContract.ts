@@ -214,6 +214,16 @@ export const modelSectionSchemas = {
     name: z.string(),
     enabled: z.boolean(),
     families: codes,
+    conditions: z
+      .array(
+        z.discriminatedUnion('operator', [
+          z.object({ operator: z.literal('equals'), attribute: code, value: z.unknown() }),
+          z.object({ operator: z.literal('is_empty'), attribute: code }),
+          z.object({ operator: z.literal('is_not_empty'), attribute: code })
+        ])
+      )
+      .optional()
+      .describe('Left out keeps the conditions of the workspace'),
     target: z.object({
       attribute: code,
       locales: z.array(z.string()),

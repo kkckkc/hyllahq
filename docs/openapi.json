@@ -82722,6 +82722,64 @@
                         },
                         "description": "Empty for every family of the entity type"
                       },
+                      "conditions": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "equals"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "description": "The value the record must have"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "is_empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "is_not_empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            }
+                          ]
+                        },
+                        "default": [],
+                        "description": "All must hold for the rule to write, read at the locale and channel written. A record that stops matching loses the value of the rule"
+                      },
                       "target": {
                         "type": "object",
                         "properties": {
@@ -82954,6 +83012,64 @@
                         },
                         "description": "Empty for every family of the entity type"
                       },
+                      "conditions": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "equals"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "description": "The value the record must have"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "is_empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "is_not_empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            }
+                          ]
+                        },
+                        "default": [],
+                        "description": "All must hold for the rule to write, read at the locale and channel written. A record that stops matching loses the value of the rule"
+                      },
                       "target": {
                         "type": "object",
                         "properties": {
@@ -83162,6 +83278,64 @@
                         "type": "string"
                       },
                       "description": "Empty for every family of the entity type"
+                    },
+                    "conditions": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "operator": {
+                                "const": "equals"
+                              },
+                              "attribute_id": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "description": "The value the record must have"
+                              }
+                            },
+                            "required": [
+                              "operator",
+                              "attribute_id"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "operator": {
+                                "const": "is_empty"
+                              },
+                              "attribute_id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "operator",
+                              "attribute_id"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "operator": {
+                                "const": "is_not_empty"
+                              },
+                              "attribute_id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "operator",
+                              "attribute_id"
+                            ]
+                          }
+                        ]
+                      },
+                      "default": [],
+                      "description": "All must hold for the rule to write, read at the locale and channel written. A record that stops matching loses the value of the rule"
                     },
                     "target": {
                       "type": "object",
@@ -83391,6 +83565,64 @@
                         },
                         "description": "Empty for every family of the entity type"
                       },
+                      "conditions": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "equals"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "description": "The value the record must have"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "is_empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "is_not_empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            }
+                          ]
+                        },
+                        "default": [],
+                        "description": "All must hold for the rule to write, read at the locale and channel written. A record that stops matching loses the value of the rule"
+                      },
                       "target": {
                         "type": "object",
                         "properties": {
@@ -83601,6 +83833,10 @@
                       ],
                       "description": "Why the rule cannot be applied as it is; then no records are tried"
                     },
+                    "truncated": {
+                      "type": "boolean",
+                      "description": "Whether the search for records that match the conditions stopped before the last"
+                    },
                     "records": {
                       "type": "array",
                       "items": {
@@ -83697,6 +83933,7 @@
                   },
                   "required": [
                     "problem",
+                    "truncated",
                     "records"
                   ]
                 }
@@ -83753,6 +83990,64 @@
                           "type": "string"
                         },
                         "description": "Empty for every family of the entity type"
+                      },
+                      "conditions": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "equals"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "description": "The value the record must have"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "is_empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operator": {
+                                  "const": "is_not_empty"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "operator",
+                                "attribute_id"
+                              ]
+                            }
+                          ]
+                        },
+                        "default": [],
+                        "description": "All must hold for the rule to write, read at the locale and channel written. A record that stops matching loses the value of the rule"
                       },
                       "target": {
                         "type": "object",
@@ -83960,6 +84255,64 @@
                         "type": "string"
                       },
                       "description": "Empty for every family of the entity type"
+                    },
+                    "conditions": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "operator": {
+                                "const": "equals"
+                              },
+                              "attribute_id": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "description": "The value the record must have"
+                              }
+                            },
+                            "required": [
+                              "operator",
+                              "attribute_id"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "operator": {
+                                "const": "is_empty"
+                              },
+                              "attribute_id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "operator",
+                              "attribute_id"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "operator": {
+                                "const": "is_not_empty"
+                              },
+                              "attribute_id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "operator",
+                              "attribute_id"
+                            ]
+                          }
+                        ]
+                      },
+                      "default": [],
+                      "description": "All must hold for the rule to write, read at the locale and channel written. A record that stops matching loses the value of the rule"
                     },
                     "target": {
                       "type": "object",
@@ -121727,6 +122080,66 @@
                               "maxLength": 200
                             }
                           },
+                          "conditions": {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "operator": {
+                                      "const": "equals"
+                                    },
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    },
+                                    "value": {}
+                                  },
+                                  "required": [
+                                    "operator",
+                                    "attribute"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "operator": {
+                                      "const": "is_empty"
+                                    },
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "operator",
+                                    "attribute"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "operator": {
+                                      "const": "is_not_empty"
+                                    },
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "operator",
+                                    "attribute"
+                                  ]
+                                }
+                              ]
+                            },
+                            "description": "Left out keeps the conditions of the workspace"
+                          },
                           "target": {
                             "type": "object",
                             "properties": {
@@ -123818,6 +124231,66 @@
                                 "minLength": 1,
                                 "maxLength": 200
                               }
+                            },
+                            "conditions": {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "operator": {
+                                        "const": "equals"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      },
+                                      "value": {}
+                                    },
+                                    "required": [
+                                      "operator",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "operator": {
+                                        "const": "is_empty"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "operator",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "operator": {
+                                        "const": "is_not_empty"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "operator",
+                                      "attribute"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "description": "Left out keeps the conditions of the workspace"
                             },
                             "target": {
                               "type": "object",
@@ -126110,6 +126583,66 @@
                                 "minLength": 1,
                                 "maxLength": 200
                               }
+                            },
+                            "conditions": {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "operator": {
+                                        "const": "equals"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      },
+                                      "value": {}
+                                    },
+                                    "required": [
+                                      "operator",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "operator": {
+                                        "const": "is_empty"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "operator",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "operator": {
+                                        "const": "is_not_empty"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "operator",
+                                      "attribute"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "description": "Left out keeps the conditions of the workspace"
                             },
                             "target": {
                               "type": "object",

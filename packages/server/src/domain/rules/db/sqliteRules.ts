@@ -1,10 +1,10 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type { RuleDb, RuleDefinition, RulesDatabase } from './rulesDatabase';
+import { parseDefinition, type RuleDb, type RulesDatabase } from './rulesDatabase';
 
 const toRule = (row: Record<string, unknown>): RuleDb => ({
   ...(row as Pick<RuleDb, 'id' | 'workspace_id' | 'entity_type_id' | 'code' | 'name'>),
   enabled: row['enabled'] === 1,
-  definition: JSON.parse(row['definition'] as string) as RuleDefinition,
+  definition: parseDefinition(row['definition'] as string),
   created_at: new Date(row['created_at'] as string),
   updated_at: new Date(row['updated_at'] as string)
 });

@@ -1,15 +1,19 @@
 import type { Access } from '@hyllahq/api-types/permissions';
-import { RULE_PREVIEW_SAMPLE, type RulePreview } from '@hyllahq/api-types/rulesContract';
+import {
+  RULE_PREVIEW_SAMPLE,
+  RULE_PREVIEW_SCAN,
+  type RulePreview
+} from '@hyllahq/api-types/rulesContract';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { isDeepStrictEqual } from 'node:util';
 import type { DatabaseAdapter } from '../../db/database';
 import { policiesByAttribute } from '../attributes/attributePolicy';
 import { recordNames } from '../bulkActions/runRecords';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
-import { applyRule, entityChain } from '../values/valueService';
+import { applyRule, entityChain, familyAttributeIds } from '../values/valueService';
 import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
 import type { RuleDb } from './db/rulesDatabase';
-import { type Address, addressKey, unitsOfRule } from './ruleUnits';
+import { type Address, addressKey, ruleSource, unitsOfRule } from './ruleUnits';
 import { type RuleUnitProblem, shownAt } from './runRules';
 
 /** Carries the preview out of the transaction it rolls back. */
@@ -36,6 +40,37 @@ const parentsFirst = (records: EntityDb[], all: EntityDb[]) => {
 };
 
 /**
+ * The first records that meet the conditions of the rule, or hold a value of it that they would
+ * lose. Stops looking after a number of records, as each has to be read.
+ */
+const firstMatching = async (db: DatabaseAdapter, rule: RuleDb, records: EntityDb[]) => {
+  const workspace = rule.workspace_id;
+  const units = unitsOfRule(rule, await db.attributes.listAttributes(workspace, true));
+  const policies = await policiesByAttribute(db, workspace);
+  const holders = new Set(await db.values.listEntityIdsBySource(workspace, ruleSource(rule.code)));
+  const found: EntityDb[] = [];
+  for (const record of records.slice(0, RULE_PREVIEW_SCAN)) {
+    if (found.length === RULE_PREVIEW_SAMPLE) return { records: found, truncated: false };
+    if (holders.has(record.id)) {
+      found.push(record);
+      continue;
+    }
+    const ancestry = await entityChain(db, workspace, record.id);
+    const allowed = await familyAttributeIds(db, workspace, record.id);
+    const candidates = await db.values.listCandidates(workspace, ancestry);
+    const read = (address: Address) =>
+      allowed.has(address.attributeId)
+        ? shownAt(ancestry, candidates, address, policies)?.value
+        : undefined;
+    if (units.some(unit => unit.matches?.(read) ?? true)) found.push(record);
+  }
+  return {
+    records: found,
+    truncated: found.length < RULE_PREVIEW_SAMPLE && records.length > RULE_PREVIEW_SCAN
+  };
+};
+
+/**
  * The records to try: those asked for, or else the first the rule applies to. Only records the
  * user can see.
  */
@@ -58,7 +93,10 @@ const recordsToTry = async (
         )
       : all.filter(entity => ids.includes(entity.id));
   const visible = await visibleTo(db, access, parentsFirst(candidates, all));
-  return ids === undefined ? visible.slice(0, RULE_PREVIEW_SAMPLE) : visible;
+  if (ids !== undefined) return { records: visible, truncated: false };
+  return rule.definition.conditions.length === 0
+    ? { records: visible.slice(0, RULE_PREVIEW_SAMPLE), truncated: false }
+    : firstMatching(db, rule, visible);
 };
 
 /**
@@ -72,10 +110,10 @@ export const previewRule = async (
   rule: RuleDb,
   existing: RuleDb | null,
   ids: readonly string[] | undefined
-): Promise<RulePreview['records']> => {
+): Promise<Omit<RulePreview, 'problem'>> => {
   const workspace = rule.workspace_id;
-  const records = await recordsToTry(db, access, rule, ids);
-  if (records.length === 0) return [];
+  const { records, truncated } = await recordsToTry(db, access, rule, ids);
+  if (records.length === 0) return { records: [], truncated };
   const recordIds = records.map(record => record.id);
   const attributes = await db.attributes.listAttributes(workspace, true);
   const targets = [
@@ -148,7 +186,7 @@ export const previewRule = async (
       );
     });
   } catch (error) {
-    if (error instanceof PreviewRollback) return error.records;
+    if (error instanceof PreviewRollback) return { records: error.records, truncated };
     throw error;
   }
   throw new Error('The preview was not rolled back');

@@ -1,13 +1,31 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
-import type { Rule, RuleInput, RuleKind, RuleMode } from '@hyllahq/api-types/rulesContract';
+import {
+  NON_EQUALS_TYPES,
+  type Rule,
+  type RuleCondition,
+  type RuleConditionOperator,
+  type RuleInput,
+  type RuleKind,
+  type RuleMode
+} from '@hyllahq/api-types/rulesContract';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { changeFromDraft, draftFromValue, type ValueDraft } from '../catalog/valueDraft';
+
+export type ConditionDraft = {
+  /** Tells the rows of the form apart */
+  key: number;
+  attributeId: string;
+  operator: RuleConditionOperator;
+  /** What the attribute must equal, as typed; null until an attribute is chosen */
+  value: ValueDraft | null;
+};
 
 export type RuleDraft = {
   name: string;
   code: string;
   entityTypeId: string;
   familyIds: string[];
+  conditions: ConditionDraft[];
   enabled: boolean;
   kind: RuleKind;
   attributeId: string;
@@ -28,6 +46,7 @@ export const emptyDraft: RuleDraft = {
   code: '',
   entityTypeId: '',
   familyIds: [],
+  conditions: [],
   enabled: true,
   kind: 'default',
   attributeId: '',
@@ -44,6 +63,43 @@ export const emptyDraft: RuleDraft = {
 
 const chosen = (scope: string) => (scope === unscoped ? '' : scope);
 
+export const operatorsFor = (attribute: Attribute | undefined): RuleConditionOperator[] =>
+  attribute && NON_EQUALS_TYPES.includes(attribute.type)
+    ? ['is_empty', 'is_not_empty']
+    : ['equals', 'is_empty', 'is_not_empty'];
+
+export const newCondition = (conditions: readonly ConditionDraft[]): ConditionDraft => ({
+  key: Math.max(-1, ...conditions.map(condition => condition.key)) + 1,
+  attributeId: '',
+  operator: 'equals',
+  value: null
+});
+
+/** The condition on another attribute, which has values of its own. */
+export const withAttribute = (condition: ConditionDraft, attribute: Attribute): ConditionDraft => {
+  const operators = operatorsFor(attribute);
+  return {
+    ...condition,
+    attributeId: attribute.id,
+    operator: operators.includes(condition.operator) ? condition.operator : operators[0]!,
+    value: draftFromValue(attribute, undefined)
+  };
+};
+
+/** The condition a row stands for; null while its attribute or value is left out. */
+const conditionOf = (
+  { attributeId, operator, value }: ConditionDraft,
+  attributes: readonly Attribute[]
+): RuleCondition | null => {
+  const attribute = attributes.find(candidate => candidate.id === attributeId);
+  if (!attribute) return null;
+  if (operator !== 'equals') return { operator, attribute_id: attributeId };
+  const change = value && changeFromDraft(attribute, value);
+  return change?.action === 'set'
+    ? { operator, attribute_id: attributeId, value: change.value }
+    : null;
+};
+
 export const draftOf = (rule: Rule, attributes: readonly Attribute[]): RuleDraft => {
   const { action, target } = rule;
   const draft: RuleDraft = {
@@ -52,6 +108,17 @@ export const draftOf = (rule: Rule, attributes: readonly Attribute[]): RuleDraft
     code: rule.code,
     entityTypeId: rule.entity_type_id,
     familyIds: rule.family_ids,
+    conditions: rule.conditions.map((condition, key) => {
+      const attribute = attributes.find(candidate => candidate.id === condition.attribute_id);
+      return {
+        key,
+        attributeId: condition.attribute_id,
+        operator: condition.operator,
+        value: attribute
+          ? draftFromValue(attribute, condition.operator === 'equals' ? condition.value : undefined)
+          : null
+      };
+    }),
     enabled: rule.enabled,
     kind: action.kind,
     attributeId: target.attribute_id,
@@ -124,10 +191,13 @@ export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): Rule
   const channels = scopes(target.scopable, draft.channels);
   const action = actionOf(draft, target, attributes);
   if (!locales || !channels || !action) return null;
+  const conditions = draft.conditions.map(condition => conditionOf(condition, attributes));
+  if (!conditions.every(condition => condition !== null)) return null;
   return {
     name: draft.name.trim(),
     enabled: draft.enabled,
     family_ids: draft.familyIds,
+    conditions,
     target: { attribute_id: target.id, locales, channels },
     action
   };

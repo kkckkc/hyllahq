@@ -262,6 +262,10 @@
         price in one currency, and the result is rounded to the decimals of the attribute. Where a record has no
         value to read, divides by zero or gets a result the attribute refuses, the rule writes nothing there, and the
         background run lists the record with the reason.
+      - @id:hh.model.rules.conditions
+        A rule can be limited to records where attributes equal a value, are empty or are not empty; all its
+        conditions must hold. A record that stops matching loses the value the rule wrote. Rules whose conditions
+        exclude each other, such as one per season, can write the same attribute.
       - @id:hh.model.rules.preview
         The rule editor can try a rule as it stands, saved or not, on the first records it applies to, and lists per
         record each value before and after and what the rule could not work out. Nothing is saved.

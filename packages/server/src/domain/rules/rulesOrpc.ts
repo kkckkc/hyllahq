@@ -34,8 +34,9 @@ const toApi = (rule: RuleDb, problem: string | null): Rule => ({
   problem
 });
 
-const definitionOf = ({ family_ids, target, action }: RuleInput): RuleDefinition => ({
+const definitionOf = ({ family_ids, conditions, target, action }: RuleInput): RuleDefinition => ({
   family_ids: [...new Set(family_ids)],
+  conditions,
   target,
   action
 });
@@ -49,16 +50,33 @@ const checked = async (db: DatabaseAdapter, rule: RuleDb, previous?: RuleDb) => 
   if (!rule.enabled && unchanged) return rule;
   const problem = await ruleProblem(db, rule);
   if (problem !== null) throw new ORPCError('BAD_REQUEST', { message: problem });
-  return withParsedDefault(db, rule);
+  return withParsedValues(db, rule);
 };
 
-/** The rule with its default value as the attribute stores it. Give it a rule without problems. */
-const withParsedDefault = async (db: DatabaseAdapter, rule: RuleDb): Promise<RuleDb> => {
-  const { action, target } = rule.definition;
-  if (action.kind !== 'default') return rule;
-  const attribute = (await db.attributes.getAttribute(rule.workspace_id, target.attribute_id))!;
-  const value = await parseForAttribute(db, rule.workspace_id, attribute, action.value);
-  return { ...rule, definition: { ...rule.definition, action: { ...action, value } } };
+/** The rule with the values in it as their attributes store them. Give it a rule without problems. */
+const withParsedValues = async (db: DatabaseAdapter, rule: RuleDb): Promise<RuleDb> => {
+  const { action, conditions, target } = rule.definition;
+  const parsed = async (attributeId: string, value: unknown) => {
+    const attribute = (await db.attributes.getAttribute(rule.workspace_id, attributeId))!;
+    return parseForAttribute(db, rule.workspace_id, attribute, value);
+  };
+  return {
+    ...rule,
+    definition: {
+      ...rule.definition,
+      conditions: await Promise.all(
+        conditions.map(async condition =>
+          condition.operator === 'equals'
+            ? { ...condition, value: await parsed(condition.attribute_id, condition.value) }
+            : condition
+        )
+      ),
+      action:
+        action.kind === 'default'
+          ? { ...action, value: await parsed(target.attribute_id, action.value) }
+          : action
+    }
+  };
 };
 
 /** Records the change and queues the job that brings the records in line with it. */
@@ -162,15 +180,15 @@ export const rulesRouter = base.router({
         updated_at: now
       };
       const problem = await ruleProblem(db, rule);
-      if (problem !== null) return { problem, records: [] };
-      const records = await previewRule(
+      if (problem !== null) return { problem, truncated: false, records: [] };
+      const tried = await previewRule(
         db,
         context.event.context.access!,
-        await withParsedDefault(db, rule),
+        await withParsedValues(db, rule),
         existing,
         input.entity_ids
       );
-      return { problem: null, records };
+      return { problem: null, ...tried };
     }),
 
     update: base.rules.update.handler(async ({ input, context }) => {

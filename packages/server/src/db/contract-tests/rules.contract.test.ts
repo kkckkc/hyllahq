@@ -37,6 +37,7 @@ for (const { driver, create, skip } of databases) {
       enabled: true,
       definition: {
         family_ids: [],
+        conditions: [{ operator: 'equals', attribute_id: 'b', value: { amount: 2, unit: 'kg' } }],
         target: { attribute_id: 'a', locales: ['*'], channels: ['*'] },
         action: { kind: 'default', value: { amount: 1, unit: 'kg' } }
       },
@@ -63,6 +64,14 @@ for (const { driver, create, skip } of databases) {
 
       await db.rules.deleteRule('default', first.id);
       expect(await db.rules.getRule('default', first.id)).toBeNull();
+    });
+
+    it('reads a rule stored before there were conditions', async () => {
+      const old = rule('old');
+      const { conditions: _, ...definition } = old.definition;
+      await db.rules.createRule({ ...old, definition: definition as RuleDb['definition'] });
+      const read = await db.rules.getRule('default', old.id);
+      expect(read?.definition).toEqual({ ...definition, conditions: [] });
     });
 
     it('refuses a second rule with the same code', async () => {
