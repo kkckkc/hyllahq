@@ -58,6 +58,29 @@ export type TaxonomyUpdateDb = {
   created_at: Date;
 };
 
+export type CategoryCounts = {
+  /** Categories without records are left out. */
+  categories: { category_id: string; entity_type_id: string; count: number }[];
+  /** One entry for each type that can be categorized. */
+  uncategorized: { entity_type_id: string; count: number }[];
+};
+
+/** A count as it is queried; without a category it is of the uncategorized records. */
+export type CategoryCountRow = {
+  category_id: string | null;
+  entity_type_id: string;
+  count: number;
+};
+
+export const toCategoryCounts = (rows: readonly CategoryCountRow[]): CategoryCounts => ({
+  categories: rows.flatMap(({ category_id, entity_type_id, count }) =>
+    category_id === null ? [] : [{ category_id, entity_type_id, count }]
+  ),
+  uncategorized: rows.flatMap(({ category_id, entity_type_id, count }) =>
+    category_id === null ? [{ entity_type_id, count }] : []
+  )
+});
+
 /**
  * Errors are DatabaseErrors: `unique` for a taken code (or a second master tree), `foreign` for an
  * unknown reference, or for deleting something that is still referenced.
@@ -109,6 +132,18 @@ export type CategoriesDatabase = {
   ): Promise<void>;
   /** Whether the entity was in the category. */
   removeFromCategory(workspaceId: string, entityId: string, categoryId: string): Promise<boolean>;
+  /** How many records of the type, variants included, are placed in a category of any tree. */
+  countPlaced(workspaceId: string, entityTypeId: string): Promise<number>;
+  /**
+   * How many root records of the types that can be categorized are in each category of the tree or
+   * below it, and in none of them. A record counts once, with its variants. `in_catalogs` limits
+   * both the records and the placements counted to those in one of these catalogs.
+   */
+  countByCategory(
+    workspaceId: string,
+    treeCode: string,
+    filter: { in_catalogs?: readonly string[] }
+  ): Promise<CategoryCounts>;
   /** Every placement in the categories of a tree. */
   listPlacements(
     workspaceId: string,

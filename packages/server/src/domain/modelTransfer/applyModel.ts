@@ -245,18 +245,21 @@ const planSteps = ({
         code: item.code,
         label: item.label,
         icon: item.icon,
+        can_be_categorized: item.can_be_categorized,
         sort_order: item.sort_order
       });
     } else if (
       mine.label !== item.label ||
       mine.sort_order !== item.sort_order ||
-      (item.icon !== undefined && mine.icon !== item.icon)
+      (item.icon !== undefined && mine.icon !== item.icon) ||
+      (item.can_be_categorized !== undefined && mine.can_be_categorized !== item.can_be_categorized)
     ) {
       await api.entityTypes.update({
         workspace,
         id: mine.id,
         label: item.label,
         icon: item.icon,
+        can_be_categorized: item.can_be_categorized,
         sort_order: item.sort_order
       });
     }

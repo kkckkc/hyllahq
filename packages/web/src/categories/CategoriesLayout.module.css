@@ -82,3 +82,7 @@ button.chevron:hover {
 .tree[hidden] {
   display: none;
 }
+
+.uncategorized {
+  color: var(--color-foreground-muted);
+}

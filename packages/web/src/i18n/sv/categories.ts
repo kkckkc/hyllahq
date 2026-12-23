@@ -43,6 +43,7 @@ export const categories: Translation<typeof en.categories> = {
   parent: 'Överordnad',
   topLevel: 'Översta nivån',
   thisCategoryDoesNotExist: 'Kategorin finns inte.',
+  uncategorizedOfType: 'Okategoriserade · {{type}}',
   addChild: 'Lägg till underkategori',
   rename: 'Byt namn',
   move: 'Flytta',

@@ -111,15 +111,17 @@ const ClassificationItem = ({ classification }: { classification: AiClassificati
  */
 export const AiClassificationSuggestions = ({
   entityId,
-  canEdit
+  canEdit,
+  canBeCategorized
 }: {
   entityId: string;
   canEdit: boolean;
+  canBeCategorized: boolean;
 }) => {
   const workspace = useWorkspaceId();
   const toasts = useToast();
   const open = useQuery(recordClassificationsQuery(workspace, entityId));
-  const draft = useClassifyDraft();
+  const draft = useClassifyDraft(canBeCategorized);
   const classify = useClassify();
   const [asking, setAsking] = useState(false);
 

@@ -140,6 +140,7 @@ const setUp = async () => {
   const type = await post<{ id: string }>(`${base}/entity-types`, {
     code: 'product',
     label: 'Product',
+    can_be_categorized: true,
     base_group_ids: [group.id]
   });
   const record = async (gtin: string, unit: string) => {

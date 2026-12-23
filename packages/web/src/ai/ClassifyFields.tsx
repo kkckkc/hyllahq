@@ -10,14 +10,17 @@ import styles from './Ai.module.css';
 import { providerLabel } from './aiFormat';
 import { aiStatusQuery, type ClassifyOptions } from './aiQueries';
 
-/** The providers that can classify, the tree picked and what to suggest. */
-export const useClassifyDraft = () => {
+/** The providers that can classify, the tree picked and what to suggest: only a family for records that cannot be in categories. */
+export const useClassifyDraft = (canBeCategorized: boolean) => {
   const workspace = useWorkspaceId();
   const status = useQuery(aiStatusQuery(workspace));
   const trees = useQuery(categoryTreesQuery(workspace));
-  const [kinds, setKinds] = useState<ReadonlySet<AiClassificationKind>>(
+  const [picked, setPicked] = useState<ReadonlySet<AiClassificationKind>>(
     new Set(['category', 'family'])
   );
+  const kinds: ReadonlySet<AiClassificationKind> = canBeCategorized
+    ? picked
+    : new Set([...picked].filter(kind => kind !== 'category'));
   const [tree, setTree] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [instructions, setInstructions] = useState('');
@@ -48,9 +51,10 @@ export const useClassifyDraft = () => {
     trees: treeList,
     treeCode,
     setTree,
+    canBeCategorized,
     kinds,
     toggleKind: (kind: AiClassificationKind, on: boolean) =>
-      setKinds(current => {
+      setPicked(current => {
         const next = new Set(current);
         if (on) next.add(kind);
         else next.delete(kind);
@@ -66,12 +70,14 @@ export const useClassifyDraft = () => {
 export const ClassifyFields = ({ draft }: { draft: ReturnType<typeof useClassifyDraft> }) => (
   <>
     <fieldset className={styles.checks} aria-label={t('ai.whatToSuggest')}>
-      <Checkbox
-        checked={draft.kinds.has('category')}
-        onCheckedChange={on => draft.toggleKind('category', on)}
-      >
-        {t('ai.kindCategories')}
-      </Checkbox>
+      {draft.canBeCategorized && (
+        <Checkbox
+          checked={draft.kinds.has('category')}
+          onCheckedChange={on => draft.toggleKind('category', on)}
+        >
+          {t('ai.kindCategories')}
+        </Checkbox>
+      )}
       <Checkbox
         checked={draft.kinds.has('family')}
         onCheckedChange={on => draft.toggleKind('family', on)}

@@ -92,6 +92,7 @@ left out when there is none or the caller may not read it. `entities.search` and
 | `status`, `catalog`                       | with that status or catalog                                        |
 | `family_ids`                              | in any of the families                                             |
 | `category_ids`                            | that, or whose variants, are in any of the categories or below one |
+| `uncategorized_tree`                      | that, with their variants, are in no category of the tree          |
 | `identifier_system`                       | that, or whose variants, have an identifier in the system          |
 | `channel`                                 | in the channel's catalog; all of them when the channel has none    |
 | `attribute_filters`                       | where the record or a variant below it holds a matching value      |
@@ -182,6 +183,18 @@ curl -X POST https://hyllahq.example.com/api/workspaces/default/assets \
 
 `GET …/assets/{id}/file` downloads the file and `GET …/assets/{id}/thumbnail` gives a small WebP
 preview of an image. Name and tags are changed with `PATCH …/assets/{id}`.
+
+## Categories
+
+`POST …/entities/{id}/categories` with `{ "category_id": … }` places a record in a category. Only records
+of an entity type with `can_be_categorized` can be placed, in any category tree; for others it is refused
+(409). **A type is created without it** unless it is given, and it cannot be switched off with
+`PATCH …/entity-types/{id}` while records of the type are placed (409).
+
+`GET …/category-trees/{tree}/counts` tells how many records the caller can view are in each category or
+below it, and how many are in none (`uncategorized`), per entity type that can be categorized. A record
+counts once, with its variants. The records themselves are found with the `category_ids` and
+`uncategorized_tree` filters of the search. Imported taxonomies are not counted (400).
 
 ## Linking assets to records
 

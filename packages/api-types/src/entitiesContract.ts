@@ -151,6 +151,12 @@ export const entitySearchFilterShape = {
     .describe(
       'Only records that, or whose variants, are in any of these categories or one below them'
     ),
+  uncategorized_tree: z
+    .string()
+    .optional()
+    .describe(
+      'A category tree code: only records that, with their variants, are in no category of it'
+    ),
   identifier_system: z
     .string()
     .optional()

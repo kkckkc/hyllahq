@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ancestorIds, flattenTree, pickTree, searchTree, subtreeIds } from './categoryTreeDraft';
+import {
+  ancestorIds,
+  countsByCategory,
+  flattenTree,
+  pickTree,
+  searchTree,
+  subtreeIds
+} from './categoryTreeDraft';
 
 const list = [
   { id: 'a', parent_id: null },
@@ -22,6 +29,20 @@ describe('flattenTree', () => {
 
   it('shows a category with a missing parent at the root', () => {
     expect(flattenTree([{ id: 'x', parent_id: 'gone' }]).map(row => row.depth)).toEqual([0]);
+  });
+});
+
+describe('countsByCategory', () => {
+  it('adds up the records of every entity type', () => {
+    const totals = countsByCategory([
+      { category_id: 'a', count: 3 },
+      { category_id: 'b', count: 1 },
+      { category_id: 'a', count: 2 }
+    ]);
+    expect([...totals]).toEqual([
+      ['a', 5],
+      ['b', 1]
+    ]);
   });
 });
 

@@ -22,15 +22,18 @@ import { ClassifyFields, useClassifyDraft } from './ClassifyFields';
 export const ClassifyManyDialog = ({
   selection,
   selectionLabel,
+  canBeCategorized,
   onClose
 }: {
   selection: BulkSelection;
   /** What is selected, as the user reads it */
   selectionLabel: string;
+  /** Whether records of the listed type can be in categories */
+  canBeCategorized: boolean;
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
-  const draft = useClassifyDraft();
+  const draft = useClassifyDraft(canBeCategorized);
   const start = useClassifyMany();
 
   return (

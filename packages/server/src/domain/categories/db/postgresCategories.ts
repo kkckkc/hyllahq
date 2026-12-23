@@ -7,6 +7,7 @@ import type {
   CategoryTreeDb,
   TaxonomyUpdateDb
 } from './categoriesDatabase';
+import { type CategoryCountRow, toCategoryCounts } from './categoriesDatabase';
 
 export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements CategoriesDatabase {
   async listTrees(workspaceId: string) {
@@ -178,6 +179,60 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
       RETURNING category_id
     `.catch(normalizePostgresError);
     return rows.length > 0;
+  }
+
+  async countPlaced(workspaceId: string, entityTypeId: string) {
+    const rows = await this.sql<{ count: number }[]>`
+      SELECT COUNT(DISTINCT ec.entity_id)::int AS count FROM entity_category ec
+      JOIN entity e ON e.workspace_id = ec.workspace_id AND e.id = ec.entity_id
+      WHERE ec.workspace_id = ${workspaceId} AND e.entity_type_id = ${entityTypeId}
+    `.catch(normalizePostgresError);
+    return rows[0]!.count;
+  }
+
+  async countByCategory(
+    workspaceId: string,
+    treeCode: string,
+    { in_catalogs }: { in_catalogs?: readonly string[] }
+  ) {
+    const membership = (entity: ReturnType<typeof this.sql>) =>
+      in_catalogs === undefined
+        ? this.sql``
+        : this.sql`AND EXISTS (SELECT 1 FROM effective_catalog_entity m
+            WHERE m.workspace_id = ${entity}.workspace_id AND m.entity_id = ${entity}.id
+              AND m.catalog_code = ANY(${[...in_catalogs]}::text[]))`;
+    // Each category with those above it, and each placement up to its root record, are worked out
+    // apart, so that records are joined to the categories above only once
+    const rows = await this.sql<CategoryCountRow[]>`
+      WITH RECURSIVE
+        above(id, category_id) AS (
+          SELECT id, id FROM category WHERE workspace_id = ${workspaceId} AND tree_code = ${treeCode}
+          UNION SELECT above.id, k.parent_id FROM above
+            JOIN category k ON k.workspace_id = ${workspaceId} AND k.id = above.category_id
+            WHERE k.parent_id IS NOT NULL),
+        climb(id, parent_id, category_id) AS (
+          SELECT en.id, en.parent_id, ec.category_id FROM category c
+            JOIN entity_category ec ON ec.workspace_id = c.workspace_id AND ec.category_id = c.id
+            JOIN entity en ON en.workspace_id = ec.workspace_id AND en.id = ec.entity_id
+            WHERE c.workspace_id = ${workspaceId} AND c.tree_code = ${treeCode}
+              ${membership(this.sql`en`)}
+          UNION SELECT p.id, p.parent_id, climb.category_id FROM climb
+            JOIN entity p ON p.id = climb.parent_id WHERE p.workspace_id = ${workspaceId}),
+        placed(root_id, entity_type_id, category_id) AS MATERIALIZED (
+          SELECT r.id, r.entity_type_id, climb.category_id FROM climb
+            JOIN entity r ON r.workspace_id = ${workspaceId} AND r.id = climb.id
+            JOIN entity_type t ON t.workspace_id = r.workspace_id AND t.id = r.entity_type_id
+            WHERE climb.parent_id IS NULL AND t.can_be_categorized ${membership(this.sql`r`)})
+      SELECT above.category_id, placed.entity_type_id, COUNT(DISTINCT placed.root_id)::int AS count
+        FROM placed JOIN above ON above.id = placed.category_id
+        GROUP BY above.category_id, placed.entity_type_id
+      UNION ALL SELECT NULL, t.id,
+        ((SELECT COUNT(*) FROM entity e WHERE e.workspace_id = t.workspace_id
+            AND e.entity_type_id = t.id AND e.parent_id IS NULL ${membership(this.sql`e`)})
+          - (SELECT COUNT(DISTINCT root_id) FROM placed WHERE placed.entity_type_id = t.id))::int
+        FROM entity_type t WHERE t.workspace_id = ${workspaceId} AND t.can_be_categorized
+    `.catch(normalizePostgresError);
+    return toCategoryCounts(rows);
   }
 
   async listPlacements(workspaceId: string, treeCode: string) {

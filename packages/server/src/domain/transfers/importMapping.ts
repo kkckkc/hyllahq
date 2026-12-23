@@ -5,6 +5,7 @@ import {
   type CreateRecords
 } from '@hyllahq/api-types/transfersContract';
 import type { DatabaseAdapter } from '../../db/database';
+import { isCategorizable } from '../categories/classificationService';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import {
   IdentifierTypeError,
@@ -192,6 +193,11 @@ export const checkMapping = async (db: DatabaseAdapter, workspaceId: string, map
     if (isCategoryColumn(column)) {
       if ((await db.categories.getTree(workspaceId, column.tree_code)) === null) {
         throw problem(`category tree ${column.tree_code} not found`);
+      }
+      // Only an import that creates records says which type its records have
+      const type = mapping.create?.entity_type_id;
+      if (type !== undefined && !(await isCategorizable(db, workspaceId, type))) {
+        throw problem('records of this type cannot be placed in categories');
       }
       continue;
     }

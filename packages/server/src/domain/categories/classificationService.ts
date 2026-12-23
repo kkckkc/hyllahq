@@ -13,6 +13,26 @@ export const requireManual = (category: CategoryDb) => {
   }
 };
 
+/** Whether records of the type can be placed in categories. */
+export const isCategorizable = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityTypeId: string
+) => (await db.entities.getEntityType(workspaceId, entityTypeId))?.can_be_categorized ?? false;
+
+/** Why a record cannot be placed in categories; null when it can. */
+export const placementRefusal = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityId: string
+) => {
+  const entity = await db.entities.getEntity(workspaceId, entityId);
+  if (entity === null || (await isCategorizable(db, workspaceId, entity.entity_type_id))) {
+    return null;
+  }
+  return 'Records of this type cannot be placed in categories';
+};
+
 /**
  * Places an entity in a category, and records it in its history when it was not there. Call in
  * the transaction that makes the change. Returns whether the placement is new.
@@ -28,6 +48,8 @@ export const assignCategory = async (
   const placed = await tx.categories.listForEntity(workspace, entityId);
   const already = placed.some(existing => existing.id === category.id);
   if (!already) {
+    const refusal = await placementRefusal(tx, workspace, entityId);
+    if (refusal !== null) throw new ORPCError('CONFLICT', { message: refusal });
     if (category.retired_at !== null) {
       throw new ORPCError('CONFLICT', {
         message: `The category ${category.label} is no longer in its taxonomy`

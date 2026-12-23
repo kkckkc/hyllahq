@@ -344,6 +344,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
                   ...type.asset_roles,
                   ...(mine?.asset_roles?.filter(({ role }) => local.assetRoles.has(role)) ?? [])
                 ],
+          can_be_categorized: type.can_be_categorized ?? mine?.can_be_categorized ?? false,
           base_groups: withLocal(type.base_groups, mine?.base_groups, local.groups),
           identifier_types,
           ...identified,
