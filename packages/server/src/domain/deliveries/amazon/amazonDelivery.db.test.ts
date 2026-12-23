@@ -11,6 +11,7 @@ import { createAdminUser } from '../../auth/createAdminUser';
 import type { JobContext, JobDefinition } from '../../jobs/jobDefinition';
 import { createDeliveryJob } from '../deliveryJob';
 import { createAmazonStatusJob } from './amazonStatusJob';
+import { previewAmazonTarget } from './amazonVerification';
 import { startFakeSpApi } from './testing/fakeSpApi';
 
 const base = '/workspaces/default';
@@ -285,6 +286,24 @@ describe('Amazon delivery', () => {
     fake.refused.clear();
     await deliver();
     expect(sent()).toEqual(['PUT BAG-Red']);
+    expect(await rejectionsOf(red)).toEqual([]);
+  });
+
+  it('previews the listings without listing or storing them', async () => {
+    fake.refused.set('BAG-Red', [
+      { code: '90', message: 'Bad colour', severity: 'ERROR', attributeNames: ['color'] }
+    ]);
+    const { previews, total } = await previewAmazonTarget(db, config, { targetId, limit: 20 });
+    expect(total).toBe(3);
+    expect(previews.find(item => item.sku === 'BAG-Red')).toMatchObject({
+      valid: false,
+      parentSku: 'BAG',
+      issues: [{ code: '90', attributes: ['color'] }]
+    });
+    expect(previews.find(item => item.sku === 'BAG-Blue')).toMatchObject({ valid: true });
+    expect(fake.calls.every(item => item.mode === 'VALIDATION_PREVIEW')).toBe(true);
+    expect(fake.listings.size).toBe(0);
+    expect(await db.deliveries.listAmazonItems(targetId)).toEqual([]);
     expect(await rejectionsOf(red)).toEqual([]);
   });
 
