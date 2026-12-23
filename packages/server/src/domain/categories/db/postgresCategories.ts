@@ -395,6 +395,31 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
     return rows.length > 0;
   }
 
+  async listNavigationMappings(workspaceId: string) {
+    return await this.sql<CategoryMappingDb[]>`
+      SELECT * FROM category_navigation_mapping WHERE workspace_id = ${workspaceId}
+      ORDER BY target_tree_code, category_id, target_category_id
+    `.catch(normalizePostgresError);
+  }
+
+  async replaceNavigationMappings(
+    workspaceId: string,
+    categoryId: string,
+    targetTreeCode: string,
+    mappings: CategoryMappingDb[]
+  ) {
+    await this.sql`
+      DELETE FROM category_navigation_mapping
+      WHERE workspace_id = ${workspaceId} AND category_id = ${categoryId}
+        AND target_tree_code = ${targetTreeCode}
+    `.catch(normalizePostgresError);
+    for (const mapping of mappings) {
+      await this.sql`
+        INSERT INTO category_navigation_mapping ${this.sql(mapping)} ON CONFLICT DO NOTHING
+      `.catch(normalizePostgresError);
+    }
+  }
+
   async listUpdates(workspaceId: string, treeCode: string) {
     return await this.sql<TaxonomyUpdateDb[]>`
       SELECT * FROM taxonomy_update

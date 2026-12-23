@@ -221,6 +221,15 @@ export type CategoriesDatabase = {
   setMapping(mapping: CategoryMappingDb): Promise<void>;
   /** Whether the mapping existed. */
   removeMapping(workspaceId: string, categoryId: string, targetTreeCode: string): Promise<boolean>;
+  /** Every place of a category in a navigation tree; a category can have several in one tree. */
+  listNavigationMappings(workspaceId: string): Promise<CategoryMappingDb[]>;
+  /** Replaces the places of a category in a tree. Run in a transaction. */
+  replaceNavigationMappings(
+    workspaceId: string,
+    categoryId: string,
+    targetTreeCode: string,
+    mappings: CategoryMappingDb[]
+  ): Promise<void>;
 
   /** Oldest first. */
   listUpdates(workspaceId: string, treeCode: string): Promise<TaxonomyUpdateDb[]>;

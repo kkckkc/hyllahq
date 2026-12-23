@@ -15,6 +15,7 @@ export type ContentFocus = {
 export type FixAction =
   | { kind: 'content'; entityId: string; focus: ContentFocus }
   | { kind: 'assets'; entityId: string }
+  | { kind: 'categories'; entityId: string }
   | { kind: 'channel' }
   | { kind: 'dismiss'; rejectionId: string };
 
@@ -42,6 +43,7 @@ export const fixesOf = (
   if (issue.code === 'asset_rule' || issue.code === 'alt_text' || issue.code === 'document') {
     return [{ kind: 'assets', entityId }];
   }
+  if (issue.code === 'category') return [{ kind: 'categories', entityId }];
   if (issue.code === 'rejected' && issue.rejection !== null) {
     return [
       issue.attribute_id === null ? { kind: 'channel' } : content(issue.attribute_id),

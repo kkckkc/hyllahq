@@ -535,6 +535,43 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
     );
   }
 
+  async listNavigationMappings(workspaceId: string) {
+    return this.all(
+      `SELECT * FROM category_navigation_mapping WHERE workspace_id = ?
+       ORDER BY target_tree_code, category_id, target_category_id`,
+      [workspaceId],
+      mapMapping
+    );
+  }
+
+  async replaceNavigationMappings(
+    workspaceId: string,
+    categoryId: string,
+    targetTreeCode: string,
+    mappings: CategoryMappingDb[]
+  ) {
+    this.run(
+      `DELETE FROM category_navigation_mapping
+       WHERE workspace_id = ? AND category_id = ? AND target_tree_code = ?`,
+      [workspaceId, categoryId, targetTreeCode]
+    );
+    for (const mapping of mappings) {
+      this.run(
+        `INSERT INTO category_navigation_mapping
+           (workspace_id, category_id, target_tree_code, target_category_id, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          mapping.workspace_id,
+          mapping.category_id,
+          mapping.target_tree_code,
+          mapping.target_category_id,
+          mapping.updated_at.toISOString(),
+          mapping.updated_by
+        ]
+      );
+    }
+  }
+
   async listUpdates(workspaceId: string, treeCode: string) {
     return this.all(
       `SELECT * FROM taxonomy_update WHERE workspace_id = ? AND tree_code = ?

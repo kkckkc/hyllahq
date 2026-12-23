@@ -324,6 +324,11 @@
         Every category of the master taxonomy and the workspace's own trees shows how many records are in it or below
         it, counting a record with its variants once. An Uncategorised entry for each entity type that can be
         categorised shows the records in no category of the tree and opens them in the record list. Users limited to some catalogs count only the records in them.
+      - @id:hh.model.category-trees.channel-mappings
+        A category page shows where each channel places its records: the full path and external id in the taxonomy the
+        channel classifies by, and the places in its navigation trees, of which there can be several, such as Men and
+        Women. Administrators can map, change and remove them, and subcategories inherit them. Channels that do not
+        require a category are shown as optional, and one that does warns how many products it will hold back.
       - @id:hh.model.category-trees.tabs
         The category trees are switched with tabs above the tree, or a dropdown when there are more than six, next to
         New tree and Import for those who may edit the model.
@@ -354,7 +359,7 @@
         any attribute.
       - @id:hh.model.external-taxonomies.mappings
         Administrators can map their own categories to categories of an imported taxonomy. Subcategories and variants
-        inherit the mapping, and channel exports carry the resulting category, which fills in Google's product
+        inherit the mapping, and it applies to every channel that uses the taxonomy. Channel exports carry the resulting category, which fills in Google's product
         category in a Google Shopping feed.
       - @id:hh.model.external-taxonomies.override
         A record can be given its own category in an imported taxonomy, which applies instead of the mapping.
@@ -386,7 +391,8 @@
     - @id:hh.localization.channels
       Administrators can manage channels, choose which locales, currencies and category trees each uses, name the
       fields a channel calls its attributes, and set the variant level a channel's export flattens to. A channel's
-      export uses those field names and holds prices in its currencies only. How values are reshaped is described
+      export uses those field names and holds prices in its currencies only. A channel can require a category, which
+      holds back records without one. How values are reshaped is described
       under `hh.integration.channel-transformations`.
 
     - @id:hh.localization.value-addressing
@@ -1148,7 +1154,8 @@
     - @id:hh.integration.channel-export
       A channel exports records the caller can see in its assigned catalog, or across the workspace if it has no
       catalog. The export uses each record's effective catalog membership and is flattened to the channel's
-      syndication level.
+      syndication level. As JSON it also holds each record's places in the channel's navigation trees. A channel that
+      requires a category leaves out records without one, and its deliveries report them as rejected.
 
     - @id:hh.integration.channel-transformations
       Administrators can reshape what a channel's export holds: rename attributes, replace values of select,
@@ -1246,7 +1253,7 @@
     - @id:hh.integration.channel-readiness
       A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every
       record the channel is sent at its syndication level: required values that are missing (a value a fallback locale
-      supplies only warns), values that break a rule, missing alt text, asset rules that are not met, required
+      supplies only warns), a required category that is missing, values that break a rule, missing alt text, asset rules that are not met, required
       documents that are missing or expired, components of a bundle or kit (a relation of an acyclic type) that are
       archived, and rejections the channel reported. The archive dialog warns about the bundles and kits that hold the
       record. Issues shared by several variants are listed once, each links to where it is fixed, and a
