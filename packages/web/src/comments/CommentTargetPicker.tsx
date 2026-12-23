@@ -48,6 +48,7 @@ export const CommentTargetPicker = ({
   catalogs,
   channels,
   defaultLocale,
+  lead,
   onChange
 }: {
   target: CommentTarget;
@@ -61,6 +62,8 @@ export const CommentTargetPicker = ({
   channels: readonly Named[];
   /** The locale a field starts at */
   defaultLocale: string;
+  /** A caption before the choices */
+  lead?: string;
   onChange: (target: CommentTarget) => void;
 }) => {
   const hasVariants = records.length > 1;
@@ -101,6 +104,7 @@ export const CommentTargetPicker = ({
 
   return (
     <div className={styles.targetPicker}>
+      {lead !== undefined && <span className={styles.heading}>{lead}</span>}
       <fieldset className={styles.segments} aria-label={t('comments.about')}>
         {kinds.map(item => (
           <button

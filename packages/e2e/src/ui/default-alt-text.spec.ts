@@ -54,21 +54,16 @@ test('a default alt text shows on every record linking the image, unless one has
     await expect(alt).toHaveValue('');
   }
 
-  // The last record describes the image its own way, which then becomes the default
+  // The last record describes the image its own way, which wins over the default
   await alt.fill('A crimson square');
   await alt.blur();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  const promote = page.getByRole('button', {
-    name: `Set as the default alt text in en for ${name}`
-  });
-  await promote.click();
-  await expect(promote).toBeHidden();
   await expect(alt).toHaveValue('A crimson square');
   await page.goto(`${paths[0]}?tab=assets`);
   await tile.click();
-  await expect(alt).toHaveAttribute('placeholder', 'A crimson square');
+  await expect(alt).toHaveAttribute('placeholder', 'A red square');
 
-  // A suggestion can become the default too, which leaves the text of the record as it is
+  // An accepted suggestion is an edit of the record, saved with it like a typed text
   await page.goto('/default/settings/ai');
   await page.getByLabel('Model', { exact: true }).fill('stub-model');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -77,8 +72,9 @@ test('a default alt text shows on every record linking the image, unless one has
   await tile.click();
   await page.getByRole('button', { name: `Suggest alt text in en for ${name}` }).click();
   await page
-    .getByRole('button', { name: `Accept the suggested alt text as the default in en for ${name}` })
+    .getByRole('button', { name: `Accept the suggested alt text in en for ${name}` })
     .click();
-  await expect(alt).toHaveAttribute('placeholder', 'Stub alt text');
-  await expect(alt).toHaveValue('');
+  await expect(alt).toHaveValue('Stub alt text');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(alt).toHaveValue('Stub alt text');
 });

@@ -30,7 +30,6 @@ export const comments = {
   newestFirst: 'Newest activity first',
   noneHint: 'Comments on the record or on a single field all collect here.',
   context: 'Thread context',
-  openAThread: 'Open a thread to see what it is about.',
   commentedOn: 'Commented on',
   openInEditor: 'Open in editor',
   resolvedByWhen: '✓ Resolved by {{name}} · {{when}}',
@@ -66,5 +65,10 @@ export const comments = {
   levelHint_mentions: 'Only when someone mentions you, in your Inbox and by email as set in your',
   levelHint_nothing:
     'Nothing about comments on this record is sent. Mentions still show in the threads. See your',
-  notificationPreferences: 'notification preferences'
+  notificationPreferences: 'notification preferences',
+  newCommentOn: 'New comment on',
+  followingThread: 'Following this thread',
+  followHint:
+    'Everyone who comments or is mentioned follows the thread. They get it in the Inbox, and by email if they have turned that on.',
+  yourNotifications: 'Your notifications for this record'
 };

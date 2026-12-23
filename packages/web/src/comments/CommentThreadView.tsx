@@ -13,11 +13,14 @@ import { mentionSegments } from './mentionText';
 /** The comments of a thread, with a reply field and resolving. */
 export const CommentThreadView = ({
   thread,
-  onCollapse
+  onCollapse,
+  followControls = true
 }: {
   thread: CommentThread;
   /** Offers to fold the thread up again */
   onCollapse?: () => void;
+  /** Show who follows the thread and the button to follow it; off where the page does it */
+  followControls?: boolean;
 }) => {
   const workspace = useWorkspaceId();
   const reply = useReply(workspace, thread.id);
@@ -83,14 +86,16 @@ export const CommentThreadView = ({
           </li>
         ))}
       </ol>
-      <div className={styles.followers}>
-        <span className={styles.meta}>
-          {thread.followers.length === 0
-            ? t('comments.noFollowers')
-            : t('comments.followedBy', { names: thread.followers.map(f => f.name).join(', ') })}
-        </span>
-        {followButton}
-      </div>
+      {followControls && (
+        <div className={styles.followers}>
+          <span className={styles.meta}>
+            {thread.followers.length === 0
+              ? t('comments.noFollowers')
+              : t('comments.followedBy', { names: thread.followers.map(f => f.name).join(', ') })}
+          </span>
+          {followButton}
+        </div>
+      )}
       {(resolve.error ?? follow.error) && (
         <p role="alert">{errorMessage(resolve.error ?? follow.error)}</p>
       )}

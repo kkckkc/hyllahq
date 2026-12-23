@@ -5,7 +5,8 @@ import type { EntityTreeItem } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { errorMessage } from '../attributes/attributeQueries';
 import { currentUserQuery } from '../auth/session';
 import { displayValue } from '../catalog/levelAttributes';
 import { relativeTime } from '../catalog/relativeTime';
@@ -17,7 +18,12 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { Avatar } from './Avatar';
 import { CommentComposer } from './CommentComposer';
 import styles from './Comments.module.css';
-import { notificationLevelQuery, useSetNotificationLevel, useStartThread } from './commentQueries';
+import {
+  notificationLevelQuery,
+  useSetFollowing,
+  useSetNotificationLevel,
+  useStartThread
+} from './commentQueries';
 import { CommentTargetPicker } from './CommentTargetPicker';
 import { type CommentTarget, isComplete, targetFromSelection } from './commentTarget';
 import { CommentThreadView } from './CommentThreadView';
@@ -28,6 +34,44 @@ type Status = 'open' | 'resolved' | 'all';
 type Kind = 'all' | 'record' | 'variant' | 'field';
 
 const lastOf = (thread: CommentThread) => thread.comments.at(-1)?.created_at ?? thread.created_at;
+
+/** Who follows a thread, and the button to follow or leave it. */
+const FollowThread = ({ thread }: { thread: CommentThread }) => {
+  const workspace = useWorkspaceId();
+  const follow = useSetFollowing(workspace, thread.id);
+  return (
+    <div className={styles.contextBlock}>
+      <div className={styles.followHead}>
+        <span className={styles.contextHeading}>{t('comments.followingThread')}</span>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          tone="neutral"
+          aria-pressed={thread.following}
+          disabled={follow.isPending}
+          onClick={() => follow.mutate(!thread.following)}
+        >
+          {thread.following ? t('comments.unfollow') : t('comments.follow')}
+        </Button>
+      </div>
+      {follow.error !== null && <p role="alert">{errorMessage(follow.error)}</p>}
+      <div className={styles.followList}>
+        {thread.followers.length === 0 ? (
+          <span className={styles.meta}>{t('comments.noFollowers')}</span>
+        ) : (
+          thread.followers.map(person => (
+            <span key={person.id} className={styles.follower}>
+              <Avatar name={person.name} small />
+              {person.name}
+            </span>
+          ))
+        )}
+      </div>
+      <span className={styles.meta}>{t('comments.followHint')}</span>
+    </div>
+  );
+};
 
 /** The discussions of a record. */
 export const CommentsPanel = ({
@@ -272,7 +316,11 @@ export const CommentsPanel = ({
           </div>
         )}
         {isExpanded ? (
-          <CommentThreadView thread={thread} onCollapse={() => setExpanded(undefined)} />
+          <CommentThreadView
+            thread={thread}
+            followControls={false}
+            onCollapse={() => setExpanded(undefined)}
+          />
         ) : (
           <button
             type="button"
@@ -316,6 +364,7 @@ export const CommentsPanel = ({
       <section className={styles.main} aria-label={t('comments.title')}>
         <div className={styles.newThread}>
           <CommentTargetPicker
+            lead={t('comments.newCommentOn')}
             target={target}
             entityId={entityId}
             records={records}
@@ -331,7 +380,6 @@ export const CommentsPanel = ({
             attributeId={target.attributeId}
             locale={target.locale}
             label={newLabel}
-            heading={newLabel}
             focus={compose}
             submitLabel={t('comments.comment')}
             pending={start.isPending}
@@ -339,29 +387,6 @@ export const CommentsPanel = ({
             disabled={!isComplete(target, attributes)}
             onSubmit={(message, done) => start.mutate({ ...message, target }, { onSuccess: done })}
           />
-        </div>
-
-        <div className={styles.notifyLevel}>
-          <label>
-            <span className={styles.eyebrow}>{t('comments.notifyMe')}</span>{' '}
-            <select
-              value={level.data?.level ?? 'all'}
-              disabled={level.data === undefined || setLevel.isPending}
-              onChange={event =>
-                setLevel.mutate(event.target.value as 'all' | 'mentions' | 'nothing')
-              }
-            >
-              <option value="all">{t('comments.levelAll')}</option>
-              <option value="mentions">{t('comments.levelMentions')}</option>
-              <option value="nothing">{t('comments.levelNothing')}</option>
-            </select>
-          </label>
-          <span className={styles.meta}>
-            {t(`comments.levelHint_${level.data?.level ?? 'all'}`)}{' '}
-            <Link to="/$workspace/account" params={{ workspace }}>
-              {t('comments.notificationPreferences')}
-            </Link>
-          </span>
         </div>
 
         <div className={styles.filters}>
@@ -423,9 +448,7 @@ export const CommentsPanel = ({
       </section>
 
       <aside className={styles.context} aria-label={t('comments.context')}>
-        {current === undefined ? (
-          <p className={styles.contextEmpty}>{t('comments.openAThread')}</p>
-        ) : (
+        {current !== undefined && (
           <div className={styles.contextBlock}>
             <div className={styles.eyebrow}>{t('comments.commentedOn')}</div>
             <div className={styles.contextTitle}>{titleOf(current)}</div>
@@ -470,6 +493,7 @@ export const CommentsPanel = ({
                     <li
                       key={name}
                       className={styles.level}
+                      style={{ '--depth': index } as CSSProperties}
                       aria-current={
                         index === current.current_value?.sits?.level ? 'true' : undefined
                       }
@@ -502,8 +526,35 @@ export const CommentsPanel = ({
                 {t('comments.openInEditor')}
               </Link>
             </div>
+            <hr className={styles.rule} />
+            <FollowThread thread={current} />
           </div>
         )}
+        <hr className={styles.rule} />
+        <div className={styles.contextBlock}>
+          <div className={styles.contextHeading}>{t('comments.yourNotifications')}</div>
+          <fieldset className={styles.segments} aria-label={t('comments.notifyMe')}>
+            {(['all', 'mentions', 'nothing'] as const).map(value => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={(level.data?.level ?? 'all') === value}
+                disabled={level.data === undefined || setLevel.isPending}
+                onClick={() => setLevel.mutate(value)}
+              >
+                {t(
+                  `comments.level${value === 'all' ? 'All' : value === 'mentions' ? 'Mentions' : 'Nothing'}`
+                )}
+              </button>
+            ))}
+          </fieldset>
+          <span className={styles.meta}>
+            {t(`comments.levelHint_${level.data?.level ?? 'all'}`)}{' '}
+            <Link to="/$workspace/account" params={{ workspace }}>
+              {t('comments.notificationPreferences')}
+            </Link>
+          </span>
+        </div>
       </aside>
     </div>
   );

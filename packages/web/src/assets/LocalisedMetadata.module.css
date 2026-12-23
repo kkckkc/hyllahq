@@ -50,6 +50,17 @@
   gap: 0.2rem;
 }
 
+.inputRow {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.altInput {
+  flex: 1;
+  min-width: 0;
+}
+
 .hint {
   color: var(--color-foreground-muted);
   font-size: 0.75rem;
@@ -74,15 +85,19 @@
 
 .proposal {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 0.25rem;
   padding-left: 0.5rem;
   border-left: 2px solid var(--color-border);
 }
 
+.proposalActions {
+  display: flex;
+  gap: 0.25rem;
+}
+
 .proposalText {
-  flex: 1 1 12rem;
   color: var(--color-foreground);
   font-style: italic;
 }

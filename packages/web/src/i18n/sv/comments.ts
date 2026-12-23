@@ -33,7 +33,6 @@ export const comments: Translation<typeof en.comments> = {
   newestFirst: 'Senaste aktivitet först',
   noneHint: 'Kommentarer på posten eller på ett enskilt fält samlas här.',
   context: 'Trådens sammanhang',
-  openAThread: 'Öppna en tråd för att se vad den gäller.',
   commentedOn: 'Kommenterad',
   openInEditor: 'Öppna i redigeraren',
   resolvedByWhen: '✓ Löst av {{name}} · {{when}}',
@@ -68,5 +67,10 @@ export const comments: Translation<typeof en.comments> = {
   levelHint_mentions: 'Bara när någon nämner dig, i din inkorg och med e-post enligt dina',
   levelHint_nothing:
     'Inget om kommentarer på den här posten skickas. Omnämnanden syns fortfarande i trådarna. Se dina',
-  notificationPreferences: 'aviseringsinställningar'
+  notificationPreferences: 'aviseringsinställningar',
+  newCommentOn: 'Ny kommentar på',
+  followingThread: 'Följer den här tråden',
+  followHint:
+    'Alla som kommenterar eller omnämns följer tråden. De får den i inkorgen, och med e-post om de har slagit på det.',
+  yourNotifications: 'Dina aviseringar för den här posten'
 };

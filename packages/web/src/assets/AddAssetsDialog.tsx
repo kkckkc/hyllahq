@@ -97,7 +97,7 @@ const LibraryPicker = ({
   const [search, setSearch] = useState('');
   const list = useQuery(assetsQuery(workspace, { q: search.trim() || undefined }));
   return (
-    <div>
+    <div className={styles.libraryPicker}>
       <label className={styles.blockLabel} htmlFor="library-search">
         {t('assets.library')}
       </label>
@@ -240,7 +240,7 @@ export const AddAssetsDialog = ({
 
   return (
     <Dialog open onOpenChange={open => !open && !busy && onClose()}>
-      <DialogContent>
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>
             {mode === 'upload'
@@ -272,75 +272,84 @@ export const AddAssetsDialog = ({
               />
             )}
             {rows.length > 0 && (
-              <ul className={styles.rows}>
-                {rows.map(row => {
-                  const choices = rolesFor(roles, row.kind).map(role => ({
-                    value: role.code,
-                    label: role.label
-                  }));
-                  const locked = row.status === 'done' || row.status === 'working' || busy;
-                  return (
-                    <li key={row.key} className={styles.row} data-status={row.status}>
-                      <span className={styles.rowName}>
-                        <span className={styles.name} title={row.name}>
-                          {row.name}
+              <div className={styles.rowsBlock}>
+                <div className={styles.rowsHead} aria-hidden="true">
+                  <span />
+                  <span>{t('common.role')}</span>
+                  <span>{t('assets.levelHeading')}</span>
+                </div>
+                <ul className={styles.rows}>
+                  {rows.map(row => {
+                    const choices = rolesFor(roles, row.kind).map(role => ({
+                      value: role.code,
+                      label: role.label
+                    }));
+                    const locked = row.status === 'done' || row.status === 'working' || busy;
+                    return (
+                      <li key={row.key} className={styles.row} data-status={row.status}>
+                        <span className={styles.rowName}>
+                          <span className={styles.name} title={row.name}>
+                            {row.name}
+                          </span>
+                          <span className={styles.rowStatus} role={row.error ? 'alert' : undefined}>
+                            {row.status === 'done'
+                              ? t('assets.linked')
+                              : row.status === 'working'
+                                ? t('assets.working')
+                                : (row.error ??
+                                  (row.asset
+                                    ? assetFacts(row.asset)
+                                    : row.file
+                                      ? formatSize(row.file.size)
+                                      : row.dam
+                                        ? formatSize(row.dam.size)
+                                        : ''))}
+                          </span>
                         </span>
-                        <span className={styles.rowStatus} role={row.error ? 'alert' : undefined}>
-                          {row.status === 'done'
-                            ? t('assets.linked')
-                            : row.status === 'working'
-                              ? t('assets.working')
-                              : (row.error ??
-                                (row.asset
-                                  ? assetFacts(row.asset)
-                                  : row.file
-                                    ? formatSize(row.file.size)
-                                    : row.dam
-                                      ? formatSize(row.dam.size)
-                                      : ''))}
-                        </span>
-                      </span>
-                      <Select
-                        items={choices}
-                        value={row.role}
-                        disabled={locked || row.kind === null}
-                        onValueChange={value => change(row.key, { role: String(value) })}
-                      >
-                        <SelectTrigger
-                          size="sm"
-                          placeholder={t('common.role')}
-                          aria-label={t('assets.roleOf', { row: row.name })}
-                        />
-                        <SelectContent>
-                          {choices.map(choice => (
-                            <SelectItem key={choice.value} value={choice.value}>
-                              {choice.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <Select
-                        items={levelItems}
-                        value={row.levelId}
-                        disabled={locked || row.kind === null}
-                        onValueChange={value => change(row.key, { levelId: String(value) })}
-                      >
-                        <SelectTrigger
-                          size="sm"
-                          aria-label={t('assets.levelOf', { row: row.name })}
-                        />
-                        <SelectContent>
-                          {levelItems.map(level => (
-                            <SelectItem key={level.value} value={level.value}>
-                              {level.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </li>
-                  );
-                })}
-              </ul>
+                        <Select
+                          items={choices}
+                          value={row.role}
+                          disabled={locked || row.kind === null}
+                          onValueChange={value => change(row.key, { role: String(value) })}
+                        >
+                          <SelectTrigger
+                            className={styles.rowSelect}
+                            size="sm"
+                            placeholder={t('common.role')}
+                            aria-label={t('assets.roleOf', { row: row.name })}
+                          />
+                          <SelectContent>
+                            {choices.map(choice => (
+                              <SelectItem key={choice.value} value={choice.value}>
+                                {choice.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Select
+                          items={levelItems}
+                          value={row.levelId}
+                          disabled={locked || row.kind === null || levels.length < 2}
+                          onValueChange={value => change(row.key, { levelId: String(value) })}
+                        >
+                          <SelectTrigger
+                            className={styles.rowSelect}
+                            size="sm"
+                            aria-label={t('assets.levelOf', { row: row.name })}
+                          />
+                          <SelectContent>
+                            {levelItems.map(level => (
+                              <SelectItem key={level.value} value={level.value}>
+                                {level.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             )}
           </DialogBody>
           <DialogActions>
