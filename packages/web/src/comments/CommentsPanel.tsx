@@ -358,6 +358,30 @@ export const CommentsPanel = ({
                 </span>
               </div>
             )}
+            {current.current_value?.sits != null && (
+              <div className={styles.valueLine}>
+                <span className={styles.eyebrow}>{t('comments.whereItSits')}</span>
+                <ol className={styles.levels}>
+                  {[t('common.model'), ...current.current_value.sits.levels].map((name, index) => (
+                    <li
+                      key={name}
+                      className={styles.level}
+                      aria-current={
+                        index === current.current_value?.sits?.level ? 'true' : undefined
+                      }
+                    >
+                      {name}
+                      {index === current.current_value?.sits?.level && (
+                        <span className={styles.meta}> · {t('comments.setHere')}</span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+                <span className={styles.meta}>
+                  {t('comments.reach', { count: current.current_value.sits.reach })}
+                </span>
+              </div>
+            )}
             <div className={styles.contextActions}>
               <Link
                 className={styles.editorLink}

@@ -267,6 +267,58 @@ describe('comment threads', () => {
     expect(back!.current_value?.changed).toBe(false);
   });
 
+  it('tells where a value sits in the variant tree and how far it reaches', async () => {
+    const attribute = async (code: string) =>
+      (
+        await ok<{ id: string }>('POST', `${base}/attributes`, {
+          code,
+          label: code,
+          type: 'text',
+          config: {},
+          group_ids: [techGroup]
+        })
+      ).id;
+    const [colour, note, size] = [
+      await attribute('colour'),
+      await attribute('colour_note'),
+      await attribute('size')
+    ] as [string, string, string];
+    const definition = await ok<{ id: string }>(
+      'POST',
+      `${base}/families/${familyId}/variant-definitions`,
+      {
+        code: 'colour_size',
+        label: 'Colour and size',
+        levels: [
+          { axes: [colour], attributes: [note] },
+          { axes: [size], attributes: [] }
+        ]
+      }
+    );
+    const entity = async (body: Record<string, unknown>) =>
+      (await ok<{ id: string }>('POST', `${base}/entities`, { entity_type_id: typeId, ...body }))
+        .id;
+    const root = await entity({ variant_definition_id: definition.id });
+    const red = await entity({ parent_id: root, axis_values: { [colour]: 'Red' } });
+    const blue = await entity({ parent_id: root, axis_values: { [colour]: 'Blue' } });
+    const redM = await entity({ parent_id: red, axis_values: { [size]: 'M' } });
+    await entity({ parent_id: red, axis_values: { [size]: 'L' } });
+    await entity({ parent_id: blue, axis_values: { [size]: 'M' } });
+
+    await ok('PUT', `${base}/entities/${red}/values/${note}/*/*/*`, { value: 'Bright' });
+    const thread = await started(anna, { attribute_id: note }, redM);
+    // Set on the colour, taken by the red variants only
+    expect(thread.current_value?.sits).toEqual({ levels: ['colour', 'size'], level: 1, reach: 2 });
+
+    await ok('PUT', `${base}/entities/${root}/values/${nameId}/sv/*/*`, { value: 'Jacka' });
+    const onModel = await started(anna, onName(), redM);
+    expect(onModel.current_value?.sits).toEqual({ levels: ['colour', 'size'], level: 0, reach: 3 });
+
+    // A record outside a variant tree has no place in one
+    await ok('PUT', `${base}/entities/${record}/values/${nameId}/sv/*/*`, { value: 'Stol' });
+    expect((await started(anna, onName())).current_value?.sits).toBeNull();
+  });
+
   it('keeps no value for a thread on a record or on a field without one', async () => {
     const onRecord = await started(anna);
     expect(onRecord.value_when_commented).toBeNull();
