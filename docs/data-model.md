@@ -419,7 +419,7 @@ A rule writes one attribute as the source `rule:<code>`, so the ownership policy
 decide what shows, and provenance names the rule. Rules an administrator defines (`derivation_rule`)
 and rules of plugins run as the same units: one per target address, ordered so that each follows
 those it reads (`server/src/domain/rules`). Saving refuses two rules writing one address for the
-same records, and cycles.
+same records, unless their conditions exclude each other, and cycles.
 
 - **When they run.** In the transaction and change set of a write to an input, on the record and
   the variants that inherit from it; and when a record is created, merged, moved or changes family.
@@ -427,6 +427,16 @@ same records, and cycles.
 - **Fill empty.** The default policy ranks rules above imports, so a default cannot rely on
   precedence. It is written only while no other source has a value at exactly that address, on the
   record or an ancestor, and is removed when one does.
+- **Conditions.** A rule an administrator defines can ask for attributes to equal a value, be empty
+  or not be empty; all must hold. They are read like the inputs of a template, at the locale and
+  channel written, and an attribute outside the family counts as empty. A write that makes a record
+  stop matching takes back what the rule wrote, so another source shows again; one that makes it
+  match writes the value. A variant that does not match gets no value of its own, but still inherits
+  what its parent shows. A rule whose condition names an attribute that is gone does not run.
+- **Exclusive rules.** Two rules may write one address when their conditions cannot both hold: they
+  ask for different values of one attribute, or one for it to be empty and the other not. What one
+  of them wrote does not count as another source for the other, so the order they run in does not
+  matter.
 - **No fallbacks.** Copies and templates read the exact locale and channel, so a fallback is not
   written down as a value of its own.
 - **Existing records.** Saving or deleting a rule queues `rules.apply`, which also takes back

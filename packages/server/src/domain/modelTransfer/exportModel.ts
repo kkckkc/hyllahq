@@ -325,13 +325,23 @@ export const exportModel = async (
       word
     })),
     rules: (await db.rules.listRules(workspace)).map(
-      ({ code, name, enabled, entity_type_id, definition: { family_ids, target, action } }) => ({
+      ({
+        code,
+        name,
+        enabled,
+        entity_type_id,
+        definition: { family_ids, conditions, target, action }
+      }) => ({
         code,
         entity_type: typeCode(entity_type_id),
         name,
         enabled,
         // A family that has been deleted no longer limits anything
         families: family_ids.flatMap(id => familyById.get(id)?.code ?? []),
+        conditions: conditions.map(({ attribute_id, ...rest }) => ({
+          ...rest,
+          attribute: attributeCode(attribute_id)
+        })),
         target: {
           attribute: attributeCode(target.attribute_id),
           locales: target.locales,

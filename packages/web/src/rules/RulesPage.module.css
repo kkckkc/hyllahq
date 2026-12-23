@@ -18,6 +18,12 @@
   cursor: pointer;
 }
 
+.conditions {
+  display: block;
+  color: var(--color-foreground-muted);
+  font-size: 0.75rem;
+}
+
 .problem {
   display: block;
   color: var(--color-danger, #c0392b);
