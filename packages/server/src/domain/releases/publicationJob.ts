@@ -15,6 +15,7 @@ import type {
   ReleaseSummary
 } from './db/releasesDatabase';
 import { captureAccess, mayApproveRelease } from './releaseAccess';
+import { ReleaseCriteriaError } from './releaseCriteria';
 import { rollbackGenerationMatches } from './rollbackHistory';
 import { notifyRollback } from './rollbackNotifications';
 import { buildPublication, publicationOf, targetVersion } from './publicationPlan';
@@ -91,10 +92,20 @@ const prepare = async (
   data: PublicationData,
   signal: AbortSignal
 ): Promise<PublicationUpdate> => {
-  const result = await db.core.readSnapshot(tx => buildPublication(tx, request, data, signal));
+  const result = await db.core
+    .readSnapshot(tx => buildPublication(tx, request, data, signal))
+    .catch(error => {
+      if (error instanceof ReleaseCriteriaError) return error;
+      throw error;
+    });
+  // Whoever made the release can mend the view or the records, and check again
+  if (result instanceof ReleaseCriteriaError) {
+    return { data: { ...data, state: 'failed', error: result.code }, due: null };
+  }
   if (result.capture === undefined) {
     return { data: { ...data, pending_reviews: result.pending }, due: later() };
   }
+  const { criteria } = result;
   const plan: PublicationData = {
     ...data,
     targets: result.targets,
@@ -120,14 +131,15 @@ const prepare = async (
         state: 'checked',
         error: changedDestination || changedSnapshot ? 'stale_precheck' : null
       },
-      due: null
+      due: null,
+      criteria
     };
   }
   if (data.options.timing.mode === 'after_reviews' && result.pending > 0) {
-    return { data: { ...plan, state: 'waiting_reviews' }, due: later() };
+    return { data: { ...plan, state: 'waiting_reviews' }, due: later(), criteria };
   }
   if (result.capture.records === 0) {
-    return { data: { ...plan, state: 'blocked' }, due: null };
+    return { data: { ...plan, state: 'blocked' }, due: null, criteria };
   }
   const awaitingApproval = result.approval_role !== null;
   return {
@@ -139,7 +151,8 @@ const prepare = async (
       state: awaitingApproval ? 'waiting_approval' : 'scheduled'
     },
     due: awaitingApproval ? null : publicationTime(data),
-    capture: row.captured_at === null ? result.capture : undefined
+    capture: row.captured_at === null ? result.capture : undefined,
+    criteria
   };
 };
 

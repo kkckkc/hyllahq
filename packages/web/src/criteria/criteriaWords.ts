@@ -47,6 +47,7 @@ const SAID = new Set([
   'completeness_channel',
   'completeness_locale',
   'completeness_max',
+  'completeness_min',
   'signal_channel',
   'signal_kind',
   'signal_locale',
@@ -123,18 +124,25 @@ export const criteriaWords = (criteria: Criteria, names: CriteriaNames) => {
     phrases.push(t('categories.ruleOutdated', { locale: names.locale(criteria.outdated_locale) }));
   }
   // Without a limit the channel only scores the records
-  if (criteria.completeness_max !== undefined) {
-    const scope = [
-      criteria.completeness_channel && names.channel(criteria.completeness_channel),
-      criteria.completeness_locale && names.locale(criteria.completeness_locale)
-    ].filter(Boolean);
+  const { completeness_min: min, completeness_max: max } = criteria;
+  const scope = [
+    criteria.completeness_channel && names.channel(criteria.completeness_channel),
+    criteria.completeness_locale && names.locale(criteria.completeness_locale)
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  if (min !== undefined) {
     phrases.push(
-      scope.length === 0
-        ? t('categories.ruleCompleteness', { max: criteria.completeness_max })
-        : t('categories.ruleCompletenessFor', {
-            max: criteria.completeness_max,
-            scope: scope.join(' · ')
-          })
+      scope === ''
+        ? t('categories.ruleCompletenessMin', { min })
+        : t('categories.ruleCompletenessMinFor', { min, scope })
+    );
+  }
+  if (max !== undefined) {
+    phrases.push(
+      scope === ''
+        ? t('categories.ruleCompleteness', { max })
+        : t('categories.ruleCompletenessFor', { max, scope })
     );
   }
   if (criteria.signal_channel && criteria.signal_kind) {

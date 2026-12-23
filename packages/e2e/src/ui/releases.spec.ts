@@ -74,6 +74,42 @@ test('creates a release from the catalog and downloads it through a delivery tar
   expect((await download).suggestedFilename()).toMatch(/\.json$/);
 });
 
+test('creates a release from the search of the list and shows its criteria afterwards', async ({
+  page
+}) => {
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('tab', { name: /^Active/ }).click();
+  await page.getByRole('checkbox', { name: 'Select Trail Backpack 30L', exact: true }).check();
+  await page.getByRole('button', { name: 'More actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'Create release' }).click();
+  const creation = page.getByRole('dialog', { name: 'Create release' });
+  await expect(
+    creation.getByRole('radio', { name: /Release records matching this search/ })
+  ).toBeChecked();
+  await expect(creation.getByRole('radio', { name: /Only the 1 selected record/ })).toBeVisible();
+  await creation.getByRole('textbox', { name: 'Name' }).fill('Active release');
+  await creation.getByRole('combobox', { name: 'Channel' }).click();
+  await page.getByRole('option', { name: 'Web shop', exact: true }).click();
+  await creation.getByRole('radio', { name: /Snapshot only/ }).check();
+  await expect(creation.getByText(/status Active/)).toBeVisible();
+  await expect(creation.getByText(/records? match(es)? now/)).toBeVisible();
+  await creation.getByRole('button', { name: 'Create', exact: true }).click();
+
+  const releases = page.getByRole('dialog', { name: 'Releases for Web shop' });
+  const criteria = releases.getByRole('region', { name: 'Search criteria' });
+  await expect(criteria.getByText(/status Active/)).toBeVisible();
+  await runJobs();
+  await expect(criteria.getByText(/products? matched/)).toBeVisible();
+  await expect(criteria.getByText('The records are settled.', { exact: false })).toBeVisible();
+  await releases.getByRole('button', { name: 'Releases', exact: true }).click();
+  await releases.getByRole('button', { name: 'Active release' }).click();
+  await expect(criteria).toBeVisible();
+});
+
 test('configures a target rule and opens its rejection report', async ({ page }) => {
   await page.goto('/default/channels');
   await page

@@ -7,7 +7,8 @@ import type {
   ReleasePolicy
 } from '@hyllahq/api-types/releasesContract';
 import type { DeliveryRejection } from '@hyllahq/api-types/deliveriesContract';
-import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
+import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import type { ReleaseSelection } from '@hyllahq/api-types/releasesContract';
 import type { JobRunStatus } from '../../jobs/db/jobsDatabase';
 
 export type ReleaseRequest = {
@@ -20,8 +21,17 @@ export type ReleaseRequest = {
   token_id: string | null;
   created_at: Date;
   job_run_id: string | null;
-  selection: BulkSelection;
+  selection: ReleaseSelection;
   rollback_source_id?: string;
+};
+
+/** The search criteria of a release as they were when its products were resolved. */
+export type ResolvedCriteria = {
+  filter: EntitySearchFilterInput;
+  view_name: string | null;
+  matched: number;
+  ineligible: number;
+  not_ready: number;
 };
 
 export type PlannedTarget = PublicationTarget & {
@@ -41,6 +51,8 @@ export type PublicationUpdate = {
   data: PublicationData;
   due: Date | null;
   capture?: ReleaseCapture;
+  /** Set when the products were resolved from criteria; what is stored is kept otherwise. */
+  criteria?: ResolvedCriteria;
 };
 
 export type ReleaseCapture = {
@@ -52,6 +64,7 @@ export type ReleaseCapture = {
   roots?: Record<string, string>;
   /** The records it holds. */
   versions?: RecordSequence[];
+  criteria?: ResolvedCriteria;
 };
 
 /** The version history position the content of a record is from; null when it is not known. */
@@ -164,6 +177,17 @@ export type ReleasesDatabase = {
   markPublished(id: string, at: Date): Promise<void>;
   create(release: ReleaseRequest): Promise<void>;
   getRequest(workspace: string, id: string): Promise<ReleaseRequest | null>;
+  /** What the release was made from, also once its job has expired. */
+  getCriteria(
+    workspace: string,
+    channel: string,
+    id: string
+  ): Promise<
+    | (Pick<ReleaseRequest, 'selection' | 'created_by'> & {
+        resolved: ResolvedCriteria | null;
+      })
+    | null
+  >;
   getSummary(workspace: string, channel: string, id: string): Promise<ReleaseSummary | null>;
   list(workspace: string, channel: string, filter: ReleaseFilter): Promise<ReleaseSummary[]>;
   /** Only completes the release belonging to this job and only once. */

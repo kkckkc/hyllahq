@@ -7,6 +7,7 @@ import {
   type ReleasedRecord,
   type ReleaseFilter,
   type ReleaseRequest,
+  type ResolvedCriteria,
   type ReleasesDatabase,
   releaseSummaryColumns,
   type ReleaseReceipt,
@@ -132,7 +133,7 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
     revision: number,
     update: PublicationUpdate
   ) {
-    const { data, due, capture } = update;
+    const { data, due, capture, criteria } = update;
     const result = await this.sql`
       UPDATE channel_release SET publication = ${JSON.stringify(data)},
         publication_revision = publication_revision + 1, publication_due = ${due},
@@ -140,7 +141,8 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
         selected_products = COALESCE(${capture?.selected_products ?? null}, selected_products),
         excluded_products = COALESCE(${capture?.excluded_products ?? null}, excluded_products),
         records = COALESCE(${capture?.records ?? null}, records), snapshot = COALESCE(${capture?.snapshot ?? null}, snapshot),
-        snapshot_roots = COALESCE(${capture?.roots ? JSON.stringify(capture.roots) : null}, snapshot_roots)
+        snapshot_roots = COALESCE(${capture?.roots ? JSON.stringify(capture.roots) : null}, snapshot_roots),
+        resolved_criteria = COALESCE(${criteria ? JSON.stringify(criteria) : null}, resolved_criteria)
       WHERE workspace_id = ${workspace} AND id = ${id} AND publication_revision = ${revision}
     `.catch(normalizePostgresError);
     if (result.count !== 1) return false;
@@ -206,6 +208,22 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
       : { ...row, selection: JSON.parse(row.selection) as ReleaseRequest['selection'] };
   }
 
+  async getCriteria(workspace: string, channel: string, id: string) {
+    const [row] = await this.sql<
+      { selection: string; created_by: string; resolved_criteria: string | null }[]
+    >`
+      SELECT selection, created_by, resolved_criteria FROM channel_release
+      WHERE workspace_id = ${workspace} AND channel_code = ${channel} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return row === undefined
+      ? null
+      : {
+          selection: JSON.parse(row.selection) as ReleaseRequest['selection'],
+          created_by: row.created_by,
+          resolved: JSON.parse(row.resolved_criteria ?? 'null') as ResolvedCriteria | null
+        };
+  }
+
   async getSummary(workspace: string, channel: string, id: string) {
     const [row] = await this.sql<ReleaseSummary[]>`
       SELECT ${this.sql.unsafe(releaseSummaryColumns)}
@@ -231,7 +249,8 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
       UPDATE channel_release
       SET captured_at = ${capture.captured_at}, selected_products = ${capture.selected_products},
         excluded_products = ${capture.excluded_products}, records = ${capture.records},
-        snapshot = ${capture.snapshot}, snapshot_roots = ${capture.roots ? JSON.stringify(capture.roots) : null}
+        snapshot = ${capture.snapshot}, snapshot_roots = ${capture.roots ? JSON.stringify(capture.roots) : null},
+        resolved_criteria = ${capture.criteria ? JSON.stringify(capture.criteria) : null}
       WHERE workspace_id = ${workspace} AND id = ${id} AND job_run_id = ${jobId}
         AND captured_at IS NULL
     `.catch(normalizePostgresError);

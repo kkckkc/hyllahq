@@ -1,11 +1,88 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
-import { bulkSelectionSchema } from './bulkActionsContract';
+import { BULK_ACTION_MAX_RECORDS } from './bulkActionsContract';
 import { deliveryFormatSchema, deliveryRejectionSchema } from './deliveriesContract';
+import { entitySearchFilterSchema } from './entitiesContract';
 import { readinessIssueSchema } from './readinessContract';
 
 export const RELEASE_JOB_TYPE = 'release.capture';
+
+/** What a release holds: the records named, or those that criteria match when its job runs. */
+export const releaseSelectionSchema = z
+  .object({
+    entity_type_id: z.string(),
+    ids: z.array(z.string()).min(1).max(BULK_ACTION_MAX_RECORDS).optional(),
+    filter: entitySearchFilterSchema
+      .optional()
+      .describe(
+        "Criteria as in the record search. Completeness is always that of the release's own channel and locale"
+      ),
+    view_id: z
+      .string()
+      .optional()
+      .describe(
+        'A saved view to take the criteria from as it is when the job runs. Not for API tokens'
+      ),
+    ready: z
+      .boolean()
+      .default(false)
+      .describe(
+        "With criteria: leaves out products with blocking issues in the release's channel and locale. A release with publication options always does"
+      )
+  })
+  .refine(
+    ({ ids, filter, view_id }) =>
+      [ids, filter, view_id].filter(one => one !== undefined).length === 1,
+    { message: 'Give one of ids, filter or view_id' }
+  )
+  .refine(({ ids, ready }) => ids === undefined || !ready, {
+    message: 'ready needs criteria, not ids'
+  });
+export type ReleaseSelection = Omit<z.infer<typeof releaseSelectionSchema>, 'ready'> & {
+  ready?: boolean;
+};
+
+/** Why the criteria of a release cannot be used. */
+export const releaseCriteriaErrors = [
+  'view_unavailable',
+  'not_scored',
+  'no_matches',
+  'too_many_matches'
+] as const;
+export type ReleaseCriteriaErrorCode = (typeof releaseCriteriaErrors)[number];
+
+export const releaseCriteriaSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('selection'),
+    entity_type_id: z.string(),
+    total: z.number().int(),
+    ids: z.array(z.string()).describe('A page of the records it was made from'),
+    titles: z.record(z.string(), z.string().nullable())
+  }),
+  z.object({
+    kind: z.literal('search'),
+    entity_type_id: z.string(),
+    filter: entitySearchFilterSchema
+      .nullable()
+      .describe('The criteria; null when they are those of a saved view that is gone'),
+    ready: z.boolean(),
+    view: z
+      .object({ id: z.string(), name: z.string().nullable() })
+      .nullable()
+      .describe('The saved view the criteria are taken from'),
+    frozen: z.boolean().describe('Whether the records are settled, so nothing changes them'),
+    counts: z
+      .object({
+        matched: z.number().int(),
+        ineligible: z.number().int(),
+        not_ready: z.number().int()
+      })
+      .nullable()
+      .describe('Products, as last resolved; null before that')
+  })
+]);
+export type ReleaseCriteria = z.infer<typeof releaseCriteriaSchema>;
 
 export const publicationTimingSchema = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('now') }),
@@ -180,7 +257,7 @@ export const releasesContract = {
         channelParams.extend({
           name: z.string().trim().min(1).max(100),
           locale,
-          selection: bulkSelectionSchema,
+          selection: releaseSelectionSchema,
           publication: publicationOptionsSchema.optional()
         })
       )
@@ -210,6 +287,25 @@ export const releasesContract = {
       })
       .input(channelParams.extend({ id: z.string() }))
       .output(releaseSchema),
+    previewCriteria: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: `${path}/criteria-preview`,
+        description:
+          'How many records the criteria match now, before eligibility and readiness, and the criteria as a release would use them. Requires workspace-wide record access.'
+      })
+      .input(channelParams.extend({ locale, selection: releaseSelectionSchema }))
+      .output(z.object({ total: z.number().int(), filter: entitySearchFilterSchema })),
+    criteria: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: `${path}/{id}/criteria`,
+        description: 'What the release was made from. Requires workspace-wide record access.'
+      })
+      .input(releaseParams.extend(pagination))
+      .output(releaseCriteriaSchema),
     check: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'POST', path: `${path}/{id}/precheck` })

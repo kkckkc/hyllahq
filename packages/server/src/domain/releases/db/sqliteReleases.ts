@@ -7,6 +7,7 @@ import {
   type ReleasedRecord,
   type ReleaseFilter,
   type ReleaseRequest,
+  type ResolvedCriteria,
   type ReleasesDatabase,
   releaseSummaryColumns,
   type ReleaseReceipt,
@@ -170,13 +171,14 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     revision: number,
     update: PublicationUpdate
   ) {
-    const { data, due, capture } = update;
+    const { data, due, capture, criteria } = update;
     const updated =
       this.run(
         `UPDATE channel_release SET publication = ?, publication_revision = publication_revision + 1,
         publication_due = ?, captured_at = COALESCE(?, captured_at),
         selected_products = COALESCE(?, selected_products), excluded_products = COALESCE(?, excluded_products),
-        records = COALESCE(?, records), snapshot = COALESCE(?, snapshot), snapshot_roots = COALESCE(?, snapshot_roots)
+        records = COALESCE(?, records), snapshot = COALESCE(?, snapshot), snapshot_roots = COALESCE(?, snapshot_roots),
+        resolved_criteria = COALESCE(?, resolved_criteria)
        WHERE workspace_id = ? AND id = ? AND publication_revision = ?`,
         [
           JSON.stringify(data),
@@ -187,6 +189,7 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
           capture?.records ?? null,
           capture?.snapshot ?? null,
           capture?.roots ? JSON.stringify(capture.roots) : null,
+          criteria ? JSON.stringify(criteria) : null,
           workspace,
           id,
           revision
@@ -278,6 +281,21 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     );
   }
 
+  async getCriteria(workspace: string, channel: string, id: string) {
+    return this.get(
+      `SELECT selection, created_by, resolved_criteria FROM channel_release
+       WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
+      [workspace, channel, id],
+      row => ({
+        selection: JSON.parse(row['selection'] as string) as ReleaseRequest['selection'],
+        created_by: row['created_by'] as string,
+        resolved: JSON.parse(
+          (row['resolved_criteria'] as string | null) ?? 'null'
+        ) as ResolvedCriteria | null
+      })
+    );
+  }
+
   async getSummary(workspace: string, channel: string, id: string) {
     return this.get(
       `${summaries} WHERE r.workspace_id = ? AND r.channel_code = ? AND r.id = ?`,
@@ -309,7 +327,8 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     const completed =
       this.run(
         `UPDATE channel_release
-       SET captured_at = ?, selected_products = ?, excluded_products = ?, records = ?, snapshot = ?, snapshot_roots = ?
+       SET captured_at = ?, selected_products = ?, excluded_products = ?, records = ?, snapshot = ?, snapshot_roots = ?,
+         resolved_criteria = ?
        WHERE workspace_id = ? AND id = ? AND job_run_id = ? AND captured_at IS NULL`,
         [
           capture.captured_at.toISOString(),
@@ -318,6 +337,7 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
           capture.records,
           capture.snapshot,
           capture.roots ? JSON.stringify(capture.roots) : null,
+          capture.criteria ? JSON.stringify(capture.criteria) : null,
           workspace,
           id,
           jobId

@@ -122,10 +122,11 @@ export type EntityMatchFilter = {
   attribute_filters?: readonly AttributeFilter[];
   /** Only entities, or variants below them, with a translation into this locale that is outdated. */
   outdated_locale?: string;
-  /** With `completeness_locale`: scores each record, and keeps those at or below the maximum. */
+  /** With `completeness_locale`: scores each record, and keeps those within the limits. */
   completeness_channel?: string;
   completeness_locale?: string;
   completeness_max?: number;
+  completeness_min?: number;
   /**
    * With `signal_kind`: matches on the latest signal of the channel (and `signal_locale`) of the
    * entity or a variant below it, and `signal_sort` orders by the worst of them.
