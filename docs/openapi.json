@@ -74720,6 +74720,103 @@
         }
       }
     },
+    "/workspaces/{workspace}/categories/{id}/stats": {
+      "get": {
+        "operationId": "categories.stats",
+        "description": "What the category and the categories below it hold, as far as the user may see\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "products": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Products in the category or one below it, that the user may see"
+                    },
+                    "variants": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Variants placed in the category or one below it"
+                    },
+                    "incomplete": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Products incomplete in at least one channel and locale the user may read"
+                    },
+                    "entity_type_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The type with most products in the category, to open the list with; null if none"
+                    },
+                    "incomplete_channel": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "With the locale, the pair with most incomplete products, to filter the list by"
+                    },
+                    "incomplete_locale": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "products",
+                    "variants",
+                    "incomplete",
+                    "entity_type_id",
+                    "incomplete_channel",
+                    "incomplete_locale"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/categories/{id}/entities": {
       "get": {
         "operationId": "categories.entities",
