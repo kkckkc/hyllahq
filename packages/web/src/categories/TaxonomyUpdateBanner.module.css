@@ -1,0 +1,21 @@
+.banners {
+  --tone: var(--color-warning, #b45309);
+  flex: none;
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0.5rem 0.875rem;
+  border-bottom: var(--border-width) solid color-mix(in oklch, var(--tone) 45%, transparent);
+  background: color-mix(in oklch, var(--tone) 14%, transparent);
+  color: var(--color-foreground-strong);
+}
+
+.review {
+  color: inherit;
+  text-decoration: underline;
+}

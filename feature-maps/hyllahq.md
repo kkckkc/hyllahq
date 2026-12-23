@@ -324,6 +324,12 @@
         channel classifies by, and the places in its navigation trees, of which there can be several, such as Men and
         Women. Administrators can map, change and remove them, and subcategories inherit them. Channels that do not
         require a category are shown as optional, and one that does warns how many products it will hold back.
+      - @id:hh.model.category-trees.tabs
+        The category trees are switched with tabs above the tree, or a dropdown when there are more than six, next to
+        New tree and Import for those who may edit the model.
+      - @id:hh.model.category-trees.reorder
+        Users who may edit the model can reorder the categories of an own tree, and move them with everything below
+        them under another category, by drag and drop or with Alt and the arrow keys. The order is kept for everyone.
 
     - @id:hh.model.external-taxonomies
       Channel-specific category structures can be imported from retailers and kept up to date.
@@ -355,6 +361,10 @@
       - @id:hh.model.external-taxonomies.updates
         Importing a new version lists removed, added, renamed, moved and likely split or merged categories, with the
         mappings and number of products affected. Removed categories stay usable until they are migrated.
+      - @id:hh.model.external-taxonomies.update-banner
+        While a new version of an imported taxonomy leaves mappings or placed products to decide, a banner above
+        every category tree names it and how many there are, and opens the update page. Only those who may edit the
+        model see it.
       - @id:hh.model.external-taxonomies.migration
         Administrators can move broken mappings, and the products placed directly, to suggested or chosen
         replacements.

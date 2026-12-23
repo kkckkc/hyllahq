@@ -429,7 +429,13 @@ export const createTaxonomiesRouter = (
         const updates = await context.db.categories.listUpdates(input.workspace, input.tree);
         const summaries = [];
         for (const update of updates) {
-          const { open } = await openDecisions(context.db, input.workspace, update);
+          const { open } = await openDecisions(
+            context.db,
+            input.workspace,
+            update,
+            undefined,
+            false
+          );
           summaries.push(summarize(update, open));
         }
         return summaries.reverse();
