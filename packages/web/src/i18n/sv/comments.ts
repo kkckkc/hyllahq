@@ -55,5 +55,18 @@ export const comments: Translation<typeof en.comments> = {
   reach_one: 'Gäller {{count, num}} variant',
   reach_other: 'Gäller {{count, num}} varianter',
   count_one: '{{count, num}} kommentarstråd',
-  count_other: '{{count, num}} kommentarstrådar'
+  count_other: '{{count, num}} kommentarstrådar',
+  follow: 'Följ',
+  unfollow: 'Sluta följa',
+  noFollowers: 'Ingen följer den här tråden.',
+  followedBy: 'Följs av {{names}}',
+  notifyMe: 'Berätta för mig om',
+  levelAll: 'All aktivitet',
+  levelMentions: 'Bara omnämnanden',
+  levelNothing: 'Ingenting',
+  levelHint_all: 'Omnämnanden och svar i trådar du följer, i din inkorg och med e-post enligt dina',
+  levelHint_mentions: 'Bara när någon nämner dig, i din inkorg och med e-post enligt dina',
+  levelHint_nothing:
+    'Inget om kommentarer på den här posten skickas. Omnämnanden syns fortfarande i trådarna. Se dina',
+  notificationPreferences: 'aviseringsinställningar'
 };

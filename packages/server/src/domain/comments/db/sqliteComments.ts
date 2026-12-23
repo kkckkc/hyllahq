@@ -1,5 +1,11 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type { CommentDb, CommentsDatabase, CommentThreadDb } from './commentsDatabase';
+import type {
+  CommentDb,
+  CommentNotificationLevel,
+  CommentsDatabase,
+  CommentThreadDb,
+  ThreadFollowerDb
+} from './commentsDatabase';
 
 const mapThread = (row: Record<string, unknown>): CommentThreadDb => ({
   ...(row as unknown as CommentThreadDb),
@@ -114,5 +120,58 @@ export class SqliteCommentsDatabase extends SqliteDatabaseBase implements Commen
       workspaceId,
       fromEntityId
     ]);
+  }
+
+  async listFollowers(threadIds: readonly string[]) {
+    if (threadIds.length === 0) return [];
+    return this.all(
+      `SELECT thread_id, user_id, following FROM comment_thread_follower
+       WHERE thread_id IN (SELECT value FROM json_each(?)) ORDER BY created_at, user_id`,
+      [JSON.stringify(threadIds)],
+      (row): ThreadFollowerDb => ({
+        thread_id: row['thread_id'] as string,
+        user_id: row['user_id'] as string,
+        following: row['following'] === 1
+      })
+    );
+  }
+
+  async setFollowing(
+    threadId: string,
+    userId: string,
+    following: boolean,
+    at: Date,
+    onlyNew: boolean
+  ) {
+    this.run(
+      `INSERT INTO comment_thread_follower (thread_id, user_id, following, created_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (thread_id, user_id) DO ${onlyNew ? 'NOTHING' : 'UPDATE SET following = excluded.following'}`,
+      [threadId, userId, following ? 1 : 0, at.toISOString()]
+    );
+  }
+
+  async listNotificationLevels(workspaceId: string, entityId: string) {
+    const rows = this.all(
+      `SELECT user_id, level FROM comment_notification_setting
+       WHERE workspace_id = ? AND entity_id = ?`,
+      [workspaceId, entityId],
+      row => [row['user_id'] as string, row['level'] as CommentNotificationLevel] as const
+    );
+    return new Map(rows);
+  }
+
+  async setNotificationLevel(
+    workspaceId: string,
+    entityId: string,
+    userId: string,
+    level: CommentNotificationLevel
+  ) {
+    this.run(
+      `INSERT INTO comment_notification_setting (workspace_id, entity_id, user_id, level)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (workspace_id, entity_id, user_id) DO UPDATE SET level = excluded.level`,
+      [workspaceId, entityId, userId, level]
+    );
   }
 }

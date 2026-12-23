@@ -1,3 +1,4 @@
+import type { CommentNotificationLevel } from '@hyllahq/api-types/commentsContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 import type { CommentTarget } from './commentTarget';
@@ -77,6 +78,30 @@ export const useSetResolved = (workspace: string, threadId: string) => {
   const invalidate = useInvalidateComments(workspace);
   return useMutation({
     mutationFn: (resolved: boolean) => api.comments.setResolved({ workspace, threadId, resolved }),
+    onSettled: invalidate
+  });
+};
+
+export const useSetFollowing = (workspace: string, threadId: string) => {
+  const invalidate = useInvalidateComments(workspace);
+  return useMutation({
+    mutationFn: (following: boolean) => api.comments.follow({ workspace, threadId, following }),
+    onSettled: invalidate
+  });
+};
+
+/** How much of the comment activity on a record the user is told about. */
+export const notificationLevelQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: ['comments', workspace, 'notification-level', entityId],
+    queryFn: () => api.comments.getNotificationLevel({ workspace, entityId })
+  });
+
+export const useSetNotificationLevel = (workspace: string, entityId: string) => {
+  const invalidate = useInvalidateComments(workspace);
+  return useMutation({
+    mutationFn: (level: CommentNotificationLevel) =>
+      api.comments.setNotificationLevel({ workspace, entityId, level }),
     onSettled: invalidate
   });
 };

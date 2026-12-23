@@ -136,5 +136,55 @@ for (const { driver, create, skip } of databases) {
       expect(await db.comments.getThread('default', moved.id)).toBeNull();
       expect(await db.comments.listComments([moved.id])).toEqual([]);
     });
+
+    describe('followers and notification levels', () => {
+      const user = async (username: string) => {
+        const id = randomUUID();
+        await db.auth.createUser({
+          id,
+          username,
+          email: null,
+          display_name: username,
+          auth_provider: 'local',
+          password_hash: null,
+          is_active: true,
+          is_admin: false,
+          created_at: at(0),
+          updated_at: at(0)
+        });
+        return id;
+      };
+
+      it('keeps who follows a thread, and an unfollow a comment does not undo', async () => {
+        const [anna, bo] = [await user('anna'), await user('bo')];
+        const open = thread(first, 1);
+        await db.comments.insertThread(open);
+        await db.comments.setFollowing(open.id, anna, true, at(1), true);
+        await db.comments.setFollowing(open.id, bo, false, at(2), false);
+        await db.comments.setFollowing(open.id, bo, true, at(3), true);
+        await db.comments.setFollowing(open.id, anna, false, at(4), false);
+        expect(await db.comments.listFollowers([open.id])).toEqual([
+          { thread_id: open.id, user_id: anna, following: false },
+          { thread_id: open.id, user_id: bo, following: false }
+        ]);
+        expect(await db.comments.listFollowers([])).toEqual([]);
+      });
+
+      it('keeps what each person chose per record, and drops it with the record', async () => {
+        const [anna, bo] = [await user('anna'), await user('bo')];
+        await db.comments.setNotificationLevel('default', first, anna, 'nothing');
+        await db.comments.setNotificationLevel('default', first, bo, 'mentions');
+        await db.comments.setNotificationLevel('default', first, anna, 'all');
+        expect(await db.comments.listNotificationLevels('default', first)).toEqual(
+          new Map([
+            [anna, 'all'],
+            [bo, 'mentions']
+          ])
+        );
+        expect((await db.comments.listNotificationLevels('default', second)).size).toBe(0);
+        await db.entities.deleteEntity('default', first);
+        expect((await db.comments.listNotificationLevels('default', first)).size).toBe(0);
+      });
+    });
   });
 }

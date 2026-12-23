@@ -78,7 +78,11 @@ export const commentThreadSchema = z
       .describe(
         'The value now, as the caller sees it; null when the thread is not on a value or the value is gone'
       ),
-    comments: z.array(commentSchema).describe('Oldest first')
+    comments: z.array(commentSchema).describe('Oldest first'),
+    followers: z
+      .array(personSchema)
+      .describe('The people who follow the thread and can still see it'),
+    following: z.boolean().describe('Whether the caller follows the thread')
   })
   .describe('A discussion of a record, or of one of its values');
 
@@ -90,6 +94,14 @@ export const commentThreadDetailSchema = commentThreadSchema.extend({
 });
 
 export type CommentThreadDetail = z.infer<typeof commentThreadDetailSchema>;
+
+export const COMMENT_NOTIFICATION_LEVELS = ['all', 'mentions', 'nothing'] as const;
+export const commentNotificationLevelSchema = z
+  .enum(COMMENT_NOTIFICATION_LEVELS)
+  .describe(
+    "How much of a record's comment activity the caller is told about: `all` for every reply in threads they follow and mentions, `mentions` for mentions only, `nothing`"
+  );
+export type CommentNotificationLevel = z.infer<typeof commentNotificationLevelSchema>;
 
 const workspaceParam = z.object({ workspace: z.string() });
 const entityParam = workspaceParam.extend({ entityId: z.string() });
@@ -177,6 +189,36 @@ export const commentsContract = {
       })
       .input(threadParam.extend(message))
       .output(commentThreadSchema),
+    follow: oc
+      .meta(access(seeing))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/comment-threads/{threadId}/follow',
+        description:
+          'Follows or unfollows a thread for the caller. Whoever starts a thread, writes in it or is mentioned in it follows it, unless they unfollowed'
+      })
+      .input(threadParam.extend({ following: z.boolean() }))
+      .output(commentThreadSchema),
+    getNotificationLevel: oc
+      .meta(access({ ...seeing, entity: ['entityId'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{entityId}/comment-notifications',
+        description:
+          'How much of the comment activity on the record the caller is told about; `all` until they choose'
+      })
+      .input(entityParam)
+      .output(z.object({ level: commentNotificationLevelSchema })),
+    setNotificationLevel: oc
+      .meta(access({ ...seeing, entity: ['entityId'] }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/entities/{entityId}/comment-notifications',
+        description:
+          'Chooses how much of the comment activity on the record the caller is told about. Where it is sent, the inbox or email, follows their notification preferences'
+      })
+      .input(entityParam.extend({ level: commentNotificationLevelSchema }))
+      .output(z.object({ level: commentNotificationLevelSchema })),
     setResolved: oc
       .meta(access(seeing))
       .route({ method: 'POST', path: '/workspaces/{workspace}/comment-threads/{threadId}/resolve' })

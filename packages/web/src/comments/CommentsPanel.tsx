@@ -17,7 +17,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { Avatar } from './Avatar';
 import { CommentComposer } from './CommentComposer';
 import styles from './Comments.module.css';
-import { useStartThread } from './commentQueries';
+import { notificationLevelQuery, useSetNotificationLevel, useStartThread } from './commentQueries';
 import { CommentTargetPicker } from './CommentTargetPicker';
 import { type CommentTarget, isComplete, targetFromSelection } from './commentTarget';
 import { CommentThreadView } from './CommentThreadView';
@@ -77,6 +77,8 @@ export const CommentsPanel = ({
   const user = useQuery(currentUserQuery);
   const attribute = attributes.find(candidate => candidate.id === selection);
   const cell = attribute ? cellOf(attribute) : undefined;
+  const level = useQuery(notificationLevelQuery(workspace, entityId));
+  const setLevel = useSetNotificationLevel(workspace, entityId);
   const start = useStartThread(workspace);
   const [target, setTarget] = useState<CommentTarget>(() =>
     targetFromSelection(selection, entityId, attributes, cellOf)
@@ -337,6 +339,29 @@ export const CommentsPanel = ({
             disabled={!isComplete(target, attributes)}
             onSubmit={(message, done) => start.mutate({ ...message, target }, { onSuccess: done })}
           />
+        </div>
+
+        <div className={styles.notifyLevel}>
+          <label>
+            <span className={styles.eyebrow}>{t('comments.notifyMe')}</span>{' '}
+            <select
+              value={level.data?.level ?? 'all'}
+              disabled={level.data === undefined || setLevel.isPending}
+              onChange={event =>
+                setLevel.mutate(event.target.value as 'all' | 'mentions' | 'nothing')
+              }
+            >
+              <option value="all">{t('comments.levelAll')}</option>
+              <option value="mentions">{t('comments.levelMentions')}</option>
+              <option value="nothing">{t('comments.levelNothing')}</option>
+            </select>
+          </label>
+          <span className={styles.meta}>
+            {t(`comments.levelHint_${level.data?.level ?? 'all'}`)}{' '}
+            <Link to="/$workspace/account" params={{ workspace }}>
+              {t('comments.notificationPreferences')}
+            </Link>
+          </span>
         </div>
 
         <div className={styles.filters}>

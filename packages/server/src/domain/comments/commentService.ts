@@ -1,7 +1,11 @@
 import type { ValueScope } from '../values/valueScope';
 import { notify as deliver } from '../notifications/notify';
 import { randomUUID } from 'node:crypto';
-import type { Comment, CommentThread } from '@hyllahq/api-types/commentsContract';
+import type {
+  Comment,
+  CommentNotificationLevel,
+  CommentThread
+} from '@hyllahq/api-types/commentsContract';
 import { type Access, authorize } from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -200,6 +204,29 @@ export const toApiThreads = async (
     };
   };
   const currents = await Promise.all(threads.map(currentOf));
+  const followers = Map.groupBy(
+    (await db.comments.listFollowers(threads.map(thread => thread.id))).filter(
+      follower => follower.following
+    ),
+    follower => follower.thread_id
+  );
+  const audiences = new Map<string, ReturnType<typeof audienceOf>>();
+  const audienceOfThread = (thread: CommentThreadDb) => {
+    const value = discussedValue(thread);
+    const key = [thread.entity_id, value?.attributeId, value?.locale].join('|');
+    if (!audiences.has(key)) {
+      audiences.set(key, audienceOf(db, thread.workspace_id, thread.entity_id, value));
+    }
+    return audiences.get(key)!;
+  };
+  const followersOf = await Promise.all(
+    threads.map(async thread => {
+      const list = followers.get(thread.id) ?? [];
+      if (list.length === 0) return list;
+      const audience = await audienceOfThread(thread);
+      return list.filter(follower => audience.has(follower.user_id));
+    })
+  );
   return threads.map((thread, index) => ({
     id: thread.id,
     entity_id: thread.entity_id,
@@ -217,7 +244,11 @@ export const toApiThreads = async (
         ? null
         : { value: thread.value_snapshot.value, source: thread.value_snapshot.source },
     current_value: currents[index] ?? null,
-    comments: (comments.get(thread.id) ?? []).map(toComment)
+    comments: (comments.get(thread.id) ?? []).map(toComment),
+    followers: (followersOf[index] ?? [])
+      .map(follower => person(follower.user_id))
+      .filter(follower => follower !== null),
+    following: (followersOf[index] ?? []).some(follower => follower.user_id === viewer.userId)
   }));
 };
 
@@ -241,8 +272,8 @@ export const listThreads = async (db: DatabaseAdapter, viewer: Viewer, entityId:
 };
 
 /**
- * Tells the people mentioned, and those who wrote in the thread before, about a comment. Only
- * those in the audience hear of it, and never its author.
+ * Tells the people mentioned, and those who follow the thread, about a comment, as far as each
+ * chose for the record. Only those in the audience hear of it, and never its author.
  */
 const notify = async (
   db: DatabaseAdapter,
@@ -252,13 +283,12 @@ const notify = async (
 ) => {
   const workspace = thread.workspace_id;
   const recipients = new Map<string, 'comment.mention' | 'comment.reply'>();
-  for (const earlier of await db.comments.listComments([thread.id])) {
-    if (earlier.author !== null && earlier.id !== comment.id) {
-      recipients.set(earlier.author, 'comment.reply');
-    }
+  for (const follower of await db.comments.listFollowers([thread.id])) {
+    if (follower.following) recipients.set(follower.user_id, 'comment.reply');
   }
   for (const userId of comment.mentions) recipients.set(userId, 'comment.mention');
   if (comment.author !== null) recipients.delete(comment.author);
+  const levels = await db.comments.listNotificationLevels(workspace, thread.entity_id);
 
   const author = comment.author === null ? null : await db.auth.getUser(comment.author);
   const excerpt =
@@ -268,6 +298,8 @@ const notify = async (
   for (const [userId, kind] of recipients) {
     const recipient = audience.get(userId);
     if (!recipient) continue;
+    const level = levels.get(userId) ?? 'all';
+    if (level === 'nothing' || (level === 'mentions' && kind === 'comment.reply')) continue;
     const reaches = await valueReachesOf(db, recipient.access, workspace, [thread.entity_id]);
     const titles = await readTitles(db, workspace, [thread.entity_id], reaches);
     const params: NotificationParams = {
@@ -322,6 +354,10 @@ const addComment = async (
     created_at: at
   };
   await db.comments.insertComment(comment);
+  // Writing in a thread, or being mentioned in it, follows it unless the person unfollowed
+  for (const userId of [viewer.userId, ...mentions]) {
+    await db.comments.setFollowing(thread.id, userId, true, at, true);
+  }
   await notify(db, thread, comment, audience);
 };
 
@@ -445,3 +481,39 @@ export const setThreadResolved = async (
     await tx.comments.updateThread(updated);
     return (await toApiThreads(tx, viewer, [updated]))[0]!;
   });
+
+export const setThreadFollowing = async (
+  db: DatabaseAdapter,
+  viewer: Viewer,
+  threadId: string,
+  following: boolean
+) =>
+  db.core.transaction(async tx => {
+    const thread = await loadThread(tx, viewer, threadId);
+    await tx.comments.setFollowing(thread.id, viewer.userId, following, new Date(), false);
+    return (await toApiThreads(tx, viewer, [thread]))[0]!;
+  });
+
+/** How much of the comment activity on a record the viewer is told about. */
+export const getNotificationLevel = async (
+  db: DatabaseAdapter,
+  viewer: Viewer,
+  entityId: string
+): Promise<CommentNotificationLevel> => {
+  if ((await db.entities.getEntity(viewer.workspaceId, entityId)) === null) {
+    throw new ORPCError('NOT_FOUND', { message: 'Entity not found' });
+  }
+  const levels = await db.comments.listNotificationLevels(viewer.workspaceId, entityId);
+  return levels.get(viewer.userId) ?? 'all';
+};
+
+export const setNotificationLevel = async (
+  db: DatabaseAdapter,
+  viewer: Viewer,
+  entityId: string,
+  level: CommentNotificationLevel
+) => {
+  await getNotificationLevel(db, viewer, entityId);
+  await db.comments.setNotificationLevel(viewer.workspaceId, entityId, viewer.userId, level);
+  return level;
+};

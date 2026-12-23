@@ -49409,6 +49409,29 @@
                           ]
                         },
                         "description": "Oldest first"
+                      },
+                      "followers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        "description": "The people who follow the thread and can still see it"
+                      },
+                      "following": {
+                        "type": "boolean",
+                        "description": "Whether the caller follows the thread"
                       }
                     },
                     "required": [
@@ -49425,7 +49448,9 @@
                       "resolved_by",
                       "value_when_commented",
                       "current_value",
-                      "comments"
+                      "comments",
+                      "followers",
+                      "following"
                     ],
                     "description": "A discussion of a record, or of one of its values"
                   }
@@ -49803,6 +49828,29 @@
                         ]
                       },
                       "description": "Oldest first"
+                    },
+                    "followers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      },
+                      "description": "The people who follow the thread and can still see it"
+                    },
+                    "following": {
+                      "type": "boolean",
+                      "description": "Whether the caller follows the thread"
                     }
                   },
                   "required": [
@@ -49819,7 +49867,9 @@
                     "resolved_by",
                     "value_when_commented",
                     "current_value",
-                    "comments"
+                    "comments",
+                    "followers",
+                    "following"
                   ],
                   "description": "A discussion of a record, or of one of its values"
                 }
@@ -50219,6 +50269,29 @@
                       },
                       "description": "Oldest first"
                     },
+                    "followers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      },
+                      "description": "The people who follow the thread and can still see it"
+                    },
+                    "following": {
+                      "type": "boolean",
+                      "description": "Whether the caller follows the thread"
+                    },
                     "entity_type_id": {
                       "type": "string"
                     },
@@ -50242,6 +50315,8 @@
                     "value_when_commented",
                     "current_value",
                     "comments",
+                    "followers",
+                    "following",
                     "entity_type_id",
                     "record_title"
                   ]
@@ -50597,6 +50672,29 @@
                         ]
                       },
                       "description": "Oldest first"
+                    },
+                    "followers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      },
+                      "description": "The people who follow the thread and can still see it"
+                    },
+                    "following": {
+                      "type": "boolean",
+                      "description": "Whether the caller follows the thread"
                     }
                   },
                   "required": [
@@ -50613,9 +50711,518 @@
                     "resolved_by",
                     "value_when_commented",
                     "current_value",
-                    "comments"
+                    "comments",
+                    "followers",
+                    "following"
                   ],
                   "description": "A discussion of a record, or of one of its values"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/comment-threads/{threadId}/follow": {
+      "post": {
+        "operationId": "comments.follow",
+        "description": "Follows or unfollows a thread for the caller. Whoever starts a thread, writes in it or is mentioned in it follows it, unless they unfollowed\n\nAccess: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "following": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "following"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "entity_id": {
+                      "type": "string"
+                    },
+                    "attribute_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null for a thread on the record itself"
+                    },
+                    "locale": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                    },
+                    "catalog": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                    },
+                    "channel": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                    },
+                    "created_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "resolved_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "resolved_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "value_when_commented": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "value": {},
+                            "source": {
+                              "type": "string",
+                              "description": "The source that wrote the value, such as `ui` or `import:erp`"
+                            }
+                          },
+                          "required": [
+                            "source"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The value the thread was started about; null for a thread on a record, on a field that had no value, and from before this was kept"
+                    },
+                    "current_value": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "value": {},
+                            "source": {
+                              "type": "string",
+                              "description": "The source that wrote the value, such as `ui` or `import:erp`"
+                            },
+                            "from_entity_id": {
+                              "type": "string",
+                              "description": "The record that holds the value; an ancestor when inherited"
+                            },
+                            "changed": {
+                              "type": "boolean",
+                              "description": "True when the value is not the one the thread was started about"
+                            },
+                            "changed_by": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Who last changed the value after the thread was started; null when unknown"
+                            },
+                            "changed_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "When the value last changed after the thread was started"
+                            },
+                            "sits": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "levels": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The names of the levels below the model, named by their axes"
+                                    },
+                                    "level": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "The level the value is set on: 0 for the model, 1 for the first of `levels`"
+                                    },
+                                    "reach": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "The variants that take the value from the holder"
+                                    }
+                                  },
+                                  "required": [
+                                    "levels",
+                                    "level",
+                                    "reach"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Where the value sits in the variant tree; null when the record is not in one"
+                            }
+                          },
+                          "required": [
+                            "source",
+                            "from_entity_id",
+                            "changed",
+                            "changed_by",
+                            "changed_at",
+                            "sits"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The value now, as the caller sees it; null when the thread is not on a value or the value is gone"
+                    },
+                    "comments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ]
+                            },
+                            "description": "The people mentioned as `@name` in the body"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "author",
+                          "body",
+                          "mentions",
+                          "created_at"
+                        ]
+                      },
+                      "description": "Oldest first"
+                    },
+                    "followers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      },
+                      "description": "The people who follow the thread and can still see it"
+                    },
+                    "following": {
+                      "type": "boolean",
+                      "description": "Whether the caller follows the thread"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entity_id",
+                    "attribute_id",
+                    "locale",
+                    "catalog",
+                    "channel",
+                    "created_by",
+                    "created_at",
+                    "updated_at",
+                    "resolved_at",
+                    "resolved_by",
+                    "value_when_commented",
+                    "current_value",
+                    "comments",
+                    "followers",
+                    "following"
+                  ],
+                  "description": "A discussion of a record, or of one of its values"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{entityId}/comment-notifications": {
+      "get": {
+        "operationId": "comments.getNotificationLevel",
+        "description": "How much of the comment activity on the record the caller is told about; `all` until they choose\n\nAccess: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "level": {
+                      "enum": [
+                        "all",
+                        "mentions",
+                        "nothing"
+                      ],
+                      "type": "string",
+                      "description": "How much of a record's comment activity the caller is told about: `all` for every reply in threads they follow and mentions, `mentions` for mentions only, `nothing`"
+                    }
+                  },
+                  "required": [
+                    "level"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "comments.setNotificationLevel",
+        "description": "Chooses how much of the comment activity on the record the caller is told about. Where it is sent, the inbox or email, follows their notification preferences\n\nAccess: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "enum": [
+                      "all",
+                      "mentions",
+                      "nothing"
+                    ],
+                    "type": "string",
+                    "description": "How much of a record's comment activity the caller is told about: `all` for every reply in threads they follow and mentions, `mentions` for mentions only, `nothing`"
+                  }
+                },
+                "required": [
+                  "level"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "level": {
+                      "enum": [
+                        "all",
+                        "mentions",
+                        "nothing"
+                      ],
+                      "type": "string",
+                      "description": "How much of a record's comment activity the caller is told about: `all` for every reply in threads they follow and mentions, `mentions` for mentions only, `nothing`"
+                    }
+                  },
+                  "required": [
+                    "level"
+                  ]
                 }
               }
             }
@@ -50957,6 +51564,29 @@
                         ]
                       },
                       "description": "Oldest first"
+                    },
+                    "followers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      },
+                      "description": "The people who follow the thread and can still see it"
+                    },
+                    "following": {
+                      "type": "boolean",
+                      "description": "Whether the caller follows the thread"
                     }
                   },
                   "required": [
@@ -50973,7 +51603,9 @@
                     "resolved_by",
                     "value_when_commented",
                     "current_value",
-                    "comments"
+                    "comments",
+                    "followers",
+                    "following"
                   ],
                   "description": "A discussion of a record, or of one of its values"
                 }
