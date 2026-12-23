@@ -104,6 +104,12 @@ for (const { driver, create, skip } of databases) {
 
       expect(await db.comments.listThreads('default', first)).toEqual([older, newer]);
       expect(await db.comments.listThreads('default', second)).toEqual([]);
+      expect(await db.comments.listThreadsForEntities('default', [first, second])).toEqual([
+        older,
+        newer
+      ]);
+      expect(await db.comments.listThreadsForEntities('default', [second])).toEqual([]);
+      expect(await db.comments.listThreadsForEntities('default', [])).toEqual([]);
       expect(await db.comments.listComments([older.id, newer.id])).toEqual([opening, reply]);
       expect(await db.comments.listComments([])).toEqual([]);
     });

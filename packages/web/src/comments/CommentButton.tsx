@@ -48,7 +48,7 @@ export const CommentMarker = ({
     className={styles.marker}
     data-active={open > 0 || undefined}
     aria-label={`${t('comments.comment')}: ${label}. ${t('comments.count', { count: open })}`}
-    title={t('comments.count', { count: open })}
+    title={`${t('comments.count', { count: open })} · ${t('comments.shortcut')}`}
     onClick={onShow}
   >
     <CommentIcon />

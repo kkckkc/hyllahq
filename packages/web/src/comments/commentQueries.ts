@@ -1,6 +1,7 @@
 import type { CommentNotificationLevel } from '@hyllahq/api-types/commentsContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
+import type { CommentTarget } from './commentTarget';
 
 const POLL_MS = 60_000;
 
@@ -43,24 +44,20 @@ const useInvalidateComments = (workspace: string) => {
 
 export type CommentMessage = { body: string; mentions: string[] };
 
-export const useStartThread = (
-  workspace: string,
-  entityId: string,
-  on: { attributeId: string | null; locale: string; catalog: string; channel: string }
-) => {
+export const useStartThread = (workspace: string) => {
   const invalidate = useInvalidateComments(workspace);
   return useMutation({
-    mutationFn: (message: CommentMessage) =>
+    mutationFn: ({ target, ...message }: CommentMessage & { target: CommentTarget }) =>
       api.comments.create({
         workspace,
-        entityId,
-        ...(on.attributeId === null
+        entityId: target.entityId,
+        ...(target.attributeId === null
           ? {}
           : {
-              attribute_id: on.attributeId,
-              locale: on.locale,
-              catalog: on.catalog,
-              channel: on.channel
+              attribute_id: target.attributeId,
+              locale: target.locale,
+              catalog: target.catalog,
+              channel: target.channel
             }),
         ...message
       }),

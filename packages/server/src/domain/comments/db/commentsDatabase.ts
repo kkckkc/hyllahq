@@ -45,6 +45,11 @@ export type CommentsDatabase = {
   getThread(workspaceId: string, id: string): Promise<CommentThreadDb | null>;
   /** The threads of a record, oldest first. */
   listThreads(workspaceId: string, entityId: string): Promise<CommentThreadDb[]>;
+  /** The threads of the records, oldest first. */
+  listThreadsForEntities(
+    workspaceId: string,
+    entityIds: readonly string[]
+  ): Promise<CommentThreadDb[]>;
   insertComment(comment: CommentDb): Promise<void>;
   /** The comments of the threads, oldest first. */
   listComments(threadIds: readonly string[]): Promise<CommentDb[]>;

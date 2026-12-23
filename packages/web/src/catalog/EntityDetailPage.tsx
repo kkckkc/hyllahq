@@ -151,6 +151,7 @@ export const EntityDetailPage = ({
   focus = {},
   comments,
   thread,
+  compose = false,
   draftId,
   version
 }: {
@@ -172,6 +173,8 @@ export const EntityDetailPage = ({
   comments?: string | undefined;
   /** The comment thread to show, such as from the inbox. */
   thread?: string | undefined;
+  /** Put the cursor in the new comment, as when `c` is pressed on a field. */
+  compose?: boolean;
   draftId?: string | undefined;
   /** The version the history tab shows read-only, in place of the list of versions. */
   version?: number | undefined;
@@ -483,7 +486,7 @@ export const EntityDetailPage = ({
   const [nextFamily, setNextFamily] = useState<string | null>(null);
 
   const threads = useQuery(entityThreadsQuery(workspace, entityId)).data ?? [];
-  const showComments = (selection: string, threadId?: string) =>
+  const showComments = (selection: string, threadId?: string, composing = false) =>
     void navigate({
       to: '/$workspace/catalog/$entityTypeId/$entityId',
       params: { workspace, entityTypeId, entityId },
@@ -492,15 +495,17 @@ export const EntityDetailPage = ({
         tab: 'comments',
         ...focus,
         comments: selection,
-        ...(threadId === undefined ? {} : { thread: threadId })
+        ...(threadId === undefined ? {} : { thread: threadId }),
+        ...(composing ? { compose: '1' } : {})
       },
       replace: true
     });
   const commentsOf = (attribute: Attribute) => {
     const cell = valueCell(attribute, locale ?? '*', scope);
     return {
-      open: openCount(threads.filter(item => isAtValue(item, attribute.id, cell))),
-      onShow: () => showComments(attribute.id)
+      open: openCount(threads.filter(item => isAtValue(item, entityId, attribute.id, cell))),
+      onShow: () => showComments(attribute.id),
+      onStart: () => showComments(attribute.id, undefined, true)
     };
   };
 
@@ -1111,6 +1116,11 @@ export const EntityDetailPage = ({
               attributes={attributes.data ?? []}
               catalogs={catalogs.data ?? []}
               channels={channelList}
+              locales={localeList}
+              treeItems={inTree ? treeItems : []}
+              fieldAttributes={familyAttributes.flatMap(section => section.attributes)}
+              defaultLocale={locale ?? localeList[0]?.code ?? '*'}
+              compose={compose}
               cellOf={attribute => valueCell(attribute, locale, scope)}
               onShowAll={() => showComments('all')}
             />
@@ -1400,6 +1410,7 @@ export const EntityDetailPage = ({
                     ? threads.filter(item =>
                         isAtValue(
                           item,
+                          entityId,
                           selectedAttribute.id,
                           valueCell(selectedAttribute, locale ?? '*', scope)
                         )

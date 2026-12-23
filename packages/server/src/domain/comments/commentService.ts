@@ -13,7 +13,7 @@ import { english } from '../../i18n/translator';
 import type { UserDbResult } from '../auth/db/authDatabase';
 import { requireWritableEntity } from '../merges/mergedRecords';
 import { type NotificationParams, notificationText } from '../notifications/notificationParams';
-import { type ReadValue, readValues } from '../values/valueService';
+import { type ReadValue, readValues, subtree } from '../values/valueService';
 import { toApi, toStored } from '../values/valuesOrpc';
 import { readTitles } from '../variants/variantTree';
 import { toAccess } from '../workspace/access';
@@ -256,9 +256,19 @@ export const listThreads = async (db: DatabaseAdapter, viewer: Viewer, entityId:
   if ((await db.entities.getEntity(viewer.workspaceId, entityId)) === null) {
     throw new ORPCError('NOT_FOUND', { message: 'Entity not found' });
   }
-  const reaches = await threadReach(db, viewer, entityId);
-  const threads = await db.comments.listThreads(viewer.workspaceId, entityId);
-  return toApiThreads(db, viewer, threads.filter(reaches));
+  const threads = await db.comments.listThreadsForEntities(
+    viewer.workspaceId,
+    await subtree(db, viewer.workspaceId, entityId)
+  );
+  const reach = new Map<string, Awaited<ReturnType<typeof threadReach>>>();
+  const visible: CommentThreadDb[] = [];
+  for (const thread of threads) {
+    if (!reach.has(thread.entity_id)) {
+      reach.set(thread.entity_id, await threadReach(db, viewer, thread.entity_id));
+    }
+    if (reach.get(thread.entity_id)!(thread)) visible.push(thread);
+  }
+  return toApiThreads(db, viewer, visible);
 };
 
 /**

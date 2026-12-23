@@ -59,3 +59,57 @@ test('discusses a value from the record page and the inbox', async ({ page, brow
   await expect(other.getByRole('region', { name: 'Comments' })).toContainText('Yes, it is.');
   await context.close();
 });
+
+test('starts a thread on a variant and a field from the composer, and lists it with the model', async ({
+  page
+}) => {
+  const stamp = Date.now();
+  const send = async (path: string, data: unknown) => {
+    const response = await page.request.post(`${base}/${path}`, { data });
+    await expect(response).toBeOK();
+    return (await response.json()) as { id: string; default_family_id: string };
+  };
+  const group = await send('attribute-groups', { code: `cmt_${stamp}`, label: `Cmt ${stamp}` });
+  const attribute = async (code: string) =>
+    (
+      await send('attributes', {
+        code: `cmt_${code}_${stamp}`,
+        label: `Cmt ${code}`,
+        type: 'text',
+        config: {},
+        group_ids: [group.id]
+      })
+    ).id;
+  const colour = await attribute('colour');
+  await attribute('note');
+  const type = await send('entity-types', {
+    code: `cmt_item_${stamp}`,
+    label: 'Cmt item',
+    base_group_ids: [group.id]
+  });
+  const definition = await send(`families/${type.default_family_id}/variant-definitions`, {
+    code: `cmt_colour_${stamp}`,
+    label: 'Colour',
+    levels: [{ axes: [colour], attributes: [] }]
+  });
+  const root = await send('entities', {
+    entity_type_id: type.id,
+    variant_definition_id: definition.id
+  });
+  await send('entities', {
+    entity_type_id: type.id,
+    parent_id: root.id,
+    axis_values: { [colour]: 'Red' }
+  });
+
+  await page.goto(`/default/catalog/${type.id}/${root.id}?tab=comments`);
+  const panel = page.getByRole('region', { name: 'Comments' });
+  await panel.getByRole('button', { name: 'Variant', exact: true }).click();
+  await panel.getByRole('combobox', { name: /^New comment on/ }).fill('Is red right?');
+  await panel.getByRole('button', { name: 'Comment', exact: true }).click();
+  await expect(panel.getByRole('article')).toContainText('Is red right?');
+  await expect(panel.getByRole('article')).toContainText('Variant');
+  await expect(
+    panel.getByRole('group', { name: 'On' }).getByRole('button', { name: /^Variant 1/ })
+  ).toBeVisible();
+});

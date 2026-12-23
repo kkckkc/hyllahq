@@ -319,6 +319,43 @@ describe('comment threads', () => {
     expect((await started(anna, onName())).current_value?.sits).toBeNull();
   });
 
+  it('lists the threads of the variants below a record, and only those the reader can see', async () => {
+    const colour = (
+      await ok<{ id: string }>('POST', `${base}/attributes`, {
+        code: 'colour',
+        label: 'colour',
+        type: 'text',
+        config: {},
+        group_ids: [techGroup]
+      })
+    ).id;
+    const definition = await ok<{ id: string }>(
+      'POST',
+      `${base}/families/${familyId}/variant-definitions`,
+      { code: 'by_colour', label: 'By colour', levels: [{ axes: [colour], attributes: [] }] }
+    );
+    const entity = async (body: Record<string, unknown>) =>
+      (await ok<{ id: string }>('POST', `${base}/entities`, { entity_type_id: typeId, ...body }))
+        .id;
+    const root = await entity({ variant_definition_id: definition.id });
+    const red = await entity({ parent_id: root, axis_values: { [colour]: 'Red' } });
+    await ok('PUT', `${base}/entities/${root}/values/${nameId}/sv/*/*`, { value: 'Jacka' });
+
+    const onModel = await started(anna, {}, root);
+    const onVariant = await started(anna, {}, red);
+    const fieldOnVariant = await started(anna, onName(), red);
+    // The value is inherited from the model
+    expect(fieldOnVariant.value_when_commented?.value).toBe('Jacka');
+
+    const idsOf = async (id: string, user = anna) =>
+      (await ok<CommentThread[]>('GET', threadsPath(id), undefined, user.cookie)).map(t => t.id);
+    expect(await idsOf(root)).toEqual([onModel.id, onVariant.id, fieldOnVariant.id]);
+    expect(await idsOf(red)).toEqual([onVariant.id, fieldOnVariant.id]);
+
+    await limit(bo, { locales: ['en'] });
+    expect(await idsOf(root, bo)).toEqual([onModel.id, onVariant.id]);
+  });
+
   it('keeps no value for a thread on a record or on a field without one', async () => {
     const onRecord = await started(anna);
     expect(onRecord.value_when_commented).toBeNull();
