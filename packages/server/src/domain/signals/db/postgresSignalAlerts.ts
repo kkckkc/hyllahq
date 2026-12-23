@@ -80,7 +80,7 @@ export class PostgresSignalAlertsDatabase
     await this.sql`
       INSERT INTO signal_alert_state ${this.sql(states.map(state => ({ ...state })))}
       ON CONFLICT (rule_id, entity_id, locale) DO UPDATE SET
-        breached = excluded.breached, date = excluded.date
+        breached = excluded.breached, baseline = excluded.baseline, date = excluded.date
     `.catch(normalizePostgresError);
   }
 }

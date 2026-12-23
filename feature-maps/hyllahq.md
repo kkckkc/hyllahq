@@ -1288,10 +1288,11 @@
 
     - @id:hh.integration.channel-signal-alerts
       Administrators set alerts per channel: a signal, optionally one market, the point where it counts as a problem
-      (a value past a threshold, or listing statuses) and the people to tell. When a record's latest signal crosses
-      into the problem, they are told in the inbox, with a link to the record's Signals tab. A record is told about
-      once, and again only after it has recovered and crossed anew; many records crossing in one report give one
-      notification. Alerts can be paused.
+      (a value past a threshold, a drop by a percentage or a number of search rank places from the previous value, or
+      listing statuses) and the people to tell. When a record's latest signal crosses into the problem, they are told
+      in the inbox, with a link to the record's Signals tab and, for a drop, the value before. A record is told about
+      once, and again only after it has recovered (after a drop, come back within the limit of the value before it)
+      and crossed anew; many records crossing in one report give one notification. Alerts can be paused.
 
     - @id:hh.integration.external-identifiers
       Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system. Only the

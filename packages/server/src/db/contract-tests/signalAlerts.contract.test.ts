@@ -122,17 +122,22 @@ for (const { driver, create, skip } of databases) {
         entity_id: first,
         locale: '',
         breached: true,
+        baseline: 4.5,
         date: '2026-03-01'
       };
       await db.signalAlerts.saveAlertStates([state, { ...state, entity_id: second }]);
-      await db.signalAlerts.saveAlertStates([{ ...state, breached: false, date: '2026-03-02' }]);
+      await db.signalAlerts.saveAlertStates([
+        { ...state, breached: false, baseline: null, date: '2026-03-02' }
+      ]);
 
       const states = await db.signalAlerts.listAlertStates([saved.id], [first, second]);
       expect(states).toHaveLength(2);
       expect(states.find(item => item.entity_id === first)).toMatchObject({
         breached: false,
+        baseline: null,
         date: '2026-03-02'
       });
+      expect(states.find(item => item.entity_id === second)).toMatchObject({ baseline: 4.5 });
       expect(await db.signalAlerts.listAlertStates([], [first])).toEqual([]);
 
       await db.signalAlerts.deleteAlertRule('default', 'web', saved.id);

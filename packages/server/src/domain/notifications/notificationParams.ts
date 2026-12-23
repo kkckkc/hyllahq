@@ -51,6 +51,8 @@ export type NotificationParams =
       channel: string;
       kind: SignalKind;
       value: number | string;
+      /** The value before, when the alert is about a change. */
+      previous?: number;
       /** How many records crossed in one report. */
       count: number;
     }
@@ -214,26 +216,32 @@ export const notificationText = (
       };
     case 'signal.alert': {
       const kind = t(`notification.signalKind_${params.kind}`);
-      const value =
-        typeof params.value === 'string'
-          ? t(`notification.signalStatus_${params.value}` as MessageKey)
+      const valueText = (value: number | string) =>
+        typeof value === 'string'
+          ? t(`notification.signalStatus_${value}` as MessageKey)
           : params.kind === 'return_rate'
-            ? `${format.number(params.value * 100)} %`
-            : format.number(params.value);
+            ? `${format.number(value * 100)} %`
+            : format.number(value);
+      const one = {
+        record: params.record,
+        channel: params.channel,
+        kind,
+        value: valueText(params.value)
+      };
+      const title = () => {
+        if (params.count > 1) {
+          return t('notification.signalAlertMany', {
+            channel: params.channel,
+            kind,
+            count: params.count
+          });
+        }
+        return params.previous === undefined
+          ? t('notification.signalAlert', one)
+          : t('notification.signalAlertChange', { ...one, previous: valueText(params.previous) });
+      };
       return {
-        title:
-          params.count > 1
-            ? t('notification.signalAlertMany', {
-                channel: params.channel,
-                kind,
-                count: params.count
-              })
-            : t('notification.signalAlert', {
-                record: params.record,
-                channel: params.channel,
-                kind,
-                value
-              }),
+        title: title(),
         body: t(
           params.count > 1 ? 'notification.signalAlertManyBody' : 'notification.signalAlertBody'
         )
