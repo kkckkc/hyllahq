@@ -218,6 +218,16 @@ export const entitySearchFilterShape = {
     )
 };
 
+/** Which archived records a list narrows to: those that may be deleted, or await delisting. */
+export const archiveStateSchema = z.enum(['deletable', 'pending']);
+export type ArchiveState = z.infer<typeof archiveStateSchema>;
+
+const archiveStateShape = {
+  archive_state: archiveStateSchema
+    .optional()
+    .describe('Only archived records that can be deleted, or are waiting to be delisted')
+};
+
 export const entitySearchFilterSchema = z.object(entitySearchFilterShape);
 export type EntitySearchFilterInput = z.infer<typeof entitySearchFilterSchema>;
 
@@ -383,6 +393,7 @@ export const entitiesContract = {
         workspaceParam.extend({
           entity_type_id: z.string(),
           ...entitySearchFilterShape,
+          ...archiveStateShape,
           attribute_ids: z
             .string()
             .transform(splitList)
@@ -416,6 +427,7 @@ export const entitiesContract = {
         workspaceParam.extend({
           entity_type_id: z.string(),
           ...entitySearchFilterShape,
+          ...archiveStateShape,
           facet_ids: z
             .string()
             .transform(splitList)

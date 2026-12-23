@@ -32467,6 +32467,21 @@
             "allowReserved": true
           },
           {
+            "name": "archive_state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "deletable",
+                "pending"
+              ],
+              "type": "string",
+              "description": "Only archived records that can be deleted, or are waiting to be delisted"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "attribute_ids",
             "in": "query",
             "required": false,
@@ -32987,6 +33002,21 @@
               ],
               "type": "string",
               "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "archive_state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "deletable",
+                "pending"
+              ],
+              "type": "string",
+              "description": "Only archived records that can be deleted, or are waiting to be delisted"
             },
             "allowEmptyValue": true,
             "allowReserved": true

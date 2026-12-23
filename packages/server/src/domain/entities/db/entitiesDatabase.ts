@@ -92,6 +92,8 @@ export type ValueReachFilter = {
 
 export type EntityMatchFilter = {
   entity_type_id: string;
+  /** Only these records. */
+  ids?: readonly string[];
   /** Matches the id, external identifiers and active text values, ignoring case. */
   q?: string;
   status?: EntityStatus;

@@ -276,3 +276,10 @@
 .recordCell {
   padding-inline-start: 0.625rem;
 }
+
+/* The row menu takes only what its button needs */
+.menuCell {
+  width: 1%;
+  padding-inline: 0 0.5rem;
+  text-align: end;
+}

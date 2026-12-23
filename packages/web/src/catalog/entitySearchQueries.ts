@@ -1,13 +1,16 @@
-import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import type { ArchiveState, EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 
 export const PAGE_SIZE = 25;
 
+/** The filter of a list, which can also narrow archived records by their state of deletion. */
+export type ListFilter = EntitySearchFilterInput & { archive_state?: ArchiveState };
+
 export type EntitySearch = {
   entityTypeId: string;
   /** What the list is narrowed to */
-  filter: EntitySearchFilterInput;
+  filter: ListFilter;
   /** The attribute columns to show, instead of the key attributes */
   attributeIds?: readonly string[];
   page: number;
@@ -36,7 +39,7 @@ export const entitySearchQuery = (
 export const entityFacetQuery = (
   workspace: string,
   entityTypeId: string,
-  filter: EntitySearchFilterInput,
+  filter: ListFilter,
   facetId: string
 ) =>
   queryOptions({

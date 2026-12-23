@@ -544,7 +544,10 @@
       the last ones picked. Saving, proposing and discarding changes sit in a bar at the bottom.
 
     - @id:hh.catalog.lifecycle
-      Users can set a record's status (draft, active, archived), change its family, and delete it.
+      Users can set a record's status (draft, active, archived), change its family, and delete it, from the record or from
+      the row menu in the list. Archived records can be narrowed to those that can be deleted and those waiting to be
+      delisted, and restored from the row menu. A record a channel received can be deleted only once it is delisted and
+      has stayed archived for the period administrators set under the deletion rules.
 
     - @id:hh.catalog.variants
       Records can form variant trees with inherited values, a Variants tab that lists the tree as a grid
