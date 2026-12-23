@@ -10,7 +10,6 @@ import type {
   BulkSelection,
   BulkSkipReason
 } from '@hyllahq/api-types/bulkActionsContract';
-import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -20,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm, DialogSecondary } from '@hyllahq/components/DialogButtons';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -156,11 +156,9 @@ export const BulkActionDialog = ({
               </p>
             </DialogBody>
             <DialogActions>
-              <Button variant="outline" tone="neutral" onClick={onClose}>
-                {t('common.close')}
-              </Button>
+              <DialogCancel onClick={onClose}>{t('common.close')}</DialogCancel>
               <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: start.data.id }}>
-                <Button>{t('catalog.openInJobs')}</Button>
+                <DialogConfirm>{t('catalog.openInJobs')}</DialogConfirm>
               </Link>
             </DialogActions>
           </>
@@ -379,12 +377,8 @@ export const BulkActionDialog = ({
               )}
             </DialogBody>
             <DialogActions>
-              <Button variant="outline" tone="neutral" onClick={onClose}>
-                {t('common.cancel')}
-              </Button>
-              <Button
-                variant="outline"
-                tone="neutral"
+              <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+              <DialogSecondary
                 disabled={action === null || preview.isPending}
                 onClick={() => {
                   start.reset();
@@ -392,8 +386,8 @@ export const BulkActionDialog = ({
                 }}
               >
                 {preview.isPending ? t('catalog.checking') : t('common.preview')}
-              </Button>
-              <Button
+              </DialogSecondary>
+              <DialogConfirm
                 disabled={
                   shown === null ||
                   // With everything examined, a preview without changes means there are none
@@ -409,7 +403,7 @@ export const BulkActionDialog = ({
                         records: t('catalog.recordCount', { count: shown.records })
                       })
                     : t('catalog.run')}
-              </Button>
+              </DialogConfirm>
             </DialogActions>
           </>
         )}

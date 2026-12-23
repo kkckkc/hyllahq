@@ -1,0 +1,5 @@
+@layer components {
+  .remove {
+    margin-inline-end: auto;
+  }
+}

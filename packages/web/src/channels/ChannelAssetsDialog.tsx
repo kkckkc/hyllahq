@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
@@ -295,12 +296,10 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
         )}
       </DialogBody>
       <DialogActions>
-        <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
+        <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+        <DialogConfirm type="submit" disabled={save.isPending}>
           {t('common.save')}
-        </Button>
+        </DialogConfirm>
       </DialogActions>
     </DialogForm>
   );

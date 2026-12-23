@@ -6,7 +6,6 @@ import {
   type TaskDetail,
   type TaskSelection
 } from '@hyllahq/api-types/tasksContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -16,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import {
   Combobox,
   ComboboxContent,
@@ -167,18 +167,12 @@ export const TaskAssignmentDialog = ({
             </div>
           </DialogBody>
           <DialogActions>
-            <Button
-              type="button"
-              variant="outline"
-              tone="neutral"
-              onClick={onClose}
-              disabled={save.isPending}
-            >
+            <DialogCancel onClick={onClose} disabled={save.isPending}>
               {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={!ready || save.isPending}>
+            </DialogCancel>
+            <DialogConfirm type="submit" disabled={!ready || save.isPending}>
               {t(creating ? 'tasks.assign' : 'tasks.reassign')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </form>
       </DialogContent>

@@ -1,6 +1,5 @@
 import { type GlossaryTerm, MAX_GLOSSARY_TERM_LENGTH } from '@hyllahq/api-types/glossaryContract';
 import type { Locale } from '@hyllahq/api-types/localesContract';
-import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -123,10 +123,8 @@ export const GlossaryDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm
               type="submit"
               disabled={
                 save.isPending ||
@@ -135,7 +133,7 @@ export const GlossaryDialog = ({
               }
             >
               {term ? t('common.save') : t('common.create')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

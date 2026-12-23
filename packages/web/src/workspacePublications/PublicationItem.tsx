@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -84,12 +85,13 @@ const PublishDialog = ({
           )}
         </DialogBody>
         <DialogActions>
-          <Button variant="ghost" tone="neutral" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button disabled={!preview.data || publish.isPending} onClick={() => publish.mutate()}>
+          <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+          <DialogConfirm
+            disabled={!preview.data || publish.isPending}
+            onClick={() => publish.mutate()}
+          >
             {t('workspacePublications.publish')}
-          </Button>
+          </DialogConfirm>
         </DialogActions>
       </DialogContent>
     </Dialog>

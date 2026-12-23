@@ -1,7 +1,6 @@
 import type { StructuralChange } from '@hyllahq/api-types/structuralChangesContract';
 import { t } from '../i18n/i18n';
 import type { ChangeRequestItemInput } from '@hyllahq/api-types/changeRequestsContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm, DialogSecondary } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useToast } from '@hyllahq/components/Toast';
@@ -107,21 +107,16 @@ export const ProposeDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              tone="neutral"
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogSecondary
               disabled={title.trim() === '' || propose.isPending}
               onClick={() => send(false)}
             >
               {t('changes.saveAsDraft')}
-            </Button>
-            <Button type="submit" disabled={title.trim() === '' || propose.isPending}>
+            </DialogSecondary>
+            <DialogConfirm type="submit" disabled={title.trim() === '' || propose.isPending}>
               {propose.isPending ? t('changes.sending') : t('changes.submitForApproval')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

@@ -2,7 +2,6 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { NON_TEMPLATE_TYPES } from '@hyllahq/api-types/channelMappings';
 import { FormulaError, parseFormula } from '@hyllahq/api-types/ruleFormula';
 import { type Rule, ruleKinds, type RuleMode, ruleModes } from '@hyllahq/api-types/rulesContract';
-import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -14,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
@@ -374,12 +374,10 @@ const RuleForm = ({
         )}
       </DialogBody>
       <DialogActions>
-        <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={!complete || save.isPending}>
+        <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+        <DialogConfirm type="submit" disabled={!complete || save.isPending}>
           {save.isPending ? t('common.saving') : t('common.save')}
-        </Button>
+        </DialogConfirm>
       </DialogActions>
     </DialogForm>
   );

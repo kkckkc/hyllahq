@@ -1,7 +1,6 @@
 import { t } from '../i18n/i18n';
 import type { ManagedUser } from '@hyllahq/api-types/usersContract';
 import { unmetPasswordRules } from '@hyllahq/api-types/passwordPolicy';
-import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -13,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -124,15 +124,13 @@ export const UserDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm
               type="submit"
               disabled={save.isPending || (!user && username.trim() === '') || passwordUnacceptable}
             >
               {user ? t('common.save') : t('common.create')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

@@ -1,12 +1,14 @@
 import type { IdentifierType } from '@hyllahq/api-types/identifierTypes';
 import {
   Dialog,
+  DialogActions,
   DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -63,6 +65,9 @@ export const IdentifierUseDialog = ({
           </ul>
           {total > SHOWN && <p>{t('entities.firstOfRecords', { shown: SHOWN, total })}</p>}
         </DialogBody>
+        <DialogActions>
+          <DialogConfirm onClick={onClose}>{t('common.close')}</DialogConfirm>
+        </DialogActions>
       </DialogContent>
     </Dialog>
   );

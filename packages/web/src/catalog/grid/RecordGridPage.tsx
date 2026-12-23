@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -693,17 +694,15 @@ export const RecordGridPage = ({
             </table>
           </DialogBody>
           <DialogActions>
-            <Button variant="outline" onClick={() => setReview(null)}>
-              {t('catalog.backToGrid')}
-            </Button>
-            <Button
+            <DialogCancel onClick={() => setReview(null)}>{t('catalog.backToGrid')}</DialogCancel>
+            <DialogConfirm
               disabled={reviewRows.length === reviewErrors || save.isPending}
               onClick={() => save.mutate()}
             >
               {save.isPending
                 ? t('common.saving')
                 : t('catalog.saveRecords', { count: reviewRows.length - reviewErrors })}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogContent>
       </Dialog>
@@ -887,12 +886,10 @@ const FindReplaceDialog = ({
           </div>
         </DialogBody>
         <DialogActions>
-          <Button variant="outline" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button disabled={changes.length === 0} onClick={() => onApply(changes)}>
+          <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+          <DialogConfirm disabled={changes.length === 0} onClick={() => onApply(changes)}>
             {t('catalog.replaceInCells', { count: changes.length })}
-          </Button>
+          </DialogConfirm>
         </DialogActions>
       </DialogContent>
     </Dialog>

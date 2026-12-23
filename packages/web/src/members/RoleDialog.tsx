@@ -3,7 +3,6 @@ import { capabilityDescription, capabilityLabel } from '../i18n/labels';
 import { t } from '../i18n/i18n';
 import { CAPABILITIES, type Capability, capabilityProblem } from '@hyllahq/api-types/permissions';
 import type { Role } from '@hyllahq/api-types/rolesContract';
-import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -15,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -131,15 +131,13 @@ export const RoleDialog = ({ role, onClose }: { role: Role | null; onClose: () =
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm
               type="submit"
               disabled={save.isPending || label.trim() === '' || problem !== null}
             >
               {role ? t('common.save') : t('common.create')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

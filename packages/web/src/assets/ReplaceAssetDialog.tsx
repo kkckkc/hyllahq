@@ -6,7 +6,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
-import { Button } from '@hyllahq/components/Button';
+import { DialogCancel, DialogConfirm, DialogSecondary } from '@hyllahq/components/DialogButtons';
 import { t } from '../i18n/i18n';
 import type { OnlyHereRefusal, ReplaceScope } from './replaceScope';
 
@@ -60,20 +60,15 @@ export const ReplaceAssetDialog = ({
       </AlertDialogDescription>
       {error && <p role="alert">{error}</p>}
       <AlertDialogActions>
-        <AlertDialogClose disabled={pending} render={<Button variant="ghost" tone="neutral" />}>
+        <AlertDialogClose disabled={pending} render={<DialogCancel />}>
           {t('common.cancel')}
         </AlertDialogClose>
-        <Button
-          variant="outline"
-          tone="neutral"
-          disabled={pending || scope.refusal !== null}
-          onClick={onOnlyHere}
-        >
+        <DialogSecondary disabled={pending || scope.refusal !== null} onClick={onOnlyHere}>
           {t('assets.replaceOnlyHere')}
-        </Button>
-        <Button disabled={pending} onClick={onEverywhere}>
+        </DialogSecondary>
+        <DialogConfirm disabled={pending} onClick={onEverywhere}>
           {t('assets.replaceEverywhere')}
-        </Button>
+        </DialogConfirm>
       </AlertDialogActions>
     </AlertDialogContent>
   </AlertDialog>

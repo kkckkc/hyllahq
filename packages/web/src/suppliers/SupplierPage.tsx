@@ -7,6 +7,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Button } from '@hyllahq/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -80,10 +81,11 @@ export const SupplierPage = ({ supplierId }: { supplierId: string }) => {
           </AlertDialogTitle>
           <AlertDialogDescription>{t('suppliers.deleteSupplierHelp')}</AlertDialogDescription>
           <AlertDialogActions>
-            <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              {t('common.cancel')}
-            </AlertDialogClose>
-            <AlertDialogClose render={<Button tone="danger" />} onClick={() => remove.mutate()}>
+            <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
+            <AlertDialogClose
+              render={<DialogConfirm destructive />}
+              onClick={() => remove.mutate()}
+            >
               {t('common.delete')}
             </AlertDialogClose>
           </AlertDialogActions>

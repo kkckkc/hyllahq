@@ -1,6 +1,5 @@
 import { t } from '../i18n/i18n';
 import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -10,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useToast } from '@hyllahq/components/Toast';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -76,12 +76,10 @@ export const ChannelsDialog = ({
           ))}
         </DialogBody>
         <DialogActions>
-          <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="button" disabled={set.isPending} onClick={save}>
+          <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+          <DialogConfirm disabled={set.isPending} onClick={save}>
             {t('common.save')}
-          </Button>
+          </DialogConfirm>
         </DialogActions>
       </DialogContent>
     </Dialog>

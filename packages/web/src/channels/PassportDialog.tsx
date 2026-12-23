@@ -1,7 +1,6 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import { targetTemplateProblem } from '@hyllahq/api-types/gs1DigitalLink';
 import type { DigitalLinkSettings } from '@hyllahq/api-types/passportContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
@@ -151,12 +151,10 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
         )}
       </DialogBody>
       <DialogActions>
-        <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" disabled={save.isPending || targetProblem !== null}>
+        <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+        <DialogConfirm type="submit" disabled={save.isPending || targetProblem !== null}>
           {t('common.save')}
-        </Button>
+        </DialogConfirm>
       </DialogActions>
     </DialogForm>
   );

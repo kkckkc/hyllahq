@@ -7,9 +7,9 @@ import {
   AlertDialogDescription,
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
-import { Button } from '@hyllahq/components/Button';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 
-/** Asks before something destructive, and shows why it failed when the server refuses. */
+/** Asks before something is done, and shows why it failed when the server refuses. */
 export const ConfirmDialog = ({
   open,
   title,
@@ -17,6 +17,7 @@ export const ConfirmDialog = ({
   error,
   pending,
   confirmLabel,
+  destructive = true,
   onConfirm,
   onClose
 }: {
@@ -27,6 +28,8 @@ export const ConfirmDialog = ({
   error?: string | undefined;
   pending: boolean;
   confirmLabel: string;
+  /** Whether something is lost; false for what can be reversed */
+  destructive?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) => (
@@ -38,12 +41,10 @@ export const ConfirmDialog = ({
         {error && <> {error}</>}
       </AlertDialogDescription>
       <AlertDialogActions>
-        <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-          {t('common.cancel')}
-        </AlertDialogClose>
-        <Button tone="danger" disabled={pending} onClick={onConfirm}>
+        <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
+        <DialogConfirm destructive={destructive} disabled={pending} onClick={onConfirm}>
           {confirmLabel}
-        </Button>
+        </DialogConfirm>
       </AlertDialogActions>
     </AlertDialogContent>
   </AlertDialog>

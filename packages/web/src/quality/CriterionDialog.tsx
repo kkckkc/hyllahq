@@ -3,7 +3,6 @@ import { t } from '../i18n/i18n';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { criterionKinds, type CriterionKind } from '@hyllahq/api-types/quality';
 import type { QualityCriterion } from '@hyllahq/api-types/qualityContract';
-import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -15,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { NumberField } from '@hyllahq/components/NumberField';
@@ -243,12 +243,10 @@ export const CriterionDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={input === null || save.isPending}>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={input === null || save.isPending}>
               {save.isPending ? t('common.saving') : t('common.save')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

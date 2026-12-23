@@ -3,7 +3,6 @@ import { format, t } from '../i18n/i18n';
 import type { CreatedApiToken } from '@hyllahq/api-types/apiTokensContract';
 import { CAPABILITIES, type Capability } from '@hyllahq/api-types/permissions';
 import type { ServiceAccount } from '@hyllahq/api-types/serviceAccountsContract';
-import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -15,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm, DialogSecondary } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -163,17 +163,10 @@ export const ApiTokenDialog = ({
               </Field>
             </DialogBody>
             <DialogActions>
-              <Button
-                type="button"
-                variant="ghost"
-                tone="neutral"
-                onClick={() => void navigator.clipboard.writeText(created.token)}
-              >
+              <DialogSecondary onClick={() => void navigator.clipboard.writeText(created.token)}>
                 {t('common.copy')}
-              </Button>
-              <Button type="button" onClick={onClose}>
-                {t('common.done')}
-              </Button>
+              </DialogSecondary>
+              <DialogConfirm onClick={onClose}>{t('common.done')}</DialogConfirm>
             </DialogActions>
           </>
         ) : (
@@ -239,15 +232,13 @@ export const ApiTokenDialog = ({
               )}
             </DialogBody>
             <DialogActions>
-              <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-                {t('common.cancel')}
-              </Button>
-              <Button
+              <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+              <DialogConfirm
                 type="submit"
                 disabled={create.isPending || name.trim() === '' || !allowed('workspace.view')}
               >
                 {t('settings.createToken')}
-              </Button>
+              </DialogConfirm>
             </DialogActions>
           </DialogForm>
         )}

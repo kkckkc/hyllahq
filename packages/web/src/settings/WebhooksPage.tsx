@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm, DialogSecondary } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
@@ -331,9 +332,7 @@ export const WebhooksPage = () => {
               <SecretField secret={pending.secret} />
             </DialogBody>
             <DialogActions>
-              <Button type="button" onClick={() => setPending(null)}>
-                {t('common.done')}
-              </Button>
+              <DialogConfirm onClick={() => setPending(null)}>{t('common.done')}</DialogConfirm>
             </DialogActions>
           </DialogContent>
         </Dialog>
@@ -349,11 +348,9 @@ export const WebhooksPage = () => {
           </AlertDialogTitle>
           <AlertDialogDescription>{t('settings.nothingMoreIsSentTo')}</AlertDialogDescription>
           <AlertDialogActions>
-            <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              {t('common.cancel')}
-            </AlertDialogClose>
+            <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
             <AlertDialogClose
-              render={<Button tone="danger" />}
+              render={<DialogConfirm destructive />}
               onClick={() =>
                 pending?.kind === 'delete' && act(() => remove.mutate(pending.webhook.id))
               }
@@ -430,9 +427,7 @@ const DeliveriesDialog = ({ webhook, onClose }: { webhook: Webhook; onClose: () 
           )}
         </DialogBody>
         <DialogActions>
-          <Button type="button" onClick={onClose}>
-            {t('common.close')}
-          </Button>
+          <DialogConfirm onClick={onClose}>{t('common.close')}</DialogConfirm>
         </DialogActions>
       </DialogContent>
     </Dialog>
@@ -495,21 +490,13 @@ const PositionDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              tone="neutral"
-              disabled={move.isPending}
-              onClick={() => move.mutate('head')}
-            >
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogSecondary disabled={move.isPending} onClick={() => move.mutate('head')}>
               {t('settings.skipToLatest')}
-            </Button>
-            <Button type="submit" disabled={move.isPending || position === ''}>
+            </DialogSecondary>
+            <DialogConfirm type="submit" disabled={move.isPending || position === ''}>
               {t('settings.deliverFromHere')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

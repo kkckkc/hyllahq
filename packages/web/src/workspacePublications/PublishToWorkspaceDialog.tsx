@@ -1,6 +1,5 @@
 import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
 import type { WorkspacePublication } from '@hyllahq/api-types/workspacePublicationsContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -11,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { Radio, RadioGroup } from '@hyllahq/components/RadioGroup';
@@ -199,15 +199,13 @@ export const PublishToWorkspaceDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm
               type="submit"
               disabled={publications.isPending || save.isPending || (!existing && target === '')}
             >
               {t('common.save')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

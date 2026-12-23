@@ -8,6 +8,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Button } from '@hyllahq/components/Button';
 import {
   Table,
@@ -292,11 +293,9 @@ export const ChannelsPage = ({
           <AlertDialogTitle>{t('common.delete2', { deleting: deleting?.label })}</AlertDialogTitle>
           <AlertDialogDescription>{t('channels.aChannelThatARequirement')}</AlertDialogDescription>
           <AlertDialogActions>
-            <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              {t('common.cancel')}
-            </AlertDialogClose>
+            <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
             <AlertDialogClose
-              render={<Button tone="danger" />}
+              render={<DialogConfirm destructive />}
               onClick={() => deleting && remove.mutate(deleting.code)}
             >
               {t('common.delete')}

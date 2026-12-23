@@ -1,5 +1,4 @@
 import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -9,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Link } from '@tanstack/react-router';
 import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
@@ -50,11 +50,9 @@ export const ClassifyManyDialog = ({
               </p>
             </DialogBody>
             <DialogActions>
-              <Button variant="outline" onClick={onClose}>
-                {t('common.close')}
-              </Button>
+              <DialogCancel onClick={onClose}>{t('common.close')}</DialogCancel>
               <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: start.data.id }}>
-                <Button>{t('catalog.openInJobs')}</Button>
+                <DialogConfirm>{t('catalog.openInJobs')}</DialogConfirm>
               </Link>
             </DialogActions>
           </>
@@ -72,15 +70,13 @@ export const ClassifyManyDialog = ({
               </div>
             </DialogBody>
             <DialogActions>
-              <Button variant="outline" onClick={onClose}>
-                {t('common.cancel')}
-              </Button>
-              <Button
+              <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+              <DialogConfirm
                 disabled={!draft.options || start.isPending}
                 onClick={() => draft.options && start.mutate({ selection, ...draft.options })}
               >
                 {t('ai.start')}
-              </Button>
+              </DialogConfirm>
             </DialogActions>
           </>
         )}

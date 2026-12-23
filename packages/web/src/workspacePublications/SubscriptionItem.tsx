@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Switch } from '@hyllahq/components/Switch';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -64,12 +65,10 @@ const AcceptDialog = ({ subscription: { id, source_workspace }, onClose }: Dialo
           <p className={styles.muted}>{t('workspacePublications.autoApplyHelp')}</p>
         </DialogBody>
         <DialogActions>
-          <Button variant="ghost" tone="neutral" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button disabled={accept.isPending} onClick={() => accept.mutate()}>
+          <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+          <DialogConfirm disabled={accept.isPending} onClick={() => accept.mutate()}>
             {t('workspacePublications.accept')}
-          </Button>
+          </DialogConfirm>
         </DialogActions>
       </DialogContent>
     </Dialog>
@@ -163,15 +162,13 @@ const ApplyDialog = ({
           )}
         </DialogBody>
         <DialogActions>
-          <Button variant="ghost" tone="neutral" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button
+          <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+          <DialogConfirm
             disabled={!data || data.problems.length > 0 || apply.isPending}
             onClick={() => apply.mutate()}
           >
             {t('workspacePublications.apply')}
-          </Button>
+          </DialogConfirm>
         </DialogActions>
       </DialogContent>
     </Dialog>
@@ -225,9 +222,7 @@ const ErrorsDialog = ({
           </ul>
         </DialogBody>
         <DialogActions>
-          <Button variant="ghost" tone="neutral" onClick={onClose}>
-            {t('common.close')}
-          </Button>
+          <DialogConfirm onClick={onClose}>{t('common.close')}</DialogConfirm>
         </DialogActions>
       </DialogContent>
     </Dialog>

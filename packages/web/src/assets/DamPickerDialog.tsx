@@ -1,5 +1,4 @@
 import type { Asset } from '@hyllahq/api-types/assetsContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -10,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useToast } from '@hyllahq/components/Toast';
 import { type FormEvent, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -79,12 +79,12 @@ export const DamPickerDialog = ({
             <DamPicker picked={new Set(chosen.map(damChoiceKey))} onToggle={toggle} />
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" disabled={busy} onClick={onClose}>
+            <DialogCancel disabled={busy} onClick={onClose}>
               {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={busy || chosen.length === 0}>
+            </DialogCancel>
+            <DialogConfirm type="submit" disabled={busy || chosen.length === 0}>
               {busy ? t('common.adding') : t('assets.addAssets', { count: chosen.length })}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

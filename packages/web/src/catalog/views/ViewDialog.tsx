@@ -1,6 +1,5 @@
 import { t } from '../../i18n/i18n';
 import type { SavedViewVisibility } from '@hyllahq/api-types/savedViewsContract';
-import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -10,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Input } from '@hyllahq/components/Input';
 import { useState } from 'react';
 import { errorMessage } from '../../attributes/attributeQueries';
@@ -63,12 +63,10 @@ export const ViewDialog = ({
             </div>
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={pending || name.trim() === ''}>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={pending || name.trim() === ''}>
               {t('common.save')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </form>
       </DialogContent>

@@ -252,6 +252,7 @@ export const HistoryPanel = ({
       error={restore.isError ? errorMessage(restore.error) : undefined}
       pending={restore.isPending}
       confirmLabel={t('catalog.restore')}
+      destructive={false}
       onConfirm={() => restoring !== null && restore.mutate(restoring)}
       onClose={() => {
         setRestoring(null);
