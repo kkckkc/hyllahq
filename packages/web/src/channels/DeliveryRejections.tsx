@@ -36,6 +36,8 @@ export const reasonLabel = (reason: DeliveryRejection['reason']) => {
       return t('channels.deliveryChildReason');
     case 'refused':
       return t('channels.deliveryRefusedReason', { message: reason.message });
+    case 'processing':
+      return t('channels.deliveryProcessingReason', { message: reason.message });
   }
 };
 
@@ -74,7 +76,7 @@ export const DeliveryRejections = ({
             </TableHeader>
             <TableBody>
               {report.data.items.map(item => (
-                <TableRow key={JSON.stringify([item.entity_id, item.field, item.reason.code])}>
+                <TableRow key={JSON.stringify([item.entity_id, item.field, item.reason])}>
                   <TableCell>{item.entity_id}</TableCell>
                   <TableCell>{item.field}</TableCell>
                   <TableCell>{reasonLabel(item.reason)}</TableCell>

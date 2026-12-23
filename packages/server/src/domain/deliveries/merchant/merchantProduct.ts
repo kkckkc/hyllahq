@@ -65,6 +65,24 @@ const DATES: Record<string, string> = {
   expiration_date: 'expirationDate'
 };
 
+const FEED_NAMES = new Map(
+  [TEXT, LISTS, ENUMS, FLAGS, PRICES, DATES].flatMap(names =>
+    Object.entries(names).map(([feed, api]) => [api, feed] as const)
+  )
+);
+
+/** The feed's name of an attribute, however Google writes it: `imageLink` or `image link`. */
+export const feedNameOf = (attribute: string) => {
+  const name = attribute.trim().split('.').at(-1)!.replace(/^n:/, '');
+  return (
+    FEED_NAMES.get(name) ??
+    name
+      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+      .replace(/[\s-]+/g, '_')
+      .toLowerCase()
+  );
+};
+
 /** A price as a feed writes it, `199.00 SEK`, as the API does: micros of the currency. */
 export const priceOf = (text: string) => {
   const match = /^(\d+)(?:\.(\d+))?\s+([A-Z]{3})$/.exec(text.trim());

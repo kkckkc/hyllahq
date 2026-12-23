@@ -427,5 +427,6 @@ export const channels: Translation<typeof en.channels> = {
   merchantContentLanguage: 'Innehållsspråk (till exempel sv)',
   merchantFeedLabel: 'Flödesetikett (till exempel SE)',
   merchantServiceAccountKey: 'Nyckel till tjänstekonto (JSON)',
-  deliveryRefusedReason: 'Avvisad av Google: {{message}}'
+  deliveryRefusedReason: 'Avvisad av Google: {{message}}',
+  deliveryProcessingReason: 'Underkänd av Google: {{message}}'
 };

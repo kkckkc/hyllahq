@@ -99,5 +99,11 @@ export const readiness = {
   amazonIssues: 'Has problems',
   amazonDeleted: 'Deleted',
   amazonSku: 'SKU {{sku}}',
-  amazonAsin: 'ASIN {{asin}}'
+  amazonAsin: 'ASIN {{asin}}',
+  merchantTitle: 'Google Merchant Center',
+  merchantSent: 'Sent',
+  merchantAccepted: 'Accepted',
+  merchantIssues: 'Has problems',
+  merchantDeleted: 'Deleted',
+  merchantOfferId: 'Id {{id}}'
 };

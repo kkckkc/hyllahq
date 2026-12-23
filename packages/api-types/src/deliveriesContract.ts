@@ -9,7 +9,7 @@ import {
 } from './amazon';
 import { columnSourceSchema } from './deliveryColumns';
 import { gdsnItemStatusSchema, gdsnResponseResultSchema, gdsnSettingsSchema } from './gdsn';
-import { merchantSettingsSchema } from './googleMerchant';
+import { merchantItemStatusSchema, merchantSettingsSchema } from './googleMerchant';
 
 export const DELIVERY_JOB_TYPE = 'delivery.channel';
 export const DELIVERY_ALL_REJECTED_MESSAGE = 'No records passed delivery validation';
@@ -222,7 +222,10 @@ const rejectionReasonSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('format') }),
   z.object({ code: z.literal('duplicate') }),
   z.object({ code: z.literal('child') }),
-  z.object({ code: z.literal('refused'), message: z.string().max(1000) })
+  z.object({ code: z.literal('refused'), message: z.string().max(1000) }),
+  z
+    .object({ code: z.literal('processing'), message: z.string().max(1000) })
+    .describe('Found by the receiver after it took the record')
 ]);
 export const deliveryRejectionSchema = z.object({
   entity_id: z.string(),
@@ -245,7 +248,9 @@ export const deliveryRunSchema = z.object({
     .int()
     .nonnegative()
     .nullable()
-    .describe('Records held back by validation; null when the caller cannot see the report'),
+    .describe(
+      'Records held back by validation, or that the receiver refused or later disapproved; null when the caller cannot see the report'
+    ),
   bytes: z.number().int().describe('The size of what was delivered'),
   file_id: z.string().nullable().describe('The file kept for a download, for the file method'),
   can_download: z
@@ -436,6 +441,15 @@ export const deliveriesContract = {
       })
       .input(workspaceParam.extend({ id: z.string() }))
       .output(z.array(amazonItemStatusSchema)),
+    merchantStatus: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/merchant',
+        description: 'How the record and the variants below it stand in Google Merchant Center'
+      })
+      .input(workspaceParam.extend({ id: z.string() }))
+      .output(z.array(merchantItemStatusSchema)),
     amazonProductTypes: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({
@@ -474,7 +488,7 @@ export const deliveriesContract = {
           method: 'GET',
           path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/runs/{run}/rejections',
           description:
-            'Records held back by validation, for callers who can see everything the report covers'
+            'Records held back by validation, or that the receiver refused or later disapproved, for callers who can see everything the report covers'
         })
         .input(
           targetParams.extend({

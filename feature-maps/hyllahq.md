@@ -1222,8 +1222,9 @@
       Merchant API (not yet verified against Google), signing in with a service account whose key is stored like other
       delivery credentials. Products are laid out as for the Shopping feed and checked before sending; each delivery
       puts every product in the chosen data source, and Google's reason for each product it refuses shows in the
-      delivery history. Archived records are deleted from Merchant Center. Releases, rollback and a later check of
-      the processing issues Google finds are not supported.
+      delivery history. Google is asked every 15 minutes how the products stand: what it disapproves shows as
+      rejections on the attribute and in the delivery history until it clears, with each record's Merchant Center
+      status. Archived records are deleted from Merchant Center. Releases and rollback are not supported.
 
     - @id:hh.integration.product-structured-data
       A storefront can fetch Schema.org JSON-LD for a root product through a channel's API. The markup uses the
