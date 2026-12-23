@@ -49,6 +49,19 @@ describe('additiveModel', () => {
     });
   });
 
+  it('takes whether a new type can be categorized, and leaves it for one that is here', () => {
+    const theirs = model({
+      ...published,
+      entity_types: [{ ...type('product', ['basic', 'extra']), can_be_categorized: true }]
+    });
+    const settingIn = (current: typeof empty) =>
+      find(additiveModel(current, theirs, null).document.entity_types, 'product')
+        ?.can_be_categorized;
+    expect(settingIn(empty)).toBe(true);
+    const mine = { ...type('product', ['basic', 'extra']), can_be_categorized: false };
+    expect(settingIn(model({ ...published, entity_types: [mine] }))).toBe(false);
+  });
+
   it('keeps what is here and only extends it', () => {
     const mine = model({
       ...published,

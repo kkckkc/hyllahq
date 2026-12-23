@@ -12,6 +12,8 @@ export type NewEntityType = {
   baseGroupIds: string[];
   /** Null accepts every asset role, an empty list none. */
   assetRoles: EntityTypeDb['asset_roles'];
+  /** Whether its records can be placed in categories; they cannot unless it says so. */
+  canBeCategorized?: boolean;
   identifierTypes?: readonly IdentifierType[];
   primaryIdentifier?: PrimaryIdentifier;
   sortOrder?: number;
@@ -34,6 +36,7 @@ export const createEntityTypeWithDefaultFamily = async (
     icon: input.icon ?? null,
     plugin: input.plugin,
     asset_roles: input.assetRoles,
+    can_be_categorized: input.canBeCategorized ?? false,
     sort_order: input.sortOrder ?? (await tx.entities.nextEntityTypeSortOrder(input.workspaceId)),
     created_at: now,
     updated_at: now

@@ -52,14 +52,14 @@ for (const { driver, create, skip } of databases) {
 
     afterEach(() => dispose());
 
-    const entity = async () => {
+    const entity = async (parentId: string | null = null) => {
       const id = randomUUID();
       await db.entities.createEntity({
         id,
         workspace_id: 'default',
         entity_type_id: entityTypeId,
         family_id: familyId,
-        parent_id: null,
+        parent_id: parentId,
         variant_definition_id: null,
         axis_key: null,
         status: 'draft',
@@ -113,6 +113,69 @@ for (const { driver, create, skip } of databases) {
       await db.categories.createCategory(created);
       return created.id;
     };
+
+    it('counts records once in each category and those above, and those in none', async () => {
+      await tree('master', 'master');
+      await tree('web');
+      const top = await category('master', 'top');
+      const sub = await category('master', 'sub', top);
+      const deep = await category('master', 'deep', sub);
+      const other = await category('web', 'other');
+      const [both, parent, elsewhere] = [await entity(), await entity(), await entity()];
+      const variant = await entity(parent);
+      const place = (id: string, categoryId: string) =>
+        db.categories.addToCategory('default', id, categoryId, now);
+      await place(both, top);
+      await place(both, deep);
+      await place(variant, deep);
+      await place(elsewhere, other);
+      const count = async (code: string, in_catalogs?: string[]) => {
+        const counts = await db.categories.countByCategory('default', code, { in_catalogs });
+        return {
+          categories: Object.fromEntries(
+            counts.categories.map(row => [row.category_id, row.count])
+          ),
+          uncategorized: counts.uncategorized.map(row => row.count)
+        };
+      };
+      expect(await db.categories.countPlaced('default', entityTypeId)).toBe(3);
+      // The type cannot be categorized until it says so
+      expect(await count('master')).toEqual({ categories: {}, uncategorized: [] });
+
+      await db.entities.updateEntityType({
+        id: entityTypeId,
+        workspace_id: 'default',
+        can_be_categorized: true,
+        updated_at: now
+      });
+      expect(await count('master')).toEqual({
+        categories: { [top]: 2, [sub]: 2, [deep]: 2 },
+        uncategorized: [1]
+      });
+      expect(await count('web')).toEqual({ categories: { [other]: 1 }, uncategorized: [2] });
+      const search = (uncategorized_tree: string) =>
+        db.entities.searchEntityIds('default', {
+          entity_type_id: entityTypeId,
+          uncategorized_tree
+        });
+      expect(await search('master')).toEqual([elsewhere]);
+      expect(await search('web')).toEqual([both, parent].toSorted());
+      expect(await search('gone')).toEqual([]);
+
+      // Held to a catalog, only its records are counted
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code: 'shop',
+        label: 'Shop',
+        created_at: now
+      });
+      expect(await count('master', ['shop'])).toEqual({ categories: {}, uncategorized: [0] });
+      await db.catalogs.addToCatalog('default', parent, 'shop', now);
+      expect(await count('master', ['shop'])).toEqual({
+        categories: { [top]: 1, [sub]: 1, [deep]: 1 },
+        uncategorized: [0]
+      });
+    });
 
     it('holds a master taxonomy and any number of other trees', async () => {
       await tree('master', 'master');

@@ -1,5 +1,6 @@
 import type { DatabaseAdapter } from '../../db/database';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
+import { placementRefusal } from '../categories/categorizable';
 import { linkRefusal, removeLink, setAlt } from '../assets/assetLinkService';
 import {
   channelsOf,
@@ -254,9 +255,11 @@ const restoreOther = async (
         else if (placed) await removeCategory(tx, context, entityId, category.id);
         return;
       }
-      if (old)
+      if (old) {
+        const refusal = await placementRefusal(tx, workspaceId, entityId);
+        if (refusal !== null) throw new RestoreError(refusal);
         await tx.categories.addToCategory(workspaceId, entityId, change.target_key, new Date());
-      else await tx.categories.removeFromCategory(workspaceId, entityId, change.target_key);
+      } else await tx.categories.removeFromCategory(workspaceId, entityId, change.target_key);
       await recordChanges(tx, context, [
         {
           entityId,
@@ -274,6 +277,10 @@ const restoreOther = async (
       // A category that is manual by now has no criteria to override
       if (category === null || category.rule === null) return;
       const kind = (old as { override: 'pin' | 'exclude' } | null)?.override ?? null;
+      if (kind === 'pin') {
+        const refusal = await placementRefusal(tx, workspaceId, entityId);
+        if (refusal !== null) throw new RestoreError(refusal);
+      }
       await changeOverride(tx, context, entityId, category, kind);
       await settleMembership(tx, context, entityId, category);
       return;

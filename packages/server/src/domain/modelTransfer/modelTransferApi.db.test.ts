@@ -362,6 +362,24 @@ describe('copying the model between workspaces', () => {
     );
   });
 
+  it('carries whether types can be categorized, and keeps it when older documents omit it', async () => {
+    await post('default', '/entity-types', {
+      code: 'brand',
+      label: 'Brand',
+      can_be_categorized: true
+    });
+    const document = await exportOf('default');
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).entity_types).toMatchObject([{ can_be_categorized: true }]);
+
+    delete document.entity_types![0]!.can_be_categorized;
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    document.entity_types![0]!.can_be_categorized = false;
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).entity_types).toMatchObject([{ can_be_categorized: false }]);
+  });
+
   it('carries identifier types, keeps those older documents omit and refuses to remove used ones', async () => {
     const erp = { code: 'erp', label: 'ERP', format: 'text' };
     const type = await post('target', '/entity-types', {

@@ -102,6 +102,7 @@ beforeEach(async () => {
     workspace_id: 'default',
     code: 'product',
     label: 'Product',
+    can_be_categorized: true,
     plugin: null,
     sort_order: 0,
     created_at: now,
@@ -646,6 +647,35 @@ describe('smart categories', () => {
     ).toBe(200);
   });
 
+  it('counts what a rule placed, and holds only records that can be categorized', async () => {
+    await createTree('master', 'master');
+    const [type] = await db.entities.listEntityTypes('default');
+    const rule = { entity_type_id: type!.id };
+    const { id } = (await (await smart('master', 'all', rule)).json()) as { id: string };
+    const counts = await (await call('GET', `${base}/category-trees/master/counts`)).json();
+    expect(counts).toEqual({
+      categories: [{ category_id: id, entity_type_id: type!.id, count: 1 }],
+      uncategorized: [{ entity_type_id: type!.id, count: 0 }]
+    });
+    // Its records would leave the bucket once placed, and then the category again
+    expect((await smart('master', 'rest', { ...rule, uncategorized_tree: 'master' })).status).toBe(
+      400
+    );
+
+    const setting = (can_be_categorized: boolean) =>
+      call('PATCH', `${base}/entity-types/${type!.id}`, { can_be_categorized });
+    expect((await setting(false)).status).toBe(409);
+    // A rule that matches nothing yet does not hold the setting, and places nothing afterwards
+    await call('PATCH', `${base}/categories/${id}`, { rule: { ...rule, status: 'active' } });
+    expect((await setting(false)).status).toBe(200);
+    await db.entities.updateEntity({
+      ...(await db.entities.getEntity('default', product))!,
+      status: 'active'
+    });
+    expect(await reconcileWorkspace(db, 'default')).toBe(0);
+    expect((await smart('master', 'other', rule)).status).toBe(400);
+  });
+
   it('refuses rules about categories or unknown types', async () => {
     await createTree('master', 'master');
     const [type] = await db.entities.listEntityTypes('default');
@@ -713,6 +743,18 @@ describe('smart categories', () => {
       expect(await override()).toBeNull();
       expect(await reasons()).toEqual([]);
       expect(await exclusions()).toEqual([]);
+    });
+
+    it('pins no record of a type that cannot be categorized, and a pin holds the setting', async () => {
+      const setting = (can_be_categorized: boolean) =>
+        call('PATCH', `${base}/entity-types/${rule.entity_type_id}`, { can_be_categorized });
+      expect((await add()).status).toBe(200);
+      expect((await setting(false)).status).toBe(409);
+      expect((await remove()).status).toBe(200);
+      expect((await setting(false)).status).toBe(200);
+      expect((await add()).status).toBe(409);
+      expect(await override()).toBeNull();
+      expect(await reasons()).toEqual([]);
     });
 
     it('excludes a record that matches, and restores it', async () => {

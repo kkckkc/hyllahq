@@ -48,6 +48,7 @@ export const ChannelCategories = ({
       await queryClient.invalidateQueries({
         queryKey: ['entities', 'categories', workspace, entityId]
       });
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'search', workspace] });
     }
   });
 

@@ -55,6 +55,7 @@ export const seedDemoEntityTypes = async (db: DatabaseAdapter, workspaceId = 'de
         .filter(group => demoGroups.some(demo => demo.code === group.code))
         .map(group => group.id),
       assetRoles: rolesOf(DEFAULT_ASSET_ROLES.map(role => role.code)),
+      canBeCategorized: true,
       identifierTypes: [
         { code: 'erp', label: 'ERP', format: 'text' },
         { code: 'gtin', label: 'GTIN', format: 'gtin' },

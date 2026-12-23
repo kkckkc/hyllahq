@@ -9,6 +9,8 @@ export type PluginEntityType = {
   label: string;
   /** Codes of the attribute groups every family of the type includes. */
   baseGroups?: string[];
+  /** Whether records of the type can be placed in categories. */
+  canBeCategorized?: boolean;
 };
 
 type RegisteredEntityType = Required<PluginEntityType> & {
@@ -36,6 +38,7 @@ export const createEntityTypeRegistry = () => {
     registered.set(fullCode, {
       ...entityType,
       baseGroups: entityType.baseGroups ?? [],
+      canBeCategorized: entityType.canBeCategorized ?? false,
       plugin,
       fullCode
     });
@@ -72,7 +75,8 @@ export const createEntityTypeRegistry = () => {
             label: entityType.label,
             plugin: entityType.plugin,
             baseGroupIds,
-            assetRoles: null
+            assetRoles: null,
+            canBeCategorized: entityType.canBeCategorized
           });
           await recordAudit(tx, { workspaceId }, [
             {
@@ -97,6 +101,8 @@ export const createEntityTypeRegistry = () => {
             id: existing.id,
             workspace_id: workspaceId,
             label: entityType.label,
+            // Never switched off here, as records may be placed already
+            can_be_categorized: entityType.canBeCategorized || undefined,
             updated_at: new Date()
           });
           await tx.entities.setEntityTypeGroups(workspaceId, existing.id, baseGroupIds);

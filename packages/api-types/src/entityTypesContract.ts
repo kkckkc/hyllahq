@@ -36,6 +36,11 @@ const entityTypeSchema = z.object({
   asset_roles: typeAssetRolesSchema.describe(
     'The asset roles records of the type accept; null accepts every role, an empty list none'
   ),
+  can_be_categorized: z
+    .boolean()
+    .describe(
+      'Whether records of the type can be placed in categories; only such types are counted in the category trees'
+    ),
   identifier_types: z
     .array(identifierTypeSchema)
     .describe('The external identifiers records of the type can have; no others are accepted'),
@@ -111,6 +116,7 @@ export const entityTypesContract = {
               'The asset roles records of the type accept. A new type accepts none unless they are ' +
                 'given; null accepts every role'
             ),
+          can_be_categorized: z.boolean().default(false),
           identifier_types: z.array(identifierTypeSchema).max(100).default([]),
           sort_order: z.number().int().optional()
         })
@@ -134,6 +140,10 @@ export const entityTypesContract = {
                 'listed by `disallowed-asset-links`. Documents required in a role that no longer ' +
                 'takes them stop being required, which `warnings` tells'
             ),
+          can_be_categorized: z
+            .boolean()
+            .optional()
+            .describe('Cannot be switched off while records of the type are placed in categories'),
           sort_order: z.number().int().optional()
         })
       )

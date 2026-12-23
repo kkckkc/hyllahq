@@ -115,6 +115,7 @@ const setup = async () => {
   const type = await post('/entity-types', {
     code: 'product',
     label: 'Product',
+    can_be_categorized: true,
     base_group_ids: [group.id],
     identifier_types: [
       { code: 'erp', label: 'ERP', format: 'text' },

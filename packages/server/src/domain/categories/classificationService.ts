@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { type ChangeSetHandle, recordChanges } from '../history/historyService';
+import { placementRefusal } from './categorizable';
 import { categoryChange } from './categoryHistory';
 import type { CategoryDb } from './db/categoriesDatabase';
 import { changeOverride, matchesRule, settleMembership } from './smartCategories';
@@ -19,6 +20,10 @@ export const assignCategory = async (
   const workspace = context.workspaceId;
   const placed = await tx.categories.listForEntity(workspace, entityId);
   const already = placed.some(existing => existing.id === category.id);
+  if (!already) {
+    const refusal = await placementRefusal(tx, workspace, entityId);
+    if (refusal !== null) throw new ORPCError('CONFLICT', { message: refusal });
+  }
   if (category.rule !== null) {
     // A pin stays when the record has come to match as well
     const override = await tx.categories.getOverride(workspace, category.id, entityId);

@@ -122,10 +122,15 @@ const requireEditable = async (db: DatabaseAdapter, workspace: string, treeCode:
 
 /** A rule is about a record type that exists. Categories are left out of it by its shape. */
 const requireRule = async (db: DatabaseAdapter, workspace: string, rule: CategoryRule) => {
-  const types = await db.entities.listEntityTypes(workspace);
-  if (!types.some(type => type.id === rule.entity_type_id)) {
+  const type = await db.entities.getEntityType(workspace, rule.entity_type_id);
+  if (type === null) {
     throw new ORPCError('BAD_REQUEST', {
       message: 'The record type of the criteria was not found'
+    });
+  }
+  if (!type.can_be_categorized) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Records of this type cannot be placed in categories'
     });
   }
 };
@@ -286,6 +291,20 @@ const router = base.router({
         input.parent_id ?? null
       );
       return rows.map(({ has_children, ...row }) => ({ ...toCategory(row), has_children }));
+    }),
+
+    counts: base.categories.counts.handler(async ({ input, context }) => {
+      const tree = await requireTree(context.db, input.workspace, input.tree);
+      if (tree.source !== null) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'Records are not counted in an imported taxonomy'
+        });
+      }
+      return context.db.categories.countByCategory(
+        input.workspace,
+        input.tree,
+        catalogReach(context.event.context.access!)
+      );
     }),
 
     get: base.categories.get.handler(async ({ input, context }) => {

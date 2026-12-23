@@ -128,6 +128,7 @@ export const catalog = {
   delete: 'Delete {{title}}?',
   theRecordIsDeletedWith:
     'The record is deleted with its values, identifiers, category links and relations.',
+  uncategorizedIn: 'Uncategorised in {{tree}}',
   noCategorizedRecords: 'No categorized records',
   noValues: 'No values',
   filters: 'Filters',

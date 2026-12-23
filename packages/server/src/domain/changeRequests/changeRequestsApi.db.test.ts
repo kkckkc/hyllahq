@@ -181,6 +181,7 @@ beforeEach(async () => {
     workspace_id: 'default',
     code: 'product',
     label: 'Product',
+    can_be_categorized: true,
     plugin: null,
     sort_order: 0,
     created_at: now,

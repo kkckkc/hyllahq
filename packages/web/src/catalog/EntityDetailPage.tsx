@@ -1169,6 +1169,7 @@ export const EntityDetailPage = ({
                 entityTitle={title}
                 entityTypeCode={entityType?.code ?? ''}
                 canEdit={canEdit}
+                canBeCategorized={entityType?.can_be_categorized ?? false}
                 isVariant={(entity.data?.parent_id ?? null) !== null}
               />
             </StructuralEditContext.Provider>

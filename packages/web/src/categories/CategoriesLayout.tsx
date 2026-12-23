@@ -1,19 +1,20 @@
-import { t } from '../i18n/i18n';
-import type { Category } from '@hyllahq/api-types/categoriesContract';
+import { format, t } from '../i18n/i18n';
+import type { Category, CategoryCounts } from '@hyllahq/api-types/categoriesContract';
 import { Button } from '@hyllahq/components/Button';
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from '@hyllahq/components/icons';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useCan } from '../auth/workspaceAccess';
 import { catalogsQuery } from '../catalogs/catalogQueries';
-import { SecondaryLayout } from '../routes/SecondaryLayout';
+import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { SecondaryCount, SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
 import { CategoryTreeDialog } from './CategoryDialog';
 import { CategoryLink } from './CategoryLink';
 import { CategorySearch } from './CategorySearch';
-import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
-import { ancestorIds, flattenTree, pickTree } from './categoryTreeDraft';
+import { categoriesQuery, categoryCountsQuery, categoryTreesQuery } from './categoryQueries';
+import { ancestorIds, countsByCategory, flattenTree, pickTree } from './categoryTreeDraft';
 import { ExternalTree } from './ExternalTree';
 import { TaxonomyImportDialog } from './TaxonomyImportDialog';
 import styles from './CategoriesLayout.module.css';
@@ -23,13 +24,17 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 const CategoryTree = ({
   treeCode,
   categories,
+  counts,
   selectedId
 }: {
   treeCode: string;
   categories: Category[];
+  /** Left out until they have loaded, which the tree does not wait for */
+  counts: CategoryCounts | undefined;
   selectedId: string | undefined;
 }) => {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const totals = countsByCategory(counts?.categories ?? []);
   const parents = new Map(categories.map(category => [category.id, category.parent_id]));
   const withChildren = new Set(categories.flatMap(category => category.parent_id ?? []));
   // The path to the selected category is always open, so that it can be seen
@@ -87,11 +92,44 @@ const CategoryTree = ({
               >
                 {category.label}
               </CategoryLink>
+              {counts && (
+                <SecondaryCount>{format().number(totals.get(category.id) ?? 0)}</SecondaryCount>
+              )}
             </div>
           );
         })}
     </>
   );
+};
+
+/** The records in no category of the tree, by entity type, each opening them in the record list. */
+const Uncategorized = ({
+  treeCode,
+  counts
+}: {
+  treeCode: string;
+  counts: CategoryCounts['uncategorized'];
+}) => {
+  const workspace = useWorkspaceId();
+  const entityTypes = useQuery(entityTypesQuery(workspace));
+  return counts.map(({ entity_type_id, count }) => (
+    <div key={entity_type_id} className={styles.node}>
+      <span className={styles.chevron} />
+      <Link
+        to="/$workspace/catalog/$entityTypeId"
+        params={{ workspace, entityTypeId: entity_type_id }}
+        search={{ uncategorized: treeCode }}
+        className={`${secondaryLinkClass} ${styles.link} ${styles.uncategorized}`}
+      >
+        {counts.length === 1
+          ? t('common.uncategorized')
+          : t('categories.uncategorizedOfType', {
+              type: entityTypes.data?.find(type => type.id === entity_type_id)?.label ?? '…'
+            })}
+      </Link>
+      <SecondaryCount>{format().number(count)}</SecondaryCount>
+    </div>
+  ));
 };
 
 /** The secondary sidebar of the categories: a dropdown to pick the tree, and the tree itself. */
@@ -110,6 +148,11 @@ export const CategoriesLayout = () => {
     ...categoriesQuery(workspace, current?.code ?? ''),
     // An imported taxonomy is too large to read whole
     enabled: current !== null && current.source === null
+  });
+  const canView = useCan('data.view');
+  const counts = useQuery({
+    ...categoryCountsQuery(workspace, current?.code ?? ''),
+    enabled: canView && current !== null && current.source === null
   });
   const [importing, setImporting] = useState(false);
   const items = treeList.map(tree => ({
@@ -170,11 +213,17 @@ export const CategoriesLayout = () => {
           {current.source ? (
             <ExternalTree treeCode={current.code} selectedId={categoryId} />
           ) : (
-            <CategoryTree
-              treeCode={current.code}
-              categories={categories.data ?? []}
-              selectedId={categoryId}
-            />
+            <>
+              <CategoryTree
+                treeCode={current.code}
+                categories={categories.data ?? []}
+                counts={counts.data}
+                selectedId={categoryId}
+              />
+              {counts.data && (
+                <Uncategorized treeCode={current.code} counts={counts.data.uncategorized} />
+              )}
+            </>
           )}
         </CategorySearch>
       )}

@@ -26,11 +26,15 @@ export const categoryQuery = (workspace: string, id: string) =>
     queryFn: () => api.categories.get({ workspace, id })
   });
 
-/** What a category and the categories below it hold, as far as the user may see. */
+/**
+ * What a category and the categories below it hold, as far as the user may see. Kept with the
+ * record searches like the counts of the tree, which are shown next to it.
+ */
 export const categoryStatsQuery = (workspace: string, id: string) =>
   queryOptions({
-    queryKey: ['categories', workspace, 'stats', id],
-    queryFn: () => api.categories.stats({ workspace, id })
+    queryKey: ['entities', 'search', workspace, 'categoryStats', id],
+    queryFn: () => api.categories.stats({ workspace, id }),
+    staleTime: 0
   });
 
 export const MEMBER_PAGE_SIZE = 25;
@@ -60,6 +64,17 @@ export const categorySearchQuery = (workspace: string, tree: string, query: stri
   queryOptions({
     queryKey: ['categories', workspace, tree, 'search', query, limit],
     queryFn: () => api.categories.search({ workspace, tree, query, limit })
+  });
+
+/**
+ * How many records are in each category of a tree, and in none. Kept with the record searches, as
+ * whatever changes the records of a list changes these too.
+ */
+export const categoryCountsQuery = (workspace: string, tree: string) =>
+  queryOptions({
+    queryKey: ['entities', 'search', workspace, 'categoryCounts', tree],
+    queryFn: () => api.categories.counts({ workspace, tree }),
+    staleTime: 0
   });
 
 export const categoryMappingsQuery = (workspace: string) =>

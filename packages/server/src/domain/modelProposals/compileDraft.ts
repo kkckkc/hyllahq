@@ -111,6 +111,7 @@ export const compileDraft = (current: ModelDocument, draft: ModelDraft) => {
       plugin: null,
       // As any new type, until roles are chosen for it
       asset_roles: [],
+      can_be_categorized: false,
       base_groups: [],
       identifier_types: [],
       requirements: []

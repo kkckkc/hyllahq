@@ -55,6 +55,7 @@ export const CategoryPage = ({
     mutationFn: () => api.categories.delete({ workspace, id: categoryId }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['categories'] });
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
       setDialog(null);
       await navigate({
         to: '/$workspace/category-trees/$treeCode',

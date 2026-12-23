@@ -7,6 +7,7 @@ import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '../../db/database';
+import { checkMapping } from '../transfers/importMapping';
 import { createAdminUser } from '../auth/createAdminUser';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -170,6 +171,7 @@ beforeEach(async () => {
     await send('POST', `${base}/entity-types`, {
       code: 'product',
       label: 'Product',
+      can_be_categorized: true,
       base_group_ids: [group]
     })
   ).id;
@@ -359,6 +361,117 @@ describe('facet counts', () => {
     expect(await facets([attributes.color], { channel: 'web' })).toEqual({
       [attributes.color]: { red: 1, blue: 1 }
     });
+  });
+});
+
+describe('category counts', () => {
+  type Counts = {
+    categories: { category_id: string; entity_type_id: string; count: number }[];
+    uncategorized: { entity_type_id: string; count: number }[];
+  };
+  const countsOf = async (cookie = admin) => {
+    const response = await call('GET', `${base}/category-trees/main/counts`, undefined, cookie);
+    expect(response.status).toBe(200);
+    const { categories, uncategorized } = (await response.json()) as Counts;
+    return {
+      categories: Object.fromEntries(categories.map(row => [row.category_id, row.count])),
+      uncategorized: Object.fromEntries(uncategorized.map(row => [row.entity_type_id, row.count]))
+    };
+  };
+  const uncategorized = { uncategorized_tree: 'main' };
+
+  it('match the lists they open, and follow placements', async () => {
+    expect(await countsOf()).toEqual({
+      categories: { [chairs]: 1, [armchairs]: 1 },
+      uncategorized: { [typeId]: 1 }
+    });
+    expect(await search(uncategorized)).toEqual([table]);
+
+    await send('POST', `${base}/entities/${table}/categories`, { category_id: chairs });
+    // In both the category and the one below it, the chair still counts once
+    await send('POST', `${base}/entities/${chair}/categories`, { category_id: chairs });
+    expect(await countsOf()).toEqual({
+      categories: { [chairs]: 2, [armchairs]: 1 },
+      uncategorized: { [typeId]: 0 }
+    });
+    expect(await search({ category_ids: [chairs] })).toEqual(sorted(chair, table));
+    expect(await search(uncategorized)).toEqual([]);
+  });
+
+  it('leaves the filter out of the category facet, and matches nothing for an unknown tree', async () => {
+    expect(await facets(['category', 'status'], uncategorized)).toEqual({
+      category: { [chairs]: 1, [armchairs]: 1 },
+      status: { draft: 1 }
+    });
+    expect(await search({ uncategorized_tree: 'gone' })).toEqual([]);
+  });
+
+  it('counts only what a limited user can view', async () => {
+    const cookie = await userWith('counter', { catalogs: ['shop'] });
+    const { uncategorized: none } = await countsOf(cookie);
+    expect(none).toEqual({ [typeId]: 0 });
+    expect(await search(uncategorized, cookie)).toEqual([]);
+  });
+
+  it('leaves out types that cannot be categorized, and imported taxonomies', async () => {
+    const brand = (await send('POST', `${base}/entity-types`, { code: 'brand', label: 'Brand' }))
+      .id;
+    await send('POST', `${base}/entities`, { entity_type_id: brand });
+    expect((await countsOf()).uncategorized).toEqual({ [typeId]: 1 });
+    await send('POST', `${base}/category-trees`, {
+      code: 'google',
+      label: 'Google',
+      source: 'google'
+    });
+    expect((await call('GET', `${base}/category-trees/google/counts`)).status).toBe(400);
+  });
+});
+
+describe('types that cannot be categorized', () => {
+  it('keep the setting on while records are placed', async () => {
+    const setting = (can_be_categorized: boolean) =>
+      call('PATCH', `${base}/entity-types/${typeId}`, { can_be_categorized });
+    const refused = await setting(false);
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as { message: string }).message).toMatch(/^1 record /);
+
+    await send('DELETE', `${base}/entities/${variant}/categories/${armchairs}`);
+    expect((await setting(false)).status).toBe(200);
+    expect(
+      (await call('POST', `${base}/entities/${table}/categories`, { category_id: chairs })).status
+    ).toBe(409);
+
+    // Going back to when the variant was placed would place it again
+    const { items } = await send<{ items: { sequence: number }[] }>(
+      'GET',
+      `${base}/entities/${variant}/history`
+    );
+    const placedAt = Math.min(...items.map(item => item.sequence));
+    const restored = await call('POST', `${base}/entities/${variant}/history/${placedAt}/restore`);
+    expect(restored.status, await restored.clone().text()).toBe(400);
+    expect(await db.categories.listForEntity('default', variant)).toEqual([]);
+  });
+
+  it('refuse proposals and import columns that would place their records', async () => {
+    const brand = await send<{ id: string; default_family_id: string }>(
+      'POST',
+      `${base}/entity-types`,
+      { code: 'brand', label: 'Brand' }
+    );
+    const record = (await send('POST', `${base}/entities`, { entity_type_id: brand.id })).id;
+    const preview = await call('POST', `${base}/entities/${record}/edit-preview`, {
+      structural_changes: [{ kind: 'category.add', entity_id: record, category_id: chairs }]
+    });
+    expect(preview.status).toBe(409);
+
+    const mapping = (type: { id: string; default_family_id: string }) => ({
+      match: { column: 'sku', system: 'sku' },
+      columns: [{ kind: 'category' as const, column: 'category', tree_code: 'main' }],
+      create: { entity_type_id: type.id, family_id: type.default_family_id, catalog_codes: [] }
+    });
+    await expect(checkMapping(db, 'default', mapping(brand))).rejects.toThrow(
+      'cannot be placed in categories'
+    );
   });
 });
 

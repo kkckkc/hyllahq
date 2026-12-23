@@ -11,19 +11,28 @@ export const ClassificationPanel = ({
   entityTitle,
   entityTypeCode,
   canEdit,
+  canBeCategorized,
   isVariant
 }: {
   entityId: string;
   entityTitle: string;
   entityTypeCode: string;
   canEdit: boolean;
+  /** Whether records of the type can be placed in categories */
+  canBeCategorized: boolean;
   isVariant: boolean;
 }) => (
   <div className={styles.panel}>
     <div className={styles.column}>
       <CatalogsPanel entityId={entityId} canEdit={canEdit} inherited={isVariant} />
-      <CategoriesPanel entityId={entityId} canEdit={canEdit} />
-      {!isVariant && <AiClassificationSuggestions entityId={entityId} canEdit={canEdit} />}
+      {canBeCategorized && <CategoriesPanel entityId={entityId} canEdit={canEdit} />}
+      {!isVariant && (
+        <AiClassificationSuggestions
+          entityId={entityId}
+          canEdit={canEdit}
+          canBeCategorized={canBeCategorized}
+        />
+      )}
       <IdentifiersPanel entityId={entityId} entityTypeCode={entityTypeCode} canEdit={canEdit} />
     </div>
     <div className={`${styles.column} ${styles.wide}`}>

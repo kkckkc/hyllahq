@@ -1,6 +1,7 @@
 import type { CategoryReason, CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { type ChangeSetHandle, openChangeSet, recordChanges } from '../history/historyService';
+import { isCategorizable } from './categorizable';
 import { categoryChange, overrideChange } from './categoryHistory';
 import type { CategoryDb, CategoryOverrideDb } from './db/categoriesDatabase';
 
@@ -12,9 +13,14 @@ export type MembershipContext = {
   changeSet?: ChangeSetHandle;
 };
 
-/** The records a rule matches now, whoever asks: the membership of a category is the same for all. */
-export const ruleMatches = (db: DatabaseAdapter, workspace: string, rule: CategoryRule) =>
-  db.entities.searchEntityIds(workspace, rule);
+/**
+ * The records a rule matches now, whoever asks: the membership of a category is the same for all.
+ * None when the type has stopped being one that can be categorized since the rule was made.
+ */
+export const ruleMatches = async (db: DatabaseAdapter, workspace: string, rule: CategoryRule) =>
+  (await isCategorizable(db, workspace, rule.entity_type_id))
+    ? await db.entities.searchEntityIds(workspace, rule)
+    : [];
 
 /** Whether a rule matches one record now. */
 export const matchesRule = async (
@@ -22,7 +28,9 @@ export const matchesRule = async (
   workspace: string,
   rule: CategoryRule,
   entityId: string
-) => (await db.entities.searchEntityIds(workspace, { ...rule, ids: [entityId] })).length > 0;
+) =>
+  (await isCategorizable(db, workspace, rule.entity_type_id)) &&
+  (await db.entities.searchEntityIds(workspace, { ...rule, ids: [entityId] })).length > 0;
 
 /** Why a record is in a category. */
 export const reasonOf = (category: CategoryDb, override: OverrideKind | null): CategoryReason =>

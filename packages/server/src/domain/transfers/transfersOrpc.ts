@@ -32,6 +32,7 @@ import type { JobRunDb } from '../jobs/db/jobsDatabase';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { formatCsvRecord, parseCsv, UTF8_BOM } from './csv';
 import { PermanentJobError } from '../jobs/jobRetry';
+import { isCategorizable } from '../categories/categorizable';
 import { etimColumns } from './bmecatMapping';
 import { scanBmecat } from './bmecatReader';
 import { createExportJob } from './exportJob';
@@ -405,7 +406,10 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             scan.fields,
             resolved.columns,
             await context.db.attributes.listAttributes(workspace, false),
-            await context.db.categories.listTrees(workspace)
+            resolved.create &&
+              !(await isCategorizable(context.db, workspace, resolved.create.entity_type_id))
+              ? []
+              : await context.db.categories.listTrees(workspace)
           );
           const mapping = { ...resolved, columns: [...resolved.columns, ...added.columns] };
           for (const column of mapping.columns) {
