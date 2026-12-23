@@ -78,6 +78,83 @@ export const ancestorIds = (categories: readonly Node[], id: string): string[] =
   return result;
 };
 
+/** A place in a tree: a parent, and an index among its children not counting the moved one. */
+export type MoveTarget = { parent_id: string | null; position: number };
+
+/** Where on a category another is dropped; `first` and `inside` are its first and last child. */
+export type DropZone = 'before' | 'after' | 'first' | 'inside';
+
+const childrenOf = <T extends Node>(categories: readonly T[], parentId: string | null) =>
+  categories.filter(category => category.parent_id === parentId);
+
+/** Where a dropped category goes, or null when it cannot go there or is there already. */
+export const dropTarget = (
+  categories: readonly Node[],
+  id: string,
+  overId: string,
+  zone: DropZone
+): MoveTarget | null => {
+  const moved = categories.find(category => category.id === id);
+  const over = categories.find(category => category.id === overId);
+  if (!moved || !over || subtreeIds(categories, id).has(overId)) return null;
+  const within = zone === 'first' || zone === 'inside';
+  const parent_id = within ? over.id : over.parent_id;
+  const siblings = childrenOf(categories, parent_id);
+  const others = siblings.filter(sibling => sibling.id !== id);
+  const position =
+    zone === 'first'
+      ? 0
+      : zone === 'inside'
+        ? others.length
+        : others.indexOf(over) + (zone === 'after' ? 1 : 0);
+  if (moved.parent_id === parent_id && siblings.indexOf(moved) === position) return null;
+  return { parent_id, position };
+};
+
+/**
+ * Where an arrow key takes a category: up and down among its siblings, right to below the sibling
+ * above it and left to after its parent. Null when there is nowhere to go.
+ */
+export const keyboardTarget = (
+  categories: readonly Node[],
+  id: string,
+  key: string
+): MoveTarget | null => {
+  const moved = categories.find(category => category.id === id);
+  if (!moved) return null;
+  const { parent_id } = moved;
+  const siblings = childrenOf(categories, parent_id);
+  const index = siblings.indexOf(moved);
+  const above = siblings[index - 1];
+  if (key === 'ArrowUp') return above ? { parent_id, position: index - 1 } : null;
+  if (key === 'ArrowDown') {
+    return index < siblings.length - 1 ? { parent_id, position: index + 1 } : null;
+  }
+  if (key === 'ArrowRight') return above ? dropTarget(categories, id, above.id, 'inside') : null;
+  if (key === 'ArrowLeft' && parent_id !== null) {
+    return dropTarget(categories, id, parent_id, 'after');
+  }
+  return null;
+};
+
+/** The categories after a move, with those of the new parent numbered as the server does. */
+export const applyMove = <T extends Node & { sort_order: number }>(
+  categories: readonly T[],
+  id: string,
+  { parent_id, position }: MoveTarget
+): T[] => {
+  const moved = categories.find(category => category.id === id);
+  if (!moved) return [...categories];
+  const rest = categories.filter(category => category.id !== id);
+  const siblings = childrenOf(rest, parent_id);
+  const placed = [...siblings.slice(0, position), { ...moved, parent_id }];
+  placed.push(...siblings.slice(position));
+  return [
+    ...rest.filter(category => category.parent_id !== parent_id),
+    ...placed.map((category, sort_order) => ({ ...category, sort_order }))
+  ];
+};
+
 type Found = { id: string; path: string[]; path_ids: string[] };
 
 /** A found category, or one above it that shows where it is. */

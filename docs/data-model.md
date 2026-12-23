@@ -565,7 +565,8 @@ so one tree can serve several channels.
 - A `category` has a code unique within its tree, a label, a sort order and an optional parent. The
   parent is in the same tree, enforced by a composite foreign key on `(workspace_id, tree_code,
   parent_id)`. Moving a category moves its subtree, and a move that would make a category its own
-  ancestor is refused.
+  ancestor is refused. A move can also give a `position` among the categories of the new parent, which
+  are then numbered from 0 in `sort_order`; without one the order is left alone.
 - `entity_type.can_be_categorized` (#541) says whether records of the type can be placed in categories.
   It is off unless given, cannot be switched off while records are placed, and decides which types are
   counted in the category trees. `assignCategory` checks it for every new placement.

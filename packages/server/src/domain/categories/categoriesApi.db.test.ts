@@ -177,6 +177,13 @@ describe('AI taxonomy replacements', () => {
     const input = { change_id: change.id, category_id: old.id };
     const suggest = (cookie = admin) => call('POST', `${path}/suggest-replacements`, input, cookie);
     expect(change.affected).toHaveLength(2);
+    const [summary] = await (await call('GET', `${base}/category-trees/google/updates`)).json();
+    expect(summary).toMatchObject({ id: update_id, to_version: '2', open: update.open });
+    expect(update.open).toBe(2);
+    expect(
+      (await call('POST', `${base}/categories/${old.id}/move`, { parent_id: null, position: 0 }))
+        .status
+    ).toBe(409);
     expect(change.affected[0]!.suggestions.map(item => item.category.external_id)).toEqual(['2']);
     expect((await suggest()).status).toBe(400);
 
@@ -481,6 +488,42 @@ describe('categories API', () => {
     });
     expect(moved.status).toBe(200);
     expect((await moved.json()).parent_id).toBeNull();
+  });
+
+  it('moves to a position, numbering siblings that share an order', async () => {
+    await createTree('master', 'master');
+    const parent = await createCategory('master', 'parent');
+    const a = await createCategory('master', 'a', parent.id);
+    const b = await createCategory('master', 'b', parent.id);
+    const c = await createCategory('master', 'c', parent.id);
+    const other = await createCategory('master', 'other');
+    const move = (id: string, body: object, cookie = admin) =>
+      call('POST', `${base}/categories/${id}/move`, body, cookie);
+    const under = async (id: string) =>
+      (await db.categories.listCategories('default', 'master'))
+        .filter(category => category.parent_id === id)
+        .map(category => [category.code, category.sort_order]);
+
+    const moved = await move(c.id, { parent_id: parent.id, position: 0 });
+    expect(await moved.json()).toMatchObject({ id: c.id, sort_order: 0 });
+    expect(await under(parent.id)).toEqual([
+      ['c', 0],
+      ['a', 1],
+      ['b', 2]
+    ]);
+
+    await move(other.id, { parent_id: parent.id, position: 1 });
+    await move(c.id, { parent_id: parent.id, position: 99 });
+    expect((await under(parent.id)).map(([code]) => code)).toEqual(['other', 'a', 'b', 'c']);
+
+    // Without a position the order is left alone
+    const last = await move(b.id, { parent_id: a.id });
+    expect(await last.json()).toMatchObject({ parent_id: a.id, sort_order: 2 });
+
+    const before = await under(parent.id);
+    expect((await move(a.id, { parent_id: parent.id, position: 0 }, member)).status).toBe(403);
+    expect((await move(a.id, { parent_id: parent.id, position: -1 })).status).toBe(400);
+    expect(await under(parent.id)).toEqual(before);
   });
 
   it('rejects a move to another tree', async () => {
