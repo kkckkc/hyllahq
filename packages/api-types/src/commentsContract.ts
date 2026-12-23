@@ -39,7 +39,20 @@ const currentValueSchema = valueSchema.extend({
   changed_at: z
     .string()
     .nullable()
-    .describe('When the value last changed after the thread was started')
+    .describe('When the value last changed after the thread was started'),
+  sits: z
+    .object({
+      levels: z
+        .array(z.string())
+        .describe('The names of the levels below the model, named by their axes'),
+      level: z
+        .number()
+        .int()
+        .describe('The level the value is set on: 0 for the model, 1 for the first of `levels`'),
+      reach: z.number().int().describe('The variants that take the value from the holder')
+    })
+    .nullable()
+    .describe('Where the value sits in the variant tree; null when the record is not in one')
 });
 
 export const commentThreadSchema = z

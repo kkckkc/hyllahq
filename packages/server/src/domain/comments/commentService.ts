@@ -25,6 +25,7 @@ import {
   viewableValues
 } from '../workspace/recordAccess';
 import type { CommentDb, CommentThreadDb, ThreadValueDb } from './db/commentsDatabase';
+import { whereItSits } from './valueSits';
 
 /** Who reads or writes comments, and what they may see. */
 export type Viewer = { workspaceId: string; userId: string; access: Access };
@@ -157,6 +158,7 @@ export const toApiThreads = async (
     created_at: comment.created_at.toISOString()
   });
   const read = new Map<string, Promise<ReadValue | null>>();
+  const sitting = new Map<string, ReturnType<typeof whereItSits>>();
   const currentOf = async (thread: CommentThreadDb): Promise<CommentThread['current_value']> => {
     if (thread.attribute_id === null) return null;
     const key = [
@@ -181,7 +183,18 @@ export const toApiThreads = async (
             thread.value_version
           )
         : null;
+    const sitsKey = [
+      current.from.entity_id,
+      thread.attribute_id,
+      current.from.locale,
+      current.from.catalog,
+      current.from.channel
+    ].join('|');
+    if (!sitting.has(sitsKey)) {
+      sitting.set(sitsKey, whereItSits(db, thread.workspace_id, current, thread.attribute_id));
+    }
     return {
+      sits: await sitting.get(sitsKey)!,
       value: current.value,
       source: current.from.source,
       from_entity_id: current.from.entity_id,

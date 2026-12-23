@@ -924,7 +924,8 @@
       - @id:hh.comments.threads.value-context
         A thread on a value keeps the value it was started about. The thread card shows it with a "changed since"
         marker when the value is different now, and the context panel shows the current value, its source and who
-        changed it after the first comment.
+        changed it after the first comment. For a record in a variant tree it also lists the levels from the model down, marks the one the value is set
+        on, and says how many variants take the value from there.
     - @id:hh.comments.mentions
       Typing `@` offers the people who can see the record or value. Those mentioned get an inbox notification
       that leads to the thread, as do the followers of a thread when someone replies.
