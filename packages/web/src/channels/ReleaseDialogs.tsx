@@ -29,8 +29,10 @@ import { useCan } from '../auth/workspaceAccess';
 import { errorMessage } from '../attributes/attributeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
+import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 import { useDeliveryMutations } from './deliveryQueries';
 import { PublicationOptionsFields, PublicationPanel, publicationStatus } from './PublicationPanel';
 
@@ -272,10 +274,12 @@ export const CreateReleaseDialog = ({
 }) => {
   const workspace = useWorkspaceId();
   const client = useQueryClient();
+  const locales = useQuery(localesQuery(workspace));
   const [name, setName] = useState('');
   const [channelCode, setChannelCode] = useState(channels[0]?.code ?? '');
   const channel = channels.find(item => item.code === channelCode);
   const [locale, setLocale] = useState(channel?.locale_codes[0] ?? '');
+  const [deliver, setDeliver] = useState(true);
   const [options, setOptions] = useState<PublicationOptions>({
     timing: { mode: 'now' },
     targets: [],
@@ -305,7 +309,7 @@ export const CreateReleaseDialog = ({
 
   return (
     <Dialog open onOpenChange={open => !open && !create.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent className={styles.wide}>
         <DialogHeader>
           <DialogTitle>{t('channels.createRelease')}</DialogTitle>
           <DialogDescription>
@@ -315,8 +319,11 @@ export const CreateReleaseDialog = ({
         <DialogForm
           onSubmit={event => {
             event.preventDefault();
-            if (channel && options.targets.length > 0)
-              create.mutate({ selectedChannel: channel, publication: options });
+            if (channel && (!deliver || options.targets.length > 0))
+              create.mutate({
+                selectedChannel: channel,
+                publication: deliver ? options : undefined
+              });
           }}
         >
           <DialogBody>
@@ -331,71 +338,93 @@ export const CreateReleaseDialog = ({
                 onChange={event => setName(event.target.value)}
               />
             </Field>
+            <div className={styles.pair}>
+              <Field>
+                <FieldLabel>{t('common.channel')}</FieldLabel>
+                <ChoiceSelect
+                  label={t('common.channel')}
+                  value={channelCode}
+                  items={channels.map(item => ({ value: item.code, label: item.label }))}
+                  onChange={code => {
+                    setChannelCode(code);
+                    setOptions({ ...options, targets: [] });
+                    setLocale(channels.find(item => item.code === code)?.locale_codes[0] ?? '');
+                  }}
+                />
+              </Field>
+              <Field>
+                <FieldLabel>{t('common.locale')}</FieldLabel>
+                <ChoiceSelect
+                  label={t('common.locale')}
+                  value={locale}
+                  items={[
+                    { value: '', label: localeLabel('') },
+                    ...(channel?.locale_codes ?? []).map(code => ({
+                      value: code,
+                      label: locales.data?.find(candidate => candidate.code === code)?.label ?? code
+                    }))
+                  ]}
+                  onChange={next => {
+                    setLocale(next);
+                    setOptions({ ...options, targets: [] });
+                  }}
+                />
+              </Field>
+            </div>
             <Field>
-              <FieldLabel>{t('common.channel')}</FieldLabel>
-              <select
-                className={styles.select}
-                aria-label={t('common.channel')}
-                value={channelCode}
-                onChange={event => {
-                  const code = event.target.value;
-                  setChannelCode(code);
-                  setOptions({ ...options, targets: [] });
-                  setLocale(channels.find(item => item.code === code)?.locale_codes[0] ?? '');
-                }}
-              >
-                {channels.map(item => (
-                  <option key={item.code} value={item.code}>
-                    {item.label}
-                  </option>
+              <FieldLabel render={<span />}>{t('channels.releaseWhat')}</FieldLabel>
+              <fieldset aria-label={t('channels.releaseWhat')} className={styles.modes}>
+                {[false, true].map(mode => (
+                  <label key={String(mode)} className={styles.mode}>
+                    <input
+                      type="radio"
+                      name="release-mode"
+                      checked={deliver === mode}
+                      onChange={() => setDeliver(mode)}
+                    />
+                    <span>
+                      <strong>
+                        {mode ? t('channels.releaseDeliver') : t('channels.releaseSnapshot')}
+                      </strong>
+                      <span className={styles.muted}>
+                        {mode
+                          ? t('channels.releaseDeliverText')
+                          : t('channels.releaseSnapshotText')}
+                      </span>
+                    </span>
+                  </label>
                 ))}
-              </select>
+              </fieldset>
             </Field>
-            <Field>
-              <FieldLabel>{t('common.locale')}</FieldLabel>
-              <select
-                className={styles.select}
-                aria-label={t('common.locale')}
-                value={locale}
-                onChange={event => {
-                  setLocale(event.target.value);
-                  setOptions({ ...options, targets: [] });
-                }}
-              >
-                <option value="">{localeLabel('')}</option>
-                {channel?.locale_codes.map(code => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <PublicationOptionsFields
-              channel={channelCode}
-              locale={locale}
-              options={options}
-              onChange={setOptions}
-            />
+            {deliver && (
+              <PublicationOptionsFields
+                channel={channelCode}
+                locale={locale}
+                options={options}
+                onChange={setOptions}
+              />
+            )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={create.isPending}>
-              {t('common.cancel')}
-            </Button>
             <Button
               type="button"
-              variant="ghost"
-              disabled={!channel || name.trim() === '' || create.isPending}
-              onClick={() => channel && create.mutate({ selectedChannel: channel })}
+              variant="outline"
+              tone="neutral"
+              onClick={onClose}
+              disabled={create.isPending}
             >
-              {t('channels.publicationCaptureOnly')}
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={
-                !channel || name.trim() === '' || create.isPending || options.targets.length === 0
+                !channel ||
+                name.trim() === '' ||
+                create.isPending ||
+                (deliver && options.targets.length === 0)
               }
             >
-              {t('channels.publicationCheck')}
+              {t('common.create')}
             </Button>
           </DialogActions>
         </DialogForm>

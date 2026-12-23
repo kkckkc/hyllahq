@@ -51,10 +51,12 @@ test('creates a release from the catalog and downloads it through a delivery tar
   await page.getByRole('menuitem', { name: 'Create release' }).click();
   const creation = page.getByRole('dialog', { name: 'Create release' });
   await creation.getByRole('textbox', { name: 'Name' }).fill('Trail release');
-  await creation.getByRole('combobox', { name: 'Channel' }).selectOption('web');
-  await creation.getByRole('combobox', { name: 'Locale' }).selectOption('en');
+  await creation.getByRole('combobox', { name: 'Channel' }).click();
+  await page.getByRole('option', { name: 'Web shop', exact: true }).click();
+  await creation.getByRole('combobox', { name: 'Locale' }).click();
+  await page.getByRole('option', { name: /^(English|en)$/ }).click();
   await creation.getByRole('checkbox', { name: 'Web file' }).check();
-  await creation.getByRole('button', { name: 'Check products' }).click();
+  await creation.getByRole('button', { name: 'Create', exact: true }).click();
 
   const history = page.getByRole('dialog', { name: 'Releases for Web shop' });
   await expect(history.getByText('Checking products', { exact: true })).toBeVisible();
@@ -146,10 +148,12 @@ test('previews an unpublish, records a reason and downloads the rollback', async
   await page.getByRole('menuitem', { name: 'Create release' }).click();
   const creation = page.getByRole('dialog', { name: 'Create release' });
   await creation.getByRole('textbox', { name: 'Name' }).fill('Release to withdraw');
-  await creation.getByRole('combobox', { name: 'Channel' }).selectOption('web');
-  await creation.getByRole('combobox', { name: 'Locale' }).selectOption('en');
+  await creation.getByRole('combobox', { name: 'Channel' }).click();
+  await page.getByRole('option', { name: 'Web shop', exact: true }).click();
+  await creation.getByRole('combobox', { name: 'Locale' }).click();
+  await page.getByRole('option', { name: /^(English|en)$/ }).click();
   await creation.getByRole('checkbox', { name: 'Rollback file', exact: true }).check();
-  await creation.getByRole('button', { name: 'Check products' }).click();
+  await creation.getByRole('button', { name: 'Create', exact: true }).click();
   const history = page.getByRole('dialog', { name: 'Releases for Web shop' });
   await runJobs();
   await history.getByRole('button', { name: 'Confirm publication' }).click();
