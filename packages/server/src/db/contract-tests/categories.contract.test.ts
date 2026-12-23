@@ -94,7 +94,8 @@ for (const { driver, create, skip } of databases) {
       treeCode: string,
       code: string,
       parentId: string | null = null,
-      sortOrder = 0
+      sortOrder = 0,
+      label = code
     ) => {
       const created: CategoryDb = {
         workspace_id: 'default',
@@ -102,7 +103,7 @@ for (const { driver, create, skip } of databases) {
         tree_code: treeCode,
         parent_id: parentId,
         code,
-        label: code,
+        label,
         sort_order: sortOrder,
         external_id: null,
         retired_at: null,
@@ -398,6 +399,13 @@ for (const { driver, create, skip } of databases) {
       expect(await db.categories.listChildren('default', 'google', root.id)).toMatchObject([
         { id: leaf.id, has_children: false }
       ]);
+      // Letters outside ASCII are found whatever their case
+      const apples = await category('master', 'apples', null, 0, 'Äpplen');
+      for (const query of ['äpplen', 'ÄPPLEN', 'Äpp']) {
+        expect(
+          (await db.categories.searchCategories('default', 'master', query, 10)).map(c => c.id)
+        ).toEqual([apples]);
+      }
       // A retired category is not found, and wildcards are text
       expect(await db.categories.searchCategories('default', 'google', '100%', 10)).toEqual([]);
       await db.categories.saveImportedCategories([leaf]);
@@ -407,6 +415,7 @@ for (const { driver, create, skip } of databases) {
       expect(
         (await db.categories.searchCategories('default', 'google', '1', 10)).map(c => c.id)
       ).toEqual([root.id, leaf.id]);
+      expect(await db.categories.searchCategories('default', 'google', '1', 1)).toHaveLength(1);
 
       const mapping = {
         workspace_id: 'default',

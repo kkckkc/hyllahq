@@ -48,7 +48,9 @@ export const categories: Translation<typeof en.categories> = {
   importFailed: 'Importen misslyckades.',
   importStillRunning: 'Importen pågår fortfarande. Följ den på sidan Jobb.',
   typeToSearch: 'Skriv ett namn eller id för att söka',
-  findCategory: 'Sök en kategori på namn eller id',
+  findCategory: 'Sök kategori',
+  noCategoriesMatch: 'Inga kategorier matchar.',
+  firstMatches: 'Visar de första {{total}} träffarna. Skriv mer för att begränsa dem.',
   importedTaxonomy: 'Importerad taxonomi',
   versionReadOnly: 'Version {{version}} · Skrivskyddad',
   deleteTaxonomy:

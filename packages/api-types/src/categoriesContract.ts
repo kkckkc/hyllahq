@@ -52,7 +52,8 @@ export const categorySchema = z.object({
 });
 
 const categoryWithPathSchema = categorySchema.extend({
-  path: z.array(z.string()).describe('The labels from the root down to the category')
+  path: z.array(z.string()).describe('The labels from the root down to the category'),
+  path_ids: z.array(z.string()).describe('The ids of the categories in `path`, in the same order')
 });
 
 const workspaceParam = z.object({ workspace: z.string() });
