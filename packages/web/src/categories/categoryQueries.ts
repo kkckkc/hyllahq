@@ -33,10 +33,10 @@ export const categoryStatsQuery = (workspace: string, id: string) =>
     queryFn: () => api.categories.stats({ workspace, id })
   });
 
-export const categorySearchQuery = (workspace: string, tree: string, query: string) =>
+export const categorySearchQuery = (workspace: string, tree: string, query: string, limit = 25) =>
   queryOptions({
-    queryKey: ['categories', workspace, tree, 'search', query],
-    queryFn: () => api.categories.search({ workspace, tree, query, limit: 25 })
+    queryKey: ['categories', workspace, tree, 'search', query, limit],
+    queryFn: () => api.categories.search({ workspace, tree, query, limit })
   });
 
 export const categoryMappingsQuery = (workspace: string) =>

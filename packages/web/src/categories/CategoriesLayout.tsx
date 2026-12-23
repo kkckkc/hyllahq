@@ -4,12 +4,14 @@ import { Button } from '@hyllahq/components/Button';
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from '@hyllahq/components/icons';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useCan } from '../auth/workspaceAccess';
 import { catalogsQuery } from '../catalogs/catalogQueries';
-import { SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
+import { SecondaryLayout } from '../routes/SecondaryLayout';
 import { CategoryTreeDialog } from './CategoryDialog';
+import { CategoryLink } from './CategoryLink';
+import { CategorySearch } from './CategorySearch';
 import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
 import { ancestorIds, flattenTree, pickTree } from './categoryTreeDraft';
 import { ExternalTree } from './ExternalTree';
@@ -27,7 +29,6 @@ const CategoryTree = ({
   categories: Category[];
   selectedId: string | undefined;
 }) => {
-  const workspace = useWorkspaceId();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const parents = new Map(categories.map(category => [category.id, category.parent_id]));
   const withChildren = new Set(categories.flatMap(category => category.parent_id ?? []));
@@ -79,13 +80,13 @@ const CategoryTree = ({
               ) : (
                 <span className={styles.chevron} />
               )}
-              <Link
-                to="/$workspace/category-trees/$treeCode/$categoryId"
-                params={{ workspace, treeCode, categoryId: category.id }}
-                className={`${secondaryLinkClass} ${styles.link}`}
+              <CategoryLink
+                treeCode={treeCode}
+                categoryId={category.id}
+                selected={category.id === selectedId}
               >
                 {category.label}
-              </Link>
+              </CategoryLink>
             </div>
           );
         })}
@@ -163,15 +164,19 @@ export const CategoriesLayout = () => {
         </div>
       }
     >
-      {current?.source && <ExternalTree key={current.code} treeCode={current.code} />}
-      {current && !current.source && (
-        <CategoryTree
-          // A fresh set of collapsed categories for each tree
-          key={current.code}
-          treeCode={current.code}
-          categories={categories.data ?? []}
-          selectedId={categoryId}
-        />
+      {current && (
+        // A fresh search and set of collapsed categories for each tree
+        <CategorySearch key={current.code} treeCode={current.code}>
+          {current.source ? (
+            <ExternalTree treeCode={current.code} selectedId={categoryId} />
+          ) : (
+            <CategoryTree
+              treeCode={current.code}
+              categories={categories.data ?? []}
+              selectedId={categoryId}
+            />
+          )}
+        </CategorySearch>
       )}
       {importing && (
         <TaxonomyImportDialog

@@ -254,7 +254,7 @@ const router = base.router({
     get: base.categories.get.handler(async ({ input, context }) => {
       const category = await requireCategory(context.db, input.workspace, input.id);
       const paths = await categoryPaths(context.db, input.workspace, [category]);
-      return { ...toCategory(category), path: paths.get(category.id)! };
+      return { ...toCategory(category), ...paths.get(category.id)! };
     }),
 
     search: base.categories.search.handler(async ({ input, context }) => {
@@ -266,7 +266,7 @@ const router = base.router({
         input.limit
       );
       const paths = await categoryPaths(context.db, input.workspace, rows);
-      return rows.map(row => ({ ...toCategory(row), path: paths.get(row.id)! }));
+      return rows.map(row => ({ ...toCategory(row), ...paths.get(row.id)! }));
     }),
 
     create: base.categories.create.handler(async ({ input, context }) => {

@@ -12,11 +12,10 @@ import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { pathText } from './categoryPath';
 import { categoryQuery, taxonomyUpdatesQuery } from './categoryQueries';
-import { CategoryPicker } from './CategoryPicker';
 import styles from './CategoryTreesPage.module.css';
 import { TaxonomyImportDialog } from './TaxonomyImportDialog';
 
-/** An imported taxonomy as a whole: its version, what changed, and finding a category in it. */
+/** An imported taxonomy as a whole: its version and what changed. */
 export const ExternalTreePage = ({ tree }: { tree: CategoryTree }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
@@ -62,16 +61,6 @@ export const ExternalTreePage = ({ tree }: { tree: CategoryTree }) => {
           {t('categories.oldIdsUntil', { date: format().date(tree.retire_old_ids_on) })}
         </p>
       )}
-      <CategoryPicker
-        tree={tree.code}
-        label={t('categories.findCategory')}
-        onPick={category =>
-          void navigate({
-            to: '/$workspace/category-trees/$treeCode/$categoryId',
-            params: { workspace, treeCode: tree.code, categoryId: category.id }
-          })
-        }
-      />
       {canEdit && (updates.data?.length ?? 0) > 0 && (
         <>
           <p className={styles.muted}>{t('categories.versionChanges')}</p>

@@ -239,15 +239,19 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
   }
 
   async searchCategories(workspaceId: string, treeCode: string, query: string, limit: number) {
-    const pattern = `%${query.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
+    const text = query.toLowerCase();
+    // Matched here, as SQLite only knows the case of ASCII letters
     return this.all(
       `SELECT * FROM category
        WHERE workspace_id = ? AND tree_code = ? AND retired_at IS NULL
-         AND (lower(label) LIKE ? ESCAPE '\\' OR external_id = ?)
-       ORDER BY length(label), label, id LIMIT ?`,
-      [workspaceId, treeCode, pattern, query, limit],
+       ORDER BY length(label), label, id`,
+      [workspaceId, treeCode],
       mapCategory
-    );
+    )
+      .filter(
+        ({ label, external_id }) => label.toLowerCase().includes(text) || external_id === query
+      )
+      .slice(0, limit);
   }
 
   async deleteTreeCategories(workspaceId: string, treeCode: string) {

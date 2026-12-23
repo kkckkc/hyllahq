@@ -57,7 +57,9 @@ export const categories = {
   importFailed: 'The import failed.',
   importStillRunning: 'The import is still running. Follow it on the Jobs page.',
   typeToSearch: 'Type a name or an id to search',
-  findCategory: 'Find a category by name or id',
+  findCategory: 'Find category',
+  noCategoriesMatch: 'No categories match.',
+  firstMatches: 'Showing the first {{total}} matches. Type more to narrow them down.',
   importedTaxonomy: 'Imported taxonomy',
   versionReadOnly: 'Version {{version}} · Read-only',
   deleteTaxonomy:

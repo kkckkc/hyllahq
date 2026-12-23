@@ -61,6 +61,30 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   await runImport(page);
   await expect(page.getByRole('heading', { name: 'Google test' })).toBeVisible();
 
+  // Find a category in the imported tree with the keyboard
+  const sidebar = page.getByRole('navigation', { name: 'Categories' });
+  const search = sidebar.getByRole('searchbox', { name: 'Find category' });
+  await expect(sidebar.getByRole('link', { name: 'Apparel' })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Gaiters' })).toHaveCount(0);
+  await search.fill('nothing like it');
+  await expect(sidebar.getByText('No categories match.')).toBeVisible();
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  await search.fill('gait');
+  await expect(sidebar.getByRole('link')).toHaveText(['Apparel', 'Gaiters']);
+  await search.press('ArrowDown');
+  await expect(sidebar.getByRole('link', { name: 'Apparel' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(sidebar.getByRole('link', { name: 'Gaiters' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Gaiters' })).toBeVisible();
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  // The whole tree is back, opened down to the category
+  await expect(sidebar.getByRole('link')).toHaveText(['Apparel', 'Gaiters', 'Socks']);
+  await page.reload();
+  await expect(sidebar.getByRole('link')).toHaveText(['Apparel', 'Gaiters', 'Socks']);
+
   // Map a category of the master taxonomy
   await page.goto('/default/category-trees/master');
   const trees = await (await page.request.get('/api/workspaces/default/category-trees')).json();
@@ -105,4 +129,30 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   await expect(
     page.getByRole('region', { name: 'Channel mappings' }).getByText('Leg Protectors (5)')
   ).toBeVisible();
+});
+
+test('finds a category of an own tree and opens its path', async ({ page }) => {
+  const base = '/api/workspaces/default/category-trees';
+  const post = async (path: string, data: object) => {
+    const response = await page.request.post(`${base}${path}`, { data });
+    expect(response.status()).toBe(201);
+    return response.json();
+  };
+  await post('', { code: 'find_test', label: 'Find test' });
+  const fruit = await post('/find_test/categories', { code: 'fruit', label: 'Fruit' });
+  await post('/find_test/categories', { code: 'apples', label: 'Äpplen', parent_id: fruit.id });
+  await post('/find_test/categories', { code: 'tools', label: 'Tools' });
+
+  await page.goto('/default/category-trees/find_test');
+  const sidebar = page.getByRole('navigation', { name: 'Categories' });
+  const search = sidebar.getByRole('searchbox', { name: 'Find category' });
+  await sidebar.getByRole('button', { name: 'Collapse Fruit' }).click();
+  await expect(sidebar.getByRole('link', { name: 'Äpplen' })).toHaveCount(0);
+
+  await search.fill('äpp');
+  await expect(sidebar.getByRole('link')).toHaveText(['Fruit', 'Äpplen']);
+  // Enter opens the best match
+  await search.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Äpplen' })).toBeVisible();
+  await expect(sidebar.getByRole('link')).toHaveText(['Fruit', 'Äpplen', 'Tools']);
 });

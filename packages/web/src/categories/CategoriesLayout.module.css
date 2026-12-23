@@ -44,4 +44,41 @@ button.chevron:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* Clear of the search field */
+  scroll-margin-top: 3rem;
+}
+
+.link[data-ancestor] {
+  color: var(--color-foreground-muted);
+}
+
+/* Stays in reach while a long tree is scrolled */
+.search {
+  position: sticky;
+  z-index: 1;
+  /* Over the padding of the sidebar, where the tree would show above the field */
+  top: -0.875rem;
+  padding: 0.25rem 0 0.5rem;
+  background: var(--color-surface);
+}
+
+.status {
+  margin: 0;
+  padding: 0 0.625rem 0.5rem;
+  color: var(--color-foreground-muted);
+  font-size: 0.75rem;
+}
+
+.status:empty {
+  padding: 0;
+}
+
+.tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tree[hidden] {
+  display: none;
 }

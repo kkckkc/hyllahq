@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ancestorIds, flattenTree, pickTree, subtreeIds } from './categoryTreeDraft';
+import { ancestorIds, flattenTree, pickTree, searchTree, subtreeIds } from './categoryTreeDraft';
 
 const list = [
   { id: 'a', parent_id: null },
@@ -58,5 +58,36 @@ describe('ancestorIds', () => {
     expect(ancestorIds(categories, 'c')).toEqual(['b', 'a']);
     expect(ancestorIds(categories, 'a')).toEqual([]);
     expect(ancestorIds(categories, 'missing')).toEqual([]);
+  });
+});
+
+describe('searchTree', () => {
+  const socks = { id: 'c', path: ['Apparel', 'Feet', 'Socks'], path_ids: ['a', 'b', 'c'] };
+  const shoes = { id: 'd', path: ['Apparel', 'Feet', 'Shoes'], path_ids: ['a', 'b', 'd'] };
+  const feet = { id: 'b', path: ['Apparel', 'Feet'], path_ids: ['a', 'b'] };
+  const rows = (found: Parameters<typeof searchTree>[0]) =>
+    searchTree(found).map(({ category, depth }) => [category.label, depth, category.match]);
+
+  it('shows the categories above the matches once', () => {
+    expect(rows([socks, shoes])).toEqual([
+      ['Apparel', 0, false],
+      ['Feet', 1, false],
+      ['Socks', 2, true],
+      ['Shoes', 2, true]
+    ]);
+  });
+
+  it('marks a match that is above another match', () => {
+    const expected = [
+      ['Apparel', 0, false],
+      ['Feet', 1, true],
+      ['Socks', 2, true]
+    ];
+    expect(rows([feet, socks])).toEqual(expected);
+    expect(rows([socks, feet])).toEqual(expected);
+  });
+
+  it('is empty without matches', () => {
+    expect(rows([])).toEqual([]);
   });
 });

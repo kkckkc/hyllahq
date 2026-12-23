@@ -438,6 +438,22 @@ describe('categories API', () => {
     expect((await createCategory('google', 'garden')).id).not.toBe(root.id);
   });
 
+  it('gives the labels and ids of the path to a category', async () => {
+    await createTree('master', 'master');
+    const root = await createCategory('master', 'apparel');
+    const middle = await createCategory('master', 'feet', root.id);
+    const leaf = await createCategory('master', 'socks', middle.id);
+    const place = {
+      id: leaf.id,
+      path: ['apparel', 'feet', 'socks'],
+      path_ids: [root.id, middle.id, leaf.id]
+    };
+    const one = await call('GET', `${base}/categories/${leaf.id}`);
+    expect(await one.json()).toMatchObject(place);
+    const found = await call('GET', `${base}/category-trees/master/search?query=SOCK`);
+    expect(await found.json()).toMatchObject([place]);
+  });
+
   it('moves a subtree and rejects cycles', async () => {
     await createTree('master', 'master');
     const a = await createCategory('master', 'a');

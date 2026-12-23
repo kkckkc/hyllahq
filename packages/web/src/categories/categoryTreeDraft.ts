@@ -66,3 +66,25 @@ export const ancestorIds = (categories: readonly Node[], id: string): string[] =
   }
   return result;
 };
+
+type Found = { id: string; path: string[]; path_ids: string[] };
+
+/** A found category, or one above it that shows where it is. */
+export type SearchNode = Node & { label: string; match: boolean };
+
+/** The categories a search found as a tree, each below the categories above it. */
+export const searchTree = (found: readonly Found[]): TreeRow<SearchNode>[] => {
+  const matches = new Set(found.map(category => category.id));
+  const nodes = new Map<string, SearchNode>();
+  for (const { path, path_ids } of found) {
+    for (const [index, id] of path_ids.entries()) {
+      nodes.set(id, {
+        id,
+        parent_id: path_ids[index - 1] ?? null,
+        label: path[index] ?? '',
+        match: matches.has(id)
+      });
+    }
+  }
+  return flattenTree([...nodes.values()]);
+};

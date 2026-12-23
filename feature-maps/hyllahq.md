@@ -291,6 +291,9 @@
     - @id:hh.model.category-trees
       Administrators can maintain category trees (a master taxonomy and channel-specific trees) for navigation and
       classification.
+      - @id:hh.model.category-trees.search
+        Users can find a category by name, or by its external id in an imported taxonomy, in the sidebar. The tree
+        narrows to the matches and the categories above them, and choosing one opens it with its path expanded.
       - @id:hh.model.category-trees.overview
         A category page shows how many products and variants it holds, with those below it, and how many products are
         incomplete, as far as the user may see. Open products lists them, and Rename and Move are separate actions.
