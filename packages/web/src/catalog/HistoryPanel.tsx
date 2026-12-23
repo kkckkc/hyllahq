@@ -312,18 +312,38 @@ export const HistoryPanel = ({
                   if (entry.kind === 'release') {
                     const { release } = entry;
                     return (
-                      <li key={release.id} className={styles.release}>
+                      <li
+                        key={release.id}
+                        className={styles.release}
+                        data-rollback={release.rollback}
+                      >
+                        <svg
+                          className={styles.releaseIcon}
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.75"
+                          strokeLinecap="round"
+                          aria-hidden="true"
+                        >
+                          <path d="m22 2-7 20-4-9-9-4z" />
+                          <path d="M22 2 11 13" />
+                        </svg>
                         <span className={styles.releaseText}>
-                          <span className={styles.tag}>
-                            {release.rollback ? t('catalog.rolledBack') : t('catalog.released')}
+                          <span className={styles.releaseTitle}>
+                            <span className={styles.tag}>
+                              {release.rollback ? t('catalog.rolledBack') : t('catalog.released')}
+                            </span>
+                            <Link
+                              to="/$workspace/channels"
+                              params={{ workspace }}
+                              search={{ channel: release.channel, release: release.id }}
+                            >
+                              {release.name}
+                            </Link>
                           </span>
-                          <Link
-                            to="/$workspace/channels"
-                            params={{ workspace }}
-                            search={{ channel: release.channel, release: release.id }}
-                          >
-                            {release.name}
-                          </Link>
                           <span className={styles.summary}>
                             {[
                               channelLabel(release.channel),

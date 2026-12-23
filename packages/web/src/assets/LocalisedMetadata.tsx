@@ -1,11 +1,12 @@
 import { resolveAlt } from '@hyllahq/api-types/altText';
-import { authorize, localesAnywhere } from '@hyllahq/api-types/permissions';
+import { authorize } from '@hyllahq/api-types/permissions';
 import { useAccess, useMustPropose } from '../auth/workspaceAccess';
 import { entityCatalogsQuery } from '../catalog/entityClassificationQueries';
 import { t } from '../i18n/i18n';
 import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { LocaleFilePurpose } from '@hyllahq/api-types/assetsContract';
 import { Button } from '@hyllahq/components/Button';
+import { SparkleIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
 import { useToast } from '@hyllahq/components/Toast';
 import { useQuery } from '@tanstack/react-query';
@@ -24,7 +25,6 @@ import { fallbackChainOf } from '../locales/localeDraft';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { localeFileUrl } from './assetFiles';
 import { formatSize } from './assetFormat';
-import { useSetDefaultAlt } from './assetQueries';
 import { LOCALISED_NOUN, missingLocalesOf } from './entityAssetGroups';
 import { useSetAlt, useSetLocaleFile } from './entityAssetQueries';
 import styles from './LocalisedMetadata.module.css';
@@ -73,7 +73,9 @@ const LocaleFileRow = ({
               {formatSize(file.size)}
             </a>
           ) : (
-            <span className={styles.missing}>{t('common.missing')}</span>
+            <span className={styles.missing}>
+              {purpose === 'version' ? t('assets.noLanguageOverride') : t('common.missing')}
+            </span>
           )}
         </span>
         {canEdit && (
@@ -129,7 +131,6 @@ const AltRow = ({
   chain,
   canEdit,
   canSuggest,
-  canSetDefault,
   proposal,
   entityId
 }: {
@@ -140,7 +141,6 @@ const AltRow = ({
   /** Whether AI can be asked for the alt text, which it is where it can be edited */
   canSuggest: boolean;
   /** Whether the default of the image can be set from here, for every record that links it */
-  canSetDefault: boolean;
   /** The open AI proposal for the link in this locale */
   proposal: AiAltProposal | undefined;
   entityId: string;
@@ -151,12 +151,28 @@ const AltRow = ({
   const suggest = useSuggestAlt(entityId);
   const review = useReviewAlt(entityId);
   const own = item.alt[locale] ?? '';
-  const setDefault = useSetDefaultAlt(workspace);
   const shown = resolveAlt(item.alt, item.asset.default_alt, locale, chain);
-  const decide = (decision: 'accept' | 'reject', target?: 'asset') => {
+  const saveText = (text: string | null) =>
+    setAlt.mutate(
+      { link: item.id, locale, text },
+      {
+        onError: error =>
+          toasts.add({
+            title: t('assets.couldNotSaveAltText'),
+            description: errorMessage(error)
+          })
+      }
+    );
+  // Accepting is an edit of the field, saved with the record like a typed one; only rejecting
+  // is sent on its own, as it changes nothing on the record
+  const decide = (decision: 'accept' | 'reject') => {
     if (proposal === undefined) return;
+    if (decision === 'accept') {
+      saveText(proposal.text);
+      return;
+    }
     review.mutate(
-      { link: item.id, locale, proposal: proposal.id, decision, target },
+      { link: item.id, locale, proposal: proposal.id, decision },
       {
         onError: error =>
           toasts.add({
@@ -170,8 +186,9 @@ const AltRow = ({
 
   return (
     <li className={styles.row}>
-      <div className={styles.row}>
+      <div className={styles.inputRow}>
         <Input
+          className={styles.altInput}
           // A new key when the saved text changes, so that the field shows what the server has
           key={own}
           size="md"
@@ -183,25 +200,16 @@ const AltRow = ({
           onBlur={event => {
             const text = event.currentTarget.value.trim();
             if (text === own) return;
-            setAlt.mutate(
-              { link: item.id, locale, text: text === '' ? null : text },
-              {
-                onError: error =>
-                  toasts.add({
-                    title: t('assets.couldNotSaveAltText'),
-                    description: errorMessage(error)
-                  })
-              }
-            );
+            saveText(text === '' ? null : text);
           }}
         />
         {canSuggest && (
           <Button
-            size="sm"
-            variant="ghost"
+            size="md"
             tone="neutral"
             disabled={suggest.isPending}
             aria-label={t('assets.suggestAltTextFor', { locale, name: item.asset.name })}
+            title={t('ai.suggest')}
             onClick={() =>
               suggest.mutate(
                 { link: item.id, locale },
@@ -216,40 +224,32 @@ const AltRow = ({
               )
             }
           >
-            {suggest.isPending ? t('ai.suggesting') : t('ai.suggest')}
+            <SparkleIcon />
           </Button>
         )}
       </div>
-      {proposal && (
+      {proposal && proposal.text !== own && (
         <div className={styles.proposal} data-testid="alt-proposal">
           <span className={styles.proposalText}>{proposal.text}</span>
-          {proposal.can_review &&
-            (['accept', 'reject'] as const).map(decision => (
-              <Button
-                key={decision}
-                size="sm"
-                variant="ghost"
-                tone={decision === 'reject' ? 'neutral' : undefined}
-                disabled={review.isPending}
-                aria-label={t(
-                  decision === 'accept' ? 'assets.acceptAltTextFor' : 'assets.rejectAltTextFor',
-                  { locale, name: item.asset.name }
-                )}
-                onClick={() => decide(decision)}
-              >
-                {t(decision === 'accept' ? 'ai.accept' : 'ai.reject')}
-              </Button>
-            ))}
-          {proposal.can_review && canSetDefault && (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={review.isPending}
-              aria-label={t('assets.acceptAsDefaultFor', { locale, name: item.asset.name })}
-              onClick={() => decide('accept', 'asset')}
-            >
-              {t('assets.acceptAsDefault')}
-            </Button>
+          {proposal.can_review && (
+            <div className={styles.proposalActions}>
+              {(['accept', 'reject'] as const).map(decision => (
+                <Button
+                  key={decision}
+                  size="sm"
+                  variant="ghost"
+                  tone={decision === 'reject' ? 'neutral' : undefined}
+                  disabled={review.isPending || setAlt.isPending}
+                  aria-label={t(
+                    decision === 'accept' ? 'assets.acceptAltTextFor' : 'assets.rejectAltTextFor',
+                    { locale, name: item.asset.name }
+                  )}
+                  onClick={() => decide(decision)}
+                >
+                  {t(decision === 'accept' ? 'ai.accept' : 'ai.reject')}
+                </Button>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -261,30 +261,6 @@ const AltRow = ({
               ? t('assets.showsTheDefault')
               : t('assets.showsTheDefaultOf', { from: shown.locale })}
         </span>
-      )}
-      {canSetDefault && own !== '' && own !== item.asset.default_alt[locale] && (
-        <Button
-          size="sm"
-          variant="ghost"
-          tone="neutral"
-          disabled={setDefault.isPending}
-          aria-label={t('assets.setAsDefaultFor', { locale, name: item.asset.name })}
-          onClick={() =>
-            setDefault.mutate(
-              { id: item.asset.id, locale, text: own },
-              {
-                onError: error =>
-                  toasts.add({
-                    title: t('assets.couldNotSaveAltText'),
-                    description: errorMessage(error),
-                    type: 'danger'
-                  })
-              }
-            )
-          }
-        >
-          {t('assets.setAsDefault')}
-        </Button>
       )}
     </li>
   );
@@ -349,10 +325,6 @@ export const LocalisedMetadata = ({
     });
 
   const current = locale !== null && codes.includes(locale) ? locale : codes[0]!;
-  // The default belongs to the image, so it takes the right to edit the locale on any record
-  const editableAnywhere = access === undefined ? [] : localesAnywhere(access, 'data.edit');
-  const canSetDefault =
-    !staging && (editableAnywhere === 'all' || editableAnywhere.includes(current));
   const title = noun[0]!.toUpperCase() + noun.slice(1);
 
   return (
@@ -366,7 +338,6 @@ export const LocalisedMetadata = ({
             chain={fallbackChainOf(enabled, current).filter(fallback => codes.includes(fallback))}
             canEdit={editable(current)}
             canSuggest={aiWrites && !staging && editable(current)}
-            canSetDefault={canSetDefault}
             proposal={(proposals.data?.items ?? []).find(
               candidate => candidate.link === item.id && candidate.locale === current
             )}

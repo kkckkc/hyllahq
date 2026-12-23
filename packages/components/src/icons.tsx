@@ -92,6 +92,13 @@ export const SearchIcon = () => (
   </Icon>
 );
 
+export const SparkleIcon = () => (
+  <Icon>
+    <path d="M7 2l1.4 3.6L12 7 8.4 8.4 7 12 5.6 8.4 2 7l3.6-1.4z" />
+    <path d="M12.5 10.5v3M11 12h3" />
+  </Icon>
+);
+
 export const RefreshIcon = () => (
   <Icon>
     <path d="M13 8a5 5 0 1 1-1.5-3.5" />

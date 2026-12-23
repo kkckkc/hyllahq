@@ -733,8 +733,8 @@
         image. Readers see alt text only at locales they can access on the record, including inherited links. A locale
         without alt text shows the image's default or the first readable text in its fallback chain as a hint.
       - @id:hh.assets.localized.default-alt-text
-        Users with edit rights can give an image a default alt text per locale, in the asset library or from a
-        record's Assets tab, which every link of the image without its own text uses. For the locale and then each
+        Users with edit rights can give an image a default alt text per locale in the asset library, which every
+        link of the image without its own text uses. For the locale and then each
         fallback locale in turn, the link's own text wins over the image's default. Defaults are shown and edited
         only at locales the user can access. Merging a duplicate image keeps the original's defaults and adds those
         it lacks.
@@ -880,8 +880,8 @@
       view of the Changes page, and only accepted ones are added.
     - @id:hh.ai.image-alt-text
       Users who may edit a record's images in a locale can ask AI to write the alt text of an image link
-      in that locale, in the Assets tab. The suggestion is shown under the field and sets the alt text
-      only when accepted, on the link or as the default of the image. The model is told only what the user may read, and the alt text of the other
+      in that locale, in the Assets tab. The suggestion is shown under the field; accepting it fills the
+      alt text of the link as an edit saved with the record, like a typed one, and rejecting it discards it. The model is told only what the user may read, and the alt text of the other
       locales keeps the wording consistent.
     - @id:hh.ai.content-generation
       Administrators configure a tone of voice and character limits for titles, descriptions and bullet points
