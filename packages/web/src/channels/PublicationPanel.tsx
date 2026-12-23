@@ -5,6 +5,7 @@ import type {
   Release
 } from '@hyllahq/api-types/releasesContract';
 import { Button } from '@hyllahq/components/Button';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import {
@@ -25,6 +26,7 @@ import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
+import { ChoiceSelect } from './ChoiceSelect';
 import { reasonLabel } from './DeliveryRejections';
 import { deliveriesQuery, useDeliveryMutations } from './deliveryQueries';
 
@@ -55,11 +57,15 @@ export const PublicationOptionsFields = ({
       {targets.error && <p role="alert">{errorMessage(targets.error)}</p>}
       <Field>
         <FieldLabel>{t('channels.publicationTiming')}</FieldLabel>
-        <select
-          className={styles.select}
+        <ChoiceSelect
+          label={t('channels.publicationTiming')}
           value={options.timing.mode}
-          onChange={event => {
-            const mode = event.target.value;
+          items={[
+            { value: 'now', label: t('channels.publicationNow') },
+            { value: 'scheduled', label: t('channels.publicationAt') },
+            { value: 'after_reviews', label: t('channels.publicationAfterReviews') }
+          ]}
+          onChange={mode => {
             const timing =
               mode === 'scheduled'
                 ? ({ mode, at: '' } as const)
@@ -68,11 +74,7 @@ export const PublicationOptionsFields = ({
                   : ({ mode: 'now' } as const);
             onChange({ ...options, timing });
           }}
-        >
-          <option value="now">{t('channels.publicationNow')}</option>
-          <option value="scheduled">{t('channels.publicationAt')}</option>
-          <option value="after_reviews">{t('channels.publicationAfterReviews')}</option>
-        </select>
+        />
       </Field>
       {options.timing.mode === 'scheduled' && (
         <Field>
@@ -93,25 +95,28 @@ export const PublicationOptionsFields = ({
           />
         </Field>
       )}
-      <fieldset>
-        <legend>{t('channels.publicationTargets')}</legend>
-        {targets.data && choices.length === 0 && <p>{t('channels.publicationNoTargets')}</p>}
-        {choices.map(target => (
-          <label key={target.id}>
-            <input
-              type="checkbox"
+      <Field>
+        <FieldLabel>{t('channels.publicationTargets')}</FieldLabel>
+        <div className={styles.targets}>
+          {targets.data && choices.length === 0 && (
+            <p className={styles.noTargets}>{t('channels.publicationNoTargets')}</p>
+          )}
+          {choices.map(target => (
+            <Checkbox
+              key={target.id}
               checked={options.targets.includes(target.id)}
-              onChange={event => {
-                const selected = event.target.checked
+              onCheckedChange={checked => {
+                const selected = checked
                   ? [...options.targets, target.id]
                   : options.targets.filter(id => id !== target.id);
                 onChange({ ...options, targets: selected });
               }}
-            />
-            {target.name}
-          </label>
-        ))}
-      </fieldset>
+            >
+              {target.name}
+            </Checkbox>
+          ))}
+        </div>
+      </Field>
     </>
   );
 };
