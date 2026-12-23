@@ -11,20 +11,18 @@ import {
 } from '@hyllahq/components/Table';
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCanSomewhere, useMustPropose } from '../auth/workspaceAccess';
-import { shownIdentifier } from '../catalog/shownIdentifier';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AddProductsDialog } from './AddProductsDialog';
 import styles from './CategoryProducts.module.css';
-import { pathText } from './categoryPath';
 import { CATEGORY_PAGE_SIZE, categoryEntitiesQuery } from './categoryQueries';
+import { ProductCells, ProductHeads } from './ProductCells';
 
-/** The records placed in the category itself, which can be added and removed here. */
+/** The records placed in a manual category itself, which can be added and removed here. */
 export const CategoryProducts = ({ category }: { category: Category }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
@@ -35,8 +33,6 @@ export const CategoryProducts = ({ category }: { category: Category }) => {
   const products = useQuery(categoryEntitiesQuery(workspace, category.id, page));
   const mayEdit = useCanSomewhere('data.edit');
   const mustPropose = useMustPropose().all;
-  // The records of a smart category follow its criteria
-  const manual = category.rule === null;
 
   const refresh = async () => {
     await Promise.all([
@@ -75,7 +71,7 @@ export const CategoryProducts = ({ category }: { category: Category }) => {
   const first = (page - 1) * CATEGORY_PAGE_SIZE + 1;
   const last = Math.min(page * CATEGORY_PAGE_SIZE, total);
   const failure = products.error ?? remove.error ?? restore.error;
-  const removable = manual && items.some(item => item.editable);
+  const removable = items.some(item => item.editable);
 
   return (
     <section className={styles.section} aria-labelledby="category-products">
@@ -83,7 +79,7 @@ export const CategoryProducts = ({ category }: { category: Category }) => {
         <h2 id="category-products" ref={heading} tabIndex={-1} className={styles.title}>
           {t('common.products')}
         </h2>
-        {manual && mayEdit && !mustPropose && (
+        {mayEdit && !mustPropose && (
           <Button variant="outline" tone="neutral" size="sm" onClick={() => setAdding(true)}>
             <PlusIcon />
             {t('categories.addProducts')}
@@ -99,61 +95,16 @@ export const CategoryProducts = ({ category }: { category: Category }) => {
           <Table aria-labelledby="category-products">
             <TableHeader>
               <TableRow>
-                <TableHead>{t('common.name')}</TableHead>
-                <TableHead>{t('categories.sku')}</TableHead>
-                <TableHead>{t('categories.alsoIn')}</TableHead>
+                <ProductHeads />
                 {removable && <TableHead align="end">{t('common.actions')}</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.map(item => {
-                const { entity, title, identifier } = item;
+                const { entity, title } = item;
                 return (
                   <TableRow key={entity.id}>
-                    <TableCell>
-                      <Link
-                        to="/$workspace/catalog/$entityTypeId/$entityId"
-                        params={{
-                          workspace,
-                          entityTypeId: entity.entity_type_id,
-                          entityId: entity.id
-                        }}
-                        className={styles.record}
-                      >
-                        {title}
-                      </Link>
-                      {item.variant && (
-                        <span className={styles.variant}>{t('categories.variant')}</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <span className={styles.mono} title={entity.id}>
-                        {shownIdentifier(
-                          { id: entity.id, ...(identifier === undefined ? {} : { identifier }) },
-                          title
-                        )}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span className={styles.others}>
-                        {item.also_in.map(other => (
-                          <Link
-                            key={other.id}
-                            to="/$workspace/category-trees/$treeCode/$categoryId"
-                            params={{
-                              workspace,
-                              treeCode: other.tree_code,
-                              categoryId: other.id
-                            }}
-                            className={styles.record}
-                            title={pathText([other.tree_label, ...other.path])}
-                          >
-                            {other.path.at(-1)}
-                          </Link>
-                        ))}
-                        {item.also_in.length === 0 && <span className={styles.muted}>-</span>}
-                      </span>
-                    </TableCell>
+                    <ProductCells item={item} />
                     {removable && (
                       <TableCell align="end">
                         {item.editable && (

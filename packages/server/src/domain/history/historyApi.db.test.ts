@@ -5,6 +5,7 @@ import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../auth/authProviderRegistry';
 import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
+import { reconcileWorkspace } from '../categories/smartCategories';
 import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { createAdminUser } from '../auth/createAdminUser';
@@ -114,6 +115,7 @@ const setup = async () => {
   const type = await post('/entity-types', {
     code: 'product',
     label: 'Product',
+    can_be_categorized: true,
     base_group_ids: [group.id],
     identifier_types: [
       { code: 'erp', label: 'ERP', format: 'text' },
@@ -315,6 +317,40 @@ describe('version history API', () => {
     ).toBe(200);
     expect((await call('GET', `${base}/entities/${a.id}/identifiers`)).status).toBe(200);
     expect(await db.relations.getRelation('default', relation.id)).toBeNull();
+  });
+
+  it('restores the state of a smart category from its criteria', async () => {
+    const { type } = await setup();
+    const entity = await post('/entities', { entity_type_id: type.id });
+    await post('/category-trees', { code: 'master', label: 'Master', kind: 'master' });
+    const category = await post('/category-trees/master/categories', {
+      code: 'drafts',
+      label: 'Drafts',
+      rule: { entity_type_id: type.id, status: 'draft' }
+    });
+    const placed = async () => (await db.categories.listForEntity('default', entity.id)).length;
+    const override = async () =>
+      (await db.categories.getOverride('default', category.id, entity.id))?.kind ?? null;
+    expect(await placed()).toBe(1);
+    const [draft] = await versions(entity.id);
+    await call('PATCH', `${base}/entities/${entity.id}`, { status: 'active' });
+    await reconcileWorkspace(db, 'default');
+    expect(await placed()).toBe(0);
+
+    const restore = () =>
+      call('POST', `${base}/entities/${entity.id}/history/${draft!.sequence}/restore`);
+    expect((await restore()).status).toBe(200);
+    expect(await placed()).toBe(1);
+    // The status is what brought it back
+    expect(await override()).toBeNull();
+
+    expect(
+      (await call('DELETE', `${base}/entities/${entity.id}/categories/${category.id}`)).status
+    ).toBe(200);
+    expect(await override()).toBe('exclude');
+    expect((await restore()).status).toBe(200);
+    expect(await override()).toBeNull();
+    expect(await placed()).toBe(1);
   });
 
   /** A record with a title and a note, each edited once after a first version that sets both. */

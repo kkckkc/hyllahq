@@ -1030,6 +1030,32 @@ describe('import structure', () => {
     expect(await categoriesOf(chair)).toEqual(['office', 'seating']);
   });
 
+  it('pins records in a smart category unless they match its criteria', async () => {
+    await call('POST', `${base}/category-trees`, { code: 'shop', label: 'Shop', kind: 'channel' });
+    const { entity_type_id } = (await db.entities.getEntity('default', chair))!;
+    for (const [code, status] of [
+      ['same', (await db.entities.getEntity('default', chair))!.status],
+      ['gone', 'archived']
+    ]) {
+      await call('POST', `${base}/category-trees/shop/categories`, {
+        code,
+        label: code,
+        rule: { entity_type_id, status }
+      });
+    }
+    const run = await importColumns('ERP,Cats\nE-1,same|gone\n', [
+      { kind: 'category', column: 'Cats', tree_code: 'shop' }
+    ]);
+    expect(run.progress).toMatchObject({ changed: 1, failed: 0 });
+    const placed = await json<{ code: string; reason: string }[]>(
+      call('GET', `${base}/entities/${chair}/categories`)
+    );
+    expect(placed.map(one => `${one.code}:${one.reason}`).sort()).toEqual([
+      'gone:pinned',
+      'same:rule'
+    ]);
+  });
+
   it('fetches and links the files of asset columns, reporting each URL that fails', async () => {
     const files: Record<string, string> = {
       '/sheet.pdf': '%PDF-1.4 sheet',

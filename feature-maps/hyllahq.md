@@ -306,15 +306,20 @@
       - @id:hh.model.category-trees.products
         A category page in an own tree lists the products and variants placed in the category itself, with their SKU and
         the other categories they are in, a page at a time and latest first. Users who may edit records can search for
-        several to add, and remove one with an undo. The records of a smart category are listed but not changed here.
+        several to add, and remove one with an undo. In a smart category this pins and excludes records instead.
       - @id:hh.model.category-trees.smart-categories
         A category in an own tree can be smart: its records follow search criteria (record type, status, family,
         catalog, text and attribute values) instead of being picked by hand. The dialog shows the criteria in words and how many
         records match now with a few of them listed, and records join and leave within a few minutes of a change. Smart categories count
         in the tree, filters, channel mappings and exports like manual ones, and are marked "By rule" on a
-        record. Records cannot be added to or removed from one by hand, and a rule cannot use categories.
-        Changing the rule is audited. Imported taxonomies stay manual, and only records of types that can be
-        categorised can be matched.
+        record. A rule cannot use categories. Changing the rule is audited. Imported taxonomies stay manual,
+        and only records of types that can be categorised can be matched or pinned.
+      - @id:hh.model.category-trees.smart-category-overrides
+        Users who may edit a record can override the criteria of a smart category for it: adding a record that does
+        not match pins it, and removing one that does excludes it. The category page lists its records with why each
+        is there (by rule or pinned) and those excluded, which can be restored; a record's categories show the same.
+        Imports, approved proposals, accepted AI suggestions and received publications pin too. Overrides survive
+        changes to the criteria, are in the history of the record, and go when the category is made manual.
       - @id:hh.model.category-trees.counts
         Every category of the master taxonomy and the workspace's own trees shows how many records are in it or below
         it, counting a record with its variants once. An Uncategorised entry for each entity type that can be

@@ -129,6 +129,11 @@ export const readSnapshot = async (
     }
   }
 
+  const categoryOverrides = [];
+  for (const id of ids) {
+    categoryOverrides.push(...(await db.categories.listOverridesForEntity(workspace, id)));
+  }
+
   const links = await db.assetLinks.listLinks(workspace, ids);
 
   const assets = new Map<string, { kind: AssetKind; name: string }>();
@@ -152,6 +157,7 @@ export const readSnapshot = async (
     assortmentOverrides: await db.catalogs.listOverrides(workspace, ids),
     effectiveCatalogs: await db.catalogs.listEffectiveForEntities(workspace, ids),
     categories,
+    categoryOverrides,
     relations: [...relations.values()],
     relationTypes,
     acyclic,
@@ -177,6 +183,7 @@ export const revisionOf = (snapshot: MergeSnapshot) => {
     sorted(snapshot.assortmentOverrides),
     sorted(snapshot.effectiveCatalogs),
     sorted(snapshot.categories.map(row => [row.entity_id, row.category.id])),
+    sorted(snapshot.categoryOverrides),
     sorted(snapshot.relations),
     sorted(snapshot.links),
     sorted(snapshot.hidden),

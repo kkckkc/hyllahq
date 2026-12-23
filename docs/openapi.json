@@ -39605,6 +39605,7 @@
                           "kind": {
                             "enum": [
                               "category",
+                              "category_override",
                               "relation",
                               "asset",
                               "asset_hidden",
@@ -39789,6 +39790,246 @@
                                     "minimum": 1,
                                     "maximum": 100,
                                     "description": "Only records whose completeness is at least this percentage"
+                                  },
+                                  "signal_channel": {
+                                    "type": "string",
+                                    "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                  },
+                                  "signal_kind": {
+                                    "enum": [
+                                      "listing_status",
+                                      "rating",
+                                      "review_count",
+                                      "search_rank",
+                                      "return_rate",
+                                      "content_score"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "signal_locale": {
+                                    "type": "string",
+                                    "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                  },
+                                  "signal_statuses": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "live",
+                                        "inactive",
+                                        "suppressed",
+                                        "missing"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "description": "For `listing_status`: any of these"
+                                  },
+                                  "signal_min": {
+                                    "type": "number",
+                                    "description": "At least this latest value"
+                                  },
+                                  "signal_max": {
+                                    "type": "number",
+                                    "description": "At most this latest value"
+                                  },
+                                  "signal_sort": {
+                                    "enum": [
+                                      "asc",
+                                      "desc"
+                                    ],
+                                    "type": "string",
+                                    "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                  },
+                                  "entity_type_id": {
+                                    "type": "string",
+                                    "description": "The record type the criteria are about"
+                                  }
+                                },
+                                "required": [
+                                  "entity_type_id"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Search criteria in the shape of the record list filters and saved views"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Set for a smart category, whose records follow the criteria; null for a manual one"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "enum": [
+                              "manual",
+                              "rule",
+                              "pinned"
+                            ],
+                            "type": "string",
+                            "description": "Why a record is in the category: placed by hand, matching the criteria of a smart category, or pinned in a smart category whatever its criteria say"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "workspace",
+                          "tree_code",
+                          "parent_id",
+                          "code",
+                          "label",
+                          "sort_order",
+                          "external_id",
+                          "retired",
+                          "rule",
+                          "created_at",
+                          "reason"
+                        ]
+                      }
+                    },
+                    "excluded_categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "workspace": {
+                            "type": "string"
+                          },
+                          "tree_code": {
+                            "type": "string"
+                          },
+                          "parent_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null for a root category"
+                          },
+                          "code": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "sort_order": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "external_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The channel's own id, in an imported taxonomy"
+                          },
+                          "retired": {
+                            "type": "boolean",
+                            "description": "A newer version of the taxonomy no longer holds it; nothing new can be put in it"
+                          },
+                          "rule": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "q": {
+                                    "type": "string",
+                                    "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                  },
+                                  "status": {
+                                    "enum": [
+                                      "draft",
+                                      "active",
+                                      "archived"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "family_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "Only records in any of these families"
+                                  },
+                                  "catalog": {
+                                    "type": "string",
+                                    "description": "Only records in this catalog"
+                                  },
+                                  "identifier_system": {
+                                    "type": "string",
+                                    "description": "Only records that, or whose variants, have an external identifier in this system"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                  },
+                                  "attribute_filters": {
+                                    "type": "array",
+                                    "maxItems": 20,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute_id": {
+                                          "type": "string"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "maxItems": 100,
+                                          "items": {
+                                            "type": "string"
+                                          },
+                                          "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                        },
+                                        "min": {
+                                          "type": "string",
+                                          "description": "At least this: a number, a measurement in its base unit, or a date"
+                                        },
+                                        "max": {
+                                          "type": "string",
+                                          "description": "At most this, as `min`"
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute_id"
+                                      ]
+                                    },
+                                    "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                  },
+                                  "outdated_locale": {
+                                    "type": "string",
+                                    "description": "Only records with a translation into this locale that is outdated"
+                                  },
+                                  "completeness_channel": {
+                                    "type": "string",
+                                    "description": "The channel whose completeness filters and scores the records"
+                                  },
+                                  "completeness_locale": {
+                                    "type": "string",
+                                    "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                  },
+                                  "completeness_max": {
+                                    "type": "integer",
+                                    "minimum": 99,
+                                    "maximum": 99,
+                                    "description": "99 keeps only incomplete records, as in a saved view"
                                   },
                                   "signal_channel": {
                                     "type": "string",
@@ -40650,6 +40891,7 @@
                     "revision",
                     "diffs",
                     "categories",
+                    "excluded_categories",
                     "channel_categories",
                     "relations",
                     "assets",
@@ -41982,6 +42224,7 @@
                                     "kind": {
                                       "enum": [
                                         "category",
+                                        "category_override",
                                         "relation",
                                         "asset",
                                         "asset_hidden",
@@ -43277,6 +43520,7 @@
                               "kind": {
                                 "enum": [
                                   "category",
+                                  "category_override",
                                   "relation",
                                   "asset",
                                   "asset_hidden",
@@ -44099,6 +44343,7 @@
                               "kind": {
                                 "enum": [
                                   "category",
+                                  "category_override",
                                   "relation",
                                   "asset",
                                   "asset_hidden",
@@ -45378,6 +45623,7 @@
                               "kind": {
                                 "enum": [
                                   "category",
+                                  "category_override",
                                   "relation",
                                   "asset",
                                   "asset_hidden",
@@ -46156,6 +46402,7 @@
                               "kind": {
                                 "enum": [
                                   "category",
+                                  "category_override",
                                   "relation",
                                   "asset",
                                   "asset_hidden",
@@ -46934,6 +47181,7 @@
                               "kind": {
                                 "enum": [
                                   "category",
+                                  "category_override",
                                   "relation",
                                   "asset",
                                   "asset_hidden",
@@ -47712,6 +47960,7 @@
                               "kind": {
                                 "enum": [
                                   "category",
+                                  "category_override",
                                   "relation",
                                   "asset",
                                   "asset_hidden",
@@ -48510,6 +48759,7 @@
                               "kind": {
                                 "enum": [
                                   "category",
+                                  "category_override",
                                   "relation",
                                   "asset",
                                   "asset_hidden",
@@ -49308,6 +49558,7 @@
                               "kind": {
                                 "enum": [
                                   "category",
+                                  "category_override",
                                   "relation",
                                   "asset",
                                   "asset_hidden",
@@ -77945,6 +78196,252 @@
         }
       }
     },
+    "/workspaces/{workspace}/categories/{id}/members": {
+      "get": {
+        "operationId": "categories.members",
+        "description": "As `entities`, with why each record is in the category, or those excluded from a smart category; the latest placed or excluded first\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The category"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "included",
+                "excluded"
+              ],
+              "type": "string",
+              "default": "included"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "workspace": {
+                                "type": "string"
+                              },
+                              "entity_type_id": {
+                                "type": "string"
+                              },
+                              "family_id": {
+                                "type": "string"
+                              },
+                              "parent_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Set for variants"
+                              },
+                              "variant_definition_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The variant definition of the tree; every entity of a tree has the same"
+                              },
+                              "status": {
+                                "enum": [
+                                  "draft",
+                                  "active",
+                                  "archived"
+                                ],
+                                "type": "string"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              },
+                              "updated_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "workspace",
+                              "entity_type_id",
+                              "family_id",
+                              "parent_id",
+                              "variant_definition_id",
+                              "status",
+                              "created_at",
+                              "updated_at"
+                            ]
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "The first text value of the record, or of its root for a variant; its id when none"
+                          },
+                          "identifier": {
+                            "type": "string",
+                            "description": "The primary identifier the entity type defines, as the record itself has it; left out when it has none"
+                          },
+                          "variant": {
+                            "type": "boolean"
+                          },
+                          "editable": {
+                            "type": "boolean",
+                            "description": "Whether the user may change the categories of the record without a proposal"
+                          },
+                          "also_in": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "tree_code": {
+                                  "type": "string"
+                                },
+                                "tree_label": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "The labels from the root down to the category"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "tree_code",
+                                "tree_label",
+                                "path"
+                              ]
+                            },
+                            "description": "The other categories the record is placed in, of any tree"
+                          },
+                          "reason": {
+                            "enum": [
+                              "manual",
+                              "rule",
+                              "pinned",
+                              "excluded"
+                            ],
+                            "type": "string",
+                            "description": "Why the record is in the category, or `excluded` for one that is kept out of it"
+                          },
+                          "overridden_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "When the record was pinned or excluded"
+                          },
+                          "overridden_by": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The id of the user who pinned or excluded it"
+                          }
+                        },
+                        "required": [
+                          "entity",
+                          "title",
+                          "variant",
+                          "editable",
+                          "also_in",
+                          "reason",
+                          "overridden_at",
+                          "overridden_by"
+                        ]
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entities/{id}/categories": {
       "get": {
         "operationId": "classification.list",
@@ -78192,6 +78689,15 @@
                       },
                       "created_at": {
                         "type": "string"
+                      },
+                      "reason": {
+                        "enum": [
+                          "manual",
+                          "rule",
+                          "pinned"
+                        ],
+                        "type": "string",
+                        "description": "Why a record is in the category: placed by hand, matching the criteria of a smart category, or pinned in a smart category whatever its criteria say"
                       }
                     },
                     "required": [
@@ -78205,7 +78711,8 @@
                       "external_id",
                       "retired",
                       "rule",
-                      "created_at"
+                      "created_at",
+                      "reason"
                     ]
                   }
                 }
@@ -78216,7 +78723,7 @@
       },
       "post": {
         "operationId": "classification.add",
-        "description": "Places the entity in a category; it can be in many, in one or several trees. Refused for a smart category\n\nAccess: `data.edit` in the workspace.",
+        "description": "Places the entity in a category; it can be in many, in one or several trees. In a smart category an entity that does not match the criteria is pinned, and one that was excluded no longer is\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -78498,10 +79005,274 @@
         }
       }
     },
+    "/workspaces/{workspace}/entities/{id}/category-exclusions": {
+      "get": {
+        "operationId": "classification.exclusions",
+        "description": "The smart categories the entity is excluded from, whatever their criteria say\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The entity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "tree_code": {
+                        "type": "string"
+                      },
+                      "parent_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Null for a root category"
+                      },
+                      "code": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "sort_order": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "external_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The channel's own id, in an imported taxonomy"
+                      },
+                      "retired": {
+                        "type": "boolean",
+                        "description": "A newer version of the taxonomy no longer holds it; nothing new can be put in it"
+                      },
+                      "rule": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "q": {
+                                "type": "string",
+                                "description": "Matches id, external identifiers and text values; at least 3 characters"
+                              },
+                              "status": {
+                                "enum": [
+                                  "draft",
+                                  "active",
+                                  "archived"
+                                ],
+                                "type": "string"
+                              },
+                              "family_ids": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Only records in any of these families"
+                              },
+                              "catalog": {
+                                "type": "string",
+                                "description": "Only records in this catalog"
+                              },
+                              "identifier_system": {
+                                "type": "string",
+                                "description": "Only records that, or whose variants, have an external identifier in this system"
+                              },
+                              "channel": {
+                                "type": "string",
+                                "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                              },
+                              "locale": {
+                                "type": "string",
+                                "description": "The locale `attribute_filters` match localised values in; any when left out"
+                              },
+                              "attribute_filters": {
+                                "type": "array",
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute_id": {
+                                      "type": "string"
+                                    },
+                                    "values": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 100,
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                    },
+                                    "min": {
+                                      "type": "string",
+                                      "description": "At least this: a number, a measurement in its base unit, or a date"
+                                    },
+                                    "max": {
+                                      "type": "string",
+                                      "description": "At most this, as `min`"
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute_id"
+                                  ]
+                                },
+                                "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                              },
+                              "outdated_locale": {
+                                "type": "string",
+                                "description": "Only records with a translation into this locale that is outdated"
+                              },
+                              "completeness_channel": {
+                                "type": "string",
+                                "description": "The channel whose completeness filters and scores the records"
+                              },
+                              "completeness_locale": {
+                                "type": "string",
+                                "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                              },
+                              "completeness_max": {
+                                "type": "integer",
+                                "minimum": 99,
+                                "maximum": 99,
+                                "description": "99 keeps only incomplete records, as in a saved view"
+                              },
+                              "signal_channel": {
+                                "type": "string",
+                                "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                              },
+                              "signal_kind": {
+                                "enum": [
+                                  "listing_status",
+                                  "rating",
+                                  "review_count",
+                                  "search_rank",
+                                  "return_rate",
+                                  "content_score"
+                                ],
+                                "type": "string"
+                              },
+                              "signal_locale": {
+                                "type": "string",
+                                "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                              },
+                              "signal_statuses": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "enum": [
+                                    "live",
+                                    "inactive",
+                                    "suppressed",
+                                    "missing"
+                                  ],
+                                  "type": "string"
+                                },
+                                "description": "For `listing_status`: any of these"
+                              },
+                              "signal_min": {
+                                "type": "number",
+                                "description": "At least this latest value"
+                              },
+                              "signal_max": {
+                                "type": "number",
+                                "description": "At most this latest value"
+                              },
+                              "signal_sort": {
+                                "enum": [
+                                  "asc",
+                                  "desc"
+                                ],
+                                "type": "string",
+                                "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                              },
+                              "entity_type_id": {
+                                "type": "string",
+                                "description": "The record type the criteria are about"
+                              }
+                            },
+                            "required": [
+                              "entity_type_id"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Search criteria in the shape of the record list filters and saved views"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Set for a smart category, whose records follow the criteria; null for a manual one"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "workspace",
+                      "tree_code",
+                      "parent_id",
+                      "code",
+                      "label",
+                      "sort_order",
+                      "external_id",
+                      "retired",
+                      "rule",
+                      "created_at"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entities/{id}/categories/{category_id}": {
       "delete": {
         "operationId": "classification.remove",
-        "description": "Refused for a smart category, whose records follow its criteria\n\nAccess: `data.edit` in the workspace.",
+        "description": "In a smart category an entity that matches the criteria is excluded, and one that was pinned no longer is\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -91126,6 +91897,7 @@
                                     "catalog",
                                     "relation",
                                     "category",
+                                    "category_override",
                                     "identifier",
                                     "asset",
                                     "asset_hidden",
@@ -91525,6 +92297,7 @@
                               "catalog",
                               "relation",
                               "category",
+                              "category_override",
                               "identifier",
                               "asset",
                               "asset_hidden",
@@ -91709,6 +92482,7 @@
                               "catalog",
                               "relation",
                               "category",
+                              "category_override",
                               "identifier",
                               "asset",
                               "asset_hidden",
@@ -91849,6 +92623,7 @@
                               "catalog",
                               "relation",
                               "category",
+                              "category_override",
                               "identifier",
                               "asset",
                               "asset_hidden",
@@ -92024,6 +92799,7 @@
                           "catalog",
                           "relation",
                           "category",
+                          "category_override",
                           "identifier",
                           "asset",
                           "asset_hidden",
@@ -98610,6 +99386,7 @@
                                         "catalog",
                                         "relation",
                                         "category",
+                                        "category_override",
                                         "identifier",
                                         "asset",
                                         "asset_hidden",

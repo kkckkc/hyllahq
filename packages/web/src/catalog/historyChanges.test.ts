@@ -146,6 +146,26 @@ describe('describeChange', () => {
     });
   });
 
+  it('shows records pinned in and excluded from smart categories', () => {
+    const state = { override: 'pin', tree_code: 'master', code: 'sale', label: 'Sale' };
+    expect(
+      describeChange(
+        {
+          kind: 'category_override',
+          target_key: 'c1',
+          old_value: state,
+          new_value: { ...state, override: 'exclude' }
+        },
+        names
+      )
+    ).toEqual({
+      kind: 'category_override',
+      label: 'Category override',
+      before: 'Pinned · master / Sale',
+      after: 'Excluded · master / Sale'
+    });
+  });
+
   it('names the channels an asset link is limited to', () => {
     const state = { asset_id: 'x', asset_name: 'front.jpg', role: 'gallery' };
     expect(

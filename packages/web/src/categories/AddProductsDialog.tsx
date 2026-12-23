@@ -87,7 +87,10 @@ export const AddProductsDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('categories.addProductsTo', { category: category.label })}</DialogTitle>
-          <DialogDescription>{t('categories.addProductsHint')}</DialogDescription>
+          <DialogDescription>
+            {t('categories.addProductsHint')}
+            {category.rule !== null && ` ${t('categories.addProductsPins')}`}
+          </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>

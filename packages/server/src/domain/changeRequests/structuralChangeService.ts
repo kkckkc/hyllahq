@@ -26,7 +26,7 @@ import { addIdentifier, removeIdentifier } from '../externalIdentifiers/identifi
 import { categoryRef } from '../categories/categoryRefs';
 import { readTitles } from '../variants/variantTree';
 import { listChannelCategories } from '../categories/taxonomiesOrpc';
-import { toCategory } from '../categories/categoriesOrpc';
+import { excludedCategories, recordCategories } from '../categories/categoriesOrpc';
 import { assignCategory, removeCategory } from '../categories/classificationService';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
 import {
@@ -292,6 +292,7 @@ export const applyStructure = async (
   const structural = rows.filter(row =>
     [
       'category',
+      'category_override',
       'relation',
       'asset',
       'asset_hidden',
@@ -348,9 +349,8 @@ export const rehearseStructure = async (
               revision: structureRevision({ ...structure, diffs: visible }),
               diffs: visible,
               channel_categories: await listChannelCategories(inner, actor.workspaceId, anchor),
-              categories: (await inner.categories.listForEntity(actor.workspaceId, anchor)).map(
-                toCategory
-              ),
+              categories: await recordCategories(inner, actor.workspaceId, anchor),
+              excluded_categories: await excludedCategories(inner, actor.workspaceId, anchor),
               relations: await listEntityRelations(inner, actor.access, actor.workspaceId, anchor),
               assets: await listEntityAssets(
                 inner,
@@ -465,7 +465,7 @@ export const visibleDiffs = async (db: DatabaseAdapter, actor: Actor, diffs: Str
     );
     let label: string | undefined;
     if (
-      diff.kind === 'category' &&
+      (diff.kind === 'category' || diff.kind === 'category_override') &&
       (await db.categories.getCategory(actor.workspaceId, diff.target_key))
     ) {
       const ref = await categoryRef(db, actor.workspaceId, diff.target_key);

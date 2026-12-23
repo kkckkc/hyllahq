@@ -877,6 +877,46 @@ describe('structural change requests', () => {
     expect((await recordHistory()).length).toBe(before + 1);
   });
 
+  it('proposes pinning a record in a smart category', async () => {
+    await category('manual');
+    const { entity_type_id } = (await db.entities.getEntity('default', model))!;
+    const created = await call('POST', `${base}/category-trees/proposal_categories/categories`, {
+      code: 'archived',
+      label: 'archived',
+      rule: { entity_type_id, status: 'archived' }
+    });
+    const { id: category_id } = (await created.json()) as { id: string };
+    const structural_changes = [{ kind: 'category.add', entity_id: model, category_id }];
+    const preview = await call(
+      'POST',
+      `${base}/entities/${model}/edit-preview`,
+      { structural_changes },
+      editor
+    );
+    expect(await preview.json()).toMatchObject({
+      categories: [{ id: category_id, reason: 'pinned' }],
+      excluded_categories: []
+    });
+    const request = await proposed('NEW', { structural_changes });
+    expect(await db.categories.getOverride('default', category_id, model)).toBeNull();
+    expect((await act(request.id, 'submit')).status).toBe(200);
+    const approved = await act(request.id, 'approve', {}, approver);
+    expect(approved.status).toBe(200);
+    expect(((await approved.json()) as ChangeRequest).structural?.diffs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'category_override',
+          label: 'proposal_categories › archived',
+          after: expect.objectContaining({ override: 'pin' })
+        })
+      ])
+    );
+    expect(await db.categories.getOverride('default', category_id, model)).toMatchObject({
+      kind: 'pin',
+      created_by: editorId
+    });
+  });
+
   it('proposes, reviews and approves catalog membership and identifiers', async () => {
     expect(
       (await call('POST', `${base}/catalogs`, { code: 'proposed_catalog', label: 'Proposed' }))

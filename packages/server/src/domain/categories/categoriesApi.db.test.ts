@@ -910,26 +910,211 @@ describe('smart categories', () => {
     expect((await smart('master', 'other', rule)).status).toBe(400);
   });
 
-  it('refuses to place records by hand, and rules about categories or unknown types', async () => {
+  it('refuses rules about categories or unknown types', async () => {
     await createTree('master', 'master');
     const [type] = await db.entities.listEntityTypes('default');
-    const created = await smart('master', 'rule', { entity_type_id: type!.id });
-    const category = (await created.json()) as { id: string };
-    const add = await call('POST', `${base}/entities/${product}/categories`, {
-      category_id: category.id
-    });
-    expect(add.status).toBe(409);
-    expect(await add.json()).toMatchObject({
-      message: expect.stringContaining('defined by criteria')
-    });
     expect(
-      (await call('DELETE', `${base}/entities/${product}/categories/${category.id}`)).status
-    ).toBe(409);
-    expect(
-      (await smart('master', 'cyclic', { entity_type_id: type!.id, category_ids: [category.id] }))
-        .status
+      (await smart('master', 'cyclic', { entity_type_id: type!.id, category_ids: ['x'] })).status
     ).toBe(400);
     expect((await smart('master', 'unknown', { entity_type_id: randomUUID() })).status).toBe(400);
+  });
+
+  describe('overrides', () => {
+    let id: string;
+    let rule: { entity_type_id: string; status: string };
+
+    beforeEach(async () => {
+      await createTree('master', 'master');
+      const [type] = await db.entities.listEntityTypes('default');
+      // The product is a draft, so it does not match at first
+      rule = { entity_type_id: type!.id, status: 'active' };
+      id = ((await (await smart('master', 'live', rule)).json()) as { id: string }).id;
+    });
+
+    const setStatus = async (status: 'draft' | 'active') =>
+      db.entities.updateEntity({ ...(await db.entities.getEntity('default', product))!, status });
+    const add = (cookie = admin) =>
+      call('POST', `${base}/entities/${product}/categories`, { category_id: id }, cookie);
+    const remove = (cookie = admin) =>
+      call('DELETE', `${base}/entities/${product}/categories/${id}`, undefined, cookie);
+    const reasons = async () =>
+      (
+        (await (await call('GET', `${base}/entities/${product}/categories`)).json()) as {
+          reason: string;
+        }[]
+      ).map(category => category.reason);
+    const exclusions = async () =>
+      (
+        (await (await call('GET', `${base}/entities/${product}/category-exclusions`)).json()) as {
+          id: string;
+        }[]
+      ).map(category => category.id);
+    const members = async (state: 'included' | 'excluded', cookie = admin) => {
+      const response = await call(
+        'GET',
+        `${base}/categories/${id}/members?state=${state}`,
+        undefined,
+        cookie
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as { items: Record<string, unknown>[]; total: number };
+    };
+    const override = async () =>
+      (await db.categories.getOverride('default', id, product))?.kind ?? null;
+
+    it('pins a record that does not match, and unpins it', async () => {
+      expect((await remove()).status).toBe(404);
+      expect((await add()).status).toBe(200);
+      expect(await override()).toBe('pin');
+      expect(await reasons()).toEqual(['pinned']);
+      await reconcileWorkspace(db, 'default');
+      expect(await members('included')).toMatchObject({
+        total: 1,
+        items: [{ entity: { id: product }, reason: 'pinned', editable: true, also_in: [] }]
+      });
+
+      expect((await remove()).status).toBe(200);
+      expect(await override()).toBeNull();
+      expect(await reasons()).toEqual([]);
+      expect(await exclusions()).toEqual([]);
+    });
+
+    it('pins no record of a type that cannot be categorized, and a pin holds the setting', async () => {
+      const setting = (can_be_categorized: boolean) =>
+        call('PATCH', `${base}/entity-types/${rule.entity_type_id}`, { can_be_categorized });
+      expect((await add()).status).toBe(200);
+      expect((await setting(false)).status).toBe(409);
+      expect((await remove()).status).toBe(200);
+      expect((await setting(false)).status).toBe(200);
+      expect((await add()).status).toBe(409);
+      expect(await override()).toBeNull();
+      expect(await reasons()).toEqual([]);
+    });
+
+    it('excludes a record that matches, and restores it', async () => {
+      await setStatus('active');
+      await reconcileWorkspace(db, 'default');
+      // Adding what is there by the criteria stores nothing
+      expect((await add()).status).toBe(200);
+      expect(await override()).toBeNull();
+      expect(await reasons()).toEqual(['rule']);
+
+      expect((await remove()).status).toBe(200);
+      await reconcileWorkspace(db, 'default');
+      expect(await reasons()).toEqual([]);
+      expect(await exclusions()).toEqual([id]);
+      expect((await members('included')).total).toBe(0);
+      expect(await members('excluded')).toMatchObject({
+        total: 1,
+        items: [{ entity: { id: product }, reason: 'excluded' }]
+      });
+
+      expect((await add()).status).toBe(200);
+      expect(await override()).toBeNull();
+      expect(await reasons()).toEqual(['rule']);
+      expect((await members('excluded')).total).toBe(0);
+    });
+
+    it('places a match that is not there yet by rule, and restores one that no longer matches as pinned', async () => {
+      await setStatus('active');
+      expect((await add()).status).toBe(200);
+      expect(await reasons()).toEqual(['rule']);
+      expect((await remove()).status).toBe(200);
+      await setStatus('draft');
+      expect((await add()).status).toBe(200);
+      expect(await reasons()).toEqual(['pinned']);
+    });
+
+    it('keeps a pin that comes to match, and excludes it when removed', async () => {
+      await add();
+      await setStatus('active');
+      await add();
+      expect(await override()).toBe('pin');
+      expect((await remove()).status).toBe(200);
+      expect(await override()).toBe('exclude');
+      expect(await reasons()).toEqual([]);
+    });
+
+    it('keeps overrides when the rule changes, and drops them when it is manual again', async () => {
+      const setRule = (next: unknown) => call('PATCH', `${base}/categories/${id}`, { rule: next });
+      await add();
+      expect((await setRule({ ...rule, status: 'archived' })).status).toBe(200);
+      expect(await reasons()).toEqual(['pinned']);
+      expect((await setRule({ ...rule, status: 'draft' })).status).toBe(200);
+      await remove();
+      expect((await setRule({ entity_type_id: rule.entity_type_id })).status).toBe(200);
+      expect(await override()).toBe('exclude');
+      expect(await reasons()).toEqual([]);
+
+      expect((await setRule(null)).status).toBe(200);
+      expect(await override()).toBeNull();
+      expect((await add()).status).toBe(200);
+      expect(await reasons()).toEqual(['manual']);
+    });
+
+    it('records who overrode what in the history of the record', async () => {
+      await add();
+      const [version] = (
+        (await (await call('GET', `${base}/entities/${product}/history`)).json()) as {
+          items: { sequence: number; actor: string }[];
+        }
+      ).items;
+      expect(version!.actor).not.toBeNull();
+      const { changes } = (await (
+        await call('GET', `${base}/entities/${product}/history/${version!.sequence}`)
+      ).json()) as { changes: unknown[] };
+      expect(changes).toEqual([
+        {
+          kind: 'category_override',
+          target_key: id,
+          old_value: null,
+          new_value: { override: 'pin', tree_code: 'master', code: 'live', label: 'live' }
+        },
+        expect.objectContaining({ kind: 'category', target_key: id, old_value: null })
+      ]);
+      await remove();
+      const restored = await call(
+        'POST',
+        `${base}/entities/${product}/history/${version!.sequence}/restore`
+      );
+      expect(restored.status).toBe(200);
+      expect(await override()).toBe('pin');
+      expect(await reasons()).toEqual(['pinned']);
+    });
+
+    it('takes edit access to the record, and shows only records that may be seen', async () => {
+      expect((await add(member)).status).toBe(403);
+      await add();
+      expect((await remove(member)).status).toBe(403);
+      expect((await members('included', member)).items).toMatchObject([
+        { entity: { id: product }, editable: false }
+      ]);
+
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code: 'sweden',
+        label: 'Sweden',
+        created_at: now
+      });
+      const user = (await db.auth.getUserByUsername('member'))!;
+      await db.workspaces.setMemberGrants(
+        'default',
+        user.id,
+        [{ role_id: 'editor', catalogs: ['sweden'], locales: [], attribute_groups: [] }],
+        new Date()
+      );
+      expect(await members('included', member)).toEqual({ items: [], total: 0 });
+      await db.catalogs.addToCatalog('default', product, 'sweden', now);
+      expect((await members('included', member)).items).toMatchObject([
+        { entity: { id: product }, editable: true }
+      ]);
+    });
+
+    it('goes when the category is deleted', async () => {
+      await add();
+      expect((await call('DELETE', `${base}/categories/${id}`)).status).toBe(200);
+      expect(await db.categories.listOverridesForEntity('default', product)).toEqual([]);
+    });
   });
 
   it('previews the matches and deletes together with its records', async () => {
