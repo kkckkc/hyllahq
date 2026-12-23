@@ -11,6 +11,7 @@ import {
   RULE_MISSING_PREFIX,
   scoreEntity
 } from '../completeness/completenessService';
+import { exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import type { ChannelRejectionDb } from '../rejections/db/rejectionsDatabase';
@@ -117,6 +118,7 @@ export const readinessOf = async (
     locale: string;
     exported: string[];
     context: Awaited<ReturnType<typeof loadCompletenessContext>>;
+    taxonomy: ReturnType<typeof exportTaxonomy>;
   }
 ): Promise<ChannelReadiness[]> => {
   const tree = await loadRecordTree(db, workspaceId, id);
@@ -209,6 +211,10 @@ export const readinessOf = async (
 
     const issues: RecordIssue[] = [];
     let passed = 0;
+    const categoriesOf = !channel.requires_category
+      ? null
+      : (scope?.taxonomy ??
+        exportTaxonomy(db, channel, { entityIds: [...new Set([...tree.chain, ...exported])] }));
     for (const entityId of exported) {
       // Required values, alt text and rules on assets, as completeness scores them
       const rows = (await scoreOf(entityId)).filter(
@@ -312,6 +318,12 @@ export const readinessOf = async (
             })
           );
         }
+      }
+
+      if (categoriesOf !== null) {
+        if ((await categoriesOf(entityId)).missing_category) {
+          issues.push(issueOf({ severity: 'blocking', code: 'category', entity_id: entityId }));
+        } else passed += 1;
       }
 
       // A bundle or kit cannot go out while it holds an archived record

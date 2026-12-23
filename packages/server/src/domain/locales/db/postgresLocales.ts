@@ -188,12 +188,14 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       | 'attribute_mappings'
       | 'templates'
       | 'content_generation'
+      | 'requires_category'
     >
   ) {
     const result = await this.sql`
       UPDATE channel SET label = ${changes.label}, catalog_code = ${changes.catalog_code},
         syndication_level = ${changes.syndication_level},
-        content_generation = CASE WHEN ${changes.content_generation !== undefined} THEN ${changes.content_generation == null ? null : JSON.stringify(changes.content_generation)} ELSE content_generation END
+        content_generation = CASE WHEN ${changes.content_generation !== undefined} THEN ${changes.content_generation == null ? null : JSON.stringify(changes.content_generation)} ELSE content_generation END,
+        requires_category = COALESCE(${changes.requires_category ?? null}::boolean, requires_category)
       WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
     if (result.count !== 1) return false;
@@ -316,10 +318,11 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       attribute_mappings: _mappings,
       templates: _templates,
       content_generation,
+      requires_category = false,
       ...row
     } = channel;
     await this
-      .sql`INSERT INTO channel ${this.sql({ ...row, content_generation: content_generation == null ? null : JSON.stringify(content_generation) })}`.catch(
+      .sql`INSERT INTO channel ${this.sql({ ...row, requires_category, content_generation: content_generation == null ? null : JSON.stringify(content_generation) })}`.catch(
       normalizePostgresError
     );
     for (const localeCode of new Set(locale_codes)) {

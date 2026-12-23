@@ -643,6 +643,26 @@ for (const { driver, create, skip } of databases) {
         created_at: now
       };
       await db.categories.createUpdate(update);
+
+      const other = await category('master', 'other', null, 1);
+      const place = (target: string) => ({
+        ...mapping,
+        target_tree_code: 'master',
+        target_category_id: target
+      });
+      const replace = (targets: string[]) =>
+        db.core.transaction(tx =>
+          tx.categories.replaceNavigationMappings('default', own, 'master', targets.map(place))
+        );
+      const placed = async () =>
+        (await db.categories.listNavigationMappings('default')).map(m => m.target_category_id);
+      await replace([apples, other]);
+      expect((await placed()).toSorted()).toEqual([apples, other].toSorted());
+      await replace([other]);
+      expect(await db.categories.listNavigationMappings('default')).toEqual([place(other)]);
+      // Deleting a category takes the places in it along
+      await db.categories.deleteCategory('default', other);
+      expect(await placed()).toEqual([]);
       await db.categories.setUpdateKept('default', update.id, ['added-3']);
       expect(await db.categories.listUpdates('default', 'google')).toEqual([
         { ...update, kept: ['added-3'] }

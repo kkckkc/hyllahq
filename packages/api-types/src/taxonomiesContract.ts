@@ -53,6 +53,47 @@ const mappingSchema = z.object({
 });
 export type CategoryMapping = z.infer<typeof mappingSchema>;
 
+const channelMappingSchema = z.object({
+  channel: z.string(),
+  label: z.string(),
+  requires_category: z.boolean(),
+  held_back: z
+    .number()
+    .int()
+    .describe(
+      'The products in the category or below it that the channel holds back as they have no category, as far as the user may see; 0 when the channel requires none'
+    ),
+  classification: z
+    .object({
+      tree_code: z.string(),
+      tree_label: z.string(),
+      target: categoryRefSchema.nullable(),
+      from: categoryRefSchema
+        .nullable()
+        .describe('The category above whose mapping is inherited; null for its own')
+    })
+    .nullable()
+    .describe('The imported taxonomy the channel classifies by'),
+  navigation: z
+    .array(
+      z.object({
+        tree_code: z.string(),
+        tree_label: z.string(),
+        mappable: z
+          .boolean()
+          .describe(
+            'False for the tree the category is in itself, and for the master taxonomy, where records are placed directly'
+          ),
+        targets: z.array(categoryRefSchema),
+        from: categoryRefSchema
+          .nullable()
+          .describe('The category above whose placements are inherited; null for its own')
+      })
+    )
+    .describe('The navigation trees of the channel')
+});
+export type ChannelMapping = z.infer<typeof channelMappingSchema>;
+
 export const channelCategorySchema = z.object({
   tree_code: z.string(),
   category: categoryRefSchema,
@@ -198,7 +239,27 @@ export const taxonomiesContract = {
         path: '/workspaces/{workspace}/categories/{id}/mappings/{tree}'
       })
       .input(mappingParams)
-      .output(ok)
+      .output(ok),
+    byChannel: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/categories/{id}/channel-mappings',
+        description:
+          'Where each channel places the products of an own category, and how many it holds back'
+      })
+      .input(idParams)
+      .output(z.array(channelMappingSchema)),
+    setNavigation: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/categories/{id}/navigation-mappings/{tree}',
+        description:
+          'Places an own category in categories of a channel tree, instead of where it was. None removes it from the tree'
+      })
+      .input(mappingParams.extend({ target_ids: z.array(z.string()).max(100) }))
+      .output(z.object({ targets: z.array(categoryRefSchema) }))
   },
   channelCategories: {
     list: oc

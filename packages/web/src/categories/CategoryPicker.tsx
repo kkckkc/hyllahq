@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { categorySearchQuery } from './categoryQueries';
-import { pathText } from './categoryPath';
+import { categoryText, pathText } from './categoryPath';
 
 /** Picks a category of a large tree by searching for its name or external id. */
 export const CategoryPicker = ({
@@ -49,7 +49,7 @@ export const CategoryPicker = ({
       <ComboboxContent emptyMessage={query === '' ? t('categories.typeToSearch') : undefined}>
         {(category: CategoryWithPath) => (
           <ComboboxItem key={category.id} value={category}>
-            {pathText(category.path)} ({category.external_id})
+            {categoryText(category)}
           </ComboboxItem>
         )}
       </ComboboxContent>

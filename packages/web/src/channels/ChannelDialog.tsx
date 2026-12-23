@@ -23,7 +23,7 @@ import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
@@ -79,6 +79,7 @@ export const ChannelDialog = ({
     }))
   );
   const links = rows.map(({ tree_code, role }) => ({ tree_code, role }));
+  const [requiresCategory, setRequiresCategory] = useState(channel?.requires_category ?? false);
   const [levelText, setLevelText] = useState(String(channel?.syndication_level ?? ''));
   const [currencyText, setCurrencyText] = useState((channel?.currency_codes ?? []).join(', '));
   const [mappingRows, setMappingRows] = useState<MappingRow[]>(() =>
@@ -94,6 +95,7 @@ export const ChannelDialog = ({
     }))
   );
   const attributes = useQuery(attributesQuery(workspace));
+  const requiresHintId = useId();
   const [error, setError] = useState<unknown>(null);
   const { code, setCode, locked } = useCodeDraft(label, channel?.code);
   const levelResult = parseSyndicationLevel(levelText);
@@ -131,6 +133,7 @@ export const ChannelDialog = ({
           catalog_code: catalogCode === '' ? null : catalogCode,
           locale_codes: selected,
           category_trees: links,
+          requires_category: requiresCategory,
           syndication_level: level,
           currency_codes: currencies.codes,
           attribute_mappings: mappings,
@@ -146,6 +149,7 @@ export const ChannelDialog = ({
         catalog_code: catalogCode === '' ? null : catalogCode,
         locale_codes: selected,
         category_trees: links,
+        requires_category: requiresCategory,
         syndication_level: level,
         currency_codes: currencies.codes,
         attribute_mappings: mappings,
@@ -155,6 +159,7 @@ export const ChannelDialog = ({
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['channels'] });
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
       onClose();
     },
     onError: setError
@@ -288,6 +293,18 @@ export const ChannelDialog = ({
                     {t('channels.addCategoryTree')}
                   </Button>
                 </div>
+                <label className={styles.inline}>
+                  <input
+                    type="checkbox"
+                    aria-describedby={requiresHintId}
+                    checked={requiresCategory}
+                    onChange={event => setRequiresCategory(event.target.checked)}
+                  />
+                  {t('channels.requiresCategory')}
+                </label>
+                <span id={requiresHintId} className={styles.muted}>
+                  {t('channels.requiresCategoryHint')}
+                </span>
               </div>
             </Fieldset>
             <Field>

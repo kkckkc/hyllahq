@@ -98,7 +98,8 @@ const capture = async (
         channel: channel_code,
         locale,
         exported: group.map(({ entity }) => entity.id),
-        context
+        context,
+        taxonomy: shaping.taxonomy
       });
       if (readiness?.status === 'blocked') blocked.add(root);
     }
@@ -111,18 +112,20 @@ const capture = async (
     if (index % 100 === 0) await setImmediate();
     signal.throwIfAborted();
     if (blocked.has(root)) continue;
+    const extras = await exportExtras(db, shaping, entity.id, root);
+    if (extras.missing_category) continue;
     exported.push({
       entity_id: entity.id,
       level: depth,
       values: await exportEntityValues(db, shaping, entity.id),
-      ...(await exportExtras(db, shaping, entity.id, root))
+      ...extras
     });
     included.add(root);
     rootsByEntity.set(entity.id, root);
   }
   if (exported.length === 0) {
     throw new PermanentJobError(
-      blocked.size > 0
+      byRoot.size > 0
         ? 'No matching records are ready for this channel and locale'
         : 'The selection has no active records that this channel exports'
     );
@@ -143,7 +146,8 @@ const capture = async (
             ...resolved.criteria,
             matched: roots.length,
             ineligible: roots.length - byRoot.size,
-            not_ready: blocked.size
+            // Those held back for want of a category too, whether or not readiness was asked for
+            not_ready: byRoot.size - included.size
           }
         })
   };

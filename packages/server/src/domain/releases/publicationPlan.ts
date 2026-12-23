@@ -186,7 +186,8 @@ export const buildPublication = async (
       channel: code,
       locale,
       exported: group.map(entity => entity.id),
-      context: completeness
+      context: completeness,
+      taxonomy: shaping.taxonomy
     });
     for (const issue of readiness?.issues ?? []) {
       for (const entity_id of issue.entity_ids) {
