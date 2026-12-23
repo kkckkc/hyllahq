@@ -6,7 +6,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
-import { Button } from '@hyllahq/components/Button';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { t } from '../i18n/i18n';
 
 export const ConfirmDialog = ({
@@ -27,10 +27,8 @@ export const ConfirmDialog = ({
       <AlertDialogTitle>{title}</AlertDialogTitle>
       <AlertDialogDescription>{description}</AlertDialogDescription>
       <AlertDialogActions>
-        <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-          {t('common.cancel')}
-        </AlertDialogClose>
-        <AlertDialogClose render={<Button tone="danger" />} onClick={onConfirm}>
+        <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
+        <AlertDialogClose render={<DialogConfirm destructive />} onClick={onConfirm}>
           {action}
         </AlertDialogClose>
       </AlertDialogActions>

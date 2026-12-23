@@ -1,6 +1,5 @@
 import type { CategoryTree } from '@hyllahq/api-types/categoriesContract';
 import type { TaxonomySource } from '@hyllahq/api-types/taxonomiesContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -11,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -178,12 +178,10 @@ export const TaxonomyImportDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={run.isPending}>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={run.isPending}>
               {run.isPending ? t('categories.importing') : t('categories.import')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

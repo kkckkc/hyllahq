@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import {
@@ -254,6 +255,9 @@ export const ReleasesDialog = ({
             </>
           )}
         </DialogBody>
+        <DialogActions>
+          <DialogConfirm onClick={onClose}>{t('common.close')}</DialogConfirm>
+        </DialogActions>
       </DialogContent>
     </Dialog>
   );
@@ -406,16 +410,10 @@ export const CreateReleaseDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button
-              type="button"
-              variant="outline"
-              tone="neutral"
-              onClick={onClose}
-              disabled={create.isPending}
-            >
+            <DialogCancel onClick={onClose} disabled={create.isPending}>
               {t('common.cancel')}
-            </Button>
-            <Button
+            </DialogCancel>
+            <DialogConfirm
               type="submit"
               disabled={
                 !channel ||
@@ -425,7 +423,7 @@ export const CreateReleaseDialog = ({
               }
             >
               {t('common.create')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>
@@ -502,12 +500,12 @@ export const DeliverReleaseDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={run.isPending}>
+            <DialogCancel onClick={onClose} disabled={run.isPending}>
               {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={releaseId === '' || run.isPending}>
+            </DialogCancel>
+            <DialogConfirm type="submit" disabled={releaseId === '' || run.isPending}>
               {t('channels.deliverRelease')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

@@ -1,5 +1,4 @@
 import { MAX_DELETE_AFTER_MONTHS } from '@hyllahq/api-types/archiveContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -9,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -64,12 +64,10 @@ export const PolicyDialog = ({ months, onClose }: { months: number; onClose: () 
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={save.isPending}>
               {t('common.save')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm, DialogRemove } from '@hyllahq/components/DialogButtons';
 import { PlusIcon } from '@hyllahq/components/icons';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { useState } from 'react';
@@ -174,24 +175,19 @@ const LevelDialog = ({
           </DialogBody>
           <DialogActions>
             {existing && index === levels.length - 1 && (
-              <Button
-                type="button"
-                variant="ghost"
-                tone="danger"
+              <DialogRemove
                 onClick={() => {
                   onSave(removeLevel(levels, index));
                   onClose();
                 }}
               >
                 {t('entities.removeLevel')}
-              </Button>
+              </DialogRemove>
             )}
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={axes.length === 0}>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={axes.length === 0}>
               {existing ? t('common.done') : t('entities.addLevel')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

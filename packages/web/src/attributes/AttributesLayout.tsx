@@ -8,6 +8,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Button } from '@hyllahq/components/Button';
 import {
   ContextMenu,
@@ -141,16 +142,14 @@ export const AttributesLayout = () => {
             {remove.error && ` ${errorMessage(remove.error)}`}
           </AlertDialogDescription>
           <AlertDialogActions>
-            <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              {t('common.cancel')}
-            </AlertDialogClose>
-            <Button
-              tone="danger"
+            <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
+            <DialogConfirm
+              destructive
               disabled={remove.isPending}
               onClick={() => removing && remove.mutate(removing)}
             >
               {t('common.remove')}
-            </Button>
+            </DialogConfirm>
           </AlertDialogActions>
         </AlertDialogContent>
       </AlertDialog>

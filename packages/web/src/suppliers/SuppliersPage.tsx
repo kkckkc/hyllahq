@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import {
@@ -91,12 +92,10 @@ const NewSupplierDialog = ({ onClose }: { onClose: () => void }) => {
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={create.isPending}>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={create.isPending}>
               {t('common.create')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

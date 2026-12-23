@@ -8,12 +8,14 @@ import {
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
+  DialogActions,
   DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogConfirm } from '@hyllahq/components/DialogButtons';
 import {
   Table,
   TableBody,
@@ -314,6 +316,9 @@ export const DeliveryTargetsPanel = ({
             </div>
           )}
         </DialogBody>
+        <DialogActions>
+          <DialogConfirm onClick={onClose}>{t('common.close')}</DialogConfirm>
+        </DialogActions>
         {editing && (
           <DeliveryTargetDialog
             key={editing.target?.id ?? 'new'}
@@ -336,6 +341,9 @@ export const DeliveryTargetsPanel = ({
                 target={history}
                 canDownload={run => run.can_download}
               />
+              <DialogActions>
+                <DialogConfirm onClick={() => setHistory(null)}>{t('common.close')}</DialogConfirm>
+              </DialogActions>
             </DialogContent>
           </Dialog>
         )}

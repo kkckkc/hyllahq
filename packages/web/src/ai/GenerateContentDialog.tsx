@@ -1,6 +1,5 @@
 import { CONTENT_KINDS, type ContentKind, type Channel } from '@hyllahq/api-types/channelsContract';
 import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -10,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -81,11 +81,9 @@ export const GenerateContentDialog = ({
               <p role="status">{t('ai.generationStarted')}</p>
             </DialogBody>
             <DialogActions>
-              <Button variant="outline" onClick={onClose}>
-                {t('common.close')}
-              </Button>
+              <DialogCancel onClick={onClose}>{t('common.close')}</DialogCancel>
               <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: start.data.id }}>
-                <Button>{t('catalog.openInJobs')}</Button>
+                <DialogConfirm>{t('catalog.openInJobs')}</DialogConfirm>
               </Link>
             </DialogActions>
           </>
@@ -163,15 +161,13 @@ export const GenerateContentDialog = ({
               {start.error && <p role="alert">{errorMessage(start.error)}</p>}
             </DialogBody>
             <DialogActions>
-              <Button variant="outline" onClick={onClose}>
-                {t('common.cancel')}
-              </Button>
-              <Button
+              <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+              <DialogConfirm
                 disabled={!channel || !locale || kinds.length === 0 || start.isPending}
                 onClick={() => start.mutate()}
               >
                 {t('ai.start')}
-              </Button>
+              </DialogConfirm>
             </DialogActions>
           </>
         )}

@@ -1,7 +1,6 @@
 import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { EntityTreeItem } from '@hyllahq/api-types/entitiesContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -98,12 +98,10 @@ export const MoveVariantDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={parentId === null || move.isPending}>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={parentId === null || move.isPending}>
               {move.isPending ? t('catalog.moving') : t('catalog.move')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

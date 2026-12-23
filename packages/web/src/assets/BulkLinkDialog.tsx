@@ -1,7 +1,6 @@
 import { narrowRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import { MAX_BULK_LINKS, MAX_MATCHED_FILES } from '@hyllahq/api-types/assetLinksContract';
 import type { Asset } from '@hyllahq/api-types/assetsContract';
-import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -13,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm, DialogSecondary } from '@hyllahq/components/DialogButtons';
 import { Input } from '@hyllahq/components/Input';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
@@ -329,28 +329,22 @@ export const BulkLinkDialog = ({ onClose }: { onClose: () => void }) => {
             )}
           </DialogBody>
           <DialogActions>
-            {rows !== null && !rows.some(isDone) && (
-              <Button
-                type="button"
-                variant="ghost"
-                tone="neutral"
-                disabled={busy}
-                onClick={() => setRows(null)}
-              >
-                {t('assets.bulkBack')}
-              </Button>
-            )}
-            <Button type="button" variant="ghost" tone="neutral" disabled={busy} onClick={onClose}>
+            <DialogCancel disabled={busy} onClick={onClose}>
               {rows?.some(isDone) ? t('common.close') : t('common.cancel')}
-            </Button>
-            <Button
+            </DialogCancel>
+            {rows !== null && !rows.some(isDone) && (
+              <DialogSecondary disabled={busy} onClick={() => setRows(null)}>
+                {t('assets.bulkBack')}
+              </DialogSecondary>
+            )}
+            <DialogConfirm
               type="submit"
               disabled={busy || (rows === null ? !canPreview : ready.length === 0)}
             >
               {rows === null
                 ? t('assets.bulkPreview')
                 : t('assets.bulkLink', { count: ready.length })}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

@@ -1,6 +1,5 @@
 import { ARCHIVE_NOTE_LENGTH, type ArchiveTiming } from '@hyllahq/api-types/archiveContract';
 import { type ArchiveReason, archiveReasons } from '@hyllahq/api-types/entitiesContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -11,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { Radio, RadioGroup } from '@hyllahq/components/RadioGroup';
@@ -194,12 +194,10 @@ export const ArchiveDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={impact.isPending || archive.isPending}>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={impact.isPending || archive.isPending}>
               {archive.isPending ? t('archive.archiving') : t('archive.confirm')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

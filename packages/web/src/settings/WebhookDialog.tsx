@@ -1,7 +1,6 @@
 import { t } from '../i18n/i18n';
 import { EVENT_TOPICS, type EventTopic } from '@hyllahq/api-types/eventsContract';
 import type { Webhook } from '@hyllahq/api-types/webhooksContract';
-import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -13,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -139,9 +139,7 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
               <SecretField secret={secret} />
             </DialogBody>
             <DialogActions>
-              <Button type="button" onClick={onClose}>
-                {t('common.done')}
-              </Button>
+              <DialogConfirm onClick={onClose}>{t('common.done')}</DialogConfirm>
             </DialogActions>
           </>
         ) : (
@@ -229,17 +227,15 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
               )}
             </DialogBody>
             <DialogActions>
-              <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-                {t('common.cancel')}
-              </Button>
-              <Button
+              <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+              <DialogConfirm
                 type="submit"
                 disabled={
                   save.isPending || name.trim() === '' || url.trim() === '' || topics.length === 0
                 }
               >
                 {webhook ? t('common.save') : t('settings.createWebhook')}
-              </Button>
+              </DialogConfirm>
             </DialogActions>
           </DialogForm>
         )}

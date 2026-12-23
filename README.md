@@ -121,6 +121,16 @@ Parts are styled by class; variants by data attributes (`data-variant`, `data-to
 Design tokens and both themes are in `src/tokens.css`. Browse the components with `pnpm storybook`
 (http://localhost:6006).
 
+Buttons in `DialogActions` and `AlertDialogActions` come from `@hyllahq/components/DialogButtons`,
+which sets their look by role. Place them in this order:
+
+| Button            | Use for                                                                          |
+| ----------------- | -------------------------------------------------------------------------------- |
+| `DialogRemove`    | Removing what the dialog edits; set apart at the start edge                      |
+| `DialogCancel`    | Cancel, or Close beside another action                                           |
+| `DialogSecondary` | An alternative or a step on the way, such as Preview or Save as draft            |
+| `DialogConfirm`   | What the dialog is for, or its only action. `destructive` when something is lost |
+
 ## Interface languages
 
 Each user chooses an interface language, a time zone and a number and date format on their account

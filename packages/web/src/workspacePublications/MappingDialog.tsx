@@ -2,7 +2,6 @@ import type {
   PublicationMappings,
   WorkspaceSubscription
 } from '@hyllahq/api-types/workspacePublicationsContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -13,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -164,12 +164,10 @@ export const MappingDialog = ({
             {field('catalogs', t('workspacePublications.mapCatalogs'))}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={!loaded || save.isPending}>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={!loaded || save.isPending}>
               {t('workspacePublications.saveMappings')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

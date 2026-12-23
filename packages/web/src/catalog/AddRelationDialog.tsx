@@ -2,7 +2,6 @@ import { useStructuralEdits } from '../changes/structuralEdits';
 import { t } from '../i18n/i18n';
 import { isSearchable } from '@hyllahq/api-types/entitiesContract';
 import type { EntityRelation, RelationType } from '@hyllahq/api-types/relationsContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
@@ -379,10 +379,8 @@ export const AddRelationDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={create.isPending || !option || picked === null}>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={create.isPending || !option || picked === null}>
               {editing
                 ? create.isPending
                   ? t('common.saving')
@@ -390,7 +388,7 @@ export const AddRelationDialog = ({
                 : create.isPending
                   ? t('common.adding')
                   : t('catalog.addRelation')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

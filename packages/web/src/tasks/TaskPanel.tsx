@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import {
   Table,
   TableBody,
@@ -154,20 +155,16 @@ export const TaskPanel = ({ id }: { id: string }) => {
               {cancel.error && <p role="alert">{errorMessage(cancel.error)}</p>}
             </DialogBody>
             <DialogActions>
-              <Button
-                variant="ghost"
-                tone="neutral"
-                disabled={cancel.isPending}
-                onClick={() => setAction(undefined)}
-              >
+              <DialogCancel disabled={cancel.isPending} onClick={() => setAction(undefined)}>
                 {t('tasks.keepTask')}
-              </Button>
-              <Button
+              </DialogCancel>
+              <DialogConfirm
+                destructive
                 disabled={cancel.isPending}
                 onClick={() => cancel.mutate(id, { onSuccess: () => setAction(undefined) })}
               >
                 {t('tasks.cancelTask')}
-              </Button>
+              </DialogConfirm>
             </DialogActions>
           </DialogContent>
         </Dialog>

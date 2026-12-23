@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useState } from 'react';
 import styles from './ColumnChooser.module.css';
 
@@ -58,7 +59,7 @@ export const ColumnChooser = ({
             </div>
           </DialogBody>
           <DialogActions>
-            <Button onClick={() => setOpen(false)}>{t('common.done')}</Button>
+            <DialogConfirm onClick={() => setOpen(false)}>{t('common.done')}</DialogConfirm>
           </DialogActions>
         </DialogContent>
       </Dialog>

@@ -1,7 +1,6 @@
 import { scopeChoices, scopeFromId, scopeId, sharedScope } from '../catalog/contentScope';
 import { t } from '../i18n/i18n';
 import type { TransferRun } from '@hyllahq/api-types/transfersContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -178,12 +178,13 @@ export const ExportDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={start.isPending || chosenAttributes.length === 0}>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm
+              type="submit"
+              disabled={start.isPending || chosenAttributes.length === 0}
+            >
               {t('transfers.startExport')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

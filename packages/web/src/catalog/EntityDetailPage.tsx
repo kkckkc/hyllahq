@@ -1573,6 +1573,7 @@ export const EntityDetailPage = ({
         error={changeFamily.error ? errorMessage(changeFamily.error) : undefined}
         pending={changeFamily.isPending}
         confirmLabel={t('catalog.changeFamily2')}
+        destructive={pendingCount > 0}
         onConfirm={() => nextFamily && changeFamily.mutate(nextFamily)}
         onClose={() => setNextFamily(null)}
       />

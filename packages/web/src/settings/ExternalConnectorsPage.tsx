@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { MoreIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
@@ -255,11 +256,9 @@ export const ExternalConnectorsPage = () => {
             {t('externalConnectors.removeDescription')}
           </AlertDialogDescription>
           <AlertDialogActions>
-            <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              {t('common.cancel')}
-            </AlertDialogClose>
+            <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
             <AlertDialogClose
-              render={<Button tone="danger" />}
+              render={<DialogConfirm destructive />}
               onClick={() => removing && act(() => remove.mutate(removing.code))}
             >
               {t('externalConnectors.remove')}
@@ -409,12 +408,10 @@ const AddDialog = ({ onClose }: { onClose: () => void }) => {
             {error !== null && <p role="alert">{errorMessage(error)}</p>}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={upload.isPending || install.isPending}>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={upload.isPending || install.isPending}>
               {bundle ? t('externalConnectors.add') : t('externalConnectors.upload')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

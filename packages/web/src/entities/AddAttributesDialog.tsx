@@ -1,6 +1,5 @@
 import { t } from '../i18n/i18n';
 import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -11,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useState } from 'react';
 import { GroupChecklist } from './GroupChecklist';
 
@@ -59,10 +59,8 @@ export const AddAttributesDialog = ({
             />
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit">{t('common.done')}</Button>
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm type="submit">{t('common.done')}</DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import {
@@ -117,15 +118,13 @@ const CreateAccountDialog = ({ onClose }: { onClose: () => void }) => {
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm
               type="submit"
               disabled={create.isPending || name.trim() === '' || chosen.length === 0}
             >
               {t('settings.createAccount')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>
@@ -216,12 +215,10 @@ const TokensDialog = ({ account, onClose }: { account: ServiceAccount; onClose: 
           ))}
         </DialogBody>
         <DialogActions>
-          <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-            {t('common.close')}
-          </Button>
-          <Button type="button" disabled={!account.is_active} onClick={() => setIssuing(true)}>
+          <DialogCancel onClick={onClose}>{t('common.close')}</DialogCancel>
+          <DialogConfirm disabled={!account.is_active} onClick={() => setIssuing(true)}>
             {t('settings.issueToken')}
-          </Button>
+          </DialogConfirm>
         </DialogActions>
       </DialogContent>
     </Dialog>

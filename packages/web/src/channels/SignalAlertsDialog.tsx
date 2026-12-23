@@ -14,6 +14,7 @@ import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
+  DialogActions,
   DialogBody,
   DialogContent,
   DialogDescription,
@@ -21,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import {
@@ -245,14 +247,12 @@ export const SignalAlertsDialog = ({
               ))}
             </Field>
           </DialogBody>
-          <div className={styles.actions}>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              {t('common.close')}
-            </Button>
-            <Button type="submit" disabled={!ready || create.isPending}>
+          <DialogActions>
+            <DialogCancel onClick={onClose}>{t('common.close')}</DialogCancel>
+            <DialogConfirm type="submit" disabled={!ready || create.isPending}>
               {t('signals.alertAdd')}
-            </Button>
-          </div>
+            </DialogConfirm>
+          </DialogActions>
         </DialogForm>
       </DialogContent>
     </Dialog>

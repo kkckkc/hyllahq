@@ -1,6 +1,5 @@
 import { t } from '../i18n/i18n';
 import type { Category, CategoryTree } from '@hyllahq/api-types/categoriesContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -11,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -50,12 +50,10 @@ const Footer = ({
   onClose: () => void;
 }) => (
   <DialogActions>
-    <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-      {t('common.cancel')}
-    </Button>
-    <Button type="submit" disabled={pending || disabled}>
+    <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+    <DialogConfirm type="submit" disabled={pending || disabled}>
       {submitLabel}
-    </Button>
+    </DialogConfirm>
   </DialogActions>
 );
 

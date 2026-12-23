@@ -1,6 +1,5 @@
 import type { AiFileResult } from '@hyllahq/api-types/aiContract';
 import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
-import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -11,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -110,13 +110,15 @@ export const ExtractDialog = ({
               )}
             </DialogBody>
             <DialogActions>
-              <Button variant="outline" onClick={onClose}>
-                {t('common.close')}
-              </Button>
-              {many.data && (
-                <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: many.data.id }}>
-                  <Button>{t('catalog.openInJobs')}</Button>
-                </Link>
+              {many.data ? (
+                <>
+                  <DialogCancel onClick={onClose}>{t('common.close')}</DialogCancel>
+                  <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: many.data.id }}>
+                    <DialogConfirm>{t('catalog.openInJobs')}</DialogConfirm>
+                  </Link>
+                </>
+              ) : (
+                <DialogConfirm onClick={onClose}>{t('common.close')}</DialogConfirm>
               )}
             </DialogActions>
           </>
@@ -159,12 +161,10 @@ export const ExtractDialog = ({
               </div>
             </DialogBody>
             <DialogActions>
-              <Button variant="outline" onClick={onClose}>
-                {t('common.cancel')}
-              </Button>
-              <Button disabled={pending} onClick={start}>
+              <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+              <DialogConfirm disabled={pending} onClick={start}>
                 {pending ? t('ai.extracting') : t('ai.start')}
-              </Button>
+              </DialogConfirm>
             </DialogActions>
           </>
         )}

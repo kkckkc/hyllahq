@@ -1,6 +1,5 @@
 import { t } from '../i18n/i18n';
 import type { MigrationReport } from '@hyllahq/api-types/variantDefinitionsContract';
-import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -11,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useState } from 'react';
 import styles from './VariantLevels.module.css';
 
@@ -63,12 +63,14 @@ export const VariantMigrationDialog = ({
           )}
         </DialogBody>
         <DialogActions>
-          <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="button" disabled={!canApply || pending} onClick={() => onApply(discard)}>
+          <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+          <DialogConfirm
+            destructive={discard}
+            disabled={!canApply || pending}
+            onClick={() => onApply(discard)}
+          >
             {t('entities.applyToRecords', { entity_count: report.entity_count })}
-          </Button>
+          </DialogConfirm>
         </DialogActions>
       </DialogContent>
     </Dialog>

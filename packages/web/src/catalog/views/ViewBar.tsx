@@ -8,6 +8,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Button } from '@hyllahq/components/Button';
 import { useState } from 'react';
 import { errorMessage } from '../../attributes/attributeQueries';
@@ -156,10 +157,9 @@ export const ViewBar = ({
                 : t('catalog.theRecordsStayAsThey')}
             </AlertDialogDescription>
             <AlertDialogActions>
-              <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-                {t('common.cancel')}
-              </AlertDialogClose>
-              <Button
+              <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
+              <DialogConfirm
+                destructive
                 disabled={remove.isPending}
                 onClick={() =>
                   remove.mutate(view.id, {
@@ -171,7 +171,7 @@ export const ViewBar = ({
                 }
               >
                 {t('catalog.deleteView')}
-              </Button>
+              </DialogConfirm>
             </AlertDialogActions>
           </AlertDialogContent>
         </AlertDialog>

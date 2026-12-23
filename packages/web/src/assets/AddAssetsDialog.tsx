@@ -1,7 +1,6 @@
 import { t } from '../i18n/i18n';
 import type { Asset, AssetKind } from '@hyllahq/api-types/assetsContract';
 import type { AssetRole } from '@hyllahq/api-types/assetLinksContract';
-import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useToast } from '@hyllahq/components/Toast';
@@ -344,12 +344,12 @@ export const AddAssetsDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" disabled={busy} onClick={onClose}>
+            <DialogCancel disabled={busy} onClick={onClose}>
               {rows.some(row => row.status === 'done') ? t('common.close') : t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={busy || ready.length === 0}>
+            </DialogCancel>
+            <DialogConfirm type="submit" disabled={busy || ready.length === 0}>
               {busy ? t('common.adding') : t('assets.addAssets', { count: ready.length })}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>

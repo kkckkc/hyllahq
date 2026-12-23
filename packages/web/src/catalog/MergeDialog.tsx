@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { Radio, RadioGroup } from '@hyllahq/components/RadioGroup';
@@ -375,16 +376,14 @@ export const MergeDialog = ({
             )}
           </DialogBody>
           <DialogActions>
-            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button
+            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+            <DialogConfirm
+              destructive
               type="submit"
-              tone="danger"
               disabled={other === null || !preview.data || preview.isFetching || merge.isPending}
             >
               {merge.isPending ? t('catalog.merging') : t('catalog.mergeRecords')}
-            </Button>
+            </DialogConfirm>
           </DialogActions>
         </DialogForm>
       </DialogContent>
