@@ -21,7 +21,7 @@ import { loadProductType, validateAttributes } from './amazonSchema';
 import type { ListingBody, ListingPatch, SpApiClient, SubmissionResult } from './spApiClient';
 
 /** Stores the outcome of one listing, so that a delivery tried again does not send it again. */
-type Commit = (store: (tx: DatabaseAdapter) => Promise<void>) => Promise<unknown>;
+export type Commit = (store: (tx: DatabaseAdapter) => Promise<void>) => Promise<unknown>;
 
 type Listing = {
   entity: ExportedEntity;
@@ -45,7 +45,7 @@ const stable = (value: unknown): unknown => {
   );
 };
 
-const hashOf = (value: unknown) =>
+export const hashOf = (value: unknown) =>
   createHash('sha256')
     .update(JSON.stringify(stable(value)))
     .digest('hex');

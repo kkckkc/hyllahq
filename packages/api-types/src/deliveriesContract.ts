@@ -61,8 +61,9 @@ export const FAST_PATH_MINUTES = 5;
 
 /** Whether a target can be sent updates of single records between its full deliveries. */
 export const supportsFastPath = (method: DeliveryMethod, format: DeliveryFormat) =>
-  (format === 'json' || format === 'csv') &&
-  (method === 'http' || method === 's3' || method === 'sftp');
+  (method === 'amazon' && format === 'amazon_listings') ||
+  ((format === 'json' || format === 'csv') &&
+    (method === 'http' || method === 's3' || method === 'sftp'));
 
 const fastPathFieldSchema = z.string().trim().min(1).max(100);
 
@@ -72,12 +73,16 @@ export const fastPathSchema = z
       .array(fastPathFieldSchema)
       .min(1)
       .max(20)
-      .describe('The fields of the shaped export that are sent when one of them changes'),
+      .describe(
+        'The fields of the shaped export that are sent when they change; for Amazon, the price or stock field of the target'
+      ),
     key_fields: z
       .array(fastPathFieldSchema)
       .max(10)
       .default([])
-      .describe('Fields sent along for the receiver to find the record by, such as the SKU')
+      .describe(
+        'Fields sent along for the receiver to find the record by, such as the SKU; none for Amazon'
+      )
   })
   .refine(
     ({ fields, key_fields }) =>

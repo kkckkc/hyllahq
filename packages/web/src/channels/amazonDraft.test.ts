@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amazonDraftOf, amazonSettingsOf } from './amazonDraft';
+import { amazonDraftOf, amazonSettingsOf, fastPathWithin, offerFieldsOf } from './amazonDraft';
 
 describe('Amazon draft', () => {
   it('gives back the settings it was made from', () => {
@@ -20,5 +20,17 @@ describe('Amazon draft', () => {
       ]
     };
     expect(amazonSettingsOf(amazonDraftOf(settings))).toEqual(settings);
+  });
+
+  it('keeps a fast path to the price and stock fields', () => {
+    const draft = { ...amazonDraftOf(null), priceField: 'price', stockField: 'stock' };
+    expect(offerFieldsOf(draft)).toEqual(['price', 'stock']);
+    expect(offerFieldsOf({ ...draft, priceField: '' })).toEqual(['stock']);
+    const fastPath = { fields: ['cost', 'stock'], key_fields: ['sku'] };
+    expect(fastPathWithin(fastPath, ['price', 'stock'])).toEqual({
+      fields: ['stock'],
+      key_fields: []
+    });
+    expect(fastPathWithin(fastPath, undefined)).toBe(fastPath);
   });
 });

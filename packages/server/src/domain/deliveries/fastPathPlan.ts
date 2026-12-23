@@ -7,7 +7,23 @@ import type { DeliveryTargetDb } from './db/deliveriesDatabase';
 
 /** Where a target is sent and in what form; what was sent in another layout is not known there. */
 export const layoutOf = (target: DeliveryTargetDb) =>
-  fingerprint([target.method, target.format, target.locale, target.config, target.output_template]);
+  fingerprint([
+    target.method,
+    target.format,
+    target.locale,
+    target.config,
+    target.output_template,
+    // Product types are left out: they shape the rest of a listing, not its price and stock
+    ...(target.amazon === null
+      ? []
+      : [
+          target.amazon.marketplace_id,
+          target.amazon.seller_id,
+          target.amazon.sku_field,
+          target.amazon.price_field,
+          target.amazon.stock_field
+        ])
+  ]);
 
 /** Only the rules about what is sent; the others were for the full delivery to check. */
 export const fastPathRules = (
@@ -46,7 +62,7 @@ export const planFastPath = (
 export const withFastValues = (
   row: ExportedEntity,
   entity: ExportedEntity,
-  { fields }: FastPath
+  { fields }: Pick<FastPath, 'fields'>
 ): ExportedEntity => {
   const updated = new Set(fields);
   return {

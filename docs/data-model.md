@@ -631,7 +631,9 @@ it, its variation theme and what fills its attributes.
 - `amazon_item (target_id, entity_id)` is what the target has listed of a record: SKU, parent SKU,
   product type, ASIN, a hash of the content and one of price and stock, the status, Amazon's issues
   and the channel rejections they made. It has no key to the record, so a deleted record can still be
-  delisted. The parent of a variant family is the item of its root.
+  delisted. The parent of a variant family is the item of its root. The fast path updates the hash of
+  price and stock along with the row in `channel_listing`, and leaves the hash of the content alone, so
+  that a full delivery sends only what it did not.
 - `amazon_product_type (target_id, product_type)` caches the schemas, which differ by marketplace
   and seller.
 

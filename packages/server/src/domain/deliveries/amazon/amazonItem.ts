@@ -127,6 +127,44 @@ export type ListingAttributes = {
   offer: Record<string, unknown>;
 };
 
+export const OFFER_ATTRIBUTES = {
+  price: 'purchasable_offer',
+  stock: 'fulfillment_availability'
+} as const;
+
+/** The price and stock of a record that is sold, as far as it has them. */
+export const buildOffer = (
+  entity: Pick<ExportedEntity, 'values'>,
+  settings: AmazonSettings
+): Record<string, unknown> => {
+  const { marketplace_id } = settings;
+  const { currency } = findMarketplace(marketplace_id)!;
+  const offer: Record<string, unknown> = {};
+  if (settings.price_field !== null) {
+    const prices = [entity.values[settings.price_field]].flat() as (Price | null | undefined)[];
+    const price = prices.find(one => one?.currency === currency);
+    if (price) {
+      offer[OFFER_ATTRIBUTES.price] = [
+        {
+          marketplace_id,
+          currency,
+          our_price: [{ schedule: [{ value_with_tax: Number(price.amount) }] }]
+        }
+      ];
+    }
+  }
+  if (settings.stock_field !== null) {
+    const stock = entity.values[settings.stock_field];
+    const quantity = Number(isMeasurement(stock) ? stock.amount : stock);
+    if (!isEmpty(stock) && Number.isFinite(quantity)) {
+      offer[OFFER_ATTRIBUTES.stock] = [
+        { fulfillment_channel_code: 'DEFAULT', quantity: Math.max(0, Math.floor(quantity)) }
+      ];
+    }
+  }
+  return offer;
+};
+
 export const buildListing = ({
   entity,
   mapping,
@@ -199,32 +237,8 @@ export const buildListing = ({
     }));
   }
 
-  const offer: Record<string, unknown> = {};
   // A parent is not sold, so it has neither price nor stock
-  if (role.kind !== 'parent') {
-    if (settings.price_field !== null) {
-      const prices = [entity.values[settings.price_field]].flat() as (Price | undefined)[];
-      const price = prices.find(one => one?.currency === marketplace.currency);
-      if (price !== undefined) {
-        offer['purchasable_offer'] = [
-          {
-            marketplace_id,
-            currency: marketplace.currency,
-            our_price: [{ schedule: [{ value_with_tax: Number(price.amount) }] }]
-          }
-        ];
-      }
-    }
-    if (settings.stock_field !== null) {
-      const stock = entity.values[settings.stock_field];
-      const quantity = Number(isMeasurement(stock) ? stock.amount : stock);
-      if (!isEmpty(stock) && Number.isFinite(quantity)) {
-        offer['fulfillment_availability'] = [
-          { fulfillment_channel_code: 'DEFAULT', quantity: Math.max(0, Math.floor(quantity)) }
-        ];
-      }
-    }
-  }
+  const offer = role.kind === 'parent' ? {} : buildOffer(entity, settings);
   return { content, offer };
 };
 
@@ -241,8 +255,8 @@ export const mappingOf = (settings: AmazonSettings, entity: ExportedEntity) => {
 export const channelFieldOf =
   (settings: AmazonSettings, mapping: AmazonProductTypeMapping | undefined) =>
   (attribute: string) => {
-    if (attribute === 'purchasable_offer') return settings.price_field ?? attribute;
-    if (attribute === 'fulfillment_availability') return settings.stock_field ?? attribute;
+    if (attribute === OFFER_ATTRIBUTES.price) return settings.price_field ?? attribute;
+    if (attribute === OFFER_ATTRIBUTES.stock) return settings.stock_field ?? attribute;
     const column = mapping?.columns.find(
       item => item.attribute.split('.')[0] === attribute && item.source.type === 'field'
     );

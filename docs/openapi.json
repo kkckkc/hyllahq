@@ -63337,7 +63337,7 @@
                                   "minLength": 1,
                                   "maxLength": 100
                                 },
-                                "description": "The fields of the shaped export that are sent when one of them changes"
+                                "description": "The fields of the shaped export that are sent when they change; for Amazon, the price or stock field of the target"
                               },
                               "key_fields": {
                                 "type": "array",
@@ -63348,7 +63348,7 @@
                                   "maxLength": 100
                                 },
                                 "default": [],
-                                "description": "Fields sent along for the receiver to find the record by, such as the SKU"
+                                "description": "Fields sent along for the receiver to find the record by, such as the SKU; none for Amazon"
                               }
                             },
                             "required": [
@@ -64424,7 +64424,7 @@
                               "minLength": 1,
                               "maxLength": 100
                             },
-                            "description": "The fields of the shaped export that are sent when one of them changes"
+                            "description": "The fields of the shaped export that are sent when they change; for Amazon, the price or stock field of the target"
                           },
                           "key_fields": {
                             "type": "array",
@@ -64435,7 +64435,7 @@
                               "maxLength": 100
                             },
                             "default": [],
-                            "description": "Fields sent along for the receiver to find the record by, such as the SKU"
+                            "description": "Fields sent along for the receiver to find the record by, such as the SKU; none for Amazon"
                           }
                         },
                         "required": [
@@ -65177,7 +65177,7 @@
                                 "minLength": 1,
                                 "maxLength": 100
                               },
-                              "description": "The fields of the shaped export that are sent when one of them changes"
+                              "description": "The fields of the shaped export that are sent when they change; for Amazon, the price or stock field of the target"
                             },
                             "key_fields": {
                               "type": "array",
@@ -65188,7 +65188,7 @@
                                 "maxLength": 100
                               },
                               "default": [],
-                              "description": "Fields sent along for the receiver to find the record by, such as the SKU"
+                              "description": "Fields sent along for the receiver to find the record by, such as the SKU; none for Amazon"
                             }
                           },
                           "required": [
@@ -66267,7 +66267,7 @@
                               "minLength": 1,
                               "maxLength": 100
                             },
-                            "description": "The fields of the shaped export that are sent when one of them changes"
+                            "description": "The fields of the shaped export that are sent when they change; for Amazon, the price or stock field of the target"
                           },
                           "key_fields": {
                             "type": "array",
@@ -66278,7 +66278,7 @@
                               "maxLength": 100
                             },
                             "default": [],
-                            "description": "Fields sent along for the receiver to find the record by, such as the SKU"
+                            "description": "Fields sent along for the receiver to find the record by, such as the SKU; none for Amazon"
                           }
                         },
                         "required": [
@@ -67020,7 +67020,7 @@
                                 "minLength": 1,
                                 "maxLength": 100
                               },
-                              "description": "The fields of the shaped export that are sent when one of them changes"
+                              "description": "The fields of the shaped export that are sent when they change; for Amazon, the price or stock field of the target"
                             },
                             "key_fields": {
                               "type": "array",
@@ -67031,7 +67031,7 @@
                                 "maxLength": 100
                               },
                               "default": [],
-                              "description": "Fields sent along for the receiver to find the record by, such as the SKU"
+                              "description": "Fields sent along for the receiver to find the record by, such as the SKU; none for Amazon"
                             }
                           },
                           "required": [

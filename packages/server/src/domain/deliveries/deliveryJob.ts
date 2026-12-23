@@ -362,6 +362,7 @@ export const createDeliveryJob = (
         await saveOutcome({ status: 'succeeded', error: null, records, bytes: 0 });
         return { records, bytes: 0 };
       }
+      position = await db.events.headSequence(target.workspace_id);
       const prepared = await prepareAmazonListings({
         db,
         target,
