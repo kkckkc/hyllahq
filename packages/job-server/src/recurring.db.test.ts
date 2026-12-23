@@ -302,6 +302,8 @@ it('makes nothing twice, and waits for what is being delivered', async () => {
   await work(items[0]!.id);
   expect(await runsOf(made.id)).toMatchObject([{ status: 'publishing' }]);
   expect(await db.releases.list('default', 'web', { limit: 10, offset: 0 })).toHaveLength(1);
+  // Runs are listed by when they were made
+  pass(1_000);
   await setName(shirt, 'Blue shirt');
   await work('another');
   expect((await runsOf(made.id))[0]).toMatchObject({ status: 'skipped', reason: 'in_progress' });
