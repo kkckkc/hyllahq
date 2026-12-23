@@ -1,6 +1,7 @@
 import { t } from '../i18n/i18n';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
   DialogActions,
@@ -35,11 +36,20 @@ export const EntityTypeDialog = ({
   const queryClient = useQueryClient();
   const [label, setLabel] = useState('');
   const [icon, setIcon] = useState<EntityTypeIconId | null>(null);
+  const [canBeCategorized, setCanBeCategorized] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const { code, setCode, locked } = useCodeDraft(label);
 
   const create = useMutation({
-    mutationFn: () => api.entityTypes.create({ workspace, code, label, icon, base_group_ids: [] }),
+    mutationFn: () =>
+      api.entityTypes.create({
+        workspace,
+        code,
+        label,
+        icon,
+        base_group_ids: [],
+        can_be_categorized: canBeCategorized
+      }),
     onSuccess: async entityType => {
       await Promise.all(
         ['entityTypes', 'families'].map(key => queryClient.invalidateQueries({ queryKey: [key] }))
@@ -70,6 +80,13 @@ export const EntityTypeDialog = ({
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
             <EntityTypeIconField icon={icon} onChange={setIcon} disabled={create.isPending} />
+            <Checkbox
+              checked={canBeCategorized}
+              onCheckedChange={checked => setCanBeCategorized(checked === true)}
+              disabled={create.isPending}
+            >
+              {t('entities.canBeCategorized')}
+            </Checkbox>
             {error !== null && (
               <p className={dialogStyles.error} role="alert">
                 {errorMessage(error)}

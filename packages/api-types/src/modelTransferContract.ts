@@ -78,6 +78,7 @@ export const modelSectionSchemas = {
     base_groups: codes,
     /** Absent in documents from before types had it, whose types accept every role. */
     asset_roles: typeAssetRolesSchema.optional(),
+    can_be_categorized: z.boolean().optional().describe('Left as it is when left out'),
     identifier_types: z
       .array(identifierTypeSchema)
       .optional()

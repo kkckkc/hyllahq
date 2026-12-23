@@ -2,11 +2,17 @@ import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { openChangeSet, recordChanges } from '../history/historyService';
 import { categoryChange } from './categoryHistory';
+import { isCategorizable } from './classificationService';
 import type { CategoryDb } from './db/categoriesDatabase';
 
-/** The records a rule matches now, whoever asks: the membership of a category is the same for all. */
-export const ruleMatches = (db: DatabaseAdapter, workspace: string, rule: CategoryRule) =>
-  db.entities.searchEntityIds(workspace, rule);
+/**
+ * The records a rule matches now, whoever asks: the membership of a category is the same for all.
+ * None when the type has stopped being one that can be categorized since the rule was made.
+ */
+export const ruleMatches = async (db: DatabaseAdapter, workspace: string, rule: CategoryRule) =>
+  (await isCategorizable(db, workspace, rule.entity_type_id))
+    ? await db.entities.searchEntityIds(workspace, rule)
+    : [];
 
 /**
  * Places the records a smart category's rule matches in it and takes out those that no longer

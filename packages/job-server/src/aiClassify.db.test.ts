@@ -137,7 +137,8 @@ beforeEach(async () => {
     await json<{ id: string }>(
       call('POST', `${base}/entity-types`, {
         code: 'product',
-        label: 'Product'
+        label: 'Product',
+        can_be_categorized: true
       })
     )
   ).id;

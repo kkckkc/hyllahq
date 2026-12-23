@@ -195,6 +195,7 @@ const createDatabase = seededTestDatabase(async seeded => {
   const type = await post<{ id: string; default_family_id: string }>(`${hq}/entity-types`, {
     code: 'product',
     label: 'Product',
+    can_be_categorized: true,
     asset_roles: null,
     base_group_ids: [ids['group']]
   });

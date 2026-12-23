@@ -1,5 +1,6 @@
 import type { DatabaseAdapter } from '../../db/database';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
+import { placementRefusal } from '../categories/classificationService';
 import { linkRefusal, removeLink, setAlt } from '../assets/assetLinkService';
 import {
   channelsOf,
@@ -237,9 +238,11 @@ const restoreOther = async (
     case 'category': {
       const category = old ? await tx.categories.getCategory(workspaceId, change.target_key) : null;
       if (old && !category) throw new RestoreError(`Category '${old['code']}' no longer exists`);
-      if (old)
+      if (old) {
+        const refusal = await placementRefusal(tx, workspaceId, entityId);
+        if (refusal !== null) throw new RestoreError(refusal);
         await tx.categories.addToCategory(workspaceId, entityId, change.target_key, new Date());
-      else await tx.categories.removeFromCategory(workspaceId, entityId, change.target_key);
+      } else await tx.categories.removeFromCategory(workspaceId, entityId, change.target_key);
       await recordChanges(tx, context, [
         {
           entityId,

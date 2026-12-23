@@ -40,6 +40,7 @@ export const categories = {
   parent: 'Parent',
   topLevel: 'Top level',
   thisCategoryDoesNotExist: 'This category does not exist.',
+  uncategorizedOfType: 'Uncategorised · {{type}}',
   addChild: 'Add child',
   rename: 'Rename',
   move: 'Move',

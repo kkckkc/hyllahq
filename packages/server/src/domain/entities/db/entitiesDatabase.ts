@@ -18,6 +18,8 @@ export type EntityTypeDb = {
   plugin: string | null;
   /** The asset roles its records accept; null accepts every role. */
   asset_roles: TypeAssetRoles;
+  /** Whether its records can be placed in categories, and count in the category trees. */
+  can_be_categorized: boolean;
   sort_order: number;
   created_at: Date;
   updated_at: Date;
@@ -105,6 +107,8 @@ export type EntityMatchFilter = {
   in_catalogs?: readonly string[];
   /** Only entities that, or whose variants, are in one of these categories or one below them. */
   category_ids?: readonly string[];
+  /** Only entities that, with their variants, are in no category of this tree. */
+  uncategorized_tree?: string;
   /** Only entities that, or whose variants, have an external identifier in this system. */
   identifier_system?: string;
   /**
@@ -190,7 +194,9 @@ export type QuickSearchRow = {
 export const withoutFacet = (filter: EntityMatchFilter, facetId: string): EntityMatchFilter => {
   if (facetId === 'status') return { ...filter, status: undefined };
   if (facetId === 'family') return { ...filter, family_ids: undefined };
-  if (facetId === 'category') return { ...filter, category_ids: undefined };
+  if (facetId === 'category') {
+    return { ...filter, category_ids: undefined, uncategorized_tree: undefined };
+  }
   return {
     ...filter,
     attribute_filters: filter.attribute_filters?.filter(one => one.attribute_id !== facetId)
@@ -244,11 +250,13 @@ export const mapPrimaryIdentifier = (row: PrimaryIdentifierRow): PrimaryIdentifi
 /** An attribute group attached to an entity type (a base group) or to a family. */
 export type GroupLinkDb = { owner_id: string; group_id: string };
 
-export type NewEntityTypeDb = Omit<EntityTypeDb, 'icon' | 'asset_roles'> &
-  Partial<Pick<EntityTypeDb, 'icon' | 'asset_roles'>>;
+export type NewEntityTypeDb = Omit<EntityTypeDb, 'icon' | 'asset_roles' | 'can_be_categorized'> &
+  Partial<Pick<EntityTypeDb, 'icon' | 'asset_roles' | 'can_be_categorized'>>;
 
 export type EntityTypeUpdateDb = Pick<EntityTypeDb, 'id' | 'workspace_id' | 'updated_at'> &
-  Partial<Pick<EntityTypeDb, 'label' | 'sort_order' | 'icon' | 'asset_roles'>>;
+  Partial<
+    Pick<EntityTypeDb, 'label' | 'sort_order' | 'icon' | 'asset_roles' | 'can_be_categorized'>
+  >;
 
 export type EntitiesDatabase = {
   listEntityTypes(workspaceId: string): Promise<EntityTypeDb[]>;

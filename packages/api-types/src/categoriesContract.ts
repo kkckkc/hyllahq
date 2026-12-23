@@ -38,7 +38,7 @@ const categoryTreeSchema = z.object({
 
 /** What a smart category holds: the record list filters, without categories, so no cycles. */
 export const categoryRuleSchema = entitySearchFilterSchema
-  .omit({ category_ids: true })
+  .omit({ category_ids: true, uncategorized_tree: true })
   .extend({
     entity_type_id: z.string().describe('The record type the criteria are about'),
     completeness_max: z
@@ -96,6 +96,16 @@ const categoryStatsSchema = z.object({
     .nullable()
     .describe('With the locale, the pair with most incomplete products, to filter the list by'),
   incomplete_locale: z.string().nullable()
+});
+
+const count = z.number().int();
+const categoryCountsSchema = z.object({
+  categories: z
+    .array(z.object({ category_id: z.string(), entity_type_id: z.string(), count }))
+    .describe('Categories without records are left out'),
+  uncategorized: z
+    .array(z.object({ entity_type_id: z.string(), count }))
+    .describe('The records in no category of the tree, for each type that can be categorized')
 });
 
 const workspaceParam = z.object({ workspace: z.string() });
@@ -180,6 +190,18 @@ export const categoriesContract = {
       })
       .input(treeParams.extend({ parent_id: z.string().optional() }))
       .output(z.array(categorySchema.extend({ has_children: z.boolean() }))),
+    counts: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/category-trees/{tree}/counts',
+        description:
+          'How many records the caller can view are in each category or below it, and in none, ' +
+          'for the entity types that can be categorized. A record counts once, with its ' +
+          'variants. Not for an imported taxonomy'
+      })
+      .input(treeParams)
+      .output(categoryCountsSchema),
     get: oc
       .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/categories/{id}' })
@@ -326,4 +348,5 @@ export const categoriesContract = {
 export type CategoryWithPath = z.infer<typeof categoryWithPathSchema>;
 export type CategoryTree = z.infer<typeof categoryTreeSchema>;
 export type CategoryStats = z.infer<typeof categoryStatsSchema>;
+export type CategoryCounts = z.infer<typeof categoryCountsSchema>;
 export type Category = z.infer<typeof categorySchema>;

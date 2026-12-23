@@ -730,8 +730,17 @@ const router = base.router({
       const access = context.event.context.access!;
       const selected = await resolveSelection(context.db, access, workspace, input.selection);
       const entities = await context.db.entities.getEntities(workspace, selected);
+      const categorizable = new Set(
+        (await context.db.entities.listEntityTypes(workspace)).flatMap(type =>
+          type.can_be_categorized ? [type.id] : []
+        )
+      );
       const ids = entities
-        .filter(entity => classifyRefusal(entity, input.kinds) === null)
+        .filter(
+          entity =>
+            classifyRefusal(entity, input.kinds) === null &&
+            (!input.kinds.includes('category') || categorizable.has(entity.entity_type_id))
+        )
         .map(entity => entity.id);
       if (ids.length === 0) {
         throw badRequest('None of the selected records can be classified');

@@ -566,6 +566,9 @@ so one tree can serve several channels.
   parent is in the same tree, enforced by a composite foreign key on `(workspace_id, tree_code,
   parent_id)`. Moving a category moves its subtree, and a move that would make a category its own
   ancestor is refused.
+- `entity_type.can_be_categorized` (#541) says whether records of the type can be placed in categories.
+  It is off unless given, cannot be switched off while records are placed, and decides which types are
+  counted in the category trees. `assignCategory` checks it for every new placement.
 - `entity_category` places an entity, at any variant level, in any number of categories, in one or
   several trees. Nothing limits an entity to one category per tree.
 - The master tree cannot be deleted. A tree with categories, a category with children and a

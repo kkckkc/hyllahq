@@ -185,7 +185,8 @@ beforeEach(async () => {
   });
   const type = await ok<{ id: string; default_family_id: string }>('POST', `${base}/entity-types`, {
     code: 'product',
-    label: 'Product'
+    label: 'Product',
+    can_be_categorized: true
   });
   typeId = type.id;
   defaultFamily = type.default_family_id;
@@ -280,6 +281,21 @@ describe('AI classification', () => {
     const items = await classified({ kinds: ['category'] });
     expect(asked[0]!.prompt).not.toContain('Apparel > Shoes > Running');
     expect(items.map(item => item.target.code)).toEqual(['shoes']);
+  });
+
+  it('does not suggest categories for a type that cannot be categorized', async () => {
+    const brand = await ok<{ id: string }>('POST', `${base}/entity-types`, {
+      code: 'uncategorized',
+      label: 'Uncategorized'
+    });
+    const record = await ok<{ id: string }>('POST', `${base}/entities`, {
+      entity_type_id: brand.id
+    });
+    const response = await call('POST', `${base}/entities/${record.id}/ai/classify`, {
+      kinds: ['category']
+    });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('cannot be placed in categories');
   });
 
   it('does not propose what the record already has', async () => {

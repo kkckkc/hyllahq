@@ -84,6 +84,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         asset_roles = CASE WHEN ${update.asset_roles !== undefined}
           THEN ${update.asset_roles ? JSON.stringify(update.asset_roles) : null}
           ELSE asset_roles END,
+        can_be_categorized = COALESCE(${update.can_be_categorized ?? null}, can_be_categorized),
         updated_at = ${update.updated_at}
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);
@@ -637,6 +638,22 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           UNION SELECT p.id, p.parent_id FROM entity p JOIN placed ON p.id = placed.parent_id
             WHERE p.workspace_id = ${workspaceId})
         SELECT id FROM placed WHERE parent_id IS NULL)`
+      }
+      ${
+        // Without the check of the tree, one that was deleted would match every record
+        filter.uncategorized_tree === undefined
+          ? this.sql``
+          : this.sql`AND EXISTS (SELECT 1 FROM category_tree ct
+          WHERE ct.workspace_id = e.workspace_id AND ct.code = ${filter.uncategorized_tree})
+        AND NOT EXISTS (SELECT 1 FROM (WITH RECURSIVE placed(id, parent_id) AS (
+          SELECT en.id, en.parent_id FROM category c
+            JOIN entity_category ec ON ec.workspace_id = c.workspace_id AND ec.category_id = c.id
+            JOIN entity en ON en.workspace_id = ec.workspace_id AND en.id = ec.entity_id
+            WHERE c.workspace_id = ${workspaceId} AND c.tree_code = ${filter.uncategorized_tree}
+            ${this.membershipCondition(filter, this.sql`en.workspace_id`, this.sql`en.id`)}
+          UNION SELECT p.id, p.parent_id FROM entity p JOIN placed ON p.id = placed.parent_id
+            WHERE p.workspace_id = ${workspaceId})
+        SELECT id FROM placed WHERE parent_id IS NULL) roots WHERE roots.id = e.id)`
       }
       ${
         filter.identifier_system === undefined

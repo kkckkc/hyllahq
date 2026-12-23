@@ -131,6 +131,7 @@ export const catalog: Translation<typeof en.catalog> = {
   delete: 'Radera {{title}}?',
   theRecordIsDeletedWith:
     'Posten raderas tillsammans med värden, identifierare, kategorikopplingar och relationer.',
+  uncategorizedIn: 'Okategoriserade i {{tree}}',
   noCategorizedRecords: 'Inga kategoriserade poster',
   noValues: 'Inga värden',
   filters: 'Filter',

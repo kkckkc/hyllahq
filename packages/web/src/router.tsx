@@ -240,6 +240,9 @@ const validateCatalogSearch = (search: Record<string, unknown>): CatalogSearch =
     ...(parseIdList(search['categories'] ?? search['category']).length > 0
       ? { categories: parseIdList(search['categories'] ?? search['category']) }
       : {}),
+    ...(typeof search['uncategorized'] === 'string' && search['uncategorized'] !== ''
+      ? { uncategorized: search['uncategorized'] }
+      : {}),
     ...(typeof search['channel'] === 'string' && search['channel'] !== ''
       ? { channel: search['channel'] }
       : {}),

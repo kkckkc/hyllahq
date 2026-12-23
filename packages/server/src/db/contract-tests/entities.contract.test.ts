@@ -17,6 +17,7 @@ const now = new Date('2026-01-01T12:00:00.000Z');
 const newType = (overrides: Partial<EntityTypeDb> = {}): EntityTypeDb => ({
   icon: null,
   asset_roles: null,
+  can_be_categorized: false,
   id: randomUUID(),
   workspace_id: 'default',
   code: 'product',
@@ -468,6 +469,25 @@ for (const { driver, create, skip } of databases) {
       const created = newType({ code: 'brand', asset_roles: [] });
       await db.entities.createEntityType(created);
       expect(await db.entities.getEntityTypeByCode('default', 'brand')).toEqual(created);
+    });
+
+    it('keeps whether records of a type can be categorized', async () => {
+      const { entityType } = await typeWithFamily();
+      const update = (can_be_categorized?: boolean) =>
+        db.entities.updateEntityType({
+          id: entityType.id,
+          workspace_id: 'default',
+          can_be_categorized,
+          updated_at: now
+        });
+      const stored = async () =>
+        (await db.entities.getEntityType('default', entityType.id))?.can_be_categorized;
+      expect(await stored()).toBe(false);
+      await update(true);
+      await update();
+      expect(await stored()).toBe(true);
+      await update(false);
+      expect(await stored()).toBe(false);
     });
 
     it('numbers new items after the last one', async () => {

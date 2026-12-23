@@ -101,6 +101,9 @@ export const entities = {
   noPrimaryIdentifier: 'None (show the id)',
   primaryIdentifierAttribute: '{{label}} (attribute)',
   primaryIdentifierType: '{{label}} (identifier type)',
+  canBeCategorized: 'Can be categorised',
+  canBeCategorizedHint:
+    'Records of this type can be placed in categories, and are counted in the category trees. It cannot be switched off while any of them is placed in one.',
   acceptedAssetRoles: 'Accepted asset roles',
   assetRolesHint:
     'The roles in which records of this type, and their variants, can have assets. Assets that are linked already are kept.',

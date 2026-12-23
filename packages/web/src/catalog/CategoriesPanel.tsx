@@ -36,9 +36,10 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
   const all = perTree.flatMap(result => result.data ?? []);
 
   const refresh = () =>
-    queryClient.invalidateQueries({
-      queryKey: ['entities', 'categories', workspace, entityId]
-    });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['entities', 'categories', workspace, entityId] }),
+      queryClient.invalidateQueries({ queryKey: ['entities', 'search', workspace] })
+    ]);
   const address = (categoryId: string) => ({
     workspace,
     id: entityId,

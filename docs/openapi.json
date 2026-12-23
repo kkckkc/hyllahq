@@ -29456,6 +29456,10 @@
                         ],
                         "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
                       },
+                      "can_be_categorized": {
+                        "type": "boolean",
+                        "description": "Whether records of the type can be placed in categories; only such types are counted in the category trees"
+                      },
                       "identifier_types": {
                         "type": "array",
                         "items": {
@@ -29563,6 +29567,7 @@
                       "base_group_ids",
                       "default_family_id",
                       "asset_roles",
+                      "can_be_categorized",
                       "identifier_types",
                       "primary_identifier",
                       "sort_order",
@@ -29699,6 +29704,10 @@
                     ],
                     "default": [],
                     "description": "The asset roles records of the type accept. A new type accepts none unless they are given; null accepts every role"
+                  },
+                  "can_be_categorized": {
+                    "type": "boolean",
+                    "default": false
                   },
                   "identifier_types": {
                     "type": "array",
@@ -29878,6 +29887,10 @@
                       ],
                       "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
                     },
+                    "can_be_categorized": {
+                      "type": "boolean",
+                      "description": "Whether records of the type can be placed in categories; only such types are counted in the category trees"
+                    },
                     "identifier_types": {
                       "type": "array",
                       "items": {
@@ -29985,6 +29998,7 @@
                     "base_group_ids",
                     "default_family_id",
                     "asset_roles",
+                    "can_be_categorized",
                     "identifier_types",
                     "primary_identifier",
                     "sort_order",
@@ -30150,6 +30164,10 @@
                       ],
                       "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
                     },
+                    "can_be_categorized": {
+                      "type": "boolean",
+                      "description": "Whether records of the type can be placed in categories; only such types are counted in the category trees"
+                    },
                     "identifier_types": {
                       "type": "array",
                       "items": {
@@ -30257,6 +30275,7 @@
                     "base_group_ids",
                     "default_family_id",
                     "asset_roles",
+                    "can_be_categorized",
                     "identifier_types",
                     "primary_identifier",
                     "sort_order",
@@ -30394,6 +30413,10 @@
                       }
                     ],
                     "description": "Links there already in a role or kind that is no longer accepted are kept, and listed by `disallowed-asset-links`. Documents required in a role that no longer takes them stop being required, which `warnings` tells"
+                  },
+                  "can_be_categorized": {
+                    "type": "boolean",
+                    "description": "Cannot be switched off while records of the type are placed in categories"
                   },
                   "sort_order": {
                     "type": "integer",
@@ -30535,6 +30558,10 @@
                       ],
                       "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
                     },
+                    "can_be_categorized": {
+                      "type": "boolean",
+                      "description": "Whether records of the type can be placed in categories; only such types are counted in the category trees"
+                    },
                     "identifier_types": {
                       "type": "array",
                       "items": {
@@ -30642,6 +30669,7 @@
                     "base_group_ids",
                     "default_family_id",
                     "asset_roles",
+                    "can_be_categorized",
                     "identifier_types",
                     "primary_identifier",
                     "sort_order",
@@ -30867,6 +30895,10 @@
                       ],
                       "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
                     },
+                    "can_be_categorized": {
+                      "type": "boolean",
+                      "description": "Whether records of the type can be placed in categories; only such types are counted in the category trees"
+                    },
                     "identifier_types": {
                       "type": "array",
                       "items": {
@@ -30974,6 +31006,7 @@
                     "base_group_ids",
                     "default_family_id",
                     "asset_roles",
+                    "can_be_categorized",
                     "identifier_types",
                     "primary_identifier",
                     "sort_order",
@@ -32246,6 +32279,17 @@
             "allowReserved": true
           },
           {
+            "name": "uncategorized_tree",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "A category tree code: only records that, with their variants, are in no category of it"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "identifier_system",
             "in": "query",
             "required": false,
@@ -32782,6 +32826,17 @@
             },
             "style": "deepObject",
             "explode": true,
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "uncategorized_tree",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "A category tree code: only records that, with their variants, are in no category of it"
+            },
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -34073,6 +34128,16 @@
             },
             "style": "deepObject",
             "explode": true,
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "uncategorized_tree",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "A category tree code: only records that, with their variants, are in no category of it"
+            },
             "allowEmptyValue": true,
             "allowReserved": true
           },
@@ -52065,6 +52130,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "uncategorized_tree": {
+                            "type": "string",
+                            "description": "A category tree code: only records that, with their variants, are in no category of it"
+                          },
                           "identifier_system": {
                             "type": "string",
                             "description": "Only records that, or whose variants, have an external identifier in this system"
@@ -52469,6 +52538,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "uncategorized_tree": {
+                            "type": "string",
+                            "description": "A category tree code: only records that, with their variants, are in no category of it"
                           },
                           "identifier_system": {
                             "type": "string",
@@ -67076,6 +67149,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "uncategorized_tree": {
+                            "type": "string",
+                            "description": "A category tree code: only records that, with their variants, are in no category of it"
+                          },
                           "identifier_system": {
                             "type": "string",
                             "description": "Only records that, or whose variants, have an external identifier in this system"
@@ -74966,6 +75043,96 @@
                       "has_children"
                     ]
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/category-trees/{tree}/counts": {
+      "get": {
+        "operationId": "categories.counts",
+        "description": "How many records the caller can view are in each category or below it, and in none, for the entity types that can be categorized. A record counts once, with its variants. Not for an imported taxonomy\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tree",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "category_id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "category_id",
+                          "entity_type_id",
+                          "count"
+                        ]
+                      },
+                      "description": "Categories without records are left out"
+                    },
+                    "uncategorized": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "entity_type_id",
+                          "count"
+                        ]
+                      },
+                      "description": "The records in no category of the tree, for each type that can be categorized"
+                    }
+                  },
+                  "required": [
+                    "categories",
+                    "uncategorized"
+                  ]
                 }
               }
             }
@@ -94057,6 +94224,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "uncategorized_tree": {
+                            "type": "string",
+                            "description": "A category tree code: only records that, with their variants, are in no category of it"
+                          },
                           "identifier_system": {
                             "type": "string",
                             "description": "Only records that, or whose variants, have an external identifier in this system"
@@ -94598,6 +94769,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "uncategorized_tree": {
+                            "type": "string",
+                            "description": "A category tree code: only records that, with their variants, are in no category of it"
                           },
                           "identifier_system": {
                             "type": "string",
@@ -108836,6 +109011,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "uncategorized_tree": {
+                            "type": "string",
+                            "description": "A category tree code: only records that, with their variants, are in no category of it"
+                          },
                           "identifier_system": {
                             "type": "string",
                             "description": "Only records that, or whose variants, have an external identifier in this system"
@@ -109074,6 +109253,10 @@
                         },
                         "description": "Only records that, or whose variants, are in any of these categories or one below them"
                       },
+                      "uncategorized_tree": {
+                        "type": "string",
+                        "description": "A category tree code: only records that, with their variants, are in no category of it"
+                      },
                       "identifier_system": {
                         "type": "string",
                         "description": "Only records that, or whose variants, have an external identifier in this system"
@@ -109272,6 +109455,10 @@
                             "type": "string"
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                        },
+                        "uncategorized_tree": {
+                          "type": "string",
+                          "description": "A category tree code: only records that, with their variants, are in no category of it"
                         },
                         "identifier_system": {
                           "type": "string",
@@ -109520,6 +109707,10 @@
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
                         },
+                        "uncategorized_tree": {
+                          "type": "string",
+                          "description": "A category tree code: only records that, with their variants, are in no category of it"
+                        },
                         "identifier_system": {
                           "type": "string",
                           "description": "Only records that, or whose variants, have an external identifier in this system"
@@ -109761,6 +109952,10 @@
                         },
                         "description": "Only records that, or whose variants, are in any of these categories or one below them"
                       },
+                      "uncategorized_tree": {
+                        "type": "string",
+                        "description": "A category tree code: only records that, with their variants, are in no category of it"
+                      },
                       "identifier_system": {
                         "type": "string",
                         "description": "Only records that, or whose variants, have an external identifier in this system"
@@ -109953,6 +110148,10 @@
                             "type": "string"
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                        },
+                        "uncategorized_tree": {
+                          "type": "string",
+                          "description": "A category tree code: only records that, with their variants, are in no category of it"
                         },
                         "identifier_system": {
                           "type": "string",
@@ -110243,6 +110442,10 @@
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
                         },
+                        "uncategorized_tree": {
+                          "type": "string",
+                          "description": "A category tree code: only records that, with their variants, are in no category of it"
+                        },
                         "identifier_system": {
                           "type": "string",
                           "description": "Only records that, or whose variants, have an external identifier in this system"
@@ -110487,6 +110690,10 @@
                             "type": "string"
                           },
                           "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                        },
+                        "uncategorized_tree": {
+                          "type": "string",
+                          "description": "A category tree code: only records that, with their variants, are in no category of it"
                         },
                         "identifier_system": {
                           "type": "string",
@@ -112785,6 +112992,10 @@
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
                           },
+                          "uncategorized_tree": {
+                            "type": "string",
+                            "description": "A category tree code: only records that, with their variants, are in no category of it"
+                          },
                           "identifier_system": {
                             "type": "string",
                             "description": "Only records that, or whose variants, have an external identifier in this system"
@@ -113607,6 +113818,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "uncategorized_tree": {
+                            "type": "string",
+                            "description": "A category tree code: only records that, with their variants, are in no category of it"
                           },
                           "identifier_system": {
                             "type": "string",
@@ -114895,6 +115110,10 @@
                               "type": "string"
                             },
                             "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "uncategorized_tree": {
+                            "type": "string",
+                            "description": "A category tree code: only records that, with their variants, are in no category of it"
                           },
                           "identifier_system": {
                             "type": "string",
@@ -116907,6 +117126,10 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "can_be_categorized": {
+                            "type": "boolean",
+                            "description": "Left as it is when left out"
                           },
                           "identifier_types": {
                             "type": "array",
@@ -118952,6 +119175,10 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "can_be_categorized": {
+                              "type": "boolean",
+                              "description": "Left as it is when left out"
                             },
                             "identifier_types": {
                               "type": "array",
@@ -121194,6 +121421,10 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "can_be_categorized": {
+                              "type": "boolean",
+                              "description": "Left as it is when left out"
                             },
                             "identifier_types": {
                               "type": "array",
@@ -124881,6 +125112,10 @@
                                   },
                                   "description": "Only records that, or whose variants, are in any of these categories or one below them"
                                 },
+                                "uncategorized_tree": {
+                                  "type": "string",
+                                  "description": "A category tree code: only records that, with their variants, are in no category of it"
+                                },
                                 "identifier_system": {
                                   "type": "string",
                                   "description": "Only records that, or whose variants, have an external identifier in this system"
@@ -125127,6 +125362,10 @@
                                 "type": "string"
                               },
                               "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                            },
+                            "uncategorized_tree": {
+                              "type": "string",
+                              "description": "A category tree code: only records that, with their variants, are in no category of it"
                             },
                             "identifier_system": {
                               "type": "string",
@@ -125510,6 +125749,10 @@
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
                               },
+                              "uncategorized_tree": {
+                                "type": "string",
+                                "description": "A category tree code: only records that, with their variants, are in no category of it"
+                              },
                               "identifier_system": {
                                 "type": "string",
                                 "description": "Only records that, or whose variants, have an external identifier in this system"
@@ -125760,6 +126003,10 @@
                                 "type": "string"
                               },
                               "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                            },
+                            "uncategorized_tree": {
+                              "type": "string",
+                              "description": "A category tree code: only records that, with their variants, are in no category of it"
                             },
                             "identifier_system": {
                               "type": "string",
@@ -126141,6 +126388,10 @@
                                   "type": "string"
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                              },
+                              "uncategorized_tree": {
+                                "type": "string",
+                                "description": "A category tree code: only records that, with their variants, are in no category of it"
                               },
                               "identifier_system": {
                                 "type": "string",
@@ -126622,6 +126873,10 @@
                                   "type": "string"
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                              },
+                              "uncategorized_tree": {
+                                "type": "string",
+                                "description": "A category tree code: only records that, with their variants, are in no category of it"
                               },
                               "identifier_system": {
                                 "type": "string",
@@ -127619,6 +127874,10 @@
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
                               },
+                              "uncategorized_tree": {
+                                "type": "string",
+                                "description": "A category tree code: only records that, with their variants, are in no category of it"
+                              },
                               "identifier_system": {
                                 "type": "string",
                                 "description": "Only records that, or whose variants, have an external identifier in this system"
@@ -128080,6 +128339,10 @@
                                   "type": "string"
                                 },
                                 "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                              },
+                              "uncategorized_tree": {
+                                "type": "string",
+                                "description": "A category tree code: only records that, with their variants, are in no category of it"
                               },
                               "identifier_system": {
                                 "type": "string",

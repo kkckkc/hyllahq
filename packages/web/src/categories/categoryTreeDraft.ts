@@ -45,6 +45,17 @@ export const subtreeIds = (categories: readonly Node[], id: string): Set<string>
   return result;
 };
 
+/** The records of each category by its id, those of every entity type added up. */
+export const countsByCategory = (
+  counts: readonly { category_id: string; count: number }[]
+): Map<string, number> => {
+  const totals = new Map<string, number>();
+  for (const { category_id, count } of counts) {
+    totals.set(category_id, (totals.get(category_id) ?? 0) + count);
+  }
+  return totals;
+};
+
 /** The tree to show: the one asked for, otherwise the master taxonomy, otherwise the first. */
 export const pickTree = <T extends { code: string; kind: string }>(
   trees: readonly T[],

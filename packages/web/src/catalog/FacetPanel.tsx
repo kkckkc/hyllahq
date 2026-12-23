@@ -765,6 +765,7 @@ const CustomizeFacets = ({
  */
 export const FacetPanel = ({
   entityTypeId,
+  canBeCategorized,
   filter,
   search,
   onSearchChange,
@@ -779,6 +780,8 @@ export const FacetPanel = ({
   onClearAll,
   onHide
 }: FacetProps & {
+  /** Whether records of the type can be in categories, and so be narrowed by them */
+  canBeCategorized: boolean;
   search: CatalogSearch;
   onSearchChange: (search: CatalogSearch) => void;
   families: readonly { id: string; label: string }[];
@@ -868,16 +871,18 @@ export const FacetPanel = ({
             onPick={categoryTrees.pick}
           />
         ) : undefined,
-      applies: true,
-      selected: search.categories !== undefined,
+      applies: canBeCategorized,
+      selected: search.categories !== undefined || search.uncategorized !== undefined,
       defaultOpen: true,
-      cleared: { categories: undefined },
+      cleared: { categories: undefined, uncategorized: undefined },
       body: (
         <Categories
           {...facet}
           trees={categoryTrees}
           chosen={search.categories ?? []}
-          onChoose={chosenCategories => change({ categories: chosenCategories })}
+          onChoose={chosenCategories =>
+            change({ categories: chosenCategories, uncategorized: undefined })
+          }
         />
       )
     },

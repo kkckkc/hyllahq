@@ -79,11 +79,16 @@ test('only shows facets for attributes in use by the entity type families', asyn
     .getByRole('link', { name: 'Brand', exact: true })
     .click();
   const filters = page.getByRole('region', { name: 'Filters' });
-  // The facet is named after the category tree it lists, which has a menu to change it
-  await expect(filters.getByRole('button', { name: 'Category tree' })).toBeVisible();
   await filters.getByRole('button', { name: 'Customize filters' }).click();
   const customize = page.getByRole('region', { name: 'Customize filters' });
-  await expect(customize.getByRole('checkbox', { name: 'Category' })).toBeChecked();
+  await expect(
+    customize
+      .getByRole('checkbox', { name: 'Family' })
+      .or(customize.getByRole('checkbox', { name: 'Catalog' }))
+      .first()
+  ).toBeVisible();
+  // Brands cannot be categorised
+  await expect(customize.getByRole('checkbox', { name: 'Category' })).toHaveCount(0);
   await expect(customize.getByRole('checkbox', { name: /^Colour/ })).toHaveCount(0);
   await expect(customize.getByRole('checkbox', { name: /^Size/ })).toHaveCount(0);
 });
@@ -94,6 +99,7 @@ test('remembers which filters are shown and resets them', async ({ page }) => {
   const category = filters
     .getByRole('region')
     .filter({ has: page.getByRole('button', { name: 'Category tree' }) });
+  // The facet is named after the category tree it lists, which has a menu to change it
   await expect(category).toBeVisible();
   await filters.getByRole('button', { name: 'Customize filters' }).click();
   await customize.getByRole('checkbox', { name: 'Category' }).click();

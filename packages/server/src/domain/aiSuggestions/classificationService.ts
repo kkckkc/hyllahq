@@ -6,7 +6,7 @@ import { DatabaseError } from '../../db/databaseError';
 import type { Classification, ClassificationRequest } from '../../plugins/aiProviders';
 import type { AvailableProvider } from '../ai/aiProviders';
 import type { AiClassificationDb } from '../ai/db/aiDatabase';
-import { assignCategory } from '../categories/classificationService';
+import { assignCategory, isCategorizable } from '../categories/classificationService';
 import { categoryPaths } from '../categories/categoryTree';
 import type { CategoryTreeDb } from '../categories/db/categoriesDatabase';
 import { requireFamilyChange, saveEntityUpdate } from '../entities/changeFamily';
@@ -93,6 +93,12 @@ export const askClassification = async (
   }
   const refusal = classifyRefusal(entity, options.kinds);
   if (refusal !== null) throw new ValueError(refusal);
+  if (
+    options.kinds.includes('category') &&
+    !(await isCategorizable(db, workspaceId, entity.entity_type_id))
+  ) {
+    throw new ValueError('Records of this type cannot be placed in categories');
+  }
 
   const wantsCategories = options.kinds.includes('category');
   // The family of a tree with a variant definition stays, so it is not asked for

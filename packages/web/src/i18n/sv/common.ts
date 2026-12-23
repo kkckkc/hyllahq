@@ -148,5 +148,6 @@ export const common: Translation<typeof en.common> = {
   status_archived: 'Arkiverad',
   distribution: 'Distribution',
   unknown: 'Okänd',
-  notFound: 'Sidan finns inte'
+  notFound: 'Sidan finns inte',
+  uncategorized: 'Okategoriserade'
 };

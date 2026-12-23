@@ -104,6 +104,9 @@ export const entities: Translation<typeof en.entities> = {
   noPrimaryIdentifier: 'Ingen (visa id)',
   primaryIdentifierAttribute: '{{label}} (attribut)',
   primaryIdentifierType: '{{label}} (identifierartyp)',
+  canBeCategorized: 'Kan kategoriseras',
+  canBeCategorizedHint:
+    'Poster av den här typen kan placeras i kategorier och räknas i kategoriträden. Det kan inte stängas av medan någon av dem är placerad i en kategori.',
   acceptedAssetRoles: 'Tillåtna resursroller',
   assetRolesHint:
     'De roller som poster av den här typen, och deras varianter, kan ha resurser i. Resurser som redan är länkade behålls.',

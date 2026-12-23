@@ -83,7 +83,11 @@ beforeEach(async () => {
     .getSetCookie()
     .map(cookie => cookie.split(';')[0])
     .join('; ');
-  await call('POST', '/entity-types', { code: 'product', label: 'Product' });
+  await call('POST', '/entity-types', {
+    code: 'product',
+    label: 'Product',
+    can_be_categorized: true
+  });
   typeId = (await db.entities.getEntityTypeByCode('default', 'product'))!.id;
   const created = await call('POST', '/entities', { entity_type_id: typeId });
   recordId = ((await created.json()) as Json)['id'];
