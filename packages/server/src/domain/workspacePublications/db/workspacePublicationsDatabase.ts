@@ -188,6 +188,8 @@ export type VersionCapture = {
   offer: PublishedOffer;
   /** Records that stopped matching and stay in the receiving workspace as last received. */
   kept_ids: string[];
+  /** Of everything it publishes, to tell whether a later one is any different. */
+  content_hash?: string;
 };
 
 export type ReceivedRecordDb = {
@@ -251,6 +253,8 @@ export type WorkspacePublicationsDatabase = {
   listVersions(publicationId: string, limit: number): Promise<PublicationVersionDb[]>;
   getVersion(publicationId: string, number: number): Promise<PublicationVersionDb | null>;
   getModel(publicationId: string, number: number): Promise<ModelDocument | null>;
+  /** The hash of what a captured version holds; null for one made before there were any. */
+  getContentHash(publicationId: string, number: number): Promise<string | null>;
   getOffer(publicationId: string, number: number): Promise<PublishedOffer | null>;
   /** The number of the newest version that was applied. */
   appliedVersion(publicationId: string): Promise<number | null>;

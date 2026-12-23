@@ -7,6 +7,7 @@ import {
   type ContentGeneration
 } from '@hyllahq/api-types/channelsContract';
 import { implement, ORPCError } from '@orpc/server';
+import { deleteRecurringSchedule } from '../recurring/recurringSchedule';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
@@ -322,6 +323,11 @@ const router = base.router({
         // The targets go with the channel, but their schedules do not
         for (const { schedule_id } of deliveries) {
           if (schedule_id !== null) await tx.jobs.deleteSchedule(schedule_id);
+        }
+        for (const { id } of await tx.recurring.listDefinitions(input.workspace, {
+          channel: input.channel
+        })) {
+          await deleteRecurringSchedule(tx, id);
         }
         await releaseAssetLinks(tx, input.workspace, context.event.context.user.id, input.channel);
         for (const rendition of renditions) {

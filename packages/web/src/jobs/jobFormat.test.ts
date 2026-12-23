@@ -14,6 +14,9 @@ describe('describeRecurrence', () => {
     expect(describeRecurrence({ type: 'weekly', weekdayUtc: 1, timeUtc: '06:00' })).toBe(
       'Monday at 06:00 UTC'
     );
+    expect(describeRecurrence({ type: 'weekdays', weekdaysUtc: [0, 1, 5], timeUtc: '06:00' })).toBe(
+      'Monday, Friday, Sunday at 06:00 UTC'
+    );
   });
 });
 

@@ -1011,7 +1011,8 @@
       in the command palette. A notification is marked read when it is opened, and links to what it is about.
     - @id:hh.notifications.preferences
       On their Account page, users choose per workspace and kind of event whether they are told in the app, by email or
-      both. Besides mentions, replies, reviews and saved views, they are told when a job they started fails and
+      both. Besides mentions, replies, reviews and saved views, they are told when a job they started fails, when a
+      recurring release or publication of theirs is published, skipped or fails, and
       when a channel they watch rejects records or a product does worse in a channel they have been chosen to hear about (see `hh.integration.channel-signal-alerts`).
     - @id:hh.notifications.email
       When email is set up, notifications are emailed in the reader's language with a link to the inbox; by default
@@ -1060,6 +1061,13 @@
       missing categories. Publishing again leaves relations, placements and content added there in place.
       Family changes and variant moves carry over while preserving structural choices made locally. Both previews
       name structural changes, and failed changes are reported per record.
+
+    - @id:hh.catalogs.recurring-publications
+      A workspace publication can make new versions on a schedule, set on its card: every day, on chosen weekdays or at
+      an interval. A run is skipped when nothing changed since the last version, unless it is set to run anyway, and
+      fails visibly when the other workspace has declined or disconnected. Versions are applied automatically or wait,
+      as the receiving workspace has chosen. Pausing, ownership, run history and notifications work as for recurring
+      releases (see `hh.integration.recurring-releases`).
 
   - @id:hh.suppliers
     Outside suppliers deliver and correct product data themselves in a limited portal.
@@ -1233,9 +1241,22 @@
       publishers can fix or exclude products. Each selected target sends its eligible part of the frozen export.
       Release details show deliveries and a comparison with the previous published snapshot for the channel and locale.
 
+    - @id:hh.integration.recurring-releases
+      When creating a release that is delivered, administrators can choose to repeat it every day, on chosen weekdays or
+      at an interval of at least five minutes. Each run finds the records that match then and makes an ordinary
+      release, which is delivered to the chosen targets; products with blockers are held back and reported. A run is
+      skipped when nothing matches or can be sent, while the previous release is still being delivered, and when
+      nothing changed since the previous run, unless it is set to run anyway. A release still waiting for sign-off is
+      replaced by the next run when something changed. The channel's releases have a list of the recurring ones with
+      the next run and every earlier outcome, where they can be edited, paused, resumed, run at once or deleted.
+      Times are entered in the user's time zone and kept in UTC. Runs act as whoever saved the schedule last; when
+      that person may no longer publish, it is paused and workspace administrators are told. The owner and those who
+      watch the channel are told in their inbox when a run is published, skipped or fails.
+
     - @id:hh.integration.release-signoff
       A workspace policy can require another member with a designated role to approve the frozen export and its
-      delivery plan, for every release or above a product count. The release records who approved it and when.
+      delivery plan, for every release or above a product count. The release records who approved it and when. Members
+      who may approve are told in their inbox when a recurring release waits for them.
 
     - @id:hh.integration.release-rollback [partial]
       Administrators can roll back a published release for one channel and locale. They choose the products and

@@ -17,6 +17,7 @@ import {
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
+import { Switch } from '@hyllahq/components/Switch';
 import {
   Table,
   TableBody,
@@ -31,12 +32,21 @@ import { useCan } from '../auth/workspaceAccess';
 import { errorMessage } from '../attributes/attributeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
+import { RecurrenceFields } from '../recurring/RecurrenceFields';
+import { RecurringList } from '../recurring/RecurringList';
+import { newRecurrence, recurrenceOf } from '../recurring/recurrenceTime';
+import { recurringKey } from '../recurring/recurringQueries';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 import { ChoiceSelect } from './ChoiceSelect';
 import { deliveriesQuery, useDeliveryMutations } from './deliveryQueries';
-import { PublicationOptionsFields, PublicationPanel, publicationStatus } from './PublicationPanel';
+import {
+  PublicationOptionsFields,
+  PublicationPanel,
+  PublicationTargetsField,
+  publicationStatus
+} from './PublicationPanel';
 import {
   initialChoice,
   ReleaseCriteriaPanel,
@@ -164,14 +174,18 @@ export const ReleaseHistoryLabel = ({ channel, id }: { channel: string; id: stri
 export const ReleasesDialog = ({
   channel,
   initialRelease,
+  initialRecurring = false,
   onClose
 }: {
   channel: Channel;
   initialRelease?: string;
+  /** Opens with what is released on a schedule */
+  initialRecurring?: boolean;
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
   const [detail, setDetail] = useState(initialRelease);
+  const [recurring, setRecurring] = useState(initialRecurring);
   const [rollbackOpen, setRollbackOpen] = useState(false);
   const client = useQueryClient();
   const canEdit = useCan('schema.edit');
@@ -209,7 +223,7 @@ export const ReleasesDialog = ({
           {detail !== undefined ? (
             <>
               <Button variant="ghost" onClick={() => openRelease(undefined)}>
-                {t('channels.releases')}
+                {t(recurring ? 'recurring.title' : 'channels.releases')}
               </Button>
               {selected.error && <p role="alert">{errorMessage(selected.error)}</p>}
               {rollbackOpen && selected.data ? (
@@ -247,8 +261,20 @@ export const ReleasesDialog = ({
                 </>
               )}
             </>
+          ) : recurring && canEdit ? (
+            <>
+              <Button variant="ghost" onClick={() => setRecurring(false)}>
+                {t('channels.releases')}
+              </Button>
+              <RecurringList channel={channel.code} onOpenRelease={openRelease} />
+            </>
           ) : (
             <>
+              {canEdit && (
+                <Button variant="ghost" onClick={() => setRecurring(true)}>
+                  {t('recurring.title')}
+                </Button>
+              )}
               {watch.data && (
                 <Button
                   variant="ghost"
@@ -341,6 +367,7 @@ export const CreateReleaseDialog = ({
   views,
   openView,
   onCreated,
+  onRepeated,
   onClose
 }: {
   channels: readonly Channel[];
@@ -353,6 +380,8 @@ export const CreateReleaseDialog = ({
   /** The saved view the list shows unchanged */
   openView: string | undefined;
   onCreated: (channel: Channel, release: Release) => void;
+  /** Saved to be made on a schedule, so there is no release yet */
+  onRepeated: (channel: Channel) => void;
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
@@ -370,6 +399,30 @@ export const CreateReleaseDialog = ({
     targets: [],
     exclusions: []
   });
+  const [repeats, setRepeats] = useState(false);
+  const [recurrence, setRecurrence] = useState(newRecurrence);
+  const [runUnchanged, setRunUnchanged] = useState(false);
+  const repeat = useMutation({
+    mutationFn: (selectedChannel: Channel) =>
+      api.recurring.create({
+        workspace,
+        subject: {
+          kind: 'release',
+          channel: selectedChannel.code,
+          name,
+          locale,
+          selection: { ...selection, ready: false },
+          targets: options.targets
+        },
+        recurrence: recurrenceOf(recurrence, format().utcOffset(new Date())),
+        run_unchanged: runUnchanged
+      }),
+    onSuccess: (_definition, selectedChannel) => {
+      void client.invalidateQueries({ queryKey: recurringKey(workspace) });
+      onRepeated(selectedChannel);
+    }
+  });
+  const pending = repeat.isPending;
   const create = useMutation({
     mutationFn: ({
       selectedChannel,
@@ -393,7 +446,7 @@ export const CreateReleaseDialog = ({
   });
 
   return (
-    <Dialog open onOpenChange={open => !open && !create.isPending && onClose()}>
+    <Dialog open onOpenChange={open => !open && !create.isPending && !pending && onClose()}>
       <DialogContent className={styles.wide}>
         <DialogHeader>
           <DialogTitle>{t('channels.createRelease')}</DialogTitle>
@@ -402,7 +455,9 @@ export const CreateReleaseDialog = ({
         <DialogForm
           onSubmit={event => {
             event.preventDefault();
-            if (channel && (!deliver || options.targets.length > 0))
+            if (channel && deliver && repeats) {
+              if (options.targets.length > 0) repeat.mutate(channel);
+            } else if (channel && (!deliver || options.targets.length > 0))
               create.mutate({
                 selectedChannel: channel,
                 publication: deliver ? options : undefined
@@ -410,7 +465,9 @@ export const CreateReleaseDialog = ({
           }}
         >
           <DialogBody>
-            {create.error && <p role="alert">{errorMessage(create.error)}</p>}
+            {(create.error ?? repeat.error) && (
+              <p role="alert">{errorMessage(create.error ?? repeat.error)}</p>
+            )}
             {channels.length === 0 && <p>{t('channels.releaseNeedsChannel')}</p>}
             <Field>
               <FieldLabel>{t('common.name')}</FieldLabel>
@@ -490,13 +547,34 @@ export const CreateReleaseDialog = ({
                 ))}
               </fieldset>
             </Field>
-            {deliver && (
+            {deliver && !repeats && (
               <PublicationOptionsFields
                 channel={channelCode}
                 locale={locale}
                 options={options}
                 onChange={setOptions}
               />
+            )}
+            {deliver && (
+              <Switch checked={repeats} onCheckedChange={setRepeats}>
+                {t('recurring.repeat')}
+              </Switch>
+            )}
+            {deliver && repeats && (
+              <>
+                <RecurrenceFields
+                  recurrence={recurrence}
+                  runUnchanged={runUnchanged}
+                  onChange={setRecurrence}
+                  onRunUnchangedChange={setRunUnchanged}
+                />
+                <PublicationTargetsField
+                  channel={channelCode}
+                  locale={locale}
+                  selected={options.targets}
+                  onChange={targets => setOptions({ ...options, targets })}
+                />
+              </>
             )}
           </DialogBody>
           <DialogActions>
@@ -509,10 +587,12 @@ export const CreateReleaseDialog = ({
                 !channel ||
                 name.trim() === '' ||
                 create.isPending ||
+                pending ||
+                (deliver && repeats && recurrence.type === 'weekdays' && !recurrence.days.length) ||
                 (deliver && options.targets.length === 0)
               }
             >
-              {t('common.create')}
+              {t(deliver && repeats ? 'recurring.save' : 'common.create')}
             </DialogConfirm>
           </DialogActions>
         </DialogForm>

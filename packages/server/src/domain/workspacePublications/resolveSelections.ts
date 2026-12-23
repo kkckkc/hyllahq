@@ -3,8 +3,8 @@ import type {
   PublicationSelection,
   WorkspacePublication
 } from '@hyllahq/api-types/workspacePublicationsContract';
-import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { SelectionError } from '../bulkActions/selection';
 
 /** A view that a publication can follow: one that everybody in the workspace can see. */
 const sharedView = async (
@@ -34,11 +34,11 @@ export const resolveSelections = async (
     }
     const view = await sharedView(db, workspace, selection);
     if (view === null) {
-      throw new ORPCError('BAD_REQUEST', {
-        message:
-          'The saved view that is followed has been deleted, or is not shared with the workspace. ' +
+      throw new SelectionError(
+        'view_unavailable',
+        'The saved view that is followed has been deleted, or is not shared with the workspace. ' +
           'Choose what to publish again'
-      });
+      );
     }
     resolved.push({ entity_type_id, filter: view.query });
   }

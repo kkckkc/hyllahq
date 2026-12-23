@@ -1,7 +1,8 @@
 export type JobRecurrence =
   | { type: 'interval'; minutes: number }
   | { type: 'daily'; timeUtc: string }
-  | { type: 'weekly'; weekdayUtc: number; timeUtc: string };
+  | { type: 'weekly'; weekdayUtc: number; timeUtc: string }
+  | { type: 'weekdays'; weekdaysUtc: number[]; timeUtc: string };
 
 const DAY_MS = 86_400_000;
 
@@ -35,6 +36,17 @@ export const nextOccurrence = (recurrence: JobRecurrence, after: Date): Date => 
       // The epoch was a Thursday
       const anchor = ((weekdayUtc + 3) % 7) * DAY_MS + timeOfDayMs(recurrence.timeUtc);
       return new Date(nextAligned(time, anchor, 7 * DAY_MS));
+    }
+    case 'weekdays': {
+      const { weekdaysUtc, timeUtc } = recurrence;
+      if (weekdaysUtc.length === 0) throw new Error('Choose at least one weekday');
+      return new Date(
+        Math.min(
+          ...weekdaysUtc.map(weekdayUtc =>
+            nextOccurrence({ type: 'weekly', weekdayUtc, timeUtc }, after).getTime()
+          )
+        )
+      );
     }
   }
 };

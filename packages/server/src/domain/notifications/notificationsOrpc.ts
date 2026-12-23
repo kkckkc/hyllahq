@@ -36,7 +36,10 @@ const toNotification = (row: NotificationDb, translator: Translator) => ({
   view_id: row.view_id,
   job_run_id: row.job_run_id,
   release_channel:
-    row.release_id || row.kind === 'channel.rejected' || row.kind === 'signal.alert'
+    row.release_id ||
+    row.kind === 'channel.rejected' ||
+    row.kind === 'signal.alert' ||
+    row.kind.startsWith('recurring.')
       ? (row.release_channel ?? null)
       : null,
   entity_id: row.entity_id ?? null,

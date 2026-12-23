@@ -11,12 +11,7 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { enqueueJob } from '../jobs/enqueueJob';
-import type {
-  PublicationData,
-  PublicationUpdate,
-  ReleaseRequest,
-  ReleaseSummary
-} from './db/releasesDatabase';
+import type { PublicationData, PublicationUpdate, ReleaseSummary } from './db/releasesDatabase';
 import { mayApproveRelease, requireReleaseAccess } from './releaseAccess';
 import {
   criteriaSearch,
@@ -27,6 +22,7 @@ import {
 import { comparePublication, fingerprint, policyApplies, publicationOf } from './publicationPlan';
 import { buildRollback, restoredVersions, rollbackReport } from './rollbackPlan';
 import { publicationTime, queuePublication } from './publicationJob';
+import { requireCriteria } from './requireCriteria';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { readTitles } from '../variants/variantTree';
 import { releaseJobType, releaseLocaleMatches } from './releaseJob';
@@ -150,28 +146,6 @@ const change = (
   });
 };
 
-/** The criteria as they are now, or why a release cannot use them. */
-const requireCriteria = async (
-  { db, event }: Context,
-  workspace: string,
-  code: string,
-  locale: string,
-  selection: ReleaseRequest['selection']
-) => {
-  if (selection.view_id !== undefined && tokenIdOf(event) !== null) {
-    throw badRequest('Saved views belong to people, so an API token cannot use them');
-  }
-  const channel = found(await db.locales.getChannel(workspace, code), 'Channel not found');
-  if (!releaseLocaleMatches(channel.locale_codes, locale)) {
-    throw badRequest('The locale is not one of the channel locales');
-  }
-  const asked = { workspace_id: workspace, created_by: event.context.user.id, locale, selection };
-  const { filter } = await currentCriteria(db, asked, channel).catch(error => {
-    throw error instanceof ReleaseCriteriaError ? badRequest(error.message) : error;
-  });
-  return { asked, filter };
-};
-
 const router = base.router({
   releases: {
     create: base.releases.create.handler(async ({ input, context }) => {
@@ -185,7 +159,7 @@ const router = base.router({
         });
       }
       if (selection.ids === undefined) {
-        await requireCriteria(context, workspace, channel, locale, selection);
+        await requireCriteria(db, event, { workspace, channel, locale, selection });
       }
       const id = randomUUID();
       const createdBy = event.context.user.id;
@@ -257,13 +231,12 @@ const router = base.router({
       requireReleaseAccess(access);
       const { workspace, channel, locale, selection } = input;
       if (selection.ids !== undefined) throw badRequest('Give a filter or a saved view');
-      const { asked, filter } = await requireCriteria(
-        context,
+      const { asked, filter } = await requireCriteria(context.db, context.event, {
         workspace,
         channel,
         locale,
         selection
-      );
+      });
       const { total } = await context.db.entities.searchEntities(workspace, {
         ...(await criteriaSearch(context.db, access, asked, filter)),
         limit: 1,

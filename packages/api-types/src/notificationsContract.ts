@@ -14,6 +14,9 @@ export const NOTIFICATION_KINDS = [
   'view.changed',
   'bulk.finished',
   'release.rollback',
+  'release.approval',
+  'recurring.finished',
+  'recurring.failed',
   'comment.mention',
   'comment.reply',
   'job.failed',
@@ -38,6 +41,7 @@ export const NOTIFICATION_EVENTS = [
   'view_changes',
   'asset_rights',
   'release_rollback',
+  'recurring_runs',
   'security_alerts'
 ] as const;
 export const notificationEventSchema = z.enum(NOTIFICATION_EVENTS);
@@ -60,6 +64,9 @@ const KIND_EVENTS: Record<NotificationKind, NotificationEvent> = {
   'document.expiring': 'asset_rights',
   'document.expired': 'asset_rights',
   'release.rollback': 'release_rollback',
+  'release.approval': 'review_assigned',
+  'recurring.finished': 'recurring_runs',
+  'recurring.failed': 'job_failed',
   'security.alert': 'security_alerts',
   'audit.export_ready': 'job_finished'
 };

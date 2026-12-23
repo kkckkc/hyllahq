@@ -47,13 +47,14 @@ export const createMaintenanceJobs = (
       // Their record errors and files go with them
       const deleted = await db.core.transaction(tx => tx.jobs.deleteFinishedRunsBefore(before));
       // Delivery runs are kept as long as the files of their job runs
+      const deletedRecurring = await db.recurring.deleteRunsBefore(before);
       const deletedDeliveries = await db.deliveries.deleteRunsBefore(before);
       // Uploads no import was started from
       const unclaimedBefore = new Date(Date.now() - UNCLAIMED_FILE_RETENTION_MS);
       const deletedFiles = await db.core.transaction(tx =>
         tx.jobFiles.deleteUnclaimedBefore(unclaimedBefore)
       );
-      return { deleted, deletedFiles, deletedDeliveries };
+      return { deleted, deletedFiles, deletedDeliveries, deletedRecurring };
     }
   },
   {

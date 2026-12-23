@@ -423,21 +423,31 @@ export const capturePublication = async (
   }
 
   if (noted > notes.length) notes.push(`${noted - notes.length} more references were left out`);
+  const content = {
+    model: pruneModel(await exportModel(db, workspace, { roles: false }), needs),
+    offer: await describeOffer(),
+    kept_ids: await keptRecords(reader, publication, publication.selections, previous, included)
+  };
+  const publishedAssets = [...assets]
+    .toSorted(([a], [b]) => compare(a, b))
+    .map(([source_id, data], ordinal) => ({ source_id, ordinal, data }));
+  const items = complete.map((item, ordinal) => ({ ...item, ordinal }));
+  const hash = createHash('sha256')
+    .update(JSON.stringify([content.model, content.offer, content.kept_ids.toSorted()]))
+    .update(JSON.stringify(publishedAssets));
+  for (const { source_id, role, hash: of } of items) hash.update(`${source_id}:${role}:${of};`);
   return {
     capture: {
       captured_at: new Date(),
-      model: pruneModel(await exportModel(db, workspace, { roles: false }), needs),
+      ...content,
       notes,
       selected_records: selected.size,
       referenced_records: included.size - selected.size,
       asset_count: assets.size,
-      offer: await describeOffer(),
-      kept_ids: await keptRecords(reader, publication, publication.selections, previous, included)
+      content_hash: hash.digest('hex')
     },
-    assets: [...assets]
-      .toSorted(([a], [b]) => compare(a, b))
-      .map(([source_id, data], ordinal) => ({ source_id, ordinal, data })),
-    items: complete.map((item, ordinal) => ({ ...item, ordinal }))
+    assets: publishedAssets,
+    items
   };
 };
 
