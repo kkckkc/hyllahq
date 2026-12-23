@@ -1,5 +1,9 @@
 import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
-import type { TaxonomyChange, TaxonomySource } from '@hyllahq/api-types/taxonomiesContract';
+import type {
+  ChangeListProblem,
+  TaxonomyChange,
+  TaxonomySource
+} from '@hyllahq/api-types/taxonomiesContract';
 
 export type CategoryTreeKind = 'master' | 'channel';
 
@@ -74,13 +78,26 @@ export type CategoryMappingDb = {
   updated_by: string | null;
 };
 
+/** `exact` is set for what a change list states. */
+export type TaxonomyChangeDb = Omit<TaxonomyChange, 'exact'> & { exact?: true };
+
+export type TaxonomyChangeListDb = {
+  file_name: string;
+  uploaded_at: string;
+  /** All changes of the update, with those the list states in place of the inferred ones. */
+  changes: TaxonomyChangeDb[];
+  problems: ChangeListProblem[];
+};
+
 export type TaxonomyUpdateDb = {
   workspace_id: string;
   id: string;
   tree_code: string;
   from_version: string;
   to_version: string;
-  changes: TaxonomyChange[];
+  /** As inferred when the version was imported. */
+  changes: TaxonomyChangeDb[];
+  change_list: TaxonomyChangeListDb | null;
   /** The split categories the user chose to keep their mappings on. */
   kept: string[];
   created_at: Date;
@@ -236,4 +253,9 @@ export type CategoriesDatabase = {
   getUpdate(workspaceId: string, id: string): Promise<TaxonomyUpdateDb | null>;
   createUpdate(update: TaxonomyUpdateDb): Promise<void>;
   setUpdateKept(workspaceId: string, id: string, kept: string[]): Promise<void>;
+  setUpdateChangeList(
+    workspaceId: string,
+    id: string,
+    changeList: TaxonomyChangeListDb | null
+  ): Promise<void>;
 };

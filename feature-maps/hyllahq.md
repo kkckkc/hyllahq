@@ -366,6 +366,10 @@
       - @id:hh.model.external-taxonomies.updates
         Importing a new version lists removed, added, renamed, moved and likely split or merged categories, with the
         mappings and number of products affected. Removed categories stay usable until they are migrated.
+      - @id:hh.model.external-taxonomies.change-list
+        Administrators can upload a channel's list of old and new category ids to a taxonomy update. Splits, merges and
+        replacements it states are shown as certain and pre-select the migration decisions, and rows that do not match
+        the two versions are reported. The list can be replaced or removed.
       - @id:hh.model.external-taxonomies.update-banner
         While a new version of an imported taxonomy leaves mappings or placed products to decide, a banner above
         every category tree names it and how many there are, and opens the update page. Only those who may edit the

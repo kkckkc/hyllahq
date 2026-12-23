@@ -29229,6 +29229,64 @@
                       "maximum": 9007199254740991,
                       "description": "Mappings and placements still to be decided"
                     },
+                    "change_list": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "file_name": {
+                              "type": "string"
+                            },
+                            "uploaded_at": {
+                              "type": "string"
+                            },
+                            "problems": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "row": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "Counted from 1, the header included"
+                                  },
+                                  "old_id": {
+                                    "type": "string"
+                                  },
+                                  "new_id": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "enum": [
+                                      "missing_id",
+                                      "unknown_old_id",
+                                      "unknown_new_id"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "row",
+                                  "old_id",
+                                  "new_id",
+                                  "reason"
+                                ]
+                              },
+                              "description": "Rows that do not match the versions; the old ids in them stay as inferred"
+                            }
+                          },
+                          "required": [
+                            "file_name",
+                            "uploaded_at",
+                            "problems"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "items": {
                       "type": "array",
                       "items": {
@@ -29241,13 +29299,18 @@
                             "enum": [
                               "split",
                               "merged",
+                              "replaced",
                               "removed",
                               "renamed",
                               "moved",
                               "added"
                             ],
                             "type": "string",
-                            "description": "split and merged are inferred from names and places, so they are likely rather than certain"
+                            "description": "split and merged are inferred from names and places, so they are likely rather than certain, unless exact. replaced only comes from a change list."
+                          },
+                          "exact": {
+                            "type": "boolean",
+                            "description": "Whether an uploaded change list states it"
                           },
                           "before": {
                             "type": "array",
@@ -29445,13 +29508,40 @@
                                       "score"
                                     ]
                                   }
+                                },
+                                "preselected": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "target_id": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "target_id"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The decision the change list leads to, to be reviewed; a null target is to stay"
                                 }
                               },
                               "required": [
                                 "category",
                                 "source",
                                 "products",
-                                "suggestions"
+                                "suggestions",
+                                "preselected"
                               ]
                             }
                           }
@@ -29459,6 +29549,7 @@
                         "required": [
                           "id",
                           "kind",
+                          "exact",
                           "before",
                           "after",
                           "affected"
@@ -29474,6 +29565,842 @@
                     "created_at",
                     "changes",
                     "open",
+                    "change_list",
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/taxonomy-updates/{id}/change-list": {
+      "put": {
+        "operationId": "taxonomyUpdates.setChangeList",
+        "description": "Uploads a CSV or XLSX file with the columns old_id and new_id, which replaces the inferred splits and merges of the categories it lists. Several new ids are given as several rows, or in one cell separated by |, ; or a comma.\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "*/*"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "*/*"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "tree_code": {
+                      "type": "string"
+                    },
+                    "from_version": {
+                      "type": "string"
+                    },
+                    "to_version": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "changes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "open": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Mappings and placements still to be decided"
+                    },
+                    "change_list": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "file_name": {
+                              "type": "string"
+                            },
+                            "uploaded_at": {
+                              "type": "string"
+                            },
+                            "problems": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "row": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "Counted from 1, the header included"
+                                  },
+                                  "old_id": {
+                                    "type": "string"
+                                  },
+                                  "new_id": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "enum": [
+                                      "missing_id",
+                                      "unknown_old_id",
+                                      "unknown_new_id"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "row",
+                                  "old_id",
+                                  "new_id",
+                                  "reason"
+                                ]
+                              },
+                              "description": "Rows that do not match the versions; the old ids in them stay as inferred"
+                            }
+                          },
+                          "required": [
+                            "file_name",
+                            "uploaded_at",
+                            "problems"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "split",
+                              "merged",
+                              "replaced",
+                              "removed",
+                              "renamed",
+                              "moved",
+                              "added"
+                            ],
+                            "type": "string",
+                            "description": "split and merged are inferred from names and places, so they are likely rather than certain, unless exact. replaced only comes from a change list."
+                          },
+                          "exact": {
+                            "type": "boolean",
+                            "description": "Whether an uploaded change list states it"
+                          },
+                          "before": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "external_id": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "external_id",
+                                "path"
+                              ]
+                            }
+                          },
+                          "after": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "external_id": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "external_id",
+                                "path"
+                              ]
+                            }
+                          },
+                          "affected": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "category": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "tree_code": {
+                                      "type": "string"
+                                    },
+                                    "external_id": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "path": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "retired": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "tree_code",
+                                    "external_id",
+                                    "path",
+                                    "retired"
+                                  ],
+                                  "description": "The category of the taxonomy that changed"
+                                },
+                                "source": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "tree_code": {
+                                          "type": "string"
+                                        },
+                                        "external_id": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "path": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "retired": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "tree_code",
+                                        "external_id",
+                                        "path",
+                                        "retired"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The category mapped to it; null for the records placed in it one by one"
+                                },
+                                "products": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "suggestions": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "category": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "tree_code": {
+                                            "type": "string"
+                                          },
+                                          "external_id": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "path": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "retired": {
+                                            "type": "boolean"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "tree_code",
+                                          "external_id",
+                                          "path",
+                                          "retired"
+                                        ]
+                                      },
+                                      "score": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      }
+                                    },
+                                    "required": [
+                                      "category",
+                                      "score"
+                                    ]
+                                  }
+                                },
+                                "preselected": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "target_id": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "target_id"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The decision the change list leads to, to be reviewed; a null target is to stay"
+                                }
+                              },
+                              "required": [
+                                "category",
+                                "source",
+                                "products",
+                                "suggestions",
+                                "preselected"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "exact",
+                          "before",
+                          "after",
+                          "affected"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tree_code",
+                    "from_version",
+                    "to_version",
+                    "created_at",
+                    "changes",
+                    "open",
+                    "change_list",
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "taxonomyUpdates.removeChangeList",
+        "description": "Goes back to the inferred splits and merges. Applied decisions are kept.\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "tree_code": {
+                      "type": "string"
+                    },
+                    "from_version": {
+                      "type": "string"
+                    },
+                    "to_version": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "changes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "open": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Mappings and placements still to be decided"
+                    },
+                    "change_list": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "file_name": {
+                              "type": "string"
+                            },
+                            "uploaded_at": {
+                              "type": "string"
+                            },
+                            "problems": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "row": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "Counted from 1, the header included"
+                                  },
+                                  "old_id": {
+                                    "type": "string"
+                                  },
+                                  "new_id": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "enum": [
+                                      "missing_id",
+                                      "unknown_old_id",
+                                      "unknown_new_id"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "row",
+                                  "old_id",
+                                  "new_id",
+                                  "reason"
+                                ]
+                              },
+                              "description": "Rows that do not match the versions; the old ids in them stay as inferred"
+                            }
+                          },
+                          "required": [
+                            "file_name",
+                            "uploaded_at",
+                            "problems"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "split",
+                              "merged",
+                              "replaced",
+                              "removed",
+                              "renamed",
+                              "moved",
+                              "added"
+                            ],
+                            "type": "string",
+                            "description": "split and merged are inferred from names and places, so they are likely rather than certain, unless exact. replaced only comes from a change list."
+                          },
+                          "exact": {
+                            "type": "boolean",
+                            "description": "Whether an uploaded change list states it"
+                          },
+                          "before": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "external_id": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "external_id",
+                                "path"
+                              ]
+                            }
+                          },
+                          "after": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "external_id": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "external_id",
+                                "path"
+                              ]
+                            }
+                          },
+                          "affected": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "category": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "tree_code": {
+                                      "type": "string"
+                                    },
+                                    "external_id": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "path": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "retired": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "tree_code",
+                                    "external_id",
+                                    "path",
+                                    "retired"
+                                  ],
+                                  "description": "The category of the taxonomy that changed"
+                                },
+                                "source": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "tree_code": {
+                                          "type": "string"
+                                        },
+                                        "external_id": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "path": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "retired": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "tree_code",
+                                        "external_id",
+                                        "path",
+                                        "retired"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The category mapped to it; null for the records placed in it one by one"
+                                },
+                                "products": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "suggestions": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "category": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "tree_code": {
+                                            "type": "string"
+                                          },
+                                          "external_id": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "path": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "retired": {
+                                            "type": "boolean"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "tree_code",
+                                          "external_id",
+                                          "path",
+                                          "retired"
+                                        ]
+                                      },
+                                      "score": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      }
+                                    },
+                                    "required": [
+                                      "category",
+                                      "score"
+                                    ]
+                                  }
+                                },
+                                "preselected": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "target_id": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "target_id"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The decision the change list leads to, to be reviewed; a null target is to stay"
+                                }
+                              },
+                              "required": [
+                                "category",
+                                "source",
+                                "products",
+                                "suggestions",
+                                "preselected"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "exact",
+                          "before",
+                          "after",
+                          "affected"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tree_code",
+                    "from_version",
+                    "to_version",
+                    "created_at",
+                    "changes",
+                    "open",
+                    "change_list",
                     "items"
                   ]
                 }

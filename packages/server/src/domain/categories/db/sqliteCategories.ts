@@ -7,6 +7,7 @@ import type {
   CategoryMemberFilter,
   CategoryOverrideDb,
   CategoryTreeDb,
+  TaxonomyChangeListDb,
   TaxonomyUpdateDb
 } from './categoriesDatabase';
 import { type CategoryCountRow, toCategoryCounts } from './categoriesDatabase';
@@ -41,6 +42,10 @@ const mapMember = (row: Record<string, unknown>): CategoryMemberDb => ({
 const mapUpdate = (row: Record<string, unknown>): TaxonomyUpdateDb => ({
   ...(row as TaxonomyUpdateDb),
   changes: JSON.parse(row['changes'] as string) as TaxonomyUpdateDb['changes'],
+  change_list:
+    row['change_list'] === null
+      ? null
+      : (JSON.parse(row['change_list'] as string) as TaxonomyChangeListDb),
   kept: JSON.parse(row['kept'] as string) as string[],
   created_at: new Date(row['created_at'] as string)
 });
@@ -592,8 +597,9 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
   async createUpdate(update: TaxonomyUpdateDb) {
     this.run(
       `INSERT INTO taxonomy_update
-         (workspace_id, id, tree_code, from_version, to_version, changes, kept, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (workspace_id, id, tree_code, from_version, to_version, changes, change_list, kept,
+          created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         update.workspace_id,
         update.id,
@@ -601,10 +607,23 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
         update.from_version,
         update.to_version,
         JSON.stringify(update.changes),
+        update.change_list && JSON.stringify(update.change_list),
         JSON.stringify(update.kept),
         update.created_at.toISOString()
       ]
     );
+  }
+
+  async setUpdateChangeList(
+    workspaceId: string,
+    id: string,
+    changeList: TaxonomyChangeListDb | null
+  ) {
+    this.run('UPDATE taxonomy_update SET change_list = ? WHERE workspace_id = ? AND id = ?', [
+      changeList && JSON.stringify(changeList),
+      workspaceId,
+      id
+    ]);
   }
 
   async setUpdateKept(workspaceId: string, id: string, kept: string[]) {

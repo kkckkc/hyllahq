@@ -8,6 +8,7 @@ import type {
   CategoryMemberFilter,
   CategoryOverrideDb,
   CategoryTreeDb,
+  TaxonomyChangeListDb,
   TaxonomyUpdateDb
 } from './categoriesDatabase';
 import { type CategoryCountRow, toCategoryCounts } from './categoriesDatabase';
@@ -439,9 +440,23 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
     const row = {
       ...update,
       changes: this.sql.json(update.changes as unknown as postgres.JSONValue),
+      change_list:
+        update.change_list && this.sql.json(update.change_list as unknown as postgres.JSONValue),
       kept: this.sql.json(update.kept)
     };
     await this.sql`INSERT INTO taxonomy_update ${this.sql(row)}`.catch(normalizePostgresError);
+  }
+
+  async setUpdateChangeList(
+    workspaceId: string,
+    id: string,
+    changeList: TaxonomyChangeListDb | null
+  ) {
+    const value = changeList && this.sql.json(changeList as unknown as postgres.JSONValue);
+    await this.sql`
+      UPDATE taxonomy_update SET change_list = ${value}
+      WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
   }
 
   async setUpdateKept(workspaceId: string, id: string, kept: string[]) {

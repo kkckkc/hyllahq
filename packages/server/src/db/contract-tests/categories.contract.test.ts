@@ -638,6 +638,7 @@ for (const { driver, create, skip } of databases) {
         from_version: '1',
         to_version: '2',
         changes: [{ id: 'added-3', kind: 'added' as const, before: [], after: [] }],
+        change_list: null,
         kept: [],
         created_at: now
       };
@@ -666,6 +667,20 @@ for (const { driver, create, skip } of databases) {
       expect(await db.categories.listUpdates('default', 'google')).toEqual([
         { ...update, kept: ['added-3'] }
       ]);
+      const changeList = {
+        file_name: 'changes.csv',
+        uploaded_at: now.toISOString(),
+        changes: [{ ...update.changes[0]!, exact: true as const }],
+        problems: [{ row: 2, old_id: '9', new_id: '3', reason: 'unknown_old_id' as const }]
+      };
+      await db.categories.setUpdateChangeList('default', update.id, changeList);
+      expect(await db.categories.getUpdate('default', update.id)).toEqual({
+        ...update,
+        change_list: changeList,
+        kept: ['added-3']
+      });
+      await db.categories.setUpdateChangeList('default', update.id, null);
+      expect((await db.categories.getUpdate('default', update.id))!.change_list).toBeNull();
 
       const id = await entity();
       await db.categories.addToCategory('default', id, leaf.id, now);

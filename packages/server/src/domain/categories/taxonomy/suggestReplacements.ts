@@ -35,10 +35,12 @@ const ranker = <T extends IndexedCategory>(all: T[], current: T[]) => {
 
 export const suggester = <T extends IndexedCategory>(all: T[], current: T[]) => {
   const rank = ranker(all, current);
-  return (categoryId: string, named: readonly string[]) =>
-    rank(categoryId, named, MIN_SCORE)
-      .slice(0, LIMIT)
-      .map(({ id, score }) => ({ id, score: Math.round(score * 100) / 100 }));
+  /** With `onlyNamed`, all of the named categories and no others, however little alike. */
+  return (categoryId: string, named: readonly string[], onlyNamed = false) =>
+    (onlyNamed
+      ? rank(categoryId, named).filter(({ id }) => named.includes(id))
+      : rank(categoryId, named, MIN_SCORE).slice(0, LIMIT)
+    ).map(({ id, score }) => ({ id, score: Math.round(score * 100) / 100 }));
 };
 
 /** Include candidates with different names, with room for related branches and newly added nodes. */

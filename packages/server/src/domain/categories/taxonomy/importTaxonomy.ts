@@ -145,6 +145,7 @@ export const importTaxonomy = async (
         from_version: existingTree.source_version ?? '',
         to_version: version,
         changes,
+        change_list: null,
         kept: [],
         created_at: now
       });

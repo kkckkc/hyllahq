@@ -3,6 +3,7 @@ import type { CategoryWithPath } from '@hyllahq/api-types/categoriesContract';
 import type {
   RankedReplacement,
   TaxonomyAffected,
+  TaxonomyChange,
   TaxonomyChangeKind,
   TaxonomyRef,
   TaxonomyUpdate
@@ -21,15 +22,23 @@ import { pathText } from './categoryPath';
 import { categoryTreesQuery, taxonomyUpdateQuery } from './categoryQueries';
 import { CategoryPicker } from './CategoryPicker';
 import styles from './CategoryTreesPage.module.css';
-import { decisionsOf, keyOf, type Choice } from './taxonomyDecisions';
+import { ChangeListCard } from './ChangeListCard';
+import { batchesOf, choiceFor, decisionsOf, keyOf, type Choice } from './taxonomyDecisions';
 
 const KIND_LABELS: Record<TaxonomyChangeKind, () => string> = {
   split: () => t('categories.changeSplit'),
   merged: () => t('categories.changeMerged'),
+  replaced: () => t('categories.changeReplaced'),
   removed: () => t('categories.changeRemoved'),
   renamed: () => t('categories.changeRenamed'),
   moved: () => t('categories.changeMoved'),
   added: () => t('categories.changeAdded')
+};
+
+const kindLabel = ({ kind, exact }: TaxonomyChange) => {
+  if (exact && kind === 'split') return t('categories.changeSplitExact');
+  if (exact && kind === 'merged') return t('categories.changeMergedExact');
+  return KIND_LABELS[kind]();
 };
 
 const Refs = ({ label, refs }: { label: string; refs: TaxonomyRef[] }) => (
@@ -47,6 +56,7 @@ const Decision = ({
   name,
   item,
   suggestions,
+  listed,
   stillExists,
   choice,
   onChoose
@@ -55,6 +65,8 @@ const Decision = ({
   name: string;
   item: TaxonomyAffected;
   suggestions: RankedReplacement[];
+  /** The categories the change list names. */
+  listed: ReadonlySet<string>;
   stillExists: boolean;
   choice: Choice | undefined;
   onChoose: (choice: Choice) => void;
@@ -67,7 +79,9 @@ const Decision = ({
       label: `${pathText(category.path)} (${category.external_id})`,
       note: [
         ai_recommended ? t('categories.aiRecommended') : '',
-        t('categories.match', { percent: Math.round(score * 100) })
+        listed.has(category.id)
+          ? t('categories.inChangeList')
+          : t('categories.match', { percent: Math.round(score * 100) })
       ]
         .filter(Boolean)
         .join(' · ')
@@ -115,14 +129,14 @@ const Decision = ({
 
 const CategoryDecisions = ({
   update,
-  changeId,
-  affected,
+  change,
   aiAvailable,
+  affected,
   choices,
   onChoose
 }: {
   update: TaxonomyUpdate;
-  changeId: string;
+  change: TaxonomyChange;
   affected: TaxonomyAffected[];
   aiAvailable: boolean;
   choices: Record<string, Choice>;
@@ -135,7 +149,7 @@ const CategoryDecisions = ({
       api.taxonomyUpdates.suggestReplacements({
         workspace,
         id: update.id,
-        change_id: changeId,
+        change_id: change.id,
         category_id: category.id
       })
   });
@@ -145,6 +159,7 @@ const CategoryDecisions = ({
       ...item,
       ai_recommended: false
     }));
+  const listed = new Set(change.exact ? change.after.map(ref => ref.id) : []);
   const recommended = suggestions.some(item => item.ai_recommended);
   return (
     <div>
@@ -165,12 +180,13 @@ const CategoryDecisions = ({
         return (
           <Decision
             key={key}
-            name={`${changeId}-${key}`}
+            name={`${change.id}-${key}`}
             tree={update.tree_code}
             item={item}
             suggestions={suggestions}
+            listed={listed}
             stillExists={!item.category.retired}
-            choice={choices[key]}
+            choice={choiceFor(item, choices)}
             onChoose={choice => onChoose(key, choice)}
           />
         );
@@ -192,9 +208,14 @@ const Changes = ({ update }: { update: TaxonomyUpdate }) => {
   const decisions = decisionsOf(update, choices);
 
   const apply = useMutation({
-    mutationFn: () => api.taxonomyUpdates.apply({ workspace, id: update.id, decisions }),
-    onSuccess: async () => {
-      setChoices({});
+    mutationFn: async () => {
+      for (const batch of batchesOf(decisions)) {
+        await api.taxonomyUpdates.apply({ workspace, id: update.id, decisions: batch });
+      }
+    },
+    onSuccess: () => setChoices({}),
+    // Also after a failure: earlier batches may have been applied
+    onSettled: async () => {
       await Promise.all(
         ['taxonomyUpdates', 'categoryMappings', 'categories'].map(key =>
           queryClient.invalidateQueries({ queryKey: [key] })
@@ -207,6 +228,13 @@ const Changes = ({ update }: { update: TaxonomyUpdate }) => {
 
   return (
     <>
+      <ChangeListCard
+        update={update}
+        onChanged={() => {
+          setChoices({});
+          apply.reset();
+        }}
+      />
       <p>
         {update.open > 0
           ? t('categories.needDecision', { count: update.open })
@@ -229,10 +257,10 @@ const Changes = ({ update }: { update: TaxonomyUpdate }) => {
         </Button>
       </div>
       {apply.error && <p role="alert">{errorMessage(apply.error)}</p>}
-      {apply.data && <p role="status">{t('categories.changesApplied')}</p>}
+      {apply.isSuccess && <p role="status">{t('categories.changesApplied')}</p>}
       {items.map(item => (
-        <section key={item.id} aria-label={KIND_LABELS[item.kind]()}>
-          <h2>{KIND_LABELS[item.kind]()}</h2>
+        <section key={item.id} aria-label={kindLabel(item)}>
+          <h2>{kindLabel(item)}</h2>
           <Refs label={t('categories.before')} refs={item.before} />
           <Refs label={t('categories.after')} refs={item.after} />
           {[...Map.groupBy(item.affected, affected => affected.category.id)].map(
@@ -240,7 +268,7 @@ const Changes = ({ update }: { update: TaxonomyUpdate }) => {
               <CategoryDecisions
                 key={id}
                 update={update}
-                changeId={item.id}
+                change={item}
                 affected={affected}
                 aiAvailable={aiAvailable}
                 choices={choices}
