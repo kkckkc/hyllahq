@@ -23,6 +23,25 @@ export const commentSchema = z.object({
 
 export type Comment = z.infer<typeof commentSchema>;
 
+const valueSchema = z.object({
+  value: z.unknown(),
+  source: z.string().describe('The source that wrote the value, such as `ui` or `import:erp`')
+});
+
+const currentValueSchema = valueSchema.extend({
+  from_entity_id: z
+    .string()
+    .describe('The record that holds the value; an ancestor when inherited'),
+  changed: z.boolean().describe('True when the value is not the one the thread was started about'),
+  changed_by: personSchema
+    .nullable()
+    .describe('Who last changed the value after the thread was started; null when unknown'),
+  changed_at: z
+    .string()
+    .nullable()
+    .describe('When the value last changed after the thread was started')
+});
+
 export const commentThreadSchema = z
   .object({
     id: z.string(),
@@ -36,6 +55,16 @@ export const commentThreadSchema = z
     updated_at: z.string(),
     resolved_at: z.string().nullable(),
     resolved_by: personSchema.nullable(),
+    value_when_commented: valueSchema
+      .nullable()
+      .describe(
+        'The value the thread was started about; null for a thread on a record, on a field that had no value, and from before this was kept'
+      ),
+    current_value: currentValueSchema
+      .nullable()
+      .describe(
+        'The value now, as the caller sees it; null when the thread is not on a value or the value is gone'
+      ),
     comments: z.array(commentSchema).describe('Oldest first')
   })
   .describe('A discussion of a record, or of one of its values');

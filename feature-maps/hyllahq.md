@@ -921,6 +921,10 @@
       into another.
       - @id:hh.comments.threads.resolve
         Threads can be replied to, resolved and reopened; a reply reopens a resolved thread.
+      - @id:hh.comments.threads.value-context
+        A thread on a value keeps the value it was started about. The thread card shows it with a "changed since"
+        marker when the value is different now, and the context panel shows the current value, its source and who
+        changed it after the first comment.
     - @id:hh.comments.mentions
       Typing `@` offers the people who can see the record or value. Those mentioned get an inbox notification
       that leads to the thread, as do earlier writers in a thread when someone replies.

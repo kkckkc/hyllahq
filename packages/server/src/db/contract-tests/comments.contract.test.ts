@@ -67,6 +67,8 @@ for (const { driver, create, skip } of databases) {
       catalog: '',
       channel: '',
       created_by: null,
+      value_snapshot: null,
+      value_version: null,
       resolved_by: null,
       resolved_at: null,
       created_at: at(minute),
@@ -89,7 +91,9 @@ for (const { driver, create, skip } of databases) {
         attribute_id: 'attr',
         locale: 'en',
         catalog: '',
-        channel: 'web'
+        channel: 'web',
+        value_snapshot: { value: { text: 'Old' }, source: 'ui', entity_id: first },
+        value_version: 7
       };
       await db.comments.insertThread(newer);
       await db.comments.insertThread(older);

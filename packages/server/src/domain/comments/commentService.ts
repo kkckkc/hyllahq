@@ -9,6 +9,7 @@ import { english } from '../../i18n/translator';
 import type { UserDbResult } from '../auth/db/authDatabase';
 import { requireWritableEntity } from '../merges/mergedRecords';
 import { type NotificationParams, notificationText } from '../notifications/notificationParams';
+import { type ReadValue, readValues } from '../values/valueService';
 import { toApi, toStored } from '../values/valuesOrpc';
 import { readTitles } from '../variants/variantTree';
 import { toAccess } from '../workspace/access';
@@ -19,7 +20,7 @@ import {
   valueReachesOf,
   viewableValues
 } from '../workspace/recordAccess';
-import type { CommentDb, CommentThreadDb } from './db/commentsDatabase';
+import type { CommentDb, CommentThreadDb, ThreadValueDb } from './db/commentsDatabase';
 
 /** Who reads or writes comments, and what they may see. */
 export type Viewer = { workspaceId: string; userId: string; access: Access };
@@ -89,9 +90,50 @@ export const audienceOf = async (
 const discussedValue = (thread: CommentThreadDb) =>
   thread.attribute_id === null ? null : { attributeId: thread.attribute_id, locale: thread.locale };
 
+const sameValue = (a: unknown, b: unknown) =>
+  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** The value of a thread's field as the viewer reads it; null when it has none they can see. */
+const readThreadValue = async (db: DatabaseAdapter, viewer: Viewer, thread: CommentThreadDb) => {
+  if (thread.attribute_id === null) return null;
+  const readable = await viewableValues(db, viewer.access, viewer.workspaceId, thread.entity_id);
+  const values = await readValues(
+    db,
+    viewer.workspaceId,
+    thread.entity_id,
+    { locale: thread.locale, catalog: thread.catalog, channel: thread.channel },
+    { readable }
+  );
+  return values.find(value => value.attribute_id === thread.attribute_id) ?? null;
+};
+
+/** Who changed the value last after `version`, and when. */
+const lastChange = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  current: ReadValue,
+  attributeId: string,
+  version: number
+) => {
+  const prefix = `${attributeId}|${current.from.locale}|${current.from.catalog}|${current.from.channel}|`;
+  const changes = (
+    await db.history.listChangesBetween(
+      workspace,
+      current.from.entity_id,
+      version,
+      Number.MAX_SAFE_INTEGER
+    )
+  ).filter(change => change.kind === 'value' && change.target_key.startsWith(prefix));
+  const last = changes.at(-1);
+  if (last === undefined) return null;
+  return (await db.history.listChangesAt(workspace, [current.from.entity_id], last.sequence))
+    ?.version;
+};
+
 /** The threads as the API shows them. */
 export const toApiThreads = async (
   db: DatabaseAdapter,
+  viewer: Viewer,
   threads: readonly CommentThreadDb[]
 ): Promise<CommentThread[]> => {
   const comments = Map.groupBy(
@@ -110,7 +152,42 @@ export const toApiThreads = async (
     mentions: comment.mentions.map(person).filter(mentioned => mentioned !== null),
     created_at: comment.created_at.toISOString()
   });
-  return threads.map(thread => ({
+  const read = new Map<string, Promise<ReadValue | null>>();
+  const currentOf = async (thread: CommentThreadDb): Promise<CommentThread['current_value']> => {
+    if (thread.attribute_id === null) return null;
+    const key = [
+      thread.entity_id,
+      thread.attribute_id,
+      thread.locale,
+      thread.catalog,
+      thread.channel
+    ].join('|');
+    if (!read.has(key)) read.set(key, readThreadValue(db, viewer, thread));
+    const current = await read.get(key)!;
+    if (current === null || current === undefined) return null;
+    const changed =
+      thread.value_version !== null && !sameValue(thread.value_snapshot?.value, current.value);
+    const version =
+      changed && thread.value_version !== null
+        ? await lastChange(
+            db,
+            thread.workspace_id,
+            current,
+            thread.attribute_id,
+            thread.value_version
+          )
+        : null;
+    return {
+      value: current.value,
+      source: current.from.source,
+      from_entity_id: current.from.entity_id,
+      changed,
+      changed_by: person(version?.actor ?? null),
+      changed_at: version?.created_at.toISOString() ?? null
+    };
+  };
+  const currents = await Promise.all(threads.map(currentOf));
+  return threads.map((thread, index) => ({
     id: thread.id,
     entity_id: thread.entity_id,
     attribute_id: thread.attribute_id,
@@ -122,6 +199,11 @@ export const toApiThreads = async (
     updated_at: thread.updated_at.toISOString(),
     resolved_at: thread.resolved_at?.toISOString() ?? null,
     resolved_by: person(thread.resolved_by),
+    value_when_commented:
+      thread.value_snapshot === null
+        ? null
+        : { value: thread.value_snapshot.value, source: thread.value_snapshot.source },
+    current_value: currents[index] ?? null,
     comments: (comments.get(thread.id) ?? []).map(toComment)
   }));
 };
@@ -132,7 +214,7 @@ export const listThreads = async (db: DatabaseAdapter, viewer: Viewer, entityId:
   }
   const reaches = await threadReach(db, viewer, entityId);
   const threads = await db.comments.listThreads(viewer.workspaceId, entityId);
-  return toApiThreads(db, threads.filter(reaches));
+  return toApiThreads(db, viewer, threads.filter(reaches));
 };
 
 /**
@@ -281,6 +363,8 @@ export const createThread = async (
       catalog: toStored(input.catalog),
       channel: toStored(input.channel),
       created_by: userId,
+      value_snapshot: null,
+      value_version: null,
       resolved_by: null,
       resolved_at: null,
       created_at: now,
@@ -288,9 +372,19 @@ export const createThread = async (
     };
     await checkAddress(tx, workspaceId, thread.attribute_id, thread);
     if (!(await threadReach(tx, viewer, thread.entity_id))(thread)) throw notFound();
+    if (thread.attribute_id !== null) {
+      const value = await readThreadValue(tx, viewer, thread);
+      const snapshot: ThreadValueDb | null = value && {
+        value: value.value,
+        source: value.from.source,
+        entity_id: value.from.entity_id
+      };
+      thread.value_snapshot = snapshot;
+      thread.value_version = await tx.values.currentSequence(workspaceId);
+    }
     await tx.comments.insertThread(thread);
     await addComment(tx, viewer, thread, input, now);
-    return (await toApiThreads(tx, [thread]))[0]!;
+    return (await toApiThreads(tx, viewer, [thread]))[0]!;
   });
 
 export const replyToThread = async (
@@ -305,7 +399,7 @@ export const replyToThread = async (
     const updated = { ...thread, resolved_at: null, resolved_by: null, updated_at: now };
     await tx.comments.updateThread(updated);
     await addComment(tx, viewer, updated, message, now);
-    return (await toApiThreads(tx, [updated]))[0]!;
+    return (await toApiThreads(tx, viewer, [updated]))[0]!;
   });
 
 export const setThreadResolved = async (
@@ -316,7 +410,8 @@ export const setThreadResolved = async (
 ) =>
   db.core.transaction(async tx => {
     const thread = await loadThread(tx, viewer, threadId);
-    if ((thread.resolved_at !== null) === resolved) return (await toApiThreads(tx, [thread]))[0]!;
+    if ((thread.resolved_at !== null) === resolved)
+      return (await toApiThreads(tx, viewer, [thread]))[0]!;
     const now = new Date();
     const updated = {
       ...thread,
@@ -325,5 +420,5 @@ export const setThreadResolved = async (
       updated_at: now
     };
     await tx.comments.updateThread(updated);
-    return (await toApiThreads(tx, [updated]))[0]!;
+    return (await toApiThreads(tx, viewer, [updated]))[0]!;
   });

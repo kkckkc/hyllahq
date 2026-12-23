@@ -6,7 +6,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { currentUserQuery } from '../auth/session';
+import { displayValue } from '../catalog/levelAttributes';
 import { relativeTime } from '../catalog/relativeTime';
+import { sourceLabel } from '../catalog/valueProvenance';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { Avatar } from './Avatar';
@@ -139,6 +141,12 @@ export const CommentsPanel = ({
 
   const current = threads.find(thread => thread.id === expanded);
 
+  const shownValue = (thread: CommentThread, value: unknown) =>
+    displayValue(
+      value,
+      attributes.find(candidate => candidate.id === thread.attribute_id)
+    ) || t('comments.noValueWhenCommented');
+
   const card = (thread: CommentThread) => {
     const first = thread.comments[0];
     const replies = thread.comments.slice(1);
@@ -163,6 +171,11 @@ export const CommentsPanel = ({
               {part}
             </span>
           ))}
+          {thread.current_value?.changed && (
+            <span className={styles.chip} data-kind="changed">
+              {t('comments.changedSince')}
+            </span>
+          )}
           {mentionsMe(thread) && (
             <span className={styles.chip} data-kind="you">
               {t('comments.mentionsYou')}
@@ -180,6 +193,14 @@ export const CommentsPanel = ({
             </span>
           )}
         </div>
+        {thread.value_when_commented !== null && (
+          <div className={styles.valueLine}>
+            <span className={styles.eyebrow}>{t('comments.valueWhenCommented')}</span>
+            <span className={styles.valueText}>
+              {shownValue(thread, thread.value_when_commented.value)}
+            </span>
+          </div>
+        )}
         {isExpanded ? (
           <CommentThreadView thread={thread} onCollapse={() => setExpanded(undefined)} />
         ) : (
@@ -313,6 +334,30 @@ export const CommentsPanel = ({
             <div className={styles.meta}>
               {[kindLabel(current), ...scopeOf(current)].join(' · ')}
             </div>
+            {current.current_value !== null && (
+              <div className={styles.valueLine}>
+                <span className={styles.eyebrow}>{t('comments.currentValue')}</span>
+                <span className={styles.valueText}>
+                  {shownValue(current, current.current_value.value)}
+                </span>
+                <span className={styles.meta}>
+                  {t('comments.valueSource', { source: sourceLabel(current.current_value.source) })}
+                </span>
+                <span className={styles.meta}>
+                  {current.current_value.changed
+                    ? current.current_value.changed_by === null
+                      ? t('comments.changedAfterUnknown', {
+                          was: shownValue(current, current.value_when_commented?.value)
+                        })
+                      : t('comments.changedAfter', {
+                          name: current.current_value.changed_by.name,
+                          when: relativeTime(current.current_value.changed_at ?? ''),
+                          was: shownValue(current, current.value_when_commented?.value)
+                        })
+                    : t('comments.unchangedSince')}
+                </span>
+              </div>
+            )}
             <div className={styles.contextActions}>
               <Link
                 className={styles.editorLink}

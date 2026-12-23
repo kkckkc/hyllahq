@@ -3,6 +3,8 @@ import type { CommentDb, CommentsDatabase, CommentThreadDb } from './commentsDat
 
 const mapThread = (row: Record<string, unknown>): CommentThreadDb => ({
   ...(row as unknown as CommentThreadDb),
+  value_snapshot:
+    row['value_snapshot'] === null ? null : JSON.parse(row['value_snapshot'] as string),
   resolved_at: row['resolved_at'] === null ? null : new Date(row['resolved_at'] as string),
   created_at: new Date(row['created_at'] as string),
   updated_at: new Date(row['updated_at'] as string)
@@ -18,8 +20,8 @@ export class SqliteCommentsDatabase extends SqliteDatabaseBase implements Commen
   async insertThread(thread: CommentThreadDb) {
     this.run(
       `INSERT INTO comment_thread (id, workspace_id, entity_id, attribute_id, locale, catalog, channel,
-         created_by, resolved_by, resolved_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         created_by, value_snapshot, value_version, resolved_by, resolved_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         thread.id,
         thread.workspace_id,
@@ -29,6 +31,8 @@ export class SqliteCommentsDatabase extends SqliteDatabaseBase implements Commen
         thread.catalog,
         thread.channel,
         thread.created_by,
+        thread.value_snapshot === null ? null : JSON.stringify(thread.value_snapshot),
+        thread.value_version,
         thread.resolved_by,
         thread.resolved_at?.toISOString() ?? null,
         thread.created_at.toISOString(),
