@@ -520,6 +520,7 @@ describe('saving a rule', () => {
 describe('calculated rules', () => {
   let cost: string;
   let price: string;
+  let retail: string;
   let weightG: string;
   let weightKg: string;
 
@@ -536,6 +537,7 @@ describe('calculated rules', () => {
       ).id;
     cost = await attribute('cost', 'price', {});
     price = await attribute('sales_price', 'number', { decimals: 2 });
+    retail = await attribute('retail', 'price', { currencies: ['EUR', 'JPY'] });
     weightG = await attribute('weight_g', 'measurement', { family: 'weight', default_unit: 'g' });
     weightKg = await attribute('weight_kg', 'measurement', {
       family: 'weight',
@@ -546,6 +548,9 @@ describe('calculated rules', () => {
 
   const calculate = (target: string, formula: string, mode = 'keep_in_sync') =>
     rule(target, { kind: 'calculate', formula, mode });
+
+  const calculatePrice = (currency: string, formula = '{cost:EUR} * 1.25') =>
+    rule(retail, { kind: 'calculate', formula, currency, mode: 'keep_in_sync' });
 
   /** The record errors of the last rule run. */
   const runErrors = async () => {
@@ -564,6 +569,62 @@ describe('calculated rules', () => {
     // Without the currency there is no value
     await set(record, cost, [{ amount: '20.00', currency: 'SEK' }]);
     expect(await shown(record, price)).toBeNull();
+  });
+
+  it('writes a price with the decimals of its currency', async () => {
+    const created = await createRule('retail', calculatePrice('EUR'));
+    const record = await product({ [cost]: [{ amount: '10', currency: 'EUR' }] });
+    expect(await shown(record, retail)).toEqual({
+      value: [{ amount: '12.50', currency: 'EUR' }],
+      source: 'rule:retail'
+    });
+    await set(record, cost, [{ amount: '9.99', currency: 'EUR' }]);
+    expect((await shown(record, retail))?.value).toEqual([{ amount: '12.49', currency: 'EUR' }]);
+
+    await json('PUT', `/rules/${created.id}`, {
+      rule: calculatePrice('JPY', '{cost:EUR} * 160')
+    });
+    await runJobs();
+    expect((await shown(record, retail))?.value).toEqual([{ amount: '1598', currency: 'JPY' }]);
+
+    await set(record, retail, [{ amount: '15.00', currency: 'EUR' }]);
+    expect(await shown(record, retail)).toEqual({
+      value: [{ amount: '15.00', currency: 'EUR' }],
+      source: 'ui'
+    });
+    await unset(record, retail);
+    await unset(record, cost);
+    expect(await shown(record, retail)).toBeNull();
+  });
+
+  it('previews the price it would write', async () => {
+    const record = await product({ [cost]: [{ amount: '10', currency: 'EUR' }] });
+    const result = await json<{ records: { entity_id: string; changes: unknown[] }[] }>(
+      'POST',
+      '/rules/preview',
+      { entity_type_id: typeId, rule: calculatePrice('EUR') }
+    );
+    expect(result.records.find(({ entity_id }) => entity_id === record)?.changes).toMatchObject([
+      { attribute_id: retail, before: null, after: [{ amount: '12.50', currency: 'EUR' }] }
+    ]);
+  });
+
+  it('refuses a currency the target does not accept', async () => {
+    expect(await refused('b', calculate(retail, '1'))).toContain('choose the currency');
+    expect(await refused('b', calculatePrice('SEK'))).toContain('does not accept prices in SEK');
+    const number = { kind: 'calculate', formula: '1', currency: 'EUR', mode: 'keep_in_sync' };
+    expect(await refused('b', rule(price, number))).toContain('takes no currency');
+
+    const created = await createRule('retail', calculatePrice('JPY'));
+    const response = await call('PUT', `${base}/rules/${created.id}`, {
+      rule: calculatePrice('SEK')
+    });
+    expect(response.status).toBe(400);
+
+    // A rule whose currency is no longer accepted says so
+    await json('PATCH', `/attributes/${retail}`, { config: { currencies: ['EUR'] } });
+    const [listed] = await json<{ problem: string }[]>('GET', '/rules');
+    expect(listed!.problem).toContain('does not accept prices in JPY');
   });
 
   it('converts a measurement into the unit of the target', async () => {
@@ -605,7 +666,9 @@ describe('calculated rules', () => {
   });
 
   it('refuses what cannot be worked out', async () => {
-    expect(await refused('b', calculate(title, '1 + 1'))).toContain('number or a measurement');
+    expect(await refused('b', calculate(title, '1 + 1'))).toContain(
+      'a number, a measurement or a price'
+    );
     expect(await refused('b', calculate(price, '{cost}'))).toContain('name the currency');
     expect(await refused('b', calculate(price, '{weight_g:m}'))).toContain('not a weight unit');
     expect(await refused('b', calculate(price, '{brand} * 2'))).toContain('not a number');

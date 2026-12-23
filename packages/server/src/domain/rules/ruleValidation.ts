@@ -9,7 +9,7 @@ import {
   formulaInputs,
   parseFormula
 } from '@hyllahq/api-types/ruleFormula';
-import { NON_EQUALS_TYPES } from '@hyllahq/api-types/rulesContract';
+import { NON_EQUALS_TYPES, type RuleAction } from '@hyllahq/api-types/rulesContract';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { listRules } from '../../plugins/extensions';
@@ -21,7 +21,7 @@ import { isEmptyValue, mutuallyExclusive } from './ruleConditions';
 import { addressKey, orderUnits, ruleSource, unitsOfPluginRule, unitsOfRule } from './ruleUnits';
 
 const TEMPLATE_TARGETS = ['text', 'rich_text'];
-const CALCULATED_TARGETS = ['number', 'measurement'];
+const CALCULATED_TARGETS = ['number', 'measurement', 'price'];
 const CURRENCY = /^[A-Z]{3}$/;
 
 type Scopes = { locales: Set<string>; channels: Set<string> };
@@ -54,15 +54,33 @@ const inputScopeProblem = (input: AttributeDb, target: AttributeDb) =>
     ? `Attribute '${input.code}' varies by locale or channel, and '${target.code}' does not`
     : null;
 
+/** Why the target does not take the currency a calculation names, or its lack of one. */
+const currencyProblem = (currency: string | undefined, target: AttributeDb) => {
+  if (target.type !== 'price') {
+    return currency === undefined
+      ? null
+      : `Attribute '${target.code}' is not a price and takes no currency`;
+  }
+  if (currency === undefined) {
+    return `Attribute '${target.code}' is a price; choose the currency to write`;
+  }
+  const { currencies } = target.config as { currencies?: string[] };
+  return currencies && !currencies.includes(currency)
+    ? `Attribute '${target.code}' does not accept prices in ${currency}`
+    : null;
+};
+
 /** Why a formula cannot be worked out for the target, or null when it can. */
 const formulaProblem = (
-  formula: string,
+  { formula, currency }: Extract<RuleAction, { kind: 'calculate' }>,
   target: AttributeDb,
   attributes: readonly AttributeDb[]
 ): string | null => {
   if (!CALCULATED_TARGETS.includes(target.type)) {
-    return 'A calculation can only write a number or a measurement';
+    return 'A calculation can only write a number, a measurement or a price';
   }
+  const refused = currencyProblem(currency, target);
+  if (refused !== null) return refused;
   let inputs: FormulaInput[];
   try {
     inputs = formulaInputs(parseFormula(formula));
@@ -123,7 +141,7 @@ const actionProblem = async (
     );
   }
 
-  if (action.kind === 'calculate') return formulaProblem(action.formula, target, attributes);
+  if (action.kind === 'calculate') return formulaProblem(action, target, attributes);
 
   if (!TEMPLATE_TARGETS.includes(target.type)) return 'A template can only write text';
   let codes: string[];

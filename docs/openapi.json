@@ -82918,6 +82918,11 @@
                                 "maxLength": 2000,
                                 "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
                               },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$",
+                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                              },
                               "mode": {
                                 "enum": [
                                   "fill_empty",
@@ -83208,6 +83213,11 @@
                                 "maxLength": 2000,
                                 "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
                               },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$",
+                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                              },
                               "mode": {
                                 "enum": [
                                   "fill_empty",
@@ -83474,6 +83484,11 @@
                               "minLength": 1,
                               "maxLength": 2000,
                               "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$",
+                              "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
                             },
                             "mode": {
                               "enum": [
@@ -83760,6 +83775,11 @@
                                 "minLength": 1,
                                 "maxLength": 2000,
                                 "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$",
+                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
                               },
                               "mode": {
                                 "enum": [
@@ -84187,6 +84207,11 @@
                                 "maxLength": 2000,
                                 "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
                               },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$",
+                                "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
+                              },
                               "mode": {
                                 "enum": [
                                   "fill_empty",
@@ -84451,6 +84476,11 @@
                               "minLength": 1,
                               "maxLength": 2000,
                               "description": "Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; `{attribute_code}` reads a number or a measurement (in the unit of a measurement target of the same family, else its default unit), `{code:unit}` a measurement in that unit and `{code:EUR}` the amount of a price in that currency"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$",
+                              "description": "The currency of the result, which is rounded to its decimals: needed when the target is a price, and not allowed otherwise. The price written holds this currency only"
                             },
                             "mode": {
                               "enum": [
@@ -122270,6 +122300,10 @@
                                   "formula": {
                                     "type": "string"
                                   },
+                                  "currency": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z]{3}$"
+                                  },
                                   "mode": {
                                     "enum": [
                                       "fill_empty",
@@ -124421,6 +124455,10 @@
                                     },
                                     "formula": {
                                       "type": "string"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "pattern": "^[A-Z]{3}$"
                                     },
                                     "mode": {
                                       "enum": [
@@ -126773,6 +126811,10 @@
                                     },
                                     "formula": {
                                       "type": "string"
+                                    },
+                                    "currency": {
+                                      "type": "string",
+                                      "pattern": "^[A-Z]{3}$"
                                     },
                                     "mode": {
                                       "enum": [

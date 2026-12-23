@@ -14,7 +14,11 @@ const attribute = (id: string, extra: Partial<Attribute> = {}) =>
     ...extra
   }) as Attribute;
 
-const attributes = [attribute('name', { localizable: true }), attribute('season')];
+const attributes = [
+  attribute('name', { localizable: true }),
+  attribute('season'),
+  attribute('price', { type: 'price' })
+];
 
 describe('ruleOf', () => {
   it('gives a rule back as it was read', () => {
@@ -66,6 +70,33 @@ describe('ruleOf', () => {
     const draft = draftOf(rule, attributes);
     expect(ruleOf(draft, attributes)).toEqual(input);
     expect(ruleOf({ ...draft, formula: '  ' }, attributes)).toBeNull();
+    // Only a price is written in a currency
+    expect(ruleOf({ ...draft, currency: 'EUR' }, attributes)).toEqual(input);
+  });
+
+  it('gives a calculated price back as it was read, and needs a currency', () => {
+    const rule: Rule = {
+      id: '1',
+      code: 'sales_price',
+      entity_type_id: 'product',
+      name: 'Sales price',
+      enabled: true,
+      family_ids: [],
+      conditions: [],
+      target: { attribute_id: 'price', locales: ['*'], channels: ['*'] },
+      action: {
+        kind: 'calculate',
+        formula: '{cost:EUR} * 1.25',
+        currency: 'EUR',
+        mode: 'keep_in_sync'
+      },
+      problem: null
+    };
+    const { id, code, entity_type_id, problem, ...input } = rule;
+    const draft = draftOf(rule, attributes);
+    expect(ruleOf(draft, attributes)).toEqual(input);
+    expect(ruleOf({ ...draft, currency: '' }, attributes)).toBeNull();
+    expect(ruleOf({ ...draft, currency: 'EU' }, attributes)).toBeNull();
   });
 
   it('gives conditions back as they were read', () => {

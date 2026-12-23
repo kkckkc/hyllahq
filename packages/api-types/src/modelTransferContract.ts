@@ -15,7 +15,7 @@ import { typeAssetRolesSchema } from './allowedAssetRoles';
 import { entityTypeIconSchema } from './entityTypeIcons';
 import { identifierTypeCodeSchema, identifierTypeSchema } from './identifierTypes';
 import { criterionKinds } from './quality';
-import { ruleModes } from './rulesContract';
+import { ruleCurrencySchema, ruleModes } from './rulesContract';
 import { attributeColumnSchema, linkColumnSchema, matchSchema } from './transfersContract';
 
 export const MODEL_FORMAT = 'hyllahq.model';
@@ -237,7 +237,12 @@ export const modelSectionSchemas = {
         mode: z.enum(ruleModes)
       }),
       z.object({ kind: z.literal('derive'), template: z.string(), mode: z.enum(ruleModes) }),
-      z.object({ kind: z.literal('calculate'), formula: z.string(), mode: z.enum(ruleModes) })
+      z.object({
+        kind: z.literal('calculate'),
+        formula: z.string(),
+        currency: ruleCurrencySchema.optional(),
+        mode: z.enum(ruleModes)
+      })
     ])
   }),
   import_sources: z.object({
