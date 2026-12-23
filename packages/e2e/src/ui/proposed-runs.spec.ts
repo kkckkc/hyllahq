@@ -48,18 +48,57 @@ test('a bulk action under a change policy is proposed, and approved together', a
 
   const types = await get<{ id: string; code: string }[]>('/entity-types');
   const product = types.find(type => type.code === 'product')!;
-  const attributes = await get<{ id: string; label: string; group_ids: string[] }[]>('/attributes');
-  const brand = attributes.find(attribute => attribute.label === 'Brand')!;
+  const attributes =
+    await get<{ id: string; code: string; localizable: boolean; group_ids: string[] }[]>(
+      '/attributes'
+    );
+  const brand = attributes.find(attribute => attribute.code === 'brand')!;
   const name = `E2E Proposed ${Date.now()}`;
   const { id } = await post<{ id: string }>('/entities', { entity_type_id: product.id });
-  await setPolicy(brand.group_ids.slice(0, 1));
+  // One value inside the covered group and one outside it, both to be changed by the same action
+  const title = attributes.find(attribute => attribute.code === 'name')!;
+  const group = await post<{ id: string }>('/attribute-groups', {
+    code: `reviewed_${Date.now()}`,
+    label: 'Reviewed'
+  });
+  const setGroups = async (groups: string[]) =>
+    expect(
+      (
+        await page.request.patch(`${base}/attributes/${brand.id}`, { data: { group_ids: groups } })
+      ).ok()
+    ).toBe(true);
+  for (const attribute of [title, brand]) {
+    const locale = attribute.localizable ? 'en' : '*';
+    const response = await page.request.put(
+      `${base}/entities/${id}/values/${attribute.id}/${locale}/*/*`,
+      { data: { value: name } }
+    );
+    expect(response.ok(), await response.text()).toBe(true);
+  }
+  await setGroups([...brand.group_ids, group.id]);
+  await setPolicy([group.id]);
 
   try {
-    const action = { type: 'set', attribute_id: brand.id, value: name };
-    const selection = { entity_type_id: product.id, ids: [id] };
-    const run = await post<{ id: string; name: string }>('/bulk-actions', { selection, action });
+    await page.goto(`/default/catalog/${product.id}`);
+    await page.getByLabel('Search records').fill(name);
+    await page.getByRole('checkbox', { name: `Select ${name}` }).click();
+    await page.getByRole('button', { name: 'Bulk action' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Find & replace' }).click();
+    await dialog.getByLabel('Find', { exact: true }).fill('Proposed');
+    await dialog.getByLabel('Replace with').fill('Approved');
+    await dialog.getByRole('button', { name: 'Preview' }).click();
+    await expect(
+      dialog.getByText(
+        'On 1 record, 1 value will change now and 1 value will be proposed for review.'
+      )
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Change 1 record' }).click();
+    await dialog.getByRole('button', { name: 'Open in Jobs' }).click();
+    await expect(page).toHaveURL(/run=/);
+    const run = { id: new URL(page.url()).searchParams.get('run')! };
     await runJobs();
-    await page.goto(`/default/jobs?run=${run.id}`);
+    await page.reload();
     const detail = page.getByRole('complementary', { name: 'Job detail' });
     await expect(detail.getByText('Proposed', { exact: true })).toBeVisible();
 
@@ -76,8 +115,10 @@ test('a bulk action under a change policy is proposed, and approved together', a
     await page.reload();
     await expect(detail.getByText('Decided', { exact: true })).toBeVisible();
     const value = await get<{ value: unknown }>(`/entities/${id}/values/${brand.id}/*/*/*`);
-    expect(value.value).toBe(name);
+    expect(value.value).toBe(name.replace('Proposed', 'Approved'));
   } finally {
     await setPolicy([]);
+    await setGroups(brand.group_ids);
+    await page.request.delete(`${base}/attribute-groups/${group.id}`);
   }
 });
