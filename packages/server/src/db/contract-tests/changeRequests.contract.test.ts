@@ -95,6 +95,7 @@ for (const { driver, create, skip } of databases) {
       decision_token: null,
       decided_at: null,
       decision_comment: null,
+      job_run_id: null,
       created_at: now,
       updated_at: now,
       ...overrides
@@ -111,6 +112,8 @@ for (const { driver, create, skip } of databases) {
       channel: '',
       value: { text: 'New' },
       base_value: null,
+      source: 'ui',
+      raw_ref: null,
       ...overrides
     });
 
@@ -213,6 +216,36 @@ for (const { driver, create, skip } of databases) {
       expect(await ids({ status: 'draft' })).toEqual([draft.id]);
       expect(await ids({ author: bo })).toEqual([pending.id]);
       expect(await ids({ entity_id: randomUUID() })).toEqual([]);
+    });
+
+    it('keeps the run and the source of proposed values, and finds them by run', async () => {
+      const entityId = await entity();
+      const ann = await user('ann');
+      const own = request(entityId, ann, { status: 'pending' });
+      const ofRun = request(entityId, ann, { status: 'pending', job_run_id: 'run-1' });
+      const proposed = item(ofRun.id, {
+        source: 'import:erp',
+        raw_ref: "erp.csv, row 2, column 'A'"
+      });
+      await db.changeRequests.insertRequest(own, [item(own.id)]);
+      await db.changeRequests.insertRequest(ofRun, [proposed]);
+
+      expect(await db.changeRequests.getRequest('default', ofRun.id)).toEqual(ofRun);
+      const ids = async (filter: Partial<Parameters<typeof db.changeRequests.listRequests>[1]>) =>
+        (await db.changeRequests.listRequests('default', { viewer: ann, ...filter })).map(
+          row => row.id
+        );
+      expect(await ids({ job_run_id: 'run-1' })).toEqual([ofRun.id]);
+      expect(await ids({ job_run_id: 'run-2' })).toEqual([]);
+      expect(await ids({ without_run: true })).toEqual([own.id]);
+
+      const items = await db.changeRequests.listItemsOf([own.id, ofRun.id]);
+      expect(items).toHaveLength(2);
+      expect(items).toContainEqual(proposed);
+      expect(await db.changeRequests.listItemsOf([])).toEqual([]);
+
+      await db.changeRequests.setStructure(own.id, { changes: [], diffs: [], entities: [] });
+      expect(await db.changeRequests.listStructured([own.id, ofRun.id])).toEqual([own.id]);
     });
 
     it('is removed with its record', async () => {

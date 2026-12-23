@@ -7,6 +7,7 @@ import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { importSourcesQuery } from './importSourceQueries';
+import { PolicySplit } from './PolicySplit';
 import { transfersKey } from './transferQueries';
 import styles from './TransfersPage.module.css';
 
@@ -34,6 +35,8 @@ export const BmecatImportCard = () => {
       });
     }
   });
+
+  const source = sources.data?.find(candidate => candidate.id === sourceId);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -76,6 +79,7 @@ export const BmecatImportCard = () => {
           onChange={event => setFile(event.target.files?.[0] ?? null)}
         />
       </div>
+      {source && <PolicySplit columns={source.columns} />}
       {start.error && <p role="alert">{errorMessage(start.error)}</p>}
       <div>
         <Button type="submit" disabled={file === null || sourceId === '' || start.isPending}>

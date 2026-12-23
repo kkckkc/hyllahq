@@ -21,10 +21,11 @@ export class PostgresChangeRequestsDatabase
     for (const item of items) {
       await this.sql`
         INSERT INTO change_request_item (request_id, attribute_id, locale, catalog, channel,
-          value, base_value)
+          value, base_value, source, raw_ref)
         VALUES (${requestId}, ${item.attribute_id}, ${item.locale}, ${item.catalog},
           ${item.channel},
-          ${this.json(item.value)}, ${this.json(item.base_value)})
+          ${this.json(item.value)}, ${this.json(item.base_value)},
+          ${item.source}, ${item.raw_ref})
       `.catch(normalizePostgresError);
     }
   }
@@ -41,6 +42,14 @@ export class PostgresChangeRequestsDatabase
       { payload: StoredStructure }[]
     >`SELECT payload FROM change_request_structure WHERE request_id = ${requestId}`;
     return row?.payload ?? null;
+  }
+
+  async listStructured(requestIds: readonly string[]) {
+    const rows = await this.sql<{ request_id: string }[]>`
+      SELECT request_id FROM change_request_structure
+      WHERE request_id = ANY(${[...requestIds]}::text[])
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.request_id);
   }
 
   async setStructure(requestId: string, structure: StoredStructure | null) {
@@ -81,6 +90,15 @@ export class PostgresChangeRequestsDatabase
     ];
   }
 
+  async listItemsOf(requestIds: readonly string[]) {
+    return [
+      ...(await this.sql<ChangeRequestItemDb[]>`
+        SELECT * FROM change_request_item WHERE request_id = ANY(${[...requestIds]}::text[])
+        ORDER BY request_id, attribute_id, locale, catalog, channel
+      `.catch(normalizePostgresError))
+    ];
+  }
+
   async listRequests(workspaceId: string, filter: ChangeRequestFilter) {
     const optional = (column: string, value: string | undefined) =>
       value === undefined ? this.sql`` : this.sql`AND ${this.sql(column)} = ${value}`;
@@ -91,6 +109,8 @@ export class PostgresChangeRequestsDatabase
           ${optional('status', filter.status)}
           ${optional('entity_id', filter.entity_id)}
           ${optional('author', filter.author)}
+          ${optional('job_run_id', filter.job_run_id)}
+          ${filter.without_run ? this.sql`AND job_run_id IS NULL` : this.sql``}
         ORDER BY updated_at DESC, id
       `.catch(normalizePostgresError))
     ];

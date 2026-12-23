@@ -140,8 +140,8 @@
     - @id:hh.access.require-proposals
       Workspace managers can require proposals: people and roles they choose propose changes for review instead of
       saving them, and values of chosen attribute groups are proposed by everyone. The editor shows Propose instead of
-      Save, the API and background runs such as imports and bulk actions refuse direct writes, approvals are not
-      affected, and changes to the policy are recorded in the audit log. A policy cannot leave the workspace without
+      Save, bulk actions, imports and accepted AI suggestions propose the covered values and write the rest, the API
+      refuses other direct writes, approvals are not affected, and changes to the policy are recorded in the audit log. A policy cannot leave the workspace without
       someone who can approve.
 
     - @id:hh.access.service-accounts
@@ -661,9 +661,11 @@
       chosen in the list's header or the grid. Set value either replaces existing values or sets only where no value
       shows, so records that display one through a locale or channel fallback are skipped. A preview shows sample
       values before and after and what is skipped, such as values owned by another source. The change runs as a
-      background job that tells the user in their inbox when it is done.
+      background job that tells the user in their inbox when it is done. Values the change policy covers (see
+      hh.access.require-proposals) are proposed for review instead; the preview and the finished job show how many.
       - @id:hh.catalog.bulk-actions.undo
         All changes of one bulk action can be reviewed together and undone for as long as the job is retained.
+        What the action proposed and still waits for approval is withdrawn.
         Undo keeps later edits to each value, even when an edit returns it to what the bulk action wrote.
         When Resume and Undo are requested together for a failed or cancelled run, one request succeeds and the
         other reports a conflict.
@@ -698,9 +700,13 @@
       the approver and any API token used. The request keeps the approval attribution even when no values change.
       A value set by hand that changed since it was proposed is flagged and needs an explicit overwrite. Approvers
       are told of submitted requests and authors of decisions in the inbox.
-      Users can also propose category assignments, relations, asset links (including roles, order, visibility,
-      channels and localized alt text), catalog membership and external identifiers. Edits across tabs can be
-      saved or proposed together. The review shows automatic replacements and stale structural requests must be refreshed and resubmitted by their author.
+      - @id:hh.catalog.change-approval.runs
+        What a bulk action or import proposed is listed as one entry on the Changes page and announced once to each
+        approver. They review its requests one by one, or approve or reject all of them as a background job. Requests
+        whose values changed since stay waiting and are reported.
+        Users can also propose category assignments, relations, asset links (including roles, order, visibility,
+        channels and localized alt text), catalog membership and external identifiers. Edits across tabs can be
+        saved or proposed together. The review shows automatic replacements and stale structural requests must be refreshed and resubmitted by their author.
 
     - @id:hh.catalog.change-history
       Changes to records are kept, including after a record is deleted.
@@ -927,7 +933,8 @@
       Suggestions are accepted or rejected on the record page, or many at once in the AI suggestions
       view of the Changes page. Accepting replaces a value set by hand or by an earlier suggestion,
       and is refused if the value has changed since unless the user says to replace it anyway, or if
-      a rule or import with precedence holds it.
+      a rule or import with precedence holds it. A value the change policy covers is sent for approval instead, and
+      keeps its AI origin when approved.
     - @id:hh.ai.provenance
       A value from a suggestion shows that it came from AI, who accepted it, the model and what the
       model was given; so does a suggested category or family, before and after it is decided.
@@ -1149,7 +1156,8 @@
       article is a record with the fields it names (article number, descriptions, EAN, manufacturer, price, image and
       document links). An article's ETIM class is placed in the ETIM tree and gives the record the class's family, and
       its ETIM features fill the attributes made when the class was activated; features without an attribute are
-      reported. Articles marked delete are skipped. @status:partial
+      reported. Articles marked delete are skipped. Values the change policy covers are proposed for review, as in
+      hh.integration.csv-import. @status:partial
 
     - @id:hh.integration.gdsn-exchange @status:partial
       A delivery target can send a channel's records to a GDSN data pool as GS1 XML 3.1, with their GPC
@@ -1332,7 +1340,9 @@
       by an external identifier and import the values as a background job. Each row becomes one version in the record's
       history with the source `import`; empty cells and unchanged values are skipped, values set by hand are kept, and
       rows that fail are reported per record without stopping the rest. Progress shows the rows changed, unchanged and
-      failed.
+      failed. Values the change policy covers are proposed for review as values of the source, which the user sees per
+      column before starting; a user who must propose everything creates no records and sets no categories, relations
+      or assets by import.
 
     - @id:hh.integration.import-sources
       Users can save the mapping of an upstream system as an import source, reuse it for later files, and write its values

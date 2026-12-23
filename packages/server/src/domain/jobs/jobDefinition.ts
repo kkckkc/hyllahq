@@ -10,6 +10,8 @@ export type JobChunk = {
   failed?: number;
   /** Records skipped because nothing changed since they were last applied. */
   unchanged?: number;
+  /** Records with values proposed for review instead of written. */
+  proposed?: number;
   /** Replaces the total when given. */
   total?: number | null;
   /** Where to continue after this chunk; given to the handler again on a retry or resume. */

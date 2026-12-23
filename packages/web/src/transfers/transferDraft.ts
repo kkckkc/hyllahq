@@ -187,6 +187,30 @@ export const toColumnMappings = (drafts: readonly ColumnDraft[]): ColumnMapping[
   );
 
 /**
+ * What the workspace's change policy makes of each mapped column: written, proposed for review,
+ * or left out, as an import proposes values only.
+ */
+export const splitByPolicy = (
+  columns: readonly ColumnMapping[],
+  attributes: readonly { id: string; group_ids: readonly string[] }[],
+  policy: { all: boolean; attributeGroups: readonly string[] }
+) => {
+  const groups = new Map(attributes.map(({ id, group_ids }) => [id, group_ids]));
+  const split = { written: [] as string[], proposed: [] as string[], skipped: [] as string[] };
+  for (const mapping of columns) {
+    if (!('attribute_id' in mapping)) {
+      split[policy.all ? 'skipped' : 'written'].push(mapping.column);
+      continue;
+    }
+    const covered =
+      policy.all ||
+      (groups.get(mapping.attribute_id) ?? []).some(id => policy.attributeGroups.includes(id));
+    split[covered ? 'proposed' : 'written'].push(mapping.column);
+  }
+  return split;
+};
+
+/**
  * The drafts for the columns of a file under a saved source: its columns keep their mapping and
  * the rest are ignored. Also the mapped columns the file lacks.
  */

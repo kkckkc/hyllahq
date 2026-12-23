@@ -38,9 +38,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 export const useMappableAttributes = () => {
   const workspace = useWorkspaceId();
   const attributes = useQuery(attributesQuery(workspace));
-  const mappable: MappableAttribute[] = (attributes.data ?? []).filter(
-    attribute => !attribute.archived
-  );
+  const mappable = (attributes.data ?? []).filter(attribute => !attribute.archived);
   return { mappable, error: attributes.error };
 };
 

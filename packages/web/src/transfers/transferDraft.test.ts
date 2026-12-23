@@ -16,7 +16,8 @@ import {
   progressRatio,
   resumePoint,
   statusLabel,
-  withAttribute
+  withAttribute,
+  splitByPolicy
 } from './transferDraft';
 
 const text = { type: 'text', config: {} };
@@ -259,7 +260,7 @@ describe('value maps', () => {
 describe('progress', () => {
   const run = {
     kind: 'import' as const,
-    progress: { total: 4000, done: 1640, changed: 0, failed: 0, unchanged: 0 }
+    progress: { total: 4000, done: 1640, changed: 0, failed: 0, unchanged: 0, proposed: 0 }
   };
 
   it('describes how far a run has come', () => {
@@ -340,5 +341,38 @@ describe('link columns', () => {
         match
       )
     ).not.toBeNull();
+  });
+});
+
+describe('splitByPolicy', () => {
+  const value = (column: string, attribute_id: string) => ({
+    column,
+    attribute_id,
+    locale: '*',
+    catalog: '*',
+    channel: '*'
+  });
+  const columns = [
+    value('Name', 'name'),
+    value('Price', 'price'),
+    { kind: 'category' as const, column: 'Category', tree_code: 'web' }
+  ];
+  const attributes = [
+    { id: 'name', group_ids: ['general'] },
+    { id: 'price', group_ids: ['pricing'] }
+  ];
+
+  it('proposes the values of covered groups and writes the rest', () => {
+    expect(
+      splitByPolicy(columns, attributes, { all: false, attributeGroups: ['pricing'] })
+    ).toEqual({ written: ['Name', 'Category'], proposed: ['Price'], skipped: [] });
+  });
+
+  it('leaves out what is not a value for those who must propose everything', () => {
+    expect(splitByPolicy(columns, attributes, { all: true, attributeGroups: [] })).toEqual({
+      written: [],
+      proposed: ['Name', 'Price'],
+      skipped: ['Category']
+    });
   });
 });

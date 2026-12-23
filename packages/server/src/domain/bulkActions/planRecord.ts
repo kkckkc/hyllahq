@@ -7,6 +7,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { policiesByAttribute } from '../attributes/attributePolicy';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
+import { writeValues } from '../records/bulkWrite';
 import { recordRights, toStoredScope } from '../transfers/transferSupport';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { resolveValue } from '../values/resolveValue';
@@ -30,6 +31,8 @@ export type PlannedSkip = {
 export type RecordPlan = {
   entityId: string;
   writes: PlannedWrite[];
+  /** What the change policy has the user propose instead of writing */
+  proposals: PlannedWrite[];
   skips: PlannedSkip[];
 };
 
@@ -44,7 +47,22 @@ export const SKIP_MESSAGES: Record<BulkSkipReason, string> = {
   has_value: 'There is already a value',
   unchanged: 'Nothing changes',
   changed_since: 'The value has been changed since, so it is kept',
-  missing: 'The record is gone or out of your reach'
+  missing: 'The record is gone or out of your reach',
+  must_propose: 'Changes to this value must be proposed for review'
+};
+
+/** The planned values that would change the record; refused as a write of them would be. */
+export const changing = async (
+  db: DatabaseAdapter,
+  writer: { workspaceId: string; actor: string },
+  entityId: string,
+  planned: readonly PlannedWrite[]
+): Promise<PlannedWrite[]> => {
+  if (planned.length === 0) return [];
+  const { changes = [] } = await writeValues(db, writer, entityId, [...planned], true);
+  return planned.filter(value =>
+    changes.some(change => change.attribute_id === value.attribute_id && sameScope(change, value))
+  );
 };
 
 type Shown = { value: unknown; source: string };
@@ -170,7 +188,8 @@ export const createPlanner = async (
     if (!node.family.has(attribute.id)) return skip('not_in_family');
     if (!isUiEditable(sourcesOf(attribute))) return skip('owned_upstream');
     const attributeGroups = groups.get(attribute.id) ?? [];
-    if (!node.rights.value(scope, attributeGroups)) return skip('forbidden');
+    const proposed = node.rights.proposes(scope, attributeGroups);
+    if (!proposed && !node.rights.value(scope, attributeGroups)) return skip('forbidden');
 
     let before: unknown = null;
     if (action.type === 'fill_empty') {
@@ -191,7 +210,7 @@ export const createPlanner = async (
       before = shownAt(node.chain, node.candidates, attribute, scope)?.value ?? null;
     }
 
-    plan.writes.push({
+    (proposed ? plan.proposals : plan.writes).push({
       attribute_id: attribute.id,
       locale: action.locale,
       catalog: action.catalog,
@@ -245,13 +264,15 @@ export const createPlanner = async (
         const at = { locale: locale || '*', catalog: catalog || '*', channel: channel || '*' };
         const skip = (reason: BulkSkipReason) =>
           plan.skips.push({ attributeId: attribute.id, ...at, reason });
+        const attributeGroups = groups.get(attribute.id) ?? [];
+        const proposed = node.rights.proposes(scope, attributeGroups);
         if (!node.family.has(attribute.id)) skip('not_in_family');
         else if (!isUiEditable(sourcesOf(attribute))) skip('owned_upstream');
         else if (node.definition?.levels.some(level => level.axes.includes(attribute.id))) {
           skip('axis');
-        } else if (!node.rights.value(scope, groups.get(attribute.id) ?? [])) skip('forbidden');
+        } else if (!proposed && !node.rights.value(scope, attributeGroups)) skip('forbidden');
         else {
-          plan.writes.push({
+          (proposed ? plan.proposals : plan.writes).push({
             attribute_id: attribute.id,
             ...at,
             // As in the grid, emptying a hand set value removes it
@@ -269,6 +290,7 @@ export const createPlanner = async (
       const gone: RecordPlan = {
         entityId: selectedId,
         writes: [],
+        proposals: [],
         skips: [{ attributeId: null, locale: '*', catalog: '*', channel: '*', reason: 'missing' }]
       };
       if ((await db.entities.getEntity(workspace, selectedId)) === null) return [gone];
@@ -279,14 +301,17 @@ export const createPlanner = async (
       for (const entityId of await subtree(db, workspace, selectedId)) {
         const node = await load(entityId);
         if (node === null) continue;
-        const plan: RecordPlan = { entityId, writes: [], skips: [] };
+        const plan: RecordPlan = { entityId, writes: [], proposals: [], skips: [] };
         if (action.type === 'find_replace') planReplace(node, action, plan);
         else await planValue(node, action, entityId === selectedId, plan);
         plans.push(plan);
       }
       // "Edited at another level" only stands when nothing below the selected record is edited
       const reached = plans.some(
-        plan => plan.writes.length > 0 || plan.skips.some(skip => skip.reason !== 'other_level')
+        plan =>
+          plan.writes.length > 0 ||
+          plan.proposals.length > 0 ||
+          plan.skips.some(skip => skip.reason !== 'other_level')
       );
       if (reached) {
         for (const plan of plans) {

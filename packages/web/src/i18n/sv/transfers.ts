@@ -130,7 +130,7 @@ export const transfers: Translation<typeof en.transfers> = {
   showTheUndoOfThis: 'Visa ångringen av åtgärden',
   undo: 'Ångra ”{{data}}”?',
   everyValueItChangedIs:
-    'Alla värden den ändrade återställs, utom värden som har ändrats sedan dess.',
+    'Alla värden den ändrade återställs, utom värden som har ändrats sedan dess. Det den föreslog som fortfarande väntar på godkännande dras tillbaka.',
   theRecordErrorsAndFiles:
     'Postfelen och filerna är till för den som startade jobbet och för arbetsytans administratörer, med åtkomst till all data som jobbet startades med.',
   skippedAndFailed: 'Överhoppade och misslyckade',
@@ -181,6 +181,16 @@ export const transfers: Translation<typeof en.transfers> = {
   kindImport: 'Import',
   kindExport: 'Export',
   kindBulk: 'Massåtgärd',
+  kindDecision: 'Godkännande',
+  decided: 'Avgjorda',
+  proposed: 'Föreslagna',
+  showProposals: 'Visa de föreslagna ändringarna',
+  whatHappens: 'Vad ändringspolicyn gör med kolumnerna',
+  columnsWritten: 'Skrivs direkt',
+  columnsProposed: 'Föreslås för granskning',
+  columnsSkipped: 'Importeras inte, eftersom bara värden kan föreslås',
+  noNewRecords:
+    'Dina ändringar måste föreslås för granskning, så rader som skulle skapa en post rapporteras som fel.',
   kindUndo: 'Ångra',
   changedByHand_one: '{{count, num}} ändrat värde var angivet för hand · Granska',
   changedByHand_other: '{{count, num}} ändrade värden var angivna för hand · Granska'

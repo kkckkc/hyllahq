@@ -17,6 +17,7 @@ import { PageHeader } from '../routes/PageHeader';
 import { BmecatImportCard } from './BmecatImportCard';
 import { importSourcesKey, importSourcesQuery } from './importSourceQueries';
 import { MappingTable, useMappableAttributes } from './MappingTable';
+import { PolicySplit } from './PolicySplit';
 import {
   type ColumnDraft,
   draftsFromSource,
@@ -404,6 +405,7 @@ export const ImportPage = () => {
               { system: <span className={styles.mono}>{match.system}</span> }
             )}
           </p>
+          <PolicySplit columns={toColumnMappings(drafts)} />
           {clears && <p className={styles.muted}>{t('transfers.anEmptyCellRemovesThe')}</p>}
           <Checkbox checked={reapply} onCheckedChange={checked => setReapply(checked)}>
             {t('transfers.applyEveryRowAlsoThose')}

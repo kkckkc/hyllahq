@@ -1,3 +1,4 @@
+import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import type { Access } from '@hyllahq/api-types/permissions';
 import type { PortalItem } from '@hyllahq/api-types/supplierPortalContract';
 import { ORPCError } from '@orpc/server';
@@ -5,7 +6,6 @@ import type { DatabaseAdapter } from '../../db/database';
 import { found } from '../../utils/orpcHelpers';
 import {
   createRequest,
-  rehearse,
   reopenRequest,
   submitRequest,
   updateDraft
@@ -14,6 +14,7 @@ import type {
   ChangeRequestDb,
   ChangeRequestItemDb
 } from '../changeRequests/db/changeRequestsDatabase';
+import { rehearse } from '../changeRequests/proposedValues';
 import { toStored } from '../values/valuesOrpc';
 import { requestedAttributes } from './dataRequests';
 import type { DataRequestDb, SupplierDb } from './db/suppliersDatabase';
@@ -106,7 +107,9 @@ export const toStoredItems = (
     catalog: '',
     channel: '',
     value: item.value ?? null,
-    base_value: null
+    base_value: null,
+    source: UI_SOURCE,
+    raw_ref: null
   }));
 
 /** The messages by `attribute:locale` for the values that would be refused. */

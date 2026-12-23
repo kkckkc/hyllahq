@@ -82,6 +82,7 @@ for (const { driver, create, skip } of databases) {
         progress_changed: 0,
         progress_failed: 0,
         progress_unchanged: 0,
+        progress_proposed: 0,
         checkpoint: null,
         cancel_requested_at: null
       });
@@ -251,6 +252,7 @@ for (const { driver, create, skip } of databases) {
           changed: 0,
           failed: 0,
           unchanged: 0,
+          proposed: 0,
           total: 10,
           checkpoint: { row: 1 }
         })
@@ -266,6 +268,7 @@ for (const { driver, create, skip } of databases) {
               changed: 3,
               failed: 1,
               unchanged: 0,
+              proposed: 0,
               checkpoint: { row: 5 }
             },
             [error('row 3'), error('row 4')]
@@ -278,6 +281,7 @@ for (const { driver, create, skip } of databases) {
           changed: 1,
           failed: 0,
           unchanged: 0,
+          proposed: 0,
           checkpoint: { row: 9 }
         })
       ).toBe(false);
@@ -291,6 +295,7 @@ for (const { driver, create, skip } of databases) {
             changed: 0,
             failed: 1,
             unchanged: 2,
+            proposed: 1,
             checkpoint: { row: 6 }
           },
           [error('row 6')]
@@ -303,6 +308,7 @@ for (const { driver, create, skip } of databases) {
         progress_changed: 3,
         progress_failed: 2,
         progress_unchanged: 2,
+        progress_proposed: 1,
         checkpoint: { row: 6 }
       });
       const errors = await db.jobs.listRecordErrors(id, 0, 10);
@@ -346,6 +352,7 @@ for (const { driver, create, skip } of databases) {
             changed: 2,
             failed: 0,
             unchanged: 0,
+            proposed: 0,
             checkpoint: { row: 3 }
           },
           []

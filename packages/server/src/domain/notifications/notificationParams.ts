@@ -10,6 +10,22 @@ import { type BulkLabel, bulkLabelText } from '../bulkActions/bulkLabel';
 export type NotificationParams =
   | { type: 'change.submitted'; user: string | null; record: string; request: string }
   | {
+      /** A bulk action or import proposed changes to many records. */
+      type: 'run.submitted';
+      user: string | null;
+      label: BulkLabel | string;
+      count: number;
+    }
+  | {
+      type: 'run.decided';
+      decision: 'approve' | 'reject';
+      user: string | null;
+      run: string;
+      count: number;
+      comment: string | null;
+    }
+  | { type: 'run.handled'; label: BulkLabel | string; done: number; failed: number }
+  | {
       type: 'change.approved' | 'change.rejected';
       user: string | null;
       record: string;
@@ -38,6 +54,8 @@ export type NotificationParams =
       type: 'bulk.finished';
       label: BulkLabel | string;
       changed: number;
+      /** Left out by notifications from before runs proposed */
+      proposed?: number;
       skipped: number;
       failed: number;
     }
@@ -119,6 +137,33 @@ export const notificationText = (
           record: params.record
         }),
         body: params.request
+      };
+    case 'run.submitted':
+      return {
+        title: t('notification.runProposed', {
+          user: params.user ?? t('notification.someone'),
+          count: params.count
+        }),
+        body: labelText(params.label, translator)
+      };
+    case 'run.decided':
+      return {
+        title: t(
+          params.decision === 'approve' ? 'notification.runApproved' : 'notification.runRejected',
+          { user: params.user ?? t('notification.approver'), count: params.count }
+        ),
+        body: params.comment ? `${params.run}: ${params.comment}` : params.run
+      };
+    case 'run.handled':
+      return {
+        title: t('notification.bulkFinished', {
+          label: labelText(params.label, translator),
+          parts: [
+            t('notification.runDone', { count: params.done }),
+            ...(params.failed > 0 ? [t('notification.runNotDone', { count: params.failed })] : [])
+          ].join(', ')
+        }),
+        body: t('notification.runHandledBody')
       };
     case 'change.approved':
     case 'change.rejected':
@@ -206,6 +251,9 @@ export const notificationText = (
           label: labelText(params.label, translator),
           parts: [
             t('notification.bulkChanged', { count: params.changed }),
+            ...(params.proposed
+              ? [t('notification.bulkProposed', { count: params.proposed })]
+              : []),
             ...(params.skipped > 0
               ? [t('notification.bulkSkipped', { count: params.skipped })]
               : []),

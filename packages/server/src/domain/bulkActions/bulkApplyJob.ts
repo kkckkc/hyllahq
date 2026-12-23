@@ -10,8 +10,9 @@ import type { JobDefinition } from '../jobs/jobDefinition';
 import { writeValues } from '../records/bulkWrite';
 import { runAccess } from '../transfers/transferSupport';
 import type { ValueScope } from '../values/valueScope';
-import { notifyFinished } from './bulkNotifications';
-import { createPlanner, type RecordPlan, SKIP_MESSAGES } from './planRecord';
+import { notifyRunProposed, proposeForRun } from '../changeRequests/runProposals';
+import { labelOf, notifyFinished } from './bulkNotifications';
+import { changing, createPlanner, type RecordPlan, SKIP_MESSAGES } from './planRecord';
 import { recordNames } from './runRecords';
 
 /** Selected records per transaction. Small enough that a SQLite transaction stays short. */
@@ -24,8 +25,9 @@ type Problem = Omit<JobRecordErrorInput, 'record_ref' | 'record_key'>;
 
 /**
  * Applies a bulk action to the selected records and what is below them. Each record is one version
- * of its own, so one that is refused does not stop the rest. The run acts with the rights of the
- * user who started it.
+ * of its own, so one that is refused does not stop the rest. What the change policy has the user
+ * propose is submitted for approval, in a change request for each record. The run acts with the
+ * rights of the user who started it.
  */
 export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApplyPayload> => ({
   type: BULK_APPLY_JOB_TYPE,
@@ -45,6 +47,7 @@ export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApply
       job: runId,
       message: `Bulk action: ${payload.label}`
     };
+    const proposer = { workspaceId, userId, token: payload.token_id, access };
     const codes = new Map(
       (await db.attributes.listAttributes(workspaceId, true)).map(a => [a.id, a.code])
     );
@@ -70,15 +73,21 @@ export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApply
         code: skip.reason,
         message: SKIP_MESSAGES[skip.reason]
       }));
-      if (plan.writes.length === 0) {
-        return { problems, changed: false, failed: false, skipped: problems.length > 0 };
+      const nothing = { problems, changed: false, proposed: false, failed: false };
+      if (plan.writes.length + plan.proposals.length === 0) {
+        return { ...nothing, skipped: problems.length > 0 };
       }
       try {
-        const outcome = await tx.core.savepoint(savepoint =>
-          writeValues(savepoint, writer, entityId, plan.writes, false)
-        );
-        const changed = outcome.status === 'updated';
-        return { problems, changed, failed: false, skipped: !changed };
+        return await tx.core.savepoint(async savepoint => {
+          const changed =
+            plan.writes.length > 0 &&
+            (await writeValues(savepoint, writer, entityId, plan.writes, false)).status ===
+              'updated';
+          const wanted = await changing(savepoint, writer, entityId, plan.proposals);
+          await proposeForRun(savepoint, proposer, runId, entityId, payload.label, wanted);
+          const proposed = wanted.length > 0;
+          return { ...nothing, changed, proposed, skipped: !changed && !proposed };
+        });
       } catch (error) {
         if (!(error instanceof ORPCError)) throw error;
         const data = error.data as { field_errors?: Record<string, string> } | undefined;
@@ -94,7 +103,7 @@ export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApply
             message: message as string
           });
         }
-        return { problems, changed: false, failed: true, skipped: false };
+        return { ...nothing, failed: true, skipped: false };
       }
     };
 
@@ -106,6 +115,7 @@ export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApply
         const planner = await createPlanner(tx, access, workspaceId, payload.action);
         const problems: Problem[] = [];
         let changed = 0;
+        let proposed = 0;
         let failed = 0;
         let unchanged = 0;
         for (const id of chunk) {
@@ -113,6 +123,7 @@ export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApply
             const result = await apply(tx, plan);
             problems.push(...result.problems);
             if (result.changed) changed++;
+            if (result.proposed) proposed++;
             if (result.failed) failed++;
             if (result.skipped) unchanged++;
           }
@@ -126,6 +137,7 @@ export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApply
         return {
           done: chunk.length,
           changed,
+          proposed,
           failed,
           unchanged,
           errors: problems.map(problem => ({
@@ -140,8 +152,11 @@ export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApply
 
     await context.commitChunk(async tx => {
       await notifyFinished(tx, runId);
+      const run = await tx.jobs.getRun(runId);
+      if (run !== null) await notifyRunProposed(tx, run, labelOf(run));
       return { done: 0, checkpoint: { index: payload.ids.length } satisfies Checkpoint };
     });
     return null;
-  }
+  },
+  onFailed: run => notifyRunProposed(db, run, labelOf(run))
 });

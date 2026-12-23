@@ -42905,6 +42905,31 @@
             "allowReserved": true
           },
           {
+            "name": "job_run_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Only those a bulk action or import proposed"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "without_runs",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string",
+              "default": "false",
+              "description": "Leaves out those bulk actions and imports proposed, which `runs` lists"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "limit",
             "in": "query",
             "schema": {
@@ -43064,6 +43089,17 @@
                               }
                             ]
                           },
+                          "job_run_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The bulk action or import that proposed it, together with others"
+                          },
                           "created_at": {
                             "type": "string"
                           },
@@ -43120,14 +43156,18 @@
                                   ]
                                 },
                                 "base_value": {
-                                  "description": "The value set by hand when the change was proposed; null when there was none"
+                                  "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
                                 },
                                 "current_value": {
-                                  "description": "The value set by hand now; null when there is none"
+                                  "description": "That value now; null when there is none"
                                 },
                                 "stale": {
                                   "type": "boolean",
-                                  "description": "The value set by hand changed after the change was proposed"
+                                  "description": "That value changed after the change was proposed"
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
                                 },
                                 "error": {
                                   "anyOf": [
@@ -43147,6 +43187,7 @@
                                 "channel",
                                 "attribute",
                                 "stale",
+                                "source",
                                 "error"
                               ]
                             },
@@ -43680,6 +43721,7 @@
                           "decision_token",
                           "decided_at",
                           "decision_comment",
+                          "job_run_id",
                           "created_at",
                           "updated_at"
                         ],
@@ -44360,6 +44402,17 @@
                         }
                       ]
                     },
+                    "job_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The bulk action or import that proposed it, together with others"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -44416,14 +44469,18 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value set by hand when the change was proposed; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
                           },
                           "current_value": {
-                            "description": "The value set by hand now; null when there is none"
+                            "description": "That value now; null when there is none"
                           },
                           "stale": {
                             "type": "boolean",
-                            "description": "The value set by hand changed after the change was proposed"
+                            "description": "That value changed after the change was proposed"
+                          },
+                          "source": {
+                            "type": "string",
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
                           },
                           "error": {
                             "anyOf": [
@@ -44443,6 +44500,7 @@
                           "channel",
                           "attribute",
                           "stale",
+                          "source",
                           "error"
                         ]
                       },
@@ -44976,6 +45034,7 @@
                     "decision_token",
                     "decided_at",
                     "decision_comment",
+                    "job_run_id",
                     "created_at",
                     "updated_at"
                   ],
@@ -45023,6 +45082,404 @@
                   "required": [
                     "awaiting_me",
                     "drafts"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/change-requests/runs": {
+      "get": {
+        "operationId": "changeRequests.runs",
+        "description": "The bulk actions and imports with proposals the caller may approve, newest first\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "job_run_id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "author": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "submitted_at": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "pending": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Its requests that wait for the caller"
+                      }
+                    },
+                    "required": [
+                      "job_run_id",
+                      "title",
+                      "author",
+                      "submitted_at",
+                      "pending"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/change-requests/runs/{job_run_id}/decision": {
+      "post": {
+        "operationId": "changeRequests.decideRun",
+        "description": "Starts a job that approves or rejects every pending request of a bulk action or import that the caller may approve. A request whose values changed since it was proposed, or would be refused now, is reported and stays pending. Refused with 409 while the run is still going\n\nAccess: `data.approve` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "job_run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ],
+                    "type": "string"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "Required to reject"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "import",
+                        "export",
+                        "bulk"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file imported or the export written"
+                    },
+                    "created_by": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "started_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "completed_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "attempt_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "progress": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "done": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "changed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with at least one error"
+                        },
+                        "unchanged": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "done",
+                        "changed",
+                        "failed",
+                        "unchanged",
+                        "proposed"
+                      ]
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why the run as a whole stopped"
+                    },
+                    "file": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "size"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The file imported, or the one an export wrote"
+                    },
+                    "cancel_requested": {
+                      "type": "boolean"
+                    },
+                    "can_manage": {
+                      "type": "boolean",
+                      "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
+                    },
+                    "can_cancel": {
+                      "type": "boolean"
+                    },
+                    "can_resume": {
+                      "type": "boolean",
+                      "description": "Failed or cancelled: it continues where it stopped"
+                    },
+                    "can_undo": {
+                      "type": "boolean",
+                      "description": "A finished bulk action whose changes have not been undone"
+                    },
+                    "undo_of": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an undo: the bulk action it undoes"
+                    },
+                    "undo_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For a bulk action: the run that undoes it"
+                    },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
+                    "ai_content_generation": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
+                    },
+                    "ai_extraction": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run that extracts values from files; its changed count is records with suggestions"
+                    },
+                    "ai_tagging": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run that suggests tags of assets; its records are assets and its changed count those with suggestions"
+                    },
+                    "ai_classification": {
+                      "type": "boolean",
+                      "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "name",
+                    "created_by",
+                    "created_at",
+                    "started_at",
+                    "completed_at",
+                    "attempt_count",
+                    "progress",
+                    "error",
+                    "file",
+                    "cancel_requested",
+                    "can_manage",
+                    "can_cancel",
+                    "can_resume",
+                    "can_undo",
+                    "undo_of",
+                    "undo_run_id",
+                    "decides_run",
+                    "ai_classification"
                   ]
                 }
               }
@@ -45183,6 +45640,17 @@
                         }
                       ]
                     },
+                    "job_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The bulk action or import that proposed it, together with others"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -45239,14 +45707,18 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value set by hand when the change was proposed; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
                           },
                           "current_value": {
-                            "description": "The value set by hand now; null when there is none"
+                            "description": "That value now; null when there is none"
                           },
                           "stale": {
                             "type": "boolean",
-                            "description": "The value set by hand changed after the change was proposed"
+                            "description": "That value changed after the change was proposed"
+                          },
+                          "source": {
+                            "type": "string",
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
                           },
                           "error": {
                             "anyOf": [
@@ -45266,6 +45738,7 @@
                           "channel",
                           "attribute",
                           "stale",
+                          "source",
                           "error"
                         ]
                       },
@@ -45799,6 +46272,7 @@
                     "decision_token",
                     "decided_at",
                     "decision_comment",
+                    "job_run_id",
                     "created_at",
                     "updated_at"
                   ],
@@ -46463,6 +46937,17 @@
                         }
                       ]
                     },
+                    "job_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The bulk action or import that proposed it, together with others"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -46519,14 +47004,18 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value set by hand when the change was proposed; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
                           },
                           "current_value": {
-                            "description": "The value set by hand now; null when there is none"
+                            "description": "That value now; null when there is none"
                           },
                           "stale": {
                             "type": "boolean",
-                            "description": "The value set by hand changed after the change was proposed"
+                            "description": "That value changed after the change was proposed"
+                          },
+                          "source": {
+                            "type": "string",
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
                           },
                           "error": {
                             "anyOf": [
@@ -46546,6 +47035,7 @@
                           "channel",
                           "attribute",
                           "stale",
+                          "source",
                           "error"
                         ]
                       },
@@ -47079,6 +47569,7 @@
                     "decision_token",
                     "decided_at",
                     "decision_comment",
+                    "job_run_id",
                     "created_at",
                     "updated_at"
                   ],
@@ -47242,6 +47733,17 @@
                         }
                       ]
                     },
+                    "job_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The bulk action or import that proposed it, together with others"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -47298,14 +47800,18 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value set by hand when the change was proposed; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
                           },
                           "current_value": {
-                            "description": "The value set by hand now; null when there is none"
+                            "description": "That value now; null when there is none"
                           },
                           "stale": {
                             "type": "boolean",
-                            "description": "The value set by hand changed after the change was proposed"
+                            "description": "That value changed after the change was proposed"
+                          },
+                          "source": {
+                            "type": "string",
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
                           },
                           "error": {
                             "anyOf": [
@@ -47325,6 +47831,7 @@
                           "channel",
                           "attribute",
                           "stale",
+                          "source",
                           "error"
                         ]
                       },
@@ -47858,6 +48365,7 @@
                     "decision_token",
                     "decided_at",
                     "decision_comment",
+                    "job_run_id",
                     "created_at",
                     "updated_at"
                   ],
@@ -48021,6 +48529,17 @@
                         }
                       ]
                     },
+                    "job_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The bulk action or import that proposed it, together with others"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -48077,14 +48596,18 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value set by hand when the change was proposed; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
                           },
                           "current_value": {
-                            "description": "The value set by hand now; null when there is none"
+                            "description": "That value now; null when there is none"
                           },
                           "stale": {
                             "type": "boolean",
-                            "description": "The value set by hand changed after the change was proposed"
+                            "description": "That value changed after the change was proposed"
+                          },
+                          "source": {
+                            "type": "string",
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
                           },
                           "error": {
                             "anyOf": [
@@ -48104,6 +48627,7 @@
                           "channel",
                           "attribute",
                           "stale",
+                          "source",
                           "error"
                         ]
                       },
@@ -48637,6 +49161,7 @@
                     "decision_token",
                     "decided_at",
                     "decision_comment",
+                    "job_run_id",
                     "created_at",
                     "updated_at"
                   ],
@@ -48800,6 +49325,17 @@
                         }
                       ]
                     },
+                    "job_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The bulk action or import that proposed it, together with others"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -48856,14 +49392,18 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value set by hand when the change was proposed; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
                           },
                           "current_value": {
-                            "description": "The value set by hand now; null when there is none"
+                            "description": "That value now; null when there is none"
                           },
                           "stale": {
                             "type": "boolean",
-                            "description": "The value set by hand changed after the change was proposed"
+                            "description": "That value changed after the change was proposed"
+                          },
+                          "source": {
+                            "type": "string",
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
                           },
                           "error": {
                             "anyOf": [
@@ -48883,6 +49423,7 @@
                           "channel",
                           "attribute",
                           "stale",
+                          "source",
                           "error"
                         ]
                       },
@@ -49416,6 +49957,7 @@
                     "decision_token",
                     "decided_at",
                     "decision_comment",
+                    "job_run_id",
                     "created_at",
                     "updated_at"
                   ],
@@ -49599,6 +50141,17 @@
                         }
                       ]
                     },
+                    "job_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The bulk action or import that proposed it, together with others"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -49655,14 +50208,18 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value set by hand when the change was proposed; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
                           },
                           "current_value": {
-                            "description": "The value set by hand now; null when there is none"
+                            "description": "That value now; null when there is none"
                           },
                           "stale": {
                             "type": "boolean",
-                            "description": "The value set by hand changed after the change was proposed"
+                            "description": "That value changed after the change was proposed"
+                          },
+                          "source": {
+                            "type": "string",
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
                           },
                           "error": {
                             "anyOf": [
@@ -49682,6 +50239,7 @@
                           "channel",
                           "attribute",
                           "stale",
+                          "source",
                           "error"
                         ]
                       },
@@ -50215,6 +50773,7 @@
                     "decision_token",
                     "decided_at",
                     "decision_comment",
+                    "job_run_id",
                     "created_at",
                     "updated_at"
                   ],
@@ -50398,6 +50957,17 @@
                         }
                       ]
                     },
+                    "job_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The bulk action or import that proposed it, together with others"
+                    },
                     "created_at": {
                       "type": "string"
                     },
@@ -50454,14 +51024,18 @@
                             ]
                           },
                           "base_value": {
-                            "description": "The value set by hand when the change was proposed; null when there was none"
+                            "description": "The value of the source when the change was proposed, or for an AI suggestion the value shown; null when there was none"
                           },
                           "current_value": {
-                            "description": "The value set by hand now; null when there is none"
+                            "description": "That value now; null when there is none"
                           },
                           "stale": {
                             "type": "boolean",
-                            "description": "The value set by hand changed after the change was proposed"
+                            "description": "That value changed after the change was proposed"
+                          },
+                          "source": {
+                            "type": "string",
+                            "description": "Whose value it becomes when approved: ui, an import such as import:erp, or ai:…"
                           },
                           "error": {
                             "anyOf": [
@@ -50481,6 +51055,7 @@
                           "channel",
                           "attribute",
                           "stale",
+                          "source",
                           "error"
                         ]
                       },
@@ -51014,6 +51589,7 @@
                     "decision_token",
                     "decided_at",
                     "decision_comment",
+                    "job_run_id",
                     "created_at",
                     "updated_at"
                   ],
@@ -101041,6 +101617,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
                         }
                       },
                       "required": [
@@ -101048,7 +101630,8 @@
                         "done",
                         "changed",
                         "failed",
-                        "unchanged"
+                        "unchanged",
+                        "proposed"
                       ]
                     },
                     "error": {
@@ -101131,6 +101714,17 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
                     "ai_content_generation": {
                       "type": "boolean",
                       "default": false,
@@ -101171,6 +101765,7 @@
                     "can_undo",
                     "undo_of",
                     "undo_run_id",
+                    "decides_run",
                     "ai_classification"
                   ]
                 }
@@ -101353,6 +101948,12 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
                               "description": "Records skipped as they are unchanged since the source last applied them"
+                            },
+                            "proposed": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Records with values proposed for review, as the change policy requires"
                             }
                           },
                           "required": [
@@ -101360,7 +101961,8 @@
                             "done",
                             "changed",
                             "failed",
-                            "unchanged"
+                            "unchanged",
+                            "proposed"
                           ]
                         },
                         "error": {
@@ -101443,6 +102045,17 @@
                           ],
                           "description": "For a bulk action: the run that undoes it"
                         },
+                        "decides_run": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "For the approval or rejection of what a run proposed: that run"
+                        },
                         "ai_content_generation": {
                           "type": "boolean",
                           "default": false,
@@ -101483,6 +102096,7 @@
                         "can_undo",
                         "undo_of",
                         "undo_run_id",
+                        "decides_run",
                         "ai_classification"
                       ]
                     },
@@ -101680,6 +102294,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
                         }
                       },
                       "required": [
@@ -101687,7 +102307,8 @@
                         "done",
                         "changed",
                         "failed",
-                        "unchanged"
+                        "unchanged",
+                        "proposed"
                       ]
                     },
                     "error": {
@@ -101770,6 +102391,17 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
                     "ai_content_generation": {
                       "type": "boolean",
                       "default": false,
@@ -101810,6 +102442,7 @@
                     "can_undo",
                     "undo_of",
                     "undo_run_id",
+                    "decides_run",
                     "ai_classification"
                   ]
                 }
@@ -102000,6 +102633,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
                         }
                       },
                       "required": [
@@ -102007,7 +102646,8 @@
                         "done",
                         "changed",
                         "failed",
-                        "unchanged"
+                        "unchanged",
+                        "proposed"
                       ]
                     },
                     "error": {
@@ -102090,6 +102730,17 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
                     "ai_content_generation": {
                       "type": "boolean",
                       "default": false,
@@ -102130,6 +102781,7 @@
                     "can_undo",
                     "undo_of",
                     "undo_run_id",
+                    "decides_run",
                     "ai_classification"
                   ]
                 }
@@ -102319,6 +102971,12 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991,
                                 "description": "Records skipped as they are unchanged since the source last applied them"
+                              },
+                              "proposed": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Records with values proposed for review, as the change policy requires"
                               }
                             },
                             "required": [
@@ -102326,7 +102984,8 @@
                               "done",
                               "changed",
                               "failed",
-                              "unchanged"
+                              "unchanged",
+                              "proposed"
                             ]
                           },
                           "error": {
@@ -102409,6 +103068,17 @@
                             ],
                             "description": "For a bulk action: the run that undoes it"
                           },
+                          "decides_run": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "For the approval or rejection of what a run proposed: that run"
+                          },
                           "ai_content_generation": {
                             "type": "boolean",
                             "default": false,
@@ -102449,6 +103119,7 @@
                           "can_undo",
                           "undo_of",
                           "undo_run_id",
+                          "decides_run",
                           "ai_classification"
                         ]
                       }
@@ -102599,6 +103270,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
                         }
                       },
                       "required": [
@@ -102606,7 +103283,8 @@
                         "done",
                         "changed",
                         "failed",
-                        "unchanged"
+                        "unchanged",
+                        "proposed"
                       ]
                     },
                     "error": {
@@ -102689,6 +103367,17 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
                     "ai_content_generation": {
                       "type": "boolean",
                       "default": false,
@@ -102729,6 +103418,7 @@
                     "can_undo",
                     "undo_of",
                     "undo_run_id",
+                    "decides_run",
                     "ai_classification"
                   ]
                 }
@@ -102841,7 +103531,7 @@
                           },
                           "code": {
                             "type": "string",
-                            "description": "e.g. missing_identifier, unknown_record, invalid_value, unmapped_value, unknown_reference, create_failed, forbidden, unknown_category, unknown_relation_target, relation_failed, unknown_parent, parent_mismatch, variant_failed, asset_fetch_failed, asset_rejected, asset_link_failed"
+                            "description": "e.g. missing_identifier, unknown_record, invalid_value, unmapped_value, unknown_reference, create_failed, forbidden, unknown_category, unknown_relation_target, relation_failed, unknown_parent, parent_mismatch, variant_failed, must_propose, asset_fetch_failed, asset_rejected, asset_link_failed"
                           },
                           "message": {
                             "type": "string"
@@ -103086,6 +103776,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
                         }
                       },
                       "required": [
@@ -103093,7 +103789,8 @@
                         "done",
                         "changed",
                         "failed",
-                        "unchanged"
+                        "unchanged",
+                        "proposed"
                       ]
                     },
                     "error": {
@@ -103176,6 +103873,17 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
                     "ai_content_generation": {
                       "type": "boolean",
                       "default": false,
@@ -103216,6 +103924,7 @@
                     "can_undo",
                     "undo_of",
                     "undo_run_id",
+                    "decides_run",
                     "ai_classification"
                   ]
                 }
@@ -103354,6 +104063,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
                         }
                       },
                       "required": [
@@ -103361,7 +104076,8 @@
                         "done",
                         "changed",
                         "failed",
-                        "unchanged"
+                        "unchanged",
+                        "proposed"
                       ]
                     },
                     "error": {
@@ -103444,6 +104160,17 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
                     "ai_content_generation": {
                       "type": "boolean",
                       "default": false,
@@ -103484,6 +104211,7 @@
                     "can_undo",
                     "undo_of",
                     "undo_run_id",
+                    "decides_run",
                     "ai_classification"
                   ]
                 }
@@ -103884,13 +104612,25 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Records, variants included, that would change"
+                      "description": "Records, variants included, that would change or get proposals"
                     },
                     "values": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "Values that would change"
+                    },
+                    "proposed_records": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Records a change request would be made for, as the change policy requires"
+                    },
+                    "proposed_values": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Values that would be proposed for review instead of changed"
                     },
                     "failed": {
                       "type": "integer",
@@ -103911,7 +104651,8 @@
                           "has_value",
                           "unchanged",
                           "changed_since",
-                          "missing"
+                          "missing",
+                          "must_propose"
                         ],
                         "type": "string"
                       },
@@ -103959,6 +104700,10 @@
                           },
                           "after": {
                             "description": "null when the value was removed"
+                          },
+                          "proposed": {
+                            "type": "boolean",
+                            "description": "The value is proposed for review, not written"
                           }
                         },
                         "required": [
@@ -103967,7 +104712,8 @@
                           "attribute_id",
                           "locale",
                           "catalog",
-                          "channel"
+                          "channel",
+                          "proposed"
                         ]
                       }
                     },
@@ -104005,7 +104751,8 @@
                                   "has_value",
                                   "unchanged",
                                   "changed_since",
-                                  "missing"
+                                  "missing",
+                                  "must_propose"
                                 ],
                                 "type": "string"
                               },
@@ -104033,6 +104780,8 @@
                     "examined",
                     "records",
                     "values",
+                    "proposed_records",
+                    "proposed_values",
                     "failed",
                     "skipped",
                     "samples",
@@ -104519,6 +105268,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
                         }
                       },
                       "required": [
@@ -104526,7 +105281,8 @@
                         "done",
                         "changed",
                         "failed",
-                        "unchanged"
+                        "unchanged",
+                        "proposed"
                       ]
                     },
                     "error": {
@@ -104609,6 +105365,17 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
                     "ai_content_generation": {
                       "type": "boolean",
                       "default": false,
@@ -104649,6 +105416,7 @@
                     "can_undo",
                     "undo_of",
                     "undo_run_id",
+                    "decides_run",
                     "ai_classification"
                   ]
                 }
@@ -104785,7 +105553,7 @@
     "/workspaces/{workspace}/bulk-actions/{id}/undo": {
       "post": {
         "operationId": "bulkActions.undo",
-        "description": "Starts a job that puts back every value the action changed and that has not been changed since\n\nAccess: `data.edit` in the workspace.",
+        "description": "Starts a job that puts back every value the action changed and that has not been changed since, and withdraws what it proposed that still waits for approval\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -104911,6 +105679,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
                         }
                       },
                       "required": [
@@ -104918,7 +105692,8 @@
                         "done",
                         "changed",
                         "failed",
-                        "unchanged"
+                        "unchanged",
+                        "proposed"
                       ]
                     },
                     "error": {
@@ -105001,6 +105776,17 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
                     "ai_content_generation": {
                       "type": "boolean",
                       "default": false,
@@ -105041,6 +105827,7 @@
                     "can_undo",
                     "undo_of",
                     "undo_run_id",
+                    "decides_run",
                     "ai_classification"
                   ]
                 }
@@ -120858,6 +121645,17 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "change_request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Accepted where the change policy has the user propose: the request that waits for approval, until which the value stays as it is"
                     }
                   },
                   "required": [
@@ -120868,7 +121666,8 @@
                     "channel",
                     "source",
                     "state",
-                    "model"
+                    "model",
+                    "change_request_id"
                   ]
                 }
               }
@@ -121049,6 +121848,17 @@
                                           "type": "null"
                                         }
                                       ]
+                                    },
+                                    "change_request_id": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Accepted where the change policy has the user propose: the request that waits for approval, until which the value stays as it is"
                                     }
                                   },
                                   "required": [
@@ -121059,7 +121869,8 @@
                                     "channel",
                                     "source",
                                     "state",
-                                    "model"
+                                    "model",
+                                    "change_request_id"
                                   ]
                                 }
                               },
@@ -121269,6 +122080,17 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "change_request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Accepted where the change policy has the user propose: the request that waits for approval, until which the value stays as it is"
                     }
                   },
                   "required": [
@@ -121279,7 +122101,8 @@
                     "channel",
                     "source",
                     "state",
-                    "model"
+                    "model",
+                    "change_request_id"
                   ]
                 }
               }
@@ -121415,6 +122238,17 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "change_request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Accepted where the change policy has the user propose: the request that waits for approval, until which the value stays as it is"
                     }
                   },
                   "required": [
@@ -121425,7 +122259,8 @@
                     "channel",
                     "source",
                     "state",
-                    "model"
+                    "model",
+                    "change_request_id"
                   ]
                 }
               }
@@ -122137,6 +122972,10 @@
                             "type": "boolean",
                             "description": "Whether the caller may accept or reject it"
                           },
+                          "must_propose": {
+                            "type": "boolean",
+                            "description": "The change policy has the caller propose the value, so accepting submits it"
+                          },
                           "requested_by": {
                             "anyOf": [
                               {
@@ -122208,6 +123047,7 @@
                           "status",
                           "stale",
                           "can_review",
+                          "must_propose",
                           "requested_by",
                           "created_at",
                           "decided_by",
@@ -122305,10 +123145,12 @@
                           "status": {
                             "enum": [
                               "accepted",
+                              "proposed",
                               "rejected",
                               "failed"
                             ],
-                            "type": "string"
+                            "type": "string",
+                            "description": "proposed: accepted by the caller and submitted for approval by the change policy"
                           },
                           "stale": {
                             "type": "boolean",
@@ -122323,6 +123165,17 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "change_request_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The change request of a proposed value"
                           }
                         },
                         "required": [
@@ -122698,6 +123551,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
                         }
                       },
                       "required": [
@@ -122705,7 +123564,8 @@
                         "done",
                         "changed",
                         "failed",
-                        "unchanged"
+                        "unchanged",
+                        "proposed"
                       ]
                     },
                     "error": {
@@ -122788,6 +123648,17 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
                     "ai_content_generation": {
                       "type": "boolean",
                       "default": false,
@@ -122828,6 +123699,7 @@
                     "can_undo",
                     "undo_of",
                     "undo_run_id",
+                    "decides_run",
                     "ai_classification"
                   ]
                 }
@@ -123527,6 +124399,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
                         }
                       },
                       "required": [
@@ -123534,7 +124412,8 @@
                         "done",
                         "changed",
                         "failed",
-                        "unchanged"
+                        "unchanged",
+                        "proposed"
                       ]
                     },
                     "error": {
@@ -123617,6 +124496,17 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
                     "ai_content_generation": {
                       "type": "boolean",
                       "default": false,
@@ -123657,6 +124547,7 @@
                     "can_undo",
                     "undo_of",
                     "undo_run_id",
+                    "decides_run",
                     "ai_classification"
                   ]
                 }
@@ -124099,10 +124990,12 @@
                           "status": {
                             "enum": [
                               "accepted",
+                              "proposed",
                               "rejected",
                               "failed"
                             ],
-                            "type": "string"
+                            "type": "string",
+                            "description": "proposed: accepted by the caller and submitted for approval by the change policy"
                           },
                           "stale": {
                             "type": "boolean",
@@ -124117,6 +125010,17 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "change_request_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The change request of a proposed value"
                           }
                         },
                         "required": [
@@ -124344,6 +125248,10 @@
                             "type": "boolean",
                             "description": "Whether the caller may accept or reject it"
                           },
+                          "must_propose": {
+                            "type": "boolean",
+                            "description": "The change policy has the caller propose the value, so accepting submits it"
+                          },
                           "requested_by": {
                             "anyOf": [
                               {
@@ -124415,6 +125323,7 @@
                           "status",
                           "stale",
                           "can_review",
+                          "must_propose",
                           "requested_by",
                           "created_at",
                           "decided_by",
@@ -124818,6 +125727,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
                         }
                       },
                       "required": [
@@ -124825,7 +125740,8 @@
                         "done",
                         "changed",
                         "failed",
-                        "unchanged"
+                        "unchanged",
+                        "proposed"
                       ]
                     },
                     "error": {
@@ -124908,6 +125824,17 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
                     "ai_content_generation": {
                       "type": "boolean",
                       "default": false,
@@ -124948,6 +125875,7 @@
                     "can_undo",
                     "undo_of",
                     "undo_run_id",
+                    "decides_run",
                     "ai_classification"
                   ]
                 }
@@ -125267,6 +126195,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "Records skipped as they are unchanged since the source last applied them"
+                        },
+                        "proposed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with values proposed for review, as the change policy requires"
                         }
                       },
                       "required": [
@@ -125274,7 +126208,8 @@
                         "done",
                         "changed",
                         "failed",
-                        "unchanged"
+                        "unchanged",
+                        "proposed"
                       ]
                     },
                     "error": {
@@ -125357,6 +126292,17 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "decides_run": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For the approval or rejection of what a run proposed: that run"
+                    },
                     "ai_content_generation": {
                       "type": "boolean",
                       "default": false,
@@ -125397,6 +126343,7 @@
                     "can_undo",
                     "undo_of",
                     "undo_run_id",
+                    "decides_run",
                     "ai_classification"
                   ]
                 }
@@ -126033,10 +126980,12 @@
                           "status": {
                             "enum": [
                               "accepted",
+                              "proposed",
                               "rejected",
                               "failed"
                             ],
-                            "type": "string"
+                            "type": "string",
+                            "description": "proposed: accepted by the caller and submitted for approval by the change policy"
                           },
                           "stale": {
                             "type": "boolean",
@@ -126051,6 +127000,17 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "change_request_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The change request of a proposed value"
                           }
                         },
                         "required": [

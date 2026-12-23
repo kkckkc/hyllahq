@@ -8,6 +8,8 @@ import { scopeSchema, unscoped } from './valuesContract';
 /** The job types of bulk actions and of undoing one; both are followed on the Jobs page. */
 export const BULK_APPLY_JOB_TYPE = 'bulk.apply';
 export const BULK_UNDO_JOB_TYPE = 'bulk.undo';
+/** Approves or rejects what a bulk action or import proposed. */
+export const BULK_DECIDE_JOB_TYPE = 'bulk.decide';
 
 /** The most records one action is run on, not counting what is below them. */
 export const BULK_ACTION_MAX_RECORDS = 20_000;
@@ -87,7 +89,8 @@ export const BULK_SKIP_REASONS = [
   'has_value',
   'unchanged',
   'changed_since',
-  'missing'
+  'missing',
+  'must_propose'
 ] as const;
 export const bulkSkipReasonSchema = z.enum(BULK_SKIP_REASONS);
 export type BulkSkipReason = z.infer<typeof bulkSkipReasonSchema>;
@@ -111,7 +114,8 @@ export const bulkLabelSchema = z.object({
     z.object({ type: z.literal('ai_classify') }),
     z.object({ type: z.literal('ai_extract') }),
     z.object({ type: z.literal('ai_tag_assets') }),
-    z.object({ type: z.literal('ai_generate_content') })
+    z.object({ type: z.literal('ai_generate_content') }),
+    z.object({ type: z.enum(['approve_run', 'reject_run']), run: z.string() })
   ]),
   records: z.number().int(),
   /** Whether it is the undoing of that action */
@@ -143,6 +147,20 @@ export const bulkUndoPayloadSchema = z.object({
   ...bulkRunPayloadShape
 });
 
+export const bulkDecidePayloadSchema = z.object({
+  /** The run whose proposals are decided */
+  of: z.string(),
+  /** Its requests that waited for the approver when they decided */
+  ids: z.array(z.string()),
+  decision: z.enum(['approve', 'reject']),
+  comment: z.string().nullable().default(null),
+  /** Who proposed them, and what they called it; the run itself is kept for less long */
+  author: z.string().nullable(),
+  run_title: z.string(),
+  source: z.string().default('ui'),
+  ...bulkRunPayloadShape
+});
+
 const address = {
   entity_id: z.string(),
   title: z.string().describe('The title of the record'),
@@ -156,6 +174,10 @@ const bulkChangeRowSchema = z.object({
   ...address,
   before: z.unknown().describe('null when there was no value'),
   after: z.unknown().describe('null when the value was removed')
+});
+
+const bulkSampleSchema = bulkChangeRowSchema.extend({
+  proposed: z.boolean().describe('The value is proposed for review, not written')
 });
 
 const bulkSkipRowSchema = z.object({
@@ -177,7 +199,7 @@ const actionInput = workspaceParam.extend({
 export const bulkActionsContract = {
   bulkActions: {
     preview: oc
-      .meta(access({ capability: 'data.edit' }))
+      .meta(access({ capability: 'data.edit', proposes: true }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/bulk-actions/preview',
@@ -193,16 +215,27 @@ export const bulkActionsContract = {
             .describe(
               `How many of them the counts cover. A preview looks at no more than about ${BULK_ACTION_PREVIEW_RECORDS} records, variants included`
             ),
-          records: z.number().int().describe('Records, variants included, that would change'),
+          records: z
+            .number()
+            .int()
+            .describe('Records, variants included, that would change or get proposals'),
           values: z.number().int().describe('Values that would change'),
+          proposed_records: z
+            .number()
+            .int()
+            .describe('Records a change request would be made for, as the change policy requires'),
+          proposed_values: z
+            .number()
+            .int()
+            .describe('Values that would be proposed for review instead of changed'),
           failed: z.number().int().describe('Records whose new values would be refused'),
           skipped: z.partialRecord(bulkSkipReasonSchema, z.number().int()),
-          samples: z.array(bulkChangeRowSchema),
+          samples: z.array(bulkSampleSchema),
           skip_samples: z.array(bulkSkipRowSchema)
         })
       ),
     start: oc
-      .meta(access({ capability: 'data.edit' }))
+      .meta(access({ capability: 'data.edit', proposes: true }))
       .route({ method: 'POST', path: '/workspaces/{workspace}/bulk-actions' })
       .input(actionInput)
       .output(transferRunSchema),
@@ -226,13 +259,13 @@ export const bulkActionsContract = {
         })
       ),
     undo: oc
-      .meta(access({ capability: 'data.edit' }))
+      .meta(access({ capability: 'data.edit', proposes: true }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/bulk-actions/{id}/undo',
         description:
           'Starts a job that puts back every value the action changed and that has not been ' +
-          'changed since'
+          'changed since, and withdraws what it proposed that still waits for approval'
       })
       .input(runParams)
       .output(transferRunSchema)
@@ -243,6 +276,8 @@ export type BulkSelection = z.infer<typeof bulkSelectionSchema>;
 export type BulkAction = z.infer<typeof bulkActionSchema>;
 export type BulkActionInput = z.input<typeof bulkActionSchema>;
 export type BulkChangeRow = z.infer<typeof bulkChangeRowSchema>;
+export type BulkSampleRow = z.infer<typeof bulkSampleSchema>;
+export type BulkDecidePayload = z.infer<typeof bulkDecidePayloadSchema>;
 export type BulkSkipRow = z.infer<typeof bulkSkipRowSchema>;
 export type BulkApplyPayload = z.infer<typeof bulkApplyPayloadSchema>;
 export type BulkUndoPayload = z.infer<typeof bulkUndoPayloadSchema>;

@@ -918,8 +918,10 @@ const changesRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): ChangesSearch => {
     const page = Number(search['page']);
     const view = CHANGE_VIEWS.find(candidate => candidate === search['view']);
+    const run = search['run'];
     return {
       ...(view && view !== 'awaiting' ? { view } : {}),
+      ...(typeof run === 'string' && run !== '' ? { run } : {}),
       ...(Number.isInteger(page) && page > 1 ? { page } : {})
     };
   },

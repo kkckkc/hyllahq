@@ -220,6 +220,7 @@ for (const { driver, create, skip } of databases) {
         decision_token: null,
         decided_at: null,
         decision_comment: null,
+        job_run_id: null,
         created_at: now,
         updated_at: now
       };
@@ -231,7 +232,9 @@ for (const { driver, create, skip } of databases) {
           catalog: '',
           channel: '',
           value: 'Jacka',
-          base_value: null
+          base_value: null,
+          source: 'ui',
+          raw_ref: null
         }
       ]);
 
@@ -444,6 +447,7 @@ for (const { driver, create, skip } of databases) {
             decision_token: null,
             decided_at: null,
             decision_comment: null,
+            job_run_id: null,
             created_at: now,
             updated_at: now
           },

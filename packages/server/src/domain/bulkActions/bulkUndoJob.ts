@@ -7,6 +7,8 @@ import {
 } from '@hyllahq/api-types/bulkActionsContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
+import { withdrawForRun } from '../changeRequests/changeRequestService';
+import { pendingOfRun } from '../changeRequests/runProposals';
 import type { ChangeCursor, EntityChangeDb } from '../history/db/historyDatabase';
 import {
   type ChangeSetHandle,
@@ -35,7 +37,8 @@ type Problem = Omit<JobRecordErrorInput, 'record_ref' | 'record_key'>;
 type Outcome = { restored: boolean; failed: boolean };
 
 /**
- * Puts back values whose latest revision is still the bulk action's, as new versions. The run
+ * Puts back values whose latest revision is still the bulk action's, as new versions, and withdraws
+ * what it proposed that still waits for approval; what was approved since stays. The run
  * acts with the rights of the user who started it.
  */
 export const createBulkUndoJob = (db: DatabaseAdapter): JobDefinition<BulkUndoPayload> => ({
@@ -55,12 +58,29 @@ export const createBulkUndoJob = (db: DatabaseAdapter): JobDefinition<BulkUndoPa
 
     let after = (context.checkpoint as Checkpoint | null)?.after ?? null;
     if (context.checkpoint === null) {
-      const total = (await db.jobs.getRun(payload.of))?.progress_changed ?? null;
+      const waiting = (await pendingOfRun(db, workspaceId, payload.of)).length;
+      const changed = (await db.jobs.getRun(payload.of))?.progress_changed;
+      const total = changed === undefined ? null : changed + waiting;
       await context.commitChunk(async () => ({
         done: 0,
         total,
         checkpoint: { after: null } satisfies Checkpoint
       }));
+    }
+
+    // What the action proposed and nobody has decided yet is taken back
+    for (let more = true; more; ) {
+      await context.commitChunk(async tx => {
+        const pending = await pendingOfRun(tx, workspaceId, payload.of);
+        const chunk = pending.slice(0, UNDO_CHUNK_VALUES);
+        more = pending.length > chunk.length;
+        await withdrawForRun(tx, chunk);
+        return {
+          done: chunk.length,
+          changed: chunk.length,
+          checkpoint: { after } satisfies Checkpoint
+        };
+      });
     }
 
     for (let more = true; more; ) {
@@ -115,7 +135,11 @@ export const createBulkUndoJob = (db: DatabaseAdapter): JobDefinition<BulkUndoPa
             return { restored: false, failed: false };
           }
           const rights = await recordRights(tx, access, workspaceId, entityId, 'data.edit');
-          if (!rights.value(address, groups.get(address.attributeId) ?? [])) {
+          const attributeGroups = groups.get(address.attributeId) ?? [];
+          if (rights.proposes(address, attributeGroups)) {
+            return skip('must_propose', SKIP_MESSAGES.must_propose);
+          }
+          if (!rights.value(address, attributeGroups)) {
             return skip('forbidden', SKIP_MESSAGES.forbidden);
           }
 

@@ -326,7 +326,12 @@ export const BulkActionDialog = ({
                           <td className={isEmpty(row.before) ? styles.empty : styles.before}>
                             {textOf(row.before)}
                           </td>
-                          <td className={styles.after}>{textOf(row.after)}</td>
+                          <td className={styles.after}>
+                            {textOf(row.after)}
+                            {row.proposed && (
+                              <span className={styles.address}>{t('catalog.forReview')}</span>
+                            )}
+                          </td>
                         </tr>
                       ))}
                       {shown?.skip_samples.map(row => (
@@ -391,7 +396,8 @@ export const BulkActionDialog = ({
                 disabled={
                   shown === null ||
                   // With everything examined, a preview without changes means there are none
-                  (shown.examined === shown.selected && shown.values === 0) ||
+                  (shown.examined === shown.selected &&
+                    shown.values + shown.proposed_values === 0) ||
                   start.isPending
                 }
                 onClick={() => action && start.mutate(action)}
@@ -399,7 +405,7 @@ export const BulkActionDialog = ({
                 {start.isPending
                   ? t('catalog.starting')
                   : shown && shown.records > 0
-                    ? t('catalog.changeRecords', {
+                    ? t(shown.values === 0 ? 'catalog.proposeRecords' : 'catalog.changeRecords', {
                         records: t('catalog.recordCount', { count: shown.records })
                       })
                     : t('catalog.run')}

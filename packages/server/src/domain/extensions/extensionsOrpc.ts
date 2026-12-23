@@ -39,7 +39,7 @@ const base = implement(extensionsContract).$context<Context>().use(enforceAccess
 
 const MAX_RECORD_ERRORS = 100;
 
-const writeContext = (context: Context, workspaceId: string): WriteContext => ({
+const writeContext = (context: Context, workspaceId: string): WriteContext & { actor: string } => ({
   workspaceId,
   actor: context.event.context.user.id,
   token: tokenIdOf(context.event),
@@ -70,7 +70,7 @@ const toRun = async (db: DatabaseAdapter, run: JobRunDb) => {
   };
 };
 
-const toSuggestion = (proposal: AiProposalDb) => ({
+const toSuggestion = (proposal: AiProposalDb, changeRequestId: string | null = null) => ({
   id: proposal.id,
   attribute_id: proposal.attribute_id,
   locale: toApi(proposal.locale),
@@ -84,7 +84,8 @@ const toSuggestion = (proposal: AiProposalDb) => ({
         ? ('proposed' as const)
         : ('rejected' as const),
   value: proposal.value,
-  model: proposal.model
+  model: proposal.model,
+  change_request_id: changeRequestId
 });
 
 type AddressInput = {
@@ -132,13 +133,17 @@ const review = async (
     provider: input.provider
   });
   if (!proposal) throw new ORPCError('NOT_FOUND', { message: 'Suggestion not found' });
-  return toSuggestion(
-    await orSuggestionHttpError(
-      reviewProposal(context.db, writeContext(context, input.workspace), proposal.id, decision, {
-        overwriteStale: input.overwrite_stale
-      })
+  const reviewed = await orSuggestionHttpError(
+    reviewProposal(
+      context.db,
+      writeContext(context, input.workspace),
+      context.event.context.access!,
+      proposal.id,
+      decision,
+      { overwriteStale: input.overwrite_stale }
     )
   );
+  return toSuggestion(reviewed.proposal, reviewed.changeRequestId);
 };
 
 const extensions = base.extensions;
