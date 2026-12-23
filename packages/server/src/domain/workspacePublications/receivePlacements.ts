@@ -5,6 +5,7 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { auditCategory } from '../categories/categoriesOrpc';
 import { categoryChange } from '../categories/categoryHistory';
 import { assignCategory } from '../categories/classificationService';
+import { changeOverride, settleMembership } from '../categories/smartCategories';
 import type { CategoryDb } from '../categories/db/categoriesDatabase';
 import { type ChangeSetHandle, recordChanges } from '../history/historyService';
 import type {
@@ -141,6 +142,15 @@ export const receivePlacements = async (
     if (wantedKeys.has(keyOf(placement))) continue;
     const category = await tx.categories.getCategory(workspace, placement.local_id);
     if (category === null) continue;
+    if (category.rule !== null) {
+      // Only what was received is taken back; the criteria decide whether the record stays
+      const override = await tx.categories.getOverride(workspace, category.id, entityId);
+      if (override?.kind !== 'pin') continue;
+      const writer = await context();
+      await changeOverride(tx, writer, entityId, category, null);
+      await settleMembership(tx, writer, entityId, category);
+      continue;
+    }
     if (await tx.categories.removeFromCategory(workspace, entityId, category.id)) {
       await recordChanges(tx, await context(), [categoryChange(entityId, category, true)]);
     }
@@ -166,6 +176,9 @@ export const receivePlacements = async (
     if (placed.some(one => one.id === category.id)) continue;
     // An imported taxonomy takes one category, and what was chosen here stays
     if (target.imported && placed.some(one => one.tree_code === category.tree_code)) continue;
+    // What was excluded here stays out
+    const override = await tx.categories.getOverride(workspace, category.id, entityId);
+    if (override?.kind === 'exclude') continue;
     try {
       await assignCategory(tx, await context(), entityId, category);
       next.push({ ...placement, local_id: category.id });

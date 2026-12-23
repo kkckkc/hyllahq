@@ -3,6 +3,9 @@ import type {
   CategoriesDatabase,
   CategoryDb,
   CategoryMappingDb,
+  CategoryMemberDb,
+  CategoryMemberFilter,
+  CategoryOverrideDb,
   CategoryTreeDb,
   TaxonomyUpdateDb
 } from './categoriesDatabase';
@@ -22,6 +25,16 @@ const mapCategory = (row: Record<string, unknown>): CategoryDb => ({
 const mapMapping = (row: Record<string, unknown>): CategoryMappingDb => ({
   ...(row as CategoryMappingDb),
   updated_at: new Date(row['updated_at'] as string)
+});
+
+const mapOverride = (row: Record<string, unknown>): CategoryOverrideDb => ({
+  ...(row as CategoryOverrideDb),
+  created_at: new Date(row['created_at'] as string)
+});
+
+const mapMember = (row: Record<string, unknown>): CategoryMemberDb => ({
+  ...(row as CategoryMemberDb),
+  overridden_at: row['overridden_at'] === null ? null : new Date(row['overridden_at'] as string)
 });
 
 const mapUpdate = (row: Record<string, unknown>): TaxonomyUpdateDb => ({
@@ -217,6 +230,100 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
         [workspaceId, entityId, categoryId]
       ).changes > 0
     );
+  }
+
+  async getOverride(workspaceId: string, categoryId: string, entityId: string) {
+    return this.get(
+      `SELECT * FROM category_override
+       WHERE workspace_id = ? AND category_id = ? AND entity_id = ?`,
+      [workspaceId, categoryId, entityId],
+      mapOverride
+    );
+  }
+
+  async setOverride(override: CategoryOverrideDb) {
+    this.run(
+      `INSERT INTO category_override
+         (workspace_id, category_id, entity_id, kind, created_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (workspace_id, category_id, entity_id) DO UPDATE SET
+         kind = excluded.kind, created_at = excluded.created_at,
+         created_by = excluded.created_by`,
+      [
+        override.workspace_id,
+        override.category_id,
+        override.entity_id,
+        override.kind,
+        override.created_at.toISOString(),
+        override.created_by
+      ]
+    );
+  }
+
+  async removeOverride(workspaceId: string, categoryId: string, entityId: string) {
+    return (
+      this.run(
+        `DELETE FROM category_override
+         WHERE workspace_id = ? AND category_id = ? AND entity_id = ?`,
+        [workspaceId, categoryId, entityId]
+      ).changes > 0
+    );
+  }
+
+  async listOverrides(workspaceId: string, categoryId: string) {
+    return this.all(
+      `SELECT * FROM category_override WHERE workspace_id = ? AND category_id = ?
+       ORDER BY entity_id`,
+      [workspaceId, categoryId],
+      mapOverride
+    );
+  }
+
+  async listOverridesForEntity(workspaceId: string, entityId: string) {
+    return this.all(
+      `SELECT * FROM category_override WHERE workspace_id = ? AND entity_id = ?
+       ORDER BY category_id`,
+      [workspaceId, entityId],
+      mapOverride
+    );
+  }
+
+  async listMembers(workspaceId: string, categoryId: string, filter: CategoryMemberFilter) {
+    const { state, in_catalogs, limit, offset } = filter;
+    const reach =
+      in_catalogs === undefined
+        ? ''
+        : `AND EXISTS (SELECT 1 FROM effective_catalog_entity ce
+             WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id
+               AND ce.catalog_code IN (SELECT value FROM json_each(?)))`;
+    const from =
+      state === 'included'
+        ? `FROM entity_category m
+           JOIN entity e ON e.workspace_id = m.workspace_id AND e.id = m.entity_id
+           LEFT JOIN category_override o ON o.workspace_id = m.workspace_id
+             AND o.category_id = m.category_id AND o.entity_id = m.entity_id`
+        : `FROM category_override m
+           JOIN entity e ON e.workspace_id = m.workspace_id AND e.id = m.entity_id
+           JOIN category_override o ON o.workspace_id = m.workspace_id
+             AND o.category_id = m.category_id AND o.entity_id = m.entity_id
+             AND o.kind = 'exclude'`;
+    const where = `WHERE m.workspace_id = ? AND m.category_id = ? ${reach}`;
+    const params = [
+      workspaceId,
+      categoryId,
+      ...(in_catalogs === undefined ? [] : [JSON.stringify(in_catalogs)])
+    ];
+    const items = this.all(
+      `SELECT e.id AS entity_id, e.entity_type_id, e.family_id, o.kind AS override,
+         o.created_at AS overridden_at, o.created_by AS overridden_by
+       ${from} ${where} ORDER BY m.created_at DESC, e.id LIMIT ? OFFSET ?`,
+      [...params, limit, offset],
+      mapMember
+    );
+    const total = this.get(`SELECT COUNT(*) AS total ${from} ${where}`, params, row =>
+      Number(row['total'])
+    );
+    return { items, total: total ?? 0 };
   }
 
   async listPlacements(workspaceId: string, treeCode: string) {

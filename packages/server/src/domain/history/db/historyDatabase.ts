@@ -4,6 +4,7 @@ export const HISTORY_KINDS = [
   'catalog',
   'relation',
   'category',
+  'category_override',
   'identifier',
   'asset',
   'asset_hidden',

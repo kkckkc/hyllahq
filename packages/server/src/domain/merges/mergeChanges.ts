@@ -189,9 +189,19 @@ export const planChanges = (snapshot: MergeSnapshot, choices: Choices) => {
   const codesOf = (id: string) =>
     catalogs.filter(row => row.entity_id === id).map(row => row.catalog_code);
   const addedCatalogs = codesOf(mergedRoot).filter(code => !codesOf(survivorRoot).includes(code));
+  // By the criteria of a smart category the surviving record is in it or not; only a pin moves
+  const moves = ({ entity_id, category }: MergeSnapshot['categories'][number]) =>
+    category.rule === null ||
+    (snapshot.categoryOverrides.some(
+      row => row.entity_id === entity_id && row.category_id === category.id && row.kind === 'pin'
+    ) &&
+      !snapshot.categoryOverrides.some(
+        row => row.entity_id === targetOf(entity_id) && row.category_id === category.id
+      ));
   const addedCategories = categories.filter(
     row =>
       tree.pairs.has(row.entity_id) &&
+      moves(row) &&
       !categories.some(
         other =>
           other.entity_id === targetOf(row.entity_id) && other.category.id === row.category.id

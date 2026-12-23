@@ -1139,6 +1139,42 @@ it('follows what is changed and removed upstream', async () => {
   expect(await shopBlurbs(shirt.id)).toEqual({ '/': 'Shared', 'store/': 'In retail' });
 });
 
+it('pins what is received in a smart category here, and leaves exclusions alone', async () => {
+  await addContent();
+  const id = await connect([ids['shirt']!, ids['cap']!]);
+  await publish(id);
+  const shirt = (await received(ids['shirt']!))!;
+  const smart = async (code: string, status: string) =>
+    (
+      await post(`${shop}/category-trees/ours/categories`, {
+        code,
+        label: code,
+        rule: { entity_type_id: shirt.entity_type_id, status }
+      })
+    ).id;
+  const shirts = await smart('shirts', 'archived');
+  // Excluded here before the same category comes from upstream
+  const tops = await smart('tops', shirt.status);
+  await json(call('DELETE', `${shop}/entities/${shirt.id}/categories/${tops}`));
+  const upstreamTops = (await db.categories.listCategories('default', 'nav')).find(
+    one => one.code === 'tops'
+  )!;
+  await post(`${hq}/entities/${ids['shirt']}/categories`, { category_id: upstreamTops.id });
+  await publish(id);
+  await setMappings(id, mapped);
+  await runJobs();
+  const override = async (category: string) =>
+    (await db.categories.getOverride('shop', category, shirt.id))?.kind ?? null;
+  expect(await shopPlacements(shirt.id)).toEqual(['ours/shirts']);
+  expect(await override(shirts)).toBe('pin');
+  expect(await override(tops)).toBe('exclude');
+
+  await json(call('DELETE', `${hq}/entities/${ids['shirt']}/categories/${ids['shirts']}`));
+  await publish(id);
+  expect(await shopPlacements(shirt.id)).toEqual([]);
+  expect(await override(shirts)).toBeNull();
+});
+
 it('receives new families and their values, and preserves a family chosen locally', async () => {
   const id = await connect([ids['cap']!], false);
   await apply(id, await publish(id));

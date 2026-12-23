@@ -1,6 +1,6 @@
 import { recordAudit, snapshot } from '../audit/auditService';
 import { openChangeSet } from '../history/historyService';
-import { assignCategory, removeCategory, requireManual } from './classificationService';
+import { assignCategory, removeCategory } from './classificationService';
 import { randomUUID } from 'node:crypto';
 import { categoriesContract } from '@hyllahq/api-types/categoriesContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -8,7 +8,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
-import { isViewable, visibleTo } from '../workspace/recordAccess';
+import { isViewable, rightOnRecord, visibleTo } from '../workspace/recordAccess';
 import { localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
 import { catalogReach, reachedSearch } from '../entities/searchReach';
 import { createOrpcHandler } from '../../utils/orpcHandler';
@@ -16,7 +16,7 @@ import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
 import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { categoryPaths } from './categoryPaths';
-import { reconcileCategory } from './smartCategories';
+import { reasonOf, reconcileCategory } from './smartCategories';
 import { wouldCreateCycle } from './categoryTree';
 import type { CategoryDb, CategoryTreeDb } from './db/categoriesDatabase';
 
@@ -85,6 +85,31 @@ export const toCategory = ({ workspace_id, created_at, retired_at, ...category }
   retired: retired_at !== null,
   created_at: created_at.toISOString()
 });
+
+/** The categories a record is in, each with why it is there. */
+export const recordCategories = async (db: DatabaseAdapter, workspace: string, id: string) => {
+  const overrides = new Map(
+    (await db.categories.listOverridesForEntity(workspace, id)).map(row => [
+      row.category_id,
+      row.kind
+    ])
+  );
+  return (await db.categories.listForEntity(workspace, id)).map(category => ({
+    ...toCategory(category),
+    reason: reasonOf(category, overrides.get(category.id) ?? null)
+  }));
+};
+
+/** The smart categories a record is excluded from. */
+export const excludedCategories = async (db: DatabaseAdapter, workspace: string, id: string) => {
+  const excluded = (await db.categories.listOverridesForEntity(workspace, id)).filter(
+    ({ kind }) => kind === 'exclude'
+  );
+  const categories = await Promise.all(
+    excluded.map(({ category_id }) => db.categories.getCategory(workspace, category_id))
+  );
+  return categories.flatMap(category => (category ? [toCategory(category)] : []));
+};
 
 /** The categories of an imported taxonomy only change by importing it again. */
 const requireEditable = async (db: DatabaseAdapter, workspace: string, treeCode: string) => {
@@ -492,19 +517,62 @@ const router = base.router({
       );
       const present = entities.flatMap(entity => (entity ? [entity] : []));
       return (await visibleTo(context.db, context.event.context.access!, present)).map(toEntity);
+    }),
+
+    members: base.categories.members.handler(async ({ input, context }) => {
+      const { db } = context;
+      const { workspace, state, limit, offset } = input;
+      const category = await requireCategory(db, workspace, input.id);
+      const access = context.event.context.access!;
+      const { items, total } = await db.categories.listMembers(workspace, category.id, {
+        state,
+        limit,
+        offset,
+        ...catalogReach(access)
+      });
+      const titles = await db.entities.entityTitles(
+        workspace,
+        items.map(item => item.entity_id),
+        await reachedSearch(db, access, workspace, {})
+      );
+      const families = new Map(
+        (await db.entities.listFamilies(workspace)).map(family => [family.id, family.label])
+      );
+      return {
+        total,
+        items: await Promise.all(
+          items.map(async item => ({
+            id: item.entity_id,
+            title: titles.get(item.entity_id) ?? null,
+            entity_type_id: item.entity_type_id,
+            family_label: families.get(item.family_id) ?? '',
+            reason:
+              state === 'excluded' ? ('excluded' as const) : reasonOf(category, item.override),
+            overridden_at: item.overridden_at?.toISOString() ?? null,
+            overridden_by: item.overridden_by,
+            editable:
+              (await rightOnRecord(db, access, workspace, item.entity_id, 'data.edit')) ===
+              'allowed'
+          }))
+        )
+      };
     })
   },
 
   classification: {
     list: base.classification.list.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      return (await context.db.categories.listForEntity(input.workspace, input.id)).map(toCategory);
+      return recordCategories(context.db, input.workspace, input.id);
+    }),
+
+    exclusions: base.classification.exclusions.handler(async ({ input, context }) => {
+      await requireEntity(context.db, input.workspace, input.id);
+      return excludedCategories(context.db, input.workspace, input.id);
     }),
 
     add: base.classification.add.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
       const category = await requireCategory(context.db, input.workspace, input.category_id);
-      requireManual(category);
       await context.db.core.transaction(async tx => {
         const writer = historyContext(context, input.workspace);
         const changeSet = await openChangeSet(tx, writer);
@@ -515,7 +583,7 @@ const router = base.router({
 
     remove: base.classification.remove.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      requireManual(await requireCategory(context.db, input.workspace, input.category_id));
+      await requireCategory(context.db, input.workspace, input.category_id);
       await context.db.core.transaction(async tx => {
         const writer = historyContext(context, input.workspace);
         const changeSet = await openChangeSet(tx, writer);

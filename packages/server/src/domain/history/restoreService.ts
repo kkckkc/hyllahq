@@ -7,6 +7,8 @@ import {
   recordHiddenChange,
   recordLinkChange
 } from '../assets/assetLinkHistory';
+import { assignCategory, removeCategory } from '../categories/classificationService';
+import { changeOverride, settleMembership } from '../categories/smartCategories';
 import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
 import {
   IdentifierTypeError,
@@ -55,6 +57,8 @@ export const NEWEST = Number.MAX_SAFE_INTEGER;
 const restoreOrder = (change: Net) => {
   if (change.kind === 'asset' && change.old === null) return 0;
   if (change.kind === 'asset_alt') return 2;
+  // The criteria of a smart category see the values as they are restored
+  if (change.kind === 'category' || change.kind === 'category_override') return 3;
   return 1;
 };
 
@@ -81,7 +85,9 @@ const restoreOther = async (
   tx: DatabaseAdapter,
   context: Context & { changeSet: ChangeSetHandle },
   entityId: string,
-  change: Net
+  change: Net,
+  /** Whether only this change is restored, and not a whole version. */
+  single: boolean
 ) => {
   const { workspaceId } = context;
   const old = change.old as Record<string, unknown> | null;
@@ -235,8 +241,19 @@ const restoreOther = async (
       return;
     }
     case 'category': {
-      const category = old ? await tx.categories.getCategory(workspaceId, change.target_key) : null;
+      const category = await tx.categories.getCategory(workspaceId, change.target_key);
       if (old && !category) throw new RestoreError(`Category '${old['code']}' no longer exists`);
+      if (category !== null && category.rule !== null) {
+        // A version is restored with its overrides, and the criteria decide the rest. Asking for
+        // this one placement back is a decision about it, like adding or removing it by hand
+        const placed = (await tx.categories.listForEntity(workspaceId, entityId)).some(
+          existing => existing.id === category.id
+        );
+        if (!single) await settleMembership(tx, context, entityId, category);
+        else if (old) await assignCategory(tx, context, entityId, category);
+        else if (placed) await removeCategory(tx, context, entityId, category.id);
+        return;
+      }
       if (old)
         await tx.categories.addToCategory(workspaceId, entityId, change.target_key, new Date());
       else await tx.categories.removeFromCategory(workspaceId, entityId, change.target_key);
@@ -249,6 +266,16 @@ const restoreOther = async (
           new: change.old
         }
       ]);
+      return;
+    }
+    case 'category_override': {
+      const category = await tx.categories.getCategory(workspaceId, change.target_key);
+      if (old && !category) throw new RestoreError(`Category '${old['code']}' no longer exists`);
+      // A category that is manual by now has no criteria to override
+      if (category === null || category.rule === null) return;
+      const kind = (old as { override: 'pin' | 'exclude' } | null)?.override ?? null;
+      await changeOverride(tx, context, entityId, category, kind);
+      await settleMembership(tx, context, entityId, category);
       return;
     }
     case 'identifier': {
@@ -406,7 +433,7 @@ export const restoreEntity = async (
 
   for (const change of net.sort((a, b) => restoreOrder(a) - restoreOrder(b))) {
     if (change.kind !== 'field' && change.kind !== 'catalog') {
-      await restoreOther(tx, scoped, entityId, change);
+      await restoreOther(tx, scoped, entityId, change, target !== undefined);
     }
   }
   // What a channel is delivered counts towards its rules, for the record and below it

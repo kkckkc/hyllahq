@@ -8,6 +8,14 @@ export const entityCategoriesQuery = (workspace: string, entityId: string) =>
     queryFn: () => api.classification.list({ workspace, id: entityId })
   });
 
+/** The smart categories the record is excluded from. */
+export const entityExclusionsQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    // Under the key of the record's categories, so that a change to those reads this again
+    queryKey: [...entityCategoriesQuery(workspace, entityId).queryKey, 'exclusions'],
+    queryFn: () => api.classification.exclusions({ workspace, id: entityId })
+  });
+
 /** The effective catalogs of the record. */
 export const entityCatalogsQuery = (workspace: string, entityId: string) =>
   queryOptions({

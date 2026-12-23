@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 
 export const categoryTreesQuery = (workspace: string) =>
@@ -31,6 +31,29 @@ export const categoryStatsQuery = (workspace: string, id: string) =>
   queryOptions({
     queryKey: ['categories', workspace, 'stats', id],
     queryFn: () => api.categories.stats({ workspace, id })
+  });
+
+export const MEMBER_PAGE_SIZE = 25;
+
+/** A page of the records in a category and why they are there, or of those excluded from it. */
+export const categoryMembersQuery = (
+  workspace: string,
+  id: string,
+  state: 'included' | 'excluded',
+  page: number
+) =>
+  queryOptions({
+    queryKey: ['categories', workspace, 'members', id, state, page],
+    queryFn: () =>
+      api.categories.members({
+        workspace,
+        id,
+        state,
+        limit: MEMBER_PAGE_SIZE,
+        offset: (page - 1) * MEMBER_PAGE_SIZE
+      }),
+    // Keeps the rows on screen while the next page loads
+    placeholderData: keepPreviousData
   });
 
 export const categorySearchQuery = (workspace: string, tree: string, query: string, limit = 25) =>

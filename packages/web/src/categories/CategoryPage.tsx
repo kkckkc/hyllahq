@@ -11,6 +11,7 @@ import { PageHeader } from '../routes/PageHeader';
 import { CategoryDialog } from './CategoryDialog';
 import { RuleSummary } from './RuleEditor';
 import { categoriesQuery, categoryStatsQuery, categoryTreesQuery } from './categoryQueries';
+import { SmartCategoryProducts } from './SmartCategoryProducts';
 import { CategoryStats } from './CategoryStats';
 import { ancestorIds } from './categoryTreeDraft';
 import { ChannelMappingsCard } from './ChannelMappingsCard';
@@ -148,6 +149,13 @@ export const CategoryPage = ({
         </p>
       )}
       <CategoryStats key={`stats-${category.id}`} categoryId={category.id} />
+      {category.rule && (
+        <SmartCategoryProducts
+          key={`products-${category.id}`}
+          category={category}
+          rule={category.rule}
+        />
+      )}
       {children.length === 0 ? (
         <p className={styles.muted}>{t('categories.noChildCategories')}</p>
       ) : (

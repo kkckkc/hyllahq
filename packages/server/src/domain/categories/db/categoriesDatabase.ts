@@ -37,6 +37,36 @@ export type CategoryDb = {
   created_at: Date;
 };
 
+/** What someone decided for one record of a smart category, whatever its criteria say. */
+export type CategoryOverrideDb = {
+  workspace_id: string;
+  category_id: string;
+  entity_id: string;
+  /** `pin` keeps a record in that does not match; `exclude` keeps one out that does. */
+  kind: 'pin' | 'exclude';
+  created_at: Date;
+  created_by: string | null;
+};
+
+export type CategoryMemberDb = {
+  entity_id: string;
+  entity_type_id: string;
+  family_id: string;
+  /** The override of the record, or null when it is there by the criteria. */
+  override: CategoryOverrideDb['kind'] | null;
+  overridden_at: Date | null;
+  overridden_by: string | null;
+};
+
+export type CategoryMemberFilter = {
+  /** The records in the category, or those excluded from it. */
+  state: 'included' | 'excluded';
+  /** Only records effectively in one of these catalogs. */
+  in_catalogs?: readonly string[];
+  limit: number;
+  offset: number;
+};
+
 export type CategoryMappingDb = {
   workspace_id: string;
   category_id: string;
@@ -95,6 +125,23 @@ export type CategoriesDatabase = {
   ): Promise<void>;
   /** Whether the entity was in the category. */
   removeFromCategory(workspaceId: string, entityId: string, categoryId: string): Promise<boolean>;
+  getOverride(
+    workspaceId: string,
+    categoryId: string,
+    entityId: string
+  ): Promise<CategoryOverrideDb | null>;
+  /** Replaces the override the record has in the category, if any. */
+  setOverride(override: CategoryOverrideDb): Promise<void>;
+  /** Whether there was one. */
+  removeOverride(workspaceId: string, categoryId: string, entityId: string): Promise<boolean>;
+  listOverrides(workspaceId: string, categoryId: string): Promise<CategoryOverrideDb[]>;
+  listOverridesForEntity(workspaceId: string, entityId: string): Promise<CategoryOverrideDb[]>;
+  /** A page of the records in or excluded from a category, newest first; `total` ignores paging. */
+  listMembers(
+    workspaceId: string,
+    categoryId: string,
+    filter: CategoryMemberFilter
+  ): Promise<{ items: CategoryMemberDb[]; total: number }>;
   /** Every placement in the categories of a tree. */
   listPlacements(
     workspaceId: string,

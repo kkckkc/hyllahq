@@ -4,6 +4,9 @@ import type {
   CategoriesDatabase,
   CategoryDb,
   CategoryMappingDb,
+  CategoryMemberDb,
+  CategoryMemberFilter,
+  CategoryOverrideDb,
   CategoryTreeDb,
   TaxonomyUpdateDb
 } from './categoriesDatabase';
@@ -143,6 +146,84 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
       RETURNING category_id
     `.catch(normalizePostgresError);
     return rows.length > 0;
+  }
+
+  async getOverride(workspaceId: string, categoryId: string, entityId: string) {
+    const rows = await this.sql<CategoryOverrideDb[]>`
+      SELECT * FROM category_override
+      WHERE workspace_id = ${workspaceId} AND category_id = ${categoryId}
+        AND entity_id = ${entityId}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async setOverride(override: CategoryOverrideDb) {
+    await this.sql`
+      INSERT INTO category_override ${this.sql(override)}
+      ON CONFLICT (workspace_id, category_id, entity_id) DO UPDATE SET
+        kind = excluded.kind, created_at = excluded.created_at, created_by = excluded.created_by
+    `.catch(normalizePostgresError);
+  }
+
+  async removeOverride(workspaceId: string, categoryId: string, entityId: string) {
+    const rows = await this.sql`
+      DELETE FROM category_override
+      WHERE workspace_id = ${workspaceId} AND category_id = ${categoryId}
+        AND entity_id = ${entityId}
+      RETURNING entity_id
+    `.catch(normalizePostgresError);
+    return rows.length > 0;
+  }
+
+  async listOverrides(workspaceId: string, categoryId: string) {
+    return await this.sql<CategoryOverrideDb[]>`
+      SELECT * FROM category_override
+      WHERE workspace_id = ${workspaceId} AND category_id = ${categoryId}
+      ORDER BY entity_id
+    `.catch(normalizePostgresError);
+  }
+
+  async listOverridesForEntity(workspaceId: string, entityId: string) {
+    return await this.sql<CategoryOverrideDb[]>`
+      SELECT * FROM category_override
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId}
+      ORDER BY category_id
+    `.catch(normalizePostgresError);
+  }
+
+  async listMembers(workspaceId: string, categoryId: string, filter: CategoryMemberFilter) {
+    const { state, in_catalogs, limit, offset } = filter;
+    const { sql } = this;
+    const reach =
+      in_catalogs === undefined
+        ? sql``
+        : sql`AND EXISTS (
+            SELECT 1 FROM effective_catalog_entity ce
+            WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id
+              AND ce.catalog_code = ANY(${[...in_catalogs]}::text[])
+          )`;
+    const members =
+      state === 'included'
+        ? sql`entity_category m
+            JOIN entity e ON e.workspace_id = m.workspace_id AND e.id = m.entity_id
+            LEFT JOIN category_override o ON o.workspace_id = m.workspace_id
+              AND o.category_id = m.category_id AND o.entity_id = m.entity_id`
+        : sql`category_override m
+            JOIN entity e ON e.workspace_id = m.workspace_id AND e.id = m.entity_id
+            JOIN category_override o ON o.workspace_id = m.workspace_id
+              AND o.category_id = m.category_id AND o.entity_id = m.entity_id
+              AND o.kind = 'exclude'`;
+    const where = sql`m.workspace_id = ${workspaceId} AND m.category_id = ${categoryId} ${reach}`;
+    const items = await sql<CategoryMemberDb[]>`
+      SELECT e.id AS entity_id, e.entity_type_id, e.family_id, o.kind AS override,
+        o.created_at AS overridden_at, o.created_by AS overridden_by
+      FROM ${members} WHERE ${where}
+      ORDER BY m.created_at DESC, e.id LIMIT ${limit} OFFSET ${offset}
+    `.catch(normalizePostgresError);
+    const counted = await sql<{ total: string }[]>`
+      SELECT COUNT(*) AS total FROM ${members} WHERE ${where}
+    `.catch(normalizePostgresError);
+    return { items: [...items], total: Number(counted[0]?.total ?? 0) };
   }
 
   async listPlacements(workspaceId: string, treeCode: string) {

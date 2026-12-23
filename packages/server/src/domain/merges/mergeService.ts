@@ -9,6 +9,7 @@ import { removeLink } from '../assets/assetLinkService';
 import { recordHiddenChange, recordLinkChange } from '../assets/assetLinkHistory';
 import { recordAudit } from '../audit/auditService';
 import { categoryChange } from '../categories/categoryHistory';
+import { changeOverride, settleMembership } from '../categories/smartCategories';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { entityState, recordEntityEvent } from '../entities/entityAudit';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
@@ -342,6 +343,20 @@ const applyCategories = async (tx: DatabaseAdapter, context: Context, snapshot: 
   for (const { entity_id, category } of snapshot.categories) {
     const target = snapshot.tree.pairs.get(entity_id);
     if (target === undefined) continue;
+    if (category.rule !== null) {
+      const overrideOf = (id: string) =>
+        snapshot.categoryOverrides.find(
+          row => row.entity_id === id && row.category_id === category.id
+        );
+      await tx.categories.removeFromCategory(context.workspaceId, entity_id, category.id);
+      await recordHistory(tx, context.changeSet, [categoryChange(entity_id, category, true)]);
+      // A pin moves along, unless it was decided for the target itself
+      if (overrideOf(entity_id)?.kind === 'pin' && !overrideOf(target)) {
+        await changeOverride(tx, context, target, category, 'pin');
+      }
+      await settleMembership(tx, context, target, category);
+      continue;
+    }
     // In an imported taxonomy a record has one category, so the target keeps its own
     const external = externalTrees.has(category.tree_code);
     const held = snapshot.categories.some(

@@ -72,6 +72,34 @@ export const categorySchema = z.object({
   created_at: z.string()
 });
 
+export const categoryReasonSchema = z
+  .enum(['manual', 'rule', 'pinned'])
+  .describe(
+    'Why a record is in the category: placed by hand, matching the criteria of a smart category, or pinned in a smart category whatever its criteria say'
+  );
+
+export type CategoryReason = z.infer<typeof categoryReasonSchema>;
+
+/** A category as one record is in it. */
+export const recordCategorySchema = categorySchema.extend({ reason: categoryReasonSchema });
+
+export type RecordCategory = z.infer<typeof recordCategorySchema>;
+
+const categoryMemberSchema = z.object({
+  id: z.string(),
+  title: z.string().nullable().describe('The first text value; null when none'),
+  entity_type_id: z.string(),
+  family_label: z.string(),
+  reason: z
+    .enum([...categoryReasonSchema.options, 'excluded'])
+    .describe('Why the record is in the category, or `excluded` for one that is kept out of it'),
+  overridden_at: z.string().nullable().describe('When the record was pinned or excluded'),
+  overridden_by: z.string().nullable().describe('The id of the user who pinned or excluded it'),
+  editable: z.boolean().describe('Whether the caller may change the categories of the record')
+});
+
+export type CategoryMember = z.infer<typeof categoryMemberSchema>;
+
 const categoryWithPathSchema = categorySchema.extend({
   path: z.array(z.string()).describe('The labels from the root down to the category'),
   path_ids: z.array(z.string()).describe('The ids of the categories in `path`, in the same order')
@@ -290,7 +318,23 @@ export const categoriesContract = {
         path: '/workspaces/{workspace}/categories/{id}/entities'
       })
       .input(categoryParams)
-      .output(z.array(entitySchema))
+      .output(z.array(entitySchema)),
+    members: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/categories/{id}/members',
+        description:
+          'The records placed in the category itself and why, or those excluded from a smart category, as far as the user may see them; newest first'
+      })
+      .input(
+        categoryParams.extend({
+          state: z.enum(['included', 'excluded']).default('included'),
+          limit: z.coerce.number().int().min(1).max(100).default(25),
+          offset: z.coerce.number().int().min(0).default(0)
+        })
+      )
+      .output(z.object({ items: z.array(categoryMemberSchema), total: z.number().int() }))
   },
   classification: {
     list: oc
@@ -300,6 +344,15 @@ export const categoriesContract = {
         path: '/workspaces/{workspace}/entities/{id}/categories'
       })
       .input(entityParams)
+      .output(z.array(recordCategorySchema)),
+    exclusions: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/category-exclusions',
+        description: 'The smart categories the entity is excluded from, whatever their criteria say'
+      })
+      .input(entityParams)
       .output(z.array(categorySchema)),
     add: oc
       .meta(access({ capability: 'data.edit', entity: ['id'] }))
@@ -307,7 +360,7 @@ export const categoriesContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/categories',
         description:
-          'Places the entity in a category; it can be in many, in one or several trees. Refused for a smart category'
+          'Places the entity in a category; it can be in many, in one or several trees. In a smart category an entity that does not match the criteria is pinned, and one that was excluded no longer is'
       })
       .input(entityParams.extend({ category_id: z.string() }))
       .output(categorySchema),
@@ -316,7 +369,8 @@ export const categoriesContract = {
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/entities/{id}/categories/{category_id}',
-        description: 'Refused for a smart category, whose records follow its criteria'
+        description:
+          'In a smart category an entity that matches the criteria is excluded, and one that was pinned no longer is'
       })
       .input(entityParams.extend({ category_id: z.string() }))
       .output(ok)

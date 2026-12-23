@@ -302,8 +302,13 @@
         catalog, text and attribute values) instead of being picked by hand. The dialog shows the criteria in words and how many
         records match now with a few of them listed, and records join and leave within a few minutes of a change. Smart categories count
         in the tree, filters, channel mappings and exports like manual ones, and are marked "By rule" on a
-        record. Records cannot be added to or removed from one by hand, and a rule cannot use categories.
-        Changing the rule is audited. Imported taxonomies stay manual.
+        record. A rule cannot use categories. Changing the rule is audited. Imported taxonomies stay manual.
+      - @id:hh.model.category-trees.smart-category-overrides
+        Users who may edit a record can override the criteria of a smart category for it: adding a record that does
+        not match pins it, and removing one that does excludes it. The category page lists its records with why each
+        is there (by rule or pinned) and those excluded, which can be restored; a record's categories show the same.
+        Imports, approved proposals, accepted AI suggestions and received publications pin too. Overrides survive
+        changes to the criteria, are in the history of the record, and go when the category is made manual.
 
     - @id:hh.model.external-taxonomies
       Channel-specific category structures can be imported from retailers and kept up to date.

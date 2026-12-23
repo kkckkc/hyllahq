@@ -333,6 +333,101 @@ for (const { driver, create, skip } of databases) {
       expect(await db.categories.listForEntity('default', placed)).toEqual([]);
     });
 
+    it('keeps one override per record and category, until either is deleted', async () => {
+      await tree('master', 'master');
+      const sale = await category('master', 'sale');
+      const other = await category('master', 'other');
+      const [first, second] = [await entity(), await entity()];
+      const override = (category_id: string, entity_id: string, kind: 'pin' | 'exclude') =>
+        db.categories.setOverride({
+          workspace_id: 'default',
+          category_id,
+          entity_id,
+          kind,
+          created_at: now,
+          created_by: 'someone'
+        });
+      await override(sale, first, 'pin');
+      await override(sale, first, 'exclude');
+      await override(sale, second, 'pin');
+      await override(other, first, 'pin');
+
+      expect(await db.categories.getOverride('default', sale, first)).toEqual({
+        workspace_id: 'default',
+        category_id: sale,
+        entity_id: first,
+        kind: 'exclude',
+        created_at: now,
+        created_by: 'someone'
+      });
+      expect(await db.categories.getOverride('default', other, second)).toBeNull();
+      expect(await db.categories.listOverrides('default', sale)).toHaveLength(2);
+      expect(await db.categories.listOverridesForEntity('default', first)).toHaveLength(2);
+      expect(await codeOf(override(sale, randomUUID(), 'pin'))).toBe('foreign');
+
+      expect(await db.categories.removeOverride('default', sale, second)).toBe(true);
+      expect(await db.categories.removeOverride('default', sale, second)).toBe(false);
+      expect(await db.categories.deleteCategory('default', other)).toBe(true);
+      expect(await db.categories.listOverridesForEntity('default', first)).toHaveLength(1);
+      expect(await db.entities.deleteEntity('default', first)).toBe(true);
+      expect(await db.categories.listOverrides('default', sale)).toEqual([]);
+    });
+
+    it('pages through members and exclusions, within the catalogs asked for', async () => {
+      await tree('master', 'master');
+      const sale = await category('master', 'sale');
+      const [old, recent, out] = [await entity(), await entity(), await entity()];
+      await db.categories.addToCategory('default', old, sale, new Date(1000));
+      await db.categories.addToCategory('default', recent, sale, new Date(2000));
+      for (const [entity_id, kind] of [
+        [recent, 'pin'],
+        [out, 'exclude']
+      ] as const) {
+        await db.categories.setOverride({
+          workspace_id: 'default',
+          category_id: sale,
+          entity_id,
+          kind,
+          created_at: now,
+          created_by: null
+        });
+      }
+      const page = (state: 'included' | 'excluded', offset = 0, in_catalogs?: string[]) =>
+        db.categories.listMembers('default', sale, { state, limit: 1, offset, in_catalogs });
+
+      expect(await page('included')).toEqual({
+        total: 2,
+        items: [
+          {
+            entity_id: recent,
+            entity_type_id: entityTypeId,
+            family_id: familyId,
+            override: 'pin',
+            overridden_at: now,
+            overridden_by: null
+          }
+        ]
+      });
+      expect(await page('included', 1)).toMatchObject({
+        total: 2,
+        items: [{ entity_id: old, override: null, overridden_at: null }]
+      });
+      expect(await page('excluded')).toMatchObject({ total: 1, items: [{ entity_id: out }] });
+
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code: 'sweden',
+        label: 'Sweden',
+        created_at: now
+      });
+      await db.catalogs.addToCatalog('default', old, 'sweden', now);
+      expect(await page('included', 0, ['sweden'])).toMatchObject({
+        total: 1,
+        items: [{ entity_id: old }]
+      });
+      expect(await page('excluded', 0, ['sweden'])).toEqual({ total: 0, items: [] });
+    });
+
     it('refuses to delete what is still referenced', async () => {
       await tree('google');
       const parent = await category('google', 'parent');

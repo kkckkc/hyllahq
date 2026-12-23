@@ -13,7 +13,7 @@ export const HISTORY_GROUPS: {
   { key: 'values', kinds: ['value'], title: () => t('common.values') },
   {
     key: 'classification',
-    kinds: ['catalog', 'category', 'relation'],
+    kinds: ['catalog', 'category', 'category_override', 'relation'],
     title: () => t('catalog.classification')
   },
   {
