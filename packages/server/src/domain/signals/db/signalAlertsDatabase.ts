@@ -22,6 +22,8 @@ export type SignalAlertStateDb = {
   /** The market of the signal; '' for the whole channel. */
   locale: string;
   breached: boolean;
+  /** For a relative change, the value before it, while the record is in the problem. */
+  baseline: number | null;
   /** YYYY-MM-DD of the signal judged. */
   date: string;
 };

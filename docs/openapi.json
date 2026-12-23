@@ -92657,6 +92657,42 @@
                             "type": "object",
                             "properties": {
                               "type": {
+                                "const": "drop_percent"
+                              },
+                              "percent": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "description": "Crossed when the signal is worse than the previous value by at least this percentage of it; at most 100 where lower is worse"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "percent"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "drop_places"
+                              },
+                              "places": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "exclusiveMinimum": 0,
+                                "description": "Crossed when the search rank is at least this many places worse than before"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "places"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
                                 "const": "statuses"
                               },
                               "statuses": {
@@ -92790,6 +92826,42 @@
                             "type": "object",
                             "properties": {
                               "type": {
+                                "const": "drop_percent"
+                              },
+                              "percent": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "description": "Crossed when the signal is worse than the previous value by at least this percentage of it; at most 100 where lower is worse"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "percent"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "drop_places"
+                              },
+                              "places": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "exclusiveMinimum": 0,
+                                "description": "Crossed when the search rank is at least this many places worse than before"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "places"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
                                 "const": "statuses"
                               },
                               "statuses": {
@@ -92896,6 +92968,42 @@
                           "required": [
                             "type",
                             "value"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "drop_percent"
+                            },
+                            "percent": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "description": "Crossed when the signal is worse than the previous value by at least this percentage of it; at most 100 where lower is worse"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "percent"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "drop_places"
+                            },
+                            "places": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "exclusiveMinimum": 0,
+                              "description": "Crossed when the search rank is at least this many places worse than before"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "places"
                           ]
                         },
                         {
@@ -93106,6 +93214,42 @@
                             "type": "object",
                             "properties": {
                               "type": {
+                                "const": "drop_percent"
+                              },
+                              "percent": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "description": "Crossed when the signal is worse than the previous value by at least this percentage of it; at most 100 where lower is worse"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "percent"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "drop_places"
+                              },
+                              "places": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "exclusiveMinimum": 0,
+                                "description": "Crossed when the search rank is at least this many places worse than before"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "places"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
                                 "const": "statuses"
                               },
                               "statuses": {
@@ -93212,6 +93356,42 @@
                           "required": [
                             "type",
                             "value"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "drop_percent"
+                            },
+                            "percent": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "description": "Crossed when the signal is worse than the previous value by at least this percentage of it; at most 100 where lower is worse"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "percent"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "drop_places"
+                            },
+                            "places": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "exclusiveMinimum": 0,
+                              "description": "Crossed when the search rank is at least this many places worse than before"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "places"
                           ]
                         },
                         {

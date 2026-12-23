@@ -267,6 +267,81 @@ describe('signal alerts', () => {
     expect(await inbox(reader.id)).toHaveLength(2);
   });
 
+  it('tells about a drop once until the value is back near what it was before', async () => {
+    const reader = await userWith('reader', [{ role: 'viewer' }]);
+    await ok('POST', rulesPath, {
+      rule: {
+        kind: 'content_score',
+        locale: null,
+        condition: { type: 'drop_percent', percent: 20 },
+        user_ids: [reader.id],
+        enabled: true
+      }
+    });
+    const report = async (value: number, day: number) => {
+      await ok('POST', `${base}/channels/web/signals`, {
+        signals: [{ entity_id: product, date: `2026-03-0${day}`, kind: 'content_score', value }]
+      });
+      return (await inbox(reader.id)).length;
+    };
+    expect(await report(100, 1)).toBe(0);
+    expect(await report(75, 2)).toBe(1);
+    expect((await inbox(reader.id))[0]?.params).toMatchObject({ previous: 100, value: 75 });
+    // Neither staying low, on the same day or a new one, nor falling further
+    expect(await report(75, 2)).toBe(1);
+    expect(await report(75, 3)).toBe(1);
+    expect(await report(50, 4)).toBe(1);
+    // Better than the day before, but not back
+    expect(await report(80, 5)).toBe(1);
+    expect(await report(85, 6)).toBe(1);
+    expect(await report(60, 7)).toBe(2);
+    expect((await inbox(reader.id)).map(item => item.params)).toContainEqual(
+      expect.objectContaining({ previous: 85, value: 60 })
+    );
+  });
+
+  it('tells about a search rank that falls so many places', async () => {
+    const reader = await userWith('reader', [{ role: 'viewer' }]);
+    await ok('POST', rulesPath, {
+      rule: {
+        kind: 'search_rank',
+        locale: null,
+        condition: { type: 'drop_places', places: 5 },
+        user_ids: [reader.id],
+        enabled: true
+      }
+    });
+    const report = async (value: number, date: string) => {
+      await ok('POST', `${base}/channels/web/signals`, {
+        signals: [{ entity_id: product, date, kind: 'search_rank', value }]
+      });
+      return (await inbox(reader.id)).length;
+    };
+    expect(await report(3, '2026-03-01')).toBe(0);
+    expect(await report(7, '2026-03-02')).toBe(0);
+    expect(await report(12, '2026-03-03')).toBe(1);
+  });
+
+  it('measures against the previous value when an absolute rule is made relative', async () => {
+    const reader = await userWith('reader', [{ role: 'viewer' }]);
+    const rule = {
+      kind: 'rating',
+      locale: null,
+      condition: { type: 'threshold', value: 4 },
+      user_ids: [reader.id],
+      enabled: true
+    };
+    const saved = await ok<Rule>('POST', rulesPath, { rule });
+    await ok('POST', `${base}/channels/web/signals`, { signals: [rating(3, '2026-03-01')] });
+    await ok('PUT', `${rulesPath}/${saved.id}`, {
+      rule: { ...rule, condition: { type: 'drop_percent', percent: 20 } }
+    });
+    await ok('POST', `${base}/channels/web/signals`, { signals: [rating(3, '2026-03-02')] });
+    expect(await inbox(reader.id)).toHaveLength(1);
+    await ok('POST', `${base}/channels/web/signals`, { signals: [rating(2, '2026-03-03')] });
+    expect(await inbox(reader.id)).toHaveLength(2);
+  });
+
   it('tells about many products at once in one notification', async () => {
     const reader = await userWith('reader', [{ role: 'viewer' }]);
     await addRule({
@@ -334,6 +409,13 @@ describe('signal alerts', () => {
     expect(
       (await addRule({ ...rule, condition: { type: 'statuses', statuses: ['live'] } })).status
     ).toBe(400);
+    for (const condition of [
+      { type: 'drop_places', places: 5 },
+      { type: 'drop_percent', percent: 0 },
+      { type: 'drop_percent', percent: 101 }
+    ]) {
+      expect((await addRule({ ...rule, condition })).status).toBe(400);
+    }
     expect((await addRule({ ...rule, locale: 'xx' })).status).toBe(400);
     expect((await addRule({ ...rule, user_ids: ['nobody'] })).status).toBe(400);
 

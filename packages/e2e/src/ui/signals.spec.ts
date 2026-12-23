@@ -48,3 +48,30 @@ test('shows what a channel reports on the record and filters the list by it', as
   await page.getByRole('button', { name: /Web shop · Rating/ }).click();
   await expect(page).not.toHaveURL(/signalChannel/);
 });
+
+test('sets alerts on a drop from the previous value', async ({ page }) => {
+  await page.goto('/default/channels');
+  await page
+    .getByRole('row', { name: /Web shop/ })
+    .getByRole('button', { name: 'Alerts', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Alerts for Web shop' });
+  const choice = (option: string) =>
+    dialog.locator('select').filter({ has: page.locator(`option[value="${option}"]`) });
+
+  await choice('search_rank').selectOption('search_rank');
+  await choice('percent').selectOption('places');
+  await dialog.getByRole('spinbutton', { name: 'Alert when it falls by (places)' }).fill('5');
+  await dialog.getByRole('checkbox').first().click();
+  await dialog.getByRole('button', { name: 'Add alert' }).click();
+  await expect(dialog.getByRole('row', { name: /Search rank.*Falls 5 places/ })).toBeVisible();
+
+  // Places are for search rank only
+  await choice('search_rank').selectOption('content_score');
+  await expect(choice('percent')).toHaveValue('value');
+  await choice('percent').selectOption('percent');
+  await dialog.getByRole('spinbutton', { name: 'Alert when it drops by (%)' }).fill('20');
+  await dialog.getByRole('checkbox').first().click();
+  await dialog.getByRole('button', { name: 'Add alert' }).click();
+  await expect(dialog.getByRole('row', { name: /Content score.*Drops by 20%/ })).toBeVisible();
+});

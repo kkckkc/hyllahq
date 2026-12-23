@@ -135,6 +135,7 @@ export const en = {
     signalStatus_suppressed: 'suppressed',
     signalStatus_missing: 'missing',
     signalAlert: '{{record}}: {{kind}} is {{value}} in {{channel}}',
+    signalAlertChange: '{{record}}: {{kind}} went from {{previous}} to {{value}} in {{channel}}',
     signalAlertBody: 'Open the record to see how it has developed.',
     signalAlertMany_other: '{{count, num}} records in {{channel}} have a worse {{kind}}',
     signalAlertManyBody: 'Open the first record, or filter the record list on the signal.'

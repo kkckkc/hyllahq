@@ -18,22 +18,40 @@ const logger = createLogger('signal-alerts');
 /** Up to this many records in a rule are told about one by one; more are told about together. */
 export const SIGNAL_ALERT_GROUP_FROM = 6;
 
-/** Whether a signal is a problem under a condition: on the worse side of a threshold, or a status. */
+/** Allows for the rounding of decimals, so that 4 to 3.6 is a drop of 10%. */
+const TOLERANCE = 1e-9;
+
+/**
+ * Whether a signal is a problem under a condition: on the worse side of a threshold, so much worse
+ * than the reference, or a status. Without a reference there is no change to judge.
+ */
 export const isInProblem = (
   kind: SignalKind,
   condition: SignalAlertCondition,
-  value: number | string
+  value: number | string,
+  reference: number | null = null
 ) => {
   if (condition.type === 'statuses') {
     return typeof value === 'string' && (condition.statuses as string[]).includes(value);
   }
   if (typeof value !== 'number') return false;
-  return isHigherWorse(kind) ? value > condition.value : value < condition.value;
+  if (condition.type === 'threshold') {
+    return isHigherWorse(kind) ? value > condition.value : value < condition.value;
+  }
+  if (reference === null) return false;
+  const worsened = isHigherWorse(kind) ? value - reference : reference - value;
+  const limit =
+    condition.type === 'drop_places' ? condition.places : (reference * condition.percent) / 100;
+  return worsened > 0 && worsened >= limit - TOLERANCE;
 };
 
 const signalValueOf = (signal: ChannelSignalDb) => (signal.value_number ?? signal.value_text)!;
 
-type Crossing = { rule: SignalAlertRuleDb; signal: ChannelSignalDb };
+const isRelative = (condition: SignalAlertCondition) =>
+  condition.type === 'drop_percent' || condition.type === 'drop_places';
+
+/** A record that came into the problem, with the value before when the rule is about a change. */
+type Crossing = { rule: SignalAlertRuleDb; signal: ChannelSignalDb; previous: number | null };
 
 /**
  * Judges the records of a report against the rules of the channel and tells those chosen about
@@ -59,22 +77,22 @@ export const evaluateSignalAlerts = async (
     if (!rules.some(rule => rule.kind === signal.kind)) continue;
     candidates.set(JSON.stringify([signal.entity_id, signal.locale, signal.kind]), signal);
   }
-  const latest: ChannelSignalDb[] = [];
+  const latest: { signal: ChannelSignalDb; previous: number | null }[] = [];
   for (const signal of candidates.values()) {
     const { items } = await db.signals.listSignals(
       workspaceId,
       signal.entity_id,
       { channelCode: channel, locale: signal.locale, kind: signal.kind },
-      { limit: 1, offset: 0 }
+      { limit: 2, offset: 0 }
     );
-    if (items[0]) latest.push(items[0]);
+    if (items[0]) latest.push({ signal: items[0], previous: items[1]?.value_number ?? null });
   }
 
   const states = new Map(
     (
       await db.signalAlerts.listAlertStates(
         rules.map(rule => rule.id),
-        [...new Set(latest.map(signal => signal.entity_id))]
+        [...new Set(latest.map(({ signal }) => signal.entity_id))]
       )
     ).map(state => [JSON.stringify([state.rule_id, state.entity_id, state.locale]), state])
   );
@@ -82,20 +100,32 @@ export const evaluateSignalAlerts = async (
   const saved: SignalAlertStateDb[] = [];
   const crossings: Crossing[] = [];
   for (const rule of rules) {
-    for (const signal of latest) {
+    for (const { signal, previous } of latest) {
       if (signal.kind !== rule.kind) continue;
       if (rule.locale !== null && rule.locale !== signal.locale) continue;
-      const breached = isInProblem(rule.kind, rule.condition, signalValueOf(signal));
       const before = states.get(JSON.stringify([rule.id, signal.entity_id, signal.locale]));
-      if (before?.breached === breached && before.date === signal.date) continue;
+      // In the problem it is measured against the value before it, so that staying low is no recovery
+      const reference = isRelative(rule.condition)
+        ? ((before?.breached ? before.baseline : null) ?? previous)
+        : null;
+      const breached = isInProblem(rule.kind, rule.condition, signalValueOf(signal), reference);
+      const baseline = breached ? reference : null;
+      if (
+        before?.breached === breached &&
+        before.date === signal.date &&
+        before.baseline === baseline
+      ) {
+        continue;
+      }
       saved.push({
         rule_id: rule.id,
         entity_id: signal.entity_id,
         locale: signal.locale,
         breached,
+        baseline,
         date: signal.date
       });
-      if (breached && !before?.breached) crossings.push({ rule, signal });
+      if (breached && !before?.breached) crossings.push({ rule, signal, previous: reference });
     }
   }
   await db.signalAlerts.saveAlertStates(saved);
@@ -144,7 +174,7 @@ const tell = async (
 
   const grouped = visible.length >= SIGNAL_ALERT_GROUP_FROM;
   for (const crossing of grouped ? [visible[0]!] : visible) {
-    const { rule, signal } = crossing;
+    const { rule, signal, previous } = crossing;
     const reach = await valueReachesOf(db, access, workspaceId, [signal.entity_id]);
     const title = (await readTitles(db, workspaceId, [signal.entity_id], reach)).get(
       signal.entity_id
@@ -155,6 +185,7 @@ const tell = async (
       channel: channelName,
       kind: signal.kind,
       value: signalValueOf(signal),
+      ...(previous === null ? {} : { previous }),
       count: grouped ? visible.length : 1
     };
     await notify(db, {

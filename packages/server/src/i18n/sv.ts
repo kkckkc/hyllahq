@@ -140,6 +140,7 @@ export const sv: Translation<typeof en> = {
     signalStatus_suppressed: 'dold',
     signalStatus_missing: 'saknas',
     signalAlert: '{{record}}: {{kind}} är {{value}} i {{channel}}',
+    signalAlertChange: '{{record}}: {{kind}} gick från {{previous}} till {{value}} i {{channel}}',
     signalAlertBody: 'Öppna posten för att se hur den har utvecklats.',
     signalAlertMany_other: '{{count, num}} poster i {{channel}} har sämre {{kind}}',
     signalAlertManyBody: 'Öppna den första posten, eller filtrera postlistan på signalen.'

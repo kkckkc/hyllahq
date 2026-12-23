@@ -1,16 +1,35 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
-import { listingStatusSchema, signalKindSchema } from './signalsContract';
+import { isHigherWorse, listingStatusSchema, signalKindSchema } from './signalsContract';
 
 /**
  * When a signal counts as a problem: a number on the worse side of the threshold (worse is lower,
- * but higher for search rank and return rate), or a listing status among those named.
+ * but higher for search rank and return rate), a number that much worse than the one before, or a
+ * listing status among those named. After a relative change the record has recovered when it is
+ * back within the limit of the value it had before the change.
  */
 export const signalAlertConditionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('threshold'),
     value: z.number().describe('Crossed when the signal is worse than this')
+  }),
+  z.object({
+    type: z.literal('drop_percent'),
+    percent: z
+      .number()
+      .positive()
+      .describe(
+        'Crossed when the signal is worse than the previous value by at least this percentage of it; at most 100 where lower is worse'
+      )
+  }),
+  z.object({
+    type: z.literal('drop_places'),
+    places: z
+      .number()
+      .int()
+      .positive()
+      .describe('Crossed when the search rank is at least this many places worse than before')
   }),
   z.object({
     type: z.literal('statuses'),
@@ -19,11 +38,26 @@ export const signalAlertConditionSchema = z.discriminatedUnion('type', [
 ]);
 export type SignalAlertCondition = z.infer<typeof signalAlertConditionSchema>;
 
-/** Whether the condition fits the kind: statuses for listing_status and a threshold for the rest. */
+/**
+ * Whether the condition fits the kind: statuses for listing_status, places for search_rank, and a
+ * threshold or a percentage for every kind but listing_status. What is worse when lower cannot drop
+ * by more than all of it.
+ */
 export const conditionFitsKind = (
   kind: z.infer<typeof signalKindSchema>,
   condition: SignalAlertCondition
-) => (kind === 'listing_status') === (condition.type === 'statuses');
+) => {
+  switch (condition.type) {
+    case 'statuses':
+      return kind === 'listing_status';
+    case 'drop_places':
+      return kind === 'search_rank';
+    case 'drop_percent':
+      return kind !== 'listing_status' && (isHigherWorse(kind) || condition.percent <= 100);
+    case 'threshold':
+      return kind !== 'listing_status';
+  }
+};
 
 const ruleSettings = {
   kind: signalKindSchema,
@@ -40,7 +74,8 @@ const ruleSettings = {
 export const signalAlertRuleInputSchema = z
   .object(ruleSettings)
   .refine(rule => conditionFitsKind(rule.kind, rule.condition), {
-    message: 'Use statuses for listing_status and a threshold for the other kinds'
+    message:
+      'Use statuses for listing_status, and a threshold or drop_percent (at most 100 where lower is worse) for the other kinds; drop_places is for search_rank only'
   });
 export type SignalAlertRuleInput = z.infer<typeof signalAlertRuleInputSchema>;
 
