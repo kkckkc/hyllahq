@@ -1,8 +1,10 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
-import { bulkSelectionSchema } from './bulkActionsContract';
+import { BULK_ACTION_MAX_RECORDS } from './bulkActionsContract';
+import { entitySearchFilterSchema } from './entitiesContract';
 import { modelChangeSchema, modelImportReportSchema } from './modelTransferContract';
+import { savedViewSchema } from './savedViewsContract';
 
 /** The job types of capturing a version and of applying it; both are followed on the Jobs page. */
 export const PUBLICATION_CAPTURE_JOB_TYPE = 'workspace-publication.capture';
@@ -10,6 +12,8 @@ export const PUBLICATION_APPLY_JOB_TYPE = 'workspace-publication.apply';
 
 /** The most records a preview names. */
 export const PUBLICATION_PREVIEW_TITLES = 50;
+/** The most records a preview reads the content of, to tell which have changed or are referred to. */
+export const PUBLICATION_PREVIEW_CONTENT = 1000;
 /** The most record errors that are listed for a version. */
 export const PUBLICATION_LISTED_ERRORS = 100;
 
@@ -50,6 +54,37 @@ export const publicationVersionSchema = z.object({
   })
 });
 
+const selectionFields = {
+  entity_type_id: z.string(),
+  ids: z.array(z.string()).min(1).max(BULK_ACTION_MAX_RECORDS).optional(),
+  filter: entitySearchFilterSchema
+    .optional()
+    .describe('Search criteria; the records are those that match when a version is made'),
+  view_id: z
+    .string()
+    .optional()
+    .describe(
+      'A saved view shared with the workspace, whose criteria are followed as they are when a version is made'
+    )
+};
+
+/** The records of one type to publish: those named, or those that match when a version is made. */
+export const publicationSelectionSchema = z
+  .object(selectionFields)
+  .refine(
+    ({ ids, filter, view_id }) =>
+      [ids, filter, view_id].filter(given => given !== undefined).length === 1,
+    { message: 'Give either ids, filter or view_id' }
+  );
+
+const savedSelectionSchema = z.object({
+  ...selectionFields,
+  view: z
+    .object({ name: z.string(), filter: savedViewSchema.shape.query })
+    .nullable()
+    .describe('The view followed; null for other selections and when it can no longer be used')
+});
+
 const titledRecordSchema = z.object({ id: z.string(), title: z.string().nullable() });
 
 export const publicationStructurePreviewSchema = z.object({
@@ -80,7 +115,13 @@ const publicationFields = {
 export const workspacePublicationSchema = z.object({
   ...publicationFields,
   target_workspace: z.string(),
-  selections: z.array(bulkSelectionSchema),
+  selections: z.array(savedSelectionSchema),
+  withdraw_unmatched: z
+    .boolean()
+    .describe(
+      'Whether records that stop matching the criteria are withdrawn. Otherwise they stay in the ' +
+        'receiving workspace as last received'
+    ),
   withdrawn: z
     .array(titledRecordSchema)
     .describe('Records held back although the selection has them, with everything below them')
@@ -123,13 +164,20 @@ const params = workspaceParam.extend({ id: z.string() });
 const versionParams = params.extend({ version: z.coerce.number().int().positive() });
 const name = z.string().trim().min(1).max(200);
 const selections = z
-  .array(bulkSelectionSchema)
+  .array(publicationSelectionSchema)
   .max(50)
   .refine(
     list => new Set(list.map(selection => selection.entity_type_id)).size === list.length,
     'Give one selection for each entity type'
   );
 const recordIds = z.array(z.string()).min(1).max(1000);
+const referencedCount = z
+  .number()
+  .int()
+  .nullable()
+  .describe(
+    `Records that come along because others refer to them. Null when more than ${PUBLICATION_PREVIEW_CONTENT} are published`
+  );
 const ok = z.object({ ok: z.boolean() });
 
 const schemaAccess = access({ capability: 'schema.edit' });
@@ -158,7 +206,12 @@ export const workspacePublicationsContract = {
           'the other workspace exists is not told'
       })
       .input(
-        workspaceParam.extend({ target_workspace: z.string().min(1).max(40), name, selections })
+        workspaceParam.extend({
+          target_workspace: z.string().min(1).max(40),
+          name,
+          selections,
+          withdraw_unmatched: z.boolean().default(false)
+        })
       )
       .output(workspacePublicationSchema),
     update: oc
@@ -168,7 +221,13 @@ export const workspacePublicationsContract = {
         path: '/workspaces/{workspace}/publications/{id}',
         description: 'Changes the name and selections, which the next version is made from'
       })
-      .input(params.extend({ name, selections }))
+      .input(
+        params.extend({
+          name,
+          selections,
+          withdraw_unmatched: z.boolean().optional().describe('Unchanged when left out')
+        })
+      )
       .output(workspacePublicationSchema),
     offer: oc
       .meta(personAccess)
@@ -190,6 +249,28 @@ export const workspacePublicationsContract = {
       })
       .input(params)
       .output(ok),
+    previewSelection: oc
+      .meta(schemaAccess)
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/publications/preview-selection',
+        description: 'What a selection that is not saved yet would publish now. Changes nothing'
+      })
+      .input(workspaceParam.extend({ selection: publicationSelectionSchema }))
+      .output(
+        z.object({
+          matched: z.number().int().describe('Records that are named or match now'),
+          not_active: z
+            .number()
+            .int()
+            .describe('Those left out as they, or a record above them, are not active'),
+          variant_relatives: z
+            .number()
+            .int()
+            .describe('Variant parents and variants that come along'),
+          referenced: referencedCount
+        })
+      ),
     preview: oc
       .meta(schemaAccess)
       .route({
@@ -203,6 +284,18 @@ export const workspacePublicationsContract = {
         z.object({
           records: z.number().int(),
           added: z.number().int(),
+          updated: z
+            .number()
+            .int()
+            .nullable()
+            .describe(
+              `Records with other content than in the latest version. Null when more than ${PUBLICATION_PREVIEW_CONTENT} are published`
+            ),
+          referenced: referencedCount,
+          kept: z
+            .number()
+            .int()
+            .describe('Records that stopped matching and stay as they were last received'),
           withdrawn: z.number().int(),
           withdrawn_records: z.array(titledRecordSchema),
           structure_changes: publicationStructurePreviewSchema
@@ -321,6 +414,10 @@ export const workspacePublicationsContract = {
             .describe('Attributes that have another type here; their values are skipped'),
           added: z.number().int(),
           existing: z.number().int(),
+          updated: z
+            .number()
+            .int()
+            .describe('Those already here with other content than was last received'),
           withdrawn: z.number().int(),
           withdrawn_records: z.array(titledRecordSchema),
           structure_changes: publicationStructurePreviewSchema,
@@ -370,6 +467,7 @@ export const workspacePublicationsContract = {
   }
 };
 
+export type PublicationSelection = z.infer<typeof publicationSelectionSchema>;
 export type WorkspacePublication = z.infer<typeof workspacePublicationSchema>;
 export type WorkspaceSubscription = z.infer<typeof workspaceSubscriptionSchema>;
 export type PublicationVersion = z.infer<typeof publicationVersionSchema>;

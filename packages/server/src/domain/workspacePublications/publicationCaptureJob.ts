@@ -5,8 +5,10 @@ import type { DatabaseAdapter } from '../../db/database';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { CancelledJobError, PermanentJobError } from '../jobs/jobRetry';
 import { capturePublication } from './capturePublication';
+import { previousRecords } from './keptRecords';
 import { jobCaller, mayPublish } from './publicationAccess';
 import { queueApply } from './queueApply';
+import { resolveSelections } from './resolveSelections';
 
 export const publicationCaptureJobType = {
   type: PUBLICATION_CAPTURE_JOB_TYPE,
@@ -35,7 +37,13 @@ export const createPublicationCaptureJob = (
         const publication = await tx.workspacePublications.getPublication(id);
         if (publication === null) throw new PermanentJobError('The publication is gone');
         const { access } = await jobCaller(tx, caller, mayPublish);
-        return capturePublication(tx, access, publication, signal);
+        const selections = await resolveSelections(
+          tx,
+          publication.workspace_id,
+          publication.selections
+        );
+        const previous = await previousRecords(tx, id);
+        return capturePublication(tx, access, { ...publication, selections }, previous.ids, signal);
       })
       .catch(error => {
         if (error instanceof ORPCError) throw new PermanentJobError(error.message);

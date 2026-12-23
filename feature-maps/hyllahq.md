@@ -1025,8 +1025,12 @@
       a catalog that values are set for cannot be deleted.
 
     - @id:hh.catalogs.derived-workspaces
-      A workspace can publish selected records to another workspace, with the data model, variant parents and referenced
-      records they need. The receiving workspace accepts the offer, and applies new versions automatically or after a
+      A workspace can publish records to another workspace, with the data model, variant parents and referenced records
+      they need: those that match the search of a record list or follow a shared saved view, or only selected ones. The
+      dialog shows the criteria in words, how many records match and what comes along. The publication keeps its
+      criteria, and each new version holds what matches then. Records that stop matching stay in the receiving workspace
+      as last received, unless the publication is set to withdraw them. The preview shows what is new, changed, left and
+      withdrawn since the last version. The receiving workspace accepts the offer, and applies new versions automatically or after a
       preview. Publishing again updates the same records and leaves local edits, local-only records and assortment in
       place. A withdrawn record is archived in the receiving workspace with its edits and history, and comes back when it
       is published again. Each workspace manages its own roles. The images and documents of published records come with

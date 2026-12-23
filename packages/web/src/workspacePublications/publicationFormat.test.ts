@@ -61,6 +61,10 @@ describe('withSelection', () => {
     expect(canAddTo([brands], filtered)).toBe(true);
     expect(canAddTo([filtered], chosen)).toBe(false);
     expect(canAddTo([products], filtered)).toBe(false);
+    const followed = { entity_type_id: 'product', view_id: 'v' };
+    expect(canAddTo([products], followed)).toBe(false);
+    expect(canAddTo([followed], chosen)).toBe(false);
+    expect(withSelection([products, brands], followed, 'replace')).toEqual([brands, followed]);
   });
 });
 

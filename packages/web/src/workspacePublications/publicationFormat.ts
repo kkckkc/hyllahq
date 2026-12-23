@@ -1,5 +1,5 @@
-import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
 import type {
+  PublicationSelection,
   PublicationStatus,
   PublicationVersion
 } from '@hyllahq/api-types/workspacePublicationsContract';
@@ -64,23 +64,24 @@ export const applyStatusLabel = ({ apply }: PublicationVersion) =>
         failed: () => t('workspacePublications.applyFailed')
       }[apply.status]();
 
-export const selectionLabel = (selection: BulkSelection, type: string) =>
-  selection.ids === undefined
-    ? t('workspacePublications.selectedFilter', { type })
-    : t('workspacePublications.selectedRecords', { type, count: selection.ids.length });
+/** Whether what is published are the records that match when a version is made. */
+export const isByCriteria = (selection: PublicationSelection) => selection.ids === undefined;
 
 /** Whether records can be added to what is published of their type: both are lists of records. */
-export const canAddTo = (selections: readonly BulkSelection[], chosen: BulkSelection) => {
+export const canAddTo = (
+  selections: readonly PublicationSelection[],
+  chosen: PublicationSelection
+) => {
   const current = selections.find(one => one.entity_type_id === chosen.entity_type_id);
   return current === undefined || (current.ids !== undefined && chosen.ids !== undefined);
 };
 
 /** The selections with the chosen records added to, or in place of, those of their type. */
 export const withSelection = (
-  selections: readonly BulkSelection[],
-  chosen: BulkSelection,
+  selections: readonly PublicationSelection[],
+  chosen: PublicationSelection,
   mode: 'add' | 'replace'
-): BulkSelection[] => {
+): PublicationSelection[] => {
   const current = selections.find(one => one.entity_type_id === chosen.entity_type_id);
   const others = selections.filter(one => one !== current);
   if (mode === 'add' && current?.ids !== undefined && chosen.ids !== undefined) {

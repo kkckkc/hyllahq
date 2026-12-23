@@ -1,7 +1,9 @@
-import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
 import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
 import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
-import type { PublicationStatus } from '@hyllahq/api-types/workspacePublicationsContract';
+import type {
+  PublicationSelection,
+  PublicationStatus
+} from '@hyllahq/api-types/workspacePublicationsContract';
 import type { AssetDamLinkDb, AssetDb, AssetLocaleFileDb } from '../../assets/db/assetsDatabase';
 import type { JobRunStatus } from '../../jobs/db/jobsDatabase';
 
@@ -11,8 +13,10 @@ export type WorkspacePublicationDb = {
   workspace_id: string;
   target_workspace_id: string;
   name: string;
-  selections: BulkSelection[];
+  selections: PublicationSelection[];
   excluded_ids: string[];
+  /** Whether records that stop matching are withdrawn, instead of left as last received. */
+  withdraw_unmatched: boolean;
   status: PublicationStatus;
   auto_apply: boolean;
   created_by: string;
@@ -182,6 +186,8 @@ export type VersionCapture = {
   referenced_records: number;
   asset_count: number;
   offer: PublishedOffer;
+  /** Records that stopped matching and stay in the receiving workspace as last received. */
+  kept_ids: string[];
 };
 
 export type ReceivedRecordDb = {
@@ -275,7 +281,9 @@ export type WorkspacePublicationsDatabase = {
   listItemIds(
     publicationId: string,
     number: number
-  ): Promise<Pick<PublicationItemDb, 'source_id' | 'role'>[]>;
+  ): Promise<Pick<PublicationItemDb, 'source_id' | 'role' | 'hash'>[]>;
+  /** The records a version leaves as they were last received. */
+  getKeptIds(publicationId: string, number: number): Promise<string[]>;
   insertAssets(
     publicationId: string,
     number: number,

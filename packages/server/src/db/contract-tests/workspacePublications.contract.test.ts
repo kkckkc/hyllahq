@@ -22,6 +22,7 @@ const publication = (overrides: Partial<WorkspacePublicationDb> = {}): Workspace
   name: 'Franchise',
   selections: [{ entity_type_id: 't1', ids: ['a', 'b'] }],
   excluded_ids: ['b'],
+  withdraw_unmatched: true,
   status: 'offered',
   auto_apply: false,
   created_by: 'u1',
@@ -122,6 +123,7 @@ for (const { driver, create, skip } of databases) {
         name: 'Shops',
         selections: [],
         excluded_ids: [],
+        withdraw_unmatched: false,
         status: 'active' as const,
         auto_apply: true,
         accepted_by: 'u2',
@@ -164,8 +166,10 @@ for (const { driver, create, skip } of databases) {
           category_trees: [],
           channels: [{ code: 'web', label: 'Web' }],
           catalogs: []
-        }
+        },
+        kept_ids: ['r9']
       };
+      expect(await db.workspacePublications.getKeptIds(id, 1)).toEqual([]);
       expect(await db.workspacePublications.getOffer(id, 1)).toBeNull();
       expect(await db.workspacePublications.completeCapture(id, 1, capture)).toBe(true);
       expect(await db.workspacePublications.completeCapture(id, 1, capture)).toBe(false);
@@ -175,6 +179,8 @@ for (const { driver, create, skip } of databases) {
 
       expect(await db.workspacePublications.getModel(id, 1)).toEqual(model);
       expect(await db.workspacePublications.getOffer(id, 1)).toEqual(capture.offer);
+      expect(await db.workspacePublications.getKeptIds(id, 1)).toEqual(['r9']);
+      expect(await db.workspacePublications.getKeptIds(id, 2)).toEqual([]);
       expect(await db.workspacePublications.capturedVersion(id)).toBe(1);
       expect(await db.workspacePublications.getVersion(id, 1)).toMatchObject({
         captured_at: later,
@@ -192,9 +198,9 @@ for (const { driver, create, skip } of databases) {
         item(2, 'dependency')
       ]);
       expect(await db.workspacePublications.listItemIds(id, 1)).toEqual([
-        { source_id: 'r0', role: 'selected' },
-        { source_id: 'r1', role: 'selected' },
-        { source_id: 'r2', role: 'dependency' }
+        { source_id: 'r0', role: 'selected', hash: 'h0' },
+        { source_id: 'r1', role: 'selected', hash: 'h1' },
+        { source_id: 'r2', role: 'dependency', hash: 'h2' }
       ]);
 
       const asset = (ordinal: number): PublicationAssetDb => ({

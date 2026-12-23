@@ -22,7 +22,7 @@ import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { RuleEditor } from './RuleEditor';
-import { cleanRule } from './ruleWords';
+import { cleanRule } from './cleanRule';
 import { flattenTree, subtreeIds } from './categoryTreeDraft';
 import styles from './CategoryTreesPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';

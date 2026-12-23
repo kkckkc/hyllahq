@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { setImmediate } from 'node:timers/promises';
+import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
 import type { Access } from '@hyllahq/api-types/permissions';
 import { MODEL_READS, withCachedReads } from '../../db/cachedReads';
 import type { DatabaseAdapter } from '../../db/database';
@@ -20,6 +21,7 @@ import type {
   VersionCapture,
   WorkspacePublicationDb
 } from './db/workspacePublicationsDatabase';
+import { keptRecords } from './keptRecords';
 import { pruneModel } from './pruneModel';
 import { publishedRecords } from './publishedRecords';
 
@@ -85,13 +87,18 @@ export const publishedAsset = async (
 
 /**
  * The records of a publication as they are now, with the schema and the referenced records they
- * need. Run in a read snapshot, so that it is of one moment.
+ * need. Run in a read snapshot, so that it is of one moment. `previous` has the records published
+ * before, of which those that only stopped matching are kept as they are unless that withdraws them.
  */
 export const capturePublication = async (
   reading: DatabaseAdapter,
   access: Access,
-  publication: WorkspacePublicationDb,
-  signal: AbortSignal
+  publication: Pick<
+    WorkspacePublicationDb,
+    'workspace_id' | 'excluded_ids' | 'withdraw_unmatched'
+  > & { selections: BulkSelection[] },
+  previous: readonly string[],
+  signal?: AbortSignal
 ): Promise<{
   capture: VersionCapture;
   items: PublicationItemDb[];
@@ -390,7 +397,7 @@ export const capturePublication = async (
   const described: (Omit<PublicationItemDb, 'ordinal' | 'hash'> & { depth: number })[] = [];
   for (const entity of included.values()) {
     if (described.length % 50 === 0) await setImmediate();
-    signal.throwIfAborted();
+    signal?.throwIfAborted();
     const { depth, data } = await describe(
       entity,
       await db.values.listCandidates(workspace, [entity.id])
@@ -409,7 +416,7 @@ export const capturePublication = async (
   for (const { depth: _depth, data, ...item } of described.toSorted(
     (a, b) => a.depth - b.depth || compare(a.source_id, b.source_id)
   )) {
-    signal.throwIfAborted();
+    signal?.throwIfAborted();
     const relations = await describeRelations(item.source_id);
     const whole = relations.length > 0 ? { ...data, relations } : data;
     complete.push({ ...item, hash: hashOf(whole), data: whole });
@@ -424,7 +431,8 @@ export const capturePublication = async (
       selected_records: selected.size,
       referenced_records: included.size - selected.size,
       asset_count: assets.size,
-      offer: await describeOffer()
+      offer: await describeOffer(),
+      kept_ids: await keptRecords(reader, publication, publication.selections, previous, included)
     },
     assets: [...assets]
       .toSorted(([a], [b]) => compare(a, b))
