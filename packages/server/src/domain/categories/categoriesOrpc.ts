@@ -8,9 +8,10 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
-import { isViewable, visibleTo } from '../workspace/recordAccess';
-import { localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
+import { isViewable, rootOf } from '../workspace/recordAccess';
+import { authorize, localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
 import { catalogReach, reachedSearch } from '../entities/searchReach';
+import { mustPropose } from '../changePolicy/changePolicyService';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
@@ -505,12 +506,62 @@ const router = base.router({
 
     entities: base.categories.entities.handler(async ({ input, context }) => {
       await requireCategory(context.db, input.workspace, input.id);
-      const ids = await context.db.categories.listEntityIds(input.workspace, input.id);
-      const entities = await Promise.all(
-        ids.map(id => context.db.entities.getEntity(input.workspace, id))
+      const { db } = context;
+      const { workspace, limit, offset } = input;
+      const access = context.event.context.access!;
+      const { ids, total } = await db.categories.pageEntityIds(workspace, input.id, {
+        ...catalogReach(access),
+        limit,
+        offset
+      });
+      if (ids.length === 0) return { items: [], total };
+      const byId = new Map(
+        (await db.entities.getEntities(workspace, ids)).map(entity => [entity.id, entity])
       );
-      const present = entities.flatMap(entity => (entity ? [entity] : []));
-      return (await visibleTo(context.db, context.event.context.access!, present)).map(toEntity);
+      // A variant is named by the root of its tree
+      const rows = await Promise.all(
+        ids
+          .flatMap(id => byId.get(id) ?? [])
+          .map(async entity => ({ entity, rootId: (await rootOf(db, entity)).id }))
+      );
+      const reached = await reachedSearch(db, access, workspace, {});
+      const [titles, identifiers, placements, memberships, trees] = await Promise.all([
+        db.entities.entityTitles(workspace, [...new Set(rows.map(row => row.rootId))], reached),
+        db.entities.primaryIdentifiersOf(workspace, ids, reached),
+        db.categories.listForEntities(workspace, ids),
+        db.catalogs.listEffectiveForEntities(workspace, ids),
+        db.categories.listTrees(workspace)
+      ]);
+      const others = placements.filter(({ category }) => category.id !== input.id);
+      const paths = await categoryPaths(
+        db,
+        workspace,
+        others.map(({ category }) => category)
+      );
+      const treeLabels = new Map(trees.map(tree => [tree.code, tree.label]));
+      const othersOf = Map.groupBy(others, row => row.entity_id);
+      const catalogsOf = Map.groupBy(memberships, row => row.entity_id);
+      const proposes = mustPropose(access);
+      return {
+        total,
+        items: rows.map(({ entity, rootId }) => ({
+          entity: toEntity(entity),
+          title: titles.get(rootId) ?? entity.id,
+          ...(identifiers.has(entity.id) ? { identifier: identifiers.get(entity.id) } : {}),
+          variant: entity.parent_id !== null,
+          editable:
+            !proposes &&
+            authorize(access, 'data.edit', {
+              catalogs: (catalogsOf.get(entity.id) ?? []).map(row => row.catalog_code)
+            }),
+          also_in: (othersOf.get(entity.id) ?? []).map(({ category }) => ({
+            id: category.id,
+            tree_code: category.tree_code,
+            tree_label: treeLabels.get(category.tree_code) ?? category.tree_code,
+            path: paths.get(category.id)?.path ?? [category.label]
+          }))
+        }))
+      };
     })
   },
 

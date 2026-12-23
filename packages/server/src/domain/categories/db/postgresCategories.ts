@@ -128,6 +128,41 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
     return rows.map(row => row.entity_id);
   }
 
+  async listForEntities(workspaceId: string, entityIds: readonly string[]) {
+    const rows = await this.sql<(CategoryDb & { placed_id: string })[]>`
+      SELECT ec.entity_id AS placed_id, c.* FROM category c
+      JOIN entity_category ec ON ec.workspace_id = c.workspace_id AND ec.category_id = c.id
+      WHERE ec.workspace_id = ${workspaceId} AND ec.entity_id = ANY(${[...entityIds]}::text[])
+      ORDER BY ec.entity_id, c.tree_code, c.sort_order, c.label, c.id
+    `.catch(normalizePostgresError);
+    return rows.map(({ placed_id, ...category }) => ({ entity_id: placed_id, category }));
+  }
+
+  async pageEntityIds(
+    workspaceId: string,
+    categoryId: string,
+    page: { in_catalogs?: readonly string[]; limit: number; offset: number }
+  ) {
+    const from = this.sql`
+      FROM entity_category ec
+      WHERE ec.workspace_id = ${workspaceId} AND ec.category_id = ${categoryId}
+      ${
+        page.in_catalogs === undefined
+          ? this.sql``
+          : this.sql`AND EXISTS (SELECT 1 FROM effective_catalog_entity ce
+        WHERE ce.workspace_id = ec.workspace_id AND ce.entity_id = ec.entity_id
+          AND ce.catalog_code = ANY(${[...page.in_catalogs]}::text[]))`
+      }`;
+    const counted = await this.sql<{ total: number }[]>`
+      SELECT COUNT(*)::int AS total ${from}
+    `.catch(normalizePostgresError);
+    const rows = await this.sql<{ entity_id: string }[]>`
+      SELECT ec.entity_id ${from} ORDER BY ec.created_at DESC, ec.entity_id
+      LIMIT ${page.limit} OFFSET ${page.offset}
+    `.catch(normalizePostgresError);
+    return { ids: rows.map(row => row.entity_id), total: counted[0]?.total ?? 0 };
+  }
+
   async addToCategory(workspaceId: string, entityId: string, categoryId: string, createdAt: Date) {
     await this.sql`
       INSERT INTO entity_category (workspace_id, entity_id, category_id, created_at)
