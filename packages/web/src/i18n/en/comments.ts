@@ -42,6 +42,10 @@ export const comments = {
   unchangedSince: 'Unchanged since the first comment.',
   changedAfter: 'Changed after the first comment by {{name}}, {{when}}. Was: {{was}}',
   changedAfterUnknown: 'Changed after the first comment. Was: {{was}}',
+  whereItSits: 'Where it sits',
+  setHere: 'set here',
+  reach_one: 'Applies to {{count, num}} variant',
+  reach_other: 'Applies to {{count, num}} variants',
   count_one: '{{count, num}} comment thread',
   count_other: '{{count, num}} comment threads'
 };

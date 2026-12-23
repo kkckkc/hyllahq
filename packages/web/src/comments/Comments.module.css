@@ -431,3 +431,22 @@
   color: var(--color-foreground-strong);
   overflow-wrap: anywhere;
 }
+
+.levels {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.level {
+  color: var(--color-foreground-muted);
+  font-size: 0.8125rem;
+}
+
+.level[aria-current="true"] {
+  color: var(--color-foreground-strong);
+  font-weight: 600;
+}

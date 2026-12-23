@@ -45,6 +45,10 @@ export const comments: Translation<typeof en.comments> = {
   unchangedSince: 'Oförändrat sedan den första kommentaren.',
   changedAfter: 'Ändrat efter den första kommentaren av {{name}}, {{when}}. Var: {{was}}',
   changedAfterUnknown: 'Ändrat efter den första kommentaren. Var: {{was}}',
+  whereItSits: 'Var det sitter',
+  setHere: 'satt här',
+  reach_one: 'Gäller {{count, num}} variant',
+  reach_other: 'Gäller {{count, num}} varianter',
   count_one: '{{count, num}} kommentarstråd',
   count_other: '{{count, num}} kommentarstrådar'
 };

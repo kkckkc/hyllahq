@@ -49290,6 +49290,43 @@
                                   }
                                 ],
                                 "description": "When the value last changed after the thread was started"
+                              },
+                              "sits": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "levels": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "description": "The names of the levels below the model, named by their axes"
+                                      },
+                                      "level": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991,
+                                        "description": "The level the value is set on: 0 for the model, 1 for the first of `levels`"
+                                      },
+                                      "reach": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991,
+                                        "description": "The variants that take the value from the holder"
+                                      }
+                                    },
+                                    "required": [
+                                      "levels",
+                                      "level",
+                                      "reach"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Where the value sits in the variant tree; null when the record is not in one"
                               }
                             },
                             "required": [
@@ -49297,7 +49334,8 @@
                               "from_entity_id",
                               "changed",
                               "changed_by",
-                              "changed_at"
+                              "changed_at",
+                              "sits"
                             ]
                           },
                           {
@@ -49646,6 +49684,43 @@
                                 }
                               ],
                               "description": "When the value last changed after the thread was started"
+                            },
+                            "sits": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "levels": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The names of the levels below the model, named by their axes"
+                                    },
+                                    "level": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "The level the value is set on: 0 for the model, 1 for the first of `levels`"
+                                    },
+                                    "reach": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "The variants that take the value from the holder"
+                                    }
+                                  },
+                                  "required": [
+                                    "levels",
+                                    "level",
+                                    "reach"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Where the value sits in the variant tree; null when the record is not in one"
                             }
                           },
                           "required": [
@@ -49653,7 +49728,8 @@
                             "from_entity_id",
                             "changed",
                             "changed_by",
-                            "changed_at"
+                            "changed_at",
+                            "sits"
                           ]
                         },
                         {
@@ -50023,6 +50099,43 @@
                                 }
                               ],
                               "description": "When the value last changed after the thread was started"
+                            },
+                            "sits": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "levels": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The names of the levels below the model, named by their axes"
+                                    },
+                                    "level": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "The level the value is set on: 0 for the model, 1 for the first of `levels`"
+                                    },
+                                    "reach": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "The variants that take the value from the holder"
+                                    }
+                                  },
+                                  "required": [
+                                    "levels",
+                                    "level",
+                                    "reach"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Where the value sits in the variant tree; null when the record is not in one"
                             }
                           },
                           "required": [
@@ -50030,7 +50143,8 @@
                             "from_entity_id",
                             "changed",
                             "changed_by",
-                            "changed_at"
+                            "changed_at",
+                            "sits"
                           ]
                         },
                         {
@@ -50364,6 +50478,43 @@
                                 }
                               ],
                               "description": "When the value last changed after the thread was started"
+                            },
+                            "sits": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "levels": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The names of the levels below the model, named by their axes"
+                                    },
+                                    "level": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "The level the value is set on: 0 for the model, 1 for the first of `levels`"
+                                    },
+                                    "reach": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "The variants that take the value from the holder"
+                                    }
+                                  },
+                                  "required": [
+                                    "levels",
+                                    "level",
+                                    "reach"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Where the value sits in the variant tree; null when the record is not in one"
                             }
                           },
                           "required": [
@@ -50371,7 +50522,8 @@
                             "from_entity_id",
                             "changed",
                             "changed_by",
-                            "changed_at"
+                            "changed_at",
+                            "sits"
                           ]
                         },
                         {
@@ -50686,6 +50838,43 @@
                                 }
                               ],
                               "description": "When the value last changed after the thread was started"
+                            },
+                            "sits": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "levels": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "The names of the levels below the model, named by their axes"
+                                    },
+                                    "level": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "The level the value is set on: 0 for the model, 1 for the first of `levels`"
+                                    },
+                                    "reach": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "The variants that take the value from the holder"
+                                    }
+                                  },
+                                  "required": [
+                                    "levels",
+                                    "level",
+                                    "reach"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Where the value sits in the variant tree; null when the record is not in one"
                             }
                           },
                           "required": [
@@ -50693,7 +50882,8 @@
                             "from_entity_id",
                             "changed",
                             "changed_by",
-                            "changed_at"
+                            "changed_at",
+                            "sits"
                           ]
                         },
                         {
