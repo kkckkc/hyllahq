@@ -1,12 +1,11 @@
 export const workspacePublications = {
   title: 'Shared workspaces',
   subtitle:
-    'Publish selected records to other workspaces, and receive records from them. Each workspace keeps its own edits and roles.',
+    'Publish records to other workspaces, and receive records from them. Each workspace keeps its own edits and roles.',
   nounPublication: 'publication to a workspace',
   publishingTo: 'Publishing to',
   receivingFrom: 'Receiving from',
-  noPublications:
-    'Nothing is published yet. Select records in a record list and choose Publish to workspace.',
+  noPublications: 'Nothing is published yet. Open a record list and choose Publish to workspace.',
   noSubscriptions: 'No workspace publishes to this one.',
   publishToWorkspace: 'Publish to workspace',
   publishTo: 'Publish to',
@@ -29,7 +28,36 @@ export const workspacePublications = {
   offered: 'Offered',
   selectedRecords_one: '{{type}}: {{count, num}} record',
   selectedRecords_other: '{{type}}: {{count, num}} records',
-  selectedFilter: '{{type}}: all records that match a filter',
+  whatToPublish: 'What to publish',
+  bySearch: 'Publish records matching this search',
+  bySearchHelp: 'The records are those that match when a version is published.',
+  byView: 'Publish records matching the view “{{view}}”',
+  byViewHelp: 'Follows the saved view: changes to it apply from the next version.',
+  onlySelected_one: 'Only the {{count, num}} selected record',
+  onlySelected_other: 'Only the {{count, num}} selected records',
+  matchesNow_one: '{{count, num}} record matches now.',
+  matchesNow_other: '{{count, num}} records match now.',
+  namedNow_one: '{{count, num}} record is selected.',
+  namedNow_other: '{{count, num}} records are selected.',
+  notActive_one: '{{count, num}} is left out, as it or a record above it is not active.',
+  notActive_other: '{{count, num}} are left out, as they or a record above them are not active.',
+  relatives: 'Variant parents and variants that come along: {{total, num}}',
+  referencedRecords: 'Referenced records that come along: {{total, num}}',
+  countedLater:
+    'Referenced and changed records are counted when the version is made, as there are many records.',
+  replacesType: 'This replaces what is published of this record type.',
+  withdrawUnmatched: 'Withdraw records that stop matching',
+  withdrawUnmatchedHelp:
+    'Otherwise they stay in the receiving workspace as they were last received. Records that are archived or deleted here are always withdrawn.',
+  followsView: 'Follows the view',
+  viewUnavailable:
+    '{{type}}: the saved view it follows has been deleted or is no longer shared. Choose what to publish again from the record list.',
+  previewUpdated: 'Changed since the last version: {{total, num}}',
+  previewKept_one:
+    '{{count, num}} record no longer matches and stays there as it was last received.',
+  previewKept_other:
+    '{{count, num}} records no longer match and stay there as they were last received.',
+  applyUpdated: 'Of those, changed: {{total, num}}',
   nothingSelected: 'No records chosen',
   heldBack: 'Withdrawn records',
   reinstate: 'Publish again',

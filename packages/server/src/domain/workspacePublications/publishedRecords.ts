@@ -50,7 +50,8 @@ const selectedIds = async (
 /**
  * The records of the selections: those that are active, as everything above them is, with what is
  * below them and the ancestors of a variant. What is held back takes everything below it along.
- * A filter that matches nothing is refused, as it would withdraw every record by mistake.
+ * A filter that matches nothing is refused, as it would withdraw every record by mistake. `matched`
+ * has the records that are named or match, active or not.
  */
 export const publishedRecords = async (
   db: DatabaseAdapter,
@@ -62,9 +63,11 @@ export const publishedRecords = async (
 ) => {
   const reader = createReader(db, workspace);
   const records = new Map<string, EntityDb>();
+  const matched = new Set<string>();
   for (const selection of selections) {
     const chosen = new Set(await selectedIds(db, access, workspace, selection));
     if (chosen.size === 0) continue;
+    for (const id of chosen) matched.add(id);
     const roots = new Set<string>();
     for (const [index, id] of [...chosen].entries()) {
       // Lets SQLite's worker service its heartbeats during otherwise synchronous reads
@@ -90,5 +93,5 @@ export const publishedRecords = async (
       }
     }
   }
-  return { records, reader };
+  return { records, matched, reader };
 };

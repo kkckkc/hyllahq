@@ -77,7 +77,7 @@ import { PAGE_SIZE, entityFacetQuery, entitySearchQuery } from './entitySearchQu
 import { savedViewsQuery } from './views/savedViewQueries';
 import { SavedViewsPanel } from './views/SavedViewsPanel';
 import { ViewBar } from './views/ViewBar';
-import { differsFromView } from './views/viewState';
+import { differsFromView, matchesView } from './views/viewState';
 import { viewSearch } from './views/viewState';
 import { relativeTime } from './relativeTime';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -663,6 +663,11 @@ export const CatalogPage = ({
                     {view ? t('catalog.saveAsNewView') : t('catalog.saveView')}
                   </MenuItem>
                 )}
+                {canRelease && search.archive === undefined && (
+                  <MenuItem onClick={() => setPublishOpen(true)}>
+                    {t('workspacePublications.publishToWorkspace')}
+                  </MenuItem>
+                )}
                 {canManageMembers && search.status === 'archived' && (
                   <MenuItem onClick={() => setPolicyOpen(true)}>{t('archive.policy')}</MenuItem>
                 )}
@@ -1120,10 +1125,13 @@ export const CatalogPage = ({
           onClose={() => setReleaseOpen(false)}
         />
       )}
-      {publishOpen && selectedCount > 0 && (
+      {publishOpen && (
         <PublishToWorkspaceDialog
-          selection={selectionOf(entityTypeId, selection, filter)}
-          selectionLabel={selectedText(selectedCount)}
+          entityTypeId={entityTypeId}
+          // The state of deletion of archived records is not something a search can be saved with
+          filter={search.archive === undefined ? filter : undefined}
+          view={view && matchesView(search, view) ? view : undefined}
+          ids={selection.all ? [] : [...selection.ids]}
           onClose={() => setPublishOpen(false)}
         />
       )}

@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
+import type { Access } from '@hyllahq/api-types/permissions';
 import {
   PUBLICATION_LISTED_ERRORS,
+  PUBLICATION_PREVIEW_CONTENT,
   PUBLICATION_PREVIEW_TITLES,
   type PublicationVersion,
   type PublicationMappings,
@@ -17,20 +20,23 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit, snapshot } from '../audit/auditService';
+import { reachedSearch } from '../entities/searchReach';
 import { enqueueJob } from '../jobs/enqueueJob';
 import type { JobRunStatus } from '../jobs/db/jobsDatabase';
 import { withdrawnRecords } from './applyPublicationJob';
-import { titled } from './capturePublication';
+import { capturePublication, titled } from './capturePublication';
 import type {
   PublicationVersionDb,
   WorkspacePublicationDb
 } from './db/workspacePublicationsDatabase';
+import { keptRecords, previousRecords } from './keptRecords';
 import { requirePublisher, requireReceiver } from './publicationAccess';
 import { publicationCaptureJobType } from './publicationCaptureJob';
 import { planSchema, previousModel } from './publicationSchema';
 import { publishedRecords } from './publishedRecords';
 import { planCategories } from './receivePlacements';
 import { queueApply } from './queueApply';
+import { describeSelections, resolveSelections } from './resolveSelections';
 import { publishingStructurePreview, receivingStructurePreview } from './structurePreview';
 
 type Context = { db: DatabaseAdapter; storage: FileStorage; event: AuthenticatedEvent };
@@ -106,7 +112,8 @@ const toPublication = async (
 ): Promise<WorkspacePublication> => ({
   ...(await toShared(db, row, 'workspace_id')),
   target_workspace: row.target_workspace_id,
-  selections: row.selections,
+  selections: await describeSelections(db, row.workspace_id, row.selections),
+  withdraw_unmatched: row.withdraw_unmatched,
   withdrawn: await titled(db, row.workspace_id, row.excluded_ids)
 });
 
@@ -186,7 +193,13 @@ const audited = (row: WorkspacePublicationDb, workspace: string) => {
     const { mappings: _mappings, ...published } = row;
     return snapshot(published);
   }
-  const { selections: _selections, excluded_ids: _excluded, created_by: _creator, ...rest } = row;
+  const {
+    selections: _selections,
+    excluded_ids: _excluded,
+    withdraw_unmatched: _withdraws,
+    created_by: _creator,
+    ...rest
+  } = row;
   return snapshot(rest);
 };
 
@@ -239,6 +252,21 @@ const requireTypes = async (
   }
 };
 
+/**
+ * What a version made now would hold, for a preview that tells what changed and is referred to.
+ * Null for more records than a request can read the content of.
+ */
+const previewContent = async (
+  db: DatabaseAdapter,
+  access: Access,
+  publication: Parameters<typeof capturePublication>[2],
+  records: number,
+  previous: readonly string[]
+) =>
+  records > PUBLICATION_PREVIEW_CONTENT
+    ? null
+    : capturePublication(db, access, publication, previous);
+
 /** Whether what the workspace publishes ends up, directly or through others, in the other. */
 const reaches = async (db: DatabaseAdapter, from: string, to: string) => {
   const visited = new Set([from]);
@@ -262,13 +290,14 @@ const router = base.router({
     }),
 
     create: base.publications.create.handler(async ({ input, context: { db, event } }) => {
-      const { workspace, target_workspace, name, selections } = input;
+      const { workspace, target_workspace, name, selections, withdraw_unmatched } = input;
       await requireWorkspace(db, workspace);
       requirePublisher(event.context.access!);
       if (target_workspace === workspace) {
         throw badRequest('A workspace cannot publish to itself');
       }
       await requireTypes(db, workspace, selections);
+      await resolveSelections(db, workspace, selections);
       const now = new Date();
       const row: WorkspacePublicationDb = {
         id: randomUUID(),
@@ -277,6 +306,7 @@ const router = base.router({
         name,
         selections,
         excluded_ids: [],
+        withdraw_unmatched,
         status: 'offered',
         auto_apply: false,
         created_by: event.context.user.id,
@@ -302,10 +332,23 @@ const router = base.router({
     update: base.publications.update.handler(async ({ input, context }) => {
       requirePublisher(context.event.context.access!);
       await requireTypes(context.db, input.workspace, input.selections);
-      const { name, selections } = input;
+      const { name, selections, withdraw_unmatched } = input;
       return toPublication(
         context.db,
-        await change(context, 'workspace_id', input, () => ({ name, selections }))
+        await change(context, 'workspace_id', input, async (row, tx) => {
+          // A view that was lost since does not stand in the way of changing something else
+          const followed = new Set(row.selections.map(one => one.view_id));
+          await resolveSelections(
+            tx,
+            input.workspace,
+            selections.filter(one => one.view_id !== undefined && !followed.has(one.view_id))
+          );
+          return {
+            name,
+            selections,
+            withdraw_unmatched: withdraw_unmatched ?? row.withdraw_unmatched
+          };
+        })
       );
     }),
 
@@ -328,43 +371,109 @@ const router = base.router({
       return { ok: true };
     }),
 
-    preview: base.publications.preview.handler(async ({ input, context: { db, event } }) => {
-      const access = event.context.access!;
+    previewSelection: base.publications.previewSelection.handler(
+      async ({ input, context: { db, event } }) => {
+        const access = event.context.access!;
+        const { workspace, selection } = input;
+        await requireWorkspace(db, workspace);
+        requirePublisher(access);
+        await requireTypes(db, workspace, [selection]);
+        return db.core.readSnapshot(async tx => {
+          const selections = await resolveSelections(tx, workspace, [selection]);
+          const [{ filter, entity_type_id }] = selections as [BulkSelection];
+          if (filter !== undefined) {
+            const search = { ...filter, entity_type_id, limit: 1, offset: 0 };
+            const { total } = await tx.entities.searchEntities(
+              workspace,
+              await reachedSearch(tx, access, workspace, search)
+            );
+            // Capturing refuses criteria without matches, which here is an answer
+            if (total === 0) {
+              return { matched: 0, not_active: 0, variant_relatives: 0, referenced: 0 };
+            }
+          }
+          const { records, matched } = await publishedRecords(
+            tx,
+            access,
+            workspace,
+            selections,
+            new Set()
+          );
+          const active = [...matched].filter(id => records.has(id)).length;
+          const content = await previewContent(
+            tx,
+            access,
+            { workspace_id: workspace, excluded_ids: [], withdraw_unmatched: true, selections },
+            records.size,
+            []
+          );
+          return {
+            matched: matched.size,
+            not_active: matched.size - active,
+            variant_relatives: records.size - active,
+            referenced: content?.capture.referenced_records ?? null
+          };
+        });
+      }
+    ),
+
+    preview: base.publications.preview.handler(async ({ input, context }) => {
+      const access = context.event.context.access!;
       requirePublisher(access);
-      const row = await load(db, 'workspace_id', input);
-      const { records } = await publishedRecords(
-        db,
-        access,
-        row.workspace_id,
-        row.selections,
-        new Set(row.excluded_ids)
-      );
-      const latest = await db.workspacePublications.capturedVersion(row.id);
-      const before =
-        latest === null
-          ? []
-          : (await db.workspacePublications.listItemIds(row.id, latest))
-              .filter(item => item.role === 'selected')
-              .map(item => item.source_id);
-      const known = new Set(before);
-      const withdrawn = before.filter(id => !records.has(id));
-      return {
-        structure_changes: await publishingStructurePreview(
+      return context.db.core.readSnapshot(async db => {
+        const row = await load(db, 'workspace_id', input);
+        const selections = await resolveSelections(db, row.workspace_id, row.selections);
+        const { records, reader } = await publishedRecords(
           db,
+          access,
           row.workspace_id,
-          row.id,
-          latest,
-          records
-        ),
-        records: records.size,
-        added: [...records.keys()].filter(id => !known.has(id)).length,
-        withdrawn: withdrawn.length,
-        withdrawn_records: await titled(
+          selections,
+          new Set(row.excluded_ids)
+        );
+        const previous = await previousRecords(db, row.id);
+        const content = await previewContent(
           db,
-          row.workspace_id,
-          withdrawn.slice(0, PUBLICATION_PREVIEW_TITLES)
-        )
-      };
+          access,
+          { ...row, selections },
+          records.size,
+          previous.ids
+        );
+        // With the referenced records, when they are known: one that is referred to is not withdrawn
+        const published = new Set(content?.items.map(item => item.source_id) ?? records.keys());
+        const kept = new Set(
+          content?.capture.kept_ids ??
+            (await keptRecords(reader, row, selections, previous.ids, published))
+        );
+        const known = new Set(previous.ids);
+        const wasKept = new Set(previous.kept);
+        const hashes = new Map(previous.items.map(item => [item.source_id, item.hash]));
+        const withdrawn = previous.ids.filter(id => !published.has(id) && !kept.has(id));
+        return {
+          structure_changes: await publishingStructurePreview(
+            db,
+            row.workspace_id,
+            row.id,
+            previous.latest,
+            records
+          ),
+          records: records.size,
+          added: [...records.keys()].filter(id => !known.has(id)).length,
+          updated:
+            content?.items.filter(({ source_id, hash }) => {
+              const before = hashes.get(source_id);
+              // What a kept record was last received as is not known here
+              return before === undefined ? wasKept.has(source_id) : before !== hash;
+            }).length ?? null,
+          referenced: content?.capture.referenced_records ?? null,
+          kept: kept.size,
+          withdrawn: withdrawn.length,
+          withdrawn_records: await titled(
+            db,
+            row.workspace_id,
+            withdrawn.slice(0, PUBLICATION_PREVIEW_TITLES)
+          )
+        };
+      });
     }),
 
     publish: base.publications.publish.handler(async ({ input, context: { db, event } }) => {
@@ -372,6 +481,7 @@ const router = base.router({
       return db.core.transaction(async tx => {
         const row = await load(tx, 'workspace_id', input, true);
         if (row.selections.length === 0) throw badRequest('Choose what to publish first');
+        await resolveSelections(tx, row.workspace_id, row.selections);
         const [latest] = await tx.workspacePublications.listVersions(row.id, 1);
         if (latest && latest.captured_at === null && isPending(latest.capture_status)) {
           throw conflict('A version is being made already');
@@ -535,10 +645,14 @@ const router = base.router({
         input.workspace,
         row.workspace_id
       );
-      const known = new Set(received.map(record => record.source_id));
+      const known = new Map(received.map(record => [record.source_id, record]));
       const items = await db.workspacePublications.listItemIds(row.id, input.version);
       const added = items.filter(item => !known.has(item.source_id)).length;
-      const withdrawn = withdrawnRecords(received, new Set(items.map(item => item.source_id)));
+      const withdrawn = withdrawnRecords(
+        received,
+        new Set(items.map(item => item.source_id)),
+        new Set(await db.workspacePublications.getKeptIds(row.id, input.version))
+      );
       return {
         structure_changes: await receivingStructurePreview(
           db,
@@ -553,6 +667,10 @@ const router = base.router({
         mismatched_attributes: mismatched,
         added,
         existing: items.length - added,
+        updated: items.filter(item => {
+          const record = known.get(item.source_id);
+          return record !== undefined && !record.detached && record.hash !== item.hash;
+        }).length,
         withdrawn: withdrawn.length,
         new_categories: (
           await planCategories(

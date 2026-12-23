@@ -4,12 +4,11 @@ import type { Translation } from '../translation';
 export const workspacePublications: Translation<typeof en.workspacePublications> = {
   title: 'Delade arbetsytor',
   subtitle:
-    'Publicera valda poster till andra arbetsytor och ta emot poster från dem. Varje arbetsyta behåller sina egna ändringar och roller.',
+    'Publicera poster till andra arbetsytor och ta emot poster från dem. Varje arbetsyta behåller sina egna ändringar och roller.',
   nounPublication: 'publicering till en arbetsyta',
   publishingTo: 'Publicerar till',
   receivingFrom: 'Tar emot från',
-  noPublications:
-    'Inget publiceras än. Markera poster i en postlista och välj Publicera till arbetsyta.',
+  noPublications: 'Inget publiceras än. Öppna en postlista och välj Publicera till arbetsyta.',
   noSubscriptions: 'Ingen arbetsyta publicerar till den här.',
   publishToWorkspace: 'Publicera till arbetsyta',
   publishTo: 'Publicera till',
@@ -33,7 +32,36 @@ export const workspacePublications: Translation<typeof en.workspacePublications>
   offered: 'Erbjuden',
   selectedRecords_one: '{{type}}: {{count, num}} post',
   selectedRecords_other: '{{type}}: {{count, num}} poster',
-  selectedFilter: '{{type}}: alla poster som matchar ett filter',
+  whatToPublish: 'Vad som ska publiceras',
+  bySearch: 'Publicera poster som matchar sökningen',
+  bySearchHelp: 'Posterna är de som matchar när en version publiceras.',
+  byView: 'Publicera poster som matchar vyn ”{{view}}”',
+  byViewHelp: 'Följer den sparade vyn: ändringar i den gäller från nästa version.',
+  onlySelected_one: 'Bara den {{count, num}} markerade posten',
+  onlySelected_other: 'Bara de {{count, num}} markerade posterna',
+  matchesNow_one: '{{count, num}} post matchar just nu.',
+  matchesNow_other: '{{count, num}} poster matchar just nu.',
+  namedNow_one: '{{count, num}} post är markerad.',
+  namedNow_other: '{{count, num}} poster är markerade.',
+  notActive_one: '{{count, num}} utelämnas, eftersom den eller en post ovanför inte är aktiv.',
+  notActive_other: '{{count, num}} utelämnas, eftersom de eller en post ovanför inte är aktiva.',
+  relatives: 'Överordnade poster och varianter som följer med: {{total, num}}',
+  referencedRecords: 'Refererade poster som följer med: {{total, num}}',
+  countedLater:
+    'Refererade och ändrade poster räknas när versionen skapas, eftersom posterna är många.',
+  replacesType: 'Det här ersätter det som publiceras av den här posttypen.',
+  withdrawUnmatched: 'Dra tillbaka poster som slutar matcha',
+  withdrawUnmatchedHelp:
+    'Annars finns de kvar i den mottagande arbetsytan som de senast togs emot. Poster som arkiveras eller tas bort här dras alltid tillbaka.',
+  followsView: 'Följer vyn',
+  viewUnavailable:
+    '{{type}}: den sparade vyn som följs har tagits bort eller delas inte längre. Välj vad som ska publiceras igen från postlistan.',
+  previewUpdated: 'Ändrade sedan förra versionen: {{total, num}}',
+  previewKept_one:
+    '{{count, num}} post matchar inte längre och finns kvar där som den senast togs emot.',
+  previewKept_other:
+    '{{count, num}} poster matchar inte längre och finns kvar där som de senast togs emot.',
+  applyUpdated: 'Varav ändrade: {{total, num}}',
   nothingSelected: 'Inga poster valda',
   heldBack: 'Tillbakadragna poster',
   reinstate: 'Publicera igen',

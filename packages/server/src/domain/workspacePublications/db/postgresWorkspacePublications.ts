@@ -90,12 +90,13 @@ export class PostgresWorkspacePublicationsDatabase
     await this.sql`
       INSERT INTO workspace_publication (id, workspace_id, target_workspace_id, name, selections,
         excluded_ids, status, auto_apply, created_by, accepted_by, mappings, created_at,
-        updated_at)
+        updated_at, withdraw_unmatched)
       VALUES (${publication.id}, ${publication.workspace_id}, ${publication.target_workspace_id},
         ${publication.name}, ${JSON.stringify(publication.selections)},
         ${JSON.stringify(publication.excluded_ids)}, ${publication.status},
         ${publication.auto_apply}, ${publication.created_by}, ${publication.accepted_by},
-        ${JSON.stringify(publication.mappings)}, ${publication.created_at}, ${publication.updated_at})
+        ${JSON.stringify(publication.mappings)}, ${publication.created_at}, ${publication.updated_at},
+        ${publication.withdraw_unmatched})
     `.catch(normalizePostgresError);
   }
 
@@ -106,7 +107,8 @@ export class PostgresWorkspacePublicationsDatabase
         excluded_ids = ${JSON.stringify(publication.excluded_ids)}, status = ${publication.status},
         auto_apply = ${publication.auto_apply}, accepted_by = ${publication.accepted_by},
         mappings = ${JSON.stringify(publication.mappings)},
-        updated_at = ${publication.updated_at}
+        updated_at = ${publication.updated_at},
+        withdraw_unmatched = ${publication.withdraw_unmatched}
       WHERE id = ${publication.id}
     `.catch(normalizePostgresError);
     return result.count === 1;
@@ -205,7 +207,8 @@ export class PostgresWorkspacePublicationsDatabase
         model = ${JSON.stringify(capture.model)}, notes = ${JSON.stringify(capture.notes)},
         selected_records = ${capture.selected_records},
         referenced_records = ${capture.referenced_records},
-        asset_count = ${capture.asset_count}, offer = ${JSON.stringify(capture.offer)}
+        asset_count = ${capture.asset_count}, offer = ${JSON.stringify(capture.offer)},
+        kept_ids = ${JSON.stringify(capture.kept_ids)}
       WHERE publication_id = ${publicationId} AND number = ${number} AND captured_at IS NULL
     `.catch(normalizePostgresError);
     return result.count === 1;
@@ -240,10 +243,18 @@ export class PostgresWorkspacePublicationsDatabase
   }
 
   async listItemIds(publicationId: string, number: number) {
-    return await this.sql<Pick<PublicationItemDb, 'source_id' | 'role'>[]>`
-      SELECT source_id, role FROM workspace_publication_item
+    return await this.sql<Pick<PublicationItemDb, 'source_id' | 'role' | 'hash'>[]>`
+      SELECT source_id, role, hash FROM workspace_publication_item
       WHERE publication_id = ${publicationId} AND number = ${number} ORDER BY ordinal
     `.catch(normalizePostgresError);
+  }
+
+  async getKeptIds(publicationId: string, number: number) {
+    const [row] = await this.sql<{ kept_ids: string }[]>`
+      SELECT kept_ids FROM workspace_publication_version
+      WHERE publication_id = ${publicationId} AND number = ${number}
+    `.catch(normalizePostgresError);
+    return row === undefined ? [] : (JSON.parse(row.kept_ids) as string[]);
   }
 
   async insertAssets(publicationId: string, number: number, assets: readonly PublicationAssetDb[]) {
