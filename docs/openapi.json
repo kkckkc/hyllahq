@@ -62580,7 +62580,7 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Records held back by validation; null when the caller cannot see the report"
+                                "description": "Records held back by validation, or that the receiver refused or later disapproved; null when the caller cannot see the report"
                               },
                               "bytes": {
                                 "type": "integer",
@@ -62725,7 +62725,7 @@
                                     "type": "null"
                                   }
                                 ],
-                                "description": "Records held back by validation; null when the caller cannot see the report"
+                                "description": "Records held back by validation, or that the receiver refused or later disapproved; null when the caller cannot see the report"
                               },
                               "bytes": {
                                 "type": "integer",
@@ -64420,7 +64420,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "Records held back by validation; null when the caller cannot see the report"
+                              "description": "Records held back by validation, or that the receiver refused or later disapproved; null when the caller cannot see the report"
                             },
                             "bytes": {
                               "type": "integer",
@@ -64565,7 +64565,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "Records held back by validation; null when the caller cannot see the report"
+                              "description": "Records held back by validation, or that the receiver refused or later disapproved; null when the caller cannot see the report"
                             },
                             "bytes": {
                               "type": "integer",
@@ -66263,7 +66263,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "Records held back by validation; null when the caller cannot see the report"
+                              "description": "Records held back by validation, or that the receiver refused or later disapproved; null when the caller cannot see the report"
                             },
                             "bytes": {
                               "type": "integer",
@@ -66408,7 +66408,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "Records held back by validation; null when the caller cannot see the report"
+                              "description": "Records held back by validation, or that the receiver refused or later disapproved; null when the caller cannot see the report"
                             },
                             "bytes": {
                               "type": "integer",
@@ -66690,7 +66690,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Records held back by validation; null when the caller cannot see the report"
+                      "description": "Records held back by validation, or that the receiver refused or later disapproved; null when the caller cannot see the report"
                     },
                     "bytes": {
                       "type": "integer",
@@ -67150,6 +67150,144 @@
         }
       }
     },
+    "/workspaces/{workspace}/entities/{id}/merchant": {
+      "get": {
+        "operationId": "deliveries.merchantStatus",
+        "description": "How the record and the variants below it stand in Google Merchant Center\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "target_id": {
+                        "type": "string"
+                      },
+                      "target_name": {
+                        "type": "string"
+                      },
+                      "channel": {
+                        "type": "string"
+                      },
+                      "entity_id": {
+                        "type": "string"
+                      },
+                      "offer_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "sent",
+                          "accepted",
+                          "issues",
+                          "deleted"
+                        ],
+                        "type": "string"
+                      },
+                      "issues": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "severity": {
+                              "enum": [
+                                "DISAPPROVED",
+                                "DEMOTED",
+                                "NOT_IMPACTED",
+                                "SEVERITY_UNSPECIFIED"
+                              ],
+                              "type": "string",
+                              "description": "Only DISAPPROVED rejects the record; the others are warnings"
+                            },
+                            "code": {
+                              "type": "string"
+                            },
+                            "attribute": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The attribute of the Google feed it is about"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "countries": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Where it applies, as ISO 3166-1 codes"
+                            }
+                          },
+                          "required": [
+                            "severity",
+                            "code",
+                            "attribute",
+                            "message",
+                            "countries"
+                          ]
+                        }
+                      },
+                      "sent_at": {
+                        "type": "string"
+                      },
+                      "checked_at": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "target_id",
+                      "target_name",
+                      "channel",
+                      "entity_id",
+                      "offer_id",
+                      "status",
+                      "issues",
+                      "sent_at",
+                      "checked_at"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/channels/{channel}/deliveries/{id}/amazon/product-types": {
       "get": {
         "operationId": "deliveries.amazonProductTypes",
@@ -67444,7 +67582,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "Records held back by validation; null when the caller cannot see the report"
+                        "description": "Records held back by validation, or that the receiver refused or later disapproved; null when the caller cannot see the report"
                       },
                       "bytes": {
                         "type": "integer",
@@ -67530,7 +67668,7 @@
     "/workspaces/{workspace}/channels/{channel}/deliveries/{id}/runs/{run}/rejections": {
       "get": {
         "operationId": "deliveries.runs.rejections",
-        "description": "Records held back by validation, for callers who can see everything the report covers\n\nAccess: `data.view` in the workspace.",
+        "description": "Records held back by validation, or that the receiver refused or later disapproved, for callers who can see everything the report covers\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -67736,6 +67874,23 @@
                                   "code",
                                   "message"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "const": "processing"
+                                  },
+                                  "message": {
+                                    "type": "string",
+                                    "maxLength": 1000
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "message"
+                                ],
+                                "description": "Found by the receiver after it took the record"
                               }
                             ]
                           }
@@ -71249,6 +71404,23 @@
                                               "code",
                                               "message"
                                             ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "code": {
+                                                "const": "processing"
+                                              },
+                                              "message": {
+                                                "type": "string",
+                                                "maxLength": 1000
+                                              }
+                                            },
+                                            "required": [
+                                              "code",
+                                              "message"
+                                            ],
+                                            "description": "Found by the receiver after it took the record"
                                           }
                                         ]
                                       }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExportedEntity } from '../../variants/flattenExport';
-import { merchantProduct, priceOf } from './merchantProduct';
+import { feedNameOf, merchantProduct, priceOf } from './merchantProduct';
 
 const settings = { content_language: 'sv', feed_label: 'SE' };
 
@@ -8,6 +8,20 @@ const entity = (
   values: Record<string, unknown>,
   extra: Partial<ExportedEntity> = {}
 ): ExportedEntity => ({ entity_id: 'p1', level: 0, values, ...extra });
+
+describe('feedNameOf', () => {
+  it('finds the name of the feed however Google writes the attribute', () => {
+    for (const [written, name] of [
+      ['imageLink', 'image_link'],
+      ['image link', 'image_link'],
+      ['productAttributes.gtins', 'gtin'],
+      ['n:price', 'price'],
+      ['shippingWeight', 'shipping_weight']
+    ] as const) {
+      expect(feedNameOf(written)).toBe(name);
+    }
+  });
+});
 
 describe('priceOf', () => {
   it('writes the amount in micros, without rounding through a float', () => {

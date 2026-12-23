@@ -102,5 +102,11 @@ export const readiness: Translation<typeof en.readiness> = {
   amazonIssues: 'Har problem',
   amazonDeleted: 'Borttagen',
   amazonSku: 'SKU {{sku}}',
-  amazonAsin: 'ASIN {{asin}}'
+  amazonAsin: 'ASIN {{asin}}',
+  merchantTitle: 'Google Merchant Center',
+  merchantSent: 'Skickad',
+  merchantAccepted: 'Godkänd',
+  merchantIssues: 'Har problem',
+  merchantDeleted: 'Borttagen',
+  merchantOfferId: 'Id {{id}}'
 };

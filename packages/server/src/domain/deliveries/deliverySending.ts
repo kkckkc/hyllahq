@@ -43,7 +43,7 @@ export const isPermanent = (error: unknown) =>
   error instanceof ORPCError ||
   (error instanceof DeliveryError && error.permanent);
 
-export const secretOf = (target: DeliveryTargetDb, env: DeliveryEnvironment) => {
+export const secretOf = (target: DeliveryTargetDb, env: Pick<DeliveryEnvironment, 'ai'>) => {
   if (target.secret_encrypted === null) {
     throw new DeliveryError('The target has no credential stored', true);
   }

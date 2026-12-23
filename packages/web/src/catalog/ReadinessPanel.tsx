@@ -23,6 +23,7 @@ import { format, t } from '../i18n/i18n';
 import { useCan } from '../auth/workspaceAccess';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AmazonStatus } from './AmazonStatus';
+import { MerchantStatus } from './MerchantStatus';
 import { GdsnStatus } from './GdsnStatus';
 import { type FixAction, fixesOf } from './readinessFix';
 import { readinessPreviewQuery, readinessQuery, useDismissRejection } from './readinessQueries';
@@ -457,6 +458,7 @@ const Issues = ({
       )}
       <GdsnStatus entityId={entityId} channel={readiness.channel} nameOf={nameOf} />
       <AmazonStatus entityId={entityId} channel={readiness.channel} nameOf={nameOf} />
+      <MerchantStatus entityId={entityId} channel={readiness.channel} nameOf={nameOf} />
     </section>
   );
 };

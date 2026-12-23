@@ -5,6 +5,7 @@ import {
   GDSN_RESPONSE_JOB_TYPE
 } from '@hyllahq/api-types/deliveriesContract';
 import { AMAZON_STATUS_JOB_TYPE } from '@hyllahq/api-types/amazon';
+import { MERCHANT_STATUS_JOB_TYPE } from '@hyllahq/api-types/googleMerchant';
 import type { DatabaseAdapter } from '../../db/database';
 import { ensureSystemSchedules, setScheduleEnabled } from '../jobs/scheduling';
 import type { DeliveryTargetDb } from './db/deliveriesDatabase';
@@ -129,6 +130,35 @@ export const syncAmazonStatusSchedule = async (
       name,
       jobType: AMAZON_STATUS_JOB_TYPE,
       recurrence: { type: 'interval', minutes: AMAZON_STATUS_MINUTES },
+      payload: { target_id: target.id }
+    }
+  ]);
+};
+
+/** How often Google is asked how the products stand. */
+const MERCHANT_STATUS_MINUTES = 15;
+
+export const merchantStatusScheduleName = (targetId: string) => `merchant-status:${targetId}`;
+
+/**
+ * Makes the schedule that asks Google about the products of a target: one while it puts them in
+ * Merchant Center, and none otherwise. Call it outside a transaction.
+ */
+export const syncMerchantStatusSchedule = async (
+  db: DatabaseAdapter,
+  target: Pick<DeliveryTargetDb, 'id' | 'format'>
+) => {
+  const name = merchantStatusScheduleName(target.id);
+  if (target.format !== 'google_merchant') {
+    const existing = await db.jobs.getScheduleByName(name);
+    if (existing !== null) await db.jobs.deleteSchedule(existing.id);
+    return;
+  }
+  await ensureSystemSchedules(db, [
+    {
+      name,
+      jobType: MERCHANT_STATUS_JOB_TYPE,
+      recurrence: { type: 'interval', minutes: MERCHANT_STATUS_MINUTES },
       payload: { target_id: target.id }
     }
   ]);

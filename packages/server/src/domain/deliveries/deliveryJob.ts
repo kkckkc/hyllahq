@@ -41,7 +41,9 @@ import { createSpApiClient } from './amazon/spApiClient';
 import { createMerchantClient } from './merchant/merchantApiClient';
 import {
   deleteMerchantProducts,
+  markMerchantItemsDeleted,
   prepareMerchantProducts,
+  saveMerchantItems,
   sendMerchantProducts
 } from './merchant/merchantDelivery';
 import { prepareGdsnDiscontinue, prepareGdsnSend, zipOf, type GdsnSend } from './gdsnDelivery';
@@ -56,6 +58,7 @@ import {
   secretOf,
   sendFiles
 } from './deliverySending';
+import { syncMerchantStatusSchedule } from './deliveryScheduling';
 import { layoutOf } from './fastPathPlan';
 
 export const deliveryPayloadSchema = z.object({
@@ -398,6 +401,8 @@ export const createDeliveryJob = (
       if (target.merchant === null) {
         throw new PermanentJobError('The target has no Merchant Center settings');
       }
+      // Targets saved before Google was asked about products have no schedule for it yet
+      await syncMerchantStatusSchedule(db, target);
       const client = createMerchantClient({
         settings: target.merchant,
         secret: secretOf(target, env),
@@ -410,7 +415,10 @@ export const createDeliveryJob = (
       if (started.delist) {
         await deleteMerchantProducts(target, client, archived, alive);
         const records = archived.length;
-        await saveOutcome({ status: 'succeeded', error: null, records, bytes: 0 });
+        const gone = new Set(archived.map(listing => listing.entity_id));
+        await saveOutcome({ status: 'succeeded', error: null, records, bytes: 0 }, undefined, tx =>
+          markMerchantItemsDeleted(tx, target, gone)
+        );
         return { records, bytes: 0 };
       }
       const prepared = await prepareMerchantProducts({
@@ -435,13 +443,12 @@ export const createDeliveryJob = (
       if (rejectedRecords > 0) validationReach = reachAtStart(owner!.access, 'export');
       // Nothing was taken by Google, so there is nothing to call a delivery
       if (sent.records === 0) throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
-      delivered = sent.held;
-      await saveOutcome({
-        status: 'succeeded',
-        error: null,
-        records: sent.records,
-        bytes: sent.bytes
-      });
+      delivered = sent.held.map(({ entity }) => entity);
+      await saveOutcome(
+        { status: 'succeeded', error: null, records: sent.records, bytes: sent.bytes },
+        undefined,
+        tx => saveMerchantItems(tx, target, started.id, sent.held)
+      );
       return { records: sent.records, bytes: sent.bytes };
     };
 

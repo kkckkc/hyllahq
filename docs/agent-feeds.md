@@ -129,5 +129,13 @@ The attributes of the Shopping feed that the API has a place for are sent: text,
 such as `gtin` and `size`, prices, dates, `availability`, `condition`, `age_group`, `gender`, the
 custom labels and the images. The others, such as `shipping`, `tax` and the agent attributes, are
 left out. The mapping follows Google's reference and has not been run against Google. Releases and
-rollback are not supported, and the problems Google finds after taking a product are not fetched.
+rollback are not supported.
+
+Google processes a product after taking it, which can take several minutes. Every 15 minutes the
+products of the account are read, and what Google disapproves of a delivered one, in any country or
+destination, becomes a rejection of the channel on the record and is added to the report of the
+delivery that sent it last. Both go away once Google no longer reports it. Other problems are
+warnings, shown with the record's Merchant Center status under Readiness. A target that was set up
+before this existed is read from its next delivery on.
+
 `GOOGLE_MERCHANT_API_URL` replaces the hosts of Google, for tests.

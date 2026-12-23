@@ -633,6 +633,15 @@ it, its variation theme and what fills its attributes.
 - `amazon_product_type (target_id, product_type)` caches the schemas, which differ by marketplace
   and seller.
 
+## Google Merchant Center products (#564)
+
+`merchant_item (target_id, entity_id)` is what a `google_merchant` target has sent of a record: the
+offer id, language and feed label that name the product, the delivery that sent it last, the status
+(`sent`, `accepted`, `issues` or `deleted`), Google's issues and the channel rejections they made.
+Like `amazon_item` it has no key to the record, and none to the delivery, which may be purged. What
+Google disapproves after a delivery is also in that delivery's `delivery_rejection` rows, with the
+reason `processing`.
+
 ## Channels, locales, classification, assets
 
 - **Channels** have locales, currencies, category trees (each with a role), completeness

@@ -45,12 +45,15 @@ import {
   gdsnResponseScheduleName,
   amazonStatusScheduleName,
   syncAmazonStatusSchedule,
+  merchantStatusScheduleName,
+  syncMerchantStatusSchedule,
   syncDeliverySchedule,
   syncFastPathSchedule,
   syncGdsnResponseSchedule
 } from './deliveryScheduling';
 import { describeProductType, loadProductType } from './amazon/amazonSchema';
 import { amazonStatusOf } from './amazon/amazonStatus';
+import { merchantStatusOf } from './merchant/merchantStatus';
 import { amazonSecretSchema, createSpApiClient, type SpApiClient } from './amazon/spApiClient';
 import { merchantSecretSchema } from '@hyllahq/api-types/googleMerchant';
 import { DeliveryError } from './deliveryErrors';
@@ -489,6 +492,7 @@ const orNameTaken = async <T>(promise: Promise<T>, name: string): Promise<T> => 
 const syncSchedule = async (context: Context, target: DeliveryTargetDb) => {
   await syncGdsnResponseSchedule(context.db, target);
   await syncAmazonStatusSchedule(context.db, target);
+  await syncMerchantStatusSchedule(context.db, target);
   await syncFastPathSchedule(context.db, target);
   const scheduleId = await syncDeliverySchedule(context.db, target);
   if (scheduleId === target.schedule_id) return target;
@@ -586,6 +590,8 @@ const router = base.router({
         if (responses !== null) await tx.jobs.deleteSchedule(responses.id);
         const statuses = await tx.jobs.getScheduleByName(amazonStatusScheduleName(id));
         if (statuses !== null) await tx.jobs.deleteSchedule(statuses.id);
+        const merchant = await tx.jobs.getScheduleByName(merchantStatusScheduleName(id));
+        if (merchant !== null) await tx.jobs.deleteSchedule(merchant.id);
         const fastPath = await tx.jobs.getScheduleByName(fastPathScheduleName(id));
         if (fastPath !== null) await tx.jobs.deleteSchedule(fastPath.id);
       });
@@ -702,6 +708,12 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       found(await context.db.entities.getEntity(input.workspace, input.id), 'Record not found');
       return amazonStatusOf(context.db, input.workspace, input.id, context.event.context.access!);
+    }),
+
+    merchantStatus: base.deliveries.merchantStatus.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      found(await context.db.entities.getEntity(input.workspace, input.id), 'Record not found');
+      return merchantStatusOf(context.db, input.workspace, input.id, context.event.context.access!);
     }),
 
     amazonProductTypes: base.deliveries.amazonProductTypes.handler(async ({ input, context }) => {
