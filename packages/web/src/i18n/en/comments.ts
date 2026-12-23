@@ -34,6 +34,14 @@ export const comments = {
   replyCount_one: '{{count, num}} reply',
   replyCount_other: '{{count, num}} replies',
   someone: 'Someone',
+  valueWhenCommented: 'Value when commented',
+  noValueWhenCommented: 'No value',
+  changedSince: 'Changed since',
+  currentValue: 'Current value',
+  valueSource: 'From {{source}}',
+  unchangedSince: 'Unchanged since the first comment.',
+  changedAfter: 'Changed after the first comment by {{name}}, {{when}}. Was: {{was}}',
+  changedAfterUnknown: 'Changed after the first comment. Was: {{was}}',
   count_one: '{{count, num}} comment thread',
   count_other: '{{count, num}} comment threads'
 };

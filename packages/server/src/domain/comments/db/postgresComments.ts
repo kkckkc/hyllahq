@@ -3,6 +3,13 @@ import type { CommentDb, CommentsDatabase, CommentThreadDb } from './commentsDat
 
 type CommentRow = Omit<CommentDb, 'mentions'> & { mentions: string };
 
+type ThreadRow = Omit<CommentThreadDb, 'value_snapshot'> & { value_snapshot: string | null };
+
+const mapThread = (row: ThreadRow): CommentThreadDb => ({
+  ...row,
+  value_snapshot: row.value_snapshot === null ? null : JSON.parse(row.value_snapshot)
+});
+
 const mapComment = (row: CommentRow): CommentDb => ({
   ...row,
   mentions: JSON.parse(row.mentions)
@@ -11,7 +18,11 @@ const mapComment = (row: CommentRow): CommentDb => ({
 export class PostgresCommentsDatabase extends PostgresDatabaseBase implements CommentsDatabase {
   async insertThread(thread: CommentThreadDb) {
     await this.sql`
-      INSERT INTO comment_thread ${this.sql(thread)}
+      INSERT INTO comment_thread ${this.sql({
+        ...thread,
+        value_snapshot:
+          thread.value_snapshot === null ? null : JSON.stringify(thread.value_snapshot)
+      })}
     `.catch(normalizePostgresError);
   }
 
@@ -24,20 +35,19 @@ export class PostgresCommentsDatabase extends PostgresDatabaseBase implements Co
   }
 
   async getThread(workspaceId: string, id: string) {
-    const rows = await this.sql<CommentThreadDb[]>`
+    const rows = await this.sql<ThreadRow[]>`
       SELECT * FROM comment_thread WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
-    return rows[0] ?? null;
+    return rows[0] ? mapThread(rows[0]) : null;
   }
 
   async listThreads(workspaceId: string, entityId: string) {
-    return [
-      ...(await this.sql<CommentThreadDb[]>`
-        SELECT * FROM comment_thread
-        WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId}
-        ORDER BY created_at, id
-      `.catch(normalizePostgresError))
-    ];
+    const rows = await this.sql<ThreadRow[]>`
+      SELECT * FROM comment_thread
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId}
+      ORDER BY created_at, id
+    `.catch(normalizePostgresError);
+    return rows.map(mapThread);
   }
 
   async insertComment(comment: CommentDb) {

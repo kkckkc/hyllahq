@@ -66,7 +66,7 @@ const router = base.router({
         thread.entity_id
       ]);
       const titles = await readTitles(context.db, input.workspace, [thread.entity_id], reaches);
-      const [shown] = await toApiThreads(context.db, [thread]);
+      const [shown] = await toApiThreads(context.db, viewer, [thread]);
       return {
         ...shown!,
         entity_type_id: entity!.entity_type_id,

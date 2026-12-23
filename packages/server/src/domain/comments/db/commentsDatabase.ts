@@ -1,3 +1,6 @@
+/** The value a thread was started about. */
+export type ThreadValueDb = { value: unknown; source: string; entity_id: string };
+
 export type CommentThreadDb = {
   id: string;
   workspace_id: string;
@@ -9,6 +12,10 @@ export type CommentThreadDb = {
   catalog: string;
   channel: string;
   created_by: string | null;
+  /** What the value was when the thread was started; null when there was none or it is unknown. */
+  value_snapshot: ThreadValueDb | null;
+  /** The sequence of the workspace's changes when the thread was started. */
+  value_version: number | null;
   resolved_by: string | null;
   resolved_at: Date | null;
   created_at: Date;

@@ -243,6 +243,42 @@ describe('comment threads', () => {
     expect(detail).toMatchObject({ entity_type_id: typeId, record_title: record });
   });
 
+  it('keeps the value a thread was started about and tells when it changed', async () => {
+    const valuePath = `${base}/entities/${record}/values/${nameId}/sv/*/*`;
+    await ok('PUT', valuePath, { value: 'Stol' }, anna.cookie);
+    const thread = await started(anna, onName());
+    expect(thread.value_when_commented).toEqual({ value: 'Stol', source: 'ui' });
+    expect(thread.current_value).toMatchObject({ value: 'Stol', changed: false, changed_by: null });
+
+    await ok('PUT', valuePath, { value: 'Fåtölj' }, bo.cookie);
+    const [changed] = await ok<CommentThread[]>('GET', threadsPath(), undefined, anna.cookie);
+    expect(changed!.value_when_commented).toEqual({ value: 'Stol', source: 'ui' });
+    expect(changed!.current_value).toMatchObject({
+      value: 'Fåtölj',
+      source: 'ui',
+      changed: true,
+      changed_by: { id: bo.id }
+    });
+    expect(changed!.current_value?.changed_at).not.toBeNull();
+
+    // Changing it back is not a change
+    await ok('PUT', valuePath, { value: 'Stol' }, bo.cookie);
+    const [back] = await ok<CommentThread[]>('GET', threadsPath(), undefined, anna.cookie);
+    expect(back!.current_value?.changed).toBe(false);
+  });
+
+  it('keeps no value for a thread on a record or on a field without one', async () => {
+    const onRecord = await started(anna);
+    expect(onRecord.value_when_commented).toBeNull();
+    expect(onRecord.current_value).toBeNull();
+
+    const empty = await started(anna, onName());
+    expect(empty.value_when_commented).toBeNull();
+    await ok('PUT', `${base}/entities/${record}/values/${nameId}/sv/*/*`, { value: 'Stol' });
+    const [, now] = await ok<CommentThread[]>('GET', threadsPath(), undefined, anna.cookie);
+    expect(now!.current_value).toMatchObject({ value: 'Stol', changed: true });
+  });
+
   it('refuses a place that the value does not have', async () => {
     expect((await start(anna, { locale: 'sv' })).status).toBe(400);
     expect((await start(anna, { attribute_id: nameId })).status).toBe(400);

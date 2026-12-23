@@ -37,6 +37,14 @@ export const comments: Translation<typeof en.comments> = {
   replyCount_one: '{{count, num}} svar',
   replyCount_other: '{{count, num}} svar',
   someone: 'Någon',
+  valueWhenCommented: 'Värde vid kommentaren',
+  noValueWhenCommented: 'Inget värde',
+  changedSince: 'Ändrat sedan dess',
+  currentValue: 'Nuvarande värde',
+  valueSource: 'Från {{source}}',
+  unchangedSince: 'Oförändrat sedan den första kommentaren.',
+  changedAfter: 'Ändrat efter den första kommentaren av {{name}}, {{when}}. Var: {{was}}',
+  changedAfterUnknown: 'Ändrat efter den första kommentaren. Var: {{was}}',
   count_one: '{{count, num}} kommentarstråd',
   count_other: '{{count, num}} kommentarstrådar'
 };
