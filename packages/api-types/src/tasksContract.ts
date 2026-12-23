@@ -22,6 +22,10 @@ const selection = z
 
 const assignee = z.object({ kind: z.enum(['user', 'role']), id: z.string().min(1) });
 const namedAssignee = assignee.extend({ name: z.string().nullable() });
+const assigneeSearch = {
+  query: z.string().trim().max(100).default('').describe('Part of the name of a person or role'),
+  limit: z.number().int().min(1).max(50).default(20)
+};
 const person = z.object({ id: z.string(), name: z.string() });
 const status = z.enum(['open', 'completed', 'cancelled', 'empty']);
 const summary = z.object({
@@ -79,8 +83,16 @@ export const tasksContract = {
     assignees: oc
       .meta(edit)
       .route({ method: 'POST', path: '/workspaces/{workspace}/tasks/assignees' })
-      .input(z.union([workspace.extend({ selection }), task]))
-      .output(z.object({ items: z.array(namedAssignee), total: z.number().int() })),
+      .input(
+        z.union([workspace.extend({ selection, ...assigneeSearch }), task.extend(assigneeSearch)])
+      )
+      .output(
+        z.object({
+          items: z.array(namedAssignee),
+          total: z.number().int().describe('Products in the selection or the task'),
+          has_more: z.boolean().describe('More people and roles match than the limit shows')
+        })
+      ),
     create: oc
       .meta(edit)
       .route({ method: 'POST', path, successStatus: 201 })

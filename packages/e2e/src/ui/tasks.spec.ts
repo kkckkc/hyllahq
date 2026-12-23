@@ -28,7 +28,8 @@ test('assigns catalog work and shows the assignee’s progress to the creator', 
   const title = 'Review backpack descriptions';
   await dialog.getByLabel('Task title').fill(title);
   await dialog.getByLabel('Instructions (optional)').fill('Check the short description.');
-  await dialog.getByLabel('Assignee').selectOption({ label: username });
+  await dialog.getByRole('combobox', { name: 'Assignee' }).fill(username);
+  await page.getByRole('option', { name: username }).click();
   await dialog.getByRole('button', { name: 'Assign task' }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByText('0 of 1 done')).toBeVisible();

@@ -125,6 +125,15 @@ beforeEach(async () => {
 afterEach(() => db.core.close());
 
 describe('enrichment tasks', () => {
+  it('assigns someone the search list cut off', async () => {
+    const limited = await read<{ items: TaskAssignee[]; has_more: boolean }>(
+      await call('POST', `${tasks}/assignees`, { selection: selection(), limit: 1 }, bo.cookie)
+    );
+    expect(limited.has_more).toBe(true);
+    const cut = [anna, bo].find(person => person.id !== limited.items[0]?.id);
+    expect((await create(user(cut ?? bo), bo.cookie)).status).toBe(201);
+  });
+
   it('assigns a deduplicated checklist and keeps the creator and assignee in sync', async () => {
     const candidates = await read<{ total: number; items: TaskAssignee[] }>(
       await call(
@@ -137,6 +146,17 @@ describe('enrichment tasks', () => {
     expect(candidates.total).toBe(2);
     expect(candidates.items).toContainEqual({ ...user(anna), name: 'anna' });
     expect(candidates.items).not.toContainEqual({ ...user(viewer), name: 'viewer' });
+
+    const search = async (body: object) =>
+      read<{ items: (TaskAssignee & { name: string })[]; has_more: boolean }>(
+        await call('POST', `${tasks}/assignees`, { selection: selection(), ...body }, bo.cookie)
+      );
+    expect((await search({ query: 'AN' })).items.map(item => item.name)).toEqual(['anna']);
+    expect((await search({ query: 'viewer' })).items).toEqual([]);
+    const limited = await search({ limit: 1 });
+    expect(limited.items).toHaveLength(1);
+    expect(limited.has_more).toBe(true);
+    expect((await search({ query: 'bo', limit: 1 })).has_more).toBe(false);
     const created = await create(user(anna), bo.cookie, selection([first, second, first]));
     expect(created.status).toBe(201);
     const task = await read<TaskDetail>(created);

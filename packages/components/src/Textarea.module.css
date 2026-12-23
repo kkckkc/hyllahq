@@ -1,0 +1,15 @@
+@layer components {
+  .textarea {
+    composes: control from "./shared.module.css";
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding-block: calc(var(--spacing) * 2);
+    line-height: 1.4;
+    resize: vertical;
+
+    &[data-size] {
+      height: auto;
+    }
+  }
+}
