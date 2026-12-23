@@ -40031,6 +40031,12 @@
                                     "maximum": 99,
                                     "description": "99 keeps only incomplete records, as in a saved view"
                                   },
+                                  "completeness_min": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100,
+                                    "description": "Only records whose completeness is at least this percentage"
+                                  },
                                   "signal_channel": {
                                     "type": "string",
                                     "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -79177,6 +79183,12 @@
                                 "minimum": 99,
                                 "maximum": 99,
                                 "description": "99 keeps only incomplete records, as in a saved view"
+                              },
+                              "completeness_min": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100,
+                                "description": "Only records whose completeness is at least this percentage"
                               },
                               "signal_channel": {
                                 "type": "string",

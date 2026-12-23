@@ -13,6 +13,7 @@
     "load-test": "node --import tsx src/scripts/loadTest/run.ts",
     "bootstrap": "node --env-file-if-exists=.env --import tsx src/scripts/bootstrap.ts",
     "create-admin": "node --env-file-if-exists=.env --import tsx src/scripts/createAdmin.ts",
+    "amazon:verify": "node --env-file-if-exists=.env --import tsx src/scripts/verifyAmazon.ts",
     "openapi": "node --import tsx src/scripts/generateOpenApi.ts"
   },
   "dependencies": {

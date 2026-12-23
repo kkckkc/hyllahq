@@ -13,6 +13,8 @@ type Marketplace = {
   region: AmazonRegion;
   language_tag: string;
   currency: string;
+  /** The locale to ask for product types in, where Amazon does not take the language tag. */
+  schema_locale?: string;
 };
 
 const marketplace = (
@@ -34,7 +36,7 @@ export const AMAZON_MARKETPLACES: readonly Marketplace[] = [
   marketplace('APJ6JRA9NG5V4', 'Italy', 'eu', 'it_IT', 'EUR'),
   marketplace('A1RKKUPIHCS9HS', 'Spain', 'eu', 'es_ES', 'EUR'),
   marketplace('A1805IZSGTT6HS', 'Netherlands', 'eu', 'nl_NL', 'EUR'),
-  marketplace('AMEN7PMS3EDWL', 'Belgium', 'eu', 'fr_BE', 'EUR'),
+  { ...marketplace('AMEN7PMS3EDWL', 'Belgium', 'eu', 'fr_BE', 'EUR'), schema_locale: 'fr_FR' },
   marketplace('A2NODRKZP88ZB9', 'Sweden', 'eu', 'sv_SE', 'SEK'),
   marketplace('A1C3SOZRARQ6R3', 'Poland', 'eu', 'pl_PL', 'PLN'),
   marketplace('A1VC38T7YXB528', 'Japan', 'fe', 'ja_JP', 'JPY'),
