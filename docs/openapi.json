@@ -40031,6 +40031,12 @@
                                     "maximum": 99,
                                     "description": "99 keeps only incomplete records, as in a saved view"
                                   },
+                                  "completeness_min": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100,
+                                    "description": "Only records whose completeness is at least this percentage"
+                                  },
                                   "signal_channel": {
                                     "type": "string",
                                     "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -79178,6 +79184,12 @@
                                 "maximum": 99,
                                 "description": "99 keeps only incomplete records, as in a saved view"
                               },
+                              "completeness_min": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100,
+                                "description": "Only records whose completeness is at least this percentage"
+                              },
                               "signal_channel": {
                                 "type": "string",
                                 "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -110307,7 +110319,8 @@
                               "channel.rejected",
                               "signal.alert",
                               "security.alert",
-                              "audit.export_ready"
+                              "audit.export_ready",
+                              "taxonomy.new_version"
                             ],
                             "type": "string"
                           },
@@ -110403,6 +110416,17 @@
                             ],
                             "description": "The comment thread it is about, while the reader can see it"
                           },
+                          "tree_code": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The imported taxonomy it is about"
+                          },
                           "read_at": {
                             "anyOf": [
                               {
@@ -110430,6 +110454,7 @@
                           "entity_id",
                           "release_id",
                           "comment_thread_id",
+                          "tree_code",
                           "read_at",
                           "created_at"
                         ]
@@ -110574,7 +110599,8 @@
                               "view_changes",
                               "asset_rights",
                               "release_rollback",
-                              "security_alerts"
+                              "security_alerts",
+                              "taxonomy_updates"
                             ],
                             "type": "string"
                           },
@@ -110645,7 +110671,8 @@
                             "view_changes",
                             "asset_rights",
                             "release_rollback",
-                            "security_alerts"
+                            "security_alerts",
+                            "taxonomy_updates"
                           ],
                           "type": "string"
                         },
@@ -110717,7 +110744,8 @@
                               "view_changes",
                               "asset_rights",
                               "release_rollback",
-                              "security_alerts"
+                              "security_alerts",
+                              "taxonomy_updates"
                             ],
                             "type": "string"
                           },

@@ -57,5 +57,7 @@ export const notifications = {
   eventAssetRights: 'Asset rights expire',
   eventReleaseRollback: 'A rollback on a channel I watch finishes',
   eventSecurityAlerts: 'Security alerts for this workspace',
+  eventTaxonomyUpdates: 'Google publishes a new taxonomy version',
+  openTaxonomy: 'Open the taxonomy',
   openExport: 'Show the export'
 };

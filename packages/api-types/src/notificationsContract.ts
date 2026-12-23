@@ -20,7 +20,8 @@ export const NOTIFICATION_KINDS = [
   'channel.rejected',
   'signal.alert',
   'security.alert',
-  'audit.export_ready'
+  'audit.export_ready',
+  'taxonomy.new_version'
 ] as const;
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;
@@ -38,7 +39,8 @@ export const NOTIFICATION_EVENTS = [
   'view_changes',
   'asset_rights',
   'release_rollback',
-  'security_alerts'
+  'security_alerts',
+  'taxonomy_updates'
 ] as const;
 export const notificationEventSchema = z.enum(NOTIFICATION_EVENTS);
 export type NotificationEvent = z.infer<typeof notificationEventSchema>;
@@ -61,7 +63,8 @@ const KIND_EVENTS: Record<NotificationKind, NotificationEvent> = {
   'document.expired': 'asset_rights',
   'release.rollback': 'release_rollback',
   'security.alert': 'security_alerts',
-  'audit.export_ready': 'job_finished'
+  'audit.export_ready': 'job_finished',
+  'taxonomy.new_version': 'taxonomy_updates'
 };
 export const eventOfKind = (kind: NotificationKind) => KIND_EVENTS[kind];
 
@@ -116,6 +119,7 @@ export const notificationSchema = z.object({
     .string()
     .nullable()
     .describe('The comment thread it is about, while the reader can see it'),
+  tree_code: z.string().nullable().describe('The imported taxonomy it is about'),
   read_at: z.string().nullable(),
   created_at: z.string()
 });

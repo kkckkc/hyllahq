@@ -224,6 +224,40 @@ describe('notification delivery', () => {
   });
 });
 
+describe('a new taxonomy version', () => {
+  it('is emailed only to those who can still import it', async () => {
+    await db.notifications.setPreferences('default', anna, [
+      { event: 'taxonomy_updates', channel: 'email', enabled: true }
+    ]);
+    const send = (role: string) =>
+      db.workspaces
+        .setMemberRoles('default', anna, [role], now)
+        .then(() =>
+          notify(
+            db,
+            note({
+              kind: 'taxonomy.new_version',
+              params: {
+                type: 'taxonomy.new_version',
+                tree: 'google',
+                tree_label: 'Google',
+                version: '2026-12-01',
+                current: '2021-09-21'
+              }
+            })
+          )
+        )
+        .then(runJobs);
+
+    await send('viewer');
+    expect(emails).toEqual([]);
+    await send('workspace_admin');
+    expect(emails.map(email => email.subject)).toEqual([
+      'Google has published a new taxonomy version, 2026-12-01'
+    ]);
+  });
+});
+
 describe('daily digest', () => {
   const digestOn = () =>
     db.notifications.setPreferences('default', anna, [
