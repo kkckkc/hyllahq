@@ -425,6 +425,50 @@ for (const { driver, create, skip } of databases) {
       expect(await db.deliveries.getAmazonProductType(target.id, 'LUGGAGE')).toBeNull();
     });
 
+    it('stores what a merchant target sent, until the target goes', async () => {
+      const target = newTarget({ method: 'google_merchant', format: 'google_merchant' });
+      await db.deliveries.createTarget(target);
+      const item = {
+        target_id: target.id,
+        entity_id: randomUUID(),
+        workspace_id: 'default',
+        offer_id: 'SKU-1',
+        content_language: 'sv',
+        feed_label: 'SE',
+        run_id: randomUUID(),
+        status: 'sent' as const,
+        issues: [],
+        rejection_ids: [],
+        sent_at: now,
+        checked_at: null
+      };
+      await db.deliveries.saveMerchantItem(item);
+      expect(await db.deliveries.listMerchantItems(target.id)).toEqual([item]);
+      const checked = {
+        ...item,
+        run_id: randomUUID(),
+        status: 'issues' as const,
+        issues: [
+          {
+            severity: 'DISAPPROVED' as const,
+            code: 'c',
+            attribute: null,
+            message: 'm',
+            countries: ['SE']
+          }
+        ],
+        rejection_ids: ['r'],
+        checked_at: later
+      };
+      await db.deliveries.saveMerchantItem(checked);
+      expect(await db.deliveries.listMerchantItemsOfEntities('default', [item.entity_id])).toEqual([
+        checked
+      ]);
+      expect(await db.deliveries.listMerchantItemsOfEntities('default', [])).toEqual([]);
+      await db.deliveries.deleteTarget('default', 'web', target.id);
+      expect(await db.deliveries.listMerchantItems(target.id)).toEqual([]);
+    });
+
     it('stores what a gdsn target sent, and the answers, until the target goes', async () => {
       const gdsn = {
         information_provider_gln: '7300000000006',

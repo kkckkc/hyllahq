@@ -264,6 +264,10 @@
         attribute does not accept is refused when saved. Where a record has no value to read, divides by zero or gets
         a result the attribute refuses, the rule writes nothing there, and the background run lists the record with
         the reason.
+      - @id:hh.model.rules.conditions
+        A rule can be limited to records where attributes equal a value, are empty or are not empty; all its
+        conditions must hold. A record that stops matching loses the value the rule wrote. Rules whose conditions
+        exclude each other, such as one per season, can write the same attribute.
       - @id:hh.model.rules.preview
         The rule editor can try a rule as it stands, saved or not, on the first records it applies to, and lists per
         record each value before and after and what the rule could not work out. Nothing is saved.
@@ -368,6 +372,10 @@
       - @id:hh.model.external-taxonomies.updates
         Importing a new version lists removed, added, renamed, moved and likely split or merged categories, with the
         mappings and number of products affected. Removed categories stay usable until they are migrated.
+      - @id:hh.model.external-taxonomies.version-check
+        When Google publishes a new version of its taxonomy, administrators of workspaces that hold an earlier one are
+        notified once, with a link to the tree to import it into. Platform administrators can switch the daily check
+        off on the Jobs page under Settings.
       - @id:hh.model.external-taxonomies.change-list
         Administrators can upload a channel's list of old and new category ids to a taxonomy update. Splits, merges and
         replacements it states are shown as certain and pre-select the migration decisions, and rows that do not match
@@ -1224,8 +1232,9 @@
       Merchant API (not yet verified against Google), signing in with a service account whose key is stored like other
       delivery credentials. Products are laid out as for the Shopping feed and checked before sending; each delivery
       puts every product in the chosen data source, and Google's reason for each product it refuses shows in the
-      delivery history. Archived records are deleted from Merchant Center. Releases, rollback and a later check of
-      the processing issues Google finds are not supported.
+      delivery history. Google is asked every 15 minutes how the products stand: what it disapproves shows as
+      rejections on the attribute and in the delivery history until it clears, with each record's Merchant Center
+      status. Archived records are deleted from Merchant Center. Releases and rollback are not supported.
 
     - @id:hh.integration.product-structured-data
       A storefront can fetch Schema.org JSON-LD for a root product through a channel's API. The markup uses the

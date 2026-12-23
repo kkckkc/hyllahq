@@ -1,5 +1,5 @@
-import { authorizeSomewhere } from '@hyllahq/api-types/permissions';
-import { EMAIL_CHANNEL } from '@hyllahq/api-types/notificationsContract';
+import { authorizeSomewhere, type Capability } from '@hyllahq/api-types/permissions';
+import { EMAIL_CHANNEL, type NotificationKind } from '@hyllahq/api-types/notificationsContract';
 import type { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
 import { translatorFor } from '../../i18n/translator';
@@ -21,13 +21,19 @@ import type { NotificationDb } from './db/notificationsDatabase';
 import { notificationDeliveryJob } from './deliveryPayload';
 import { notificationText } from './notificationParams';
 
+/** What a reader must be able to do, for the kinds that not everyone who sees records is told of. */
+const NEEDED: Partial<Record<NotificationKind, Capability>> = {
+  'security.alert': 'members.manage',
+  'taxonomy.new_version': 'schema.edit'
+};
+
 /** The reader, if they may still be told: what they can see may have changed since it was made. */
 export const readerOf = async (db: DatabaseAdapter, notification: NotificationDb) => {
   const { workspace_id: workspaceId, user_id: userId } = notification;
   const user = await db.auth.getUser(userId);
   if (!user?.is_active) return null;
   const access = toAccess(user, await db.workspaces.listUserGrants(userId, workspaceId));
-  const needed = notification.kind === 'security.alert' ? 'members.manage' : 'data.view';
+  const needed = NEEDED[notification.kind] ?? 'data.view';
   if (!authorizeSomewhere(access, needed)) return null;
   if (notification.kind === 'comment.mention' || notification.kind === 'comment.reply') {
     const thread = notification.comment_thread_id;

@@ -423,5 +423,6 @@ export const channels = {
   merchantContentLanguage: 'Content language (such as sv)',
   merchantFeedLabel: 'Feed label (such as SE)',
   merchantServiceAccountKey: 'Service account key (JSON)',
-  deliveryRefusedReason: 'Refused by Google: {{message}}'
+  deliveryRefusedReason: 'Refused by Google: {{message}}',
+  deliveryProcessingReason: 'Disapproved by Google: {{message}}'
 };

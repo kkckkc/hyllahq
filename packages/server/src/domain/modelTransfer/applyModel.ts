@@ -773,6 +773,12 @@ const planSteps = ({
       family_ids: await Promise.all(
         item.families.map(family => lookup.familyId(item.entity_type, family))
       ),
+      conditions: await Promise.all(
+        (item.conditions ?? []).map(async ({ attribute, ...rest }) => ({
+          ...rest,
+          attribute_id: await lookup.attributeId(attribute)
+        }))
+      ),
       target: {
         attribute_id: await lookup.attributeId(target.attribute),
         locales: target.locales,

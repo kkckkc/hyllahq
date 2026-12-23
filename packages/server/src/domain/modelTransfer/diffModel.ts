@@ -428,6 +428,15 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
     });
   }
 
+  if (result.rules) {
+    const mineByCode = keyed(current, 'rules');
+    result.rules = result.rules.map(rule => ({
+      ...rule,
+      // Documents exported before conditions were added leave the target's alone
+      conditions: rule.conditions ?? mineByCode.get(rule.code)?.conditions ?? []
+    }));
+  }
+
   return { document: canonicalize(result), problems, notes };
 };
 

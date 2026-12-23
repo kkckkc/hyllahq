@@ -9,6 +9,11 @@ import jwt from 'jsonwebtoken';
 
 type Violation = { field: string; description: string };
 
+type Status = {
+  destinationStatuses?: Record<string, unknown>[];
+  itemLevelIssues?: Record<string, unknown>[];
+};
+
 type Call = { method: string; offerId: string; body: Record<string, unknown> | null };
 
 export const SERVICE_ACCOUNT = 'delivery@hyllahq.iam.gserviceaccount.com';
@@ -20,12 +25,18 @@ const read = (request: IncomingMessage) =>
     request.on('end', () => resolve(text));
   });
 
-export const startFakeMerchantApi = async () => {
+export const startFakeMerchantApi = async (port = 0) => {
   /** The products put in, by the name they have: language, label and offer id. */
   const products = new Map<string, Record<string, unknown>>();
   const calls: Call[] = [];
   /** What refuses the next submissions of an offer id; `*` refuses every product. */
   const refused = new Map<string, Violation[]>();
+  /** How a product stands by offer id, or `*` for every product; one without is not processed yet. */
+  const statuses = new Map<string, Status>();
+  /** Products listed at a time, whatever is asked for. */
+  const paging = { size: 1 };
+  /** Called before a page is answered. */
+  const hooks: { onList?: () => Promise<void> } = {};
   let tokens = 0;
   let url = '';
 
@@ -48,6 +59,19 @@ export const startFakeMerchantApi = async () => {
     }
     if (request.headers['authorization'] !== 'Bearer token') {
       return answer(403, { error: { code: 403, message: 'Denied' } });
+    }
+    if (method === 'GET' && pathname === '/products/v1/accounts/42/products') {
+      await hooks.onList?.();
+      const start = Number(searchParams.get('pageToken') ?? 0);
+      const processed = [...products.values()].flatMap(body => {
+        const productStatus = statuses.get(String(body['offerId'])) ?? statuses.get('*');
+        return productStatus === undefined ? [] : [{ ...body, productStatus }];
+      });
+      const end = start + paging.size;
+      return answer(200, {
+        products: processed.slice(start, end),
+        ...(end < processed.length ? { nextPageToken: String(end) } : {})
+      });
     }
     if (!searchParams.get('dataSource')?.startsWith('accounts/42/dataSources/')) {
       return answer(400, { error: { code: 400, message: 'The data source is required' } });
@@ -87,13 +111,16 @@ export const startFakeMerchantApi = async () => {
     return answer(404, { error: { code: 404, message: 'Not found' } });
   });
 
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>(resolve => server.listen(port, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
     url,
     products,
     calls,
     refused,
+    statuses,
+    paging,
+    hooks,
     tokens: () => tokens,
     close: () => new Promise<void>(resolve => server.close(() => resolve()))
   };

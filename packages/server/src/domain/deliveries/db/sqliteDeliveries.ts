@@ -8,7 +8,8 @@ import type {
   GdsnItemDb,
   GdsnResponseDb,
   AmazonItemDb,
-  AmazonProductTypeDb
+  AmazonProductTypeDb,
+  MerchantItemDb
 } from './deliveriesDatabase';
 
 const date = (value: unknown) => (value == null ? null : new Date(value as string));
@@ -42,6 +43,14 @@ const mapGdsnItem = (row: Record<string, unknown>): GdsnItemDb => ({
 
 const mapAmazonItem = (row: Record<string, unknown>): AmazonItemDb => ({
   ...(row as unknown as AmazonItemDb),
+  issues: parse(row['issues']),
+  rejection_ids: parse(row['rejection_ids']),
+  sent_at: new Date(row['sent_at'] as string),
+  checked_at: date(row['checked_at'])
+});
+
+const mapMerchantItem = (row: Record<string, unknown>): MerchantItemDb => ({
+  ...(row as unknown as MerchantItemDb),
   issues: parse(row['issues']),
   rejection_ids: parse(row['rejection_ids']),
   sent_at: new Date(row['sent_at'] as string),
@@ -440,6 +449,46 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
        ON CONFLICT (target_id, product_type) DO UPDATE SET scope = excluded.scope,
          schema = excluded.schema, fetched_at = excluded.fetched_at`,
       [row.target_id, row.product_type, row.scope, json(row.schema), row.fetched_at.toISOString()]
+    );
+  }
+
+  async listMerchantItems(targetId: string) {
+    return this.all(
+      'SELECT * FROM merchant_item WHERE target_id = ? ORDER BY entity_id',
+      [targetId],
+      mapMerchantItem
+    );
+  }
+
+  async listMerchantItemsOfEntities(workspaceId: string, entityIds: readonly string[]) {
+    return this.all(
+      `SELECT * FROM merchant_item
+       WHERE workspace_id = ? AND entity_id IN (SELECT value FROM json_each(?))
+       ORDER BY target_id, entity_id`,
+      [workspaceId, json(entityIds)],
+      mapMerchantItem
+    );
+  }
+
+  async saveMerchantItem(item: MerchantItemDb) {
+    this.run(
+      `INSERT INTO merchant_item (target_id, entity_id, workspace_id, offer_id, content_language, feed_label, run_id, status, issues, rejection_ids, sent_at, checked_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (target_id, entity_id) DO UPDATE SET workspace_id = excluded.workspace_id, offer_id = excluded.offer_id, content_language = excluded.content_language, feed_label = excluded.feed_label, run_id = excluded.run_id, status = excluded.status, issues = excluded.issues, rejection_ids = excluded.rejection_ids, sent_at = excluded.sent_at, checked_at = excluded.checked_at`,
+      [
+        item.target_id,
+        item.entity_id,
+        item.workspace_id,
+        item.offer_id,
+        item.content_language,
+        item.feed_label,
+        item.run_id,
+        item.status,
+        json(item.issues),
+        json(item.rejection_ids),
+        item.sent_at.toISOString(),
+        iso(item.checked_at)
+      ]
     );
   }
 

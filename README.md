@@ -904,6 +904,11 @@ The import runs in the job server. Link the tree to a channel in the `classifica
 its exports and deliveries carry the category, map your own categories to it from their pages, and
 import again when the channel publishes a new version.
 
+The job server checks Google's file for a new version every day at 05:30 UTC, when a workspace holds the
+Google taxonomy. Users who can edit the schema, and administrators, get one notification per version, with
+a link to the tree to import it into. To switch the check off, clear Enabled for `check-google-taxonomy`
+on the Jobs page under Settings.
+
 The files do not say which categories were split or merged, so an update shows those as likely. If the
 channel tells, upload a change list on the update's page: CSV or XLSX (its first sheet) with the columns
 `old_id` and `new_id`. Several new ids go on separate rows, or in one cell separated by `|`, `;` or `,`.

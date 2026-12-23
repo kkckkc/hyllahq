@@ -84,10 +84,36 @@ export const ruleActionSchema = z.discriminatedUnion('kind', [
   })
 ]);
 
+export const ruleConditionOperators = ['equals', 'is_empty', 'is_not_empty'] as const;
+export type RuleConditionOperator = (typeof ruleConditionOperators)[number];
+
+/** Types a condition can only test for being empty: their values are no single thing to compare */
+export const NON_EQUALS_TYPES: readonly string[] = ['price', 'rich_text', 'table'];
+
+export const MAX_RULE_CONDITIONS = 20;
+
+export const ruleConditionSchema = z.discriminatedUnion('operator', [
+  z.object({
+    operator: z.literal('equals'),
+    attribute_id: z.string(),
+    value: z.unknown().describe('The value the record must have')
+  }),
+  z.object({ operator: z.literal('is_empty'), attribute_id: z.string() }),
+  z.object({ operator: z.literal('is_not_empty'), attribute_id: z.string() })
+]);
+
 const ruleSettings = {
   name: z.string().trim().min(1).max(100),
   enabled: z.boolean(),
   family_ids: z.array(z.string()).max(100).describe('Empty for every family of the entity type'),
+  conditions: z
+    .array(ruleConditionSchema)
+    .max(MAX_RULE_CONDITIONS)
+    .default([])
+    .describe(
+      'All must hold for the rule to write, read at the locale and channel written. A record that ' +
+        'stops matching loses the value of the rule'
+    ),
   target: ruleTargetSchema,
   action: ruleActionSchema
 };
@@ -118,6 +144,9 @@ export const rulePreviewSchema = z.object({
     .string()
     .nullable()
     .describe('Why the rule cannot be applied as it is; then no records are tried'),
+  truncated: z
+    .boolean()
+    .describe('Whether the search for records that match the conditions stopped before the last'),
   records: z.array(
     z.object({
       entity_id: z.string(),
@@ -141,6 +170,9 @@ export const rulePreviewSchema = z.object({
 export type RulePreview = z.infer<typeof rulePreviewSchema>;
 
 export const RULE_PREVIEW_SAMPLE = 10;
+
+/** How many records a preview looks through for those that match the conditions */
+export const RULE_PREVIEW_SCAN = 2000;
 
 const workspaceParam = z.object({ workspace: z.string() });
 const ruleParam = workspaceParam.extend({ id: z.string() });
@@ -216,4 +248,5 @@ export const rulesContract = {
 export type Rule = z.infer<typeof ruleSchema>;
 export type RuleInput = z.infer<typeof ruleInputSchema>;
 export type RuleAction = z.infer<typeof ruleActionSchema>;
+export type RuleCondition = z.infer<typeof ruleConditionSchema>;
 export type RuleTarget = z.infer<typeof ruleTargetSchema>;

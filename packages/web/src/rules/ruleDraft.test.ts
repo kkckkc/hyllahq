@@ -1,7 +1,7 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Rule } from '@hyllahq/api-types/rulesContract';
 import { describe, expect, it } from 'vitest';
-import { draftOf, emptyDraft, ruleOf } from './ruleDraft';
+import { draftOf, emptyDraft, newCondition, ruleOf, withAttribute } from './ruleDraft';
 
 const attribute = (id: string, extra: Partial<Attribute> = {}) =>
   ({
@@ -29,6 +29,7 @@ describe('ruleOf', () => {
       name: 'Swedish name',
       enabled: true,
       family_ids: [],
+      conditions: [],
       target: { attribute_id: 'name', locales: ['sv'], channels: ['*'] },
       action: {
         kind: 'copy',
@@ -60,6 +61,7 @@ describe('ruleOf', () => {
       name: 'Sales price',
       enabled: true,
       family_ids: [],
+      conditions: [],
       target: { attribute_id: 'season', locales: ['*'], channels: ['*'] },
       action: { kind: 'calculate', formula: 'round({cost:EUR} * 1.25, 2)', mode: 'keep_in_sync' },
       problem: null
@@ -94,5 +96,48 @@ describe('ruleOf', () => {
     expect(ruleOf(draft, attributes)).toEqual(input);
     expect(ruleOf({ ...draft, currency: '' }, attributes)).toBeNull();
     expect(ruleOf({ ...draft, currency: 'EU' }, attributes)).toBeNull();
+  });
+
+  it('gives conditions back as they were read', () => {
+    const rule: Rule = {
+      id: '1',
+      code: 'summer',
+      entity_type_id: 'product',
+      name: 'Summer',
+      enabled: true,
+      family_ids: [],
+      conditions: [
+        { operator: 'equals', attribute_id: 'season', value: 'summer' },
+        { operator: 'is_empty', attribute_id: 'name' },
+        { operator: 'is_not_empty', attribute_id: 'cost' }
+      ],
+      target: { attribute_id: 'season', locales: ['*'], channels: ['*'] },
+      action: { kind: 'default', value: 'x' },
+      problem: null
+    };
+    const all = [...attributes, attribute('cost', { type: 'price' } as Partial<Attribute>)];
+    expect(ruleOf(draftOf(rule, all), all)?.conditions).toEqual(rule.conditions);
+  });
+
+  it('needs an attribute and a value for each condition', () => {
+    const season = attributes[1]!;
+    const draft = {
+      ...emptyDraft,
+      name: 'A',
+      attributeId: 'season',
+      value: { kind: 'text', text: 'x' } as const
+    };
+    const empty = newCondition([]);
+    expect(ruleOf({ ...draft, conditions: [empty] }, attributes)).toBeNull();
+    const chosen = withAttribute(empty, season);
+    expect(ruleOf({ ...draft, conditions: [chosen] }, attributes)).toBeNull();
+    expect(
+      ruleOf({ ...draft, conditions: [{ ...chosen, operator: 'is_empty' }] }, attributes)
+    ).toMatchObject({ conditions: [{ operator: 'is_empty', attribute_id: 'season' }] });
+  });
+
+  it('only offers tests of being empty for a price', () => {
+    const price = attribute('cost', { type: 'price' } as Partial<Attribute>);
+    expect(withAttribute(newCondition([]), price).operator).toBe('is_empty');
   });
 });

@@ -42,6 +42,7 @@ const toNotification = (row: NotificationDb, translator: Translator) => ({
   entity_id: row.entity_id ?? null,
   release_id: row.release_id ?? null,
   comment_thread_id: row.comment_thread_id ?? null,
+  tree_code: row.params?.type === 'taxonomy.new_version' ? row.params.tree : null,
   read_at: row.read_at?.toISOString() ?? null,
   created_at: row.created_at.toISOString()
 });

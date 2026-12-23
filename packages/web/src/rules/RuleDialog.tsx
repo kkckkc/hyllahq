@@ -17,7 +17,6 @@ import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
@@ -29,6 +28,8 @@ import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { Choice } from './Choice';
+import { RuleConditions } from './RuleConditions';
 import { draftOf, emptyDraft, type RuleDraft, ruleOf } from './ruleDraft';
 import { RulePreview } from './RulePreview';
 
@@ -78,39 +79,6 @@ const kindLabel = (kind: (typeof ruleKinds)[number]) =>
 
 const modeLabel = (mode: RuleMode) =>
   ({ fill_empty: t('rules.modeFillEmpty'), keep_in_sync: t('rules.modeKeepInSync') })[mode];
-
-const Choice = ({
-  label,
-  items,
-  value,
-  disabled = false,
-  onChange
-}: {
-  label: string;
-  items: { value: string; label: string }[];
-  value: string;
-  disabled?: boolean;
-  onChange: (value: string) => void;
-}) => (
-  <Field>
-    <FieldLabel>{label}</FieldLabel>
-    <Select
-      items={items}
-      value={value}
-      disabled={disabled}
-      onValueChange={next => onChange(String(next))}
-    >
-      <SelectTrigger aria-label={label} />
-      <SelectContent>
-        {items.map(item => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  </Field>
-);
 
 const Choices = ({
   legend,
@@ -247,6 +215,11 @@ const RuleForm = ({
             onChange={familyIds => change({ familyIds })}
           />
         )}
+        <RuleConditions
+          conditions={draft.conditions}
+          attributes={attributes}
+          onChange={conditions => change({ conditions })}
+        />
         <Choice
           label={t('rules.action')}
           items={ruleKinds.map(kind => ({ value: kind, label: kindLabel(kind) }))}

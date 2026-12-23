@@ -1,11 +1,11 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type { RuleDb, RuleDefinition, RulesDatabase } from './rulesDatabase';
+import { parseDefinition, type RuleDb, type RulesDatabase } from './rulesDatabase';
 
 type RuleRow = Omit<RuleDb, 'definition'> & { definition: string };
 
 const toRule = (row: RuleRow): RuleDb => ({
   ...row,
-  definition: JSON.parse(row.definition) as RuleDefinition
+  definition: parseDefinition(row.definition)
 });
 
 export class PostgresRulesDatabase extends PostgresDatabaseBase implements RulesDatabase {

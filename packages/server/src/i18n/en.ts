@@ -88,6 +88,9 @@ export const en = {
     auditExportReady_one: 'Audit log export of {{count, num}} event is ready',
     auditExportReady_other: 'Audit log export of {{count, num}} events is ready',
     auditExportReadyBody: 'Download it from the audit log.',
+    taxonomyNewVersion: 'Google has published a new taxonomy version, {{version}}',
+    taxonomyNewVersionBody:
+      'The tree {{tree}} holds version {{current}}. Import the new version to update it.',
     channelRejected_one: '{{channel}} rejected {{count, num}} record',
     channelRejected_other: '{{channel}} rejected {{count, num}} records',
     channelRejectedBody: 'The reasons are shown on each record.',

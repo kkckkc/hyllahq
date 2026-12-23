@@ -1,11 +1,19 @@
-import type { RuleAction, RuleTarget } from '@hyllahq/api-types/rulesContract';
+import type { RuleAction, RuleCondition, RuleTarget } from '@hyllahq/api-types/rulesContract';
 
 /** What a rule does and to which records of its entity type. Locales and channels use '*' for none. */
 export type RuleDefinition = {
   family_ids: string[];
+  /** All must hold for the rule to write */
+  conditions: RuleCondition[];
   target: RuleTarget;
   action: RuleAction;
 };
+
+/** Reads a stored definition; those from before conditions (#565) have none. */
+export const parseDefinition = (text: string): RuleDefinition => ({
+  conditions: [],
+  ...(JSON.parse(text) as Omit<RuleDefinition, 'conditions'> & Partial<RuleDefinition>)
+});
 
 export type RuleDb = {
   id: string;

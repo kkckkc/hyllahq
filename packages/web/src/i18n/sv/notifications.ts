@@ -60,5 +60,7 @@ export const notifications: Translation<typeof en.notifications> = {
   eventAssetRights: 'Rättigheter till resurser går ut',
   eventReleaseRollback: 'En återställning i en kanal som jag bevakar avslutas',
   eventSecurityAlerts: 'Säkerhetslarm för arbetsytan',
+  eventTaxonomyUpdates: 'Google publicerar en ny version av sin taxonomi',
+  openTaxonomy: 'Öppna taxonomin',
   openExport: 'Visa exporten'
 };

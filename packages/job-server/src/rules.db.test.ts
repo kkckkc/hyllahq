@@ -747,3 +747,193 @@ describe('previewing a rule', () => {
     expect((await preview(calculation('{nope}'))).problem).toContain("'nope' not found");
   });
 });
+
+describe('conditions', () => {
+  const equals = (attribute_id: string, value: unknown) => ({
+    operator: 'equals',
+    attribute_id,
+    value
+  });
+  const isEmpty = (attribute_id: string) => ({ operator: 'is_empty', attribute_id });
+  const isNotEmpty = (attribute_id: string) => ({ operator: 'is_not_empty', attribute_id });
+  const noteWhere = (conditions: Body[], value = 'x', extra: Body = {}) =>
+    rule(note, { kind: 'default', value }, { conditions, ...extra });
+
+  it('give and take back the value as a record starts and stops matching', async () => {
+    await createRule('note', noteWhere([equals(brand, 'Acme'), isEmpty(model)]));
+    const id = await product({ [brand]: 'Acme' });
+    expect(await shown(id, note)).toEqual({ value: 'x', source: 'rule:note' });
+
+    await set(id, model, 'One');
+    expect(await shown(id, note)).toBeNull();
+    await unset(id, model);
+    expect((await shown(id, note))?.value).toBe('x');
+    await set(id, brand, 'Zed');
+    expect(await sources(id, note)).toEqual([]);
+
+    // A record without the attribute at all is empty there
+    expect(await shown(await product(), note)).toBeNull();
+  });
+
+  it('leave a value set by hand alone', async () => {
+    await createRule('note', noteWhere([isNotEmpty(brand)]));
+    const id = await product({ [brand]: 'Acme' });
+    await set(id, note, 'mine');
+    expect((await shown(id, note))?.value).toBe('mine');
+    await unset(id, brand);
+    expect((await shown(id, note))?.value).toBe('mine');
+  });
+
+  it('limit copies and templates too', async () => {
+    await createRule(
+      'title',
+      rule(
+        title,
+        { kind: 'derive', template: '{model}', mode: 'keep_in_sync' },
+        { conditions: [equals(brand, 'Acme')] }
+      )
+    );
+    const id = await product({ [brand]: 'Zed', [model]: 'One' });
+    expect(await shown(id, title)).toBeNull();
+    await set(id, brand, 'Acme');
+    expect((await shown(id, title))?.value).toBe('One');
+  });
+
+  it('are applied to records that exist when they change', async () => {
+    const acme = await product({ [brand]: 'Acme' });
+    const zed = await product({ [brand]: 'Zed' });
+    const created = await createRule('note', noteWhere([equals(brand, 'Acme')]));
+    await runJobs();
+    expect([(await shown(acme, note))?.value, await shown(zed, note)]).toEqual(['x', null]);
+
+    await json('PUT', `/rules/${created.id}`, { rule: noteWhere([equals(brand, 'Zed')]) });
+    await runJobs();
+    expect([await shown(acme, note), (await shown(zed, note))?.value]).toEqual([null, 'x']);
+  });
+
+  it('read what other rules write, and refuse a cycle', async () => {
+    await createRule('a_note', noteWhere([equals(title, 'Acme One')]));
+    await titleRule();
+    const id = await product({ [brand]: 'Acme', [model]: 'One' });
+    expect((await shown(id, note))?.value).toBe('x');
+    await set(id, model, 'Two');
+    expect(await shown(id, note)).toBeNull();
+
+    const circular = rule(brand, { kind: 'default', value: 'x' }, { conditions: [isEmpty(note)] });
+    expect(await refused('circular', circular)).toContain('cycle');
+    expect(await refused('own', noteWhere([isEmpty(note)]))).toBeTruthy();
+  });
+
+  it.each([
+    ['a_summer', 'b_winter'],
+    ['b_summer', 'a_winter']
+  ])('let exclusive rules %s and %s share an attribute', async (summer, winter) => {
+    await createRule(summer, noteWhere([equals(season, 'summer')], 'warm'));
+    await createRule(winter, noteWhere([equals(season, 'winter')], 'cold'));
+    const id = await product({ [season]: 'summer' });
+    expect(await shown(id, note)).toEqual({ value: 'warm', source: `rule:${summer}` });
+    await set(id, season, 'winter');
+    expect(await shown(id, note)).toEqual({ value: 'cold', source: `rule:${winter}` });
+    expect(await sources(id, note)).toEqual([`rule:${winter}@/`]);
+    await set(id, season, 'summer');
+    expect(await sources(id, note)).toEqual([`rule:${summer}@/`]);
+  });
+
+  it('refuse what cannot be tested, and rules that could both match', async () => {
+    await createRule('first', noteWhere([equals(season, 'summer')]));
+    expect(await refused('b', noteWhere([equals(brand, 'Acme')]))).toContain('already writes');
+    expect(await refused('b', noteWhere([equals(name, 'x')]))).toContain('varies by locale');
+    expect(await refused('b', noteWhere([equals(season, 'far too long a season')]))).toContain(
+      'not accepted'
+    );
+    expect(await refused('b', noteWhere([equals(season, '')]))).toContain('Give the value');
+    expect(await refused('b', noteWhere([isEmpty('nope')]))).toContain('gone or archived');
+    const price = (
+      await json('POST', '/attributes', {
+        code: 'price',
+        label: 'price',
+        type: 'price',
+        config: { currencies: ['EUR'] },
+        group_ids: [group]
+      })
+    ).id;
+    const amount = [{ amount: '1.00', currency: 'EUR' }];
+    expect(await refused('b', noteWhere([equals(price, amount)]))).toContain('being empty');
+  });
+
+  it('read a localized attribute in the language written', async () => {
+    await createRule(
+      'name',
+      rule(
+        description,
+        { kind: 'default', value: 'x' },
+        { channels: ['web'], conditions: [isNotEmpty(brand)] }
+      )
+    );
+    const summary = (
+      await json('POST', '/attributes', {
+        code: 'summary',
+        label: 'summary',
+        type: 'text',
+        config: {},
+        localizable: true,
+        group_ids: [group]
+      })
+    ).id;
+    await createRule(
+      'summary',
+      rule(
+        summary,
+        { kind: 'default', value: 'x' },
+        { locales: ['en', 'sv'], conditions: [isNotEmpty(name)] }
+      )
+    );
+    const id = await product({ [brand]: 'Acme' });
+    await set(id, name, 'Jacket', 'en');
+    expect((await shown(id, description, '*', 'web'))?.value).toBe('x');
+    // Swedish falls back to English when shown, but the rule wrote nothing there
+    expect(await sources(id, summary)).toEqual(['rule:summary@en/']);
+  });
+
+  it('are met by each variant on its own', async () => {
+    const definition = await json('POST', `/families/${familyId}/variant-definitions`, {
+      code: 'sizes',
+      label: 'Sizes',
+      levels: [{ axes: [size], attributes: [] }]
+    });
+    await createRule('note', noteWhere([equals(size, 'S')]));
+    const parent = await product({}, { variant_definition_id: definition.id });
+    const small = await product({}, { parent_id: parent, axis_values: { [size]: 'S' } });
+    const large = await product({}, { parent_id: parent, axis_values: { [size]: 'L' } });
+    expect(await shown(parent, note)).toBeNull();
+    expect((await shown(small, note))?.value).toBe('x');
+    expect(await shown(large, note)).toBeNull();
+  });
+
+  it('decide which records a preview tries, with those that lose the value', async () => {
+    for (let n = 0; n < 11; n++) await product({ [brand]: 'Zed' });
+    const acme = await product({ [brand]: 'Acme' });
+    const saved = await createRule('note', noteWhere([equals(brand, 'Acme')]));
+    await runJobs();
+    type Preview = {
+      truncated: boolean;
+      records: { entity_id: string; changes: { before: unknown; after: unknown }[] }[];
+    };
+    const preview = (definition: Body, extra: Body = {}) =>
+      json<Preview>('POST', '/rules/preview', {
+        entity_type_id: typeId,
+        rule: definition,
+        ...extra
+      });
+    const only = await preview(
+      rule(title, { kind: 'default', value: 'x' }, { conditions: [equals(brand, 'Acme')] })
+    );
+    expect(only.truncated).toBe(false);
+    expect(only.records.map(record => record.entity_id)).toEqual([acme]);
+
+    const lost = await preview(noteWhere([equals(brand, 'Other')]), { id: saved.id });
+    expect(lost.records).toMatchObject([
+      { entity_id: acme, changes: [{ before: 'x', after: null }] }
+    ]);
+  });
+});

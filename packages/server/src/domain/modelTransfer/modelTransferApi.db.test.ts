@@ -212,6 +212,10 @@ const buildModel = async (workspace: string) => {
       name: 'Swedish name',
       enabled: true,
       family_ids: [family.id],
+      conditions: [
+        { operator: 'equals', attribute_id: colour.id, value: 'red' },
+        { operator: 'is_not_empty', attribute_id: colour.id }
+      ],
       target: { attribute_id: name.id, locales: ['sv-SE'], channels: ['*'] },
       action: {
         kind: 'copy',
@@ -442,6 +446,25 @@ describe('copying the model between workspaces', () => {
     document.entity_types![0]!.can_be_categorized = false;
     expect((await apply('target', document)).applied).toBe(true);
     expect((await exportOf('target')).entity_types).toMatchObject([{ can_be_categorized: false }]);
+  });
+
+  it('carries the conditions of rules, and keeps them when older documents omit them', async () => {
+    await buildModel('default');
+    const document = await exportOf('default');
+    const conditions = [
+      { operator: 'equals', attribute: 'colour', value: 'red' },
+      { operator: 'is_not_empty', attribute: 'colour' }
+    ];
+    expect(document.rules).toMatchObject([{ conditions }]);
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).rules).toMatchObject([{ conditions }]);
+
+    delete document.rules![0]!.conditions;
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    document.rules![0]!.conditions = [];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).rules).toMatchObject([{ conditions: [] }]);
   });
 
   it('carries identifier types, keeps those older documents omit and refuses to remove used ones', async () => {

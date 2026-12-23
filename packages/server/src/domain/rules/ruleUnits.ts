@@ -19,6 +19,7 @@ import type { PluginRule } from '../../plugins/rules';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { plainText } from '../channels/channelTransform';
 import type { RuleDb } from './db/rulesDatabase';
+import { conditionHolds } from './ruleConditions';
 
 /** Where a value is, with `''` for one without a locale or channel. */
 export type Address = { attributeId: string; locale: string; channel: string };
@@ -35,7 +36,15 @@ export type RuleUnit = {
   code: string;
   applies: (entity: { entity_type_id: string; family_id: string }) => boolean;
   target: Address;
+  /** What the value and the conditions depend on; a change to one runs the rule */
   inputs: Address[];
+  /** Whether the record meets the conditions of the rule; left out for a rule without any */
+  matches?: (read: (address: Address) => unknown) => boolean;
+  /**
+   * Set for rules an administrator defines. Two may write one address when their conditions cannot
+   * both hold, so what one wrote never stands in the way of the other.
+   */
+  exclusive?: true;
   /** Writes only where no other source has a value */
   fillEmpty: boolean;
   /** The value of the target, or undefined for none. `read` gives what is shown at an input. */
@@ -129,27 +138,55 @@ const escapeHtml = (text: string) =>
 
 /**
  * The units of a rule, one for each locale and channel of its target. None when it refers to an
- * attribute that is gone or archived.
+ * attribute that is gone or archived, also in a condition: without it the rule would write more.
  */
 export const unitsOfRule = (
   rule: Pick<RuleDb, 'code' | 'entity_type_id' | 'definition'>,
   attributes: readonly AttributeDb[]
 ): RuleUnit[] => {
-  const { family_ids, target, action } = rule.definition;
+  const { family_ids, conditions, target, action } = rule.definition;
   const usable = attributes.filter(attribute => !attribute.archived);
   const targetAttribute = usable.find(attribute => attribute.id === target.attribute_id);
   if (!targetAttribute) return [];
+  const tests = conditions.flatMap(condition => {
+    const attribute = usable.find(candidate => candidate.id === condition.attribute_id);
+    return attribute ? [{ condition, attribute }] : [];
+  });
+  if (tests.length < conditions.length) return [];
 
   const applies: RuleUnit['applies'] = entity =>
     entity.entity_type_id === rule.entity_type_id &&
     (family_ids.length === 0 || family_ids.includes(entity.family_id));
+
+  /** Where an input is read for an address of the target */
+  const inputAt = (address: Address, attribute: AttributeDb): Address => ({
+    attributeId: attribute.id,
+    locale: attribute.localizable ? address.locale : '',
+    channel: attribute.scopable ? address.channel : ''
+  });
 
   const unit = (
     address: Address,
     inputs: Address[],
     fillEmpty: boolean,
     compute: RuleUnit['compute']
-  ): RuleUnit => ({ code: rule.code, applies, target: address, inputs, fillEmpty, compute });
+  ): RuleUnit => {
+    const placed = tests.map(test => ({ ...test, address: inputAt(address, test.attribute) }));
+    const all = [...inputs, ...placed.map(test => test.address)];
+    return {
+      code: rule.code,
+      applies,
+      target: address,
+      inputs: [...new Map(all.map(input => [addressKey(input), input])).values()],
+      ...(placed.length > 0 && {
+        matches: (read: (address: Address) => unknown) =>
+          placed.every(test => conditionHolds(test.condition, test.attribute, read(test.address)))
+      }),
+      exclusive: true,
+      fillEmpty,
+      compute
+    };
+  };
 
   return target.locales.flatMap(locale =>
     target.channels.flatMap(channel => {
@@ -172,12 +209,7 @@ export const unitsOfRule = (
         return [unit(address, [from], fillEmpty, read => read(from))];
       }
 
-      /** Where an input of the target's address is read */
-      const inputAddress = (attribute: AttributeDb): Address => ({
-        attributeId: attribute.id,
-        locale: attribute.localizable ? address.locale : '',
-        channel: attribute.scopable ? address.channel : ''
-      });
+      const inputAddress = (attribute: AttributeDb) => inputAt(address, attribute);
 
       if (action.kind === 'calculate') {
         const formula = parsedFormula(action.formula);
