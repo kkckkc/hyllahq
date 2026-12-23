@@ -43,5 +43,19 @@ export const comments = {
   changedAfter: 'Changed after the first comment by {{name}}, {{when}}. Was: {{was}}',
   changedAfterUnknown: 'Changed after the first comment. Was: {{was}}',
   count_one: '{{count, num}} comment thread',
-  count_other: '{{count, num}} comment threads'
+  count_other: '{{count, num}} comment threads',
+  follow: 'Follow',
+  unfollow: 'Unfollow',
+  noFollowers: 'Nobody follows this thread.',
+  followedBy: 'Followed by {{names}}',
+  notifyMe: 'Tell me about',
+  levelAll: 'All activity',
+  levelMentions: 'Mentions only',
+  levelNothing: 'Nothing',
+  levelHint_all:
+    'Mentions, and replies in threads you follow, in your Inbox and by email as set in your',
+  levelHint_mentions: 'Only when someone mentions you, in your Inbox and by email as set in your',
+  levelHint_nothing:
+    'Nothing about comments on this record is sent. Mentions still show in the threads. See your',
+  notificationPreferences: 'notification preferences'
 };

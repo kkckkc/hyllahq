@@ -32,6 +32,12 @@ export type CommentDb = {
   created_at: Date;
 };
 
+/** How much of a record's comment activity a person hears about. */
+export type CommentNotificationLevel = 'all' | 'mentions' | 'nothing';
+
+/** Whether a person follows a thread; false is an unfollow that later comments do not undo. */
+export type ThreadFollowerDb = { thread_id: string; user_id: string; following: boolean };
+
 export type CommentsDatabase = {
   insertThread(thread: CommentThreadDb): Promise<void>;
   /** Saves who resolved the thread, if anyone, and when it last changed. */
@@ -44,4 +50,25 @@ export type CommentsDatabase = {
   listComments(threadIds: readonly string[]): Promise<CommentDb[]>;
   /** Moves the threads of a record to another, as when they are merged. */
   moveThreads(workspaceId: string, fromEntityId: string, toEntityId: string): Promise<void>;
+  /** The followers of the threads, including those who unfollowed. */
+  listFollowers(threadIds: readonly string[]): Promise<ThreadFollowerDb[]>;
+  /** Sets whether the user follows; `onlyNew` leaves an existing choice, as a comment does. */
+  setFollowing(
+    threadId: string,
+    userId: string,
+    following: boolean,
+    at: Date,
+    onlyNew: boolean
+  ): Promise<void>;
+  /** The chosen levels of the users on a record; users without one are left out. */
+  listNotificationLevels(
+    workspaceId: string,
+    entityId: string
+  ): Promise<Map<string, CommentNotificationLevel>>;
+  setNotificationLevel(
+    workspaceId: string,
+    entityId: string,
+    userId: string,
+    level: CommentNotificationLevel
+  ): Promise<void>;
 };

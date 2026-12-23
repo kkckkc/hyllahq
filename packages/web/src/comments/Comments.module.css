@@ -431,3 +431,17 @@
   color: var(--color-foreground-strong);
   overflow-wrap: anywhere;
 }
+
+.followers {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.notifyLevel {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}

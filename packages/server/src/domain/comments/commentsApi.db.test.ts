@@ -368,8 +368,11 @@ describe('comment notifications', () => {
     expect(await inbox(anna)).toMatchObject([
       { kind: 'comment.reply', title: `viewer replied about ${record}` }
     ]);
-    // Being mentioned is not writing in the thread
-    expect((await inbox(bo)).length).toBe(1);
+    // Being mentioned follows the thread
+    expect((await inbox(bo)).map(n => n.kind).toSorted()).toEqual([
+      'comment.mention',
+      'comment.reply'
+    ]);
 
     await reply(bo, thread.id, 'Agreed', [anna.id]);
     expect((await inbox(anna)).map(n => n.kind)).toEqual(['comment.mention', 'comment.reply']);
@@ -382,6 +385,103 @@ describe('comment notifications', () => {
     const [hidden] = await inbox(bo);
     expect(hidden).toMatchObject({ body: '', comment_thread_id: null });
     expect(hidden!.title).not.toContain('anna');
+  });
+});
+
+describe('following comment threads', () => {
+  const follow = (user: User, thread: string, following: boolean) =>
+    ok<CommentThread>(
+      'POST',
+      `${base}/comment-threads/${thread}/follow`,
+      { following },
+      user.cookie
+    );
+  const setLevel = (user: User, level: string, id = record) =>
+    ok('PUT', `${base}/entities/${id}/comment-notifications`, { level }, user.cookie);
+
+  it('is followed by those who write in a thread or are mentioned in it', async () => {
+    const thread = await started(anna, { mentions: [bo.id] });
+    expect(thread.followers.map(person => person.id).toSorted()).toEqual(
+      [anna.id, bo.id].toSorted()
+    );
+    expect(thread.following).toBe(true);
+    await reply(viewer, thread.id);
+    const [shown] = await ok<CommentThread[]>('GET', threadsPath(), undefined, viewer.cookie);
+    expect(shown!.followers).toHaveLength(3);
+    expect(shown!.following).toBe(true);
+  });
+
+  it('can be followed and unfollowed, and an unfollow outlasts a reply but not a mention', async () => {
+    const thread = await started(anna);
+    expect((await follow(bo, thread.id, true)).following).toBe(true);
+    expect((await follow(bo, thread.id, false)).followers.map(person => person.id)).toEqual([
+      anna.id
+    ]);
+
+    await reply(anna, thread.id, 'Again');
+    await reply(bo, thread.id, 'I am out of this');
+    expect(((await (await read(bo, thread.id)).json()) as CommentThread).following).toBe(false);
+    expect(await inbox(bo)).toEqual([]);
+
+    await reply(anna, thread.id, 'Bo?', [bo.id]);
+    expect((await inbox(bo)).map(n => n.kind)).toEqual(['comment.mention']);
+  });
+
+  it('tells followers of replies, but not those who unfollowed', async () => {
+    const thread = await started(anna);
+    await follow(bo, thread.id, true);
+    await reply(anna, thread.id, 'More');
+    expect((await inbox(bo)).map(n => n.kind)).toEqual(['comment.reply']);
+    await follow(bo, thread.id, false);
+    await reply(anna, thread.id, 'Even more');
+    expect(await inbox(bo)).toHaveLength(1);
+  });
+
+  it('respects what each person chose for the record', async () => {
+    const thread = await started(anna, { mentions: [bo.id, viewer.id] });
+    expect(
+      await ok('GET', `${base}/entities/${record}/comment-notifications`, undefined, bo.cookie)
+    ).toEqual({ level: 'all' });
+    await setLevel(bo, 'mentions');
+    await setLevel(viewer, 'nothing');
+    expect(
+      await ok('GET', `${base}/entities/${record}/comment-notifications`, undefined, bo.cookie)
+    ).toEqual({ level: 'mentions' });
+
+    const before = [(await inbox(bo)).length, (await inbox(viewer)).length];
+    await reply(anna, thread.id, 'A plain reply');
+    expect([(await inbox(bo)).length, (await inbox(viewer)).length]).toEqual(before);
+
+    await reply(anna, thread.id, 'Both of you', [bo.id, viewer.id]);
+    expect((await inbox(bo)).length).toBe(before[0]! + 1);
+    expect((await inbox(viewer)).length).toBe(before[1]);
+  });
+
+  it('keeps the choice per record and per person', async () => {
+    const other = await newRecord();
+    await setLevel(bo, 'nothing');
+    await started(anna, { mentions: [bo.id] });
+    expect(await inbox(bo)).toEqual([]);
+    await started(anna, { mentions: [bo.id] }, other);
+    expect(await inbox(bo)).toHaveLength(1);
+  });
+
+  it('does not list a follower who can no longer see the thread', async () => {
+    const thread = await started(anna, { ...onName(), mentions: [bo.id] });
+    await limit(bo, { locales: ['en'] });
+    const [shown] = await ok<CommentThread[]>('GET', threadsPath(), undefined, anna.cookie);
+    expect(shown!.id).toBe(thread.id);
+    expect(shown!.followers.map(person => person.id)).toEqual([anna.id]);
+    expect(
+      (
+        await call(
+          'POST',
+          `${base}/comment-threads/${thread.id}/follow`,
+          { following: true },
+          bo.cookie
+        )
+      ).status
+    ).toBe(404);
   });
 });
 

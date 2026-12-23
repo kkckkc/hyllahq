@@ -86,7 +86,13 @@ describe('access rules on the contract', () => {
     // Anyone who can read a record may discuss it (#181); it changes no workspace data. The
     // handlers hold each thread to what the caller can see, and refuse API tokens
     const ownComments = (p: (typeof procedures)[number]) =>
-      ['comments.create', 'comments.reply', 'comments.setResolved'].includes(p.key) &&
+      [
+        'comments.create',
+        'comments.reply',
+        'comments.setResolved',
+        'comments.follow',
+        'comments.setNotificationLevel'
+      ].includes(p.key) &&
       typeof p.access === 'object' &&
       p.access.session === true;
     const offenders = procedures.filter(
