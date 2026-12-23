@@ -47,6 +47,8 @@ export type ChannelDb = {
   locale_codes: string[];
   /** The category trees the channel uses, each for one role. */
   category_trees: ChannelTreeLink[];
+  /** Whether records without a category are held back; false when creating a channel without it. */
+  requires_category?: boolean;
   /** The variant level the channel syndicates; null means the root. */
   syndication_level: number | null;
   /** The currencies the channel takes; empty means any. */
@@ -78,7 +80,7 @@ export type LocalesDatabase = {
   getChannel(workspaceId: string, code: string): Promise<ChannelDb | null>;
   /** Throws a DatabaseError with code `unique` when the code is taken or a field name is used twice, `foreign` for an unknown locale or attribute. Run in a transaction. */
   createChannel(channel: ChannelDb): Promise<void>;
-  /** Replaces the label, catalog, locales, category trees, syndication level, currencies, attribute mappings and templates, and content generation settings when supplied. Throws a DatabaseError with code `foreign` for an unknown locale, tree or attribute, and `unique` for a field name used twice. False when the channel does not exist. Run in a transaction. */
+  /** Replaces the label, catalog, locales, category trees, syndication level, currencies, attribute mappings and templates, and the content generation settings and category requirement when supplied. Throws a DatabaseError with code `foreign` for an unknown locale, tree or attribute, and `unique` for a field name used twice. False when the channel does not exist. Run in a transaction. */
   updateChannel(
     workspaceId: string,
     code: string,
@@ -93,6 +95,7 @@ export type LocalesDatabase = {
       | 'attribute_mappings'
       | 'templates'
       | 'content_generation'
+      | 'requires_category'
     >
   ): Promise<boolean>;
   /** True when a requirement or a stored value, also one of a batch or serial item, refers to the channel. */

@@ -597,7 +597,9 @@ its categories carry the channel's `external_id` and can only be changed by impo
   of the same code.
 - `taxonomy_update` holds what an import changed. Removals, additions, renames and moves follow from
   the ids. Splits and merges are not stated in the files: they are inferred from names and places,
-  and shown as likely.
+  and shown as likely. An uploaded change list (#561) is kept apart in `change_list`: all changes with those
+  it states (marked `exact`) in place of the inferred ones, and the rows that match neither version. It applies
+  as long as it is there; `changes` always keeps what was inferred.
 - A model export carries an imported tree without its categories, and mappings by the channel's ids.
   A mapping is left out where the taxonomy has not been imported.
 

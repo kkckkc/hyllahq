@@ -50,6 +50,17 @@ const hashOf = (value: unknown) =>
     .update(JSON.stringify(stable(value)))
     .digest('hex');
 
+/** What is sent to list a record. */
+export const listingBodyOf = ({
+  productType,
+  content,
+  offer
+}: Pick<Listing, 'productType' | 'content' | 'offer'>): ListingBody => ({
+  productType,
+  requirements: 'LISTING',
+  attributes: { ...content, ...offer }
+});
+
 const settingsOf = (target: DeliveryTargetDb) => {
   if (target.amazon === null) throw new PermanentJobError('The target has no Amazon settings');
   return target.amazon;
@@ -244,7 +255,7 @@ export const sendAmazonListings = async (
     let body: ListingBody | ListingPatch;
     let result: SubmissionResult;
     if (changed) {
-      body = { productType, requirements: 'LISTING', attributes: { ...content, ...offer } };
+      body = listingBodyOf(listing);
       result = await client.putListing(sku, body);
     } else {
       body = {

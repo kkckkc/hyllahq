@@ -3,7 +3,7 @@ import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { loadChannelDelivery } from '../assets/channelAssetService';
 import { publicImagePath } from '../assets/publicImages';
-import { type ExportedCategory, exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
+import { type ExportedCategories, exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
 import { channelText, shapeForChannel } from '../channels/channelTransform';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { type ChannelDb, fallbackChain } from '../locales/db/localesDatabase';
@@ -17,7 +17,7 @@ import {
 
 export type VariantOption = { name: string; value: string };
 
-export type ExportedEntity = {
+export type ExportedEntity = ExportedCategories & {
   entity_id: string;
   level: number;
   values: Record<string, unknown>;
@@ -27,8 +27,6 @@ export type ExportedEntity = {
   options?: VariantOption[];
   /** Public image links below the app's URL, the main one first, for channels that have them. */
   images?: string[];
-  /** The category in the imported taxonomy the channel classifies by. */
-  category?: ExportedCategory;
 };
 
 /**
@@ -158,13 +156,12 @@ export const exportExtras = async (
   entityId: string,
   rootId: string,
   readable?: ValueReach
-): Promise<Pick<ExportedEntity, 'group_id' | 'options' | 'images' | 'category'>> => {
+): Promise<Pick<ExportedEntity, 'group_id' | 'options' | 'images'> & ExportedCategories> => {
   const variant = shaping.feed && rootId !== entityId;
   const options = variant ? await variantOptionsOf(db, shaping, entityId, rootId, readable) : [];
   const images = await publicImagesOf(db, shaping, entityId);
-  const category = await shaping.taxonomy(entityId);
   return {
-    ...(category ? { category } : {}),
+    ...(await shaping.taxonomy(entityId)),
     ...(variant ? { group_id: rootId } : {}),
     ...(options.length > 0 ? { options } : {}),
     ...(images.length > 0 ? { images } : {})
@@ -273,6 +270,10 @@ export const channelEntities = async (
   return entities.map(entity => ({ ...entity, has_variants: parents.has(entity.id) }));
 };
 
+/**
+ * What the channel exports. A record without the category the channel requires is marked with
+ * `missing_category`: a delivery reports it as rejected, and other readers leave it out.
+ */
 export const flattenToLevel = async (
   db: DatabaseAdapter,
   channel: ChannelDb,

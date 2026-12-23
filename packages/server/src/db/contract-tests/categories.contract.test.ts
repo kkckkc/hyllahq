@@ -638,14 +638,49 @@ for (const { driver, create, skip } of databases) {
         from_version: '1',
         to_version: '2',
         changes: [{ id: 'added-3', kind: 'added' as const, before: [], after: [] }],
+        change_list: null,
         kept: [],
         created_at: now
       };
       await db.categories.createUpdate(update);
+
+      const other = await category('master', 'other', null, 1);
+      const place = (target: string) => ({
+        ...mapping,
+        target_tree_code: 'master',
+        target_category_id: target
+      });
+      const replace = (targets: string[]) =>
+        db.core.transaction(tx =>
+          tx.categories.replaceNavigationMappings('default', own, 'master', targets.map(place))
+        );
+      const placed = async () =>
+        (await db.categories.listNavigationMappings('default')).map(m => m.target_category_id);
+      await replace([apples, other]);
+      expect((await placed()).toSorted()).toEqual([apples, other].toSorted());
+      await replace([other]);
+      expect(await db.categories.listNavigationMappings('default')).toEqual([place(other)]);
+      // Deleting a category takes the places in it along
+      await db.categories.deleteCategory('default', other);
+      expect(await placed()).toEqual([]);
       await db.categories.setUpdateKept('default', update.id, ['added-3']);
       expect(await db.categories.listUpdates('default', 'google')).toEqual([
         { ...update, kept: ['added-3'] }
       ]);
+      const changeList = {
+        file_name: 'changes.csv',
+        uploaded_at: now.toISOString(),
+        changes: [{ ...update.changes[0]!, exact: true as const }],
+        problems: [{ row: 2, old_id: '9', new_id: '3', reason: 'unknown_old_id' as const }]
+      };
+      await db.categories.setUpdateChangeList('default', update.id, changeList);
+      expect(await db.categories.getUpdate('default', update.id)).toEqual({
+        ...update,
+        change_list: changeList,
+        kept: ['added-3']
+      });
+      await db.categories.setUpdateChangeList('default', update.id, null);
+      expect((await db.categories.getUpdate('default', update.id))!.change_list).toBeNull();
 
       const id = await entity();
       await db.categories.addToCategory('default', id, leaf.id, now);

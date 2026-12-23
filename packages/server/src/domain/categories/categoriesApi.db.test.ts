@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { CategoryEntity } from '@hyllahq/api-types/categoriesContract';
-import type { RankedReplacement, TaxonomyUpdate } from '@hyllahq/api-types/taxonomiesContract';
+import type {
+  ChannelMapping,
+  RankedReplacement,
+  TaxonomyUpdate
+} from '@hyllahq/api-types/taxonomiesContract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -137,7 +141,7 @@ beforeEach(async () => {
 
 afterEach(() => db.core.close());
 
-describe('AI taxonomy replacements', () => {
+describe('taxonomy updates', () => {
   const release = (version: string, lines: string[]) =>
     db.core.transaction(tx =>
       importTaxonomy(
@@ -275,6 +279,110 @@ describe('AI taxonomy replacements', () => {
       ).status
     ).toBe(409);
   });
+
+  it('makes splits and merges certain with a change list', async () => {
+    await createTree('master', 'master');
+    const own = [];
+    const v1 = ['1 - Alpha', '2 - Beta', '3 - Gamma', '4 - Delta'];
+    await release('1', v1);
+    const idOf = async (external: string) =>
+      (await db.categories.listCategories('default', 'google')).find(
+        category => category.external_id === external
+      )!.id;
+    for (const external of ['1', '2', '3', '4']) {
+      const category = await createCategory('master', `own${external}`);
+      own.push(category.id);
+      await call('PUT', `${base}/categories/${category.id}/mappings/google`, {
+        target_id: await idOf(external)
+      });
+    }
+    const { update_id } = await release('2', [
+      '4 - Delta',
+      '5 - Epsilon',
+      '6 - Alpha tools',
+      '7 - Eta'
+    ]);
+    const path = `${base}/taxonomy-updates/${update_id}`;
+    const inferred = (await (await call('GET', path)).json()) as TaxonomyUpdate;
+    expect(inferred.change_list).toBeNull();
+    expect(inferred.items.some(item => item.exact)).toBe(false);
+
+    const upload = (content: string, cookie = admin, to = path) => {
+      const form = new FormData();
+      form.append('file', new File([content], 'changes.csv', { type: 'text/csv' }));
+      return app.request(`/api${to}/change-list`, {
+        method: 'PUT',
+        headers: { cookie },
+        body: form
+      });
+    };
+    // Delta still exists, but its products belong in Eta
+    const list = 'old_id,new_id\n1,5\n1,6\n2,7\n3,7\n4,7\n99,7\n';
+    expect((await upload(list, member)).status).toBe(403);
+    expect((await call('DELETE', `${path}/change-list`, undefined, member)).status).toBe(403);
+    await db.workspaces.createWorkspace({ id: 'other', name: 'Other', created_at: now });
+    expect((await upload(list, admin, path.replace(base, '/workspaces/other'))).status).toBe(404);
+
+    const response = await upload(list);
+    expect(response.status, await response.clone().text()).toBe(200);
+    const update = (await response.json()) as TaxonomyUpdate;
+    expect(await (await call('GET', path)).json()).toEqual(update);
+    expect(update.change_list).toMatchObject({
+      file_name: 'changes.csv',
+      problems: [{ row: 7, old_id: '99', new_id: '7', reason: 'unknown_old_id' }]
+    });
+    const [split, merged] = update.items;
+    expect([split!.kind, split!.exact, merged!.kind, merged!.exact]).toEqual([
+      'split',
+      true,
+      'merged',
+      true
+    ]);
+    // Both are offered, the most alike first and selected
+    expect(split!.affected[0]!.suggestions.map(item => item.category.external_id)).toEqual([
+      '6',
+      '5'
+    ]);
+    expect(split!.affected[0]!.preselected).toEqual({ target_id: await idOf('6') });
+    expect(merged!.affected.map(item => item.preselected)).toEqual(
+      Array(3).fill({ target_id: await idOf('7') })
+    );
+    expect(update.open).toBe(4);
+    const [summary] = await (await call('GET', `${base}/category-trees/google/updates`)).json();
+    expect(summary).toMatchObject({ open: 4, changes: update.items.length });
+
+    // A file that cannot be read leaves the list there is
+    expect((await upload('from,to\n1,5\n')).status).toBe(400);
+    expect(await (await call('GET', path)).json()).toEqual(update);
+
+    // Staying is selected where the list keeps the category
+    const staying = (await (await upload('old_id,new_id\n4,4|7\n')).json()) as TaxonomyUpdate;
+    expect(staying.items[0]!.affected[0]!.preselected).toEqual({ target_id: null });
+
+    const removed = await call('DELETE', `${path}/change-list`);
+    expect(await removed.json()).toEqual(inferred);
+
+    await upload(list);
+    const decisions = update.items.flatMap(item =>
+      item.affected.map(affected => ({
+        category_id: affected.category.id,
+        source_id: affected.source?.id ?? null,
+        target_id: affected.preselected!.target_id
+      }))
+    );
+    const applied = await call('POST', `${path}/apply`, { decisions });
+    expect(await applied.json()).toEqual({ mappings: 4, records: 0 });
+    expect(((await (await call('GET', path)).json()) as TaxonomyUpdate).open).toBe(0);
+    const targets = new Map(
+      (await db.categories.listMappings('default')).map(m => [m.category_id, m.target_category_id])
+    );
+    expect(own.map(id => targets.get(id))).toEqual([
+      await idOf('6'),
+      await idOf('7'),
+      await idOf('7'),
+      await idOf('7')
+    ]);
+  });
 });
 
 describe('category trees API', () => {
@@ -407,6 +515,97 @@ describe('category trees API', () => {
       category_trees: []
     });
     expect((await replaced.json()).category_trees).toEqual([]);
+  });
+
+  it('places a category in several places of a navigation tree and counts what is held back', async () => {
+    for (const [code, kind] of [['master', 'master'], ['site'], ['other']] as const) {
+      expect((await createTree(code, kind)).status).toBe(201);
+    }
+    const clothes = await createCategory('master', 'clothes');
+    const jackets = await createCategory('master', 'jackets', clothes.id);
+    const men = await createCategory('site', 'men');
+    const women = await createCategory('site', 'women');
+    const elsewhere = await createCategory('other', 'elsewhere');
+    const link = { tree_code: 'site', role: 'navigation' };
+    for (const channel of [
+      { code: 'web', category_trees: [link], requires_category: true },
+      { code: 'app', category_trees: [link] },
+      { code: 'print' }
+    ]) {
+      const response = await call('POST', `${base}/channels`, { label: channel.code, ...channel });
+      expect(response.status).toBe(201);
+    }
+    await call('POST', `${base}/entities/${product}/categories`, { category_id: jackets.id });
+
+    const place = (id: string, tree: string, target_ids: string[], cookie = admin) =>
+      call('PUT', `${base}/categories/${id}/navigation-mappings/${tree}`, { target_ids }, cookie);
+    const rowsOf = async (id: string, cookie = admin) => {
+      const path = `${base}/categories/${id}/channel-mappings`;
+      const rows = (await (await call('GET', path, undefined, cookie)).json()) as ChannelMapping[];
+      return Object.fromEntries(rows.map(row => [row.channel, row]));
+    };
+    const exported = async () =>
+      (await (await call('GET', `${base}/channels/web/export`)).json()) as unknown[];
+
+    const before = await rowsOf(clothes.id, member);
+    expect(before['web']).toMatchObject({ requires_category: true, held_back: 1 });
+    expect(before['app']).toMatchObject({ requires_category: false, held_back: 0 });
+    expect(before['print']).toMatchObject({ classification: null, navigation: [] });
+    expect(await exported()).toEqual([]);
+
+    // Only in a channel tree that is edited here, other than the category's own
+    expect((await place(jackets.id, 'site', [men.id], member)).status).toBe(403);
+    expect((await place(jackets.id, 'site', [elsewhere.id])).status).toBe(400);
+    expect((await place(jackets.id, 'master', [clothes.id])).status).toBe(400);
+    expect((await place(men.id, 'site', [women.id])).status).toBe(400);
+    expect((await place(jackets.id, 'nope', [])).status).toBe(404);
+
+    expect((await place(clothes.id, 'site', [women.id, men.id, men.id])).status).toBe(200);
+    const inherited = (await rowsOf(jackets.id))['web']!;
+    expect(inherited.held_back).toBe(0);
+    expect(inherited.navigation[0]!.targets.map(target => target.id).toSorted()).toEqual(
+      [men.id, women.id].toSorted()
+    );
+    expect(inherited.navigation[0]!.from?.id).toBe(clothes.id);
+    expect(await exported()).toMatchObject([
+      {
+        entity_id: product,
+        navigation_categories: [
+          { tree_code: 'site', code: 'men', path: ['men'] },
+          { tree_code: 'site', code: 'women', path: ['women'] }
+        ]
+      }
+    ]);
+    expect((await rowsOf(men.id))['web']!.navigation).toMatchObject([
+      { mappable: false, from: null, targets: [{ id: men.id }] }
+    ]);
+
+    // Without a mapping, a record placed in the tree itself is not held back
+    expect((await place(clothes.id, 'site', [])).status).toBe(200);
+    expect((await rowsOf(clothes.id))['web']!.held_back).toBe(1);
+    await call('POST', `${base}/entities/${product}/categories`, { category_id: men.id });
+    expect((await rowsOf(clothes.id))['web']!.held_back).toBe(0);
+    await call('DELETE', `${base}/entities/${product}/categories/${men.id}`);
+    expect((await rowsOf(clothes.id))['web']!.held_back).toBe(1);
+
+    // Nor does one count that the channel is not sent: in another catalog, or archived
+    await call('POST', `${base}/catalogs`, { code: 'sweden', label: 'Sweden' });
+    await call('PATCH', `${base}/channels/web`, { catalog_code: 'sweden' });
+    expect((await rowsOf(clothes.id))['web']!.held_back).toBe(0);
+    await call('PATCH', `${base}/channels/web`, { catalog_code: null });
+    expect((await rowsOf(clothes.id))['web']!.held_back).toBe(1);
+    // Someone who sees only another catalog is not told of it
+    const user = (await db.auth.getUserByUsername('member'))!;
+    await db.workspaces.setMemberGrants(
+      'default',
+      user.id,
+      [{ role_id: 'viewer', catalogs: ['sweden'], locales: [], attribute_groups: [] }],
+      now
+    );
+    expect((await rowsOf(clothes.id, member))['web']!.held_back).toBe(0);
+    const entity = (await db.entities.getEntity('default', product))!;
+    await db.entities.updateEntity({ ...entity, status: 'archived' });
+    expect((await rowsOf(clothes.id))['web']!.held_back).toBe(0);
   });
 
   it('lets only administrators change trees and categories', async () => {

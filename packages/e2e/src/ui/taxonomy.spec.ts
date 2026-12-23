@@ -1,6 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { createJobServer } from '../../../job-server/src/worker';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
+import { importTaxonomy } from '../../../server/src/domain/categories/taxonomy/importTaxonomy';
+import { readTaxonomy } from '../../../server/src/domain/categories/taxonomy/readTaxonomy';
 import { createTaxonomyImportJob } from '../../../server/src/domain/categories/taxonomy/taxonomyImportJob';
 import { e2eEnv } from '../support/env';
 
@@ -92,6 +94,15 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   const [category] = await (
     await page.request.get(`/api/workspaces/default/category-trees/${master.code}/categories`)
   ).json();
+  const created = await page.request.post('/api/workspaces/default/channels', {
+    data: {
+      code: 'google_test',
+      label: 'Test ads',
+      category_trees: [{ tree_code: 'google_test', role: 'classification' }],
+      requires_category: true
+    }
+  });
+  expect(created.status()).toBe(201);
   await page.goto(`/default/category-trees/${master.code}/${category.id}`);
   // The category shows what it holds, and renaming and moving are separate actions
   await expect(page.getByText('Variants', { exact: true })).toBeVisible();
@@ -101,10 +112,15 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   await expect(moveDialog.getByRole('textbox', { name: 'Name' })).toHaveCount(0);
   await moveDialog.getByRole('button', { name: 'Cancel' }).click();
   const mappings = page.getByRole('region', { name: 'Channel mappings' });
-  await mappings.getByRole('button', { name: 'Map' }).click();
+  const ads = mappings.getByRole('listitem').filter({ hasText: 'Test ads' });
+  await expect(ads.getByText('Requires a category')).toBeVisible();
+  await expect(ads.getByText(/products? will be held back from export/)).toBeVisible();
+  await ads.getByRole('button', { name: 'Map for Test ads: Google test' }).click();
   await mappings.getByRole('combobox', { name: 'Search Google test' }).fill('Gait');
   await page.getByRole('option', { name: 'Apparel › Gaiters (2)' }).click();
-  await expect(mappings.getByText('Apparel › Gaiters (2)')).toBeVisible();
+  await expect(ads.getByText('Apparel › Gaiters (2)')).toBeVisible();
+  await expect(ads.getByText(/held back from export/)).toHaveCount(0);
+  await expect(ads.getByRole('button', { name: /^Change for Test ads/ })).toBeVisible();
 
   // A new version removes the mapped category
   await page.goto('/default/category-trees/google_test');
@@ -135,6 +151,114 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
     page.getByRole('region', { name: 'Channel mappings' }).getByText('Leg Protectors (5)')
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Review Google test' })).toHaveCount(0);
+});
+
+test('makes merges certain with a change list, and applies what it pre-selects', async ({
+  page
+}) => {
+  const base = '/api/workspaces/default';
+  const tree = `list_${Date.now()}`;
+  const V1 = file(1, '1 - Lamps', '2 - Lamps > Headlamps', '3 - Lamps > Flashlight Headlamps');
+  const V2 = file(2, '1 - Lamps', '4 - Lamps > Flashlights & Headlamps', '5 - Lamps > Torches');
+  const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
+  try {
+    for (const { buffer } of [V1, V2]) {
+      const { parsed, hash } = readTaxonomy('google', buffer);
+      await db.core.transaction(tx =>
+        importTaxonomy(
+          tx,
+          { workspaceId: 'default' },
+          {
+            workspaceId: 'default',
+            treeCode: tree,
+            label: 'List test',
+            source: 'google',
+            parsed,
+            hash,
+            retireOldIdsOn: null,
+            now: new Date()
+          }
+        )
+      );
+      if (buffer !== V1.buffer) continue;
+      const old = (await db.categories.listCategories('default', tree)).find(
+        category => category.external_id === '2'
+      )!;
+      const own = `own_${tree}`;
+      await page.request.post(`${base}/category-trees`, { data: { code: own, label: own } });
+      const mine = await (
+        await page.request.post(`${base}/category-trees/${own}/categories`, {
+          data: { code: 'lights', label: 'Lights' }
+        })
+      ).json();
+      const mapped = await page.request.put(`${base}/categories/${mine.id}/mappings/${tree}`, {
+        data: { target_id: old.id }
+      });
+      expect(mapped.ok(), await mapped.text()).toBe(true);
+    }
+  } finally {
+    await db.core.close();
+  }
+
+  const [update] = await (await page.request.get(`${base}/category-trees/${tree}/updates`)).json();
+  await page.goto(`/default/category-trees/${tree}/updates/${update.id}`);
+  await expect(page.getByRole('heading', { name: 'Likely merged' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply 0 decisions' })).toBeDisabled();
+
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'changes.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('old_id,new_id\n2,5\n3,5\n99,5\n')
+  });
+  await expect(page.getByText('Using changes.csv.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Merged', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Likely merged' })).toHaveCount(0);
+  await expect(
+    page.getByRole('row', { name: '4 99 5 The old id is not in the previous version' })
+  ).toBeVisible();
+  await expect(page.getByRole('radio', { name: /Torches.*In the change list/ })).toBeChecked();
+  await page.getByRole('button', { name: 'Apply 1 decision' }).click();
+  await expect(page.getByText('Nothing to decide')).toBeVisible();
+});
+
+test('places a category in several places of a navigation tree', async ({ page }) => {
+  const base = '/api/workspaces/default';
+  const post = async (path: string, data: object) => {
+    const response = await page.request.post(`${base}${path}`, { data });
+    expect(response.status()).toBe(201);
+    return response.json();
+  };
+  await post('/category-trees', { code: 'site_test', label: 'Site test' });
+  for (const label of ['Menswear', 'Womenswear']) {
+    await post('/category-trees/site_test/categories', { code: label.toLowerCase(), label });
+  }
+  await post('/channels', {
+    code: 'site_test',
+    label: 'Test site',
+    category_trees: [{ tree_code: 'site_test', role: 'navigation' }]
+  });
+  const [category] = await (
+    await page.request.get(`${base}/category-trees/master/categories`)
+  ).json();
+  await page.goto(`/default/category-trees/master/${category.id}`);
+  const site = page
+    .getByRole('region', { name: 'Channel mappings' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Test site' });
+  await expect(site.getByText('Optional')).toBeVisible();
+  for (const [action, label] of [
+    ['Map', 'Menswear'],
+    ['Add place', 'Womenswear']
+  ]) {
+    await site.getByRole('button', { name: `${action} for Test site: Site test` }).click();
+    await site.getByRole('combobox', { name: 'Search Site test' }).fill(label!);
+    await page.getByRole('option', { name: label!, exact: true }).click();
+    await expect(site.getByText(label!, { exact: true })).toBeVisible();
+  }
+  await expect(site.getByText('2 placements')).toBeVisible();
+  await site.getByRole('button', { name: 'Remove Menswear from Test site' }).click();
+  await expect(site.getByText('1 placement', { exact: true })).toBeVisible();
+  await expect(site.getByText('Womenswear', { exact: true })).toBeVisible();
 });
 
 test('finds a category of an own tree and opens its path', async ({ page }) => {

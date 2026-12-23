@@ -276,6 +276,8 @@ const Issues = ({
         return issue.rejection?.field
           ? t('readiness.rejectedField', { field: issue.rejection.field })
           : t('readiness.rejected');
+      case 'category':
+        return t('readiness.category');
       case 'archived_component':
         return t('readiness.archivedComponent', {
           title: issue.component_title ?? t('readiness.archivedComponentUntitled')
@@ -285,6 +287,7 @@ const Issues = ({
 
   const issueDetail = (issue: ReadinessIssue) => {
     if (issue.code === 'required') return t('readiness.requiredDetail');
+    if (issue.code === 'category') return t('readiness.categoryDetail');
     if (issue.code === 'archived_component') return t('readiness.archivedComponentDetail');
     if (issue.code === 'fallback') {
       return t('readiness.fallbackDetail', { locale: issue.fallback_locale ?? '' });
@@ -352,6 +355,18 @@ const Issues = ({
             className={styles.action}
           >
             {t('readiness.openAssets')}
+          </Link>
+        );
+      case 'categories':
+        return (
+          <Link
+            key="categories"
+            to="/$workspace/catalog/$entityTypeId/$entityId"
+            params={{ workspace, entityTypeId, entityId: fix.entityId }}
+            search={{ tab: 'classification' }}
+            className={styles.action}
+          >
+            {t('readiness.openCategories')}
           </Link>
         );
       case 'channel':

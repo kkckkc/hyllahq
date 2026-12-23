@@ -446,6 +446,22 @@ export const loadExternalConnectorConfig = (env: Env): ExternalConnectorConfig =
 
 const loadAmazonApiUrl = (env: Env) => env['AMAZON_SP_API_URL']?.replace(/\/+$/, '') || undefined;
 
+const amazonSandboxEnvSchema = z.object({
+  AMAZON_SANDBOX_CLIENT_ID: z.string(),
+  AMAZON_SANDBOX_CLIENT_SECRET: z.string(),
+  AMAZON_SANDBOX_REFRESH_TOKEN: z.string()
+});
+
+/** The credential of a sandbox application, only for checking the connector against Amazon. */
+export const loadAmazonSandboxConfig = (env: Env) => {
+  const values = parse(amazonSandboxEnvSchema, withoutEmpty(env));
+  return {
+    clientId: values.AMAZON_SANDBOX_CLIENT_ID,
+    clientSecret: values.AMAZON_SANDBOX_CLIENT_SECRET,
+    refreshToken: values.AMAZON_SANDBOX_REFRESH_TOKEN
+  };
+};
+
 const loadMerchantApiUrl = (env: Env) =>
   env['GOOGLE_MERCHANT_API_URL']?.replace(/\/+$/, '') || undefined;
 

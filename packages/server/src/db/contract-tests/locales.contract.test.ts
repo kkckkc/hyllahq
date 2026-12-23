@@ -294,6 +294,7 @@ for (const { driver, create, skip } of databases) {
       expect(await db.locales.getChannel('default', 'web')).toEqual({
         ...channel,
         label: 'Web shop',
+        requires_category: false,
         locale_codes: ['sv-SE'],
         catalog_code: null,
         category_trees: [],
@@ -447,6 +448,15 @@ for (const { driver, create, skip } of databases) {
         templates: [],
         created_at: now
       });
+
+      // Whether a category is required is kept when an update leaves it out
+      const stored = (await db.locales.getChannel('default', 'web'))!;
+      expect(stored.requires_category).toBe(false);
+      await db.locales.updateChannel('default', 'web', { ...stored, requires_category: true });
+      const { requires_category: _, ...without } = stored;
+      await db.locales.updateChannel('default', 'web', without);
+      expect((await db.locales.getChannel('default', 'web'))?.requires_category).toBe(true);
+      expect((await db.locales.listChannels('default'))[0]?.requires_category).toBe(true);
 
       const channel = await db.locales.getChannel('default', 'web');
       expect(channel?.locale_codes).toEqual(['en', 'sv-SE']);

@@ -8,6 +8,7 @@ import type {
   CategoryMemberFilter,
   CategoryOverrideDb,
   CategoryTreeDb,
+  TaxonomyChangeListDb,
   TaxonomyUpdateDb
 } from './categoriesDatabase';
 import { type CategoryCountRow, toCategoryCounts } from './categoriesDatabase';
@@ -395,6 +396,31 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
     return rows.length > 0;
   }
 
+  async listNavigationMappings(workspaceId: string) {
+    return await this.sql<CategoryMappingDb[]>`
+      SELECT * FROM category_navigation_mapping WHERE workspace_id = ${workspaceId}
+      ORDER BY target_tree_code, category_id, target_category_id
+    `.catch(normalizePostgresError);
+  }
+
+  async replaceNavigationMappings(
+    workspaceId: string,
+    categoryId: string,
+    targetTreeCode: string,
+    mappings: CategoryMappingDb[]
+  ) {
+    await this.sql`
+      DELETE FROM category_navigation_mapping
+      WHERE workspace_id = ${workspaceId} AND category_id = ${categoryId}
+        AND target_tree_code = ${targetTreeCode}
+    `.catch(normalizePostgresError);
+    for (const mapping of mappings) {
+      await this.sql`
+        INSERT INTO category_navigation_mapping ${this.sql(mapping)} ON CONFLICT DO NOTHING
+      `.catch(normalizePostgresError);
+    }
+  }
+
   async listUpdates(workspaceId: string, treeCode: string) {
     return await this.sql<TaxonomyUpdateDb[]>`
       SELECT * FROM taxonomy_update
@@ -414,9 +440,23 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
     const row = {
       ...update,
       changes: this.sql.json(update.changes as unknown as postgres.JSONValue),
+      change_list:
+        update.change_list && this.sql.json(update.change_list as unknown as postgres.JSONValue),
       kept: this.sql.json(update.kept)
     };
     await this.sql`INSERT INTO taxonomy_update ${this.sql(row)}`.catch(normalizePostgresError);
+  }
+
+  async setUpdateChangeList(
+    workspaceId: string,
+    id: string,
+    changeList: TaxonomyChangeListDb | null
+  ) {
+    const value = changeList && this.sql.json(changeList as unknown as postgres.JSONValue);
+    await this.sql`
+      UPDATE taxonomy_update SET change_list = ${value}
+      WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
   }
 
   async setUpdateKept(workspaceId: string, id: string, kept: string[]) {

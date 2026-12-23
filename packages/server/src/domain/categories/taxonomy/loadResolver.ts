@@ -48,6 +48,18 @@ export const loadSources = async (
   return { trees, categories, rows, placements };
 };
 
+/** The categories each category is placed in, for every navigation tree. */
+export const loadNavigationMappings = async (db: DatabaseAdapter, workspace: string) => {
+  const byTree = new Map<string, Map<string, string[]>>();
+  for (const mapping of await db.categories.listNavigationMappings(workspace)) {
+    const { category_id, target_tree_code, target_category_id } = mapping;
+    const tree = byTree.get(target_tree_code) ?? new Map<string, string[]>();
+    tree.set(category_id, [...(tree.get(category_id) ?? []), target_category_id]);
+    byTree.set(target_tree_code, tree);
+  }
+  return byTree;
+};
+
 /** What resolving records into one imported taxonomy needs, read once for many records. */
 export const loadResolver = async (
   db: DatabaseAdapter,

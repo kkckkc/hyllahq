@@ -776,7 +776,8 @@ To push the products straight to Merchant Center instead of a file, use the meth
 
 A delivery target with the method `amazon` and the format `amazon_listings` lists what a channel
 exports on Amazon, through the Listings Items API of the Selling Partner API. It has not been run
-against Amazon itself, only against a stand-in built from Amazon's reference pages.
+against Amazon itself yet, only against a stand-in built from the API models Amazon publishes; see
+"Checking the connector against Amazon" below.
 
 1. Register an SP-API application with the Product Listing role, authorise it for your seller
    account, and note the client id, client secret and refresh token. `AI_ENCRYPTION_KEY` must be set
@@ -804,6 +805,24 @@ rollback are not available for Amazon targets.
 
 Requests are limited to 5 a second, and a job to `JOB_SERVER_JOB_TIMEOUT_MS` (10 minutes, about
 3,000 listings). A larger first delivery continues where it stopped when it is retried or run again.
+
+#### Checking the connector against Amazon
+
+Two commands compare the connector with Amazon itself. Neither changes a listing.
+
+- `pnpm amazon:verify sandbox` makes every request the connector can make to Amazon's static sandbox,
+  and tells which answers were not as expected. Register a sandbox application in the Solution
+  Provider Portal, create a token for it, and set `AMAZON_SANDBOX_CLIENT_ID`,
+  `AMAZON_SANDBOX_CLIENT_SECRET` and `AMAZON_SANDBOX_REFRESH_TOKEN` in `packages/server/.env`. The
+  sandbox gives set answers, so this checks signing in and the shapes, not the content of listings.
+- `pnpm amazon:verify preview --target <id>` builds the listings of an Amazon target as a delivery
+  does, and has Amazon validate them with the seller's credential in validation preview mode. It
+  prints what the connector holds back and what Amazon says about the rest. `--sku` picks one
+  listing and `--limit` how many (20). A variant may be refused only because its parent is not on
+  Amazon yet. Patches, deletions and what becomes of an accepted listing are not covered.
+
+`--record <dir>` stores Amazon's answers as JSON. They can hold seller data, so choose a directory
+outside the repository.
 
 ### AI shopping agent feeds
 
@@ -882,6 +901,17 @@ The job server checks Google's file for a new version every day at 05:30 UTC, wh
 Google taxonomy. Users who can edit the schema, and administrators, get one notification per version, with
 a link to the tree to import it into. To switch the check off, clear Enabled for `check-google-taxonomy`
 on the Jobs page under Settings.
+
+The files do not say which categories were split or merged, so an update shows those as likely. If the
+channel tells, upload a change list on the update's page: CSV or XLSX (its first sheet) with the columns
+`old_id` and `new_id`. Several new ids go on separate rows, or in one cell separated by `|`, `;` or `,`.
+
+```csv
+old_id,new_id
+1001,2001|2002
+1002,2003
+1003,2003
+```
 
 ### Record detail
 

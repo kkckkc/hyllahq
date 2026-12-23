@@ -1,13 +1,19 @@
-import type {
-  TaxonomyChange,
-  TaxonomyChangeKind,
-  TaxonomyRef
-} from '@hyllahq/api-types/taxonomiesContract';
+import type { TaxonomyChangeKind, TaxonomyRef } from '@hyllahq/api-types/taxonomiesContract';
+import type { TaxonomyChangeDb } from '../db/categoriesDatabase';
 import { similarity, words } from './similarity';
 import { type IndexedCategory, indexTaxonomy } from './taxonomyIndex';
 
 /** How alike a removed category and another must be to say it was merged into it. */
 const MERGE_SCORE = 0.35;
+
+export const changeOf = (
+  kind: TaxonomyChangeKind,
+  before: TaxonomyRef[],
+  after: TaxonomyRef[]
+): TaxonomyChangeDb => {
+  const key = (before.length > 0 ? before : after).map(ref => ref.external_id).join('-');
+  return { id: `${kind}-${key}`, kind, before, after };
+};
 
 /**
  * What differs between two versions of a taxonomy. A category keeps its id across versions, so
@@ -18,7 +24,7 @@ const MERGE_SCORE = 0.35;
 export const diffTaxonomy = (
   before: IndexedCategory[],
   after: IndexedCategory[]
-): TaxonomyChange[] => {
+): TaxonomyChangeDb[] => {
   const old = indexTaxonomy(before);
   const next = indexTaxonomy(after);
   const oldRef = (category: IndexedCategory): TaxonomyRef => ({
@@ -31,15 +37,9 @@ export const diffTaxonomy = (
     external_id: category.externalId,
     path: next.pathOf(category)
   });
-  const changes: TaxonomyChange[] = [];
+  const changes: TaxonomyChangeDb[] = [];
   const change = (kind: TaxonomyChangeKind, from: IndexedCategory[], to: IndexedCategory[]) => {
-    const key = (from.length > 0 ? from : to).map(category => category.externalId).join('-');
-    changes.push({
-      id: `${kind}-${key}`,
-      kind,
-      before: from.map(oldRef),
-      after: to.map(newRef)
-    });
+    changes.push(changeOf(kind, from.map(oldRef), to.map(newRef)));
   };
 
   const added = after.filter(category => !old.byId.has(category.id));
