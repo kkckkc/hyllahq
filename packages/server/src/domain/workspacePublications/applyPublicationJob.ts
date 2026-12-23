@@ -716,17 +716,22 @@ const withdraw = async (tx: DatabaseAdapter, run: RunContext, received: Received
   return archives;
 };
 
-/** What was received as part of a selection and is not among the records of a version. */
+/**
+ * What was received as part of a selection and is neither among the records of a version nor among
+ * those it leaves as they are.
+ */
 export const withdrawnRecords = (
   received: readonly ReceivedRecordDb[],
-  published: ReadonlySet<string>
+  published: ReadonlySet<string>,
+  kept: ReadonlySet<string>
 ) =>
   received.filter(
     record =>
       record.role === 'selected' &&
       record.withdrawn_at === null &&
       !record.detached &&
-      !published.has(record.source_id)
+      !published.has(record.source_id) &&
+      !kept.has(record.source_id)
   );
 
 /**
@@ -784,6 +789,7 @@ export const createPublicationApplyJob = (
       const target = { event, storage, workspace: workspaceId };
       const published = await db.workspacePublications.listItemIds(id, number);
       const publishedIds = new Set(published.map(item => item.source_id));
+      const keptIds = new Set(await db.workspacePublications.getKeptIds(id, number));
 
       if (checkpoint.phase === 'schema') {
         const previous = await previousModel(db, publication, number);
@@ -957,7 +963,8 @@ export const createPublicationApplyJob = (
           await current(tx);
           const left = withdrawnRecords(
             await tx.workspacePublications.listReceived(workspaceId, publication.workspace_id),
-            publishedIds
+            publishedIds,
+            keptIds
           );
           let changed = 0;
           for (const received of left.slice(0, APPLY_CHUNK_RECORDS)) {

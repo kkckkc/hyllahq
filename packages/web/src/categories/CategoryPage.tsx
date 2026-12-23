@@ -9,7 +9,7 @@ import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { PageHeader } from '../routes/PageHeader';
 import { CategoryDialog } from './CategoryDialog';
-import { RuleSummary } from './RuleEditor';
+import { CriteriaSummary } from '../criteria/CriteriaSummary';
 import { categoriesQuery, categoryStatsQuery, categoryTreesQuery } from './categoryQueries';
 import { CategoryStats } from './CategoryStats';
 import { ancestorIds } from './categoryTreeDraft';
@@ -144,7 +144,7 @@ export const CategoryPage = ({
       </PageHeader>
       {category.rule && (
         <p className={styles.muted}>
-          <strong>{t('categories.byRule')}</strong>: <RuleSummary rule={category.rule} />.{' '}
+          <strong>{t('categories.byRule')}</strong>: <CriteriaSummary criteria={category.rule} />.{' '}
           {t('categories.byRuleHint')}
         </p>
       )}
