@@ -429,6 +429,9 @@ same records, and cycles.
   record or an ancestor, and is removed when one does.
 - **No fallbacks.** Copies and templates read the exact locale and channel, so a fallback is not
   written down as a value of its own.
+- **Prices.** A calculation writes a price in the one currency named on the rule. Currencies of
+  different sources are not merged: the value of the source that wins is shown whole, so a rule
+  that ranks above an import hides the import's prices in every currency.
 - **Existing records.** Saving or deleting a rule queues `rules.apply`, which also takes back
   values at addresses the rule no longer writes.
 - **Permissions.** Rules write as the system, whatever the editor who triggered them may see.

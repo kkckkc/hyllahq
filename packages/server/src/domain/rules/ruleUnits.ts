@@ -1,3 +1,4 @@
+import { currencyDigits } from '@hyllahq/api-types/attributeTypes/price';
 import { parseTemplate, renderTemplate } from '@hyllahq/api-types/channelTemplate';
 import {
   convertMeasurement,
@@ -99,8 +100,17 @@ const parsedFormula = (text: string) => {
   }
 };
 
-/** The value of a number or measurement attribute for the result of a formula. */
-const calculatedValue = (result: number, attribute: AttributeDb) => {
+/**
+ * The value of a number, measurement or price attribute for the result of a formula. A price holds
+ * the currency of the rule only.
+ */
+const calculatedValue = (result: number, attribute: AttributeDb, currency: string | undefined) => {
+  if (attribute.type === 'price') {
+    // Refused when the rule is saved, so this is a rule stored in another way
+    if (currency === undefined) throw new RuleProblem('refused', 'The rule names no currency');
+    const digits = currencyDigits(currency);
+    return [{ amount: roundTo(result, digits).toFixed(digits), currency }];
+  }
   const { decimals } = attribute.config as { decimals?: number };
   if (attribute.type === 'measurement') {
     const { default_unit } = attribute.config as { default_unit: string };
@@ -192,7 +202,11 @@ export const unitsOfRule = (
               return formulaNumber(read(input.address), input.attribute, qualifier, targetUnit);
             };
             try {
-              return calculatedValue(evaluateFormula(formula, numberOf), targetAttribute);
+              return calculatedValue(
+                evaluateFormula(formula, numberOf),
+                targetAttribute,
+                action.currency
+              );
             } catch (error) {
               if (!(error instanceof FormulaEvaluationError)) throw error;
               throw new RuleProblem(error.code, error.message);

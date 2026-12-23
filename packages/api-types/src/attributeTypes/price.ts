@@ -6,7 +6,8 @@ import { DECIMAL_PATTERN, isRecord, listFromCell } from './values';
 
 type Price = { amount: string; currency: string };
 
-const currencyDigits = (currency: string) => {
+/** The number of decimals an amount in the currency can have. */
+export const currencyDigits = (currency: string) => {
   try {
     return (
       new Intl.NumberFormat('en', {

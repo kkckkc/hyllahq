@@ -15,7 +15,7 @@ export const rules: Translation<typeof en.rules> = {
   kindDefault: 'Sätt ett standardvärde',
   kindCopy: 'Kopiera ett värde',
   kindDerive: 'Bygg text av andra värden',
-  kindCalculate: 'Räkna ut ett tal',
+  kindCalculate: 'Räkna ut ett tal eller pris',
   target: 'Attribut att skriva',
   locales: 'Språk att skriva',
   channels: 'Kanaler att skriva',
@@ -29,6 +29,9 @@ export const rules: Translation<typeof en.rules> = {
   formulaHint:
     'Använd + - * / ( ) och round, floor, ceil, abs, min och max. Läs värden med {{codes}}; ange en enhet efter : för att räkna om ett mått, och en valuta för ett pris.',
   formulaInvalid: 'Formeln kan inte läsas vid tecken {{position}}.',
+  currency: 'Valuta att skriva',
+  currencyHint:
+    'Priset har bara denna valuta, med dess decimaler. Där regeln har företräde, till exempel framför importer, ersätter den deras priser i alla valutor.',
   preview: 'Förhandsgranskning',
   previewRun: 'Prova på poster',
   previewRunning: 'Provar…',

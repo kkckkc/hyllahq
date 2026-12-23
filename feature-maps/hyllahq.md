@@ -251,17 +251,19 @@
 
     - @id:hh.model.rules
       Administrators can define rules that set a default value, copy a value between attributes, languages or
-      channels, build a text from other values with a template, or calculate a number or measurement. A rule applies
-      to one entity type, optionally to some of its families. It writes only where there is no other value, or keeps
-      in step with its source; a value set by hand wins. Rules build on each other, and records that already exist are
-      updated in the background when a rule is added, changed, turned off or deleted. Values a rule writes are marked
-      with the rule, and rules are copied between workspaces with the data model.
+      channels, build a text from other values with a template, or calculate a number, measurement or price. A rule
+      applies to one entity type, optionally to some of its families. It writes only where there is no other value, or
+      keeps in step with its source; a value set by hand wins. Rules build on each other, and records that already
+      exist are updated in the background when a rule is added, changed, turned off or deleted. Values a rule writes
+      are marked with the rule, and rules are copied between workspaces with the data model.
       - @id:hh.model.rules.calculated
-        A rule can work out a number or a measurement from number, measurement and price values with a formula: + - * /,
-        parentheses and round, floor, ceil, abs, min and max. A measurement can be read in any unit of its family, a
-        price in one currency, and the result is rounded to the decimals of the attribute. Where a record has no
-        value to read, divides by zero or gets a result the attribute refuses, the rule writes nothing there, and the
-        background run lists the record with the reason.
+        A rule can work out a number, a measurement or a price from number, measurement and price values with a
+        formula: + - * /, parentheses and round, floor, ceil, abs, min and max. A measurement can be read in any unit
+        of its family, a price in one currency, and the result is rounded to the decimals of the attribute. A price is
+        written in one currency chosen on the rule, with that currency's decimals; a rule with a currency the
+        attribute does not accept is refused when saved. Where a record has no value to read, divides by zero or gets
+        a result the attribute refuses, the rule writes nothing there, and the background run lists the record with
+        the reason.
       - @id:hh.model.rules.preview
         The rule editor can try a rule as it stands, saved or not, on the first records it applies to, and lists per
         record each value before and after and what the rule could not work out. Nothing is saved.

@@ -35,6 +35,11 @@ export const ruleFromSchema = z.object({
   channel: scopeSchema
 });
 
+/** The currency a calculation writes its price in */
+export const ruleCurrencySchema = z
+  .string()
+  .regex(/^[A-Z]{3}$/, 'Use a three-letter upper case currency code');
+
 const modeSchema = z
   .enum(ruleModes)
   .describe(
@@ -68,6 +73,12 @@ export const ruleActionSchema = z.discriminatedUnion('kind', [
           '`{attribute_code}` reads a number or a measurement (in the unit of a measurement ' +
           'target of the same family, else its default unit), `{code:unit}` a measurement in ' +
           'that unit and `{code:EUR}` the amount of a price in that currency'
+      ),
+    currency: ruleCurrencySchema
+      .optional()
+      .describe(
+        'The currency of the result, which is rounded to its decimals: needed when the target is ' +
+          'a price, and not allowed otherwise. The price written holds this currency only'
       ),
     mode: modeSchema
   })
