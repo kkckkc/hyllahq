@@ -370,6 +370,10 @@
       - @id:hh.model.external-taxonomies.updates
         Importing a new version lists removed, added, renamed, moved and likely split or merged categories, with the
         mappings and number of products affected. Removed categories stay usable until they are migrated.
+      - @id:hh.model.external-taxonomies.version-check
+        When Google publishes a new version of its taxonomy, administrators of workspaces that hold an earlier one are
+        notified once, with a link to the tree to import it into. Platform administrators can switch the daily check
+        off on the Jobs page under Settings.
       - @id:hh.model.external-taxonomies.change-list
         Administrators can upload a channel's list of old and new category ids to a taxonomy update. Splits, merges and
         replacements it states are shown as certain and pre-select the migration decisions, and rows that do not match

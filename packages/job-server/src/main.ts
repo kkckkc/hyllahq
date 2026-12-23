@@ -69,6 +69,10 @@ import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
 import { createQualityEvaluator } from '@hyllahq/server/domain/quality/qualityEvaluator';
 import { createSpellChecker } from '@hyllahq/server/spellcheck/spellCheckerRegistry';
 import { createAssetFetchJob } from '@hyllahq/server/domain/transfers/assetFetchJob';
+import {
+  createTaxonomyCheckJob,
+  taxonomyCheckSchedule
+} from '@hyllahq/server/domain/categories/taxonomy/taxonomyCheckJob';
 import { createTaxonomyImportJob } from '@hyllahq/server/domain/categories/taxonomy/taxonomyImportJob';
 import { createAuditExportJob } from '@hyllahq/server/domain/audit/auditExportJob';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
@@ -94,6 +98,7 @@ const main = async () => {
     assetDamSyncSchedule,
     viewWatchSchedule,
     smartCategorySchedule,
+    taxonomyCheckSchedule,
     translationPollSchedule,
     memoryBackfillSchedule,
     publicationSchedule,
@@ -112,6 +117,7 @@ const main = async () => {
       ...createTransferJobs(db),
       createAuditExportJob(db),
       createTaxonomyImportJob(db),
+      createTaxonomyCheckJob(db),
       createAssetFetchJob(db, storage, config.assets),
       ...createBulkActionJobs(db),
       createClassifyJob(db, { config: config.ai, model: askModel, storage, external }),
