@@ -82,6 +82,7 @@ describe('ruleOf', () => {
       name: 'Sales price',
       enabled: true,
       family_ids: [],
+      conditions: [],
       target: { attribute_id: 'price', locales: ['*'], channels: ['*'] },
       action: {
         kind: 'calculate',
