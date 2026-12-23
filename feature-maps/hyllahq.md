@@ -1141,7 +1141,8 @@
       A channel can be listed on Amazon through the Selling Partner API (not yet verified against Amazon). Each
       product type is chosen by browse node and filled from channel fields, checked against Amazon's schema before
       sending, with variant families as parent and child listings. Deliveries send only what changed, update price and
-      stock on their own, and delete archived records. What Amazon refuses or later finds shows as rejections on the
+      stock on their own, and delete archived records. Price and stock can also be updated every 5 minutes between
+      full deliveries. What Amazon refuses or later finds shows as rejections on the
       attribute, with each record's ASIN, status and listing status.
 
     - @id:hh.integration.bulk-write
@@ -1185,7 +1186,8 @@
     - @id:hh.integration.price-stock-updates
       Administrators can choose fields of a JSON or CSV delivery target, such as price and stock, whose changes are
       sent every 5 minutes between full deliveries over HTTP, S3 or SFTP. An update holds only the changed records the
-      target already has, with their chosen fields and the fields that identify them. Updates start after a full
+      target already has, with their chosen fields and the fields that identify them. An Amazon target can have its
+      price, stock or both patched on the listings in the same way. Updates start after a full
       delivery, follow the target's rules for those fields, and show in its delivery history. A target with updates
       cannot track rollbacks.
 

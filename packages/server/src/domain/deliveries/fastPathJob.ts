@@ -12,6 +12,8 @@ import { type JobDefinition, LeaseLostError } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { reachAtStart } from '../transfers/runAuthority';
 import { runAccess } from '../transfers/transferSupport';
+import { planAmazonOffers, sendAmazonOffers } from './amazon/amazonOffers';
+import { createSpApiClient } from './amazon/spApiClient';
 import type { DeliveryBaselineDb, DeliveryRunDb } from './db/deliveriesDatabase';
 import { queueDelistRun } from './deliveryJob';
 import { buildUpdateFile } from './deliveryOutput';
@@ -30,6 +32,12 @@ import { fastPathRules, layoutOf, planFastPath, withFastValues } from './fastPat
 
 /** How many change sets are read at a time. */
 const CHANGE_SETS = 200;
+
+/**
+ * The Amazon listings patched in one run, at 5 a second. The next run goes on with the others, so
+ * that a full delivery does not wait long.
+ */
+const MAX_AMAZON_LISTINGS = 500;
 
 const payloadSchema = z.object({ target_id: z.string() });
 
@@ -86,7 +94,8 @@ const changedRoots = async (
 export const createFastPathJob = (
   db: DatabaseAdapter,
   env: DeliveryEnvironment,
-  senders: DeliverySenders = defaultSenders
+  senders: DeliverySenders = defaultSenders,
+  maxAmazonListings = MAX_AMAZON_LISTINGS
 ): JobDefinition<z.infer<typeof payloadSchema>> => ({
   type: FAST_PATH_JOB_TYPE,
   payloadSchema,
@@ -99,9 +108,8 @@ export const createFastPathJob = (
     if (
       !supportsFastPath(method, format) ||
       method === 'file' ||
-      method === 'amazon' ||
       method === 'google_merchant' ||
-      (format !== 'json' && format !== 'csv')
+      (method === 'amazon' ? target.amazon === null : format !== 'json' && format !== 'csv')
     ) {
       throw new PermanentJobError('The target does not take a fast path');
     }
@@ -161,13 +169,15 @@ export const createFastPathJob = (
     const finish = (
       run: DeliveryRunDb,
       outcome: Partial<DeliveryRunDb>,
-      store?: (tx: DatabaseAdapter) => Promise<void>
+      store?: (tx: DatabaseAdapter) => Promise<void>,
+      /** Whether nothing that changed is left for the next run. */
+      isComplete = true
     ) =>
       context.commitChunk(async tx => {
         // Locks the target before its run, as full deliveries do
         const current = await isCurrent(tx);
         await store?.(tx);
-        if (store !== undefined && current) await tx.deliveries.saveBaseline(moved);
+        if (store !== undefined && current && isComplete) await tx.deliveries.saveBaseline(moved);
         await tx.deliveries.updateRun({ ...run, ...outcome, finished_at: new Date() });
         // What was archived meanwhile follows the update
         if (outcome.status === 'succeeded') {
@@ -200,15 +210,29 @@ export const createFastPathJob = (
         listed.length === 0 || roots?.length === 0
           ? []
           : await exportChannel(db, channel, target.locale, access, roots);
-      const changed = planFastPath(exported, listed, fastPath);
+      const offers =
+        target.amazon === null || exported.length === 0
+          ? []
+          : planAmazonOffers(
+              exported,
+              listed,
+              await db.deliveries.listAmazonItems(target.id),
+              target.amazon,
+              fastPath
+            );
+      const changed =
+        target.amazon === null
+          ? planFastPath(exported, listed, fastPath)
+          : offers.map(offer => offer.entity);
       return {
         access,
         listed: new Map(listed.map(listing => [listing.entity_id, listing])),
         changed,
+        offers,
         ...validateDelivery(changed, fastPathRules(target.validation_rules, fastPath))
       };
     };
-    const { access, listed, changed, accepted, rejections, rejectedRecords } =
+    const { access, listed, changed, offers, accepted, rejections, rejectedRecords } =
       await compare().catch(error => fail(null, error));
 
     if (changed.length === 0) {
@@ -231,7 +255,38 @@ export const createFastPathJob = (
       );
       throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
     }
-    const file = buildUpdateFile(accepted, format, run.id, fastPath, target.output_template);
+    if (method === 'amazon') {
+      const passed = new Set(accepted);
+      const due = offers.filter(offer => passed.has(offer.entity));
+      const sent = await (async () => {
+        const client = createSpApiClient({
+          settings: target.amazon!,
+          secret: secretOf(target, env),
+          apiUrl: env.amazonApiUrl,
+          signal: context.signal
+        });
+        return sendAmazonOffers(target, client, due.slice(0, maxAmazonListings), run.id, store =>
+          context.commitChunk(async tx => {
+            await store(tx);
+            return { checkpoint: null, done: 0 };
+          })
+        );
+      })().catch(error => fail(run, error));
+      await finish(
+        run,
+        { ...report, status: 'succeeded', ...sent },
+        tx => tx.deliveries.replaceRejections(run.id, rejections),
+        due.length <= maxAmazonListings
+      );
+      return sent;
+    }
+    const file = buildUpdateFile(
+      accepted,
+      format as 'json' | 'csv',
+      run.id,
+      fastPath,
+      target.output_template
+    );
     try {
       await sendFiles(senders[method], {
         target,

@@ -323,10 +323,29 @@ const checkMerchant = (
 };
 
 /** Refuses a fast path the target cannot send. */
-const checkFastPath = ({ method, format, fast_path, output_template }: DeliveryTargetDb) => {
+const checkFastPath = ({
+  method,
+  format,
+  fast_path,
+  output_template,
+  amazon
+}: DeliveryTargetDb) => {
   if (fast_path === null) return;
   if (!supportsFastPath(method, format)) {
-    throw badRequest('Only JSON and CSV targets that use http, s3 or sftp take a fast path');
+    throw badRequest(
+      'Only Amazon targets, and JSON and CSV targets that use http, s3 or sftp, take a fast path'
+    );
+  }
+  if (amazon !== null) {
+    if (fast_path.key_fields.length > 0) {
+      throw badRequest('The fast path of an Amazon target takes no key fields');
+    }
+    const other = fast_path.fields.find(
+      field => field !== amazon.price_field && field !== amazon.stock_field
+    );
+    if (other !== undefined) {
+      throw badRequest(`${other} is in the fast path but is not the price or stock of the target`);
+    }
   }
   if (output_template === null) return;
   const laidOut = new Set(

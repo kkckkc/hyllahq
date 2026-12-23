@@ -704,7 +704,8 @@ the fields, `null` or empty when it has no value, so the same update can be appl
   job server needs a free slot (`JOB_SERVER_MAX_CONCURRENCY`). Keep both in mind to stay within 15 minutes.
 - Rollback tracking cannot be combined with a fast path.
 
-Amazon targets send price and stock on their own already; see "Amazon listings".
+An Amazon target can have a `fast_path` too, with its `price_field`, its `stock_field` or both as
+`fields` and no `key_fields`. It patches the listings instead of sending a file; see "Amazon listings".
 
 ### Channel signals
 
@@ -793,9 +794,15 @@ against Amazon itself, only against a stand-in built from Amazon's reference pag
 
 Each delivery validates the listings against the product type schema (fetched from Amazon and kept
 for a day), sends those that are new or changed, and patches price and stock when only they changed.
-A schedule of a few minutes keeps price and stock close to current. A family with a variation theme
+A family with a variation theme
 is listed as a parent, without price or stock, and its variants. Archived records are deleted from
 Amazon; a record that only leaves the channel's catalog is not.
+
+To keep price and stock current, turn on [price and stock updates](#price-and-stock-updates) and run
+the full delivery less often, such as once a day. Every 5 minutes the products that changed are looked
+at, and the chosen price and stock of their listings are patched, up to 500 listings at a time; the next
+run goes on with the rest. New listings, other changes, and a price or stock that was removed wait for
+the full delivery, as does a listing whose content Amazon refused.
 
 Every 15 minutes Amazon is asked about up to 200 listings per target, those not asked about for
 longest first. Errors become rejections of the channel on the attribute they concern, warnings show

@@ -70,15 +70,20 @@ const FieldList = ({
 /** Which fields a target is sent changes of between its full deliveries. */
 export const FastPathFields = ({
   channel,
+  only,
   value,
   onChange
 }: {
   channel: Channel;
+  /** The only fields to choose from, of a target that finds its records on its own. */
+  only?: string[] | undefined;
   value: FastPath | null;
   onChange: (value: FastPath | null) => void;
 }) => {
   const attributes = useQuery(attributesQuery(useWorkspaceId()));
-  const fields = exportFieldsOf(channel, attributes.data ?? []);
+  const fields = exportFieldsOf(channel, attributes.data ?? []).filter(
+    field => only?.includes(field.key) ?? true
+  );
   const taken = value === null ? [] : [...value.fields, ...value.key_fields];
   return (
     <Fieldset>
@@ -102,13 +107,15 @@ export const FastPathFields = ({
             required
             onChange={chosen => onChange({ ...value, fields: chosen })}
           />
-          <FieldList
-            label={t('channels.fastPathKeys')}
-            fields={fields}
-            chosen={value.key_fields}
-            taken={taken}
-            onChange={chosen => onChange({ ...value, key_fields: chosen })}
-          />
+          {only === undefined && (
+            <FieldList
+              label={t('channels.fastPathKeys')}
+              fields={fields}
+              chosen={value.key_fields}
+              taken={taken}
+              onChange={chosen => onChange({ ...value, key_fields: chosen })}
+            />
+          )}
         </>
       )}
     </Fieldset>

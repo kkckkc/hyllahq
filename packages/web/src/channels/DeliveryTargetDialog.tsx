@@ -29,7 +29,7 @@ import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import { amazonDraftOf, amazonSettingsOf } from './amazonDraft';
+import { amazonDraftOf, amazonSettingsOf, fastPathWithin, offerFieldsOf } from './amazonDraft';
 import { AmazonSettingsFields } from './AmazonSettingsFields';
 import { merchantDraftOf, merchantSettingsOf } from './merchantDraft';
 import { MerchantSettingsFields } from './MerchantSettingsFields';
@@ -204,8 +204,11 @@ export const DeliveryTargetDialog = ({
   const [merchant, setMerchant] = useState(() => merchantDraftOf(target?.merchant ?? null));
   const isAmazon = format === 'amazon_listings';
   const isMerchant = format === 'google_merchant';
-  const [fastPath, setFastPath] = useState(target?.fast_path ?? null);
-  const canFastPath = supportsFastPath(method, format);
+  const [chosenFastPath, setFastPath] = useState(target?.fast_path ?? null);
+  // An Amazon target updates its price and stock only
+  const offerFields = isAmazon ? offerFieldsOf(amazon) : undefined;
+  const canFastPath = supportsFastPath(method, format) && offerFields?.length !== 0;
+  const fastPath = fastPathWithin(chosenFastPath, offerFields);
   // Neither a feed, a GDSN, an Amazon, a Merchant Center nor a fast path target can be rolled back
   const noRollback =
     isFeedFormat(format) ||
@@ -532,7 +535,12 @@ export const DeliveryTargetDialog = ({
               <TextField label={t('channels.timeUtc')} required value={time} onChange={setTime} />
             )}
             {canFastPath && (
-              <FastPathFields channel={channel} value={fastPath} onChange={setFastPath} />
+              <FastPathFields
+                channel={channel}
+                only={offerFields}
+                value={fastPath}
+                onChange={setFastPath}
+              />
             )}
             <label className={styles.inline}>
               <input
