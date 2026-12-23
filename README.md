@@ -878,6 +878,17 @@ The import runs in the job server. Link the tree to a channel in the `classifica
 its exports and deliveries carry the category, map your own categories to it from their pages, and
 import again when the channel publishes a new version.
 
+The files do not say which categories were split or merged, so an update shows those as likely. If the
+channel tells, upload a change list on the update's page: CSV or XLSX (its first sheet) with the columns
+`old_id` and `new_id`. Several new ids go on separate rows, or in one cell separated by `|`, `;` or `,`.
+
+```csv
+old_id,new_id
+1001,2001|2002
+1002,2003
+1003,2003
+```
+
 ### Record detail
 
 Opening a record in the catalog shows its values by attribute group, for a chosen locale and

@@ -9,6 +9,7 @@ export type TaxonomySource = z.infer<typeof taxonomySourceSchema>;
 export const taxonomyChangeKindSchema = z.enum([
   'split',
   'merged',
+  'replaced',
   'removed',
   'renamed',
   'moved',
@@ -27,8 +28,9 @@ export type TaxonomyRef = z.infer<typeof taxonomyRefSchema>;
 const taxonomyChangeSchema = z.object({
   id: z.string(),
   kind: taxonomyChangeKindSchema.describe(
-    'split and merged are inferred from names and places, so they are likely rather than certain'
+    'split and merged are inferred from names and places, so they are likely rather than certain, unless exact. replaced only comes from a change list.'
   ),
+  exact: z.boolean().describe('Whether an uploaded change list states it'),
   before: z.array(taxonomyRefSchema),
   after: z.array(taxonomyRefSchema)
 });
@@ -74,7 +76,11 @@ const affectedSchema = z.object({
     .nullable()
     .describe('The category mapped to it; null for the records placed in it one by one'),
   products: z.number().int(),
-  suggestions: z.array(replacementSchema)
+  suggestions: z.array(replacementSchema),
+  preselected: z
+    .object({ target_id: z.string().nullable() })
+    .nullable()
+    .describe('The decision the change list leads to, to be reviewed; a null target is to stay')
 });
 export type TaxonomyAffected = z.infer<typeof affectedSchema>;
 
@@ -89,7 +95,24 @@ const updateSummarySchema = z.object({
 });
 export type TaxonomyUpdateSummary = z.infer<typeof updateSummarySchema>;
 
+const changeListProblemSchema = z.object({
+  row: z.number().int().describe('Counted from 1, the header included'),
+  old_id: z.string(),
+  new_id: z.string(),
+  reason: z.enum(['missing_id', 'unknown_old_id', 'unknown_new_id'])
+});
+export type ChangeListProblem = z.infer<typeof changeListProblemSchema>;
+
 const updateSchema = updateSummarySchema.extend({
+  change_list: z
+    .object({
+      file_name: z.string(),
+      uploaded_at: z.string(),
+      problems: z
+        .array(changeListProblemSchema)
+        .describe('Rows that do not match the versions; the old ids in them stay as inferred')
+    })
+    .nullable(),
   items: z.array(taxonomyChangeSchema.extend({ affected: z.array(affectedSchema) }))
 });
 export type TaxonomyUpdate = z.infer<typeof updateSchema>;
@@ -197,6 +220,25 @@ export const taxonomiesContract = {
     get: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/taxonomy-updates/{id}' })
+      .input(idParams)
+      .output(updateSchema),
+    setChangeList: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/taxonomy-updates/{id}/change-list',
+        description:
+          'Uploads a CSV or XLSX file with the columns old_id and new_id, which replaces the inferred splits and merges of the categories it lists. Several new ids are given as several rows, or in one cell separated by |, ; or a comma.'
+      })
+      .input(idParams.extend({ file: z.file() }))
+      .output(updateSchema),
+    removeChangeList: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/taxonomy-updates/{id}/change-list',
+        description: 'Goes back to the inferred splits and merges. Applied decisions are kept.'
+      })
       .input(idParams)
       .output(updateSchema),
     suggestReplacements: oc
