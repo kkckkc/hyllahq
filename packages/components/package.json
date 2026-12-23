@@ -15,22 +15,22 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0"
+    "@base-ui/react": "^1.10.0"
   },
   "peerDependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@storybook/addon-a11y": "^11.0.5",
-    "@storybook/addon-themes": "^11.0.5",
-    "@storybook/react-vite": "^11.0.5",
-    "@types/react": "^19.2.17",
+    "@storybook/addon-a11y": "^11.0.7",
+    "@storybook/addon-themes": "^11.0.7",
+    "@storybook/react-vite": "^11.0.7",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^6.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "storybook": "^11.0.5",
-    "vite": "^8.4.2"
+    "storybook": "^11.0.7",
+    "vite": "^8.4.4"
   }
 }
