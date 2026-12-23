@@ -3,7 +3,9 @@ import type { TaskSelection } from '@hyllahq/api-types/tasksContract';
 import { TaskAssignmentDialog } from '../tasks/TaskAssignmentDialog';
 import { statusLabel } from './statusLabel';
 import { format, t } from '../i18n/i18n';
+import { archivedFilters } from '@hyllahq/api-types/archiveContract';
 import {
+  type ArchiveState,
   type AttributeFilter,
   type EntityStatus,
   entityStatuses,
@@ -20,7 +22,7 @@ import {
   PlusIcon,
   SearchIcon
 } from '@hyllahq/components/icons';
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@hyllahq/components/Menu';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import {
@@ -31,9 +33,13 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { api } from '../lib/apiClient';
+import { ArchiveDialog } from './ArchiveDialog';
+import { PolicyDialog } from './ArchivePolicyDialog';
+import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { errorMessage } from '../attributes/attributeQueries';
 import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { useAccess, useCan, useCanSomewhere } from '../auth/workspaceAccess';
@@ -77,6 +83,8 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 export type CatalogSearch = {
   q?: string;
   status?: EntityStatus;
+  /** With the archived status: only those that can be deleted or wait to be delisted */
+  archive?: ArchiveState;
   /** Family ids: only records of any of those families */
   families?: string[];
   /** A catalog code: only records in that catalog */
@@ -165,6 +173,7 @@ export const CatalogPage = ({
   const canEdit = useCanSomewhere('data.edit');
   const canManageChannels = useCan('schema.edit');
   const canReadWorkspace = useCan('data.view');
+  const canManageMembers = useCan('members.manage');
   const canRelease = canManageChannels && canReadWorkspace;
   const canSelect = canEdit || canRelease;
   const navigate = useNavigate();
@@ -206,10 +215,23 @@ export const CatalogPage = ({
     search.signalKind !== 'listing_status'
       ? search.signalKind
       : undefined;
+  // The sub-filter of archived records is the server's to apply, so it is not part of `filter`
+  const listFilter = { ...filter, ...(search.archive ? { archive_state: search.archive } : {}) };
   const records = useQuery(
-    entitySearchQuery(workspace, { entityTypeId, filter, attributeIds: search.columns, page })
+    entitySearchQuery(workspace, {
+      entityTypeId,
+      filter: listFilter,
+      attributeIds: search.columns,
+      page
+    })
   );
-  const statusCounts = useQuery(entityFacetQuery(workspace, entityTypeId, filter, 'status'));
+  const statusCounts = useQuery(entityFacetQuery(workspace, entityTypeId, listFilter, 'status'));
+  const archiveInfo = useQuery({
+    queryKey: ['archived', workspace, entityTypeId, 'counts'],
+    queryFn: () =>
+      api.archive.list({ workspace, entity_type_id: entityTypeId, filter: 'all', limit: 1 }),
+    enabled: search.status === 'archived'
+  });
   // Chips name the records a reference filter holds, which the facet knows the titles of
   const referenceFilters = (search.attributes ?? []).filter(
     one =>
@@ -250,7 +272,7 @@ export const CatalogPage = ({
   }, [typed, q, search, onSearchChange]);
 
   // Choosing another filter starts the selection over; paging keeps it
-  const selection = useRecordSelection(JSON.stringify([entityTypeId, filter]));
+  const selection = useRecordSelection(JSON.stringify([entityTypeId, listFilter]));
   const [publishOpen, setPublishOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [classifyOpen, setClassifyOpen] = useState(false);
@@ -266,6 +288,28 @@ export const CatalogPage = ({
   const [initialRelease, setInitialRelease] = useState<string>();
   const [releaseChannel, setReleaseChannel] = useState<Channel | null>(null);
   const [savingView, setSavingView] = useState(false);
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const [deleting, setDeleting] = useState<{ id: string; title: string; archived: boolean } | null>(
+    null
+  );
+  const queryClient = useQueryClient();
+  const refreshRecords = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['entities'] });
+    await queryClient.invalidateQueries({ queryKey: ['archived', workspace] });
+  };
+  const remove = useMutation({
+    mutationFn: (id: string) => api.entities.delete({ workspace, id }),
+    onSuccess: async () => {
+      await refreshRecords();
+      setDeleting(null);
+    }
+  });
+  const [archiving, setArchiving] = useState<{ id: string; title: string } | null>(null);
+  const changeStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: EntityStatus }) =>
+      api.entities.update({ workspace, id, status }),
+    onSuccess: refreshRecords
+  });
   const [facetsOpen, setFacetsOpen] = useFacetsOpen(workspace, entityTypeId);
 
   const withChannel = (base: CatalogSearch, code: string | undefined): CatalogSearch => {
@@ -529,7 +573,7 @@ export const CatalogPage = ({
               // Another record type has other facets, so what was open is forgotten
               key={entityTypeId}
               entityTypeId={entityTypeId}
-              filter={filter}
+              filter={listFilter}
               search={search}
               onSearchChange={onSearchChange}
               families={families.data ?? []}
@@ -578,16 +622,9 @@ export const CatalogPage = ({
                     {view ? t('catalog.saveAsNewView') : t('catalog.saveView')}
                   </MenuItem>
                 )}
-                <MenuItem
-                  onClick={() =>
-                    void navigate({
-                      to: '/$workspace/catalog/$entityTypeId/archived',
-                      params: { workspace, entityTypeId }
-                    })
-                  }
-                >
-                  {t('archive.pageTitle')}
-                </MenuItem>
+                {canManageMembers && search.status === 'archived' && (
+                  <MenuItem onClick={() => setPolicyOpen(true)}>{t('archive.policy')}</MenuItem>
+                )}
               </MenuContent>
             </Menu>
           </PageHeader>
@@ -615,6 +652,7 @@ export const CatalogPage = ({
                     onSearchChange({
                       ...search,
                       status: status === ALL ? undefined : (status as EntityStatus),
+                      archive: undefined,
                       page: undefined
                     })
                   }
@@ -629,6 +667,28 @@ export const CatalogPage = ({
                 </button>
               ))}
             </div>
+            {search.status === 'archived' && (
+              <div role="tablist" aria-label={t('archive.filter')} className={styles.tabs}>
+                {archivedFilters.map(item => (
+                  <button
+                    key={item}
+                    type="button"
+                    role="tab"
+                    aria-selected={(search.archive ?? 'all') === item}
+                    className={styles.tab}
+                    onClick={() =>
+                      onSearchChange({
+                        ...search,
+                        archive: item === 'all' ? undefined : item,
+                        page: undefined
+                      })
+                    }
+                  >
+                    {t(`archive.filter_${item}`, { total: archiveInfo.data?.counts[item] ?? 0 })}
+                  </button>
+                ))}
+              </div>
+            )}
             <ColumnChooser
               className={styles.columnsButton}
               attributes={columnChoices}
@@ -655,7 +715,9 @@ export const CatalogPage = ({
               </Button>
             </div>
           )}
-          {records.error && <p role="alert">{errorMessage(records.error)}</p>}
+          {(records.error ?? changeStatus.error) && (
+            <p role="alert">{errorMessage((records.error ?? changeStatus.error)!)}</p>
+          )}
           {records.data && (
             <>
               <Table>
@@ -685,6 +747,9 @@ export const CatalogPage = ({
                     )}
                     <TableHead>{t('common.status')}</TableHead>
                     <TableHead align="end">{t('common.updated')}</TableHead>
+                    <TableHead className={styles.menuCell}>
+                      <span className={styles.visuallyHidden}>{t('common.moreActions')}</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -775,6 +840,85 @@ export const CatalogPage = ({
                         <TableCell align="end" className={styles.muted}>
                           {relativeTime(entity.updated_at)}
                         </TableCell>
+                        <TableCell className={styles.menuCell}>
+                          <Menu>
+                            <MenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  tone="neutral"
+                                  aria-label={t('catalog.actionsFor', { title })}
+                                />
+                              }
+                            >
+                              <MoreIcon />
+                            </MenuTrigger>
+                            <MenuContent align="end">
+                              <MenuItem
+                                onClick={() =>
+                                  void navigate({
+                                    to: '/$workspace/catalog/$entityTypeId/$entityId',
+                                    params: { workspace, entityTypeId, entityId: entity.id }
+                                  })
+                                }
+                              >
+                                {t('catalog.openFromList')}
+                              </MenuItem>
+                              {canEdit && (
+                                <>
+                                  <MenuSeparator />
+                                  {entity.status === 'archived' ? (
+                                    <MenuItem
+                                      disabled={changeStatus.isPending}
+                                      onClick={() =>
+                                        changeStatus.mutate({ id: entity.id, status: 'draft' })
+                                      }
+                                    >
+                                      {t('archive.restore')}
+                                    </MenuItem>
+                                  ) : (
+                                    <>
+                                      <MenuItem
+                                        disabled={changeStatus.isPending}
+                                        onClick={() =>
+                                          changeStatus.mutate({
+                                            id: entity.id,
+                                            status: entity.status === 'draft' ? 'active' : 'draft'
+                                          })
+                                        }
+                                      >
+                                        {t('catalog.setStatusTo', {
+                                          status: statusLabel(
+                                            entity.status === 'draft' ? 'active' : 'draft'
+                                          )
+                                        })}
+                                      </MenuItem>
+                                      <MenuItem
+                                        onClick={() => setArchiving({ id: entity.id, title })}
+                                      >
+                                        {t('catalog.archiveRecord')}
+                                      </MenuItem>
+                                    </>
+                                  )}
+                                  <MenuSeparator />
+                                  <MenuItem
+                                    tone="danger"
+                                    onClick={() => {
+                                      remove.reset();
+                                      setDeleting({
+                                        id: entity.id,
+                                        title,
+                                        archived: entity.status === 'archived'
+                                      });
+                                    }}
+                                  >
+                                    {t('archive.delete')}
+                                  </MenuItem>
+                                </>
+                              )}
+                            </MenuContent>
+                          </Menu>
+                        </TableCell>
                       </TableRow>
                     )
                   )}
@@ -814,6 +958,7 @@ export const CatalogPage = ({
                     {t('catalog.selected', { total: format().number(selectedCount) })}
                   </span>
                   {!selection.all &&
+                    search.archive === undefined &&
                     total > selection.ids.size &&
                     pageIds.length > 0 &&
                     onPage === pageIds.length && (
@@ -991,6 +1136,32 @@ export const CatalogPage = ({
           onClose={() => setBulkOpen(false)}
         />
       )}
+      {archiving && (
+        <ArchiveDialog
+          entityId={archiving.id}
+          title={archiving.title}
+          onClose={() => setArchiving(null)}
+          onArchived={refreshRecords}
+        />
+      )}
+      {policyOpen && archiveInfo.data && (
+        <PolicyDialog
+          months={archiveInfo.data.delete_after_months}
+          onClose={() => setPolicyOpen(false)}
+        />
+      )}
+      <ConfirmDialog
+        open={deleting !== null}
+        title={t('catalog.delete', { title: deleting?.title ?? '' })}
+        description={
+          deleting?.archived ? t('archive.deleteDescription') : t('catalog.theRecordIsDeletedWith')
+        }
+        error={remove.error ? errorMessage(remove.error) : undefined}
+        pending={remove.isPending}
+        confirmLabel={t('common.delete')}
+        onConfirm={() => deleting && remove.mutate(deleting.id)}
+        onClose={() => setDeleting(null)}
+      />
     </div>
   );
 };

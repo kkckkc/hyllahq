@@ -14,6 +14,7 @@ import {
 } from '@hyllahq/api-types/entityTypesContract';
 import type { IdentifierType, PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
 import { implement, ORPCError } from '@orpc/server';
+import type { Access } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
@@ -43,7 +44,7 @@ import {
   viewableAttributesAnywhere,
   viewableValues
 } from '../workspace/recordAccess';
-import { deletionRefusal } from '../listings/deletion';
+import { archivedIdsIn, deletionRefusal } from '../listings/deletion';
 import { onArchived } from '../listings/onArchived';
 import { appliesToType, listDisplayValue } from './entityListValues';
 import { mergeEntities, previewMerge } from '../merges/mergeService';
@@ -107,6 +108,22 @@ const toFamily = (
   created_at: family.created_at.toISOString(),
   updated_at: family.updated_at.toISOString()
 });
+
+/** A search narrowed to the archived records in a state of deletion, when one is asked for. */
+const withArchiveState = async <F extends { entity_type_id: string }>(
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  filter: F,
+  state: 'deletable' | 'pending' | undefined
+) =>
+  state === undefined
+    ? filter
+    : {
+        ...filter,
+        status: 'archived' as const,
+        ids: await archivedIdsIn(db, workspace, filter.entity_type_id, state, catalogReach(access))
+      };
 
 export const toEntity = ({ workspace_id, ...entity }: EntityDb): Entity => ({
   ...entity,
@@ -765,9 +782,10 @@ const router = base.router({
 
     search: entities.search.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      const { workspace, attribute_ids, ...filter } = input;
+      const { workspace, attribute_ids, archive_state, ...unnarrowed } = input;
       const { db } = context;
       const access = context.event.context.access!;
+      const filter = await withArchiveState(db, access, workspace, unnarrowed, archive_state);
       if (asksUnreadableLocale(access, filter)) {
         throw new ORPCError('FORBIDDEN', {
           message: 'You do not have access to this locale'
@@ -857,9 +875,10 @@ const router = base.router({
 
     facets: entities.facets.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      const { workspace, facet_ids, ...filter } = input;
+      const { workspace, facet_ids, archive_state, ...unnarrowed } = input;
       const { db } = context;
       const access = context.event.context.access!;
+      const filter = await withArchiveState(db, access, workspace, unnarrowed, archive_state);
       if (asksUnreadableLocale(access, filter)) {
         throw new ORPCError('FORBIDDEN', {
           message: 'You do not have access to this locale'

@@ -266,4 +266,24 @@ describe('deleting', () => {
     expect((await archived()).items).toMatchObject([{ can_delete: true }]);
     expect((await remove(gone)).status).toBe(200);
   });
+
+  it('narrows the record list to archived records by whether they can be deleted', async () => {
+    const target = await newTarget('json');
+    await deliver(target);
+    const { id: fresh } = await post<{ id: string }>(`${base}/entities`, {
+      entity_type_id: typeId,
+      status: 'active'
+    });
+    await archive(gone, { when: 'now' });
+    await archive(fresh);
+    const found = async (state: string) =>
+      (
+        await json<{ items: { entity: { id: string } }[] }>(
+          call('GET', `${base}/entities/search?entity_type_id=${typeId}&archive_state=${state}`)
+        )
+      ).items.map(item => item.entity.id);
+
+    expect(await found('deletable')).toEqual([fresh]);
+    expect(await found('pending')).toEqual([gone]);
+  });
 });

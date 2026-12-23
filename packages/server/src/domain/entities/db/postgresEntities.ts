@@ -592,6 +592,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       AND e.parent_id IS NULL
       ${filter.status === undefined ? this.sql`` : this.sql`AND e.status = ${filter.status}`}
       ${
+        filter.ids === undefined ? this.sql`` : this.sql`AND e.id = ANY(${[...filter.ids]}::text[])`
+      }
+      ${
         filter.family_ids === undefined
           ? this.sql``
           : this.sql`AND e.family_id = ANY(${[...filter.family_ids]}::text[])`

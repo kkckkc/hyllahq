@@ -59,9 +59,8 @@ import { lastWorkspace, pickWorkspace } from './workspaces/pickWorkspace';
 import { NewWorkspacePage } from './workspaces/NewWorkspacePage';
 import { WorkspacesPage } from './workspaces/WorkspacesPage';
 import { HomePage } from './routes/HomePage';
-import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
+import { archiveStateSchema, entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import { ViewRedirect } from './catalog/views/ViewRedirect';
-import { ArchivedPage } from './catalog/ArchivedPage';
 import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
 import { parseAttributeFilters, parseIdList } from './catalog/facetFilters';
 import { parseSignalSearch } from './catalog/signalSearch';
@@ -227,9 +226,11 @@ const homeRoute = createRoute({
 const validateCatalogSearch = (search: Record<string, unknown>): CatalogSearch => {
   const page = Number(search['page']);
   const status = entityStatuses.find(candidate => candidate === search['status']);
+  const archiveState = archiveStateSchema.safeParse(search['archive']).data;
   return {
     ...(typeof search['q'] === 'string' && search['q'] !== '' ? { q: search['q'] } : {}),
     ...(status ? { status } : {}),
+    ...(status === 'archived' && archiveState ? { archive: archiveState } : {}),
     ...(parseIdList(search['families'] ?? search['family']).length > 0
       ? { families: parseIdList(search['families'] ?? search['family']) }
       : {}),
@@ -305,12 +306,6 @@ const gridRoute = createRoute({
       search={gridRoute.useSearch()}
     />
   )
-});
-
-const archivedRoute = createRoute({
-  getParentRoute: () => workspaceRoute,
-  path: 'catalog/$entityTypeId/archived',
-  component: () => <ArchivedPage entityTypeId={archivedRoute.useParams().entityTypeId} />
 });
 
 const newEntityRoute = createRoute({
@@ -979,7 +974,6 @@ export const router = createRouter({
         accountRoute,
         catalogRoute,
         gridRoute,
-        archivedRoute,
         newEntityRoute,
         entityRoute,
         attributesRoute.addChildren([

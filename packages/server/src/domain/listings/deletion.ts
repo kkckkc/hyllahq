@@ -1,5 +1,5 @@
 import type { DatabaseAdapter } from '../../db/database';
-import type { EntityDb } from '../entities/db/entitiesDatabase';
+import type { EntityDb, EntityFilter } from '../entities/db/entitiesDatabase';
 import type { ArchiveDb, ListingDb } from './db/listingsDatabase';
 
 /** The delivery targets of the workspace, with their channel. */
@@ -102,6 +102,28 @@ export const loadDeletions = async (
       ];
     })
   );
+};
+
+/** The archived records of a type in the given state of deletion, among those a user may see. */
+export const archivedIdsIn = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  entityTypeId: string,
+  state: 'deletable' | 'pending',
+  reach: Pick<EntityFilter, 'in_catalogs'>
+) => {
+  const archived = await db.entities.listEntities(workspace, {
+    entity_type_id: entityTypeId,
+    status: 'archived',
+    ...reach
+  });
+  const deletions = await loadDeletions(db, workspace, archived);
+  return archived
+    .filter(entity => {
+      const deletion = deletions.get(entity.id)!;
+      return state === 'deletable' ? deletion.canDelete : deletion.pending.length > 0;
+    })
+    .map(entity => entity.id);
 };
 
 /** Why a record may not be deleted, or null when it may. */

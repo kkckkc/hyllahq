@@ -686,6 +686,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       conditions.push('e.status = ?');
       params.push(filter.status);
     }
+    if (filter.ids !== undefined) {
+      conditions.push('e.id IN (SELECT value FROM json_each(?))');
+      params.push(JSON.stringify(filter.ids));
+    }
     if (filter.family_ids !== undefined) {
       conditions.push('e.family_id IN (SELECT value FROM json_each(?))');
       params.push(JSON.stringify(filter.family_ids));
