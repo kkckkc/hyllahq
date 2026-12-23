@@ -23,6 +23,7 @@ import { recordAudit, snapshot } from '../audit/auditService';
 import { reachedSearch } from '../entities/searchReach';
 import { enqueueJob } from '../jobs/enqueueJob';
 import type { JobRunStatus } from '../jobs/db/jobsDatabase';
+import { deleteRecurringSchedule } from '../recurring/recurringSchedule';
 import { withdrawnRecords } from './applyPublicationJob';
 import { capturePublication, titled } from './capturePublication';
 import type {
@@ -365,6 +366,11 @@ const router = base.router({
       requirePublisher(event.context.access!);
       await db.core.transaction(async tx => {
         const row = await load(tx, 'workspace_id', input, true);
+        for (const { id } of await tx.recurring.listDefinitions(input.workspace, {
+          publicationId: row.id
+        })) {
+          await deleteRecurringSchedule(tx, id);
+        }
         await tx.workspacePublications.deletePublication(row.id);
         await audit(tx, event, input.workspace, 'delete', row, undefined);
       });

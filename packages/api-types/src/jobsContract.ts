@@ -14,6 +14,11 @@ const recurrenceSchema = z.discriminatedUnion('type', [
     type: z.literal('weekly'),
     weekdayUtc: z.number().int().min(0).max(6),
     timeUtc: z.string()
+  }),
+  z.object({
+    type: z.literal('weekdays'),
+    weekdaysUtc: z.array(z.number().int().min(0).max(6)).min(1),
+    timeUtc: z.string()
   })
 ]);
 

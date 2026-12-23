@@ -6,6 +6,7 @@ import type {
   DeliveryValidationRule,
   DeliveryRunStatus,
   DeliveryTemplateColumn,
+  DeliveryRecurrence,
   FastPath
 } from '@hyllahq/api-types/deliveriesContract';
 import type { AmazonIssue, AmazonItemStatusCode, AmazonSettings } from '@hyllahq/api-types/amazon';
@@ -16,7 +17,6 @@ import type {
 } from '@hyllahq/api-types/googleMerchant';
 import type { GdsnCommand, GdsnMessage, GdsnSettings, GdsnStatus } from '@hyllahq/api-types/gdsn';
 import type { GdsnItem } from '../gdsnItem';
-import type { JobRecurrence } from '../../jobs/jobRecurrence';
 import type { StoredGrant } from '../../transfers/transferSupport';
 
 export type DeliveryTargetDb = {
@@ -43,7 +43,7 @@ export type DeliveryTargetDb = {
   /** Encrypted with the installation's key. */
   secret_encrypted: string | null;
   enabled: boolean;
-  recurrence: JobRecurrence | null;
+  recurrence: DeliveryRecurrence | null;
   /** The user whose access deliveries use: the one who saved the target last. */
   owner_user_id: string;
   /** What deliveries may reach, as it was when the owner saved the target. */

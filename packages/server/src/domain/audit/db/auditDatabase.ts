@@ -23,6 +23,7 @@ export const AUDIT_KINDS = [
   'rule',
   'glossary_term',
   'workspace_publication',
+  'recurring_definition',
   'change_policy'
 ] as const;
 

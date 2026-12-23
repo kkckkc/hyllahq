@@ -9,6 +9,16 @@ import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { asksUnreadableLocale, reachedSearch } from '../entities/searchReach';
 import { visibleTo } from '../workspace/recordAccess';
 
+/** The records that were asked for cannot be used, and why, for a job that has to tell. */
+export class SelectionError extends ORPCError<'BAD_REQUEST', undefined> {
+  constructor(
+    readonly reason: 'no_matches' | 'too_many_matches' | 'view_unavailable',
+    message: string
+  ) {
+    super('BAD_REQUEST', { message });
+  }
+}
+
 /** The selected records the user can see, leaving out those already below another one. */
 const namedRecords = async (
   db: DatabaseAdapter,
@@ -65,12 +75,13 @@ export const resolveSelection = async (
     );
   }
   if (selected.length === 0) {
-    throw new ORPCError('BAD_REQUEST', { message: 'No records are selected' });
+    throw new SelectionError('no_matches', 'No records are selected');
   }
   if (selected.length > BULK_ACTION_MAX_RECORDS) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: `At most ${BULK_ACTION_MAX_RECORDS} records can be selected; narrow the selection`
-    });
+    throw new SelectionError(
+      'too_many_matches',
+      `At most ${BULK_ACTION_MAX_RECORDS} records can be selected; narrow the selection`
+    );
   }
   return selected;
 };

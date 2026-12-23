@@ -18,6 +18,7 @@ import { CriteriaSummary } from '../criteria/CriteriaSummary';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
+import { PublicationSchedule } from '../recurring/PublicationSchedule';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ConfirmDialog } from './ConfirmDialog';
 import { isByCriteria, publicationStatusLabel } from './publicationFormat';
@@ -270,6 +271,7 @@ export const PublicationItem = ({ publication }: { publication: WorkspacePublica
           </ul>
         </div>
       )}
+      <PublicationSchedule publication={publication} />
       {versions.data && (
         <VersionTable versions={versions.data} appliedLabel={t('workspacePublications.applied')} />
       )}

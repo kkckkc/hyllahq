@@ -39,6 +39,7 @@ import { passwordRules } from './passwordRules';
 import { permissions } from './permissions';
 import { anomalies } from './anomalies';
 import { quality } from './quality';
+import { recurring } from './recurring';
 import { relations } from './relations';
 import { routes } from './routes';
 import { rules } from './rules';
@@ -94,6 +95,7 @@ export const sv = {
   permissions,
   quality,
   anomalies,
+  recurring,
   relations,
   routes,
   rules,

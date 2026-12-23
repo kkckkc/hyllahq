@@ -50,6 +50,7 @@ import { SqliteAssetsDatabase } from '../domain/assets/db/sqliteAssets';
 import { SqliteWorkspacePublicationsDatabase } from '../domain/workspacePublications/db/sqliteWorkspacePublications';
 import { SqliteWorkspaceDatabase } from '../domain/workspace/db/sqliteWorkspace';
 import { SqliteListingsDatabase } from '../domain/listings/db/sqliteListings';
+import { SqliteRecurringDatabase } from '../domain/recurring/db/sqliteRecurring';
 import { SqliteReleasesDatabase } from '../domain/releases/db/sqliteReleases';
 import type { DatabaseAdapter } from './database';
 import { runSqliteMigrations } from './migrate';
@@ -106,6 +107,7 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   glossary: new SqliteGlossaryDatabase(db),
   translationMemory: new SqliteTranslationMemoryDatabase(db),
   releases: new SqliteReleasesDatabase(db),
+  recurring: new SqliteRecurringDatabase(db),
   listings: new SqliteListingsDatabase(db)
 });
 

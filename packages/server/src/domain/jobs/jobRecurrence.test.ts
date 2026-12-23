@@ -20,6 +20,16 @@ describe('nextOccurrence', () => {
       { type: 'weekly', weekdayUtc: 4, timeUtc: '08:00' },
       '2026-01-01T08:00:00Z',
       '2026-01-08T08:00:00.000Z'
+    ],
+    [
+      { type: 'weekdays', weekdaysUtc: [1, 4, 5], timeUtc: '08:00' },
+      '2026-01-01T08:00:00Z',
+      '2026-01-02T08:00:00.000Z'
+    ],
+    [
+      { type: 'weekdays', weekdaysUtc: [3, 1], timeUtc: '08:00' },
+      '2026-01-01T08:00:00Z',
+      '2026-01-05T08:00:00.000Z'
     ]
   ])('finds the occurrence of %o after %s', (recurrence, after, expected) => {
     expect(next(recurrence, after)).toBe(expected);
@@ -28,7 +38,8 @@ describe('nextOccurrence', () => {
   it.each<JobRecurrence>([
     { type: 'interval', minutes: 0 },
     { type: 'daily', timeUtc: '24:00' },
-    { type: 'weekly', weekdayUtc: 7, timeUtc: '00:00' }
+    { type: 'weekly', weekdayUtc: 7, timeUtc: '00:00' },
+    { type: 'weekdays', weekdaysUtc: [], timeUtc: '00:00' }
   ])('rejects %o', recurrence => {
     expect(() => nextOccurrence(recurrence, new Date())).toThrow();
   });

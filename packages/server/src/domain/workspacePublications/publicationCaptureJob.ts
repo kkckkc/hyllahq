@@ -7,8 +7,8 @@ import { CancelledJobError, PermanentJobError } from '../jobs/jobRetry';
 import { capturePublication } from './capturePublication';
 import { previousRecords } from './keptRecords';
 import { jobCaller, mayPublish } from './publicationAccess';
-import { queueApply } from './queueApply';
 import { resolveSelections } from './resolveSelections';
+import { storeVersion } from './storeVersion';
 
 export const publicationCaptureJobType = {
   type: PUBLICATION_CAPTURE_JOB_TYPE,
@@ -32,7 +32,7 @@ export const createPublicationCaptureJob = (
     }
     const caller = { workspaceId, userId: version.created_by, tokenId: version.token_id };
 
-    const { capture, items, assets } = await db.core
+    const captured = await db.core
       .readSnapshot(async tx => {
         const publication = await tx.workspacePublications.getPublication(id);
         if (publication === null) throw new PermanentJobError('The publication is gone');
@@ -58,23 +58,9 @@ export const createPublicationCaptureJob = (
       const publication = await tx.workspacePublications.getPublicationForUpdate(id);
       if (publication === null) throw new PermanentJobError('The publication is gone');
       await jobCaller(tx, caller, mayPublish);
-      if (!(await tx.workspacePublications.completeCapture(id, number, capture))) {
-        throw new PermanentJobError('The version could not be completed');
-      }
-      await tx.workspacePublications.insertItems(id, number, items);
-      await tx.workspacePublications.insertAssets(id, number, assets);
-      if (
-        publication.status === 'active' &&
-        publication.auto_apply &&
-        publication.accepted_by !== null
-      ) {
-        await queueApply(tx, publication, number, {
-          userId: publication.accepted_by,
-          tokenId: null
-        });
-      }
-      return { checkpoint: number, done: items.length, total: items.length };
+      await storeVersion(tx, publication, number, captured);
+      return { checkpoint: number, done: captured.items.length, total: captured.items.length };
     });
-    return { records: items.length };
+    return { records: captured.items.length };
   }
 });

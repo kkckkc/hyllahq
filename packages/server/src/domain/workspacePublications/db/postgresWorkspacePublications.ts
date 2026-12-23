@@ -201,6 +201,14 @@ export class PostgresWorkspacePublicationsDatabase
     `.catch(normalizePostgresError);
   }
 
+  async getContentHash(publicationId: string, number: number) {
+    const rows = await this.sql<{ content_hash: string | null }[]>`
+      SELECT content_hash FROM workspace_publication_version
+      WHERE publication_id = ${publicationId} AND number = ${number}
+    `.catch(normalizePostgresError);
+    return rows[0]?.content_hash ?? null;
+  }
+
   async completeCapture(publicationId: string, number: number, capture: VersionCapture) {
     const result = await this.sql`
       UPDATE workspace_publication_version SET captured_at = ${capture.captured_at},
@@ -208,7 +216,8 @@ export class PostgresWorkspacePublicationsDatabase
         selected_records = ${capture.selected_records},
         referenced_records = ${capture.referenced_records},
         asset_count = ${capture.asset_count}, offer = ${JSON.stringify(capture.offer)},
-        kept_ids = ${JSON.stringify(capture.kept_ids)}
+        kept_ids = ${JSON.stringify(capture.kept_ids)},
+        content_hash = ${capture.content_hash ?? null}
       WHERE publication_id = ${publicationId} AND number = ${number} AND captured_at IS NULL
     `.catch(normalizePostgresError);
     return result.count === 1;

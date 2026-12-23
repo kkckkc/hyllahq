@@ -50,6 +50,7 @@ import type { WorkspacePublicationsDatabase } from '../domain/workspacePublicati
 import type { WorkspaceDatabase } from '../domain/workspace/db/workspaceDatabase';
 
 import type { ListingsDatabase } from '../domain/listings/db/listingsDatabase';
+import type { RecurringDatabase } from '../domain/recurring/db/recurringDatabase';
 import type { ReleasesDatabase } from '../domain/releases/db/releasesDatabase';
 
 export type CoreDatabase = {
@@ -82,6 +83,7 @@ export type DatabaseAdapter = {
   catalogs: CatalogsDatabase;
   deliveries: DeliveriesDatabase;
   releases: ReleasesDatabase;
+  recurring: RecurringDatabase;
   listings: ListingsDatabase;
   rejections: RejectionsDatabase;
   signals: SignalsDatabase;

@@ -797,9 +797,12 @@ const catalogsRoute = createRoute({
 const channelsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'channels',
-  validateSearch: (search: Record<string, unknown>): { channel?: string; release?: string } => ({
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { channel?: string; release?: string; recurring?: true } => ({
     channel: typeof search['channel'] === 'string' ? search['channel'] : undefined,
-    release: typeof search['release'] === 'string' ? search['release'] : undefined
+    release: typeof search['release'] === 'string' ? search['release'] : undefined,
+    recurring: search['recurring'] === true ? true : undefined
   }),
   component: () => <ChannelsPage releaseLink={channelsRoute.useSearch()} />
 });

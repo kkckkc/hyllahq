@@ -17,6 +17,7 @@ import type {
 import { captureAccess, mayApproveRelease } from './releaseAccess';
 import { ReleaseCriteriaError } from './releaseCriteria';
 import { rollbackGenerationMatches } from './rollbackHistory';
+import { notifyApprovers, notifyReleaseRun } from '../recurring/recurringNotifications';
 import { notifyRollback } from './rollbackNotifications';
 import { buildPublication, publicationOf, targetVersion } from './publicationPlan';
 
@@ -68,6 +69,13 @@ const save = async (
     (state === 'published' || state === 'partial' || state === 'failed')
   ) {
     await notifyRollback(db, workspace, row, state);
+  }
+  if (state === 'published' || state === 'partial' || state === 'failed') {
+    await notifyReleaseRun(db, row, update.data);
+  }
+  if (state === 'waiting_approval') {
+    // Whoever approved it lost the role, so someone else has to
+    await notifyApprovers(db, workspace, row, update.data);
   }
   if (update.due !== null) {
     await queuePublication(
@@ -326,10 +334,16 @@ export const createPublicationJob = (db: DatabaseAdapter): JobDefinition<Payload
     if (row !== null && data !== null && row.publication_revision === revision) {
       const workspace = run.workspace_id;
       await db.core.transaction(async tx => {
+        const failed = {
+          ...data,
+          state: 'failed' as const,
+          error: 'Release preparation or delivery failed'
+        };
         const updated = await tx.releases.updatePublication(workspace, id, revision, {
-          data: { ...data, state: 'failed', error: 'Release preparation or delivery failed' },
+          data: failed,
           due: null
         });
+        if (updated) await notifyReleaseRun(tx, row, failed);
         if (updated && data.rollback) await notifyRollback(tx, workspace, row, 'failed');
       });
     }

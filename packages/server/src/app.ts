@@ -29,6 +29,7 @@ import { createEventsHandler } from './domain/events/eventsOrpc';
 import { createWebhooksHandler } from './domain/webhooks/webhooksOrpc';
 import { createArchiveHandler } from './domain/listings/archiveOrpc';
 import { createWorkspacePublicationsHandler } from './domain/workspacePublications/workspacePublicationsOrpc';
+import { createRecurringHandler } from './domain/recurring/recurringOrpc';
 import { createReleasesHandler } from './domain/releases/releasesOrpc';
 import { createDeliveriesHandler } from './domain/deliveries/deliveriesOrpc';
 import { createImportSourcesHandler } from './domain/importSources/importSourcesOrpc';
@@ -222,6 +223,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createExternalConnectorsHandler(deps));
   app.use(createDeliveriesHandler(deps));
   app.use(createReleasesHandler(deps.db));
+  app.use(createRecurringHandler(deps.db));
   app.use(createArchiveHandler(deps.db));
   app.use(
     createAssetFilesHandler({

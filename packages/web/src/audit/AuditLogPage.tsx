@@ -163,6 +163,15 @@ const KINDS: {
     }
   },
   {
+    value: 'recurring_definition',
+    get label() {
+      return t('recurring.title');
+    },
+    get noun() {
+      return t('recurring.noun');
+    }
+  },
+  {
     value: 'catalog',
     get label() {
       return t('common.catalogs');

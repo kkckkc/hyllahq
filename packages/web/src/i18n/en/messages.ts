@@ -40,6 +40,7 @@ import { navigation } from './navigation';
 import { notifications } from './notifications';
 import { anomalies } from './anomalies';
 import { quality } from './quality';
+import { recurring } from './recurring';
 import { relations } from './relations';
 import { routes } from './routes';
 import { rules } from './rules';
@@ -92,6 +93,7 @@ export const en = {
   notifications,
   quality,
   anomalies,
+  recurring,
   relations,
   routes,
   rules,

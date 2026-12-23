@@ -2,11 +2,18 @@ import { format, t } from '../i18n/i18n';
 import type { JobSchedule } from '@hyllahq/api-types/jobsContract';
 
 /** The name of a weekday, 0 being Sunday, starting a sentence. */
-const weekdayName = (day: number) => {
+export const weekdayName = (day: number) => {
   // 2023-01-01 was a Sunday
   const name = format().weekday(`2023-01-0${1 + day}`);
   return name.charAt(0).toUpperCase() + name.slice(1);
 };
+
+/** Several weekdays in a sentence, in the order of a week that starts on Monday. */
+export const weekdayNames = (days: readonly number[]) =>
+  days
+    .toSorted((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+    .map(weekdayName)
+    .join(', ');
 
 /** A short description of how often a schedule fires, e.g. "Every 15 minutes". */
 export const describeRecurrence = (recurrence: JobSchedule['recurrence']): string => {
@@ -22,6 +29,11 @@ export const describeRecurrence = (recurrence: JobSchedule['recurrence']): strin
     case 'weekly':
       return t('jobs.weeklyAt', {
         day: weekdayName(recurrence.weekdayUtc),
+        time: recurrence.timeUtc
+      });
+    case 'weekdays':
+      return t('jobs.weeklyAt', {
+        day: weekdayNames(recurrence.weekdaysUtc),
         time: recurrence.timeUtc
       });
   }
