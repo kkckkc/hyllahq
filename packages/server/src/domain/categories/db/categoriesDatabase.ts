@@ -50,8 +50,6 @@ export type CategoryOverrideDb = {
 
 export type CategoryMemberDb = {
   entity_id: string;
-  entity_type_id: string;
-  family_id: string;
   /** The override of the record, or null when it is there by the criteria. */
   override: CategoryOverrideDb['kind'] | null;
   overridden_at: Date | null;
@@ -138,7 +136,21 @@ export type CategoriesDatabase = {
   deleteCategory(workspaceId: string, id: string): Promise<boolean>;
 
   listForEntity(workspaceId: string, entityId: string): Promise<CategoryDb[]>;
+  /** The placements of each of these entities, each entity's in the order of `listForEntity`. */
+  listForEntities(
+    workspaceId: string,
+    entityIds: readonly string[]
+  ): Promise<{ entity_id: string; category: CategoryDb }[]>;
   listEntityIds(workspaceId: string, categoryId: string): Promise<string[]>;
+  /**
+   * Pages through the entities placed in the category itself, the latest placed first. Only those
+   * in one of `in_catalogs` when given; `total` ignores paging.
+   */
+  pageEntityIds(
+    workspaceId: string,
+    categoryId: string,
+    page: { in_catalogs?: readonly string[]; limit: number; offset: number }
+  ): Promise<{ ids: string[]; total: number }>;
   /** Placing an entity twice in the same category is a no-op. */
   addToCategory(
     workspaceId: string,

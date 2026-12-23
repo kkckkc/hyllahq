@@ -47,7 +47,7 @@ test('pins, excludes and restores products on a smart category', async ({ page }
   // One that does not match is pinned
   await products.getByRole('button', { name: 'Add products' }).click();
   const dialog = page.getByRole('dialog', { name: `Add products to ${label}` });
-  await dialog.getByLabel('Search products').fill(other);
+  await dialog.getByRole('searchbox', { name: 'Find products' }).fill(other);
   await dialog.getByRole('checkbox', { name: other }).click();
   await dialog.getByRole('button', { name: 'Add 1 product' }).click();
   await expect(dialog).toBeHidden();

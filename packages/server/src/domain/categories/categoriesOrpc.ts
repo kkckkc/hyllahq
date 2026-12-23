@@ -8,9 +8,10 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
-import { isViewable, rightOnRecord, visibleTo } from '../workspace/recordAccess';
-import { localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
+import { isViewable, rootOf } from '../workspace/recordAccess';
+import { type Access, authorize, localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
 import { catalogReach, reachedSearch } from '../entities/searchReach';
+import { mustPropose } from '../changePolicy/changePolicyService';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
@@ -178,6 +179,61 @@ const channelsUsing = async (db: DatabaseAdapter, workspace: string, tree: strin
   (await db.locales.listChannels(workspace)).filter(channel =>
     channel.category_trees.some(link => link.tree_code === tree)
   );
+
+/** Records as the page of a category lists them, in the order of `ids`. */
+const describeRecords = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  categoryId: string,
+  ids: readonly string[]
+) => {
+  if (ids.length === 0) return [];
+  const byId = new Map(
+    (await db.entities.getEntities(workspace, [...ids])).map(entity => [entity.id, entity])
+  );
+  // A variant is named by the root of its tree
+  const rows = await Promise.all(
+    ids
+      .flatMap(id => byId.get(id) ?? [])
+      .map(async entity => ({ entity, rootId: (await rootOf(db, entity)).id }))
+  );
+  const reached = await reachedSearch(db, access, workspace, {});
+  const [titles, identifiers, placements, memberships, trees] = await Promise.all([
+    db.entities.entityTitles(workspace, [...new Set(rows.map(row => row.rootId))], reached),
+    db.entities.primaryIdentifiersOf(workspace, ids, reached),
+    db.categories.listForEntities(workspace, ids),
+    db.catalogs.listEffectiveForEntities(workspace, ids),
+    db.categories.listTrees(workspace)
+  ]);
+  const others = placements.filter(({ category }) => category.id !== categoryId);
+  const paths = await categoryPaths(
+    db,
+    workspace,
+    others.map(({ category }) => category)
+  );
+  const treeLabels = new Map(trees.map(tree => [tree.code, tree.label]));
+  const othersOf = Map.groupBy(others, row => row.entity_id);
+  const catalogsOf = Map.groupBy(memberships, row => row.entity_id);
+  const proposes = mustPropose(access);
+  return rows.map(({ entity, rootId }) => ({
+    entity: toEntity(entity),
+    title: titles.get(rootId) ?? entity.id,
+    ...(identifiers.has(entity.id) ? { identifier: identifiers.get(entity.id) } : {}),
+    variant: entity.parent_id !== null,
+    editable:
+      !proposes &&
+      authorize(access, 'data.edit', {
+        catalogs: (catalogsOf.get(entity.id) ?? []).map(row => row.catalog_code)
+      }),
+    also_in: (othersOf.get(entity.id) ?? []).map(({ category }) => ({
+      id: category.id,
+      tree_code: category.tree_code,
+      tree_label: treeLabels.get(category.tree_code) ?? category.tree_code,
+      path: paths.get(category.id)?.path ?? [category.label]
+    }))
+  }));
+};
 
 const router = base.router({
   categoryTrees: {
@@ -529,51 +585,42 @@ const router = base.router({
     }),
 
     entities: base.categories.entities.handler(async ({ input, context }) => {
-      await requireCategory(context.db, input.workspace, input.id);
-      const ids = await context.db.categories.listEntityIds(input.workspace, input.id);
-      const entities = await Promise.all(
-        ids.map(id => context.db.entities.getEntity(input.workspace, id))
-      );
-      const present = entities.flatMap(entity => (entity ? [entity] : []));
-      return (await visibleTo(context.db, context.event.context.access!, present)).map(toEntity);
+      const { db } = context;
+      const { workspace, id, limit, offset } = input;
+      await requireCategory(db, workspace, id);
+      const access = context.event.context.access!;
+      const { ids, total } = await db.categories.pageEntityIds(workspace, id, {
+        ...catalogReach(access),
+        limit,
+        offset
+      });
+      return { items: await describeRecords(db, access, workspace, id, ids), total };
     }),
 
     members: base.categories.members.handler(async ({ input, context }) => {
       const { db } = context;
-      const { workspace, state, limit, offset } = input;
-      const category = await requireCategory(db, workspace, input.id);
+      const { workspace, id, state, limit, offset } = input;
+      const category = await requireCategory(db, workspace, id);
       const access = context.event.context.access!;
-      const { items, total } = await db.categories.listMembers(workspace, category.id, {
+      const { items, total } = await db.categories.listMembers(workspace, id, {
+        ...catalogReach(access),
         state,
         limit,
-        offset,
-        ...catalogReach(access)
+        offset
       });
-      const titles = await db.entities.entityTitles(
-        workspace,
-        items.map(item => item.entity_id),
-        await reachedSearch(db, access, workspace, {})
-      );
-      const families = new Map(
-        (await db.entities.listFamilies(workspace)).map(family => [family.id, family.label])
-      );
+      const members = new Map(items.map(item => [item.entity_id, item]));
+      const records = await describeRecords(db, access, workspace, id, [...members.keys()]);
       return {
         total,
-        items: await Promise.all(
-          items.map(async item => ({
-            id: item.entity_id,
-            title: titles.get(item.entity_id) ?? null,
-            entity_type_id: item.entity_type_id,
-            family_label: families.get(item.family_id) ?? '',
-            reason:
-              state === 'excluded' ? ('excluded' as const) : reasonOf(category, item.override),
-            overridden_at: item.overridden_at?.toISOString() ?? null,
-            overridden_by: item.overridden_by,
-            editable:
-              (await rightOnRecord(db, access, workspace, item.entity_id, 'data.edit')) ===
-              'allowed'
-          }))
-        )
+        items: records.map(record => {
+          const { override, overridden_at, overridden_by } = members.get(record.entity.id)!;
+          return {
+            ...record,
+            reason: state === 'excluded' ? ('excluded' as const) : reasonOf(category, override),
+            overridden_at: overridden_at?.toISOString() ?? null,
+            overridden_by
+          };
+        })
       };
     })
   },

@@ -156,3 +156,64 @@ test('finds a category of an own tree and opens its path', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Äpplen' })).toBeVisible();
   await expect(sidebar.getByRole('link')).toHaveText(['Fruit', 'Äpplen', 'Tools', 'Uncategorised']);
 });
+
+test('adds products to a category from its page, and removes one with undo', async ({ page }) => {
+  const base = '/api/workspaces/default';
+  const unique = Date.now();
+  const name = `E2E Spade ${unique}`;
+  const post = async (path: string, data: object) => {
+    const response = await page.request.post(`${base}${path}`, { data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const tree = `products_${unique}`;
+  await post('/category-trees', { code: tree, label: 'Products test' });
+  const categories = `/category-trees/${tree}/categories`;
+  const garden = await post(categories, { code: 'garden', label: 'Garden' });
+  const sale = await post(categories, { code: 'sale', label: 'Sale' });
+  const smart = async (entity_type_id: string) =>
+    post(categories, {
+      code: 'smart',
+      label: 'Smart',
+      rule: { entity_type_id, q: name }
+    });
+
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'New record' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Create record' }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  const [typeId, entityId] = new URL(page.url()).pathname.split('/').slice(-2);
+  await post(`/entities/${entityId}/categories`, { category_id: sale.id });
+
+  await page.goto(`/default/category-trees/${tree}/${garden.id}`);
+  const products = page.getByRole('region', { name: 'Products' });
+  await expect(products.getByText('No products are placed in this category.')).toBeVisible();
+  await products.getByRole('button', { name: 'Add products' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('searchbox', { name: 'Find products' }).fill(name);
+  await dialog.getByRole('checkbox', { name }).click();
+  await dialog.getByRole('button', { name: 'Add 1 product' }).click();
+  await expect(dialog).toBeHidden();
+
+  const row = products.getByRole('row').filter({ hasText: name });
+  await expect(row.getByRole('link', { name: 'Sale' })).toBeVisible();
+  await products.getByRole('button', { name: `Remove ${name} from the category` }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(row).toBeVisible();
+  await row.getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+
+  // The records of a smart category are listed with the same details, and excluded instead of removed
+  const follows = await smart(typeId!);
+  await page.goto(`/default/category-trees/${tree}/${follows.id}`);
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('link', { name: 'Garden' })).toBeVisible();
+  await expect(row).toContainText('By rule');
+  await expect(products.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
+});

@@ -93,6 +93,7 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
   await post('/api/workspaces/franchise/category-trees', { code: 'shelves', label: 'Shelves' });
 
   const offer = await chooseBackpack();
+  await expect(offer.getByRole('radio', { name: 'Only the 1 selected record' })).toBeChecked();
   await offer.getByRole('textbox', { name: 'Name' }).fill('Franchise range');
   await offer.getByRole('combobox', { name: 'Workspace' }).click();
   await page.getByRole('option', { name: /Franchise/ }).click();
@@ -143,7 +144,7 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
   const records = await page.request.get(
     `/api/workspaces/franchise/categories/${shelf!.id}/entities`
   );
-  expect(await records.json()).toHaveLength(1);
+  expect(await records.json()).toMatchObject({ total: 1 });
   // Left as it was for the other tests
   for (const path of [
     `entities/${entityId}/categories/${category.id}`,
@@ -237,4 +238,57 @@ test('publishes products to a workspace that accepts them, and withdraws one', a
     .click();
   await page.getByRole('tab', { name: /Archived/ }).click();
   await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
+});
+
+test('publishes what matches a search, and shows its criteria', async ({ page }) => {
+  const created = await page.request.post('/api/workspaces', {
+    data: { id: 'outlet', name: 'Outlet' }
+  });
+  expect(created.ok()).toBe(true);
+  await page.goto('/default');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('searchbox', { name: 'Search records' }).fill('Backpack');
+  await expect(page).toHaveURL(/q=Backpack/);
+  const openDialog = async () => {
+    await page.getByRole('button', { name: 'More actions' }).first().click();
+    await page.getByRole('menuitem', { name: 'Publish to workspace' }).click();
+    return page.getByRole('dialog', { name: 'Publish to workspace' });
+  };
+
+  const dialog = await openDialog();
+  await expect(
+    dialog.getByRole('radio', { name: 'Publish records matching this search' })
+  ).toBeChecked();
+  await expect(dialog.getByText(/matching “Backpack”/)).toBeVisible();
+  await expect(dialog.getByText(/match(es)? now/)).toBeVisible();
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Withdraw records that stop matching' })
+  ).not.toBeChecked();
+  // The other test may have published to another workspace already
+  const publishTo = dialog.getByRole('combobox', { name: 'Publish to' });
+  if (await publishTo.isVisible()) {
+    await publishTo.click();
+    await page.getByRole('option', { name: 'Another workspace' }).click();
+  }
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Outlet range');
+  await dialog.getByRole('combobox', { name: 'Workspace', exact: true }).click();
+  await page.getByRole('option', { name: /Outlet/ }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+
+  const publication = page.getByRole('region', { name: 'Outlet range' });
+  await expect(publication.getByText(/matching “Backpack”/)).toBeVisible();
+  const withdraws = publication.getByRole('switch', {
+    name: 'Withdraw records that stop matching'
+  });
+  await expect(withdraws).not.toBeChecked();
+  await withdraws.click();
+  await expect(withdraws).toBeChecked();
+  await publication.getByRole('button', { name: 'Publish new version' }).click();
+  const preview = page.getByRole('dialog', { name: /^Publish new version/ });
+  await expect(preview.getByText(/New since the last version: [1-9]/)).toBeVisible();
+  await expect(preview.getByText('Changed since the last version: 0')).toBeVisible();
+  await preview.getByRole('button', { name: 'Cancel' }).click();
 });

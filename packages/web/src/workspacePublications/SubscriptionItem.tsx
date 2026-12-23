@@ -122,6 +122,7 @@ const ApplyDialog = ({
               <ul className={styles.list}>
                 <li>{t('workspacePublications.applyAdded', { total: data.added })}</li>
                 <li>{t('workspacePublications.applyExisting', { total: data.existing })}</li>
+                <li>{t('workspacePublications.applyUpdated', { total: data.updated })}</li>
                 {data.new_categories > 0 && (
                   <li>
                     {t('workspacePublications.applyCategories', { total: data.new_categories })}

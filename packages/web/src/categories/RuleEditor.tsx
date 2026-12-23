@@ -4,43 +4,17 @@ import { Input } from '@hyllahq/components/Input';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { useQuery } from '@tanstack/react-query';
 import { attributesQuery } from '../attributes/attributeQueries';
-import { facetAttributesOf, facetLabel, Options, Range } from '../catalog/FacetPanel';
+import { facetAttributesOf, Options, Range } from '../catalog/FacetPanel';
 import { withAttributeFilter } from '../catalog/facetFilters';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { cleanRule, type RuleNames, ruleWords } from './ruleWords';
+import { criteriaWords } from '../criteria/criteriaWords';
+import { useCriteriaNames } from '../criteria/useCriteriaNames';
+import { cleanRule } from './cleanRule';
 import styles from './CategoryTreesPage.module.css';
-
-/** How ids in a rule read, once the types, families and catalogs are loaded. */
-const useRuleNames = (entityTypeId: string): RuleNames => {
-  const workspace = useWorkspaceId();
-  const types = useQuery(entityTypesQuery(workspace)).data ?? [];
-  const families =
-    useQuery({
-      ...familiesQuery(workspace, entityTypeId),
-      enabled: entityTypeId !== ''
-    }).data ?? [];
-  const catalogs = useQuery(catalogsQuery(workspace)).data ?? [];
-  const attributes = useQuery(attributesQuery(workspace)).data ?? [];
-  return {
-    attribute: id => attributes.find(attribute => attribute.id === id)?.label ?? id,
-    value: (id, value) => {
-      const attribute = attributes.find(candidate => candidate.id === id);
-      return attribute ? facetLabel(attribute, value) : value;
-    },
-    entityType: id => types.find(type => type.id === id)?.label ?? id,
-    family: id => families.find(family => family.id === id)?.label ?? id,
-    catalog: code => catalogs.find(catalog => catalog.code === code)?.label ?? code
-  };
-};
-
-/** The criteria of a smart category in words. */
-export const RuleSummary = ({ rule }: { rule: CategoryRule }) => (
-  <>{ruleWords(rule, useRuleNames(rule.entity_type_id)).join(' · ')}</>
-);
 
 /** The values an attribute must hold, for the attributes of the record type. */
 const AttributeCriteria = ({
@@ -160,7 +134,7 @@ export const RuleEditor = ({
   });
   const set = (change: Partial<CategoryRule>) => onChange({ ...rule, ...change });
 
-  const words = ruleWords(cleaned, useRuleNames(rule.entity_type_id));
+  const words = criteriaWords(cleaned, useCriteriaNames(cleaned));
 
   return (
     <>

@@ -22,6 +22,7 @@ const mapPublication = (row: Record<string, unknown>): WorkspacePublicationDb =>
   ...(row as WorkspacePublicationDb),
   selections: JSON.parse(row['selections'] as string),
   excluded_ids: JSON.parse(row['excluded_ids'] as string),
+  withdraw_unmatched: row['withdraw_unmatched'] === 1,
   auto_apply: row['auto_apply'] === 1,
   mappings: parseMappings(row['mappings'] as string),
   created_at: new Date(row['created_at'] as string),
@@ -94,8 +95,8 @@ export class SqliteWorkspacePublicationsDatabase
     this.run(
       `INSERT INTO workspace_publication (id, workspace_id, target_workspace_id, name, selections,
          excluded_ids, status, auto_apply, created_by, accepted_by, mappings, created_at,
-         updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         updated_at, withdraw_unmatched)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         publication.id,
         publication.workspace_id,
@@ -109,7 +110,8 @@ export class SqliteWorkspacePublicationsDatabase
         publication.accepted_by,
         JSON.stringify(publication.mappings),
         publication.created_at.toISOString(),
-        publication.updated_at.toISOString()
+        publication.updated_at.toISOString(),
+        publication.withdraw_unmatched ? 1 : 0
       ]
     );
   }
@@ -118,7 +120,8 @@ export class SqliteWorkspacePublicationsDatabase
     return (
       this.run(
         `UPDATE workspace_publication SET name = ?, selections = ?, excluded_ids = ?, status = ?,
-           auto_apply = ?, accepted_by = ?, mappings = ?, updated_at = ? WHERE id = ?`,
+           auto_apply = ?, accepted_by = ?, mappings = ?, updated_at = ?,
+           withdraw_unmatched = ? WHERE id = ?`,
         [
           publication.name,
           JSON.stringify(publication.selections),
@@ -128,6 +131,7 @@ export class SqliteWorkspacePublicationsDatabase
           publication.accepted_by,
           JSON.stringify(publication.mappings),
           publication.updated_at.toISOString(),
+          publication.withdraw_unmatched ? 1 : 0,
           publication.id
         ]
       ).changes === 1
@@ -232,7 +236,7 @@ export class SqliteWorkspacePublicationsDatabase
     return (
       this.run(
         `UPDATE workspace_publication_version SET captured_at = ?, model = ?, notes = ?,
-           selected_records = ?, referenced_records = ?, asset_count = ?, offer = ?
+           selected_records = ?, referenced_records = ?, asset_count = ?, offer = ?, kept_ids = ?
          WHERE publication_id = ? AND number = ? AND captured_at IS NULL`,
         [
           capture.captured_at.toISOString(),
@@ -242,6 +246,7 @@ export class SqliteWorkspacePublicationsDatabase
           capture.referenced_records,
           capture.asset_count,
           JSON.stringify(capture.offer),
+          JSON.stringify(capture.kept_ids),
           publicationId,
           number
         ]
@@ -280,10 +285,21 @@ export class SqliteWorkspacePublicationsDatabase
 
   async listItemIds(publicationId: string, number: number) {
     return this.all(
-      `SELECT source_id, role FROM workspace_publication_item
+      `SELECT source_id, role, hash FROM workspace_publication_item
        WHERE publication_id = ? AND number = ? ORDER BY ordinal`,
       [publicationId, number],
-      row => row as Pick<PublicationItemDb, 'source_id' | 'role'>
+      row => row as Pick<PublicationItemDb, 'source_id' | 'role' | 'hash'>
+    );
+  }
+
+  async getKeptIds(publicationId: string, number: number) {
+    return (
+      this.get(
+        `SELECT kept_ids FROM workspace_publication_version
+         WHERE publication_id = ? AND number = ?`,
+        [publicationId, number],
+        row => JSON.parse(row['kept_ids'] as string) as string[]
+      ) ?? []
     );
   }
 

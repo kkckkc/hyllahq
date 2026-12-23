@@ -1,5 +1,10 @@
-import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
-import type { WorkspacePublication } from '@hyllahq/api-types/workspacePublicationsContract';
+import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
+import type {
+  PublicationSelection,
+  WorkspacePublication
+} from '@hyllahq/api-types/workspacePublicationsContract';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
   DialogActions,
@@ -20,10 +25,11 @@ import { useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { workspacesQuery } from '../auth/workspaceAccess';
 import { ChoiceSelect } from '../channels/ChoiceSelect';
+import { CriteriaSummary } from '../criteria/CriteriaSummary';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { canAddTo, withSelection } from './publicationFormat';
+import { canAddTo, isByCriteria, withSelection } from './publicationFormat';
 import { publicationsKey, publicationsQuery } from './publicationQueries';
 import styles from './SharedWorkspaces.module.css';
 
@@ -32,20 +38,78 @@ const MAX_RECORD_IDS = 1000;
 
 type Mode = 'add' | 'replace' | 'withdraw';
 
-/** Offers the selected records to a workspace, or changes what is published to one. */
+/** How many records the selection would publish now, and what comes along with them. */
+const SelectionCounts = ({ selection }: { selection: PublicationSelection }) => {
+  const workspace = useWorkspaceId();
+  const preview = useQuery({
+    queryKey: [...publicationsKey(workspace), 'preview-selection', selection],
+    queryFn: () => api.publications.previewSelection({ workspace, selection }),
+    // It is of the records as they are now
+    gcTime: 0,
+    staleTime: 0,
+    retry: false
+  });
+  const { data } = preview;
+  if (preview.error) {
+    return (
+      <p className={styles.error} role="alert">
+        {errorMessage(preview.error)}
+      </p>
+    );
+  }
+  return (
+    <div role="status">
+      {data === undefined ? (
+        <p className={styles.muted}>{t('common.loading')}</p>
+      ) : (
+        <>
+          <p>
+            {selection.ids === undefined
+              ? t('workspacePublications.matchesNow', { count: data.matched })
+              : t('workspacePublications.namedNow', { count: data.matched })}{' '}
+            {data.not_active > 0 &&
+              t('workspacePublications.notActive', { count: data.not_active })}
+          </p>
+          <ul className={styles.list}>
+            <li>{t('workspacePublications.relatives', { total: data.variant_relatives })}</li>
+            {data.referenced !== null && (
+              <li>{t('workspacePublications.referencedRecords', { total: data.referenced })}</li>
+            )}
+          </ul>
+          {data.referenced === null && (
+            <p className={styles.muted}>{t('workspacePublications.countedLater')}</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
+
+/**
+ * Offers the records that match the search of a list, or those ticked in it, to a workspace, or
+ * changes what is published to one.
+ */
 export const PublishToWorkspaceDialog = ({
-  selection,
-  selectionLabel,
+  entityTypeId,
+  filter,
+  view,
+  ids,
   onClose
 }: {
-  selection: BulkSelection;
-  selectionLabel: string;
+  entityTypeId: string;
+  /** What the list is narrowed to; undefined when that cannot be saved */
+  filter: EntitySearchFilterInput | undefined;
+  /** The saved view that the list shows unchanged */
+  view: SavedView | undefined;
+  /** The records ticked in the list */
+  ids: readonly string[];
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
   const client = useQueryClient();
   const navigate = useNavigate();
   const modeId = useId();
+  const scopeId = useId();
   const publications = useQuery(publicationsQuery(workspace));
   const workspaces = useQuery(workspacesQuery);
   // Until one is chosen, the first publication is, or a new one when there is none
@@ -57,6 +121,21 @@ export const PublishToWorkspaceDialog = ({
   const [target, setTarget] = useState('');
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<Mode>('add');
+  // An unfiltered list says nothing about what to publish, so there the ticked records are meant
+  const narrowed = filter !== undefined && Object.keys(filter).length > 0;
+  const [scope, setScope] = useState<'search' | 'selected'>(
+    ids.length > 0 && !narrowed ? 'selected' : 'search'
+  );
+  const [withdraws, setWithdraws] = useState<boolean>();
+  // Only a view that everybody can see is followed
+  const followed = view?.visibility === 'workspace' ? view : undefined;
+  const selection: PublicationSelection =
+    scope === 'selected' || filter === undefined
+      ? { entity_type_id: entityTypeId, ids: [...ids] }
+      : followed
+        ? { entity_type_id: entityTypeId, view_id: followed.id }
+        : { entity_type_id: entityTypeId, filter };
+  const byCriteria = isByCriteria(selection);
 
   // Workspaces that can still receive an offer: not this one, and not one it already publishes to
   const taken = new Set((publications.data ?? []).map(item => item.target_workspace));
@@ -65,9 +144,13 @@ export const PublishToWorkspaceDialog = ({
   );
 
   const addable = existing !== undefined && canAddTo(existing.selections, selection);
+  const replaces = existing?.selections.some(one => one.entity_type_id === entityTypeId);
   const withdrawable = selection.ids !== undefined && selection.ids.length <= MAX_RECORD_IDS;
+  const withdrawUnmatched = withdraws ?? existing?.withdraw_unmatched ?? false;
   const mode: Mode =
-    (picked === 'add' && !addable) || (picked === 'withdraw' && !withdrawable) ? 'replace' : picked;
+    byCriteria || (picked === 'add' && !addable) || (picked === 'withdraw' && !withdrawable)
+      ? 'replace'
+      : picked;
 
   const change = async (publication: WorkspacePublication) => {
     const { publications: publicationsApi } = api;
@@ -83,7 +166,8 @@ export const PublishToWorkspaceDialog = ({
     await publicationsApi.update({
       ...key,
       name: publication.name,
-      selections: withSelection(publication.selections, selection, mode)
+      selections: withSelection(publication.selections, selection, mode),
+      ...(byCriteria ? { withdraw_unmatched: withdrawUnmatched } : {})
     });
   };
 
@@ -95,7 +179,8 @@ export const PublishToWorkspaceDialog = ({
           workspace,
           target_workspace: target.trim(),
           name,
-          selections: [selection]
+          selections: [selection],
+          withdraw_unmatched: byCriteria && withdrawUnmatched
         });
       }
     },
@@ -111,9 +196,7 @@ export const PublishToWorkspaceDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('workspacePublications.publishToWorkspace')}</DialogTitle>
-          <DialogDescription>
-            {selectionLabel}. {t('workspacePublications.savedHelp')}
-          </DialogDescription>
+          <DialogDescription>{t('workspacePublications.savedHelp')}</DialogDescription>
         </DialogHeader>
         <DialogForm
           onSubmit={event => {
@@ -127,6 +210,40 @@ export const PublishToWorkspaceDialog = ({
                 {errorMessage(error)}
               </p>
             )}
+            <div>
+              <p id={scopeId}>{t('workspacePublications.whatToPublish')}</p>
+              <RadioGroup
+                aria-labelledby={scopeId}
+                value={byCriteria ? 'search' : 'selected'}
+                onValueChange={value => setScope(value as 'search' | 'selected')}
+              >
+                {filter !== undefined && (
+                  <Radio value="search">
+                    {followed
+                      ? t('workspacePublications.byView', { view: followed.name })
+                      : t('workspacePublications.bySearch')}
+                  </Radio>
+                )}
+                {ids.length > 0 && (
+                  <Radio value="selected">
+                    {t('workspacePublications.onlySelected', { count: ids.length })}
+                  </Radio>
+                )}
+              </RadioGroup>
+              {byCriteria && (
+                <>
+                  <p>
+                    <CriteriaSummary criteria={{ ...filter, entity_type_id: entityTypeId }} />
+                  </p>
+                  <p className={styles.muted}>
+                    {followed
+                      ? t('workspacePublications.byViewHelp')
+                      : t('workspacePublications.bySearchHelp')}
+                  </p>
+                </>
+              )}
+              {mode !== 'withdraw' && <SelectionCounts selection={selection} />}
+            </div>
             {(publications.data?.length ?? 0) > 0 && (
               <Field>
                 <FieldLabel>{t('workspacePublications.publishTo')}</FieldLabel>
@@ -144,7 +261,8 @@ export const PublishToWorkspaceDialog = ({
                 />
               </Field>
             )}
-            {existing ? (
+            {existing && byCriteria && replaces && <p>{t('workspacePublications.replacesType')}</p>}
+            {existing && !byCriteria && (
               <div>
                 <p id={modeId}>{t('workspacePublications.whatToDo')}</p>
                 <RadioGroup
@@ -164,7 +282,8 @@ export const PublishToWorkspaceDialog = ({
                   <p className={styles.muted}>{t('workspacePublications.withdrawHelp')}</p>
                 )}
               </div>
-            ) : (
+            )}
+            {!existing && (
               <>
                 <Field>
                   <FieldLabel>{t('common.name')}</FieldLabel>
@@ -196,6 +315,14 @@ export const PublishToWorkspaceDialog = ({
                   <FieldDescription>{t('workspacePublications.workspaceIdHelp')}</FieldDescription>
                 </Field>
               </>
+            )}
+            {byCriteria && (
+              <div>
+                <Checkbox checked={withdrawUnmatched} onCheckedChange={setWithdraws}>
+                  {t('workspacePublications.withdrawUnmatched')}
+                </Checkbox>
+                <p className={styles.muted}>{t('workspacePublications.withdrawUnmatchedHelp')}</p>
+              </div>
             )}
           </DialogBody>
           <DialogActions>

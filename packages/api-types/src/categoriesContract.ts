@@ -1,7 +1,7 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
-import { entitySchema, entitySearchFilterSchema } from './entitiesContract';
+import { entitySchema, entitySearchFilterSchema, identifierSchema } from './entitiesContract';
 
 import { taxonomySourceSchema } from './taxonomiesContract';
 
@@ -85,21 +85,6 @@ export const recordCategorySchema = categorySchema.extend({ reason: categoryReas
 
 export type RecordCategory = z.infer<typeof recordCategorySchema>;
 
-const categoryMemberSchema = z.object({
-  id: z.string(),
-  title: z.string().nullable().describe('The first text value; null when none'),
-  entity_type_id: z.string(),
-  family_label: z.string(),
-  reason: z
-    .enum([...categoryReasonSchema.options, 'excluded'])
-    .describe('Why the record is in the category, or `excluded` for one that is kept out of it'),
-  overridden_at: z.string().nullable().describe('When the record was pinned or excluded'),
-  overridden_by: z.string().nullable().describe('The id of the user who pinned or excluded it'),
-  editable: z.boolean().describe('Whether the caller may change the categories of the record')
-});
-
-export type CategoryMember = z.infer<typeof categoryMemberSchema>;
-
 const categoryWithPathSchema = categorySchema.extend({
   path: z.array(z.string()).describe('The labels from the root down to the category'),
   path_ids: z.array(z.string()).describe('The ids of the categories in `path`, in the same order')
@@ -125,6 +110,38 @@ const categoryStatsSchema = z.object({
     .describe('With the locale, the pair with most incomplete products, to filter the list by'),
   incomplete_locale: z.string().nullable()
 });
+
+const categoryEntitySchema = z.object({
+  entity: entitySchema,
+  title: z
+    .string()
+    .describe('The first text value of the record, or of its root for a variant; its id when none'),
+  identifier: identifierSchema,
+  variant: z.boolean(),
+  editable: z
+    .boolean()
+    .describe('Whether the user may change the categories of the record without a proposal'),
+  also_in: z
+    .array(
+      z.object({
+        id: z.string(),
+        tree_code: z.string(),
+        tree_label: z.string(),
+        path: z.array(z.string()).describe('The labels from the root down to the category')
+      })
+    )
+    .describe('The other categories the record is placed in, of any tree')
+});
+
+const categoryMemberSchema = categoryEntitySchema.extend({
+  reason: z
+    .enum([...categoryReasonSchema.options, 'excluded'])
+    .describe('Why the record is in the category, or `excluded` for one that is kept out of it'),
+  overridden_at: z.string().nullable().describe('When the record was pinned or excluded'),
+  overridden_by: z.string().nullable().describe('The id of the user who pinned or excluded it')
+});
+
+export type CategoryMember = z.infer<typeof categoryMemberSchema>;
 
 const count = z.number().int();
 const categoryCountsSchema = z.object({
@@ -337,17 +354,24 @@ export const categoriesContract = {
       .meta(access({ capability: 'data.view' }))
       .route({
         method: 'GET',
-        path: '/workspaces/{workspace}/categories/{id}/entities'
+        path: '/workspaces/{workspace}/categories/{id}/entities',
+        description:
+          'The records and variants placed in the category itself, not in one below it, latest first, as far as the user may see'
       })
-      .input(categoryParams)
-      .output(z.array(entitySchema)),
+      .input(
+        categoryParams.extend({
+          limit: z.coerce.number().int().min(1).max(100).default(25),
+          offset: z.coerce.number().int().min(0).default(0)
+        })
+      )
+      .output(z.object({ items: z.array(categoryEntitySchema), total: z.number().int() })),
     members: oc
       .meta(access({ capability: 'data.view' }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/categories/{id}/members',
         description:
-          'The records placed in the category itself and why, or those excluded from a smart category, as far as the user may see them; newest first'
+          'As `entities`, with why each record is in the category, or those excluded from a smart category; the latest placed or excluded first'
       })
       .input(
         categoryParams.extend({
@@ -401,6 +425,7 @@ export const categoriesContract = {
 
 export type CategoryWithPath = z.infer<typeof categoryWithPathSchema>;
 export type CategoryTree = z.infer<typeof categoryTreeSchema>;
+export type CategoryEntity = z.infer<typeof categoryEntitySchema>;
 export type CategoryStats = z.infer<typeof categoryStatsSchema>;
 export type CategoryCounts = z.infer<typeof categoryCountsSchema>;
 export type Category = z.infer<typeof categorySchema>;

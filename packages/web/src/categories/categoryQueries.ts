@@ -37,7 +37,21 @@ export const categoryStatsQuery = (workspace: string, id: string) =>
     staleTime: 0
   });
 
-export const MEMBER_PAGE_SIZE = 25;
+export const CATEGORY_PAGE_SIZE = 25;
+
+/** One page, from 1, of the records placed in the category itself. */
+export const categoryEntitiesQuery = (workspace: string, id: string, page: number) =>
+  queryOptions({
+    queryKey: ['categories', workspace, 'entities', id, page],
+    queryFn: () =>
+      api.categories.entities({
+        workspace,
+        id,
+        limit: CATEGORY_PAGE_SIZE,
+        offset: (page - 1) * CATEGORY_PAGE_SIZE
+      }),
+    placeholderData: keepPreviousData
+  });
 
 /** A page of the records in a category and why they are there, or of those excluded from it. */
 export const categoryMembersQuery = (
@@ -53,8 +67,8 @@ export const categoryMembersQuery = (
         workspace,
         id,
         state,
-        limit: MEMBER_PAGE_SIZE,
-        offset: (page - 1) * MEMBER_PAGE_SIZE
+        limit: CATEGORY_PAGE_SIZE,
+        offset: (page - 1) * CATEGORY_PAGE_SIZE
       }),
     // Keeps the rows on screen while the next page loads
     placeholderData: keepPreviousData

@@ -1,5 +1,6 @@
-import type { Category, CategoryMember, CategoryRule } from '@hyllahq/api-types/categoriesContract';
+import type { Category, CategoryMember } from '@hyllahq/api-types/categoriesContract';
 import { Button } from '@hyllahq/components/Button';
+import { PlusIcon } from '@hyllahq/components/icons';
 import {
   Table,
   TableBody,
@@ -10,7 +11,6 @@ import {
 } from '@hyllahq/components/Table';
 import { Tab, Tabs, TabsList, TabsPanel } from '@hyllahq/components/Tabs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCanSomewhere, useMustPropose } from '../auth/workspaceAccess';
@@ -18,8 +18,9 @@ import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AddProductsDialog } from './AddProductsDialog';
-import { categoryMembersQuery, MEMBER_PAGE_SIZE } from './categoryQueries';
-import styles from './SmartCategoryProducts.module.css';
+import styles from './CategoryProducts.module.css';
+import { CATEGORY_PAGE_SIZE, categoryMembersQuery } from './categoryQueries';
+import { ProductCells, ProductHeads } from './ProductCells';
 
 type State = 'included' | 'excluded';
 
@@ -39,13 +40,7 @@ const actionText = (reason: CategoryMember['reason'], product: string) =>
       : { label: t('categories.exclude'), name: t('categories.excludeProduct', { product }) };
 
 /** The records of a smart category with why each is there, those excluded, and changing both. */
-export const SmartCategoryProducts = ({
-  category,
-  rule
-}: {
-  category: Category;
-  rule: CategoryRule;
-}) => {
+export const SmartCategoryProducts = ({ category }: { category: Category }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [state, setState] = useState<State>('included');
@@ -58,16 +53,16 @@ export const SmartCategoryProducts = ({
     categoryMembersQuery(workspace, category.id, 'excluded', pages.excluded)
   );
   // Where every change must be proposed, that is done on the record
-  const mayWrite = !useMustPropose().all;
-  const canAdd = useCanSomewhere('data.edit') && mayWrite;
+  const mustPropose = useMustPropose().all;
+  const canAdd = useCanSomewhere('data.edit') && !mustPropose;
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['categories'] });
     await queryClient.invalidateQueries({ queryKey: ['entities'] });
   };
   const change = useMutation({
-    mutationFn: async ({ id, reason }: CategoryMember) => {
-      const address = { workspace, id, category_id: category.id };
+    mutationFn: async ({ entity, reason }: CategoryMember) => {
+      const address = { workspace, id: entity.id, category_id: category.id };
       if (reason === 'excluded') await api.classification.add(address);
       else await api.classification.remove(address);
     },
@@ -79,46 +74,32 @@ export const SmartCategoryProducts = ({
     const items = members.data?.items ?? [];
     const total = members.data?.total ?? 0;
     const page = pages[shown];
-    const first = (page - 1) * MEMBER_PAGE_SIZE + 1;
-    const last = Math.min(page * MEMBER_PAGE_SIZE, total);
+    const first = (page - 1) * CATEGORY_PAGE_SIZE + 1;
+    const last = Math.min(page * CATEGORY_PAGE_SIZE, total);
     const goTo = (next: number) => setPages({ ...pages, [shown]: next });
     return (
       <TabsPanel value={shown}>
-        {members.error && (
-          <p className={styles.error} role="alert">
-            {errorMessage(members.error)}
-          </p>
-        )}
-        {members.data && total === 0 && <p className={styles.family}>{empty}</p>}
+        {members.error && <p role="alert">{errorMessage(members.error)}</p>}
+        {members.data && total === 0 && <p className={styles.muted}>{empty}</p>}
         {items.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t('categories.product')}</TableHead>
-                <TableHead>{t('common.family')}</TableHead>
+                <ProductHeads />
                 <TableHead>{t('categories.reason')}</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.map(item => {
-                const name = item.title ?? item.id;
                 const reason = reasonText(item.reason);
-                const action = actionText(item.reason, name);
+                const action = actionText(item.reason, item.title);
                 return (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <Link
-                        to="/$workspace/catalog/$entityTypeId/$entityId"
-                        params={{ workspace, entityTypeId: item.entity_type_id, entityId: item.id }}
-                      >
-                        {name}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{item.family_label}</TableCell>
+                  <TableRow key={item.entity.id}>
+                    <ProductCells item={item} />
                     <TableCell title={reason.hint}>{reason.label}</TableCell>
-                    <TableCell className={styles.action}>
-                      {item.editable && mayWrite && (
+                    <TableCell align="end">
+                      {item.editable && (
                         <Button
                           variant="ghost"
                           tone="neutral"
@@ -137,10 +118,10 @@ export const SmartCategoryProducts = ({
             </TableBody>
           </Table>
         )}
-        {(total > MEMBER_PAGE_SIZE || page > 1) && (
+        {(total > CATEGORY_PAGE_SIZE || page > 1) && (
           <div className={styles.pager}>
             {items.length > 0 && (
-              <span className={styles.family}>{t('common.of', { first, last, total })}</span>
+              <span className={styles.muted}>{t('common.of', { first, last, total })}</span>
             )}
             <Button
               variant="ghost"
@@ -174,36 +155,29 @@ export const SmartCategoryProducts = ({
 
   return (
     <section className={styles.section} aria-labelledby="category-products">
-      <div className={styles.head}>
+      <div className={styles.header}>
         <h2 id="category-products" className={styles.title}>
-          {t('categories.products')}
+          {t('common.products')}
         </h2>
         {canAdd && (
-          <Button size="sm" onClick={() => setAdding(true)}>
+          <Button variant="outline" tone="neutral" size="sm" onClick={() => setAdding(true)}>
+            <PlusIcon />
             {t('categories.addProducts')}
           </Button>
         )}
       </div>
-      {change.error && (
-        <p className={styles.error} role="alert">
-          {errorMessage(change.error)}
-        </p>
-      )}
+      <p className={styles.muted}>{t('categories.productsHint')}</p>
+      {change.error && <p role="alert">{errorMessage(change.error)}</p>}
       <Tabs value={state} onValueChange={value => setState(value as State)}>
         <TabsList>
           {tab('included', t('categories.included'), included)}
           {tab('excluded', t('categories.excluded'), excluded)}
         </TabsList>
-        {panel('included', included, t('categories.noProductsInCategory'))}
+        {panel('included', included, t('categories.noProducts'))}
         {panel('excluded', excluded, t('categories.noExcludedProducts'))}
       </Tabs>
       {adding && (
-        <AddProductsDialog
-          category={category}
-          entityTypeId={rule.entity_type_id}
-          onAdded={refresh}
-          onClose={() => setAdding(false)}
-        />
+        <AddProductsDialog category={category} onAdded={refresh} onClose={() => setAdding(false)} />
       )}
     </section>
   );

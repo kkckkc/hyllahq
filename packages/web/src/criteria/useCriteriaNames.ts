@@ -1,0 +1,65 @@
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { attributesQuery } from '../attributes/attributeQueries';
+import { entityFacetQuery } from '../catalog/entitySearchQueries';
+import { facetLabel, measureOf } from '../catalog/FacetPanel';
+import { fromBaseAmount } from '../catalog/facetFilters';
+import { catalogsQuery } from '../catalogs/catalogQueries';
+import { categoryQuery, categoryTreesQuery } from '../categories/categoryQueries';
+import { channelsQuery } from '../channels/channelQueries';
+import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
+import { localesQuery } from '../locales/localeQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import type { Criteria, CriteriaNames } from './criteriaWords';
+
+/** How the ids and codes in the criteria read, once what they name is loaded. */
+export const useCriteriaNames = (criteria: Criteria): CriteriaNames => {
+  const workspace = useWorkspaceId();
+  const { entity_type_id: entityTypeId, ...filter } = criteria;
+  const types = useQuery(entityTypesQuery(workspace)).data ?? [];
+  const families =
+    useQuery({ ...familiesQuery(workspace, entityTypeId), enabled: entityTypeId !== '' }).data ??
+    [];
+  const catalogs = useQuery(catalogsQuery(workspace)).data ?? [];
+  const attributes = useQuery(attributesQuery(workspace)).data ?? [];
+  const channels = useQuery(channelsQuery(workspace)).data ?? [];
+  const locales = useQuery(localesQuery(workspace)).data ?? [];
+  const trees =
+    useQuery({
+      ...categoryTreesQuery(workspace),
+      enabled: criteria.uncategorized_tree !== undefined
+    }).data ?? [];
+  const categories = useQueries({
+    queries: (criteria.category_ids ?? []).map(id => categoryQuery(workspace, id))
+  }).flatMap(result => result.data ?? []);
+  // The facet knows the titles of the records that a reference attribute refers to
+  const references = (criteria.attribute_filters ?? [])
+    .map(one => one.attribute_id)
+    .filter(id => attributes.find(one => one.id === id)?.type === 'entity_reference');
+  const titles = useQueries({
+    queries: references.map(id => entityFacetQuery(workspace, entityTypeId, filter, id))
+  });
+  const attributeOf = (id: string) => attributes.find(attribute => attribute.id === id);
+  const labelOf = (list: readonly { code: string; label: string }[]) => (code: string) =>
+    list.find(one => one.code === code)?.label ?? code;
+
+  return {
+    entityType: id => types.find(type => type.id === id)?.label ?? id,
+    family: id => families.find(family => family.id === id)?.label ?? id,
+    catalog: labelOf(catalogs),
+    category: id => categories.find(category => category.id === id)?.label ?? id,
+    tree: labelOf(trees),
+    channel: labelOf(channels),
+    locale: labelOf(locales),
+    attribute: id => attributeOf(id)?.label ?? id,
+    value: (id, value) => {
+      const title = titles[references.indexOf(id)]?.data?.find(one => one.value === value)?.label;
+      const attribute = attributeOf(id);
+      return title ?? (attribute ? facetLabel(attribute, value) : value);
+    },
+    bound: (id, bound) => {
+      const attribute = attributeOf(id);
+      const measure = attribute && measureOf(attribute);
+      return [fromBaseAmount(bound, measure), measure?.unit].filter(Boolean).join(' ');
+    }
+  };
+};

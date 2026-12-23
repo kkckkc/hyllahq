@@ -1,5 +1,5 @@
 import type { Category } from '@hyllahq/api-types/categoriesContract';
-import { isSearchable } from '@hyllahq/api-types/entitiesContract';
+import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -12,92 +12,74 @@ import {
   DialogTitle
 } from '@hyllahq/components/Dialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
-import { Field, FieldLabel } from '@hyllahq/components/Field';
+import { CloseIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { type FormEvent, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { shownIdentifier } from '../catalog/shownIdentifier';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
+import { useQuickSearch } from '../search/quickSearchQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import styles from './SmartCategoryProducts.module.css';
+import styles from './CategoryProducts.module.css';
 
-const SEARCH_DELAY_MS = 300;
+type Failure = { id: string; title: string; message: string };
 
-/** Searches the records of a smart category's type and adds the chosen ones to it. */
+/** Finds records and places those ticked in the category. */
 export const AddProductsDialog = ({
   category,
-  entityTypeId,
   onAdded,
   onClose
 }: {
   category: Category;
-  entityTypeId: string;
-  /** Called when at least one was added, before closing */
-  onAdded: () => Promise<unknown>;
+  /** Called when at least one record was added, also when others failed */
+  onAdded: () => Promise<void>;
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
   const [text, setText] = useState('');
-  const [q, setQ] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setQ(text.trim()), SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
-  const [failed, setFailed] = useState<{ count: number; message: string } | null>(null);
+  /** Titles by record id, kept while searching for more */
+  const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
+  const [failures, setFailures] = useState<Failure[]>([]);
+  const search = useQuickSearch(workspace, text.trim(), true);
 
-  const query = isSearchable(q) ? q : undefined;
-  const search = useQuery({
-    queryKey: ['entities', 'categoryCandidates', workspace, entityTypeId, query ?? ''],
-    queryFn: () =>
-      api.entities.search({
-        workspace,
-        entity_type_id: entityTypeId,
-        q: query,
-        limit: 25,
-        offset: 0
-      }),
-    placeholderData: keepPreviousData
-  });
-  const items = search.data?.items ?? [];
+  const pick = (id: string, title: string, on: boolean) =>
+    setPicked(current => {
+      const next = new Map(current);
+      if (on) next.set(id, title);
+      else next.delete(id);
+      return next;
+    });
 
   const add = useMutation({
-    mutationFn: async () => {
-      const failures = new Map<string, unknown>();
-      for (const id of chosen) {
+    mutationFn: async (records: ReadonlyMap<string, string>) => {
+      const failed: Failure[] = [];
+      for (const [id, title] of records) {
         try {
           await api.classification.add({ workspace, id, category_id: category.id });
         } catch (error) {
-          failures.set(id, error);
+          failed.push({ id, title, message: errorMessage(error) });
         }
       }
-      if (failures.size < chosen.size) await onAdded();
-      return failures;
+      if (failed.length < records.size) await onAdded();
+      return failed;
     },
-    onSuccess: failures => {
-      if (failures.size === 0) {
+    onSuccess: failed => {
+      if (failed.length === 0) {
         onClose();
         return;
       }
-      // Those that failed stay chosen, to try again
-      setChosen(new Set(failures.keys()));
-      setFailed({ count: failures.size, message: errorMessage([...failures.values()][0]) });
+      setFailures(failed);
+      setPicked(new Map(failed.map(({ id, title }) => [id, title])));
     }
   });
 
-  const toggle = (id: string, on: boolean) => {
-    const next = new Set(chosen);
-    if (on) next.add(id);
-    else next.delete(id);
-    setChosen(next);
-  };
-
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (chosen.size === 0) return;
-    setFailed(null);
-    add.mutate();
+    if (picked.size === 0 || add.isPending) return;
+    setFailures([]);
+    add.mutate(picked);
   };
 
   return (
@@ -105,50 +87,104 @@ export const AddProductsDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('categories.addProductsTo', { category: category.label })}</DialogTitle>
-          <DialogDescription>{t('categories.addProductsHint')}</DialogDescription>
+          <DialogDescription>
+            {t('categories.addProductsHint')}
+            {category.rule !== null && ` ${t('categories.addProductsPins')}`}
+          </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
-            <Field>
-              <FieldLabel>{t('categories.searchProducts')}</FieldLabel>
-              <Input
-                type="search"
-                autoComplete="off"
-                value={text}
-                onChange={event => setText(event.target.value)}
-                // Enter must not submit the dialog's form
-                onKeyDown={event => event.key === 'Enter' && event.preventDefault()}
-              />
-            </Field>
-            <ul className={styles.results} aria-label={t('categories.matchingProducts')}>
-              {items.map(({ entity, title, family_label }) => (
-                <li key={entity.id}>
-                  <Checkbox
-                    checked={chosen.has(entity.id)}
-                    onCheckedChange={on => toggle(entity.id, on)}
-                  >
-                    <span>
-                      {title ?? entity.id} <span className={styles.family}>{family_label}</span>
-                    </span>
-                  </Checkbox>
-                </li>
-              ))}
-            </ul>
-            <p className={styles.family} role="status">
-              {search.data && items.length === 0 ? t('categories.noProductsMatch') : ''}
+            <Input
+              type="search"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={t('categories.findProducts')}
+              placeholder={t('categories.findProductsPlaceholder')}
+              value={text}
+              onChange={event => setText(event.target.value)}
+              // Enter is for the search here, not for adding what is ticked so far
+              onKeyDown={event => event.key === 'Enter' && event.preventDefault()}
+            />
+            {search.items.length > 0 && (
+              <ul className={styles.results} aria-label={t('categories.matchingProducts')}>
+                {search.items.map(item => (
+                  <li key={item.id} className={styles.result}>
+                    <Checkbox
+                      checked={picked.has(item.id)}
+                      disabled={add.isPending}
+                      onCheckedChange={checked => pick(item.id, item.title, checked === true)}
+                    >
+                      <span>
+                        {item.title}{' '}
+                        <span className={styles.mono}>
+                          {shownIdentifier(
+                            {
+                              id: item.id,
+                              ...(item.identifier === undefined
+                                ? {}
+                                : { identifier: item.identifier })
+                            },
+                            item.title
+                          )}
+                        </span>
+                        {item.variant && (
+                          <span className={styles.variant}>{t('categories.variant')}</span>
+                        )}
+                      </span>
+                    </Checkbox>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className={styles.muted} role="status">
+              {search.failed
+                ? t('categories.productSearchFailed')
+                : text.trim() !== '' && !search.searching && search.items.length === 0
+                  ? t('categories.noProductsMatch')
+                  : search.more
+                    ? t('categories.moreProductsMatch')
+                    : ''}
             </p>
-            {(search.error || failed) && (
-              <p className={styles.error} role="alert">
-                {failed ? t('categories.couldntAddSome', failed) : errorMessage(search.error)}
-              </p>
+            {picked.size > 0 && (
+              <ul className={styles.selected} aria-label={t('categories.selectedProducts')}>
+                {[...picked].map(([id, title]) => (
+                  <li key={id}>
+                    <Button
+                      variant="outline"
+                      tone="neutral"
+                      size="sm"
+                      aria-label={t('categories.unselectProduct', { product: title })}
+                      disabled={add.isPending}
+                      onClick={() => pick(id, title, false)}
+                    >
+                      {title}
+                      <CloseIcon />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {failures.length > 0 && (
+              <div role="alert">
+                {t('categories.productsNotAdded')}
+                <ul>
+                  {failures.map(({ id, title, message }) => (
+                    <li key={id}>
+                      {title}: {message}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </DialogBody>
           <DialogActions>
             <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
-            <DialogConfirm type="submit" disabled={chosen.size === 0 || add.isPending}>
-              {chosen.size === 0
-                ? t('categories.addProducts')
-                : t('categories.addSelected', { count: chosen.size })}
+            <DialogConfirm type="submit" disabled={picked.size === 0 || add.isPending}>
+              {add.isPending
+                ? t('common.adding')
+                : picked.size === 0
+                  ? t('common.add')
+                  : t('categories.addCount', { count: picked.size })}
             </DialogConfirm>
           </DialogActions>
         </DialogForm>
