@@ -4,6 +4,15 @@ import { type ChangeSetHandle, recordChanges } from '../history/historyService';
 import { categoryChange } from './categoryHistory';
 import type { CategoryDb } from './db/categoriesDatabase';
 
+/** Placing records in a smart category by hand is not possible: its criteria decide. */
+export const requireManual = (category: CategoryDb) => {
+  if (category.rule !== null) {
+    throw new ORPCError('CONFLICT', {
+      message: `The category ${category.label} is defined by criteria, so records cannot be added to it or removed from it by hand`
+    });
+  }
+};
+
 /**
  * Places an entity in a category, and records it in its history when it was not there. Call in
  * the transaction that makes the change. Returns whether the placement is new.
@@ -14,6 +23,7 @@ export const assignCategory = async (
   entityId: string,
   category: CategoryDb
 ) => {
+  requireManual(category);
   const workspace = context.workspaceId;
   const placed = await tx.categories.listForEntity(workspace, entityId);
   const already = placed.some(existing => existing.id === category.id);
@@ -44,6 +54,7 @@ export const removeCategory = async (
   categoryId: string
 ) => {
   const category = await tx.categories.getCategory(context.workspaceId, categoryId);
+  if (category) requireManual(category);
   if (!(await tx.categories.removeFromCategory(context.workspaceId, entityId, categoryId))) {
     throw new ORPCError('NOT_FOUND', { message: 'The entity is not in the category' });
   }

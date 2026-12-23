@@ -348,7 +348,7 @@ const Categories = ({
   );
 };
 
-const Options = ({
+export const Options = ({
   attribute,
   chosen,
   onChange,
@@ -431,7 +431,7 @@ const Options = ({
 };
 
 /** From and to; applied on Enter or when the box is left. */
-const Range = ({
+export const Range = ({
   attribute,
   min,
   max,

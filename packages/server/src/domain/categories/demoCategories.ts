@@ -99,6 +99,7 @@ export const seedDemoCategories = async (
           sort_order: index,
           external_id: null,
           retired_at: null,
+          rule: null,
           created_at: now
         });
         ids.set(`${treeCode}/${item.code}`, id);

@@ -198,7 +198,12 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
                   <span className={styles.chipPrefix}>{prefix}</span>
                   <span className={styles.chipLeaf}>{leaf}</span>
                 </span>
-                {canEdit && (
+                {category.rule && (
+                  <span className={styles.chipPrefix} title={t('categories.byRuleHint')}>
+                    {t('categories.byRule')}
+                  </span>
+                )}
+                {canEdit && !category.rule && (
                   <button
                     type="button"
                     className={styles.iconButton}

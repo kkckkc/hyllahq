@@ -107,6 +107,7 @@ for (const { driver, create, skip } of databases) {
         sort_order: sortOrder,
         external_id: null,
         retired_at: null,
+        rule: null,
         created_at: now
       };
       await db.categories.createCategory(created);
@@ -380,6 +381,7 @@ for (const { driver, create, skip } of databases) {
         sort_order: 0,
         external_id: externalId,
         retired_at: null,
+        rule: null,
         created_at: now
       });
       const root = imported('1', 'Apparel', null);

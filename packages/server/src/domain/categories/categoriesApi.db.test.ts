@@ -10,6 +10,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { createAdminUser } from '../auth/createAdminUser';
 import type { AiModel } from '../ai/aiModel';
+import { reconcileWorkspace } from './smartCategories';
 import { importTaxonomy } from './taxonomy/importTaxonomy';
 import { parseGoogleTaxonomy } from './taxonomy/parseGoogle';
 
@@ -595,5 +596,93 @@ describe('classification API', () => {
         })
       ).status
     ).toBe(404);
+  });
+});
+
+describe('smart categories', () => {
+  const smart = async (tree: string, code: string, rule: unknown) =>
+    call('POST', `${base}/category-trees/${tree}/categories`, { code, label: code, rule });
+
+  it('follows its criteria when created, changed and reconciled', async () => {
+    await createTree('master', 'master');
+    const [type] = await db.entities.listEntityTypes('default');
+    const rule = { entity_type_id: type!.id, status: 'active' };
+    const created = await smart('master', 'active_products', rule);
+    expect(created.status).toBe(201);
+    const category = (await created.json()) as { id: string; rule: unknown };
+    expect(category.rule).toEqual(rule);
+    const members = async () =>
+      (
+        (await (await call('GET', `${base}/categories/${category.id}/entities`)).json()) as {
+          id: string;
+        }[]
+      ).map(entity => entity.id);
+    // The only product is a draft
+    expect(await members()).toEqual([]);
+
+    await db.entities.updateEntity({
+      ...(await db.entities.getEntity('default', product))!,
+      status: 'active'
+    });
+    await reconcileWorkspace(db, 'default');
+    expect(await members()).toEqual([product]);
+    const placed = await call('GET', `${base}/entities/${product}/categories`);
+    expect(((await placed.json()) as { rule: unknown }[])[0]!.rule).toEqual(rule);
+
+    // A new rule takes effect at once
+    const changed = await call('PATCH', `${base}/categories/${category.id}`, {
+      rule: { ...rule, status: 'archived' }
+    });
+    expect(changed.status).toBe(200);
+    expect(await members()).toEqual([]);
+
+    // Manual again: nothing is taken away, and placing by hand works
+    expect((await call('PATCH', `${base}/categories/${category.id}`, { rule: null })).status).toBe(
+      200
+    );
+    expect(
+      (await call('POST', `${base}/entities/${product}/categories`, { category_id: category.id }))
+        .status
+    ).toBe(200);
+  });
+
+  it('refuses to place records by hand, and rules about categories or unknown types', async () => {
+    await createTree('master', 'master');
+    const [type] = await db.entities.listEntityTypes('default');
+    const created = await smart('master', 'rule', { entity_type_id: type!.id });
+    const category = (await created.json()) as { id: string };
+    const add = await call('POST', `${base}/entities/${product}/categories`, {
+      category_id: category.id
+    });
+    expect(add.status).toBe(409);
+    expect(await add.json()).toMatchObject({
+      message: expect.stringContaining('defined by criteria')
+    });
+    expect(
+      (await call('DELETE', `${base}/entities/${product}/categories/${category.id}`)).status
+    ).toBe(409);
+    expect(
+      (await smart('master', 'cyclic', { entity_type_id: type!.id, category_ids: [category.id] }))
+        .status
+    ).toBe(400);
+    expect((await smart('master', 'unknown', { entity_type_id: randomUUID() })).status).toBe(400);
+  });
+
+  it('previews the matches and deletes together with its records', async () => {
+    await createTree('master', 'master');
+    const [type] = await db.entities.listEntityTypes('default');
+    const preview = await call('POST', `${base}/category-rule-preview`, {
+      rule: { entity_type_id: type!.id }
+    });
+    expect(await preview.json()).toMatchObject({
+      total: 1,
+      sample: [{ id: product, title: null }]
+    });
+    const category = (await (
+      await smart('master', 'all', { entity_type_id: type!.id })
+    ).json()) as {
+      id: string;
+    };
+    expect((await call('DELETE', `${base}/categories/${category.id}`)).status).toBe(200);
   });
 });

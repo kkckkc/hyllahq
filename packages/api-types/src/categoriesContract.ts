@@ -1,7 +1,7 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
-import { entitySchema } from './entitiesContract';
+import { entitySchema, entitySearchFilterSchema } from './entitiesContract';
 
 import { taxonomySourceSchema } from './taxonomiesContract';
 
@@ -36,6 +36,24 @@ const categoryTreeSchema = z.object({
   created_at: z.string()
 });
 
+/** What a smart category holds: the record list filters, without categories, so no cycles. */
+export const categoryRuleSchema = entitySearchFilterSchema
+  .omit({ category_ids: true })
+  .extend({
+    entity_type_id: z.string().describe('The record type the criteria are about'),
+    completeness_max: z
+      .number()
+      .int()
+      .min(99)
+      .max(99)
+      .optional()
+      .describe('99 keeps only incomplete records, as in a saved view')
+  })
+  .strict()
+  .describe('Search criteria in the shape of the record list filters and saved views');
+
+export type CategoryRule = z.infer<typeof categoryRuleSchema>;
+
 export const categorySchema = z.object({
   id: z.string(),
   workspace: z.string(),
@@ -48,6 +66,9 @@ export const categorySchema = z.object({
   retired: z
     .boolean()
     .describe('A newer version of the taxonomy no longer holds it; nothing new can be put in it'),
+  rule: categoryRuleSchema
+    .nullable()
+    .describe('Set for a smart category, whose records follow the criteria; null for a manual one'),
   created_at: z.string()
 });
 
@@ -190,7 +211,8 @@ export const categoriesContract = {
           code: codeSchema,
           label,
           parent_id: z.string().nullable().default(null),
-          sort_order: z.number().int().default(0)
+          sort_order: z.number().int().default(0),
+          rule: categoryRuleSchema.nullable().default(null)
         })
       )
       .output(categorySchema),
@@ -203,7 +225,11 @@ export const categoriesContract = {
       .input(
         categoryParams.extend({
           label: label.optional(),
-          sort_order: z.number().int().optional()
+          sort_order: z.number().int().optional(),
+          rule: categoryRuleSchema
+            .nullable()
+            .optional()
+            .describe('Makes the category smart, or with null manual again; its members stay')
         })
       )
       .output(categorySchema),
@@ -235,6 +261,28 @@ export const categoriesContract = {
       })
       .input(categoryParams)
       .output(categoryStatsSchema),
+    previewRule: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/category-rule-preview',
+        description: 'How many records the criteria match now, and some of them'
+      })
+      .input(workspaceParam.extend({ rule: categoryRuleSchema }))
+      .output(
+        z.object({
+          total: z.number().int(),
+          sample: z
+            .array(
+              z.object({
+                id: z.string(),
+                title: z.string().nullable().describe('The first text value; null when none'),
+                family_label: z.string()
+              })
+            )
+            .describe('The first matches, as far as the user may see them')
+        })
+      ),
     entities: oc
       .meta(access({ capability: 'data.view' }))
       .route({
@@ -258,7 +306,8 @@ export const categoriesContract = {
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/categories',
-        description: 'Places the entity in a category; it can be in many, in one or several trees'
+        description:
+          'Places the entity in a category; it can be in many, in one or several trees. Refused for a smart category'
       })
       .input(entityParams.extend({ category_id: z.string() }))
       .output(categorySchema),
@@ -266,7 +315,8 @@ export const categoriesContract = {
       .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
         method: 'DELETE',
-        path: '/workspaces/{workspace}/entities/{id}/categories/{category_id}'
+        path: '/workspaces/{workspace}/entities/{id}/categories/{category_id}',
+        description: 'Refused for a smart category, whose records follow its criteria'
       })
       .input(entityParams.extend({ category_id: z.string() }))
       .output(ok)

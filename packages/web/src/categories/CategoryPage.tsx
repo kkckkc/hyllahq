@@ -9,6 +9,7 @@ import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { PageHeader } from '../routes/PageHeader';
 import { CategoryDialog } from './CategoryDialog';
+import { RuleSummary } from './RuleEditor';
 import { categoriesQuery, categoryStatsQuery, categoryTreesQuery } from './categoryQueries';
 import { CategoryStats } from './CategoryStats';
 import { ancestorIds } from './categoryTreeDraft';
@@ -18,7 +19,12 @@ import styles from './CategoryTreesPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Dialogs =
-  { kind: 'rename' } | { kind: 'move' } | { kind: 'addChild' } | { kind: 'delete' } | null;
+  | { kind: 'rename' }
+  | { kind: 'move' }
+  | { kind: 'criteria' }
+  | { kind: 'addChild' }
+  | { kind: 'delete' }
+  | null;
 
 /** One category of a tree, with what can be done to it. */
 export const CategoryPage = ({
@@ -105,6 +111,13 @@ export const CategoryPage = ({
             <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'rename' })}>
               {t('categories.rename')}
             </Button>
+            <Button
+              variant="outline"
+              tone="neutral"
+              onClick={() => setDialog({ kind: 'criteria' })}
+            >
+              {category.rule ? t('categories.editCriteria') : t('categories.makeSmart')}
+            </Button>
             <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'move' })}>
               {t('categories.move')}
             </Button>
@@ -128,6 +141,12 @@ export const CategoryPage = ({
           </>
         )}
       </PageHeader>
+      {category.rule && (
+        <p className={styles.muted}>
+          <strong>{t('categories.byRule')}</strong>: <RuleSummary rule={category.rule} />.{' '}
+          {t('categories.byRuleHint')}
+        </p>
+      )}
       <CategoryStats key={`stats-${category.id}`} categoryId={category.id} />
       {children.length === 0 ? (
         <p className={styles.muted}>{t('categories.noChildCategories')}</p>
@@ -149,7 +168,7 @@ export const CategoryPage = ({
         </>
       )}
       <ChannelMappingsCard key={category.id} categoryId={category.id} />
-      {(dialog?.kind === 'rename' || dialog?.kind === 'move') && (
+      {(dialog?.kind === 'rename' || dialog?.kind === 'move' || dialog?.kind === 'criteria') && (
         <CategoryDialog
           key={`${dialog.kind}-${category.id}`}
           mode={dialog.kind}

@@ -1,3 +1,4 @@
+import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import type { TaxonomyChange, TaxonomySource } from '@hyllahq/api-types/taxonomiesContract';
 
 export type CategoryTreeKind = 'master' | 'channel';
@@ -31,6 +32,8 @@ export type CategoryDb = {
   external_id: string | null;
   /** When a newer version of the taxonomy stopped holding the category. */
   retired_at: Date | null;
+  /** The criteria of a smart category, whose entities follow them; null for a manual one. */
+  rule: CategoryRule | null;
   created_at: Date;
 };
 
@@ -70,7 +73,12 @@ export type CategoriesDatabase = {
   listCategories(workspaceId: string, treeCode: string): Promise<CategoryDb[]>;
   getCategory(workspaceId: string, id: string): Promise<CategoryDb | null>;
   createCategory(category: CategoryDb): Promise<void>;
+  /** Saves the label, the order and the rule. */
   updateCategory(category: CategoryDb): Promise<void>;
+  /** The categories of the workspace that have a rule. */
+  listSmartCategories(workspaceId: string): Promise<CategoryDb[]>;
+  /** Every workspace that has a smart category. */
+  listSmartWorkspaceIds(): Promise<string[]>;
   /** Throws `foreign` when the parent is not in the same tree. */
   moveCategory(workspaceId: string, id: string, parentId: string | null): Promise<void>;
   /** Whether the category existed. */

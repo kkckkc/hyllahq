@@ -114,6 +114,7 @@ export const importTaxonomy = async (
     sort_order: 0,
     external_id: category.externalId,
     retired_at: null,
+    rule: null,
     created_at: byExternal.get(category.externalId)?.created_at ?? now
   }));
   const retired = existing

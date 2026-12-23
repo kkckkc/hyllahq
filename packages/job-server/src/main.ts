@@ -60,6 +60,10 @@ import {
   anomalyScanSchedule,
   createAnomalyScanJob
 } from '@hyllahq/server/domain/anomalies/anomalyJob';
+import {
+  createSmartCategoryJob,
+  smartCategorySchedule
+} from '@hyllahq/server/domain/categories/smartCategoryJob';
 import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
 import { createQualityEvaluator } from '@hyllahq/server/domain/quality/qualityEvaluator';
 import { createSpellChecker } from '@hyllahq/server/spellcheck/spellCheckerRegistry';
@@ -88,6 +92,7 @@ const main = async () => {
     assetPhashSchedule,
     assetDamSyncSchedule,
     viewWatchSchedule,
+    smartCategorySchedule,
     translationPollSchedule,
     memoryBackfillSchedule,
     publicationSchedule,
@@ -114,6 +119,7 @@ const main = async () => {
       createTagJob(db, { config: config.ai, model: askModel, storage, external }),
       ...createAssetJobs(db, storage, config.assets, external),
       createViewWatchJob(db),
+      createSmartCategoryJob(db),
       createConnectorJob(db, external),
       createApplyRuleJob(db),
       createAnomalyScanJob(db),

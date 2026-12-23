@@ -13,12 +13,16 @@ import {
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
+import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { RuleEditor } from './RuleEditor';
+import { cleanRule } from './ruleWords';
 import { flattenTree, subtreeIds } from './categoryTreeDraft';
 import styles from './CategoryTreesPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -183,12 +187,17 @@ export const CategoryDialog = ({
   parentId: string | null;
   categories: Category[];
   /** What an existing category is changed by; both when left out */
-  mode?: 'rename' | 'move';
+  mode?: 'rename' | 'move' | 'criteria';
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
-  const renames = mode !== 'move';
-  const moves = mode !== 'rename';
+  const renames = mode === undefined || mode === 'rename';
+  const moves = mode === undefined || mode === 'move';
+  const defines = mode === 'criteria' || (mode === undefined && !category);
+  const types = useQuery(entityTypesQuery(workspace)).data ?? [];
+  const [smart, setSmart] = useState(category?.rule != null);
+  const [draft, setDraft] = useState<CategoryRule | null>(category?.rule ?? null);
+  const rule: CategoryRule = draft ?? { entity_type_id: types[0]?.id ?? '' };
   const [label, setLabel] = useState(category?.label ?? '');
   const [parent, setParent] = useState(category?.parent_id ?? parentId ?? '');
   const { code, setCode, locked } = useCodeDraft(label, category?.code);
@@ -205,9 +214,17 @@ export const CategoryDialog = ({
         code,
         label,
         parent_id: newParent,
-        sort_order: categories.filter(item => item.parent_id === newParent).length
+        sort_order: categories.filter(item => item.parent_id === newParent).length,
+        rule: smart ? cleanRule(rule) : null
       });
       return;
+    }
+    if (defines) {
+      await api.categories.update({
+        workspace,
+        id: category.id,
+        rule: smart ? cleanRule(rule) : null
+      });
     }
     if (renames && label !== category.label) {
       await api.categories.update({ workspace, id: category.id, label });
@@ -237,7 +254,9 @@ export const CategoryDialog = ({
                 ? t('categories.renameCategory', { category: category.label })
                 : mode === 'move'
                   ? t('categories.moveCategory', { category: category.label })
-                  : category.label}
+                  : mode === 'criteria'
+                    ? t('categories.criteriaOf', { category: category.label })
+                    : category.label}
           </DialogTitle>
           <DialogDescription>{t('categories.categoriesAreForNavigationMoving')}</DialogDescription>
         </DialogHeader>
@@ -268,11 +287,28 @@ export const CategoryDialog = ({
                 </select>
               </Field>
             )}
+            {defines && (
+              <>
+                <label className={styles.inline}>
+                  <input
+                    type="checkbox"
+                    checked={smart}
+                    onChange={event => setSmart(event.target.checked)}
+                  />
+                  {t('categories.smartByCriteria')}
+                </label>
+                {smart && <RuleEditor rule={rule} onChange={setDraft} />}
+              </>
+            )}
             <FormError error={error} />
           </DialogBody>
           <Footer
             pending={save.isPending}
-            disabled={label.trim() === '' || (!category && code === '')}
+            disabled={
+              (renames && label.trim() === '') ||
+              (!category && code === '') ||
+              (smart && defines && rule.entity_type_id === '')
+            }
             submitLabel={category ? t('common.save') : t('common.create')}
             onClose={onClose}
           />

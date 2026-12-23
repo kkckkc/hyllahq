@@ -59,14 +59,40 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
   }
 
   async createCategory(category: CategoryDb) {
-    await this.sql`INSERT INTO category ${this.sql(category)}`.catch(normalizePostgresError);
+    await this.sql`INSERT INTO category ${this.sql(this.row(category))}`.catch(
+      normalizePostgresError
+    );
+  }
+
+  /** The category as a row, with the rule as JSON. */
+  private row(category: CategoryDb) {
+    return {
+      ...category,
+      rule: category.rule === null ? null : this.sql.json(category.rule as postgres.JSONValue)
+    };
   }
 
   async updateCategory(category: CategoryDb) {
+    const { rule } = this.row(category);
     await this.sql`
-      UPDATE category SET label = ${category.label}, sort_order = ${category.sort_order}
+      UPDATE category SET label = ${category.label}, sort_order = ${category.sort_order},
+        rule = ${rule}
       WHERE workspace_id = ${category.workspace_id} AND id = ${category.id}
     `.catch(normalizePostgresError);
+  }
+
+  async listSmartCategories(workspaceId: string) {
+    return await this.sql<CategoryDb[]>`
+      SELECT * FROM category WHERE workspace_id = ${workspaceId} AND rule IS NOT NULL
+      ORDER BY tree_code, id
+    `.catch(normalizePostgresError);
+  }
+
+  async listSmartWorkspaceIds() {
+    const rows = await this.sql<{ workspace_id: string }[]>`
+      SELECT DISTINCT workspace_id FROM category WHERE rule IS NOT NULL
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.workspace_id);
   }
 
   async moveCategory(workspaceId: string, id: string, parentId: string | null) {
@@ -132,7 +158,7 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
     // Parameters of one statement are limited, so large taxonomies are written in batches
     for (let start = 0; start < categories.length; start += 1000) {
       await this.sql`
-        INSERT INTO category ${this.sql(categories.slice(start, start + 1000))}
+        INSERT INTO category ${this.sql(categories.slice(start, start + 1000).map(c => this.row(c)))}
         ON CONFLICT (workspace_id, id) DO UPDATE SET
           parent_id = excluded.parent_id, label = excluded.label,
           sort_order = excluded.sort_order, retired_at = excluded.retired_at
