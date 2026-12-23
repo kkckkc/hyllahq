@@ -133,7 +133,7 @@ test('hides the filters of one record type only', async ({ page }) => {
   await expect(filters).toHaveCount(0);
 });
 
-test('previews bulk find and replace with the selected channel scope', async ({ page }) => {
+test('previews bulk find and replace with the channel chosen in the header', async ({ page }) => {
   const base = '/api/workspaces/default';
   await expect(page).toHaveURL(/\/catalog\/[^/]+$/);
   const entityTypeId = new URL(page.url()).pathname.split('/').at(-1);
@@ -164,39 +164,31 @@ test('previews bulk find and replace with the selected channel scope', async ({ 
   try {
     await page.getByLabel('Search records').fill(title);
     await page.getByRole('checkbox', { name: `Select ${title}`, exact: true }).click();
-    await page.getByRole('button', { name: 'Bulk action' }).click();
     const dialog = page.getByRole('dialog', { name: 'Bulk action' });
-    await dialog.getByRole('button', { name: 'Find & replace' }).click();
-    await dialog.getByRole('textbox', { name: 'Find', exact: true }).fill('Old');
-
-    const channel = dialog.getByRole('combobox', { name: 'Content for' });
     const previewChannels = async () => {
+      await page.getByRole('button', { name: 'Bulk action' }).click();
+      await dialog.getByRole('button', { name: 'Find & replace' }).click();
+      await dialog.getByRole('textbox', { name: 'Find', exact: true }).fill('Old');
       const response = page.waitForResponse('**/bulk-actions/preview');
       await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
       const preview = await response;
       expect(preview.ok()).toBe(true);
       const { samples } = (await preview.json()) as { samples: { channel: string }[] };
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
       return samples.map(sample => sample.channel).sort();
     };
 
-    await expect(channel).toHaveText('Everything: shared, catalogs and channels');
     expect(await previewChannels()).toEqual(['*', 'print', 'web']);
 
-    await channel.click();
-    await page.getByRole('option', { name: 'Shared', exact: true }).click();
-    await expect(channel).toHaveText('Shared');
-    expect(await previewChannels()).toEqual(['*']);
-
-    await channel.click();
+    await page.getByRole('combobox', { name: 'Channel' }).click();
     await page.getByRole('option', { name: 'Web shop' }).click();
-    await expect(channel).toHaveText('Web shop');
     expect(await previewChannels()).toEqual(['web']);
   } finally {
     expect((await page.request.delete(`${base}/entities/${id}`)).ok()).toBe(true);
   }
 });
 
-test('starts bulk find and replace with the grid channel', async ({ page }) => {
+test('shows the grid channel in the bulk action dialog', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Select all on this page' }).check();
   await page.getByRole('button', { name: 'Bulk edit', exact: true }).click();
   const gridChannel = page.getByRole('combobox', { name: 'Content for' });
@@ -207,15 +199,13 @@ test('starts bulk find and replace with the grid channel', async ({ page }) => {
   };
 
   await openFindReplace();
-  await expect(dialog.getByRole('combobox', { name: 'Content for' })).toHaveText(
-    'Everything: shared, catalogs and channels'
-  );
+  await expect(dialog).toContainText('Shared');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
 
   await gridChannel.click();
   await page.getByRole('option', { name: 'Web shop' }).click();
   await openFindReplace();
-  await expect(dialog.getByRole('combobox', { name: 'Content for' })).toHaveText('Web shop');
+  await expect(dialog).toContainText('Web shop');
 });
 
 test('sets content for a catalog, which its channels show', async ({ page, browser }) => {

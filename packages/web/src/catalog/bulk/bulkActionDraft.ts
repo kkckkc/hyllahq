@@ -4,16 +4,24 @@ import type { BulkActionInput } from '@hyllahq/api-types/bulkActionsContract';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { changeFromDraft, draftFromValue, type ValueDraft, valueCell } from '../valueDraft';
 
-export type BulkActionType = BulkActionInput['type'];
+/** Set value (all values or only empty ones) or find and replace. */
+export type BulkActionType = 'set' | 'find_replace';
 
-/** The choice of every locale or text attribute in find and replace. */
-export const EVERY = 'every';
+/** Where the change lands: the locale and content scope chosen in the header. */
+export type BulkContext = {
+  /** Undefined or empty while no locale is chosen, which find and replace takes as every locale */
+  locale?: string | undefined;
+  /** Undefined while no scope is chosen, which find and replace takes as everyone's values */
+  scope?: ContentScope | undefined;
+};
 
 export type BulkDraft = {
   type: BulkActionType;
-  /** For set value and fill empty */
+  /** For set value */
   attributeId: string;
   value: ValueDraft | null;
+  /** Set only where no value shows yet, instead of replacing */
+  onlyEmpty: boolean;
   includeOverrides: boolean;
   /** For find and replace; every text attribute when empty */
   findIn: string;
@@ -21,24 +29,19 @@ export type BulkDraft = {
   replace: string;
   matchCase: boolean;
   wholeValue: boolean;
-  /** A locale code, or `EVERY` for all locales */
-  locale: string;
-  /** Whose values: undefined while not chosen, which find and replace takes as everyone's */
-  scope: ContentScope | undefined;
 };
 
-export const emptyDraft = (locale: string, scope?: ContentScope): BulkDraft => ({
+export const emptyDraft = (): BulkDraft => ({
   type: 'set',
   attributeId: '',
   value: null,
+  onlyEmpty: false,
   includeOverrides: false,
   findIn: '',
   find: '',
   replace: '',
   matchCase: false,
-  wholeValue: false,
-  locale,
-  scope
+  wholeValue: false
 });
 
 export const isTextAttribute = (attribute: Attribute) =>
@@ -62,7 +65,8 @@ const scopeFilter = (scope: ContentScope | undefined) => {
 /** The action the form describes, or null while something is missing. */
 export const actionOf = (
   draft: BulkDraft,
-  attributes: readonly Attribute[]
+  attributes: readonly Attribute[],
+  { locale, scope }: BulkContext
 ): BulkActionInput | null => {
   if (draft.type === 'find_replace') {
     const ids = draft.findIn
@@ -72,8 +76,8 @@ export const actionOf = (
     return {
       type: 'find_replace',
       attribute_ids: ids,
-      ...(draft.locale === EVERY ? {} : { locales: [draft.locale] }),
-      ...scopeFilter(draft.scope),
+      ...(locale ? { locales: [locale] } : {}),
+      ...scopeFilter(scope),
       find: draft.find,
       replace: draft.replace,
       match_case: draft.matchCase,
@@ -84,15 +88,11 @@ export const actionOf = (
   if (!attribute) return null;
   const change = changeFromDraft(attribute, valueDraftOf(attribute, draft));
   if (change.action === 'clear') return null;
-  const cell = valueCell(
-    attribute,
-    draft.locale === EVERY ? unscoped : draft.locale,
-    draft.scope ?? sharedScope
-  );
+  const cell = valueCell(attribute, locale || unscoped, scope ?? sharedScope);
   // A localized attribute needs a locale of its own
   if (attribute.localizable && cell.locale === '*') return null;
   const target = { attribute_id: attribute.id, ...cell, value: change.value };
-  return draft.type === 'set'
+  return !draft.onlyEmpty
     ? {
         type: 'set',
         ...target,

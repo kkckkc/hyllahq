@@ -591,11 +591,11 @@
       pass are saved, each as one version; records that fail stay in the grid with their messages.
 
     - @id:hh.catalog.bulk-actions
-      Users who may edit records can set a value, fill empty values, or find and replace across records ticked in the
-      list or grid, or everything the list's filters match, with their variants. Fill empty skips records that already
-      display a value through a locale or channel fallback. For attributes that vary by channel, find and replace can
-      target every value, only shared values, or only values stored for a named catalog or channel. A preview shows
-      sample values before and after and what is skipped, such as values owned by another source. The change runs as a
+      Users who may edit records can set a value on, or find and replace text across, records ticked in the list or
+      grid, or everything the list's filters match, with their variants. The action runs for the locale and channel
+      chosen in the list's header or the grid. Set value either replaces existing values or sets only where no value
+      shows, so records that display one through a locale or channel fallback are skipped. A preview shows sample
+      values before and after and what is skipped, such as values owned by another source. The change runs as a
       background job that tells the user in their inbox when it is done.
       - @id:hh.catalog.bulk-actions.undo
         All changes of one bulk action can be reviewed together and undone for as long as the job is retained.
