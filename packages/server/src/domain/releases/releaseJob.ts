@@ -93,11 +93,13 @@ const capture = async (
     ) {
       continue;
     }
+    const extras = await exportExtras(db, shaping, entity.id, root);
+    if (extras.missing_category) continue;
     exported.push({
       entity_id: entity.id,
       level: depth,
       values: await exportEntityValues(db, shaping, entity.id),
-      ...(await exportExtras(db, shaping, entity.id, root))
+      ...extras
     });
     included.add(root);
     rootsByEntity.set(entity.id, root);

@@ -60,6 +60,14 @@ export const categoryMappingsQuery = (workspace: string) =>
     queryFn: () => api.categoryMappings.list({ workspace })
   });
 
+/** Where each channel places a category. Kept with the record searches, as it counts records. */
+export const channelMappingsQuery = (workspace: string, id: string) =>
+  queryOptions({
+    queryKey: ['entities', 'search', workspace, 'channelMappings', id],
+    queryFn: () => api.categoryMappings.byChannel({ workspace, id }),
+    staleTime: 0
+  });
+
 export const taxonomyUpdatesQuery = (workspace: string, tree: string) =>
   queryOptions({
     queryKey: ['taxonomyUpdates', workspace, tree],

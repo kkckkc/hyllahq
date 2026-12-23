@@ -131,6 +131,9 @@ export const channels: Translation<typeof en.channels> = {
     'En kanal är en plats som katalogen publiceras till, till exempel en webbutik eller en tryckt katalog, med egna språk, valutor, fältnamn och egen syn på varianterna.',
   nonePublishesTheWholeWorkspace: 'Ingen, publicerar hela arbetsytan',
   addLocalesFirst: 'Lägg till språk först',
+  requiresCategory: 'Kräver en kategori',
+  requiresCategoryHint:
+    'Poster utan kategori hålls tillbaka. En leverans som ersätter allt kanalen har, till exempel ett flöde, tar också bort dem som skickats tidigare.',
   noCategoryTrees: 'Inga kategoriträd',
   addCategoryTree: 'Lägg till kategoriträd',
   variantLevelPublishedBlankFor: 'Publicerad variantnivå (tomt för roten, 0 och uppåt)',

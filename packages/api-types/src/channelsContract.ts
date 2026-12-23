@@ -103,6 +103,11 @@ export const channelSchema = z.object({
   category_trees: z
     .array(channelTreeSchema)
     .describe('The category trees the channel uses; a tree can serve several channels'),
+  requires_category: z
+    .boolean()
+    .describe(
+      'Whether records without a category are held back: the one in the imported taxonomy the channel classifies by or, without such a taxonomy, one in a navigation tree'
+    ),
   syndication_level: z
     .number()
     .int()
@@ -141,6 +146,18 @@ export const exportedEntitySchema = z.object({
     .optional()
     .describe(
       "The record's category in the imported taxonomy the channel classifies by, when it has one"
+    ),
+  navigation_categories: z
+    .array(
+      z.object({
+        tree_code: z.string(),
+        code: z.string(),
+        path: z.array(z.string())
+      })
+    )
+    .optional()
+    .describe(
+      "The record's places in the navigation trees of the channel, set on the record or mapped from its categories, when it has any"
     )
 });
 
@@ -182,6 +199,7 @@ export const channelsContract = {
           catalog_code: z.string().min(1).nullable().default(null),
           locale_codes: z.array(z.string().min(1)).default([]),
           category_trees: z.array(channelTreeSchema).default([]),
+          requires_category: z.boolean().default(false),
           syndication_level: syndicationLevel.default(null),
           currency_codes: currencyCodes.default([]),
           attribute_mappings: attributeMappings.default([]),
@@ -204,6 +222,7 @@ export const channelsContract = {
           catalog_code: z.string().min(1).nullable().optional(),
           locale_codes: z.array(z.string().min(1)).optional(),
           category_trees: z.array(channelTreeSchema).optional(),
+          requires_category: z.boolean().optional(),
           syndication_level: syndicationLevel.optional(),
           currency_codes: currencyCodes.optional(),
           attribute_mappings: attributeMappings.optional(),
@@ -228,7 +247,7 @@ export const channelsContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/channels/{channel}/export',
         description:
-          'Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in'
+          'Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in. A channel that requires a category leaves out the records without one'
       })
       .input(channelParams.extend({ locale: z.string().min(1).default('') }))
       .output(z.array(exportedEntitySchema)),

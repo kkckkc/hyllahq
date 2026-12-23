@@ -12,7 +12,7 @@ export type ReadinessStatus = z.infer<typeof readinessStatusSchema>;
  * rule_warning: a value breaks a rule that only warns; asset_rule: the assets do not meet a rule
  * of the channel; alt_text: an image lacks alt text; document: a required document is missing,
  * expired or expires soon; rejected: the channel refused the record; archived_component: a bundle
- * or kit holds an archived record.
+ * or kit holds an archived record; category: the channel requires a category and the record has none.
  */
 export const READINESS_ISSUE_CODES = [
   'required',
@@ -23,7 +23,8 @@ export const READINESS_ISSUE_CODES = [
   'alt_text',
   'document',
   'rejected',
-  'archived_component'
+  'archived_component',
+  'category'
 ] as const;
 export const readinessIssueCodeSchema = z.enum(READINESS_ISSUE_CODES);
 export type ReadinessIssueCode = z.infer<typeof readinessIssueCodeSchema>;
@@ -94,7 +95,10 @@ export const channelReadinessSchema = z.object({
     .array(z.object({ entity_id: z.string(), status: readinessStatusSchema }))
     .describe('The records the channel is sent: the variants at its level, or the record itself'),
   issues: z.array(readinessIssueSchema).describe('Blocking issues first'),
-  passed: z.number().int().describe('Required values, alt texts and asset rules that are met')
+  passed: z
+    .number()
+    .int()
+    .describe('Required values, categories, alt texts and asset rules that are met')
 });
 export type ChannelReadiness = z.infer<typeof channelReadinessSchema>;
 

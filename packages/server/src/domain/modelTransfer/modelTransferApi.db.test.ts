@@ -272,6 +272,41 @@ describe('copying the model between workspaces', () => {
     expect((await preview('target', document)).changes).toEqual([]);
   });
 
+  it('carries navigation placements and the category requirement, which older documents keep', async () => {
+    await post('default', '/category-trees', { code: 'own', label: 'Own' });
+    await post('default', '/category-trees', { code: 'site', label: 'Site' });
+    const jackets = await post('default', '/category-trees/own/categories', {
+      code: 'jackets',
+      label: 'Jackets'
+    });
+    const targets = [];
+    for (const code of ['men', 'women']) {
+      targets.push(
+        (await post('default', '/category-trees/site/categories', { code, label: code })).id
+      );
+    }
+    await send('PUT', `/workspaces/default/categories/${jackets.id}/navigation-mappings/site`, {
+      target_ids: targets
+    });
+    await post('default', '/channels', {
+      code: 'shop',
+      label: 'Shop',
+      category_trees: [{ tree_code: 'site', role: 'navigation' }],
+      requires_category: true
+    });
+    const document = await exportOf('default');
+    expect(document.navigation_mappings).toEqual([
+      { tree: 'own', category: 'jackets', target_tree: 'site', targets: ['men', 'women'] }
+    ]);
+    expect((await apply('target', document)).applied).toBe(true);
+    const target = await exportOf('target');
+    expect(target.navigation_mappings).toEqual(document.navigation_mappings);
+    expect(target.channels![0]!.requires_category).toBe(true);
+    delete document.navigation_mappings;
+    delete document.channels![0]!.requires_category;
+    expect((await preview('target', document)).changes).toEqual([]);
+  });
+
   it('carries channel generation settings by attribute code and preserves settings omitted by older documents', async () => {
     await post('default', '/attributes', {
       code: 'title',

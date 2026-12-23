@@ -30,7 +30,10 @@ export type ResolverData = {
 };
 
 /** The nearest category at or above one that is mapped, and how deep the start is. */
-const mappedAbove = (data: ResolverData, start: SourceCategory) => {
+export const mappedAbove = (
+  data: Pick<ResolverData, 'categories'> & { mappings: ReadonlyMap<string, unknown> },
+  start: SourceCategory
+) => {
   let from: SourceCategory | undefined;
   let depth = 0;
   const seen = new Set<string>();
@@ -78,4 +81,34 @@ export const resolveCategory = (
     }
   }
   return null;
+};
+
+export type NavigationData = Pick<ResolverData, 'categories' | 'placements'> & {
+  /** The navigation tree, one edited here. */
+  treeCode: string;
+  /** The categories of the tree each mapped category is placed in. */
+  mappings: ReadonlyMap<string, readonly string[]>;
+};
+
+/**
+ * The categories of a navigation tree a record is in: those it is placed in and those its other
+ * categories are mapped to, or else its parent's. `chain` is the record and its parent variants,
+ * nearest first.
+ */
+export const resolveNavigation = (data: NavigationData, chain: readonly string[]): string[] => {
+  for (const id of chain) {
+    const found = new Set<string>();
+    for (const categoryId of data.placements.get(id) ?? []) {
+      const category = data.categories.get(categoryId);
+      if (!category) continue;
+      if (category.treeCode === data.treeCode) {
+        found.add(categoryId);
+        continue;
+      }
+      const mapped = mappedAbove(data, category);
+      for (const target of mapped ? data.mappings.get(mapped.from.id)! : []) found.add(target);
+    }
+    if (found.size > 0) return [...found];
+  }
+  return [];
 };

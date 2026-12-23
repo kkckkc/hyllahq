@@ -8,7 +8,8 @@ import { isViewable } from '../workspace/recordAccess';
 
 /**
  * What a channel exports at its syndication level, for what the access can see. `locale` is `''`
- * for none. With `rootIds`, only of those products. Throws an API error when the access reaches no values of the locale.
+ * for none. With `rootIds`, only of those products. Records
+ * without a category the channel requires are included, marked with `missing_category`. Throws an API error when the access reaches no values of the locale.
  */
 export const exportChannel = async (
   db: DatabaseAdapter,

@@ -28552,6 +28552,408 @@
         }
       }
     },
+    "/workspaces/{workspace}/categories/{id}/channel-mappings": {
+      "get": {
+        "operationId": "categoryMappings.byChannel",
+        "description": "Where each channel places the products of an own category, and how many it holds back\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "channel": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "requires_category": {
+                        "type": "boolean"
+                      },
+                      "held_back": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The products in the category or below it that the channel holds back as they have no category, as far as the user may see; 0 when the channel requires none"
+                      },
+                      "classification": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "tree_code": {
+                                "type": "string"
+                              },
+                              "tree_label": {
+                                "type": "string"
+                              },
+                              "target": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "tree_code": {
+                                        "type": "string"
+                                      },
+                                      "external_id": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "path": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "retired": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "tree_code",
+                                      "external_id",
+                                      "path",
+                                      "retired"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "from": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "tree_code": {
+                                        "type": "string"
+                                      },
+                                      "external_id": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "path": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "retired": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "tree_code",
+                                      "external_id",
+                                      "path",
+                                      "retired"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The category above whose mapping is inherited; null for its own"
+                              }
+                            },
+                            "required": [
+                              "tree_code",
+                              "tree_label",
+                              "target",
+                              "from"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The imported taxonomy the channel classifies by"
+                      },
+                      "navigation": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "tree_code": {
+                              "type": "string"
+                            },
+                            "tree_label": {
+                              "type": "string"
+                            },
+                            "mappable": {
+                              "type": "boolean",
+                              "description": "False for the tree the category is in itself, and for the master taxonomy, where records are placed directly"
+                            },
+                            "targets": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "tree_code": {
+                                    "type": "string"
+                                  },
+                                  "external_id": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "path": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "retired": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "tree_code",
+                                  "external_id",
+                                  "path",
+                                  "retired"
+                                ]
+                              }
+                            },
+                            "from": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "tree_code": {
+                                      "type": "string"
+                                    },
+                                    "external_id": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "path": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "retired": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "tree_code",
+                                    "external_id",
+                                    "path",
+                                    "retired"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The category above whose placements are inherited; null for its own"
+                            }
+                          },
+                          "required": [
+                            "tree_code",
+                            "tree_label",
+                            "mappable",
+                            "targets",
+                            "from"
+                          ]
+                        },
+                        "description": "The navigation trees of the channel"
+                      }
+                    },
+                    "required": [
+                      "channel",
+                      "label",
+                      "requires_category",
+                      "held_back",
+                      "classification",
+                      "navigation"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/categories/{id}/navigation-mappings/{tree}": {
+      "put": {
+        "operationId": "categoryMappings.setNavigation",
+        "description": "Places an own category in categories of a channel tree, instead of where it was. None removes it from the tree\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tree",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target_ids": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "target_ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "targets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "tree_code": {
+                            "type": "string"
+                          },
+                          "external_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "path": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "retired": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tree_code",
+                          "external_id",
+                          "path",
+                          "retired"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "targets"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entities/{id}/channel-categories": {
       "get": {
         "operationId": "channelCategories.list",
@@ -58713,6 +59115,10 @@
                         },
                         "description": "The category trees the channel uses; a tree can serve several channels"
                       },
+                      "requires_category": {
+                        "type": "boolean",
+                        "description": "Whether records without a category are held back: the one in the imported taxonomy the channel classifies by or, without such a taxonomy, one in a navigation tree"
+                      },
                       "syndication_level": {
                         "anyOf": [
                           {
@@ -58980,6 +59386,7 @@
                       "catalog_code",
                       "locale_codes",
                       "category_trees",
+                      "requires_category",
                       "syndication_level",
                       "currency_codes",
                       "attribute_mappings",
@@ -59065,6 +59472,10 @@
                       ]
                     },
                     "default": []
+                  },
+                  "requires_category": {
+                    "type": "boolean",
+                    "default": false
                   },
                   "syndication_level": {
                     "anyOf": [
@@ -59393,6 +59804,10 @@
                       },
                       "description": "The category trees the channel uses; a tree can serve several channels"
                     },
+                    "requires_category": {
+                      "type": "boolean",
+                      "description": "Whether records without a category are held back: the one in the imported taxonomy the channel classifies by or, without such a taxonomy, one in a navigation tree"
+                    },
                     "syndication_level": {
                       "anyOf": [
                         {
@@ -59660,6 +60075,7 @@
                     "catalog_code",
                     "locale_codes",
                     "category_trees",
+                    "requires_category",
                     "syndication_level",
                     "currency_codes",
                     "attribute_mappings",
@@ -59746,6 +60162,9 @@
                         "role"
                       ]
                     }
+                  },
+                  "requires_category": {
+                    "type": "boolean"
                   },
                   "syndication_level": {
                     "anyOf": [
@@ -60065,6 +60484,10 @@
                       },
                       "description": "The category trees the channel uses; a tree can serve several channels"
                     },
+                    "requires_category": {
+                      "type": "boolean",
+                      "description": "Whether records without a category are held back: the one in the imported taxonomy the channel classifies by or, without such a taxonomy, one in a navigation tree"
+                    },
                     "syndication_level": {
                       "anyOf": [
                         {
@@ -60332,6 +60755,7 @@
                     "catalog_code",
                     "locale_codes",
                     "category_trees",
+                    "requires_category",
                     "syndication_level",
                     "currency_codes",
                     "attribute_mappings",
@@ -60389,7 +60813,7 @@
     "/workspaces/{workspace}/channels/{channel}/export": {
       "get": {
         "operationId": "channels.export",
-        "description": "Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in\n\nAccess: `data.view` in the workspace.",
+        "description": "Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Each record uses its effective catalog membership. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in. A channel that requires a category leaves out the records without one\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -60478,6 +60902,32 @@
                           "path"
                         ],
                         "description": "The record's category in the imported taxonomy the channel classifies by, when it has one"
+                      },
+                      "navigation_categories": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "tree_code": {
+                              "type": "string"
+                            },
+                            "code": {
+                              "type": "string"
+                            },
+                            "path": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "tree_code",
+                            "code",
+                            "path"
+                          ]
+                        },
+                        "description": "The record's places in the navigation trees of the channel, set on the record or mapped from its categories, when it has any"
                       }
                     },
                     "required": [
@@ -69314,7 +69764,8 @@
                                           "alt_text",
                                           "document",
                                           "rejected",
-                                          "archived_component"
+                                          "archived_component",
+                                          "category"
                                         ],
                                         "type": "string"
                                       },
@@ -82023,7 +82474,8 @@
                                     "alt_text",
                                     "document",
                                     "rejected",
-                                    "archived_component"
+                                    "archived_component",
+                                    "category"
                                   ],
                                   "type": "string"
                                 },
@@ -82248,7 +82700,7 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "Required values, alt texts and asset rules that are met"
+                            "description": "Required values, categories, alt texts and asset rules that are met"
                           }
                         },
                         "required": [
@@ -117533,6 +117985,10 @@
                               ]
                             }
                           },
+                          "requires_category": {
+                            "type": "boolean",
+                            "description": "Left out keeps the setting of the workspace"
+                          },
                           "syndication_level": {
                             "anyOf": [
                               {
@@ -117964,6 +118420,45 @@
                           "category",
                           "target_tree",
                           "target"
+                        ]
+                      }
+                    },
+                    "navigation_mappings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tree": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "category": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "target_tree": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "targets": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "description": "The codes of the categories it is placed in"
+                          }
+                        },
+                        "required": [
+                          "tree",
+                          "category",
+                          "target_tree",
+                          "targets"
                         ]
                       }
                     },
@@ -119582,6 +120077,10 @@
                                 ]
                               }
                             },
+                            "requires_category": {
+                              "type": "boolean",
+                              "description": "Left out keeps the setting of the workspace"
+                            },
                             "syndication_level": {
                               "anyOf": [
                                 {
@@ -120013,6 +120512,45 @@
                             "category",
                             "target_tree",
                             "target"
+                          ]
+                        }
+                      },
+                      "navigation_mappings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "tree": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "category": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "target_tree": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "targets": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "description": "The codes of the categories it is placed in"
+                            }
+                          },
+                          "required": [
+                            "tree",
+                            "category",
+                            "target_tree",
+                            "targets"
                           ]
                         }
                       },
@@ -120760,6 +121298,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -120825,6 +121364,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -120868,6 +121408,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -121828,6 +122369,10 @@
                                 ]
                               }
                             },
+                            "requires_category": {
+                              "type": "boolean",
+                              "description": "Left out keeps the setting of the workspace"
+                            },
                             "syndication_level": {
                               "anyOf": [
                                 {
@@ -122259,6 +122804,45 @@
                             "category",
                             "target_tree",
                             "target"
+                          ]
+                        }
+                      },
+                      "navigation_mappings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "tree": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "category": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "target_tree": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "targets": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "description": "The codes of the categories it is placed in"
+                            }
+                          },
+                          "required": [
+                            "tree",
+                            "category",
+                            "target_tree",
+                            "targets"
                           ]
                         }
                       },
@@ -123016,6 +123600,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -123081,6 +123666,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -123124,6 +123710,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -124058,6 +124645,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -124123,6 +124711,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -124166,6 +124755,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -124645,6 +125235,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -124710,6 +125301,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -124753,6 +125345,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -130890,6 +131483,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -130955,6 +131549,7 @@
                               "category_trees",
                               "categories",
                               "category_mappings",
+                              "navigation_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",

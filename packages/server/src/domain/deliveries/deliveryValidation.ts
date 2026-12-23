@@ -18,16 +18,29 @@ const isEmpty = (value: unknown) =>
 
 const valueType = (value: unknown) => (Array.isArray(value) ? 'array' : typeof value);
 
+/**
+ * Tells the records that keep to the rules from those that do not, or that lack the category the
+ * channel requires.
+ */
 export const validateDelivery = (
   entities: ExportedEntity[],
   rules: readonly DeliveryValidationRule[]
 ) => {
-  if (rules.length === 0) return { accepted: entities, rejections: [], rejectedRecords: 0 };
+  if (rules.length === 0 && !entities.some(entity => entity.missing_category)) {
+    return { accepted: entities, rejections: [], rejectedRecords: 0 };
+  }
 
   const accepted: ExportedEntity[] = [];
   const rejections: DeliveryRejection[] = [];
   for (const entity of entities) {
     const before = rejections.length;
+    if (entity.missing_category) {
+      rejections.push({
+        entity_id: entity.entity_id,
+        field: 'category',
+        reason: { code: 'required' }
+      });
+    }
     for (const rule of rules) {
       const { field } = rule;
       const value = Object.hasOwn(entity.values, field) ? entity.values[field] : undefined;

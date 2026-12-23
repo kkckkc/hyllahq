@@ -126,6 +126,9 @@ export const channels = {
     'A channel is a place the catalogue is published to, such as a web shop or a print catalogue, with its own locales, currencies, field names and view of the variants.',
   nonePublishesTheWholeWorkspace: 'None, publishes the whole workspace',
   addLocalesFirst: 'Add locales first',
+  requiresCategory: 'Requires a category',
+  requiresCategoryHint:
+    'Records without a category are held back. A delivery that replaces everything the channel has, such as a feed, also drops those sent before.',
   noCategoryTrees: 'No category trees',
   addCategoryTree: 'Add category tree',
   variantLevelPublishedBlankFor: 'Variant level published (blank for the root, 0 and up)',

@@ -9,6 +9,8 @@ import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { etimRelease } from '@hyllahq/server/domain/categories/taxonomy/etimFixture';
 import { createTaxonomyImportJob } from '@hyllahq/server/domain/categories/taxonomy/taxonomyImportJob';
+import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
+import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createJobServer } from './worker';
 
@@ -61,7 +63,7 @@ const json = async <T = Json>(method: string, path: string, body?: unknown, stat
 const runJobs = async () => {
   const server = createJobServer({
     db,
-    definitions: [createTaxonomyImportJob(db)],
+    definitions: [createTaxonomyImportJob(db), createDeliveryJob(db, config), createReleaseJob(db)],
     id: 'worker',
     name: 'Worker',
     maxConcurrency: 1,
@@ -267,6 +269,77 @@ describe('external taxonomies', () => {
     ).toEqual({ mappings: 1, records: 1 });
     expect(await json('GET', '/category-trees/google/updates')).toMatchObject([{ open: 0 }]);
     expect(await exported()).toEqual({ [variant]: '8' });
+  });
+
+  it('holds back what lacks a required category from exports, deliveries and releases', async () => {
+    await importFile(V1);
+    const coats = await find('coats');
+    const jackets = await own('jackets');
+    await json('POST', `/entities/${product}/categories`, { category_id: jackets });
+    const [entity] = await db.entities.getEntities('default', [product]);
+    const bare = await json('POST', '/entities', { entity_type_id: entity!.entity_type_id });
+    await json('POST', '/channels', { code: 'web', label: 'Web', requires_category: true }, 400);
+    await json('POST', '/channels', {
+      code: 'web',
+      label: 'Web',
+      syndication_level: 1,
+      category_trees: [{ tree_code: 'google', role: 'classification' }]
+    });
+    expect(await exported()).toEqual({ [variant]: undefined, [bare['id']]: undefined });
+
+    await json('PATCH', '/channels/web', { requires_category: true });
+    await json('PATCH', '/channels/web', { category_trees: [] }, 400);
+    expect(await exported()).toEqual({});
+    const rowOf = async () =>
+      (await json<Json[]>('GET', `/categories/${jackets}/channel-mappings`))[0]!;
+    expect(await rowOf()).toMatchObject({
+      channel: 'web',
+      requires_category: true,
+      held_back: 1,
+      classification: { tree_code: 'google', target: null, from: null }
+    });
+    const readiness = async () =>
+      (await json<Json>('GET', `/entities/${product}/readiness`))['channels'][0] as Json;
+    expect(await readiness()).toMatchObject({
+      status: 'blocked',
+      issues: [{ code: 'category', severity: 'blocking', entity_ids: [variant] }]
+    });
+
+    await json('PUT', `/categories/${jackets}/mappings/google`, { target_id: coats['id'] });
+    expect(await exported()).toEqual({ [variant]: '3' });
+    expect(await rowOf()).toMatchObject({
+      held_back: 0,
+      classification: { target: { external_id: '3' }, from: null }
+    });
+    expect((await readiness())['issues']).toEqual([]);
+
+    const target = await json('POST', '/channels/web/deliveries', {
+      name: 'Download',
+      method: 'file',
+      locale: ''
+    });
+    const path = `/channels/web/deliveries/${target['id']}/runs`;
+    await json('POST', `/channels/web/deliveries/${target['id']}/run`, {});
+    // A release takes active records only
+    for (const row of await db.entities.getEntities('default', [product, variant, bare['id']])) {
+      await db.entities.updateEntity({ ...row, status: 'active' });
+    }
+    const release = await json('POST', '/channels/web/releases', {
+      name: 'First',
+      locale: '',
+      selection: { entity_type_id: entity!.entity_type_id, ids: [product, bare['id']] }
+    });
+    await runJobs();
+    await runJobs();
+    const [run] = await json<Json[]>('GET', path);
+    expect(run).toMatchObject({ status: 'succeeded', records: 1, rejected_records: 1 });
+    const file = await json<Json[]>('GET', `${path}/${run!['id']}/file`);
+    expect(file.map(row => row['entity_id'])).toEqual([variant]);
+    expect(await json('GET', `/channels/web/releases/${release['id']}`)).toMatchObject({
+      status: 'ready',
+      records: 1,
+      excluded_products: 1
+    });
   });
 
   it('carries the mappings, but not the taxonomy, with the model', async () => {

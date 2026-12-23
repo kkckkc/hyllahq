@@ -216,8 +216,8 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
 
   async createChannel(channel: ChannelDb) {
     this.run(
-      `INSERT INTO channel (workspace_id, code, label, catalog_code, syndication_level, created_at, content_generation)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO channel (workspace_id, code, label, catalog_code, syndication_level, created_at, content_generation, requires_category)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         channel.workspace_id,
         channel.code,
@@ -225,7 +225,8 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
         channel.catalog_code,
         channel.syndication_level,
         channel.created_at.toISOString(),
-        channel.content_generation == null ? null : JSON.stringify(channel.content_generation)
+        channel.content_generation == null ? null : JSON.stringify(channel.content_generation),
+        channel.requires_category ? 1 : 0
       ]
     );
     for (const localeCode of new Set(channel.locale_codes)) {
@@ -253,10 +254,12 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       | 'attribute_mappings'
       | 'templates'
       | 'content_generation'
+      | 'requires_category'
     >
   ) {
     const result = this.run(
-      `UPDATE channel SET label = ?, catalog_code = ?, syndication_level = ?, content_generation = CASE WHEN ? THEN ? ELSE content_generation END
+      `UPDATE channel SET label = ?, catalog_code = ?, syndication_level = ?, content_generation = CASE WHEN ? THEN ? ELSE content_generation END,
+         requires_category = COALESCE(?, requires_category)
        WHERE workspace_id = ? AND code = ?`,
       [
         changes.label,
@@ -264,6 +267,7 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
         changes.syndication_level,
         changes.content_generation !== undefined ? 1 : 0,
         changes.content_generation == null ? null : JSON.stringify(changes.content_generation),
+        changes.requires_category === undefined ? null : Number(changes.requires_category),
         workspaceId,
         code
       ]
@@ -400,6 +404,7 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       label: row['label'] as string,
       catalog_code: (row['catalog_code'] as string | null) ?? null,
       syndication_level: (row['syndication_level'] as number | null) ?? null,
+      requires_category: row['requires_category'] === 1,
       content_generation:
         row['content_generation'] == null ? null : JSON.parse(row['content_generation'] as string),
       locale_codes: links.filter(link => link.channel_code === row['code']).map(l => l.locale_code),

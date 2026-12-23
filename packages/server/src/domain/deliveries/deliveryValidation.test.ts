@@ -51,6 +51,16 @@ it('treats missing own values, null, whitespace and empty lists as empty', () =>
   expect(result.rejections.every(issue => issue.reason.code === 'required')).toBe(true);
 });
 
+it('rejects a record without the category its channel requires, also without rules', () => {
+  const kept = row('kept', { title: 'Bike' });
+  const held = { ...row('held', { title: 'Bike' }), missing_category: true as const };
+  expect(validateDelivery([kept, held], [])).toEqual({
+    accepted: [kept],
+    rejections: [{ entity_id: 'held', field: 'category', reason: { code: 'required' } }],
+    rejectedRecords: 1
+  });
+});
+
 it('distinguishes lists from objects and handles targets without any rules', () => {
   const entities = [row('a', { categories: ['one'], price: { amount: 1 } })];
   expect(validateDelivery(entities, []).accepted).toBe(entities);

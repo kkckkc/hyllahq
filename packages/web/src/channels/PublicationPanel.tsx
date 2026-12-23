@@ -154,6 +154,8 @@ const issueReason = ({ reason }: PublicationIssue) => {
           );
         case 'rejected':
           return issue.message ?? t('readiness.rejected');
+        case 'category':
+          return t('readiness.category');
         case 'archived_component':
           return t('readiness.archivedComponent', {
             title: issue.component_title ?? t('readiness.archivedComponentUntitled')
