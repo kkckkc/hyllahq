@@ -722,7 +722,7 @@ export const RecordGridPage = ({
               : t('catalog.everyRecordOfTheGrid')
           }
           locale={locale ?? undefined}
-          scope={scopeId(scope) === scopeId(sharedScope) ? undefined : scope}
+          scope={scope}
           onClose={() => setBulkOpen(false)}
         />
       )}

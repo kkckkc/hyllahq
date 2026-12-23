@@ -1,3 +1,6 @@
+.wide.wide[data-size] {
+  --dialog-width: 52rem;
+}
 .body {
   display: flex;
   flex-direction: column;
@@ -65,19 +68,56 @@
   padding-left: 1.25rem;
   color: var(--color-foreground-muted);
 }
+.label {
+  font-size: 0.75rem;
+  color: var(--color-foreground);
+}
+.previewHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.card {
+  overflow-x: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
 .table {
   width: 100%;
+  min-width: 32rem;
   border-collapse: collapse;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
+  table-layout: fixed;
 
   & th,
   & td {
     text-align: left;
     vertical-align: top;
-    padding: 0.3rem 0.5rem;
-    border-bottom: 1px solid var(--color-border-subtle);
+    padding: 0.5rem 0.75rem;
+    border-top: 1px solid var(--color-border-subtle);
     overflow-wrap: anywhere;
   }
+  & th {
+    border-top: 0;
+    font-weight: 400;
+    color: var(--color-foreground-muted);
+    background: var(--color-background-2);
+  }
+  & th:first-child,
+  & td:first-child {
+    width: 11rem;
+  }
+  & th:last-child,
+  & td:last-child {
+    width: 40%;
+  }
+}
+.after {
+  color: var(--color-success, #15803d);
+}
+.empty {
+  color: var(--color-foreground-muted);
+  font-style: italic;
 }
 .address {
   display: block;
@@ -85,11 +125,48 @@
   color: var(--color-foreground-muted);
 }
 .before {
-  color: var(--color-foreground-muted);
+  color: var(--color-danger-bg);
+  text-decoration: line-through;
 }
 .muted {
   color: var(--color-foreground-muted);
 }
 .error {
   color: var(--color-danger-fg);
+}
+
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.mode {
+  flex: 1 1 14rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-background-2);
+  cursor: pointer;
+
+  & > span {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  &:has(input:checked) {
+    border-color: var(--color-focus-ring);
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
 }

@@ -1,12 +1,5 @@
 import { catalogsQuery } from '../../catalogs/catalogQueries';
-import {
-  type ContentScope,
-  placeParts,
-  scopeChoices,
-  scopeFromId,
-  scopeId,
-  sharedScope
-} from '../contentScope';
+import { type ContentScope, placeParts, scopeName } from '../contentScope';
 import { rich } from '../../i18n/rich';
 import { format, t } from '../../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
@@ -45,24 +38,19 @@ import {
   type BulkActionType,
   type BulkDraft,
   emptyDraft,
-  EVERY,
   isTextAttribute,
   valueDraftOf
 } from './bulkActionDraft';
 import styles from './BulkActionDialog.module.css';
 import { changeText, SKIP_LABELS } from './bulkText';
 
+const EVERY = 'every';
+
 const TABS: { type: BulkActionType; label: string }[] = [
   {
     type: 'set',
     get label() {
       return t('catalog.setValue');
-    }
-  },
-  {
-    type: 'fill_empty',
-    get label() {
-      return t('catalog.fillEmpty');
     }
   },
   {
@@ -73,14 +61,12 @@ const TABS: { type: BulkActionType; label: string }[] = [
   }
 ];
 
-const EVERY_SCOPE = ':all';
-
 export type BulkActionDialogProps = {
   entityTypeId: string;
   selection: BulkSelection;
   /** What is selected, as the user reads it */
   selectionLabel: string;
-  /** The locale and scope to start from */
+  /** The locale and scope chosen in the header, which the action is run for; none: every one */
   locale?: string | undefined;
   scope?: ContentScope | undefined;
   onClose: () => void;
@@ -101,24 +87,15 @@ export const BulkActionDialog = ({
   const locales = useQuery(localesQuery(workspace));
   const catalogs = useQuery(catalogsQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
-  const [draft, setDraft] = useState<BulkDraft>(() => emptyDraft(locale ?? '', scope));
+  const [draft, setDraft] = useState<BulkDraft>(emptyDraft);
 
   const attributes = (attributesResult.data ?? []).filter(attribute =>
     appliesTo(attribute, entityTypeId)
   );
   const attribute = attributes.find(candidate => candidate.id === draft.attributeId);
   const localeList = locales.data ?? [];
-  const chosen: BulkDraft = {
-    ...draft,
-    // Until one is picked, set and fill take the first locale and find takes them all
-    locale:
-      draft.type === 'find_replace'
-        ? draft.locale || EVERY
-        : draft.locale === EVERY || draft.locale === ''
-          ? (localeList[0]?.code ?? '')
-          : draft.locale
-  };
-  const action = actionOf(chosen, attributes);
+  const context = { locale, scope };
+  const action = actionOf(draft, attributes, context);
   const change = (patch: Partial<BulkDraft>) => setDraft(current => ({ ...current, ...patch }));
 
   // A preview belongs to the action it was made for; changing the form sets it aside
@@ -147,18 +124,13 @@ export const BulkActionDialog = ({
     { value: EVERY, label: t('catalog.allTextAttributes') },
     ...attributeChoices(attributes.filter(isTextAttribute))
   ];
-  const showLocale = draft.type === 'find_replace' || attribute?.localizable === true;
-  const showScope = draft.type === 'find_replace' || attribute?.scopable === true;
-  const localeChoices = [
-    ...(draft.type === 'find_replace' ? [{ value: EVERY, label: t('common.allLocales') }] : []),
-    ...localeList.map(candidate => ({ value: candidate.code, label: candidate.label }))
-  ];
-  const scopes = [
-    ...(draft.type === 'find_replace'
-      ? [{ value: EVERY_SCOPE, label: t('catalog.everyScope') }]
-      : []),
-    ...scopeChoices(catalogs.data ?? [], channels.data ?? [])
-  ];
+  const needsLocale = draft.type === 'set' && attribute?.localizable === true && !locale;
+  const placeText = [
+    scope === undefined ? t('catalog.everyScope') : scopeName(scope, catalogs.data, channels.data),
+    locale === undefined || locale === ''
+      ? t('common.allLocales')
+      : (localeList.find(candidate => candidate.code === locale)?.label ?? locale)
+  ].join(' · ');
 
   const labelOf = (id: string) => attributes.find(candidate => candidate.id === id)?.label ?? id;
   const addressOf = (row: Pick<BulkChangeRow, 'attribute_id' | 'locale' | 'catalog' | 'channel'>) =>
@@ -169,10 +141,12 @@ export const BulkActionDialog = ({
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
-      <DialogContent size="lg">
+      <DialogContent size="lg" className={styles.wide}>
         <DialogHeader>
           <DialogTitle>{t('catalog.bulkAction')}</DialogTitle>
-          <span className={styles.muted}>{selectionLabel}</span>
+          <span className={styles.muted}>
+            {t('catalog.bulkActionContext', { selection: selectionLabel, place: placeText })}
+          </span>
         </DialogHeader>
         {start.data ? (
           <>
@@ -182,7 +156,7 @@ export const BulkActionDialog = ({
               </p>
             </DialogBody>
             <DialogActions>
-              <Button variant="outline" onClick={onClose}>
+              <Button variant="outline" tone="neutral" onClick={onClose}>
                 {t('common.close')}
               </Button>
               <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: start.data.id }}>
@@ -200,7 +174,7 @@ export const BulkActionDialog = ({
                     type="button"
                     className={styles.tab}
                     aria-pressed={draft.type === tab.type}
-                    onClick={() => change({ type: tab.type, locale: locale ?? '' })}
+                    onClick={() => change({ type: tab.type })}
                   >
                     {tab.label}
                   </button>
@@ -241,38 +215,35 @@ export const BulkActionDialog = ({
                     onChange={attributeId => change({ attributeId, value: null })}
                   />
                 )}
-                {showLocale && (
-                  <Choice
-                    label={t('common.locale')}
-                    value={chosen.locale}
-                    items={localeChoices}
-                    onChange={next => change({ locale: next })}
-                  />
-                )}
-                {showScope && (
-                  <Choice
-                    label={t('catalog.contentScope')}
-                    value={
-                      draft.scope === undefined && draft.type === 'find_replace'
-                        ? EVERY_SCOPE
-                        : scopeId(draft.scope ?? sharedScope)
-                    }
-                    items={scopes}
-                    onChange={next =>
-                      change({ scope: next === EVERY_SCOPE ? undefined : scopeFromId(next) })
-                    }
-                  />
-                )}
-                {draft.type !== 'find_replace' && attribute && (
+                {draft.type !== 'find_replace' && (
                   <div className={styles.field}>
                     <span>{t('catalog.value')}</span>
-                    <ValueInput
-                      attribute={attribute}
-                      draft={valueDraftOf(attribute, draft)}
-                      disabled={false}
-                      onChange={value => change({ value })}
-                    />
+                    {attribute ? (
+                      <ValueInput
+                        attribute={attribute}
+                        draft={valueDraftOf(attribute, draft)}
+                        disabled={false}
+                        onChange={value => change({ value })}
+                      />
+                    ) : (
+                      <Input
+                        aria-label={t('catalog.value')}
+                        disabled
+                        placeholder={t('catalog.chooseAttributeFirst')}
+                      />
+                    )}
                   </div>
+                )}
+                {draft.type === 'set' && attribute?.overridable && !draft.onlyEmpty && (
+                  <Choice
+                    label={t('catalog.setOn2')}
+                    value={draft.includeOverrides ? 'variants' : 'record'}
+                    items={[
+                      { value: 'record', label: t('catalog.thisLevel') },
+                      { value: 'variants', label: t('catalog.everyVariantReplacing') }
+                    ]}
+                    onChange={next => change({ includeOverrides: next === 'variants' })}
+                  />
                 )}
               </div>
 
@@ -292,75 +263,115 @@ export const BulkActionDialog = ({
                   </Checkbox>
                 </div>
               )}
-              {draft.type === 'set' && attribute?.overridable && (
-                <Checkbox
-                  checked={draft.includeOverrides}
-                  onCheckedChange={checked => change({ includeOverrides: checked === true })}
-                >
-                  {t('catalog.setOnEveryVariantReplacing')}
-                </Checkbox>
+              {draft.type === 'set' && (
+                <fieldset aria-label={t('catalog.whichValues')} className={styles.modes}>
+                  {[false, true].map(onlyEmpty => (
+                    <label key={String(onlyEmpty)} className={styles.mode}>
+                      <input
+                        type="radio"
+                        name="bulk-which-values"
+                        checked={draft.onlyEmpty === onlyEmpty}
+                        onChange={() => change({ onlyEmpty })}
+                      />
+                      <span>
+                        <strong>
+                          {onlyEmpty ? t('catalog.onlyWhereEmpty') : t('catalog.replaceExisting')}
+                        </strong>
+                        <span className={styles.muted}>
+                          {onlyEmpty
+                            ? t('catalog.onlyWhereEmptyText')
+                            : t('catalog.replaceExistingText')}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+              {needsLocale && (
+                <p className={styles.muted} role="status">
+                  {t('catalog.pickLocaleInHeader')}
+                </p>
               )}
 
-              {shown && (
-                <section aria-label={t('common.preview')} className={styles.preview}>
-                  <p role="status">
-                    <strong>{changeText(shown)}</strong>
-                    {shown.examined < shown.selected &&
-                      t('catalog.countedOverTheFirstOf', {
-                        examined: format().number(shown.examined),
-                        selected: format().number(shown.selected)
-                      })}
-                  </p>
-                  {Object.keys(shown.skipped).length > 0 && (
-                    <ul className={styles.skips} aria-label={t('common.skipped')}>
-                      {Object.entries(shown.skipped).map(([reason, count]) => (
-                        <li key={reason}>
-                          {t('catalog.skipped2', {
-                            records: format().number(count),
-                            reason: SKIP_LABELS[reason as BulkSkipReason]
-                          })}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {shown.samples.length + shown.skip_samples.length > 0 && (
-                    <table className={styles.table}>
-                      <thead>
-                        <tr>
-                          <th>{t('common.record')}</th>
-                          <th>{t('common.now')}</th>
-                          <th>{t('catalog.after')}</th>
+              <section aria-label={t('common.preview')} className={styles.preview}>
+                <p className={styles.previewHead} role="status">
+                  <span className={styles.label}>{t('common.preview')}</span>
+                  <span className={styles.muted}>
+                    {shown
+                      ? `· ${changeText(shown)}${
+                          shown.examined < shown.selected
+                            ? t('catalog.countedOverTheFirstOf', {
+                                examined: format().number(shown.examined),
+                                selected: format().number(shown.selected)
+                              })
+                            : ''
+                        }`
+                      : `· ${t('catalog.previewHint')}`}
+                  </span>
+                </p>
+                <div className={styles.card}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th>{t('common.record')}</th>
+                        <th>{t('common.now')}</th>
+                        <th>{t('catalog.after')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shown?.samples.map(row => (
+                        <tr key={`${row.entity_id}:${addressOf(row)}`}>
+                          <td>
+                            {row.title}
+                            <span className={styles.address}>{addressOf(row)}</span>
+                          </td>
+                          <td className={isEmpty(row.before) ? styles.empty : styles.before}>
+                            {textOf(row.before)}
+                          </td>
+                          <td className={styles.after}>{textOf(row.after)}</td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {shown.samples.map(row => (
-                          <tr key={`${row.entity_id}:${addressOf(row)}`}>
-                            <td>
-                              {row.title}
-                              <span className={styles.address}>{addressOf(row)}</span>
-                            </td>
-                            <td className={styles.before}>{textOf(row.before)}</td>
-                            <td>{textOf(row.after)}</td>
-                          </tr>
-                        ))}
-                        {shown.skip_samples.map(row => (
-                          <tr key={`${row.entity_id}:${row.attribute_id}:${row.message}`}>
-                            <td>
-                              {row.title}
-                              {row.attribute_id !== null && (
-                                <span className={styles.address}>{labelOf(row.attribute_id)}</span>
-                              )}
-                            </td>
-                            <td colSpan={2} className={styles.muted}>
-                              {t('catalog.skipped3', { message: row.message })}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </section>
-              )}
+                      ))}
+                      {shown?.skip_samples.map(row => (
+                        <tr key={`${row.entity_id}:${row.attribute_id}:${row.message}`}>
+                          <td>
+                            {row.title}
+                            {row.attribute_id !== null && (
+                              <span className={styles.address}>{labelOf(row.attribute_id)}</span>
+                            )}
+                          </td>
+                          <td colSpan={2} className={styles.empty}>
+                            {t('catalog.skipped3', { message: row.message })}
+                          </td>
+                        </tr>
+                      ))}
+                      {(shown?.samples.length ?? 0) + (shown?.skip_samples.length ?? 0) === 0 && (
+                        <tr>
+                          <td colSpan={3} className={styles.empty}>
+                            {shown
+                              ? t('catalog.willChange', {
+                                  values: t('catalog.valueCount', { count: 0 }),
+                                  records: t('catalog.recordCount', { count: 0 })
+                                })
+                              : '—'}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                {shown && Object.keys(shown.skipped).length > 0 && (
+                  <ul className={styles.skips} aria-label={t('common.skipped')}>
+                    {Object.entries(shown.skipped).map(([reason, count]) => (
+                      <li key={reason}>
+                        {t('catalog.skipped2', {
+                          records: format().number(count),
+                          reason: SKIP_LABELS[reason as BulkSkipReason]
+                        })}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
               {error && (
                 <p className={styles.error} role="alert">
                   {errorMessage(error)}
@@ -368,11 +379,12 @@ export const BulkActionDialog = ({
               )}
             </DialogBody>
             <DialogActions>
-              <Button variant="outline" onClick={onClose}>
+              <Button variant="outline" tone="neutral" onClick={onClose}>
                 {t('common.cancel')}
               </Button>
               <Button
                 variant="outline"
+                tone="neutral"
                 disabled={action === null || preview.isPending}
                 onClick={() => {
                   start.reset();
@@ -390,7 +402,13 @@ export const BulkActionDialog = ({
                 }
                 onClick={() => action && start.mutate(action)}
               >
-                {start.isPending ? t('catalog.starting') : t('catalog.run')}
+                {start.isPending
+                  ? t('catalog.starting')
+                  : shown && shown.records > 0
+                    ? t('catalog.changeRecords', {
+                        records: t('catalog.recordCount', { count: shown.records })
+                      })
+                    : t('catalog.run')}
               </Button>
             </DialogActions>
           </>
@@ -400,8 +418,10 @@ export const BulkActionDialog = ({
   );
 };
 
+const isEmpty = (value: unknown) => value === null || value === undefined || value === '';
+
 const textOf = (value: unknown) => {
-  if (value === null || value === undefined || value === '') return '—';
+  if (isEmpty(value)) return '—';
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 };
 

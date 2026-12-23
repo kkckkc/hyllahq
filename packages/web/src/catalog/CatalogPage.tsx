@@ -53,6 +53,7 @@ import { assetThumbnailUrl } from '../assets/assetFiles';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
 import { BulkActionDialog } from './bulk/BulkActionDialog';
+import { channelScope } from './contentScope';
 import { BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
 import { GenerateContentDialog, hasContentGeneration } from '../ai/GenerateContentDialog';
 import { aiStatusQuery } from '../ai/aiQueries';
@@ -1133,6 +1134,8 @@ export const CatalogPage = ({
           entityTypeId={entityTypeId}
           selection={selectionOf(entityTypeId, selection, filter)}
           selectionLabel={selectedText(selectedCount)}
+          locale={search.locale}
+          scope={search.channel === undefined ? undefined : channelScope(search.channel)}
           onClose={() => setBulkOpen(false)}
         />
       )}
