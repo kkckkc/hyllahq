@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categoryPaths, leafIds, wouldCreateCycle } from './categoryTree';
+import { categoryPaths, leafIds, placeAmong, wouldCreateCycle } from './categoryTree';
 
 const tree = [
   { id: 'a', parent_id: null },
@@ -54,5 +54,22 @@ describe('categoryPaths', () => {
 describe('leafIds', () => {
   it('leaves out categories with children', () => {
     expect([...leafIds(tree)].sort()).toEqual(['c', 'd']);
+  });
+});
+
+describe('placeAmong', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map(id => ({ id }));
+  const place = (moved: { id: string }, position: number) =>
+    placeAmong([a!, b!, c!], moved, position).map(item => item.id);
+
+  it('counts the position without the moved category', () => {
+    expect(place(a!, 1)).toEqual(['b', 'a', 'c']);
+    expect(place(c!, 0)).toEqual(['c', 'a', 'b']);
+    expect(place(b!, 1)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('adds one from elsewhere, last when past the end', () => {
+    expect(place({ id: 'x' }, 1)).toEqual(['a', 'x', 'b', 'c']);
+    expect(place({ id: 'x' }, 99)).toEqual(['a', 'b', 'c', 'x']);
   });
 });

@@ -307,7 +307,19 @@ export const categoriesContract = {
         path: '/workspaces/{workspace}/categories/{id}/move',
         description: 'Moves a category, with its subtree, under another category of the same tree'
       })
-      .input(categoryParams.extend({ parent_id: z.string().nullable() }))
+      .input(
+        categoryParams.extend({
+          parent_id: z.string().nullable(),
+          position: z
+            .number()
+            .int()
+            .min(0)
+            .optional()
+            .describe(
+              'The place among the categories of the new parent, from 0 and not counting the moved one; past the end is last. They are renumbered. Left out, sort_order stays as it is.'
+            )
+        })
+      )
       .output(categorySchema),
     delete: oc
       .meta(access({ capability: 'schema.edit' }))

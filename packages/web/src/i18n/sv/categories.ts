@@ -148,6 +148,13 @@ export const categories: Translation<typeof en.categories> = {
   deleteTaxonomy:
     'Taxonomin, dess kategorier och mappningarna till dem tas bort. Den kan inte tas bort medan en kanal använder den eller en post är placerad i den.',
   versionChanges: 'Ändringar i nya versioner',
+  newTree: 'Nytt träd',
+  newVersionOf: '{{taxonomy}} har en ny version, {{version}}.',
+  reviewUpdate: 'Granska {{taxonomy}}',
+  reorderHint:
+    'Dra en kategori för att flytta den, eller fokusera den och tryck Alt och en piltangent.',
+  movedWithin: '{{category}} flyttades till plats {{position}} av {{total}} i {{parent}}.',
+  movedAtTop: '{{category}} flyttades till plats {{position}} av {{total}} på översta nivån.',
   needDecision_one: '{{count}} sak kräver ett beslut',
   needDecision_other: '{{count}} saker kräver ett beslut',
   nothingToDecide: 'Inget att besluta',
