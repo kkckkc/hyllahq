@@ -8,7 +8,9 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
-import { visibleTo } from '../workspace/recordAccess';
+import { isViewable, visibleTo } from '../workspace/recordAccess';
+import { localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
+import { catalogReach, reachedSearch } from '../entities/searchReach';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
@@ -356,6 +358,74 @@ const router = base.router({
         })
       );
       return { ok: true };
+    }),
+
+    stats: base.categories.stats.handler(async ({ input, context }) => {
+      await requireCategory(context.db, input.workspace, input.id);
+      const { db } = context;
+      const access = context.event.context.access!;
+      const category_ids = [input.id];
+      // Held to the records the user may see, as the list they are sent to is
+      const types = await db.entities.listEntityTypes(input.workspace);
+      const searched = await Promise.all(
+        types.map(async type => {
+          const filter = await reachedSearch(db, access, input.workspace, {
+            entity_type_id: type.id,
+            category_ids
+          });
+          const { total } = await db.entities.searchEntities(input.workspace, {
+            ...filter,
+            limit: 1,
+            offset: 0
+          });
+          return { type, filter, total };
+        })
+      );
+      const products = searched.reduce((sum, { total }) => sum + total, 0);
+      const variants = await db.entities.countVariantsInCategories(input.workspace, {
+        category_ids,
+        ...catalogReach(access)
+      });
+      // Incomplete in any channel and locale that may be read; the list takes one pair at a time
+      const readable = localesAnywhere(access, 'data.view');
+      const reach = scopeOf(access, 'data.view');
+      const pairs = (
+        await db.completeness.overview(
+          input.workspace,
+          reach === 'all' ? {} : { in_catalogs: reach }
+        )
+      ).filter(row => isViewable(readable, row.locale));
+      const incompleteIds = new Set<string>();
+      let worst: { channel: string; locale: string; count: number } | null = null;
+      for (const { channel, locale } of pairs) {
+        const here = new Set<string>();
+        for (const { filter, total } of searched) {
+          if (total === 0) continue;
+          const ids = await db.entities.searchEntityIds(input.workspace, {
+            ...filter,
+            completeness_channel: channel,
+            completeness_locale: locale,
+            completeness_max: 99
+          });
+          for (const id of ids) here.add(id);
+        }
+        for (const id of here) incompleteIds.add(id);
+        if (here.size > 0 && here.size > (worst?.count ?? 0)) {
+          worst = { channel, locale, count: here.size };
+        }
+      }
+      const biggest = searched.reduce<(typeof searched)[number] | undefined>(
+        (best, one) => (best === undefined || one.total > best.total ? one : best),
+        undefined
+      );
+      return {
+        products,
+        variants,
+        incomplete: incompleteIds.size,
+        entity_type_id: biggest?.type.id ?? null,
+        incomplete_channel: worst?.channel ?? null,
+        incomplete_locale: worst?.locale ?? null
+      };
     }),
 
     entities: base.categories.entities.handler(async ({ input, context }) => {

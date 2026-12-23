@@ -891,6 +891,25 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     );
   }
 
+  async countVariantsInCategories(
+    workspaceId: string,
+    filter: Required<Pick<EntityMatchFilter, 'category_ids'>> &
+      Pick<EntityMatchFilter, 'in_catalogs'>
+  ) {
+    const membership = this.membershipCondition(filter, 'en.workspace_id', 'en.id');
+    const rows = await this.all(
+      `WITH RECURSIVE c(id) AS (SELECT value FROM json_each(?)
+         UNION SELECT k.id FROM category k JOIN c ON k.parent_id = c.id WHERE k.workspace_id = ?)
+       SELECT COUNT(DISTINCT en.id) AS total FROM entity_category ec
+       JOIN entity en ON en.workspace_id = ec.workspace_id AND en.id = ec.entity_id
+       WHERE ec.workspace_id = ? AND en.parent_id IS NOT NULL
+         AND ec.category_id IN (SELECT id FROM c) ${membership.sql}`,
+      [JSON.stringify(filter.category_ids), workspaceId, workspaceId, ...membership.params],
+      row => Number(row['total'])
+    );
+    return rows[0] ?? 0;
+  }
+
   async searchEntityIds(workspaceId: string, filter: EntityMatchFilter) {
     const { where, params } = this.searchConditions(workspaceId, filter);
     return this.all(

@@ -749,6 +749,24 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     `.catch(normalizePostgresError);
   }
 
+  async countVariantsInCategories(
+    workspaceId: string,
+    filter: Required<Pick<EntityMatchFilter, 'category_ids'>> &
+      Pick<EntityMatchFilter, 'in_catalogs'>
+  ) {
+    const rows = await this.sql<{ total: string }[]>`
+      WITH RECURSIVE c(id) AS (SELECT unnest(${[...filter.category_ids]}::text[])
+        UNION SELECT k.id FROM category k JOIN c ON k.parent_id = c.id
+        WHERE k.workspace_id = ${workspaceId})
+      SELECT COUNT(DISTINCT en.id) AS total FROM entity_category ec
+      JOIN entity en ON en.workspace_id = ec.workspace_id AND en.id = ec.entity_id
+      WHERE ec.workspace_id = ${workspaceId} AND en.parent_id IS NOT NULL
+        AND ec.category_id IN (SELECT id FROM c)
+        ${this.membershipCondition(filter, this.sql`en.workspace_id`, this.sql`en.id`)}
+    `.catch(normalizePostgresError);
+    return Number(rows[0]?.total ?? 0);
+  }
+
   async searchEntityIds(workspaceId: string, filter: EntityMatchFilter) {
     const { where } = this.searchConditions(workspaceId, filter);
     const rows = await this.sql<{ id: string }[]>`

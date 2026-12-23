@@ -329,6 +329,15 @@ export type EntitiesDatabase = {
    * prefixes, then the rest, root entities before variants. `in_catalogs` applies to each record.
    */
   quickSearchEntities(workspaceId: string, filter: QuickSearchFilter): Promise<QuickSearchRow[]>;
+  /**
+   * How many variants, of any type, are placed in one of these categories or one below them.
+   * `in_catalogs` applies to each variant.
+   */
+  countVariantsInCategories(
+    workspaceId: string,
+    filter: Required<Pick<EntityMatchFilter, 'category_ids'>> &
+      Pick<EntityMatchFilter, 'in_catalogs'>
+  ): Promise<number>;
   /** The ids of every root entity the search matches, in id order. */
   searchEntityIds(workspaceId: string, filter: EntityMatchFilter): Promise<string[]>;
   /**

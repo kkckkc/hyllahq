@@ -167,12 +167,13 @@ export const CategoryTreeDialog = ({
   );
 };
 
-/** Creates a category under a parent, or edits and moves an existing one. */
+/** Creates a category under a parent, or renames or moves an existing one. */
 export const CategoryDialog = ({
   treeCode,
   category,
   parentId,
   categories,
+  mode,
   onClose
 }: {
   treeCode: string;
@@ -181,9 +182,13 @@ export const CategoryDialog = ({
   /** The parent of a new category */
   parentId: string | null;
   categories: Category[];
+  /** What an existing category is changed by; both when left out */
+  mode?: 'rename' | 'move';
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
+  const renames = mode !== 'move';
+  const moves = mode !== 'rename';
   const [label, setLabel] = useState(category?.label ?? '');
   const [parent, setParent] = useState(category?.parent_id ?? parentId ?? '');
   const { code, setCode, locked } = useCodeDraft(label, category?.code);
@@ -204,10 +209,10 @@ export const CategoryDialog = ({
       });
       return;
     }
-    if (label !== category.label) {
+    if (renames && label !== category.label) {
       await api.categories.update({ workspace, id: category.id, label });
     }
-    if (newParent !== category.parent_id) {
+    if (moves && newParent !== category.parent_id) {
       await api.categories.move({
         workspace,
         id: category.id,
@@ -225,32 +230,44 @@ export const CategoryDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{category ? category.label : t('categories.newCategory')}</DialogTitle>
+          <DialogTitle>
+            {!category
+              ? t('categories.newCategory')
+              : mode === 'rename'
+                ? t('categories.renameCategory', { category: category.label })
+                : mode === 'move'
+                  ? t('categories.moveCategory', { category: category.label })
+                  : category.label}
+          </DialogTitle>
           <DialogDescription>{t('categories.categoriesAreForNavigationMoving')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
-            <Field>
-              <FieldLabel>{t('common.name')}</FieldLabel>
-              <Input required value={label} onChange={event => setLabel(event.target.value)} />
-            </Field>
-            <CodeField code={code} locked={locked} onChange={setCode} />
-            <Field>
-              <FieldLabel>{t('categories.parent')}</FieldLabel>
-              <select
-                className={styles.select}
-                value={parent}
-                onChange={event => setParent(event.target.value)}
-              >
-                <option value="">{t('categories.topLevel')}</option>
-                {parentOptions.map(({ category: option, depth }) => (
-                  <option key={option.id} value={option.id}>
-                    {'  '.repeat(depth)}
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            {renames && (
+              <Field>
+                <FieldLabel>{t('common.name')}</FieldLabel>
+                <Input required value={label} onChange={event => setLabel(event.target.value)} />
+              </Field>
+            )}
+            {renames && <CodeField code={code} locked={locked} onChange={setCode} />}
+            {moves && (
+              <Field>
+                <FieldLabel>{t('categories.parent')}</FieldLabel>
+                <select
+                  className={styles.select}
+                  value={parent}
+                  onChange={event => setParent(event.target.value)}
+                >
+                  <option value="">{t('categories.topLevel')}</option>
+                  {parentOptions.map(({ category: option, depth }) => (
+                    <option key={option.id} value={option.id}>
+                      {'  '.repeat(depth)}
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
             <FormError error={error} />
           </DialogBody>
           <Footer

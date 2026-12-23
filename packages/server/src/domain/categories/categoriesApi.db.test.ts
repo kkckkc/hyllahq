@@ -521,6 +521,33 @@ describe('classification API', () => {
     expect(entities.map((item: { id: string }) => item.id)).toEqual([product]);
   });
 
+  it('counts the products and variants in a category and those below it', async () => {
+    await createTree('master', 'master');
+    const garden = await createCategory('master', 'garden');
+    const tools = await createCategory('master', 'tools', garden.id);
+    const other = await createCategory('master', 'other');
+    const [parent] = await db.entities.listEntities('default', {});
+    const variant = randomUUID();
+    await db.entities.createEntity({
+      ...parent!,
+      id: variant,
+      parent_id: product,
+      status: 'draft',
+      created_at: now,
+      updated_at: now
+    });
+    await call('POST', `${base}/entities/${product}/categories`, { category_id: tools.id });
+    await call('POST', `${base}/entities/${variant}/categories`, { category_id: tools.id });
+
+    const stats = async (id: string, cookie = admin) =>
+      (await call('GET', `${base}/categories/${id}/stats`, undefined, cookie)).json();
+    // The category above sees what is placed below it, counting a product once
+    expect(await stats(garden.id)).toMatchObject({ products: 1, variants: 1, incomplete: 0 });
+    expect(await stats(tools.id, member)).toMatchObject({ products: 1, variants: 1 });
+    expect(await stats(other.id)).toMatchObject({ products: 0, variants: 0, incomplete: 0 });
+    expect((await call('GET', `${base}/categories/${randomUUID()}/stats`)).status).toBe(404);
+  });
+
   it('removes a placement and blocks non-administrators', async () => {
     await createTree('master', 'master');
     const shoes = await createCategory('master', 'shoes');

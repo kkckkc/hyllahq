@@ -55,6 +55,27 @@ const categoryWithPathSchema = categorySchema.extend({
   path: z.array(z.string()).describe('The labels from the root down to the category')
 });
 
+const categoryStatsSchema = z.object({
+  products: z
+    .number()
+    .int()
+    .describe('Products in the category or one below it, that the user may see'),
+  variants: z.number().int().describe('Variants placed in the category or one below it'),
+  incomplete: z
+    .number()
+    .int()
+    .describe('Products incomplete in at least one channel and locale the user may read'),
+  entity_type_id: z
+    .string()
+    .nullable()
+    .describe('The type with most products in the category, to open the list with; null if none'),
+  incomplete_channel: z
+    .string()
+    .nullable()
+    .describe('With the locale, the pair with most incomplete products, to filter the list by'),
+  incomplete_locale: z.string().nullable()
+});
+
 const workspaceParam = z.object({ workspace: z.string() });
 const treeParams = workspaceParam.extend({ tree: codeSchema });
 const categoryParams = workspaceParam.extend({
@@ -203,6 +224,16 @@ export const categoriesContract = {
       })
       .input(categoryParams)
       .output(ok),
+    stats: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/categories/{id}/stats',
+        description:
+          'What the category and the categories below it hold, as far as the user may see'
+      })
+      .input(categoryParams)
+      .output(categoryStatsSchema),
     entities: oc
       .meta(access({ capability: 'data.view' }))
       .route({
@@ -243,4 +274,5 @@ export const categoriesContract = {
 
 export type CategoryWithPath = z.infer<typeof categoryWithPathSchema>;
 export type CategoryTree = z.infer<typeof categoryTreeSchema>;
+export type CategoryStats = z.infer<typeof categoryStatsSchema>;
 export type Category = z.infer<typeof categorySchema>;
