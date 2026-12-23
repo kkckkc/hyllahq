@@ -12,6 +12,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { allowIdentifiers } from '../../db/contract-tests/identifierTypes';
 import { createAdminUser } from '../auth/createAdminUser';
+import { createRequest } from './changeRequestService';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
@@ -457,6 +458,82 @@ describe('change requests', () => {
     ).json()) as { total: number };
     expect(others.total).toBe(1);
     expect(approverId).not.toBe(editorId);
+  });
+});
+
+describe('proposed values of an import', () => {
+  const imported = async (value: string, attribute = sku) =>
+    db.core.transaction(tx =>
+      createRequest(
+        tx,
+        {
+          workspaceId: 'default',
+          userId: editorId,
+          token: null,
+          access: { isAdmin: false, grants: [{ capabilities: ['data.view', 'data.edit'] }] }
+        },
+        {
+          entity_id: model,
+          title: 'Import of erp.csv',
+          submit: false,
+          items: [
+            {
+              attribute_id: attribute,
+              locale: '*',
+              catalog: '*',
+              channel: '*',
+              value,
+              source: 'import:erp',
+              raw_ref: 'erp.csv, row 2'
+            }
+          ]
+        }
+      )
+    );
+  const sources = async () =>
+    (await db.values.listCandidates('default', [model]))
+      .filter(({ attribute_id }) => attribute_id === sku)
+      .map(({ source, value }) => [source, value]);
+
+  it('do not get a source from the client', async () => {
+    const { id } = await proposed('A-1', {
+      items: [{ attribute_id: sku, locale: '*', channel: '*', value: 'A-1', source: 'import:erp' }]
+    });
+    expect((await db.changeRequests.listItems(id)).map(({ source }) => source)).toEqual(['ui']);
+  });
+
+  it('keep their source in a draft until they are edited', async () => {
+    const {
+      request: { id }
+    } = await imported('A-1');
+    const update = (value: string) =>
+      call(
+        'PATCH',
+        `${base}/change-requests/${id}`,
+        { items: [{ attribute_id: sku, locale: '*', channel: '*', value }] },
+        editor
+      );
+    const stored = async () =>
+      (await db.changeRequests.listItems(id)).map(({ source, raw_ref }) => [source, raw_ref]);
+    expect((await update('A-1')).status).toBe(200);
+    expect(await stored()).toEqual([['import:erp', 'erp.csv, row 2']]);
+    expect((await update('A-2')).status).toBe(200);
+    expect(await stored()).toEqual([['ui', null]]);
+  });
+
+  it('are stale only when the source itself wrote since, and leave a value set by hand', async () => {
+    const {
+      request: { id }
+    } = await imported('A-1');
+    await call('PUT', `${base}/entities/${model}/values/${sku}/*/*/*`, { value: 'By hand' });
+    await act(id, 'submit');
+    const response = await act(id, 'approve', {}, approver);
+    expect(response.status).toBe(200);
+    expect((await sources()).sort()).toEqual([
+      ['import:erp', 'A-1'],
+      ['ui', 'By hand']
+    ]);
+    expect(await live()).toBe('By hand');
   });
 });
 

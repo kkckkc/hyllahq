@@ -60,6 +60,8 @@ export type JobRunDb = JobRunDbCreate & {
   progress_failed: number;
   /** Records skipped because nothing changed since they were last applied. */
   progress_unchanged: number;
+  /** Records with values that were proposed for review instead of written. */
+  progress_proposed: number;
   /** Where a resumed or retried run continues, as the handler last committed it. */
   checkpoint: unknown;
   cancel_requested_at: Date | null;
@@ -72,6 +74,7 @@ export type JobProgressUpdate = {
   changed: number;
   failed: number;
   unchanged: number;
+  proposed: number;
   /** Replaces the total when given. */
   total?: number | null;
   checkpoint: unknown;

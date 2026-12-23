@@ -42,6 +42,7 @@ describe('reviewState', () => {
       value: 1,
       base_value: null,
       current_value: null,
+      source: 'ui',
       attribute: { id: 'a', code: 'a', label: 'A' }
     });
     expect(reviewState({})).toEqual({ stale: 0, refused: 0 });

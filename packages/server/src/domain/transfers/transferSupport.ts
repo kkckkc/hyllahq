@@ -120,29 +120,35 @@ export const recordRights = async (
   entityId: string,
   capability: Capability
 ) => {
-  // What the change policy has the user propose is never in reach of a run that writes
+  // What the change policy has the user propose is out of reach of a direct write
   const proposes = capability === 'data.edit' && access.proposals !== undefined;
   if (authorize(access, capability)) {
     return {
       record: !(proposes && access.proposals?.all),
       value: (_scope?: ValueScope, attributeGroups: readonly string[] = []) =>
-        !(proposes && mustPropose(access, attributeGroups))
+        !(proposes && mustPropose(access, attributeGroups)),
+      proposes: (_scope?: ValueScope, attributeGroups: readonly string[] = []) =>
+        proposes && mustPropose(access, attributeGroups)
     };
   }
   const catalogs = (await recordCatalogs(db, workspaceId, entityId)) ?? [];
   const catalogOf = await loadCatalogOf(db, workspaceId);
+  const reaches = (scope: ValueScope, attributeGroups: readonly string[]) =>
+    authorize(access, capability, {
+      catalogs,
+      locale: scope.locale,
+      attributeGroups,
+      valueCatalog: catalogOf(scope)
+    });
   return {
     /** Whether the record itself is in reach. */
     record: !(proposes && access.proposals?.all) && authorize(access, capability, { catalogs }),
     /** Whether a value at the scope of an attribute in the groups is. */
     value: (scope: ValueScope, attributeGroups: readonly string[]) =>
-      !(proposes && mustPropose(access, attributeGroups)) &&
-      authorize(access, capability, {
-        catalogs,
-        locale: scope.locale,
-        attributeGroups,
-        valueCatalog: catalogOf(scope)
-      })
+      !(proposes && mustPropose(access, attributeGroups)) && reaches(scope, attributeGroups),
+    /** Whether the user may change such a value, but only by proposing it. */
+    proposes: (scope: ValueScope, attributeGroups: readonly string[]) =>
+      proposes && mustPropose(access, attributeGroups) && reaches(scope, attributeGroups)
   };
 };
 

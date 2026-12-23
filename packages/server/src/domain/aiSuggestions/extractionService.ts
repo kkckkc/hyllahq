@@ -34,7 +34,8 @@ import {
 } from '../values/valueService';
 import { toApi } from '../values/valuesOrpc';
 import { groupsByAttribute, rightOnRecord, viewableValues } from '../workspace/recordAccess';
-import { mainLocale, shownValue, storeProposal } from './suggestionService';
+import { shownValue } from './suggestedValue';
+import { mainLocale, storeProposal } from './suggestionService';
 
 const logger = createLogger('ai');
 

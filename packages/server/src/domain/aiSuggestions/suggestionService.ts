@@ -3,23 +3,26 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { aiSource } from '@hyllahq/api-types/attributeOwnership';
+import type { Access } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { Suggestion } from '../../plugins/aiProviders';
 import type { AvailableProvider } from '../ai/aiProviders';
 import type { AiProposalDb } from '../ai/db/aiDatabase';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
+import { mustPropose } from '../changePolicy/changePolicyService';
+import { createRequest } from '../changeRequests/changeRequestService';
 import {
   parseForAttribute,
   readValues,
   requireWritable,
-  setValue,
   type ValueAddress,
   ValueError,
   type WriteContext
 } from '../values/valueService';
-import { setAsideOutranking } from '../values/setAside';
 import { toApi } from '../values/valuesOrpc';
+import { groupsByAttribute } from '../workspace/recordAccess';
+import { shownValue, writeSuggestedValue } from './suggestedValue';
 
 /** The provider did not give a value that can be proposed. */
 export class SuggestionFailedError extends Error {}
@@ -35,19 +38,6 @@ export class SuggestionStaleError extends SuggestionStateError {
 }
 
 export class SuggestionNotFoundError extends Error {}
-
-/** What the record shows at the address; null for nothing. */
-export const shownValue = async (
-  db: DatabaseAdapter,
-  workspaceId: string,
-  address: Omit<ValueAddress, 'source'>,
-  readable?: (attributeId: string, locale: string) => boolean
-): Promise<unknown> => {
-  const values = await readValues(db, workspaceId, address.entityId, scopeOfAddress(address), {
-    readable
-  });
-  return values.find(value => value.attribute_id === address.attributeId)?.value ?? null;
-};
 
 /**
  * The locale the record is described in when the value asked for has none, so that its names and
@@ -203,49 +193,76 @@ export const suggestValue = async (...args: Parameters<typeof askValue>) => {
   return args[0].core.transaction(tx => storeProposal(tx, proposal));
 };
 
-/**
- * Writes an accepted value as that of `ai:<provider>`. A value set by hand or accepted from
- * another provider that would still be shown is set aside, as accepting an upstream value does;
- * a value of a rule or an import with precedence stands, and the proposal is refused.
- */
-const applyProposal = async (
-  tx: DatabaseAdapter,
-  context: WriteContext,
-  proposal: AiProposalDb
-) => {
-  const address = {
-    entityId: proposal.entity_id,
-    attributeId: proposal.attribute_id,
-    locale: proposal.locale,
-    catalog: proposal.catalog,
-    channel: proposal.channel,
-    source: aiSource(proposal.provider)
-  };
+const addressOf = (proposal: AiProposalDb) => ({
+  entityId: proposal.entity_id,
+  attributeId: proposal.attribute_id,
+  locale: proposal.locale,
+  catalog: proposal.catalog,
+  channel: proposal.channel,
+  source: aiSource(proposal.provider)
+});
+
+const applyProposal = (tx: DatabaseAdapter, context: WriteContext, proposal: AiProposalDb) => {
+  const address = addressOf(proposal);
   const writer = {
     ...context,
     changeSource: address.source,
     rawRef: proposal.model,
     message: context.message ?? 'Accepted an AI suggestion'
   };
-  await setAsideOutranking(
+  return writeSuggestedValue(
     tx,
     writer,
     address,
     proposal.value,
-    source =>
-      new SuggestionStateError(`The value of '${source}' has precedence and would still be shown`)
+    message => new SuggestionStateError(message)
   );
-  await setValue(tx, writer, address, proposal.value);
 };
 
-/** Accepts or rejects an open proposal. Returns it as decided. */
+/** Submits the accepted value for approval, where the change policy has the user propose it. */
+const submitProposal = async (
+  tx: DatabaseAdapter,
+  context: WriteContext,
+  access: Access,
+  userId: string,
+  proposal: AiProposalDb
+) => {
+  const attribute = await tx.attributes.getAttribute(context.workspaceId, proposal.attribute_id);
+  const { request } = await createRequest(
+    tx,
+    { workspaceId: context.workspaceId, userId, token: context.token ?? null, access },
+    {
+      entity_id: proposal.entity_id,
+      title: `AI suggestion: ${attribute?.label ?? proposal.attribute_id}`.slice(0, 200),
+      items: [
+        {
+          attribute_id: proposal.attribute_id,
+          locale: toApi(proposal.locale),
+          catalog: toApi(proposal.catalog),
+          channel: toApi(proposal.channel),
+          value: proposal.value,
+          source: aiSource(proposal.provider),
+          raw_ref: proposal.model
+        }
+      ],
+      submit: true
+    }
+  );
+  return request.id;
+};
+
+/**
+ * Accepts or rejects an open proposal. Returns it as decided, with the change request an accepted
+ * value was submitted in when the change policy covers it; the record then stays as it is.
+ */
 export const reviewProposal = async (
   db: DatabaseAdapter,
-  context: WriteContext,
+  context: WriteContext & { actor: string },
+  access: Access,
   id: string,
   decision: 'accept' | 'reject',
-  { overwriteStale = false }: { overwriteStale?: boolean } = {}
-): Promise<AiProposalDb> =>
+  { overwriteStale = false }: { overwriteStale?: boolean | undefined } = {}
+): Promise<{ proposal: AiProposalDb; changeRequestId: string | null }> =>
   db.core.transaction(async tx => {
     const { workspaceId } = context;
     const proposal = await tx.ai.getProposal(workspaceId, id);
@@ -270,6 +287,12 @@ export const reviewProposal = async (
       new Date()
     );
     if (!claimed) throw decided();
-    if (decision === 'accept') await applyProposal(tx, context, proposal);
-    return (await tx.ai.getProposal(workspaceId, id))!;
+    let changeRequestId: string | null = null;
+    if (decision === 'accept') {
+      const groups = (await groupsByAttribute(tx, workspaceId)).get(proposal.attribute_id);
+      if (mustPropose(access, groups)) {
+        changeRequestId = await submitProposal(tx, context, access, context.actor, proposal);
+      } else await applyProposal(tx, context, proposal);
+    }
+    return { proposal: (await tx.ai.getProposal(workspaceId, id))!, changeRequestId };
   });

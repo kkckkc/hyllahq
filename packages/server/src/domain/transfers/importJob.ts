@@ -14,6 +14,9 @@ import { enqueueJob } from '../jobs/enqueueJob';
 import { assetFetchDefinition } from './assetFetchDefinition';
 import { assignCategory } from '../categories/classificationService';
 import { applyEtimFamily } from '../etim/etimFeatureService';
+import type { ChangeRequestItemDb } from '../changeRequests/db/changeRequestsDatabase';
+import { type Address, valueKey } from '../changeRequests/proposedValues';
+import { notifyRunProposed, proposeFromSource } from '../changeRequests/runProposals';
 import type { CategoryDb } from '../categories/db/categoriesDatabase';
 import { createRecord, insertRootEntity, newRootEntity } from '../entities/createEntity';
 import { createRelationChecked, RelationRuleError } from '../relations/relationService';
@@ -80,8 +83,12 @@ type Column = {
 type RowResult = {
   errors: JobRecordErrorInput[];
   changed: boolean;
+  proposed: boolean;
   unchanged: boolean;
 };
+
+/** What an import is called in versions and change requests. */
+const titleOf = (fileName: string) => `Import of ${fileName}`;
 
 const isValueError = (error: unknown) =>
   error instanceof ValueError || error instanceof AttributeValueError || error instanceof CellError;
@@ -92,7 +99,9 @@ const isValueError = (error: unknown) =>
  * row the source applied before, unchanged and under the same mapping, is skipped. A value that
  * fails is reported with its row and the rest still apply. An empty cell leaves the value as it
  * is, or with `clear_empty` removes the source's own value; a property a JSON record leaves out
- * always leaves it. The run acts with the rights of the user who started it.
+ * always leaves it. Values the change policy has the user propose are submitted for approval, a
+ * change request for each record, and become those of the source when approved. The run acts with
+ * the rights of the user who started it.
  */
 export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayload> => ({
   type: IMPORT_JOB_TYPE,
@@ -162,6 +171,16 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
     }
     const groups = await groupsByAttribute(db, workspaceId);
     const create = payload.create;
+    // Only values can be proposed by an import; the rest of a row is left to those who may save
+    const proposesAll = access.proposals?.all === true;
+    const [linkCode, linkMessage] = proposesAll
+      ? [
+          'must_propose',
+          'Your changes must be proposed for review, which an import does for values'
+        ]
+      : ['forbidden', 'You do not have access to change this record'];
+    const proposer = { workspaceId, userId, token: payload.token_id, access };
+    const title = titleOf(file.name);
     const notCreatable = create === null ? null : createProblem(access, create.catalog_codes);
     // Emptying cells changes what a row asks for, so it is part of what a row is compared by
     const runHash = `${payload.mapping_hash}:${payload.clear_empty ? 'clear' : 'keep'}`;
@@ -231,6 +250,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       const failed = (code: string, message: string): RowResult => ({
         errors: [rowError(code, message)],
         changed: false,
+        proposed: false,
         unchanged: false
       });
       if (key === '') return failed('missing_identifier', 'The row has no identifier');
@@ -244,7 +264,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       if (entityId !== null && !payload.reapply) {
         const last = await tx.importSources.getFingerprint(workspaceId, payload.source, key);
         if (last?.entity_id === entityId && last.hash === hash) {
-          return { errors: [], changed: false, unchanged: true };
+          return { errors: [], changed: false, proposed: false, unchanged: true };
         }
       }
 
@@ -257,7 +277,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           token: payload.token_id,
           job: context.runId,
           source: payload.source,
-          message: `Import of ${file.name}`
+          message: title
         });
         return changeSet;
       };
@@ -313,6 +333,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
                 }
               ],
               changed: false,
+              proposed: false,
               unchanged: false
             };
           }
@@ -325,6 +346,12 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           return failed(
             'unknown_record',
             `No record has ${payload.match.system} identifier '${key}'`
+          );
+        }
+        if (proposesAll) {
+          return failed(
+            'must_propose',
+            'Your changes must be proposed for review, which a new record cannot be'
           );
         }
         if (notCreatable !== null) return failed('create_failed', notCreatable);
@@ -345,7 +372,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
                   token: payload.token_id,
                   job: context.runId,
                   source: payload.source,
-                  message: `Import of ${file.name}`
+                  message: title
                 },
                 {
                   entity_type_id: (await savepoint.entities.getEntity(workspaceId, parent))!
@@ -478,12 +505,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           try {
             const codes = cellItems(cell);
             if (codes.length > 0 && !mayEdit) {
-              columnError(
-                mapping.column,
-                target,
-                'forbidden',
-                'You do not have access to change this record'
-              );
+              columnError(mapping.column, target, linkCode, linkMessage);
               continue;
             }
             const categories = treeCategories.get(mapping.tree_code);
@@ -543,6 +565,8 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       );
       // Rebuilt once after the row's values, not after each of them
       const staleRecords = new Set<string>();
+      /** The values the change policy has the user propose */
+      const covered: { address: Address; field: string; item: ChangeRequestItemDb }[] = [];
       for (const column of columns) {
         const cell = input.cells[column.index] ?? { kind: 'absent' };
         if (cell.kind === 'absent' || axisIds.has(column.attribute.id)) continue;
@@ -586,7 +610,40 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
         ) {
           continue;
         }
-        if (!rights.value(column, groups.get(column.attribute.id) ?? [])) {
+        const attributeGroups = groups.get(column.attribute.id) ?? [];
+        if (rights.proposes(column, attributeGroups)) {
+          const place = {
+            attribute_id: column.attribute.id,
+            locale: column.locale,
+            catalog: column.catalog,
+            channel: column.channel
+          };
+          try {
+            const value = empty
+              ? null
+              : cell.kind === 'csv'
+                ? await mapCell(tx, workspaceId, column.attribute, column.mapping, cell.text)
+                : await mapJsonValue(tx, workspaceId, column.attribute, column.mapping, cell.value);
+            covered.push({
+              address: place,
+              field: column.field,
+              item: {
+                ...place,
+                request_id: '',
+                value,
+                base_value: null,
+                source: payload.source,
+                raw_ref: write.rawRef ?? null
+              }
+            });
+          } catch (error) {
+            if (error instanceof MappingError) valueError(error.code, error.message);
+            else if (isValueError(error)) valueError('invalid_value', (error as Error).message);
+            else throw error;
+          }
+          continue;
+        }
+        if (!rights.value(column, attributeGroups)) {
           valueError('forbidden', 'You do not have access to change this value');
           continue;
         }
@@ -636,12 +693,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
         try {
           const keys = cellItems(cell);
           if (keys.length > 0 && !mayEdit) {
-            columnError(
-              mapping.column,
-              target,
-              'forbidden',
-              'You do not have access to change this record'
-            );
+            columnError(mapping.column, target, linkCode, linkMessage);
             continue;
           }
           const type = await tx.relations.getType(workspaceId, mapping.relation_type_code);
@@ -714,6 +766,26 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       }
       for (const id of staleRecords) await rebuildProjection(record, workspaceId, id);
 
+      let proposed = false;
+      if (covered.length > 0) {
+        const outcome = await proposeFromSource(
+          tx,
+          proposer,
+          context.runId,
+          target,
+          title,
+          payload.source,
+          covered,
+          { again: payload.reapply }
+        );
+        proposed = outcome.proposed;
+        for (const { address, field } of covered) {
+          const message = outcome.refused.get(valueKey(address));
+          if (message === undefined) continue;
+          errors.push({ ...rowError('invalid_value', message), entity_id: target, field });
+        }
+      }
+
       // A row with errors is applied again next time, so what failed is tried again
       if (errors.length === 0) {
         await tx.importSources.putFingerprint({
@@ -726,7 +798,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           updated_at: new Date()
         });
       }
-      return { errors, changed, unchanged: false };
+      return { errors, changed, proposed, unchanged: false };
     };
 
     let rows: InputRecord[] = [];
@@ -738,6 +810,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
         const reading = withCachedReads(tx, MODEL_READS);
         const errors: JobRecordErrorInput[] = [];
         let changed = 0;
+        let proposed = 0;
         let failed = 0;
         let unchanged = 0;
         for (const input of chunk) {
@@ -745,12 +818,14 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           const result = await importRow(reading, input);
           errors.push(...result.errors);
           if (result.changed) changed++;
+          if (result.proposed) proposed++;
           if (result.unchanged) unchanged++;
           if (result.errors.length > 0) failed++;
         }
         return {
           done: chunk.length,
           changed,
+          proposed,
           failed,
           unchanged,
           errors,
@@ -767,6 +842,11 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       if (rows.length >= IMPORT_CHUNK_ROWS) await commit();
     }
     await commit();
+    await notifyRunProposed(
+      db,
+      { id: context.runId, workspace_id: workspaceId, created_by: userId },
+      title
+    );
 
     // The files named by URL are fetched by a run of their own, so this one is not held up
     if (payload.columns.some(isAssetColumn)) {
@@ -778,5 +858,9 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       );
     }
     return null;
+  },
+  onFailed: async run => {
+    const file = await db.jobFiles.getRunFile(run.id, 'import');
+    await notifyRunProposed(db, run, titleOf(file?.name ?? ''));
   }
 });

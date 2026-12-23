@@ -93,7 +93,11 @@ const KIND_LABELS: Record<TransferRun['kind'], string> = {
 };
 
 const kindLabel = (run: TransferRun) =>
-  run.undo_of === null ? KIND_LABELS[run.kind] : t('transfers.kindUndo');
+  run.decides_run !== null
+    ? t('transfers.kindDecision')
+    : run.undo_of === null
+      ? KIND_LABELS[run.kind]
+      : t('transfers.kindUndo');
 
 const Progress = ({ run }: { run: TransferRun }) => {
   const ratio = progressRatio(run.progress);
@@ -187,10 +191,18 @@ const RunPanel = ({ id }: { id: string }) => {
             data.ai_extraction ||
             data.ai_tagging
               ? t('transfers.withSuggestions')
-              : t('transfers.changed')}
+              : data.decides_run !== null
+                ? t('transfers.decided')
+                : t('transfers.changed')}
           </dt>
           <dd>{format().number(data.progress.changed)}</dd>
         </div>
+        {data.progress.proposed > 0 && (
+          <div className={styles.tile}>
+            <dt>{t('transfers.proposed')}</dt>
+            <dd>{format().number(data.progress.proposed)}</dd>
+          </div>
+        )}
         {data.kind !== 'export' && (
           <div className={styles.tile}>
             <dt>{data.kind === 'bulk' ? t('common.skipped') : t('transfers.unchanged')}</dt>
@@ -203,6 +215,17 @@ const RunPanel = ({ id }: { id: string }) => {
         </div>
       </dl>
       <Progress run={data} />
+      {(data.progress.proposed > 0 || data.decides_run !== null) && (
+        <p>
+          <Link
+            to="/$workspace/changes"
+            params={{ workspace }}
+            search={{ view: 'all', run: data.decides_run ?? id }}
+          >
+            {t('transfers.showProposals')}
+          </Link>
+        </p>
+      )}
       {(conflicts.data?.open ?? 0) > 0 && (
         <p>
           <Link to="/$workspace/conflicts" params={{ workspace }} search={{ job: id }}>

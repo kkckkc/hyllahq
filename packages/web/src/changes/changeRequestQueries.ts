@@ -3,6 +3,7 @@ import { invalidateAssetData } from '../assets/assetCache';
 import type { ChangeRequestItemInput } from '@hyllahq/api-types/changeRequestsContract';
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
+import { transfersKey } from '../transfers/transferQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 export const CHANGE_PAGE_SIZE = 25;
@@ -21,6 +22,8 @@ export type ChangeView = (typeof CHANGE_VIEWS)[number];
 
 export type ChangesSearch = {
   view?: ChangeView;
+  /** Only what this bulk action or import proposed */
+  run?: string;
   page?: number;
 };
 
@@ -37,6 +40,9 @@ export const changeRequestsQuery = (workspace: string, search: ChangesSearch) =>
         ...(view === 'pending' ? { status: 'pending' as const } : {}),
         mine: view === 'mine' ? 'true' : 'false',
         awaiting_me: view === 'awaiting' ? 'true' : 'false',
+        ...(search.run ? { job_run_id: search.run } : {}),
+        // Those of a run are listed as one
+        without_runs: view === 'awaiting' && !search.run ? 'true' : 'false',
         limit: CHANGE_PAGE_SIZE,
         offset: ((search.page ?? 1) - 1) * CHANGE_PAGE_SIZE
       });
@@ -45,6 +51,28 @@ export const changeRequestsQuery = (workspace: string, search: ChangesSearch) =>
     // AI suggestions are not change requests, and are listed by their own queries
     enabled: !['suggestions', 'classifications', 'tags'].includes(search.view ?? '')
   });
+
+/** The bulk actions and imports with proposals that wait for the user. */
+export const proposingRunsQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: [...changeRequestsKey(workspace), 'runs'],
+    queryFn: () => api.changeRequests.runs({ workspace })
+  });
+
+/** Starts the job that approves or rejects all of a run's proposals. */
+export const useDecideRun = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { job_run_id: string; decision: 'approve' | 'reject'; comment?: string }) =>
+      api.changeRequests.decideRun({ workspace, ...input }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: changeRequestsKey(workspace) }),
+        queryClient.invalidateQueries({ queryKey: transfersKey(workspace) })
+      ])
+  });
+};
 
 export const changeRequestQuery = (workspace: string, id: string) =>
   queryOptions({

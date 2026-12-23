@@ -1645,3 +1645,218 @@ describe('authority over runs', () => {
     expect(await exportedIdentifiers(editor.session, run)).toEqual(['E-1']);
   });
 });
+
+describe('imports the change policy has the user propose', () => {
+  type Request = {
+    id: string;
+    title: string;
+    status: string;
+    items?: { attribute_id: string; value: unknown; source: string }[];
+  };
+  let price: string;
+  let pricing: string;
+
+  const setPolicy = (policy: Record<string, string[]>) =>
+    call('PUT', `${base}/change-policy`, {
+      role_ids: [],
+      user_ids: [],
+      attribute_group_ids: [],
+      ...policy
+    });
+  const requests = async (status = 'pending') => {
+    const { items } = await json<{ items: Request[] }>(
+      call('GET', `${base}/change-requests?status=${status}`)
+    );
+    return Promise.all(
+      items.map(({ id }) => json<Request>(call('GET', `${base}/change-requests/${id}`)))
+    );
+  };
+  const importText = async (text: string, extra: Record<string, unknown> = {}) => {
+    const file = await json<{ id: string }>(upload(text));
+    const started = await json<{ id: string }>(
+      call('POST', `${base}/transfers/imports`, {
+        file_id: file.id,
+        source: 'import:erp',
+        match: { column: 'ERP', system: 'erp' },
+        columns: [
+          { column: 'Weight', attribute_id: weight },
+          { column: 'Price', attribute_id: price }
+        ],
+        ...extra
+      })
+    );
+    await runJobs();
+    return json<{ id: string; status: string; progress: Record<string, number> }>(
+      call('GET', `${base}/transfers/runs/${started.id}`)
+    );
+  };
+  const candidate = (attribute: string, source = 'import:erp') =>
+    db.values.getCandidate({
+      workspace_id: 'default',
+      entity_id: chair,
+      attribute_id: attribute,
+      locale: '',
+      catalog: '',
+      channel: '',
+      source
+    });
+  const approve = (id: string) => call('POST', `${base}/change-requests/${id}/approve`, {});
+  /** Names the user who imports, leaving someone else to approve. */
+  const bindImporter = async () => {
+    const role = await json<{ id: string }>(
+      call('POST', `${base}/roles`, {
+        label: 'Approver',
+        capabilities: ['workspace.view', 'data.view', 'data.approve']
+      })
+    );
+    const boss = await db.auth.createUser({
+      id: randomUUID(),
+      username: 'boss',
+      email: null,
+      display_name: 'boss',
+      auth_provider: 'local',
+      password_hash: 'x',
+      is_active: true,
+      is_admin: false,
+      created_at: now,
+      updated_at: now
+    });
+    await db.workspaces.setMemberRoles('default', boss.id, [role.id], now);
+    const admin = (await db.auth.listUsers()).find(user => user.username === 'admin')!;
+    expect((await setPolicy({ user_ids: [admin.id] })).status).toBe(200);
+  };
+
+  beforeEach(async () => {
+    const [all] = await db.attributes.listGroups('default');
+    pricing = (
+      await json<{ id: string }>(
+        call('POST', `${base}/attribute-groups`, { code: 'pricing', label: 'Pricing' })
+      )
+    ).id;
+    await db.entities.setEntityTypeGroups('default', typeId, [all!.id, pricing]);
+    price = (
+      await json<{ id: string }>(
+        call('POST', `${base}/attributes`, {
+          code: 'list_price',
+          label: 'List price',
+          type: 'number',
+          config: { decimals: 2 },
+          group_ids: [pricing]
+        })
+      )
+    ).id;
+  });
+
+  it('writes the values not covered and proposes the rest as those of the source', async () => {
+    await setPolicy({ attribute_group_ids: [pricing] });
+    const run = await importText('ERP;Weight;Price\nE-1;4;10\nE-2;5;\n');
+    expect(run).toMatchObject({
+      status: 'succeeded',
+      progress: { done: 2, changed: 2, proposed: 1, failed: 0 }
+    });
+    expect((await candidate(weight))?.value).toBe(4);
+    expect(await candidate(price)).toBeNull();
+    const [request, ...others] = await requests();
+    expect(others).toEqual([]);
+    expect(request).toMatchObject({
+      title: 'Import of products.csv',
+      items: [{ attribute_id: price, source: 'import:erp' }]
+    });
+
+    expect((await approve(request!.id)).status).toBe(200);
+    expect(await candidate(price)).toMatchObject({
+      value: 10,
+      state: 'active',
+      job: run.id,
+      raw_ref: "products.csv, row 2, column 'Price'"
+    });
+    expect(await candidate(price, 'ui')).toBeNull();
+  });
+
+  it('reports a value that would be refused and proposes the others', async () => {
+    await bindImporter();
+    const run = await importText('ERP;Weight;Price\nE-1;4;ten\n');
+    expect(run.progress).toMatchObject({ changed: 0, proposed: 1, failed: 1 });
+    expect((await requests())[0]?.items?.map(item => item.attribute_id)).toEqual([weight]);
+  });
+
+  it('does not propose a row again, and replaces what waits when the row changes', async () => {
+    await setPolicy({ attribute_group_ids: [pricing] });
+    await importText('ERP;Weight;Price\nE-1;4;10\n');
+    const again = await importText('ERP;Weight;Price\nE-1;4;10\n');
+    expect(again.progress).toMatchObject({ proposed: 0, unchanged: 1 });
+    // Another column changed, so the row is applied, but the price waits as it did
+    const weighed = await importText('ERP;Weight;Price\nE-1;5;10\n');
+    expect(weighed.progress).toMatchObject({ changed: 1, proposed: 0 });
+    expect(await requests()).toHaveLength(1);
+
+    await importText('ERP;Weight;Price\nE-1;5;11\n');
+    const waiting = await requests();
+    expect(waiting).toHaveLength(1);
+    expect((await requests('withdrawn')).length).toBe(1);
+    await approve(waiting[0]!.id);
+    expect((await candidate(price))?.value).toBe(11);
+  });
+
+  it('keeps the values a narrower import of the same source has no say about', async () => {
+    await bindImporter();
+    await importText('ERP;Weight;Price\nE-1;4;10\n');
+    await importText('ERP;Price\nE-1;11\n', {
+      columns: [{ column: 'Price', attribute_id: price }]
+    });
+    const waiting = await requests();
+    expect(waiting).toHaveLength(1);
+    await approve(waiting[0]!.id);
+    expect((await candidate(weight))?.value).toBe(4);
+    expect((await candidate(price))?.value).toBe(11);
+  });
+
+  it('proposes a rejected value again only when it changes or everything is reapplied', async () => {
+    await setPolicy({ attribute_group_ids: [pricing] });
+    await importText('ERP;Weight;Price\nE-1;4;10\n');
+    const [first] = await requests();
+    await call('POST', `${base}/change-requests/${first!.id}/reject`, { comment: 'No' });
+
+    await importText('ERP;Weight;Price\nE-1;5;10\n');
+    expect(await requests()).toEqual([]);
+    await importText('ERP;Weight;Price\nE-1;5;10\n', { reapply: true });
+    expect(await requests()).toHaveLength(1);
+  });
+
+  it('creates no records and places none in categories for who must propose everything', async () => {
+    await call('POST', `${base}/category-trees`, {
+      code: 'web',
+      label: 'Web',
+      kind: 'channel'
+    });
+    await call('POST', `${base}/category-trees/web/categories`, { code: 'seats', label: 'Seats' });
+    const source = await json<{ id: string }>(
+      call('POST', `${base}/import-sources`, {
+        code: 'erp',
+        name: 'ERP',
+        match: { column: 'ERP', system: 'erp' },
+        columns: [
+          { column: 'Weight', attribute_id: weight },
+          { kind: 'category', column: 'Category', tree_code: 'web' }
+        ],
+        create: { entity_type_id: typeId, family_id: familyId, catalog_codes: [] }
+      })
+    );
+    await bindImporter();
+    const run = await importText('ERP;Weight;Category\nE-1;4;seats\nE-9;5;seats\n', {
+      source_id: source.id,
+      match: undefined,
+      columns: undefined,
+      source: undefined
+    });
+    expect(run.progress).toMatchObject({ changed: 0, proposed: 1, failed: 2 });
+    const { items } = await json<{ items: { code: string; record_key: string }[] }>(
+      call('GET', `${base}/transfers/runs/${run.id}/errors`)
+    );
+    expect(items.map(({ code, record_key }) => `${record_key}:${code}`)).toEqual([
+      'E-1:must_propose',
+      'E-9:must_propose'
+    ]);
+    expect(await db.externalIdentifiers.findEntityId('default', 'erp', 'E-9')).toBeNull();
+  });
+});

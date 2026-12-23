@@ -289,6 +289,12 @@ export const catalog = {
   onlyWhereEmptyText: 'Records that already show a value keep it.',
   pickLocaleInHeader: 'Pick a locale in the header to set this value.',
   previewHint: 'Preview to see the first changes before anything runs.',
+  proposeRecords: 'Propose for {{records}}',
+  forReview: 'Proposed for review',
+  skipMustPropose: 'must be proposed for review',
+  willPropose: '{{values}} on {{records}} will be proposed for review.',
+  willChangeAndPropose:
+    'On {{records}}, {{values}} will change now and {{proposed}} will be proposed for review.',
   changeRecords: 'Change {{records}}',
   findReplace: 'Find & replace',
   allTextAttributes: 'All text attributes',

@@ -8,7 +8,11 @@ import { withDefaults } from './columnKinds';
 import { translatorFor } from '../../i18n/translator';
 import { runLabel } from '../bulkActions/bulkLabel';
 import { authorize, authorizeSomewhere } from '@hyllahq/api-types/permissions';
-import { BULK_APPLY_JOB_TYPE, BULK_UNDO_JOB_TYPE } from '@hyllahq/api-types/bulkActionsContract';
+import {
+  BULK_APPLY_JOB_TYPE,
+  BULK_DECIDE_JOB_TYPE,
+  BULK_UNDO_JOB_TYPE
+} from '@hyllahq/api-types/bulkActionsContract';
 import {
   ASSET_FETCH_JOB_TYPE,
   EXPORT_JOB_TYPE,
@@ -57,6 +61,7 @@ export const kindOf = (run: JobRunDb): TransferKind | null => {
   if (run.job_type === EXPORT_JOB_TYPE) return 'export';
   return run.job_type === BULK_APPLY_JOB_TYPE ||
     run.job_type === BULK_UNDO_JOB_TYPE ||
+    run.job_type === BULK_DECIDE_JOB_TYPE ||
     run.job_type === AI_CLASSIFY_JOB_TYPE ||
     run.job_type === AI_GENERATE_CONTENT_JOB_TYPE ||
     run.job_type === AI_EXTRACT_JOB_TYPE ||
@@ -89,7 +94,13 @@ const authorityOver = (context: Context, run: JobRunDb) => {
     // The routes that control runs take data.edit whatever the kind of run
     control:
       authorizeSomewhere(access, 'data.edit') &&
-      coversRun(access, reach, runCapability(kindOf(run) as TransferKind))
+      coversRun(
+        access,
+        reach,
+        run.job_type === BULK_DECIDE_JOB_TYPE
+          ? 'data.approve'
+          : runCapability(kindOf(run) as TransferKind)
+      )
   };
 };
 
@@ -123,7 +134,8 @@ const toRun = (
       done: run.progress_done,
       changed: run.progress_changed,
       failed: run.progress_failed,
-      unchanged: run.progress_unchanged
+      unchanged: run.progress_unchanged,
+      proposed: run.progress_proposed
     },
     error: run.error,
     file: file && { id: file.id, name: file.name, size: file.size },
@@ -139,9 +151,10 @@ const toRun = (
       run.job_type === BULK_APPLY_JOB_TYPE &&
       undo === null &&
       finished &&
-      run.progress_changed > 0,
+      run.progress_changed + run.progress_proposed > 0,
     undo_of: run.job_type === BULK_UNDO_JOB_TYPE ? String(run.payload['of']) : null,
     undo_run_id: undo?.id ?? null,
+    decides_run: run.job_type === BULK_DECIDE_JOB_TYPE ? String(run.payload['of']) : null,
     ai_extraction: run.job_type === AI_EXTRACT_JOB_TYPE,
     ai_tagging: run.job_type === AI_TAG_JOB_TYPE,
     ai_classification: run.job_type === AI_CLASSIFY_JOB_TYPE,

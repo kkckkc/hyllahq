@@ -9,22 +9,28 @@ import {
   sameStructure,
   visibleDiffs
 } from './structuralChangeService';
+import { authorize } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { requireWorkspace } from '../../utils/orpcHelpers';
+import { english } from '../../i18n/translator';
+import { bulkLabelText } from '../bulkActions/bulkLabel';
+import { enqueueJob } from '../jobs/enqueueJob';
+import { reachAtStart } from '../transfers/runAuthority';
+import { describeRun } from '../transfers/transfersOrpc';
 import { toApi } from '../values/valuesOrpc';
 import { readTitles } from '../variants/variantTree';
 import { groupsByAttribute, rightOnRecord, valueReachesOf } from '../workspace/recordAccess';
 import {
   type Actor,
   approveRequest,
+  byHand,
   createRequest,
   loadRequest,
   mayApprove,
-  rehearse,
   rejectRequest,
   reopenRequest,
   type RequestRow,
@@ -35,6 +41,8 @@ import {
   withdrawRequest
 } from './changeRequestService';
 import type { ChangeRequestDb, ChangeRequestItemDb } from './db/changeRequestsDatabase';
+import { createDecideRunJob } from './decideRunJob';
+import { rehearse, replacedValue, valueKey } from './proposedValues';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -103,20 +111,8 @@ const toApiRequests = async (
         );
         if (right !== 'allowed') continue;
         const attribute = attributeById.get(item.attribute_id);
-        const key = `${item.attribute_id}:${toApi(item.locale)}:${toApi(item.catalog)}:${toApi(item.channel)}`;
-        const live = open
-          ? ((
-              await db.values.getCandidate({
-                workspace_id: workspace,
-                entity_id: request.entity_id,
-                attribute_id: item.attribute_id,
-                locale: item.locale,
-                catalog: item.catalog,
-                channel: item.channel,
-                source: 'ui'
-              })
-            )?.value ?? null)
-          : null;
+        const key = valueKey(item);
+        const live = open ? await replacedValue(db, workspace, request.entity_id, item) : null;
         apiItems.push({
           attribute_id: item.attribute_id,
           locale: toApi(item.locale),
@@ -129,6 +125,7 @@ const toApiRequests = async (
             label: attribute?.label ?? attribute?.code ?? item.attribute_id
           },
           base_value: item.base_value,
+          source: item.source,
           current_value: live,
           stale: stale.has(key),
           error: errors.get(key) ?? null
@@ -185,6 +182,7 @@ const toApiRequests = async (
       decision_token: request.decision_token,
       decided_at: request.decided_at?.toISOString() ?? null,
       decision_comment: request.decision_comment,
+      job_run_id: request.job_run_id,
       created_at: request.created_at.toISOString(),
       updated_at: request.updated_at.toISOString(),
       ...(apiItems === undefined
@@ -207,6 +205,8 @@ export const visibleRequests = async (
     status?: ChangeRequest['status'] | undefined;
     entity_id?: string | undefined;
     mine?: boolean;
+    job_run_id?: string | undefined;
+    without_run?: boolean;
   },
   awaitingMe: boolean
 ) => {
@@ -214,11 +214,26 @@ export const visibleRequests = async (
     viewer: actor.userId,
     ...(filter.status === undefined ? {} : { status: filter.status }),
     ...(filter.entity_id === undefined ? {} : { entity_id: filter.entity_id }),
-    ...(filter.mine === true ? { author: actor.userId } : {})
+    ...(filter.mine === true ? { author: actor.userId } : {}),
+    ...(filter.job_run_id === undefined ? {} : { job_run_id: filter.job_run_id }),
+    ...(filter.without_run === true ? { without_run: true } : {})
   });
   const groups = awaitingMe ? await groupsByAttribute(db, actor.workspaceId) : new Map();
+  // A run proposes for thousands of records, so what they hold is read together
+  const pending = awaitingMe ? requests.filter(({ status }) => status === 'pending') : [];
+  const ids = pending.map(request => request.id);
+  const structured = new Set(await db.changeRequests.listStructured(ids));
+  const itemsOf = new Map<string, ChangeRequestItemDb[]>();
+  // Whoever approves everything is not asked about each value
+  if (!authorize(actor.access, 'data.approve')) {
+    for (const item of await db.changeRequests.listItemsOf(ids)) {
+      const held = itemsOf.get(item.request_id) ?? [];
+      held.push(item);
+      itemsOf.set(item.request_id, held);
+    }
+  }
   const visible: ChangeRequestDb[] = [];
-  for (const request of requests) {
+  for (const request of awaitingMe ? pending : requests) {
     const right = await rightOnRecord(
       db,
       actor.access,
@@ -228,9 +243,8 @@ export const visibleRequests = async (
     );
     if (right !== 'allowed') continue;
     if (awaitingMe) {
-      if (request.status !== 'pending') continue;
-      const items = await db.changeRequests.listItems(request.id);
-      if (!(await mayApprove(db, actor, request, items, groups))) continue;
+      const items = itemsOf.get(request.id) ?? [];
+      if (!(await mayApprove(db, actor, request, items, groups, structured))) continue;
     }
     visible.push(request);
   }
@@ -265,7 +279,12 @@ const router = base.router({
     list: base.changeRequests.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const actor = actorOf(context, input.workspace);
-      const visible = await visibleRequests(context.db, actor, input, input.awaiting_me);
+      const visible = await visibleRequests(
+        context.db,
+        actor,
+        { ...input, without_run: input.without_runs },
+        input.awaiting_me
+      );
       const page = visible.slice(input.offset, input.offset + input.limit);
       return {
         items: await toApiRequests(
@@ -290,6 +309,82 @@ const router = base.router({
       return { awaiting_me: awaiting.length, drafts: drafts.length };
     }),
 
+    runs: base.changeRequests.runs.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const actor = actorOf(context, input.workspace);
+      const runs = new Map<string, ChangeRequestDb[]>();
+      for (const request of await visibleRequests(context.db, actor, { status: 'pending' }, true)) {
+        if (request.job_run_id === null) continue;
+        const held = runs.get(request.job_run_id) ?? [];
+        held.push(request);
+        runs.set(request.job_run_id, held);
+      }
+      return Promise.all(
+        [...runs].map(async ([id, requests]) => {
+          const { author, title, submitted_at } = requests[0]!;
+          const user = author === null ? null : await context.db.auth.getUser(author);
+          return {
+            job_run_id: id,
+            title,
+            author: author === null ? null : { id: author, name: user?.display_name ?? author },
+            submitted_at: submitted_at?.toISOString() ?? null,
+            pending: requests.length
+          };
+        })
+      );
+    }),
+
+    decideRun: base.changeRequests.decideRun.handler(async ({ input, context }) => {
+      const { workspace, job_run_id: of, decision } = input;
+      await requireWorkspace(context.db, workspace);
+      const comment = input.comment || null;
+      if (decision === 'reject' && comment === null) {
+        throw new ORPCError('BAD_REQUEST', { message: 'Say why the changes are rejected' });
+      }
+      const run = await context.db.jobs.getRun(of);
+      if (run?.workspace_id === workspace && ['queued', 'running'].includes(run.status)) {
+        throw new ORPCError('CONFLICT', { message: 'The run is still proposing changes' });
+      }
+      const actor = actorOf(context, workspace);
+      const requests = await visibleRequests(
+        context.db,
+        actor,
+        { status: 'pending', job_run_id: of },
+        true
+      );
+      const [first] = requests;
+      if (first === undefined) {
+        throw new ORPCError('NOT_FOUND', { message: 'Nothing of the run waits for your approval' });
+      }
+      const labelParts = {
+        action: {
+          type: decision === 'approve' ? ('approve_run' as const) : ('reject_run' as const),
+          run: first.title
+        },
+        records: requests.length
+      };
+      const queued = await enqueueJob(
+        context.db,
+        createDecideRunJob(context.db),
+        {
+          of,
+          ids: requests.map(request => request.id),
+          decision,
+          comment,
+          author: first.author,
+          run_title: first.title,
+          source: auditSourceOf(context.event),
+          label: bulkLabelText(labelParts, english),
+          labelParts,
+          reach: reachAtStart(actor.access, 'decide'),
+          token_grant: null,
+          token_id: tokenIdOf(context.event)
+        },
+        { workspaceId: workspace, createdBy: actor.userId }
+      );
+      return describeRun(context, queued);
+    }),
+
     get: base.changeRequests.get.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const actor = actorOf(context, input.workspace);
@@ -299,7 +394,11 @@ const router = base.router({
     create: base.changeRequests.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const actor = actorOf(context, input.workspace);
-      return one(context.db, actor, await createRequest(context.db, actor, input));
+      return one(
+        context.db,
+        actor,
+        await createRequest(context.db, actor, { ...input, items: byHand(input.items) })
+      );
     }),
 
     update: base.changeRequests.update.handler(async ({ input, context }) => {

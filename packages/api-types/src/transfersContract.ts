@@ -270,7 +270,11 @@ export const transferRunSchema = z.object({
     unchanged: z
       .number()
       .int()
-      .describe('Records skipped as they are unchanged since the source last applied them')
+      .describe('Records skipped as they are unchanged since the source last applied them'),
+    proposed: z
+      .number()
+      .int()
+      .describe('Records with values proposed for review, as the change policy requires')
   }),
   error: z.string().nullable().describe('Why the run as a whole stopped'),
   file: transferFileSchema.nullable().describe('The file imported, or the one an export wrote'),
@@ -286,6 +290,10 @@ export const transferRunSchema = z.object({
   can_undo: z.boolean().describe('A finished bulk action whose changes have not been undone'),
   undo_of: z.string().nullable().describe('For an undo: the bulk action it undoes'),
   undo_run_id: z.string().nullable().describe('For a bulk action: the run that undoes it'),
+  decides_run: z
+    .string()
+    .nullable()
+    .describe('For the approval or rejection of what a run proposed: that run'),
   ai_content_generation: z
     .boolean()
     .default(false)
@@ -325,7 +333,7 @@ const recordErrorSchema = z.object({
       'e.g. missing_identifier, unknown_record, invalid_value, unmapped_value, ' +
         'unknown_reference, create_failed, forbidden, unknown_category, ' +
         'unknown_relation_target, relation_failed, unknown_parent, parent_mismatch, ' +
-        'variant_failed, asset_fetch_failed, asset_rejected, asset_link_failed'
+        'variant_failed, must_propose, asset_fetch_failed, asset_rejected, asset_link_failed'
     ),
   message: z.string()
 });
@@ -362,7 +370,7 @@ export const transfersContract = {
   transfers: {
     files: {
       upload: oc
-        .meta(access({ capability: 'data.edit' }))
+        .meta(access({ capability: 'data.edit', proposes: true }))
         .route({
           method: 'POST',
           path: '/workspaces/{workspace}/transfers/files',
@@ -373,7 +381,7 @@ export const transfersContract = {
         .input(workspaceParam.extend({ file: z.file() }))
         .output(uploadedFileSchema),
       preview: oc
-        .meta(access({ capability: 'data.edit' }))
+        .meta(access({ capability: 'data.edit', proposes: true }))
         .route({
           method: 'POST',
           path: '/workspaces/{workspace}/transfers/files/{id}/preview',
@@ -392,7 +400,7 @@ export const transfersContract = {
     },
     imports: {
       start: oc
-        .meta(access({ capability: 'data.edit' }))
+        .meta(access({ capability: 'data.edit', proposes: true }))
         .route({
           method: 'POST',
           path: '/workspaces/{workspace}/transfers/imports'
@@ -400,7 +408,7 @@ export const transfersContract = {
         .input(z.intersection(workspaceParam, importSpecSchema))
         .output(transferRunSchema),
       bmecat: oc
-        .meta(access({ capability: 'data.edit' }))
+        .meta(access({ capability: 'data.edit', proposes: true }))
         .route({
           method: 'POST',
           path: '/workspaces/{workspace}/transfers/imports/bmecat',
@@ -432,7 +440,7 @@ export const transfersContract = {
           })
         ),
       push: oc
-        .meta(access({ capability: 'data.edit' }))
+        .meta(access({ capability: 'data.edit', proposes: true }))
         .route({
           method: 'POST',
           path: '/workspaces/{workspace}/import-sources/{id}/records',
@@ -520,7 +528,7 @@ export const transfersContract = {
         .input(runParams)
         .output(z.file()),
       cancel: oc
-        .meta(access({ capability: 'data.edit' }))
+        .meta(access({ capability: 'data.edit', proposes: true }))
         .route({
           method: 'POST',
           path: '/workspaces/{workspace}/transfers/runs/{id}/cancel',
@@ -531,7 +539,7 @@ export const transfersContract = {
         .input(runParams)
         .output(transferRunSchema),
       resume: oc
-        .meta(access({ capability: 'data.edit' }))
+        .meta(access({ capability: 'data.edit', proposes: true }))
         .route({
           method: 'POST',
           path: '/workspaces/{workspace}/transfers/runs/{id}/resume',

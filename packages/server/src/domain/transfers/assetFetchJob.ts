@@ -179,7 +179,21 @@ export const createAssetFetchJob = (
         row.errors = columns
           .slice(0, 1)
           .map(column =>
-            rowError(input, entityId, column, 'forbidden', 'You do not have access to this record')
+            access.proposals?.all
+              ? rowError(
+                  input,
+                  entityId,
+                  column,
+                  'must_propose',
+                  'Your changes must be proposed for review, which an import does for values'
+                )
+              : rowError(
+                  input,
+                  entityId,
+                  column,
+                  'forbidden',
+                  'You do not have access to this record'
+                )
           );
         row.requests = [];
         return row;

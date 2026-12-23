@@ -14,6 +14,8 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
     enabled:
       (item.kind === 'signal.alert' || item.kind.startsWith('document.')) && item.entity_id !== null
   });
+  // About what a bulk action or import proposed, together
+  const proposals = item.kind.startsWith('change.');
   return (
     <>
       {item.kind === 'signal.alert' && product.data && (
@@ -60,6 +62,18 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
           {t('notifications.showInChanges')}
         </Link>
       )}
+      {proposals && item.job_run_id !== null && (
+        <Link
+          to="/$workspace/changes"
+          params={{ workspace }}
+          search={{
+            ...(item.kind === 'change.submitted' ? {} : { view: 'mine' as const }),
+            run: item.job_run_id
+          }}
+        >
+          {t('notifications.showInChanges')}
+        </Link>
+      )}
       {item.kind === 'audit.export_ready' && item.job_run_id !== null && (
         <Link
           to="/$workspace/settings/audit-log"
@@ -69,7 +83,7 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
           {t('notifications.openExport')}
         </Link>
       )}
-      {item.kind !== 'audit.export_ready' && item.job_run_id !== null && (
+      {item.kind !== 'audit.export_ready' && !proposals && item.job_run_id !== null && (
         <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: item.job_run_id }}>
           {t(
             item.kind === 'job.failed' ? 'notifications.showTheJob' : 'notifications.showTheChanges'
