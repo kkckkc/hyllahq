@@ -129,6 +129,12 @@ export const modelSectionSchemas = {
     target_tree: code,
     target: z.string().min(1).max(60).describe("The channel's own id of the category")
   }),
+  navigation_mappings: z.object({
+    tree: code,
+    category: code,
+    target_tree: code,
+    targets: z.array(code).min(1).describe('The codes of the categories it is placed in')
+  }),
   channels: z.object({
     code,
     label,
@@ -137,6 +143,10 @@ export const modelSectionSchemas = {
     category_trees: z.array(
       z.object({ tree: code, role: z.enum(['navigation', 'classification']) })
     ),
+    requires_category: z
+      .boolean()
+      .optional()
+      .describe('Left out keeps the setting of the workspace'),
     syndication_level: z.number().int().nonnegative().nullable(),
     currencies: codes,
     mappings: z.array(
@@ -204,6 +214,16 @@ export const modelSectionSchemas = {
     name: z.string(),
     enabled: z.boolean(),
     families: codes,
+    conditions: z
+      .array(
+        z.discriminatedUnion('operator', [
+          z.object({ operator: z.literal('equals'), attribute: code, value: z.unknown() }),
+          z.object({ operator: z.literal('is_empty'), attribute: code }),
+          z.object({ operator: z.literal('is_not_empty'), attribute: code })
+        ])
+      )
+      .optional()
+      .describe('Left out keeps the conditions of the workspace'),
     target: z.object({
       attribute: code,
       locales: z.array(z.string()),
@@ -263,6 +283,7 @@ export const modelDocumentSchema = z.object({
   categories: section(modelSectionSchemas.categories),
   channels: section(modelSectionSchemas.channels),
   category_mappings: section(modelSectionSchemas.category_mappings),
+  navigation_mappings: section(modelSectionSchemas.navigation_mappings),
   relation_types: section(modelSectionSchemas.relation_types),
   asset_roles: section(modelSectionSchemas.asset_roles),
   quality_criteria: section(modelSectionSchemas.quality_criteria),

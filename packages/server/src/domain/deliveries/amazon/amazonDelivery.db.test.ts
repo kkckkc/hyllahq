@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app';
 import { argon2PasswordHasher } from '../../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../../auth/authProviderRegistry';
@@ -8,9 +8,13 @@ import { loadServerConfig } from '../../../config';
 import { seededTestDatabase } from '../../../db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '../../../db/database';
 import { createAdminUser } from '../../auth/createAdminUser';
+import * as channelExport from '../../channels/channelExport';
 import type { JobContext, JobDefinition } from '../../jobs/jobDefinition';
+import { triggerSchedule } from '../../jobs/scheduling';
 import { createDeliveryJob } from '../deliveryJob';
+import { createFastPathJob } from '../fastPathJob';
 import { createAmazonStatusJob } from './amazonStatusJob';
+import { previewAmazonTarget } from './amazonVerification';
 import { startFakeSpApi } from './testing/fakeSpApi';
 
 const base = '/workspaces/default';
@@ -288,6 +292,24 @@ describe('Amazon delivery', () => {
     expect(await rejectionsOf(red)).toEqual([]);
   });
 
+  it('previews the listings without listing or storing them', async () => {
+    fake.refused.set('BAG-Red', [
+      { code: '90', message: 'Bad colour', severity: 'ERROR', attributeNames: ['color'] }
+    ]);
+    const { previews, total } = await previewAmazonTarget(db, config, { targetId, limit: 20 });
+    expect(total).toBe(3);
+    expect(previews.find(item => item.sku === 'BAG-Red')).toMatchObject({
+      valid: false,
+      parentSku: 'BAG',
+      issues: [{ code: '90', attributes: ['color'] }]
+    });
+    expect(previews.find(item => item.sku === 'BAG-Blue')).toMatchObject({ valid: true });
+    expect(fake.calls.every(item => item.mode === 'VALIDATION_PREVIEW')).toBe(true);
+    expect(fake.listings.size).toBe(0);
+    expect(await db.deliveries.listAmazonItems(targetId)).toEqual([]);
+    expect(await rejectionsOf(red)).toEqual([]);
+  });
+
   it('asks Amazon what it found afterwards', async () => {
     await deliver();
     fake.later.set('BAG-Blue', [
@@ -347,5 +369,172 @@ describe('Amazon delivery', () => {
         expect.objectContaining({ name: 'item_name', required: true, paths: ['item_name'] })
       ])
     });
+  });
+});
+
+describe('Amazon price and stock updates', () => {
+  const targetPath = () => `${base}/channels/web/deliveries/${targetId}`;
+
+  const turnOn = (fields = [ids.price, ids.stock]) =>
+    call('PATCH', targetPath(), { fast_path: { fields } });
+
+  /** Runs the fast path as its schedule does. */
+  const update = async (limit?: number) => {
+    fake.calls.length = 0;
+    const schedule = await db.jobs.getScheduleByName(`delivery-fast:${targetId}`);
+    const job = (await triggerSchedule(db, schedule!.id))!;
+    try {
+      return await run(createFastPathJob(db, config, undefined, limit), job.id, {
+        target_id: targetId
+      });
+    } finally {
+      // Out of the way of the next one
+      await db.jobs.cancelQueuedRun(job.id, new Date());
+    }
+  };
+
+  const itemOf = async (entity: string) =>
+    (await db.deliveries.listAmazonItems(targetId)).find(item => item.entity_id === entity)!;
+
+  it('patches the changed stock only, once a full delivery was sent', async () => {
+    await turnOn();
+    expect(await update()).toMatchObject({ skipped: expect.any(String) });
+    await deliver();
+    expect(await update()).toEqual({ records: 0 });
+
+    await setValue(red, ids.stock, 1);
+    expect(await update()).toMatchObject({ records: 1 });
+    expect(fake.calls).toMatchObject([
+      {
+        method: 'PATCH',
+        sku: 'BAG-Red',
+        body: { patches: [{ path: '/attributes/fulfillment_availability' }] }
+      }
+    ]);
+    expect(await db.deliveries.latestRun(targetId, true)).toMatchObject({
+      status: 'succeeded',
+      records: 1
+    });
+    expect(await update()).toEqual({ records: 0 });
+
+    // The full delivery knows what the update sent
+    await deliver();
+    expect(sent()).toEqual([]);
+  });
+
+  it('reads only the products that changed', async () => {
+    await turnOn();
+    await deliver();
+    const exported = vi.spyOn(channelExport, 'exportChannel');
+    try {
+      await setValue(red, ids.stock, 1);
+      await update();
+      expect(exported.mock.calls.map(args => args[4])).toEqual([[model]]);
+    } finally {
+      exported.mockRestore();
+    }
+  });
+
+  it('leaves other changes, and fields that are not chosen, to the full delivery', async () => {
+    await turnOn([ids.stock]);
+    await deliver();
+    await setValue(blue, ids.color, 'Navy');
+    await setValue(red, ids.price, [{ amount: '12.00', currency: 'EUR' }]);
+    expect(await update()).toEqual({ records: 0 });
+    await setValue(red, ids.stock, 1);
+    await update();
+    expect(sent()).toEqual(['PATCH BAG-Red']);
+    expect(fake.listings.get('BAG-Red')).toMatchObject({
+      purchasable_offer: [{ our_price: [{ schedule: [{ value_with_tax: 10 }] }] }],
+      fulfillment_availability: [{ quantity: 1 }]
+    });
+
+    await deliver();
+    expect(sent().toSorted()).toEqual(['PATCH BAG-Red', 'PUT BAG-Blue']);
+    expect(fake.listings.get('BAG-Red')).toMatchObject({
+      purchasable_offer: [{ our_price: [{ schedule: [{ value_with_tax: 12 }] }] }]
+    });
+  });
+
+  it('keeps what Amazon found about the rest of the listing', async () => {
+    await turnOn();
+    await deliver();
+    fake.later.set('BAG-Red', [
+      { code: '1', message: 'No image', severity: 'ERROR', attributeNames: ['item_name'] }
+    ]);
+    await askAmazon();
+    const asked = await itemOf(red);
+
+    fake.refused.set('BAG-Red', [
+      {
+        code: '2',
+        message: 'Too many',
+        severity: 'ERROR',
+        attributeNames: ['fulfillment_availability']
+      }
+    ]);
+    await setValue(red, ids.stock, 9999);
+    await update();
+    const codes = async () => (await rejectionsOf(red)).map(item => item.code).toSorted();
+    expect(await codes()).toEqual(['1', '2']);
+    expect(await itemOf(red)).toMatchObject({
+      status: 'invalid',
+      asin: asked.asin,
+      checked_at: asked.checked_at,
+      content_hash: asked.content_hash
+    });
+
+    fake.refused.clear();
+    await setValue(red, ids.stock, 5);
+    await update();
+    expect(await codes()).toEqual(['1']);
+    expect(await itemOf(red)).toMatchObject({ status: 'accepted', issues: [{ code: '1' }] });
+    await deliver();
+    expect(sent()).toEqual([]);
+  });
+
+  it('goes on with the listings that one run leaves', async () => {
+    await turnOn();
+    await deliver();
+    await setValue(red, ids.stock, 1);
+    await setValue(blue, ids.stock, 1);
+    expect(await update(1)).toMatchObject({ records: 1 });
+    const first = sent();
+    expect(await update(1)).toMatchObject({ records: 1 });
+    expect([...first, ...sent()].toSorted()).toEqual(['PATCH BAG-Blue', 'PATCH BAG-Red']);
+    expect(await update(1)).toEqual({ records: 0 });
+  });
+
+  it('finds a change made while a full delivery was sent', async () => {
+    await turnOn();
+    const original = channelExport.exportChannel;
+    const exported = vi
+      .spyOn(channelExport, 'exportChannel')
+      .mockImplementationOnce(async (...args) => {
+        const result = await original(...args);
+        await setValue(red, ids.stock, 2);
+        return result;
+      });
+    try {
+      await deliver();
+    } finally {
+      exported.mockRestore();
+    }
+    await update();
+    expect(sent()).toEqual(['PATCH BAG-Red']);
+  });
+
+  it('takes only the price and stock of the target', async () => {
+    for (const fast_path of [
+      { fields: [ids.name] },
+      { fields: [ids.stock], key_fields: [ids.sku] }
+    ]) {
+      const response = await app.request(`/api${targetPath()}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({ fast_path })
+      });
+      expect(response.status).toBe(400);
+    }
   });
 });

@@ -10,6 +10,7 @@ import type {
   GdsnResponseDb,
   AmazonItemDb,
   AmazonProductTypeDb,
+  MerchantItemDb,
   LatestDeliveryDb
 } from './deliveriesDatabase';
 
@@ -302,6 +303,32 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         ${row.fetched_at})
       ON CONFLICT (target_id, product_type) DO UPDATE SET scope = excluded.scope,
         schema = excluded.schema, fetched_at = excluded.fetched_at
+    `.catch(normalizePostgresError);
+  }
+
+  async listMerchantItems(targetId: string) {
+    return [
+      ...(await this.sql<MerchantItemDb[]>`
+        SELECT * FROM merchant_item WHERE target_id = ${targetId} ORDER BY entity_id
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async listMerchantItemsOfEntities(workspaceId: string, entityIds: readonly string[]) {
+    return [
+      ...(await this.sql<MerchantItemDb[]>`
+        SELECT * FROM merchant_item
+        WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${[...entityIds]})
+        ORDER BY target_id, entity_id
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async saveMerchantItem(item: MerchantItemDb) {
+    await this.sql`
+      INSERT INTO merchant_item (target_id, entity_id, workspace_id, offer_id, content_language, feed_label, run_id, status, issues, rejection_ids, sent_at, checked_at)
+      VALUES (${item.target_id}, ${item.entity_id}, ${item.workspace_id}, ${item.offer_id}, ${item.content_language}, ${item.feed_label}, ${item.run_id}, ${item.status}, ${this.json(item.issues)}, ${this.json(item.rejection_ids)}, ${item.sent_at}, ${item.checked_at})
+      ON CONFLICT (target_id, entity_id) DO UPDATE SET workspace_id = excluded.workspace_id, offer_id = excluded.offer_id, content_language = excluded.content_language, feed_label = excluded.feed_label, run_id = excluded.run_id, status = excluded.status, issues = excluded.issues, rejection_ids = excluded.rejection_ids, sent_at = excluded.sent_at, checked_at = excluded.checked_at
     `.catch(normalizePostgresError);
   }
 

@@ -1,4 +1,4 @@
-import { authorize } from '@hyllahq/api-types/permissions';
+import { type Access, authorize } from '@hyllahq/api-types/permissions';
 import { taxonomiesContract } from '@hyllahq/api-types/taxonomiesContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { AiConfig } from '../../config';
@@ -7,23 +7,29 @@ import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
-import { recordAudit } from '../audit/auditService';
+import { type AuditContext, recordAudit } from '../audit/auditService';
+import { channelEntities, entitiesAtLevel } from '../variants/flattenExport';
+import { reachedSearch } from '../entities/searchReach';
+import type { ChannelDb } from '../locales/db/localesDatabase';
 import { type AiModel, askModel, resolveModelSettings } from '../ai/aiModel';
 import { openChangeSet, recordChanges } from '../history/historyService';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { storeFile } from '../transfers/transferSupport';
+import { readTable } from '../transfers/uploadedTable';
 import { categoryChange } from './categoryHistory';
 import { categoryRef, loadCategoryRefs } from './categoryRefs';
-import type { TaxonomyUpdateDb } from './db/categoriesDatabase';
+import type { CategoryDb, TaxonomyChangeListDb, TaxonomyUpdateDb } from './db/categoriesDatabase';
+import { channelTrees, exportTaxonomy } from './taxonomy/exportTaxonomy';
 import { combineReplacements, rankReplacementsWithAi } from './taxonomy/aiReplacements';
+import { matchChangeList, readChangeList } from './taxonomy/changeList';
 import { importProblem } from './taxonomy/importTaxonomy';
-import { loadResolver, loadSources } from './taxonomy/loadResolver';
+import { loadNavigationMappings, loadResolver, loadSources } from './taxonomy/loadResolver';
 import { TaxonomyFileError } from './taxonomy/parsedTaxonomy';
 import { readTaxonomy } from './taxonomy/readTaxonomy';
-import { resolveCategory } from './taxonomy/resolveCategory';
+import { mappedAbove, resolveCategory } from './taxonomy/resolveCategory';
 import { replacementCandidates } from './taxonomy/suggestReplacements';
 import { createTaxonomyImportJob } from './taxonomy/taxonomyImportJob';
-import { asIndexed, keptKey, openDecisions } from './taxonomy/taxonomyUpdates';
+import { asIndexed, changesOf, keptKey, openDecisions } from './taxonomy/taxonomyUpdates';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -68,9 +74,51 @@ const summarize = (update: TaxonomyUpdateDb, open: number) => ({
   from_version: update.from_version,
   to_version: update.to_version,
   created_at: update.created_at.toISOString(),
-  changes: update.changes.length,
+  changes: changesOf(update).length,
   open
 });
+
+const describeUpdate = async (db: DatabaseAdapter, update: TaxonomyUpdateDb) => {
+  const { items, open } = await openDecisions(db, update.workspace_id, update);
+  const list = update.change_list;
+  return {
+    ...summarize(update, open),
+    change_list: list && {
+      file_name: list.file_name,
+      uploaded_at: list.uploaded_at,
+      problems: list.problems
+    },
+    items
+  };
+};
+
+const readUpload = async (file: File, maxFileBytes: number) => {
+  if (file.size > maxFileBytes) {
+    throw badRequest(`The file is larger than ${Math.floor(maxFileBytes / 1048576)} MB`);
+  }
+  return new Uint8Array(await file.arrayBuffer());
+};
+
+const saveChangeList = async (
+  tx: DatabaseAdapter,
+  context: AuditContext,
+  update: TaxonomyUpdateDb,
+  changeList: TaxonomyChangeListDb | null
+) => {
+  await tx.categories.setUpdateChangeList(update.workspace_id, update.id, changeList);
+  const tree = (await tx.categories.getTree(update.workspace_id, update.tree_code))!;
+  await recordAudit(tx, context, [
+    {
+      kind: 'category_tree',
+      targetId: tree.code,
+      label: tree.label,
+      action: 'update',
+      old: { change_list: update.change_list?.file_name ?? null },
+      new: { change_list: changeList?.file_name ?? null, to_version: update.to_version }
+    }
+  ]);
+  return describeUpdate(tx, { ...update, change_list: changeList });
+};
 
 export const listChannelCategories = async (db: DatabaseAdapter, workspace: string, id: string) => {
   let entity = found(await db.entities.getEntity(workspace, id), 'Entity not found');
@@ -98,6 +146,115 @@ export const listChannelCategories = async (db: DatabaseAdapter, workspace: stri
   return result;
 };
 
+/** The products in the category or below it that the caller can see. */
+const productsIn = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  category: CategoryDb
+) => {
+  const ids = [];
+  for (const type of await db.entities.listEntityTypes(workspace)) {
+    const filter = await reachedSearch(db, access, workspace, {
+      entity_type_id: type.id,
+      category_ids: [category.id]
+    });
+    ids.push(...(await db.entities.searchEntityIds(workspace, filter)));
+  }
+  return ids;
+};
+
+/** How many of the products the channel is sent a record of that lacks the category it requires. */
+const countHeldBack = async (
+  db: DatabaseAdapter,
+  channel: ChannelDb,
+  access: Access,
+  products: readonly string[],
+  sources: Awaited<ReturnType<typeof loadSources>>
+) => {
+  if (products.length === 0) return 0;
+  const entities = await channelEntities(db, channel, access, products);
+  const categoriesOf = exportTaxonomy(db, channel, {
+    sources,
+    parents: new Map(entities.map(entity => [entity.id, entity.parent_id]))
+  });
+  const held = new Set<string>();
+  for (const { entity, rootId } of entitiesAtLevel(entities, channel.syndication_level ?? 0)) {
+    if (!held.has(rootId) && (await categoriesOf(entity.id)).missing_category) held.add(rootId);
+  }
+  return held.size;
+};
+
+/** Where each channel places the products of the category, and how many it holds back. */
+const listChannelMappings = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  category: CategoryDb
+) => {
+  const channels = await db.locales.listChannels(workspace);
+  const requiring = channels.some(channel => channel.requires_category);
+  // Without a channel that counts, no placements are needed
+  const sources = await loadSources(db, workspace, requiring ? undefined : []);
+  const products = requiring ? await productsIn(db, access, workspace, category) : [];
+  const mappings = await db.categories.listMappings(workspace);
+  const places = await loadNavigationMappings(db, workspace);
+  const ref = (id: string) => categoryRef(db, workspace, id);
+  /** The targets of the nearest category at or above this one that is mapped. */
+  const targetsIn = async (byCategory: ReadonlyMap<string, readonly string[]>) => {
+    const from = mappedAbove(
+      { categories: sources.categories, mappings: byCategory },
+      sources.categories.get(category.id)!
+    )?.from.id;
+    return {
+      targets: from === undefined ? [] : await Promise.all(byCategory.get(from)!.map(ref)),
+      from: from === undefined || from === category.id ? null : await ref(from)
+    };
+  };
+
+  const rows = [];
+  for (const channel of channels.toSorted((a, b) => a.label.localeCompare(b.label))) {
+    const { classification, navigation } = channelTrees(channel, sources.trees);
+    const classified =
+      classification &&
+      (await targetsIn(
+        new Map(
+          mappings
+            .filter(mapping => mapping.target_tree_code === classification.code)
+            .map(mapping => [mapping.category_id, [mapping.target_category_id]])
+        )
+      ));
+    const navigated = [];
+    for (const tree of navigation) {
+      const own = tree.code === category.tree_code;
+      navigated.push({
+        tree_code: tree.code,
+        tree_label: tree.label,
+        mappable: !own && tree.kind === 'channel',
+        ...(own
+          ? { targets: [await ref(category.id)], from: null }
+          : await targetsIn(places.get(tree.code) ?? new Map()))
+      });
+    }
+    rows.push({
+      channel: channel.code,
+      label: channel.label,
+      requires_category: channel.requires_category ?? false,
+      held_back: channel.requires_category
+        ? await countHeldBack(db, channel, access, products, sources)
+        : 0,
+      classification: classified && {
+        tree_code: classification!.code,
+        tree_label: classification!.label,
+        target: classified.targets[0] ?? null,
+        from: classified.from
+      },
+      navigation: navigated
+    });
+  }
+  return rows;
+};
+
 export const createTaxonomiesRouter = (
   db: DatabaseAdapter,
   maxFileBytes: number,
@@ -115,10 +272,7 @@ export const createTaxonomiesRouter = (
         if (!file && source !== 'google') throw badRequest('Upload the taxonomy file');
         let bytes: Uint8Array | undefined;
         if (file) {
-          if (file.size > maxFileBytes) {
-            throw badRequest(`The file is larger than ${Math.floor(maxFileBytes / 1048576)} MB`);
-          }
-          bytes = new Uint8Array(await file.arrayBuffer());
+          bytes = await readUpload(file, maxFileBytes);
           // Read now so that a wrong file is refused at once; the job reads it again
           try {
             readTaxonomy(source, bytes, input.language);
@@ -235,6 +389,70 @@ export const createTaxonomiesRouter = (
           ]);
         });
         return { ok: true };
+      }),
+
+      byChannel: base.categoryMappings.byChannel.handler(async ({ input, context }) => {
+        const { workspace, id } = input;
+        await requireWorkspace(context.db, workspace);
+        const category = await requireSource(context.db, workspace, id);
+        return listChannelMappings(context.db, context.event.context.access!, workspace, category);
+      }),
+
+      setNavigation: base.categoryMappings.setNavigation.handler(async ({ input, context }) => {
+        const { workspace, id, tree } = input;
+        await requireWorkspace(context.db, workspace);
+        const now = new Date();
+        const targetIds = [...new Set(input.target_ids)];
+        await context.db.core.transaction(async tx => {
+          const source = await requireSource(tx, workspace, id);
+          const targetTree = found(
+            await tx.categories.getTree(workspace, tree),
+            'Category tree not found'
+          );
+          if (targetTree.source !== null || targetTree.kind !== 'channel') {
+            throw badRequest('Categories are placed in a channel tree that is edited here');
+          }
+          if (source.tree_code === tree) throw badRequest('The category is in this tree already');
+          const targets = [];
+          for (const target of targetIds) {
+            targets.push(await requireTarget(tx, workspace, tree, target));
+          }
+          const previous = (await tx.categories.listNavigationMappings(workspace))
+            .filter(m => m.category_id === id && m.target_tree_code === tree)
+            .map(m => m.target_category_id);
+          if (new Set(previous).symmetricDifference(new Set(targetIds)).size === 0) return;
+          await tx.categories.replaceNavigationMappings(
+            workspace,
+            id,
+            tree,
+            targetIds.map(target => ({
+              workspace_id: workspace,
+              category_id: id,
+              target_tree_code: tree,
+              target_category_id: target,
+              updated_at: now,
+              updated_by: context.event.context.user.id
+            }))
+          );
+          await recordAudit(tx, auditContextOf(context.event, workspace), [
+            {
+              kind: 'category_mapping',
+              targetId: `${id}:${tree}`,
+              label:
+                targets.length === 0
+                  ? source.label
+                  : `${source.label} → ${targets.map(target => target.label).join(', ')}`,
+              action: targets.length === 0 ? 'delete' : previous.length === 0 ? 'create' : 'update',
+              ...(previous.length > 0 && { old: { target_category_ids: previous } }),
+              ...(targets.length > 0 && { new: { target_category_ids: targetIds } })
+            }
+          ]);
+        });
+        return {
+          targets: await Promise.all(
+            targetIds.map(target => categoryRef(context.db, workspace, target))
+          )
+        };
       })
     },
 
@@ -266,9 +484,41 @@ export const createTaxonomiesRouter = (
 
       get: base.taxonomyUpdates.get.handler(async ({ input, context }) => {
         const update = await requireUpdate(context.db, input.workspace, input.id);
-        const { items, open } = await openDecisions(context.db, input.workspace, update);
-        return { ...summarize(update, open), items };
+        return describeUpdate(context.db, update);
       }),
+
+      setChangeList: base.taxonomyUpdates.setChangeList.handler(async ({ input, context }) => {
+        const { workspace, id, file } = input;
+        await requireUpdate(context.db, workspace, id);
+        const rows = readChangeList(
+          (await readTable(await readUpload(file, maxFileBytes))).records
+        );
+        return context.db.core.transaction(async tx => {
+          const update = await requireUpdate(tx, workspace, id);
+          const matched = matchChangeList(
+            rows,
+            update,
+            await tx.categories.listUpdates(workspace, update.tree_code),
+            await tx.categories.listCategories(workspace, update.tree_code)
+          );
+          return saveChangeList(tx, auditContextOf(context.event, workspace), update, {
+            file_name: file.name,
+            uploaded_at: new Date().toISOString(),
+            ...matched
+          });
+        });
+      }),
+
+      removeChangeList: base.taxonomyUpdates.removeChangeList.handler(async ({ input, context }) =>
+        context.db.core.transaction(async tx =>
+          saveChangeList(
+            tx,
+            auditContextOf(context.event, input.workspace),
+            await requireUpdate(tx, input.workspace, input.id),
+            null
+          )
+        )
+      ),
 
       suggestReplacements: base.taxonomyUpdates.suggestReplacements.handler(
         async ({ input, context }) => {
@@ -290,7 +540,7 @@ export const createTaxonomiesRouter = (
             ai && resolveModelSettings(await context.db.ai.getConfig(workspace), ai.config);
           if (!ai || !settings) throw badRequest('The AI model is unavailable');
           const introduced = new Set(
-            update.changes.flatMap(item => {
+            changesOf(update).flatMap(item => {
               const previous = new Set(item.before.map(category => category.id));
               return item.after
                 .filter(category => !previous.has(category.id))
@@ -344,7 +594,7 @@ export const createTaxonomiesRouter = (
             message: `Taxonomy update ${update.to_version}`
           });
           const audit = { ...auditContextOf(context.event, workspace), changeSet };
-          const changed = new Set(update.changes.flatMap(c => c.before.map(ref => ref.id)));
+          const changed = new Set(changesOf(update).flatMap(c => c.before.map(ref => ref.id)));
           const kept = new Set(update.kept);
           let mappings = 0;
           const records = new Set<string>();

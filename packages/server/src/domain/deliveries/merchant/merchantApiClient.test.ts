@@ -99,6 +99,93 @@ describe('Merchant API client', () => {
     expect(fetch.mock.calls[1]![0]).toContain('/productInputs/sv~SE~a%2Fb?');
   });
 
+  it('lists the products as processed, a page at a time', async () => {
+    const { api, fetch } = client(
+      json(200, {
+        products: [
+          {
+            offerId: 'a',
+            contentLanguage: 'sv',
+            feedLabel: 'SE',
+            productStatus: {
+              destinationStatuses: [
+                { approvedCountries: ['SE'] },
+                { disapprovedCountries: ['DE'] }
+              ],
+              itemLevelIssues: [
+                {
+                  code: 'image_link_broken',
+                  severity: 'DISAPPROVED',
+                  attribute: 'image link',
+                  description: 'Broken image',
+                  detail: 'Fix it',
+                  applicableCountries: ['DE']
+                },
+                { code: 'odd', severity: 'SOMETHING_NEW' }
+              ]
+            }
+          },
+          { offerId: 'b', legacyLocal: true }
+        ],
+        nextPageToken: 'more'
+      }),
+      json(200, {})
+    );
+    const page = await api.listProducts();
+    expect(page).toEqual({
+      next: 'more',
+      products: [
+        {
+          offerId: 'a',
+          contentLanguage: 'sv',
+          feedLabel: 'SE',
+          local: false,
+          approved: true,
+          disapproved: true,
+          issues: [
+            {
+              severity: 'DISAPPROVED',
+              code: 'image_link_broken',
+              attribute: 'image link',
+              message: 'Broken image: Fix it',
+              countries: ['DE']
+            },
+            {
+              severity: 'SEVERITY_UNSPECIFIED',
+              code: 'odd',
+              attribute: null,
+              message: 'odd',
+              countries: []
+            }
+          ]
+        },
+        {
+          offerId: 'b',
+          contentLanguage: '',
+          feedLabel: '',
+          local: true,
+          approved: false,
+          disapproved: false,
+          issues: []
+        }
+      ]
+    });
+    expect(await api.listProducts(page.next)).toEqual({ products: [], next: undefined });
+    expect(fetch.mock.calls.at(-1)![0]).toBe(
+      'https://merchantapi.googleapis.com/products/v1/accounts/42/products?pageSize=250&pageToken=more'
+    );
+  });
+
+  it('does not take a refused or unreadable list for an empty one', async () => {
+    for (const [answer, permanent] of [
+      [json(403, {}), true],
+      [json(400, { error: { message: 'Bad token' } }), true],
+      [json(200, 'odd'), false]
+    ] as const) {
+      await expect(client(answer).api.listProducts()).rejects.toMatchObject({ permanent });
+    }
+  });
+
   it('refuses a credential it cannot read, and keeps the key out of errors', async () => {
     expect(() => createMerchantClient({ settings, secret: '{"client_email":"x"}' })).toThrowError(
       'The stored credential cannot be read'

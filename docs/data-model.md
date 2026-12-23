@@ -419,7 +419,7 @@ A rule writes one attribute as the source `rule:<code>`, so the ownership policy
 decide what shows, and provenance names the rule. Rules an administrator defines (`derivation_rule`)
 and rules of plugins run as the same units: one per target address, ordered so that each follows
 those it reads (`server/src/domain/rules`). Saving refuses two rules writing one address for the
-same records, and cycles.
+same records, unless their conditions exclude each other, and cycles.
 
 - **When they run.** In the transaction and change set of a write to an input, on the record and
   the variants that inherit from it; and when a record is created, merged, moved or changes family.
@@ -427,6 +427,16 @@ same records, and cycles.
 - **Fill empty.** The default policy ranks rules above imports, so a default cannot rely on
   precedence. It is written only while no other source has a value at exactly that address, on the
   record or an ancestor, and is removed when one does.
+- **Conditions.** A rule an administrator defines can ask for attributes to equal a value, be empty
+  or not be empty; all must hold. They are read like the inputs of a template, at the locale and
+  channel written, and an attribute outside the family counts as empty. A write that makes a record
+  stop matching takes back what the rule wrote, so another source shows again; one that makes it
+  match writes the value. A variant that does not match gets no value of its own, but still inherits
+  what its parent shows. A rule whose condition names an attribute that is gone does not run.
+- **Exclusive rules.** Two rules may write one address when their conditions cannot both hold: they
+  ask for different values of one attribute, or one for it to be empty and the other not. What one
+  of them wrote does not count as another source for the other, so the order they run in does not
+  matter.
 - **No fallbacks.** Copies and templates read the exact locale and channel, so a fallback is not
   written down as a value of its own.
 - **Existing records.** Saving or deleting a rule queues `rules.apply`, which also takes back
@@ -597,7 +607,9 @@ its categories carry the channel's `external_id` and can only be changed by impo
   of the same code.
 - `taxonomy_update` holds what an import changed. Removals, additions, renames and moves follow from
   the ids. Splits and merges are not stated in the files: they are inferred from names and places,
-  and shown as likely.
+  and shown as likely. An uploaded change list (#561) is kept apart in `change_list`: all changes with those
+  it states (marked `exact`) in place of the inferred ones, and the rows that match neither version. It applies
+  as long as it is there; `changes` always keeps what was inferred.
 - A model export carries an imported tree without its categories, and mappings by the channel's ids.
   A mapping is left out where the taxonomy has not been imported.
 
@@ -629,9 +641,20 @@ it, its variation theme and what fills its attributes.
 - `amazon_item (target_id, entity_id)` is what the target has listed of a record: SKU, parent SKU,
   product type, ASIN, a hash of the content and one of price and stock, the status, Amazon's issues
   and the channel rejections they made. It has no key to the record, so a deleted record can still be
-  delisted. The parent of a variant family is the item of its root.
+  delisted. The parent of a variant family is the item of its root. The fast path updates the hash of
+  price and stock along with the row in `channel_listing`, and leaves the hash of the content alone, so
+  that a full delivery sends only what it did not.
 - `amazon_product_type (target_id, product_type)` caches the schemas, which differ by marketplace
   and seller.
+
+## Google Merchant Center products (#564)
+
+`merchant_item (target_id, entity_id)` is what a `google_merchant` target has sent of a record: the
+offer id, language and feed label that name the product, the delivery that sent it last, the status
+(`sent`, `accepted`, `issues` or `deleted`), Google's issues and the channel rejections they made.
+Like `amazon_item` it has no key to the record, and none to the delivery, which may be purged. What
+Google disapproves after a delivery is also in that delivery's `delivery_rejection` rows, with the
+reason `processing`.
 
 ## Channels, locales, classification, assets
 

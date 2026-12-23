@@ -27,6 +27,7 @@ import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { ConditionSummary } from './ConditionSummary';
 import { RuleDialog } from './RuleDialog';
 import { rulesQuery } from './ruleQueries';
 import styles from './RulesPage.module.css';
@@ -83,6 +84,9 @@ export const RulesPage = () => {
               >
                 <TableCell>
                   {rule.name}
+                  {rule.conditions.length > 0 && (
+                    <ConditionSummary rule={rule} attributes={attributes.data ?? []} />
+                  )}
                   {rule.problem && <span className={styles.problem}>{rule.problem}</span>}
                 </TableCell>
                 <TableCell>

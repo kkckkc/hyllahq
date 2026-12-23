@@ -1,4 +1,5 @@
 import type { AmazonSettings } from '@hyllahq/api-types/amazon';
+import type { FastPath } from '@hyllahq/api-types/deliveriesContract';
 import { type ColumnRow, columnRowsOf, templateOf } from './deliveryTemplateDraft';
 
 export type AmazonProductTypeDraft = {
@@ -55,3 +56,17 @@ export const amazonSettingsOf = (draft: AmazonDraft): AmazonSettings => ({
     columns: templateOf(entry.columns).map(({ name, source }) => ({ attribute: name, source }))
   }))
 });
+
+/** The fields a draft takes price and stock from. */
+export const offerFieldsOf = ({ priceField, stockField }: AmazonDraft) => [
+  ...new Set([priceField, stockField].filter(field => field !== ''))
+];
+
+/** A fast path without what the target does not take, when it takes only some fields. */
+export const fastPathWithin = (
+  fastPath: FastPath | null,
+  only: readonly string[] | undefined
+): FastPath | null =>
+  fastPath === null || only === undefined
+    ? fastPath
+    : { fields: fastPath.fields.filter(field => only.includes(field)), key_fields: [] };

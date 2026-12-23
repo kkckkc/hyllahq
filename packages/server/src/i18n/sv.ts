@@ -123,6 +123,9 @@ export const sv: Translation<typeof en> = {
     auditExportReady_one: 'Export av ändringsloggen med {{count, num}} händelse är klar',
     auditExportReady_other: 'Export av ändringsloggen med {{count, num}} händelser är klar',
     auditExportReadyBody: 'Ladda ner den från ändringsloggen.',
+    taxonomyNewVersion: 'Google har publicerat en ny version av sin taxonomi, {{version}}',
+    taxonomyNewVersionBody:
+      'Trädet {{tree}} har version {{current}}. Importera den nya versionen för att uppdatera.',
     channelRejected_one: '{{channel}} avvisade {{count, num}} post',
     channelRejected_other: '{{channel}} avvisade {{count, num}} poster',
     channelRejectedBody: 'Orsakerna visas på varje post.',

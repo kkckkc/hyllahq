@@ -39,6 +39,8 @@ const cleanUp = async (targetId: string) => {
     for (const item of await db.deliveries.listAmazonItems(targetId)) {
       for (const id of item.rejection_ids) await db.rejections.deleteRejection('default', id);
     }
+    const updates = await db.jobs.getScheduleByName(`delivery-fast:${targetId}`);
+    if (updates !== null) await db.jobs.deleteSchedule(updates.id);
     await db.deliveries.deleteTarget('default', 'web', targetId);
   } finally {
     await db.core.close();
@@ -86,12 +88,28 @@ test('lists on Amazon and shows what it refuses on the record', async ({ page })
     await editor.getByRole('button', { name: 'Add required attributes' }).click();
     await editor.getByRole('combobox', { name: 'Source' }).selectOption('text');
     await editor.getByRole('textbox', { name: 'Fixed text' }).fill('Gear');
+    const updates = editor.getByRole('checkbox', { name: 'Send changes every 5 minutes' });
+    // There is nothing to update until a price or stock field is chosen
+    await expect(updates).toBeHidden();
+    const stock = editor.getByRole('combobox', { name: 'Stock quantity from' });
+    const stockField = (await stock.locator('option').nth(1).getAttribute('value'))!;
+    await stock.selectOption(stockField);
+    await updates.check();
+    await expect(
+      editor.getByRole('combobox', { name: 'Fields that identify the record' })
+    ).toBeHidden();
+    await editor.getByRole('combobox', { name: 'Fields to update' }).selectOption(stockField);
     await editor.getByRole('button', { name: 'Save' }).click();
     await expect(editor).toBeHidden();
 
     const api = '/api/workspaces/default/channels/web/deliveries';
-    const targets = (await (await page.request.get(api)).json()) as { id: string; name: string }[];
-    const { id } = targets.find(item => item.name === 'Amazon DE')!;
+    const targets = (await (await page.request.get(api)).json()) as {
+      id: string;
+      name: string;
+      fast_path: unknown;
+    }[];
+    const { id, fast_path } = targets.find(item => item.name === 'Amazon DE')!;
+    expect(fast_path).toEqual({ fields: [stockField], key_fields: [] });
     targetId = id;
 
     await target.getByRole('button', { name: 'Deliver now' }).click();

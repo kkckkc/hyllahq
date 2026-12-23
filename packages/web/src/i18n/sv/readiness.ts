@@ -53,6 +53,10 @@ export const readiness: Translation<typeof en.readiness> = {
   archivedComponentUntitled: 'en arkiverad post',
   archivedComponentDetail:
     'En bundle eller ett kit skickas inte medan en komponent är arkiverad. Återställ komponenten eller ta bort den från bundlen.',
+  category: 'Posten har ingen kategori för kanalen',
+  categoryDetail:
+    'Kanalen kräver en kategori. Ange en på posten eller mappa kategorierna den ligger i.',
+  openCategories: 'Öppna kategorier',
   sourceBundle: 'Bundle',
   rejected: 'Avvisad av kanalen',
   rejectedField: 'Avvisad av kanalen: {{field}}',
@@ -98,5 +102,11 @@ export const readiness: Translation<typeof en.readiness> = {
   amazonIssues: 'Har problem',
   amazonDeleted: 'Borttagen',
   amazonSku: 'SKU {{sku}}',
-  amazonAsin: 'ASIN {{asin}}'
+  amazonAsin: 'ASIN {{asin}}',
+  merchantTitle: 'Google Merchant Center',
+  merchantSent: 'Skickad',
+  merchantAccepted: 'Godkänd',
+  merchantIssues: 'Har problem',
+  merchantDeleted: 'Borttagen',
+  merchantOfferId: 'Id {{id}}'
 };

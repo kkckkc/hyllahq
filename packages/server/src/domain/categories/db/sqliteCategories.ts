@@ -7,6 +7,7 @@ import type {
   CategoryMemberFilter,
   CategoryOverrideDb,
   CategoryTreeDb,
+  TaxonomyChangeListDb,
   TaxonomyUpdateDb
 } from './categoriesDatabase';
 import { type CategoryCountRow, toCategoryCounts } from './categoriesDatabase';
@@ -41,6 +42,10 @@ const mapMember = (row: Record<string, unknown>): CategoryMemberDb => ({
 const mapUpdate = (row: Record<string, unknown>): TaxonomyUpdateDb => ({
   ...(row as TaxonomyUpdateDb),
   changes: JSON.parse(row['changes'] as string) as TaxonomyUpdateDb['changes'],
+  change_list:
+    row['change_list'] === null
+      ? null
+      : (JSON.parse(row['change_list'] as string) as TaxonomyChangeListDb),
   kept: JSON.parse(row['kept'] as string) as string[],
   created_at: new Date(row['created_at'] as string)
 });
@@ -535,6 +540,43 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
     );
   }
 
+  async listNavigationMappings(workspaceId: string) {
+    return this.all(
+      `SELECT * FROM category_navigation_mapping WHERE workspace_id = ?
+       ORDER BY target_tree_code, category_id, target_category_id`,
+      [workspaceId],
+      mapMapping
+    );
+  }
+
+  async replaceNavigationMappings(
+    workspaceId: string,
+    categoryId: string,
+    targetTreeCode: string,
+    mappings: CategoryMappingDb[]
+  ) {
+    this.run(
+      `DELETE FROM category_navigation_mapping
+       WHERE workspace_id = ? AND category_id = ? AND target_tree_code = ?`,
+      [workspaceId, categoryId, targetTreeCode]
+    );
+    for (const mapping of mappings) {
+      this.run(
+        `INSERT INTO category_navigation_mapping
+           (workspace_id, category_id, target_tree_code, target_category_id, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          mapping.workspace_id,
+          mapping.category_id,
+          mapping.target_tree_code,
+          mapping.target_category_id,
+          mapping.updated_at.toISOString(),
+          mapping.updated_by
+        ]
+      );
+    }
+  }
+
   async listUpdates(workspaceId: string, treeCode: string) {
     return this.all(
       `SELECT * FROM taxonomy_update WHERE workspace_id = ? AND tree_code = ?
@@ -555,8 +597,9 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
   async createUpdate(update: TaxonomyUpdateDb) {
     this.run(
       `INSERT INTO taxonomy_update
-         (workspace_id, id, tree_code, from_version, to_version, changes, kept, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (workspace_id, id, tree_code, from_version, to_version, changes, change_list, kept,
+          created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         update.workspace_id,
         update.id,
@@ -564,10 +607,23 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
         update.from_version,
         update.to_version,
         JSON.stringify(update.changes),
+        update.change_list && JSON.stringify(update.change_list),
         JSON.stringify(update.kept),
         update.created_at.toISOString()
       ]
     );
+  }
+
+  async setUpdateChangeList(
+    workspaceId: string,
+    id: string,
+    changeList: TaxonomyChangeListDb | null
+  ) {
+    this.run('UPDATE taxonomy_update SET change_list = ? WHERE workspace_id = ? AND id = ?', [
+      changeList && JSON.stringify(changeList),
+      workspaceId,
+      id
+    ]);
   }
 
   async setUpdateKept(workspaceId: string, id: string, kept: string[]) {

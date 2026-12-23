@@ -1,4 +1,4 @@
-import type { MerchantSettings } from '@hyllahq/api-types/googleMerchant';
+import type { MerchantItemIssue, MerchantSettings } from '@hyllahq/api-types/googleMerchant';
 import { merchantSecretSchema } from '@hyllahq/api-types/googleMerchant';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
@@ -26,6 +26,66 @@ export type MerchantProductInput = {
   feedLabel: string;
   productAttributes: Record<string, unknown>;
 };
+
+/** How a product stands once Google has processed it. */
+export type MerchantProductState = Pick<
+  MerchantProductInput,
+  'offerId' | 'contentLanguage' | 'feedLabel'
+> & {
+  /** Only for local listings, which are not what a delivery puts in. */
+  local: boolean;
+  /** One entry per problem and place, as Google gives them. */
+  issues: MerchantItemIssue[];
+  approved: boolean;
+  disapproved: boolean;
+};
+
+/** How many products are asked for at a time; Google allows 1000. */
+const PAGE_SIZE = 250;
+
+const countriesSchema = z.array(z.string()).catch([]);
+const text = z.string().catch('');
+
+// Google leaves out what is empty, and what cannot be read of one product must not hide the rest
+const productsSchema = z.object({
+  products: z
+    .array(
+      z.object({
+        offerId: text,
+        contentLanguage: text,
+        feedLabel: text,
+        legacyLocal: z.boolean().catch(false),
+        productStatus: z
+          .object({
+            destinationStatuses: z
+              .array(
+                z.object({
+                  approvedCountries: countriesSchema,
+                  disapprovedCountries: countriesSchema
+                })
+              )
+              .catch([]),
+            itemLevelIssues: z
+              .array(
+                z.object({
+                  code: text,
+                  severity: z
+                    .enum(['DISAPPROVED', 'DEMOTED', 'NOT_IMPACTED', 'SEVERITY_UNSPECIFIED'])
+                    .catch('SEVERITY_UNSPECIFIED'),
+                  attribute: text,
+                  description: text,
+                  detail: text,
+                  applicableCountries: countriesSchema
+                })
+              )
+              .catch([])
+          })
+          .catch({ destinationStatuses: [], itemLevelIssues: [] })
+      })
+    )
+    .default([]),
+  nextPageToken: text
+});
 
 const errorSchema = z.object({
   error: z.object({
@@ -181,10 +241,43 @@ export const createMerchantClient = (options: MerchantOptions) => {
     }
   };
 
-  const productsPath = `/products/v1/accounts/${encodeURIComponent(settings.merchant_id)}/productInputs`;
+  const accountPath = `/products/v1/accounts/${encodeURIComponent(settings.merchant_id)}`;
+  const productsPath = `${accountPath}/productInputs`;
   const query = { dataSource: settings.data_source };
 
   return {
+    /** A page of the products of the whole account, as processed, and the token of the next. */
+    listProducts: async (
+      pageToken?: string
+    ): Promise<{ products: MerchantProductState[]; next: string | undefined }> => {
+      const { status, json } = await request('GET', `${accountPath}/products`, {
+        pageSize: String(PAGE_SIZE),
+        ...(pageToken === undefined ? {} : { pageToken })
+      });
+      if (status >= 400) {
+        throw fail(`Google did not list the products: ${issuesOf(json, status)[0]!.message}`, true);
+      }
+      const page = productsSchema.safeParse(json);
+      if (!page.success) throw fail('Google gave a list of products that cannot be read', false);
+      return {
+        products: page.data.products.map(({ legacyLocal, productStatus, ...product }) => ({
+          ...product,
+          local: legacyLocal,
+          approved: productStatus.destinationStatuses.some(one => one.approvedCountries.length > 0),
+          disapproved: productStatus.destinationStatuses.some(
+            one => one.disapprovedCountries.length > 0
+          ),
+          issues: productStatus.itemLevelIssues.map(issue => ({
+            severity: issue.severity,
+            code: issue.code,
+            attribute: issue.attribute === '' ? null : issue.attribute,
+            message: [issue.description, issue.detail].filter(Boolean).join(': ') || issue.code,
+            countries: issue.applicableCountries
+          }))
+        })),
+        next: page.data.nextPageToken === '' ? undefined : page.data.nextPageToken
+      };
+    },
     /** Puts a product in the data source, replacing the one with the same id. */
     insertProduct: async (product: MerchantProductInput): Promise<MerchantSubmission> => {
       const { status, json } = await request('POST', `${productsPath}:insert`, query, product);

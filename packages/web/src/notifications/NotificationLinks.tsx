@@ -111,6 +111,14 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
           {t('notifications.openChannel')}
         </Link>
       )}
+      {item.tree_code !== null && (
+        <Link
+          to="/$workspace/category-trees/$treeCode"
+          params={{ workspace, treeCode: item.tree_code }}
+        >
+          {t('notifications.openTaxonomy')}
+        </Link>
+      )}
       {item.view_id !== null && (
         <Link to="/$workspace/views/$viewId" params={{ workspace, viewId: item.view_id }}>
           {t('notifications.openView')}

@@ -48,6 +48,7 @@ import { createPublicationApplyJob } from '@hyllahq/server/domain/workspacePubli
 import { createPublicationCaptureJob } from '@hyllahq/server/domain/workspacePublications/publicationCaptureJob';
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { createAmazonStatusJob } from '@hyllahq/server/domain/deliveries/amazon/amazonStatusJob';
+import { createMerchantStatusJob } from '@hyllahq/server/domain/deliveries/merchant/merchantStatusJob';
 import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
 import { createFastPathJob } from '@hyllahq/server/domain/deliveries/fastPathJob';
 import { createGdsnResponseJob } from '@hyllahq/server/domain/deliveries/gdsnResponseJob';
@@ -69,6 +70,10 @@ import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
 import { createQualityEvaluator } from '@hyllahq/server/domain/quality/qualityEvaluator';
 import { createSpellChecker } from '@hyllahq/server/spellcheck/spellCheckerRegistry';
 import { createAssetFetchJob } from '@hyllahq/server/domain/transfers/assetFetchJob';
+import {
+  createTaxonomyCheckJob,
+  taxonomyCheckSchedule
+} from '@hyllahq/server/domain/categories/taxonomy/taxonomyCheckJob';
 import { createTaxonomyImportJob } from '@hyllahq/server/domain/categories/taxonomy/taxonomyImportJob';
 import { createAuditExportJob } from '@hyllahq/server/domain/audit/auditExportJob';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
@@ -94,6 +99,7 @@ const main = async () => {
     assetDamSyncSchedule,
     viewWatchSchedule,
     smartCategorySchedule,
+    taxonomyCheckSchedule,
     translationPollSchedule,
     memoryBackfillSchedule,
     publicationSchedule,
@@ -112,6 +118,7 @@ const main = async () => {
       ...createTransferJobs(db),
       createAuditExportJob(db),
       createTaxonomyImportJob(db),
+      createTaxonomyCheckJob(db),
       createAssetFetchJob(db, storage, config.assets),
       ...createBulkActionJobs(db),
       createClassifyJob(db, { config: config.ai, model: askModel, storage, external }),
@@ -131,6 +138,7 @@ const main = async () => {
       createFastPathJob(db, config),
       createGdsnResponseJob(db, config),
       createAmazonStatusJob(db, config),
+      createMerchantStatusJob(db, config),
       createReleaseJob(db),
       createPublicationCaptureJob(db),
       createPublicationApplyJob(db, storage),

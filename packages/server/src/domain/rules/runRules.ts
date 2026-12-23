@@ -118,6 +118,14 @@ const evaluate = async (
   const shown = (all: ValueCandidateDb[], address: Address) =>
     shownAt(ancestry, all, address, policies);
 
+  // The sources of administrator rules by the address they write
+  const ruleSources = new Map<string, Set<string>>();
+  for (const { exclusive, target, code } of units) {
+    if (!exclusive) continue;
+    const key = addressKey(target);
+    ruleSources.set(key, (ruleSources.get(key) ?? new Set()).add(ruleSource(code)));
+  }
+
   for (const unit of units) {
     const triggered =
       changed === 'all' ||
@@ -142,23 +150,24 @@ const evaluate = async (
       ) &&
       at(all, unit.target).some(c => c.state === 'active' && c.entity_id !== entityId);
 
+    // Another rule for the address holds a value only where its conditions held, which rule out
+    // those of this one; it may be about to take that value back
+    const alternatives = unit.exclusive ? ruleSources.get(addressKey(unit.target)) : undefined;
+    const isOther = (candidate: ValueCandidateDb) =>
+      !isOwn(candidate) && (candidate.source === source || !alternatives?.has(candidate.source));
+    const read = (input: Address) =>
+      allowed.has(input.attributeId) ? shown(all, input)?.value : undefined;
+
     let value: unknown;
     if (
       unit.applies(entity) &&
       allowed.has(unit.target.attributeId) &&
-      !(
-        unit.fillEmpty &&
-        shown(
-          all.filter(candidate => !isOwn(candidate)),
-          unit.target
-        )
-      ) &&
+      !(unit.fillEmpty && shown(all.filter(isOther), unit.target)) &&
+      (unit.matches?.(read) ?? true) &&
       !inherits()
     ) {
       try {
-        value = await unit.compute(input =>
-          allowed.has(input.attributeId) ? shown(all, input)?.value : undefined
-        );
+        value = await unit.compute(read);
       } catch (error) {
         if (error instanceof RuleSkip) {
           // The record keeps what the rule wrote before

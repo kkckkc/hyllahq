@@ -34,6 +34,7 @@ export const itemKeys: Keys = {
   categories: item => `${item.tree}/${item.code}`,
   channels: item => item.code,
   category_mappings: item => `${item.tree}/${item.category}/${item.target_tree}`,
+  navigation_mappings: item => `${item.tree}/${item.category}/${item.target_tree}`,
   relation_types: item => item.code,
   asset_roles: item => item.code,
   // Criteria have no code: what they judge tells them apart
@@ -101,6 +102,7 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
     requirements: sortedBy(item.requirements, requirementKey)
   }),
   families: item => ({ ...item, requirements: sortedBy(item.requirements, requirementKey) }),
+  navigation_mappings: item => ({ ...item, targets: sorted(item.targets) }),
   channels: item => ({
     ...item,
     locales: sorted(item.locales),
@@ -376,7 +378,13 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
     const mineByCode = keyed(current, 'channels');
     result.channels = result.channels.map(channel => {
       const mine = mineByCode.get(channel.code);
-      if (!mine) return { ...channel, content_generation: channel.content_generation ?? null };
+      if (!mine) {
+        return {
+          ...channel,
+          content_generation: channel.content_generation ?? null,
+          requires_category: channel.requires_category ?? false
+        };
+      }
       const linked = new Set(channel.category_trees.map(link => `${link.tree}/${link.role}`));
       return {
         ...channel,
@@ -384,6 +392,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           channel.content_generation === undefined
             ? (mine.content_generation ?? null)
             : channel.content_generation,
+        requires_category: channel.requires_category ?? mine.requires_category ?? false,
         locales: withLocal(channel.locales, mine.locales, local.locales),
         category_trees: [
           ...channel.category_trees,
@@ -417,6 +426,15 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
         }
       };
     });
+  }
+
+  if (result.rules) {
+    const mineByCode = keyed(current, 'rules');
+    result.rules = result.rules.map(rule => ({
+      ...rule,
+      // Documents exported before conditions were added leave the target's alone
+      conditions: rule.conditions ?? mineByCode.get(rule.code)?.conditions ?? []
+    }));
   }
 
   return { document: canonicalize(result), problems, notes };

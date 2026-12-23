@@ -43,6 +43,14 @@ export const gdsnStatusQuery = (workspace: string, entityId: string) =>
     staleTime: 0
   });
 
+/** How the record stands in Google Merchant Center. */
+export const merchantStatusQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: ['values', workspace, 'readiness', entityId, 'merchant'],
+    queryFn: () => api.deliveries.merchantStatus({ workspace, id: entityId }),
+    staleTime: 0
+  });
+
 /** How the record is listed on Amazon. */
 export const amazonStatusQuery = (workspace: string, entityId: string) =>
   queryOptions({

@@ -62,5 +62,7 @@ export const notifications: Translation<typeof en.notifications> = {
   eventRecurringRuns: 'En återkommande publicering publiceras eller hoppas över',
   openRelease: 'Öppna publiceringen',
   eventSecurityAlerts: 'Säkerhetslarm för arbetsytan',
+  eventTaxonomyUpdates: 'Google publicerar en ny version av sin taxonomi',
+  openTaxonomy: 'Öppna taxonomin',
   openExport: 'Visa exporten'
 };

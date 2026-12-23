@@ -38,6 +38,12 @@ describe('fixesOf', () => {
     ]);
   });
 
+  it('leads to the categories of the record for one that is required', () => {
+    expect(fixesOf({ ...issue, code: 'category', attribute_id: null }, 'web', 'model')).toEqual([
+      { kind: 'categories', entityId: 'variant' }
+    ]);
+  });
+
   it('offers the channel setup and dismissal for a rejection without a field', () => {
     const rejection = {
       id: 'r1',

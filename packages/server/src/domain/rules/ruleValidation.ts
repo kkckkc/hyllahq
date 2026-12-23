@@ -9,6 +9,7 @@ import {
   formulaInputs,
   parseFormula
 } from '@hyllahq/api-types/ruleFormula';
+import { NON_EQUALS_TYPES } from '@hyllahq/api-types/rulesContract';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { listRules } from '../../plugins/extensions';
@@ -16,6 +17,7 @@ import { policyOf } from '../attributes/attributePolicy';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { parseForAttribute, ValueError } from '../values/valueService';
 import type { RuleDb } from './db/rulesDatabase';
+import { isEmptyValue, mutuallyExclusive } from './ruleConditions';
 import { addressKey, orderUnits, ruleSource, unitsOfPluginRule, unitsOfRule } from './ruleUnits';
 
 const TEMPLATE_TARGETS = ['text', 'rich_text'];
@@ -46,7 +48,7 @@ const scopeProblem = (
     : `${kind === 'locale' ? 'Locale' : 'Channel'} '${missing}' not found`;
 };
 
-/** Why an input of a template or formula cannot be read at every address of the target. */
+/** Why an input of a template, formula or condition cannot be read at every address of the target. */
 const inputScopeProblem = (input: AttributeDb, target: AttributeDb) =>
   (input.localizable && !target.localizable) || (input.scopable && !target.scopable)
     ? `Attribute '${input.code}' varies by locale or channel, and '${target.code}' does not`
@@ -143,6 +145,33 @@ const actionProblem = async (
   return null;
 };
 
+/** Why a condition cannot be tested at every address of the target, or null when all can. */
+const conditionProblem = async (
+  db: DatabaseAdapter,
+  rule: RuleDb,
+  target: AttributeDb,
+  attributes: readonly AttributeDb[]
+): Promise<string | null> => {
+  for (const condition of rule.definition.conditions) {
+    const attribute = attributes.find(candidate => candidate.id === condition.attribute_id);
+    if (!attribute || attribute.archived) return 'The attribute of a condition is gone or archived';
+    const problem = inputScopeProblem(attribute, target);
+    if (problem !== null) return problem;
+    if (condition.operator !== 'equals') continue;
+    if (NON_EQUALS_TYPES.includes(attribute.type)) {
+      return `Attribute '${attribute.code}' can only be tested for being empty`;
+    }
+    if (isEmptyValue(condition.value)) return `Give the value '${attribute.code}' must have`;
+    try {
+      await parseForAttribute(db, rule.workspace_id, attribute, condition.value);
+    } catch (error) {
+      if (!(error instanceof ValueError || error instanceof AttributeValueError)) throw error;
+      return `The value of the condition on '${attribute.code}' is not accepted: ${error.message}`;
+    }
+  }
+  return null;
+};
+
 const overlaps = (a: readonly string[], b: readonly string[]) => a.some(item => b.includes(item));
 
 /** Why the rule clashes with the other enabled rules: two writing one address, or a cycle. */
@@ -160,6 +189,9 @@ const clash = async (
   for (const other of others) {
     const theirs = other.definition.family_ids;
     if (families.length > 0 && theirs.length > 0 && !overlaps(families, theirs)) continue;
+    if (mutuallyExclusive(rule.definition.conditions, other.definition.conditions, attributes)) {
+      continue;
+    }
     if (unitsOfRule(other, attributes).some(unit => targets.has(addressKey(unit.target)))) {
       return `Rule '${other.code}' already writes the same attribute for some of these records`;
     }
@@ -203,6 +235,7 @@ export const ruleProblem = async (db: DatabaseAdapter, rule: RuleDb): Promise<st
     return `The source precedence of '${attribute.code}' does not let this rule write it`;
   }
   return (
+    (await conditionProblem(db, rule, attribute, attributes)) ??
     (await actionProblem(db, rule, attribute, attributes, scopes)) ??
     (rule.enabled ? await clash(db, rule, attributes) : null)
   );

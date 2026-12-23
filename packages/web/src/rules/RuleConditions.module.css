@@ -1,0 +1,20 @@
+.hint {
+  margin: 0;
+  color: var(--color-foreground-muted);
+  font-size: 0.8125rem;
+}
+
+.condition {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem 0.75rem;
+}
+
+.value {
+  grid-column: 1 / -1;
+}
+
+.add {
+  align-self: start;
+}

@@ -212,6 +212,10 @@ const buildModel = async (workspace: string) => {
       name: 'Swedish name',
       enabled: true,
       family_ids: [family.id],
+      conditions: [
+        { operator: 'equals', attribute_id: colour.id, value: 'red' },
+        { operator: 'is_not_empty', attribute_id: colour.id }
+      ],
       target: { attribute_id: name.id, locales: ['sv-SE'], channels: ['*'] },
       action: {
         kind: 'copy',
@@ -269,6 +273,41 @@ describe('copying the model between workspaces', () => {
     const report = await apply('target', document);
     expect(report).toMatchObject({ applied: true, problems: [] });
     expect(await exportOf('target')).toEqual(document);
+    expect((await preview('target', document)).changes).toEqual([]);
+  });
+
+  it('carries navigation placements and the category requirement, which older documents keep', async () => {
+    await post('default', '/category-trees', { code: 'own', label: 'Own' });
+    await post('default', '/category-trees', { code: 'site', label: 'Site' });
+    const jackets = await post('default', '/category-trees/own/categories', {
+      code: 'jackets',
+      label: 'Jackets'
+    });
+    const targets = [];
+    for (const code of ['men', 'women']) {
+      targets.push(
+        (await post('default', '/category-trees/site/categories', { code, label: code })).id
+      );
+    }
+    await send('PUT', `/workspaces/default/categories/${jackets.id}/navigation-mappings/site`, {
+      target_ids: targets
+    });
+    await post('default', '/channels', {
+      code: 'shop',
+      label: 'Shop',
+      category_trees: [{ tree_code: 'site', role: 'navigation' }],
+      requires_category: true
+    });
+    const document = await exportOf('default');
+    expect(document.navigation_mappings).toEqual([
+      { tree: 'own', category: 'jackets', target_tree: 'site', targets: ['men', 'women'] }
+    ]);
+    expect((await apply('target', document)).applied).toBe(true);
+    const target = await exportOf('target');
+    expect(target.navigation_mappings).toEqual(document.navigation_mappings);
+    expect(target.channels![0]!.requires_category).toBe(true);
+    delete document.navigation_mappings;
+    delete document.channels![0]!.requires_category;
     expect((await preview('target', document)).changes).toEqual([]);
   });
 
@@ -378,6 +417,25 @@ describe('copying the model between workspaces', () => {
     document.entity_types![0]!.can_be_categorized = false;
     expect((await apply('target', document)).applied).toBe(true);
     expect((await exportOf('target')).entity_types).toMatchObject([{ can_be_categorized: false }]);
+  });
+
+  it('carries the conditions of rules, and keeps them when older documents omit them', async () => {
+    await buildModel('default');
+    const document = await exportOf('default');
+    const conditions = [
+      { operator: 'equals', attribute: 'colour', value: 'red' },
+      { operator: 'is_not_empty', attribute: 'colour' }
+    ];
+    expect(document.rules).toMatchObject([{ conditions }]);
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).rules).toMatchObject([{ conditions }]);
+
+    delete document.rules![0]!.conditions;
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    document.rules![0]!.conditions = [];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).rules).toMatchObject([{ conditions: [] }]);
   });
 
   it('carries identifier types, keeps those older documents omit and refuses to remove used ones', async () => {

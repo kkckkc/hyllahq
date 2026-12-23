@@ -12,6 +12,12 @@ const HOSTS = {
   eu: 'https://sellingpartnerapi-eu.amazon.com',
   fe: 'https://sellingpartnerapi-fe.amazon.com'
 } as const;
+/** The static sandbox, which answers set requests with set responses and changes nothing. */
+const SANDBOX_HOSTS = {
+  na: 'https://sandbox.sellingpartnerapi-na.amazon.com',
+  eu: 'https://sandbox.sellingpartnerapi-eu.amazon.com',
+  fe: 'https://sandbox.sellingpartnerapi-fe.amazon.com'
+} as const;
 const TOKEN_URL = 'https://api.amazon.com/auth/o2/token';
 
 /** Amazon allows 5 requests a second on the operations used here. */
@@ -25,6 +31,20 @@ export const amazonSecretSchema = z.object({
 });
 
 export type SubmissionResult = { accepted: boolean; issues: AmazonIssue[] };
+
+/** What Amazon would say about a listing, had it been sent. */
+export type PreviewResult = { valid: boolean; asin: string | null; issues: AmazonIssue[] };
+
+/** An answer of Amazon, without the token or anything else that was sent. */
+export type SpApiExchange = {
+  method: string;
+  path: string;
+  status: number;
+  headers: Record<string, string>;
+  json: unknown;
+};
+
+const RECORDED_HEADERS = ['x-amzn-ratelimit-limit', 'x-amzn-requestid', 'retry-after'];
 
 export type ListingState = {
   asin: string | null;
@@ -52,6 +72,17 @@ const issueSchema = z.object({
   attributeName: z.string().optional()
 });
 
+/** Only what concerns a marketplace, of what Amazon may say for several. */
+const issuesIn = (raw: unknown, marketplaceId: string): AmazonIssue[] =>
+  issuesOf(
+    Array.isArray(raw)
+      ? raw.filter(issue => {
+          const ids = (issue as { marketplaceIds?: unknown } | null)?.marketplaceIds;
+          return !Array.isArray(ids) || ids.length === 0 || ids.includes(marketplaceId);
+        })
+      : raw
+  );
+
 const issuesOf = (raw: unknown): AmazonIssue[] =>
   z
     .array(issueSchema)
@@ -70,6 +101,10 @@ export type SpApiOptions = {
   secret: string;
   /** Replaces the hosts of Amazon, for tests. */
   apiUrl?: string | undefined;
+  /** Asks the static sandbox instead of Amazon proper; the credential must be a sandbox one. */
+  sandbox?: boolean;
+  /** Called with each answer but that to the request for a token. */
+  onResponse?: ((exchange: SpApiExchange) => void) | undefined;
   signal?: AbortSignal | undefined;
   sleep?: (ms: number) => Promise<unknown>;
 };
@@ -90,7 +125,7 @@ export const createSpApiClient = (options: SpApiOptions) => {
   );
   if (!credential.success) throw new DeliveryError('The stored credential cannot be read', true);
   const { client_secret, refresh_token } = credential.data;
-  const host = apiUrl ?? HOSTS[marketplace.region];
+  const host = apiUrl ?? (options.sandbox ? SANDBOX_HOSTS : HOSTS)[marketplace.region];
   const secrets = [client_secret, refresh_token];
   let token: { value: string; expires: number } | undefined;
   let last = 0;
@@ -109,6 +144,23 @@ export const createSpApiClient = (options: SpApiOptions) => {
     } catch (error) {
       throw fail(`Amazon could not be reached: ${(error as Error).message}`, false);
     }
+  };
+
+  const readJson = async (method: string, path: string, response: Response) => {
+    const json = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    options.onResponse?.({
+      method,
+      path,
+      status: response.status,
+      headers: Object.fromEntries(
+        RECORDED_HEADERS.flatMap(name => {
+          const value = response.headers.get(name);
+          return value === null ? [] : [[name, value]];
+        })
+      ),
+      json
+    });
+    return json;
   };
 
   const accessToken = async () => {
@@ -163,6 +215,7 @@ export const createSpApiClient = (options: SpApiOptions) => {
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) })
       });
+      const json = await readJson(method, path, response);
       if (response.status === 429 && attempt < MAX_ATTEMPTS) {
         const after = Number(response.headers.get('retry-after'));
         await sleep(after > 0 ? Math.min(after, 60) * 1000 : 500 * 2 ** attempt);
@@ -174,18 +227,35 @@ export const createSpApiClient = (options: SpApiOptions) => {
       if (response.status === 429 || response.status >= 500) {
         throw fail(`Amazon could not take the request (${response.status})`, false);
       }
-      const json = (await response.json().catch(() => null)) as Record<string, unknown> | null;
       return { status: response.status, json };
     }
   };
 
   const errorsOf = (json: Record<string, unknown> | null) =>
     issuesOf(
-      (Array.isArray(json?.['errors']) ? (json['errors'] as object[]) : []).map(error => ({
+      (Array.isArray(json?.['errors'])
+        ? (json['errors'] as { message?: unknown; details?: unknown }[])
+        : []
+      ).map(error => ({
         ...error,
+        message:
+          typeof error.details === 'string' && error.details && error.details !== error.message
+            ? [error.message, error.details].filter(Boolean).join(': ')
+            : error.message,
         severity: 'ERROR'
       }))
     );
+
+  const refusalOf = (status: number, json: Record<string, unknown> | null): AmazonIssue[] => {
+    const issues = errorsOf(json);
+    return issues.length > 0
+      ? issues
+      : [{ severity: 'ERROR', code: String(status), message: 'Amazon refused it', attributes: [] }];
+  };
+
+  /** Whether an entry is about our marketplace, as Amazon may answer for several. */
+  const isOurs = (entry: { marketplaceId?: string | undefined }) =>
+    entry.marketplaceId === undefined || entry.marketplaceId === settings.marketplace_id;
 
   const listingPath = (sku: string) =>
     `/listings/2021-08-01/items/${encodeURIComponent(settings.seller_id)}/${encodeURIComponent(sku)}`;
@@ -198,20 +268,7 @@ export const createSpApiClient = (options: SpApiOptions) => {
   const submit = async (method: string, sku: string, body?: unknown): Promise<SubmissionResult> => {
     const { status, json } = await request(method, listingPath(sku), listingQuery, body);
     if (status >= 400) {
-      const issues = errorsOf(json);
-      return {
-        accepted: false,
-        issues: issues.length
-          ? issues
-          : [
-              {
-                severity: 'ERROR',
-                code: String(status),
-                message: 'Amazon refused it',
-                attributes: []
-              }
-            ]
-      };
+      return { accepted: false, issues: refusalOf(status, json) };
     }
     return { accepted: json?.['status'] === 'ACCEPTED', issues: issuesOf(json?.['issues']) };
   };
@@ -227,7 +284,42 @@ export const createSpApiClient = (options: SpApiOptions) => {
     return json;
   };
 
+  /** Where the schema of a product type is, by a signed link. */
+  const getProductTypeLink = async (productType: string) => {
+    const json = await definitions(`productTypes/${encodeURIComponent(productType)}`, {
+      sellerId: settings.seller_id,
+      requirements: 'LISTING',
+      requirementsEnforced: 'ENFORCED',
+      locale: marketplace.schema_locale ?? marketplace.language_tag
+    });
+    const link = z.object({ link: z.object({ resource: z.url() }) }).safeParse(json['schema']).data
+      ?.link.resource;
+    if (link === undefined || (!apiUrl && !link.startsWith('https:'))) {
+      throw fail('Amazon gave no link to the schema', false);
+    }
+    return link;
+  };
+
   return {
+    /** Asks what Amazon would say about a listing. Nothing is listed or changed. */
+    previewListing: async (sku: string, body: ListingBody): Promise<PreviewResult> => {
+      const query = {
+        ...listingQuery,
+        mode: 'VALIDATION_PREVIEW',
+        includedData: 'identifiers,issues'
+      };
+      const { status, json } = await request('PUT', listingPath(sku), query, body);
+      if (status >= 400) return { valid: false, asin: null, issues: refusalOf(status, json) };
+      const identifiers = z
+        .array(z.object({ marketplaceId: z.string().optional(), asin: z.string().optional() }))
+        .catch([])
+        .parse(json?.['identifiers'] ?? []);
+      return {
+        valid: json?.['status'] === 'VALID',
+        asin: identifiers.find(isOurs)?.asin ?? null,
+        issues: issuesIn(json?.['issues'], settings.marketplace_id)
+      };
+    },
     putListing: (sku: string, body: ListingBody) => submit('PUT', sku, body),
     patchListing: (sku: string, body: ListingPatch) => submit('PATCH', sku, body),
     deleteListing: async (sku: string) => {
@@ -248,14 +340,21 @@ export const createSpApiClient = (options: SpApiOptions) => {
       if (status >= 400)
         throw fail(errorsOf(json)[0]?.message || `Amazon answered ${status}`, true);
       const summary = z
-        .array(z.object({ asin: z.string().optional(), status: z.array(z.string()).catch([]) }))
+        .array(
+          z.object({
+            marketplaceId: z.string().optional(),
+            asin: z.string().optional(),
+            status: z.array(z.string()).catch([])
+          })
+        )
         .catch([])
-        .parse(json?.['summaries'] ?? [])[0];
+        .parse(json?.['summaries'] ?? [])
+        .find(isOurs);
       return {
         asin: summary?.asin ?? null,
         buyable: summary?.status.includes('BUYABLE') ?? false,
         discoverable: summary?.status.includes('DISCOVERABLE') ?? false,
-        issues: issuesOf(json?.['issues'])
+        issues: issuesIn(json?.['issues'], settings.marketplace_id)
       };
     },
     searchProductTypes: async (keywords: string) => {
@@ -266,22 +365,15 @@ export const createSpApiClient = (options: SpApiOptions) => {
         .parse(json['productTypes'])
         .map(({ name, displayName }) => ({ name, display_name: displayName ?? name }));
     },
+    getProductTypeLink,
     getProductTypeSchema: async (productType: string) => {
-      const json = await definitions(`productTypes/${encodeURIComponent(productType)}`, {
-        sellerId: settings.seller_id,
-        requirements: 'LISTING',
-        requirementsEnforced: 'ENFORCED',
-        locale: marketplace.language_tag
-      });
-      const link = z.object({ link: z.object({ resource: z.url() }) }).safeParse(json['schema'])
-        .data?.link.resource;
-      if (link === undefined || (!apiUrl && !link.startsWith('https:'))) {
-        throw fail('Amazon gave no link to the schema', false);
-      }
+      const link = await getProductTypeLink(productType);
       // A signed link, which takes no token
       const response = await fetchSafely(link, {});
       if (!response.ok) throw fail(`The schema could not be fetched (${response.status})`, false);
-      return (await response.json()) as Record<string, unknown>;
+      const schema = await readJson('GET', `schema/${productType}`, response);
+      if (schema === null) throw fail('The schema could not be read', false);
+      return schema;
     }
   };
 };

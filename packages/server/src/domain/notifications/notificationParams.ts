@@ -72,7 +72,16 @@ export type NotificationParams =
       ip: string | null;
       token: string | null;
     }
-  | { type: 'audit.export_ready'; count: number };
+  | { type: 'audit.export_ready'; count: number }
+  | {
+      type: 'taxonomy.new_version';
+      /** The code of the tree that holds an earlier version. */
+      tree: string;
+      tree_label: string;
+      version: string;
+      /** The version the tree holds. */
+      current: string;
+    };
 
 const JOB_NAMES: Record<string, MessageKey> = {
   'import.csv-values': 'job.import',
@@ -256,6 +265,14 @@ export const notificationText = (
       return {
         title: t('notification.auditExportReady', { count: params.count }),
         body: t('notification.auditExportReadyBody')
+      };
+    case 'taxonomy.new_version':
+      return {
+        title: t('notification.taxonomyNewVersion', { version: params.version }),
+        body: t('notification.taxonomyNewVersionBody', {
+          tree: params.tree_label,
+          current: params.current
+        })
       };
     case 'release.rollback':
       return {

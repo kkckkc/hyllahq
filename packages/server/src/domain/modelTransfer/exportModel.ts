@@ -154,6 +154,20 @@ export const exportModel = async (
     };
   });
 
+  const navigationMappings: ModelItem<'navigation_mappings'>[] = [
+    ...Map.groupBy(await db.categories.listNavigationMappings(workspace), mapping =>
+      JSON.stringify([mapping.category_id, mapping.target_tree_code])
+    ).values()
+  ].map(mappings => {
+    const source = categoryById.get(mappings[0]!.category_id)!;
+    return {
+      tree: source.tree_code,
+      category: source.code,
+      target_tree: mappings[0]!.target_tree_code,
+      targets: mappings.map(mapping => categoryById.get(mapping.target_category_id)!.code)
+    };
+  });
+
   const channelItems: ModelItem<'channels'>[] = [];
   for (const channel of channels) {
     const assets = await db.assetDelivery.getChannelConfig(workspace, channel.code);
@@ -166,6 +180,7 @@ export const exportModel = async (
         tree: link.tree_code,
         role: link.role
       })),
+      requires_category: channel.requires_category ?? false,
       syndication_level: channel.syndication_level,
       currencies: channel.currency_codes,
       // Without settings the attribute can no longer take, which an import would refuse
@@ -294,6 +309,7 @@ export const exportModel = async (
     })),
     categories,
     category_mappings: categoryMappings,
+    navigation_mappings: navigationMappings,
     channels: channelItems,
     relation_types: (await db.relations.listTypes(workspace)).map(
       ({ workspace_id: _workspace, created_at: _created, ...type }) => type
@@ -309,13 +325,23 @@ export const exportModel = async (
       word
     })),
     rules: (await db.rules.listRules(workspace)).map(
-      ({ code, name, enabled, entity_type_id, definition: { family_ids, target, action } }) => ({
+      ({
+        code,
+        name,
+        enabled,
+        entity_type_id,
+        definition: { family_ids, conditions, target, action }
+      }) => ({
         code,
         entity_type: typeCode(entity_type_id),
         name,
         enabled,
         // A family that has been deleted no longer limits anything
         families: family_ids.flatMap(id => familyById.get(id)?.code ?? []),
+        conditions: conditions.map(({ attribute_id, ...rest }) => ({
+          ...rest,
+          attribute: attributeCode(attribute_id)
+        })),
         target: {
           attribute: attributeCode(target.attribute_id),
           locales: target.locales,

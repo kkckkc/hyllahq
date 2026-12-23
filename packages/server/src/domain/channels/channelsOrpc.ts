@@ -20,6 +20,7 @@ import type { FileStorage } from '../../storage/fileStorage';
 import { recordChannelChange } from '../assets/assetLinkHistory';
 import { removeRenditionFiles } from '../assets/assetRenditionStore';
 import { openChangeSet } from '../history/historyService';
+import { channelTrees } from '../categories/taxonomy/exportTaxonomy';
 import { exportChannel } from './channelExport';
 import { requireMappings, requireTemplates, requireUniqueFields } from './channelFieldRules';
 import { exportStructuredData } from './structuredDataExport';
@@ -37,6 +38,7 @@ const base = implement(channelsContract).$context<Context>().use(enforceAccess);
 const toChannel = ({ workspace_id, created_at: _created, ...channel }: ChannelDb): Channel => ({
   ...channel,
   content_generation: channel.content_generation ?? null,
+  requires_category: channel.requires_category ?? false,
   workspace: workspace_id
 });
 
@@ -170,6 +172,22 @@ const releaseAssetLinks = async (
   }
 };
 
+/** A channel can only require a category that it has a tree for. */
+const requireCategorySource = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  channel: Pick<ChannelDb, 'category_trees' | 'requires_category'>
+) => {
+  if (!channel.requires_category) return;
+  const trees = channelTrees(channel, await db.categories.listTrees(workspace));
+  if (trees.classification === null && trees.navigation.length === 0) {
+    throw new ORPCError('BAD_REQUEST', {
+      message:
+        'A channel that requires a category needs an imported taxonomy to classify by, or a navigation tree'
+    });
+  }
+};
+
 /** A channel as it is logged. */
 const channelState = (channel: ChannelDb) => snapshot(channel);
 
@@ -195,6 +213,7 @@ const router = base.router({
         label: input.label,
         catalog_code: input.catalog_code,
         category_trees: categoryTrees,
+        requires_category: input.requires_category,
         locale_codes: [...new Set(input.locale_codes)].sort(),
         syndication_level: input.syndication_level,
         currency_codes: uniqueCurrencies(input.currency_codes),
@@ -208,6 +227,7 @@ const router = base.router({
           context.db.core.transaction(async tx => {
             await requireCatalog(tx, input.workspace, channel.catalog_code);
             await requireTrees(tx, input.workspace, channel.catalog_code, categoryTrees);
+            await requireCategorySource(tx, input.workspace, channel);
             await requireMappings(tx, input.workspace, channel.attribute_mappings);
             await requireTemplates(tx, input.workspace, channel.templates);
             requireUniqueFields(channel.attribute_mappings, channel.templates);
@@ -261,6 +281,7 @@ const router = base.router({
             label: input.label ?? existing.label,
             catalog_code: catalogCode,
             category_trees: categoryTrees,
+            requires_category: input.requires_category ?? existing.requires_category ?? false,
             locale_codes: input.locale_codes
               ? [...new Set(input.locale_codes)].sort()
               : existing.locale_codes,
@@ -280,6 +301,7 @@ const router = base.router({
           };
           if (input.content_generation !== undefined)
             await requireContentTargets(tx, input.workspace, input.content_generation);
+          await requireCategorySource(tx, input.workspace, updated);
           await tx.locales.updateChannel(input.workspace, input.channel, updated);
           await recordAudit(tx, auditContextOf(context.event, input.workspace), [
             {
@@ -359,7 +381,13 @@ const router = base.router({
         'Channel not found'
       );
       const locale = input.locale === '*' ? '' : input.locale;
-      return exportChannel(context.db, channel, locale, context.event.context.access!);
+      const exported = await exportChannel(
+        context.db,
+        channel,
+        locale,
+        context.event.context.access!
+      );
+      return exported.filter(entity => !entity.missing_category);
     }),
 
     structuredData: channels.structuredData.handler(async ({ input, context }) => {

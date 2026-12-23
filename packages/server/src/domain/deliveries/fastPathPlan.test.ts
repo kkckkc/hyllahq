@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { fastPathRules, planFastPath, withFastValues } from './fastPathPlan';
+import { fingerprint } from '../releases/publicationPlan';
+import type { DeliveryTargetDb } from './db/deliveriesDatabase';
+import { fastPathRules, layoutOf, planFastPath, withFastValues } from './fastPathPlan';
 
 const fast = { fields: ['price', 'stock'], key_fields: ['sku'] };
 const row = (entity_id: string, values: Record<string, unknown>) => ({
@@ -40,4 +42,31 @@ it('keeps the rest of a row as it was sent', () => {
 it('checks only the rules about fields that are sent', () => {
   const rules = ['name', 'price', 'sku'].map(field => ({ field, required: true }));
   expect(fastPathRules(rules, fast).map(rule => rule.field)).toEqual(['price', 'sku']);
+});
+
+it('tells layouts apart by the Amazon settings that offers depend on', () => {
+  const json = {
+    method: 'http',
+    format: 'json',
+    locale: '',
+    config: { url: 'https://example.com' },
+    output_template: null,
+    amazon: null
+  } as DeliveryTargetDb;
+  // What is stored for a target stays valid
+  expect(layoutOf(json)).toBe(
+    fingerprint(['http', 'json', '', { url: 'https://example.com' }, null])
+  );
+  const amazon = {
+    marketplace_id: 'A1PA6795UKMFR9',
+    seller_id: 'S',
+    client_id: 'c',
+    sku_field: null,
+    price_field: 'price',
+    stock_field: 'stock',
+    product_types: []
+  };
+  const target = { ...json, amazon };
+  expect(layoutOf({ ...target, amazon: { ...amazon, seller_id: 'T' } })).not.toBe(layoutOf(target));
+  expect(layoutOf({ ...target, amazon: { ...amazon, client_id: 'd' } })).toBe(layoutOf(target));
 });

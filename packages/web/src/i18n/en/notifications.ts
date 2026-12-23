@@ -59,5 +59,7 @@ export const notifications = {
   eventRecurringRuns: 'A recurring release or publication is published or skipped',
   openRelease: 'Open the release',
   eventSecurityAlerts: 'Security alerts for this workspace',
+  eventTaxonomyUpdates: 'Google publishes a new taxonomy version',
+  openTaxonomy: 'Open the taxonomy',
   openExport: 'Show the export'
 };

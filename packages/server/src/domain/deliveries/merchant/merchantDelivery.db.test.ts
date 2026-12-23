@@ -10,6 +10,8 @@ import type { DatabaseAdapter } from '../../../db/database';
 import { createAdminUser } from '../../auth/createAdminUser';
 import type { JobContext, JobDefinition } from '../../jobs/jobDefinition';
 import { createDeliveryJob } from '../deliveryJob';
+import { merchantStatusScheduleName } from '../deliveryScheduling';
+import { createMerchantStatusJob } from './merchantStatusJob';
 import { SERVICE_ACCOUNT, startFakeMerchantApi } from './testing/fakeMerchantApi';
 
 const { privateKey } = generateKeyPairSync('rsa', {
@@ -70,6 +72,32 @@ const deliver = async (queue = true) => {
   await run(createDeliveryJob(db, config), latest!.job_run_id!, { target_id: targetId });
   return (await db.deliveries.listRuns(targetId, 1))[0]!;
 };
+
+const poll = () => run(createMerchantStatusJob(db, config), randomUUID(), { target_id: targetId });
+
+const approved = { destinationStatuses: [{ approvedCountries: ['DE'] }] };
+const problem = (overrides: Record<string, unknown> = {}) => ({
+  code: 'image_link_broken',
+  severity: 'DISAPPROVED',
+  attribute: 'image link',
+  description: 'Broken image',
+  applicableCountries: ['DE'],
+  ...overrides
+});
+const disapproved = {
+  destinationStatuses: [{ disapprovedCountries: ['DE'] }],
+  itemLevelIssues: [problem(), problem({ applicableCountries: ['AT'] })]
+};
+const processing = (entity: string) => ({
+  entity_id: entity,
+  field: 'image_link',
+  reason: { code: 'processing', message: 'Broken image' }
+});
+
+const itemOf = async (entity: string) =>
+  (await db.deliveries.listMerchantItems(targetId)).find(item => item.entity_id === entity)!;
+const rejectionsOf = (entity: string) => db.rejections.listRejections('default', [entity], 'web');
+const latestRun = async () => (await db.deliveries.listRuns(targetId, 1))[0]!;
 
 const sent = () => fake.calls.map(item => `${item.method} ${item.offerId}`);
 
@@ -323,5 +351,155 @@ describe('Merchant Center delivery', () => {
       body: JSON.stringify({ release_id: randomUUID() })
     });
     expect(response.status).toBe(400);
+  });
+});
+
+describe('Merchant Center status', () => {
+  it('rejects a record for what Google disapproves, until it clears', async () => {
+    const result = await deliver();
+    fake.statuses.set(first, disapproved).set(second, approved);
+    expect(await poll()).toEqual({ checked: 2 });
+
+    expect(await rejectionsOf(first)).toMatchObject([
+      { field: ids.image_link, code: 'image_link_broken', reason: 'image_link: Broken image' }
+    ]);
+    expect(await itemOf(second)).toMatchObject({ status: 'accepted', issues: [] });
+    expect(await latestRun()).toMatchObject({
+      id: result.id,
+      status: 'succeeded',
+      records: 2,
+      rejected_records: 1
+    });
+    expect(
+      await call('GET', `${base}/channels/web/deliveries/${targetId}/runs/${result.id}/rejections`)
+    ).toEqual({
+      items: [processing(first)],
+      next_offset: null
+    });
+    expect(await call('GET', `${base}/entities/${first}/merchant`)).toMatchObject([
+      {
+        target_name: 'Merchant Center',
+        offer_id: first,
+        status: 'issues',
+        issues: [{ attribute: 'image_link', message: 'Broken image', countries: ['AT', 'DE'] }]
+      }
+    ]);
+
+    fake.statuses.set(first, approved);
+    await poll();
+    expect(await rejectionsOf(first)).toEqual([]);
+    expect(await itemOf(first)).toMatchObject({
+      status: 'accepted',
+      issues: [],
+      rejection_ids: []
+    });
+    expect(await latestRun()).toMatchObject({ rejected_records: 0 });
+    expect(await db.deliveries.listRejections(result.id, 10, 0)).toEqual([]);
+  });
+
+  it('rejects nothing for warnings, or while Google is not done', async () => {
+    await deliver();
+    fake.statuses.set(first, {
+      destinationStatuses: [{ pendingCountries: ['DE'] }],
+      itemLevelIssues: [problem({ severity: 'DEMOTED' })]
+    });
+    expect(await poll()).toEqual({ checked: 1 });
+    expect(await itemOf(first)).toMatchObject({
+      status: 'sent',
+      issues: [{ severity: 'DEMOTED' }]
+    });
+    expect(await itemOf(second)).toMatchObject({ status: 'sent', checked_at: null });
+    expect(await rejectionsOf(first)).toEqual([]);
+    expect(await latestRun()).toMatchObject({ rejected_records: 0 });
+  });
+
+  it('does not bring back a rejection that was dismissed', async () => {
+    await deliver();
+    fake.statuses.set(first, disapproved);
+    await poll();
+    const [open] = await rejectionsOf(first);
+    await db.rejections.deleteRejection('default', open!.id);
+    await poll();
+    expect(await rejectionsOf(first)).toEqual([]);
+  });
+
+  it('reports on the delivery that sent the product last', async () => {
+    const before = await deliver();
+    fake.statuses.set(first, disapproved);
+    await poll();
+    const after = await deliver();
+    expect(await itemOf(first)).toMatchObject({ status: 'issues', run_id: after.id });
+    expect(await rejectionsOf(first)).toHaveLength(1);
+    await poll();
+    expect(await db.deliveries.listRejections(after.id, 10, 0)).toEqual([processing(first)]);
+    fake.statuses.set(first, approved);
+    await poll();
+    expect(await db.deliveries.listRejections(after.id, 10, 0)).toEqual([]);
+    expect(await db.deliveries.listRejections(before.id, 10, 0)).toEqual([processing(first)]);
+  });
+
+  it('keeps what else a report holds', async () => {
+    fake.refused.set(first, [{ field: 'productAttributes.title', description: 'Too long' }]);
+    const result = await deliver();
+    const refused = await db.deliveries.listRejections(result.id, 10, 0);
+    expect(refused).toHaveLength(1);
+    fake.statuses.set('*', disapproved);
+    await poll();
+    expect(await latestRun()).toMatchObject({ rejected_records: 2 });
+    fake.statuses.set('*', approved);
+    await poll();
+    expect(await latestRun()).toMatchObject({ rejected_records: 1 });
+    expect(await db.deliveries.listRejections(result.id, 10, 0)).toEqual(refused);
+  });
+
+  it('leaves a product that is sent again meanwhile', async () => {
+    await deliver();
+    fake.statuses.set('*', disapproved);
+    fake.paging.size = 10;
+    fake.hooks.onList = async () => {
+      const item = await itemOf(first);
+      await db.deliveries.saveMerchantItem({ ...item, sent_at: new Date(Date.now() + 1000) });
+    };
+    await poll();
+    expect(await itemOf(first)).toMatchObject({ status: 'sent', checked_at: null });
+    expect(await itemOf(second)).toMatchObject({ status: 'issues' });
+  });
+
+  it('tells those who watch the channel once for a page of products', async () => {
+    const user = (await db.auth.getUserByUsername('admin'))!;
+    await db.releases.setWatch('default', 'web', user.id, true);
+    await deliver();
+    fake.statuses.set('*', disapproved);
+    fake.paging.size = 10;
+    await poll();
+    await poll();
+    const { items } = (await call('GET', `${base}/notifications`)) as {
+      items: { kind: string }[];
+    };
+    expect(items.filter(item => item.kind === 'channel.rejected')).toHaveLength(1);
+  });
+
+  it('clears the rejections of a product it deletes', async () => {
+    await deliver();
+    fake.statuses.set(first, disapproved);
+    await poll();
+    await call('POST', `${base}/entities/${first}/archive`, {
+      reason: 'discontinued',
+      when: 'now'
+    });
+    await deliver(false);
+    expect(await rejectionsOf(first)).toEqual([]);
+    expect(await itemOf(first)).toMatchObject({ status: 'deleted', issues: [], rejection_ids: [] });
+  });
+
+  it('is scheduled when the target is saved or delivers, and until it is deleted', async () => {
+    const schedule = () => db.jobs.getScheduleByName(merchantStatusScheduleName(targetId));
+    const created = await schedule();
+    expect(created).toMatchObject({ payload: { target_id: targetId }, enabled: true });
+    await db.jobs.deleteSchedule(created!.id);
+    await deliver();
+    expect(await schedule()).not.toBeNull();
+    await call('DELETE', `${base}/channels/web/deliveries/${targetId}`);
+    expect(await schedule()).toBeNull();
   });
 });

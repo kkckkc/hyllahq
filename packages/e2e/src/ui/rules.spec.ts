@@ -1,9 +1,19 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 const base = '/api/workspaces/default';
 
 // Without transitions, so that the long attribute list is not clicked while it is still opening
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+const deleteRules = async (page: Page, code: string) => {
+  const rules = (await (await page.request.get(`${base}/rules`)).json()) as {
+    id: string;
+    code: string;
+  }[];
+  for (const rule of rules.filter(candidate => candidate.code === code)) {
+    await page.request.delete(`${base}/rules/${rule.id}`);
+  }
+};
 
 // The rule would fill the brand of records other tests create, so it is deleted afterwards
 test('defines a default in the app, which new records get and name as its source', async ({
@@ -46,12 +56,42 @@ test('defines a default in the app, which new records get and name as its source
       table.getByRole('row', { name: /Rule: House brand.*Nordkap.*Shown/ })
     ).toBeVisible();
   } finally {
-    const rules = (await (await page.request.get(`${base}/rules`)).json()) as {
-      id: string;
-      code: string;
-    }[];
-    for (const rule of rules.filter(candidate => candidate.code === code)) {
-      await page.request.delete(`${base}/rules/${rule.id}`);
-    }
+    await deleteRules(page, code);
+  }
+});
+
+test('limits a rule to records that meet a condition', async ({ page }) => {
+  const code = `e2e_condition_${Date.now()}`;
+  try {
+    await page.goto('/default/rules');
+    await page.getByRole('button', { name: 'Add rule' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New rule' });
+    await dialog.getByLabel('Name', { exact: true }).fill('No brand yet');
+    await dialog.getByLabel('Code', { exact: true }).fill(code);
+    await dialog.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('option', { name: 'Product', exact: true }).click();
+    await expect(dialog.getByRole('group', { name: /^Families/ })).toBeVisible();
+    await dialog.getByRole('combobox', { name: 'Attribute to write' }).click();
+    await page.getByRole('option', { name: 'Brand', exact: true }).click();
+    await dialog.getByLabel('Default value').fill('Nordkap');
+
+    await dialog.getByRole('button', { name: 'Add condition' }).click();
+    // A condition that is not filled in keeps the rule from being saved
+    await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await dialog.getByRole('combobox', { name: 'Condition attribute' }).click();
+    await page.getByRole('option', { name: 'VAT rate (%)', exact: true }).click();
+    await dialog.getByLabel('Value to match').fill('99');
+    await dialog.getByRole('button', { name: 'Try on records' }).click();
+    await expect(dialog.getByText('There are no records the rule applies to.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('row', { name: /No brand yet.*equals 99/ })).toBeVisible();
+
+    await page.getByRole('row', { name: new RegExp(code) }).click();
+    const editing = page.getByRole('dialog', { name: 'No brand yet' });
+    await expect(editing.getByLabel('Value to match')).toHaveValue('99');
+    await editing.getByRole('button', { name: 'Remove condition 1' }).click();
+    await expect(editing.getByLabel('Value to match')).toHaveCount(0);
+  } finally {
+    await deleteRules(page, code);
   }
 });

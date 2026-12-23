@@ -262,6 +262,10 @@
         price in one currency, and the result is rounded to the decimals of the attribute. Where a record has no
         value to read, divides by zero or gets a result the attribute refuses, the rule writes nothing there, and the
         background run lists the record with the reason.
+      - @id:hh.model.rules.conditions
+        A rule can be limited to records where attributes equal a value, are empty or are not empty; all its
+        conditions must hold. A record that stops matching loses the value the rule wrote. Rules whose conditions
+        exclude each other, such as one per season, can write the same attribute.
       - @id:hh.model.rules.preview
         The rule editor can try a rule as it stands, saved or not, on the first records it applies to, and lists per
         record each value before and after and what the rule could not work out. Nothing is saved.
@@ -324,6 +328,11 @@
         Every category of the master taxonomy and the workspace's own trees shows how many records are in it or below
         it, counting a record with its variants once. An Uncategorised entry for each entity type that can be
         categorised shows the records in no category of the tree and opens them in the record list. Users limited to some catalogs count only the records in them.
+      - @id:hh.model.category-trees.channel-mappings
+        A category page shows where each channel places its records: the full path and external id in the taxonomy the
+        channel classifies by, and the places in its navigation trees, of which there can be several, such as Men and
+        Women. Administrators can map, change and remove them, and subcategories inherit them. Channels that do not
+        require a category are shown as optional, and one that does warns how many products it will hold back.
       - @id:hh.model.category-trees.tabs
         The category trees are switched with tabs above the tree, or a dropdown when there are more than six, next to
         New tree and Import for those who may edit the model.
@@ -354,13 +363,21 @@
         any attribute.
       - @id:hh.model.external-taxonomies.mappings
         Administrators can map their own categories to categories of an imported taxonomy. Subcategories and variants
-        inherit the mapping, and channel exports carry the resulting category, which fills in Google's product
+        inherit the mapping, and it applies to every channel that uses the taxonomy. Channel exports carry the resulting category, which fills in Google's product
         category in a Google Shopping feed.
       - @id:hh.model.external-taxonomies.override
         A record can be given its own category in an imported taxonomy, which applies instead of the mapping.
       - @id:hh.model.external-taxonomies.updates
         Importing a new version lists removed, added, renamed, moved and likely split or merged categories, with the
         mappings and number of products affected. Removed categories stay usable until they are migrated.
+      - @id:hh.model.external-taxonomies.version-check
+        When Google publishes a new version of its taxonomy, administrators of workspaces that hold an earlier one are
+        notified once, with a link to the tree to import it into. Platform administrators can switch the daily check
+        off on the Jobs page under Settings.
+      - @id:hh.model.external-taxonomies.change-list
+        Administrators can upload a channel's list of old and new category ids to a taxonomy update. Splits, merges and
+        replacements it states are shown as certain and pre-select the migration decisions, and rows that do not match
+        the two versions are reported. The list can be replaced or removed.
       - @id:hh.model.external-taxonomies.update-banner
         While a new version of an imported taxonomy leaves mappings or placed products to decide, a banner above
         every category tree names it and how many there are, and opens the update page. Only those who may edit the
@@ -386,7 +403,8 @@
     - @id:hh.localization.channels
       Administrators can manage channels, choose which locales, currencies and category trees each uses, name the
       fields a channel calls its attributes, and set the variant level a channel's export flattens to. A channel's
-      export uses those field names and holds prices in its currencies only. How values are reshaped is described
+      export uses those field names and holds prices in its currencies only. A channel can require a category, which
+      holds back records without one. How values are reshaped is described
       under `hh.integration.channel-transformations`.
 
     - @id:hh.localization.value-addressing
@@ -1143,7 +1161,8 @@
       A channel can be listed on Amazon through the Selling Partner API (not yet verified against Amazon). Each
       product type is chosen by browse node and filled from channel fields, checked against Amazon's schema before
       sending, with variant families as parent and child listings. Deliveries send only what changed, update price and
-      stock on their own, and delete archived records. What Amazon refuses or later finds shows as rejections on the
+      stock on their own, and delete archived records. Price and stock can also be updated every 5 minutes between
+      full deliveries. What Amazon refuses or later finds shows as rejections on the
       attribute, with each record's ASIN, status and listing status.
 
     - @id:hh.integration.bulk-write
@@ -1156,7 +1175,8 @@
     - @id:hh.integration.channel-export
       A channel exports records the caller can see in its assigned catalog, or across the workspace if it has no
       catalog. The export uses each record's effective catalog membership and is flattened to the channel's
-      syndication level.
+      syndication level. As JSON it also holds each record's places in the channel's navigation trees. A channel that
+      requires a category leaves out records without one, and its deliveries report them as rejected.
 
     - @id:hh.integration.channel-transformations
       Administrators can reshape what a channel's export holds: rename attributes, replace values of select,
@@ -1186,7 +1206,8 @@
     - @id:hh.integration.price-stock-updates
       Administrators can choose fields of a JSON or CSV delivery target, such as price and stock, whose changes are
       sent every 5 minutes between full deliveries over HTTP, S3 or SFTP. An update holds only the changed records the
-      target already has, with their chosen fields and the fields that identify them. Updates start after a full
+      target already has, with their chosen fields and the fields that identify them. An Amazon target can have its
+      price, stock or both patched on the listings in the same way. Updates start after a full
       delivery, follow the target's rules for those fields, and show in its delivery history. A target with updates
       cannot track rollbacks.
 
@@ -1217,8 +1238,9 @@
       Merchant API (not yet verified against Google), signing in with a service account whose key is stored like other
       delivery credentials. Products are laid out as for the Shopping feed and checked before sending; each delivery
       puts every product in the chosen data source, and Google's reason for each product it refuses shows in the
-      delivery history. Archived records are deleted from Merchant Center. Releases, rollback and a later check of
-      the processing issues Google finds are not supported.
+      delivery history. Google is asked every 15 minutes how the products stand: what it disapproves shows as
+      rejections on the attribute and in the delivery history until it clears, with each record's Merchant Center
+      status. Archived records are deleted from Merchant Center. Releases and rollback are not supported.
 
     - @id:hh.integration.product-structured-data
       A storefront can fetch Schema.org JSON-LD for a root product through a channel's API. The markup uses the
@@ -1267,7 +1289,7 @@
     - @id:hh.integration.channel-readiness
       A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every
       record the channel is sent at its syndication level: required values that are missing (a value a fallback locale
-      supplies only warns), values that break a rule, missing alt text, asset rules that are not met, required
+      supplies only warns), a required category that is missing, values that break a rule, missing alt text, asset rules that are not met, required
       documents that are missing or expired, components of a bundle or kit (a relation of an acyclic type) that are
       archived, and rejections the channel reported. The archive dialog warns about the bundles and kits that hold the
       record. Issues shared by several variants are listed once, each links to where it is fixed, and a

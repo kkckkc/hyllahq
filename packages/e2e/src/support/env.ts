@@ -5,6 +5,7 @@ export const serverPort = 3190;
 export const webPort = 5190;
 export const modelPort = 3191;
 export const amazonPort = 3192;
+export const merchantPort = 3193;
 export const adminUsername = 'e2e-admin';
 export const adminPassword = 'orange-kettle-42';
 export const devSwitcherKey = 'a'.repeat(64);
@@ -26,5 +27,7 @@ export const e2eEnv: Record<string, string> = {
   OPENAI_BASE_URL: `http://127.0.0.1:${modelPort}/v1`,
   // A fake Selling Partner API, which the Amazon test starts
   AMAZON_SP_API_URL: `http://127.0.0.1:${amazonPort}`,
+  // A fake Merchant API, which the Merchant Center test starts
+  GOOGLE_MERCHANT_API_URL: `http://127.0.0.1:${merchantPort}`,
   PORT: String(serverPort)
 };

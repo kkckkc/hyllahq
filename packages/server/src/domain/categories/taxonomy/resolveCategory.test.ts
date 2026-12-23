@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { feedItem } from '../../deliveries/googleFeed';
-import { type ResolverData, resolveCategory, type SourceCategory } from './resolveCategory';
+import {
+  type ResolverData,
+  resolveCategory,
+  resolveNavigation,
+  type SourceCategory
+} from './resolveCategory';
 
 const source = (
   id: string,
@@ -50,6 +55,36 @@ describe('resolveCategory', () => {
 
   it('finds nothing for a record whose categories are not mapped', () => {
     expect(resolveCategory(data({ mappings: new Map() }), ['product'])).toBeNull();
+  });
+});
+
+describe('resolveNavigation', () => {
+  const navigation = {
+    ...data({ placements: new Map([['product', ['shop', 'rain']]]) }),
+    treeCode: 'aaa_web',
+    mappings: new Map([
+      ['clothes', ['everything']],
+      ['jackets', ['men', 'women']]
+    ])
+  };
+
+  it('joins the places of the record with all those of the nearest mapped ancestor', () => {
+    expect(resolveNavigation(navigation, ['product'])).toEqual(['shop', 'men', 'women']);
+  });
+
+  it('takes the places of a parent only for a variant that has none', () => {
+    expect(resolveNavigation(navigation, ['variant', 'product'])).toHaveLength(3);
+    const placements = new Map([...navigation.placements, ['variant', ['clothes']]]);
+    expect(resolveNavigation({ ...navigation, placements }, ['variant', 'product'])).toEqual([
+      'everything'
+    ]);
+  });
+
+  it('finds nothing without a mapping or placement', () => {
+    const placements = new Map([['product', ['rain']]]);
+    expect(
+      resolveNavigation({ ...navigation, placements, mappings: new Map() }, ['product'])
+    ).toEqual([]);
   });
 });
 

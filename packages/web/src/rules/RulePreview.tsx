@@ -1,5 +1,5 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
-import type { RuleInput } from '@hyllahq/api-types/rulesContract';
+import { RULE_PREVIEW_SCAN, type RuleInput } from '@hyllahq/api-types/rulesContract';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { Button } from '@hyllahq/components/Button';
 import { useMutation } from '@tanstack/react-query';
@@ -108,6 +108,9 @@ export const RulePreview = ({
         <p className={styles.muted}>
           {result.records.length === 0 ? t('rules.previewNoRecords') : t('rules.previewNoChanges')}
         </p>
+      )}
+      {result?.truncated && (
+        <p className={styles.muted}>{t('rules.previewTruncated', { count: RULE_PREVIEW_SCAN })}</p>
       )}
       {rows.length > 0 && (
         <table className={styles.table}>

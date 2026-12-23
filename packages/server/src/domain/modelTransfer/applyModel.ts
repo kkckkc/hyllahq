@@ -564,6 +564,7 @@ const planSteps = ({
       catalog_code: item.catalog,
       locale_codes: item.locales,
       category_trees: item.category_trees.map(link => ({ tree_code: link.tree, role: link.role })),
+      requires_category: item.requires_category,
       syndication_level: item.syndication_level,
       currency_codes: item.currencies,
       attribute_mappings: await Promise.all(
@@ -602,6 +603,23 @@ const planSteps = ({
       id: source.id,
       tree: item.target_tree,
       target_id: target.id
+    });
+  });
+  upserts('navigation_mappings', async ({ db, api }, item) => {
+    const source = await findCategory(db, item.tree, item.category);
+    if (!source) throw missing('Category', item.category);
+    const byCode = new Map(
+      (await db.categories.listCategories(workspace, item.target_tree)).map(c => [c.code, c.id])
+    );
+    await api.categoryMappings.setNavigation({
+      workspace,
+      id: source.id,
+      tree: item.target_tree,
+      target_ids: item.targets.map(code => {
+        const id = byCode.get(code);
+        if (id === undefined) throw missing('Category', code);
+        return id;
+      })
     });
   });
 
@@ -755,6 +773,12 @@ const planSteps = ({
       family_ids: await Promise.all(
         item.families.map(family => lookup.familyId(item.entity_type, family))
       ),
+      conditions: await Promise.all(
+        (item.conditions ?? []).map(async ({ attribute, ...rest }) => ({
+          ...rest,
+          attribute_id: await lookup.attributeId(attribute)
+        }))
+      ),
       target: {
         attribute_id: await lookup.attributeId(target.attribute),
         locales: target.locales,
@@ -861,6 +885,17 @@ const planSteps = ({
     );
     if (source && mapped) {
       await api.categoryMappings.remove({ workspace, id: source.id, tree: item.target_tree });
+    }
+  });
+  removals('navigation_mappings', async ({ db, api }, item) => {
+    const source = await findCategory(db, item.tree, item.category);
+    if (source) {
+      await api.categoryMappings.setNavigation({
+        workspace,
+        id: source.id,
+        tree: item.target_tree,
+        target_ids: []
+      });
     }
   });
   const mine = keyed(current, 'categories');

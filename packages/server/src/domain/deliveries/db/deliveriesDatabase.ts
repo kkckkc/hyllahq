@@ -10,7 +10,11 @@ import type {
   FastPath
 } from '@hyllahq/api-types/deliveriesContract';
 import type { AmazonIssue, AmazonItemStatusCode, AmazonSettings } from '@hyllahq/api-types/amazon';
-import type { MerchantSettings } from '@hyllahq/api-types/googleMerchant';
+import type {
+  MerchantItemIssue,
+  MerchantItemStatusCode,
+  MerchantSettings
+} from '@hyllahq/api-types/googleMerchant';
 import type { GdsnCommand, GdsnMessage, GdsnSettings, GdsnStatus } from '@hyllahq/api-types/gdsn';
 import type { GdsnItem } from '../gdsnItem';
 import type { StoredGrant } from '../../transfers/transferSupport';
@@ -150,6 +154,25 @@ export type AmazonProductTypeDb = {
   fetched_at: Date;
 };
 
+/** What a google_merchant target has sent of a record, and how Google says it stands. */
+export type MerchantItemDb = {
+  target_id: string;
+  entity_id: string;
+  workspace_id: string;
+  offer_id: string;
+  content_language: string;
+  feed_label: string;
+  /** The delivery that sent it last, which may have been purged. */
+  run_id: string;
+  status: MerchantItemStatusCode;
+  issues: MerchantItemIssue[];
+  /** The channel rejections its issues made, which the next answer replaces. */
+  rejection_ids: string[];
+  sent_at: Date;
+  /** When Google last told of it. */
+  checked_at: Date | null;
+};
+
 /** No method opens a transaction. */
 export type DeliveriesDatabase = {
   /** By name. */
@@ -205,6 +228,14 @@ export type DeliveriesDatabase = {
   saveAmazonItem(item: AmazonItemDb): Promise<void>;
   getAmazonProductType(targetId: string, productType: string): Promise<AmazonProductTypeDb | null>;
   saveAmazonProductType(row: AmazonProductTypeDb): Promise<void>;
+  listMerchantItems(targetId: string): Promise<MerchantItemDb[]>;
+  /** The items of the records, at every target. */
+  listMerchantItemsOfEntities(
+    workspaceId: string,
+    entityIds: readonly string[]
+  ): Promise<MerchantItemDb[]>;
+  /** Stores the item over what the target holds of the record. */
+  saveMerchantItem(item: MerchantItemDb): Promise<void>;
   /** Deletes the finished runs created before the given time. */
   deleteRunsBefore(before: Date): Promise<number>;
 };

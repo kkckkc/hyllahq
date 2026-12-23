@@ -50,6 +50,10 @@ export const readiness = {
   archivedComponentUntitled: 'an archived record',
   archivedComponentDetail:
     'A bundle or kit is not sent while a component is archived. Restore the component or remove it from the bundle.',
+  category: 'The record has no category for the channel',
+  categoryDetail:
+    'The channel requires a category. Set one on the record, or map the categories it is in.',
+  openCategories: 'Open categories',
   sourceBundle: 'Bundle',
   rejected: 'Rejected by the channel',
   rejectedField: 'Rejected by the channel: {{field}}',
@@ -95,5 +99,11 @@ export const readiness = {
   amazonIssues: 'Has problems',
   amazonDeleted: 'Deleted',
   amazonSku: 'SKU {{sku}}',
-  amazonAsin: 'ASIN {{asin}}'
+  amazonAsin: 'ASIN {{asin}}',
+  merchantTitle: 'Google Merchant Center',
+  merchantSent: 'Sent',
+  merchantAccepted: 'Accepted',
+  merchantIssues: 'Has problems',
+  merchantDeleted: 'Deleted',
+  merchantOfferId: 'Id {{id}}'
 };
