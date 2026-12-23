@@ -373,6 +373,48 @@ for (const { driver, create, skip } of databases) {
         'master:shoes'
       ]);
       expect(await db.categories.listEntityIds('default', shoes)).toEqual([first, second].sort());
+      const several = await db.categories.listForEntities('default', [first, second]);
+      const codesOf = (id: string) =>
+        several.filter(row => row.entity_id === id).map(row => row.category.code);
+      expect(codesOf(first)).toEqual(['apparel', 'sale', 'shoes']);
+      expect(codesOf(second)).toEqual(['shoes']);
+      expect(several.find(row => row.category.id === sale)!.category).toEqual(
+        await db.categories.getCategory('default', sale)
+      );
+      expect(await db.categories.listForEntities('default', [])).toEqual([]);
+    });
+
+    it('pages through the entities of a category, the latest placed first', async () => {
+      await tree('master', 'master');
+      const shoes = await category('master', 'shoes');
+      const [first, second, third] = [await entity(), await entity(), await entity()];
+      for (const [index, id] of [first, second, third].entries()) {
+        await db.categories.addToCategory(
+          'default',
+          id,
+          shoes,
+          new Date(now.getTime() + index * 1000)
+        );
+      }
+      const page = (limit: number, offset: number, in_catalogs?: string[]) =>
+        db.categories.pageEntityIds('default', shoes, {
+          limit,
+          offset,
+          ...(in_catalogs === undefined ? {} : { in_catalogs })
+        });
+      expect(await page(2, 0)).toEqual({ ids: [third, second], total: 3 });
+      expect(await page(2, 2)).toEqual({ ids: [first], total: 3 });
+      expect(await page(2, 4)).toEqual({ ids: [], total: 3 });
+
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code: 'sweden',
+        label: 'Sweden',
+        created_at: now
+      });
+      await db.catalogs.addToCatalog('default', first, 'sweden', now);
+      expect(await page(2, 0, ['sweden'])).toEqual({ ids: [first], total: 1 });
+      expect(await page(2, 0, [])).toEqual({ ids: [], total: 0 });
     });
 
     it('rejects an unknown entity or category', async () => {

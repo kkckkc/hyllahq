@@ -7,7 +7,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
-import { RuleSummary } from '../categories/RuleEditor';
+import { CriteriaSummary } from '../criteria/CriteriaSummary';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -151,8 +151,8 @@ export const ReleaseRecordsFields = ({
             preview.data && (
               <div>
                 <p>
-                  <RuleSummary
-                    rule={{ ...preview.data.filter, entity_type_id: selection.entity_type_id }}
+                  <CriteriaSummary
+                    criteria={{ ...preview.data.filter, entity_type_id: selection.entity_type_id }}
                   />
                 </p>
                 <p className={styles.muted} role="status">
@@ -238,7 +238,7 @@ export const ReleaseCriteriaPanel = ({ release }: { release: Release }) => {
       )}
       {made.filter && (
         <p>
-          <RuleSummary rule={{ ...made.filter, entity_type_id: made.entity_type_id }} />
+          <CriteriaSummary criteria={{ ...made.filter, entity_type_id: made.entity_type_id }} />
           {made.ready && ` · ${t('channels.releaseReadyWords')}`}
         </p>
       )}

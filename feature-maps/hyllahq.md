@@ -303,6 +303,10 @@
       - @id:hh.model.category-trees.overview
         A category page shows how many products and variants it holds, with those below it, and how many products are
         incomplete, as far as the user may see. Open products lists them, and Rename and Move are separate actions.
+      - @id:hh.model.category-trees.products
+        A category page in an own tree lists the products and variants placed in the category itself, with their SKU and
+        the other categories they are in, a page at a time and latest first. Users who may edit records can search for
+        several to add, and remove one with an undo. The records of a smart category are listed but not changed here.
       - @id:hh.model.category-trees.smart-categories
         A category in an own tree can be smart: its records follow search criteria (record type, status, family,
         catalog, text and attribute values) instead of being picked by hand. The dialog shows the criteria in words and how many
@@ -1026,8 +1030,12 @@
       a catalog that values are set for cannot be deleted.
 
     - @id:hh.catalogs.derived-workspaces
-      A workspace can publish selected records to another workspace, with the data model, variant parents and referenced
-      records they need. The receiving workspace accepts the offer, and applies new versions automatically or after a
+      A workspace can publish records to another workspace, with the data model, variant parents and referenced records
+      they need: those that match the search of a record list or follow a shared saved view, or only selected ones. The
+      dialog shows the criteria in words, how many records match and what comes along. The publication keeps its
+      criteria, and each new version holds what matches then. Records that stop matching stay in the receiving workspace
+      as last received, unless the publication is set to withdraw them. The preview shows what is new, changed, left and
+      withdrawn since the last version. The receiving workspace accepts the offer, and applies new versions automatically or after a
       preview. Publishing again updates the same records and leaves local edits, local-only records and assortment in
       place. A withdrawn record is archived in the receiving workspace with its edits and history, and comes back when it
       is published again. Each workspace manages its own roles. The images and documents of published records come with

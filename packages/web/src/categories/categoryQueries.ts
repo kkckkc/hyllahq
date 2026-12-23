@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 
 export const categoryTreesQuery = (workspace: string) =>
@@ -35,6 +35,22 @@ export const categoryStatsQuery = (workspace: string, id: string) =>
     queryKey: ['entities', 'search', workspace, 'categoryStats', id],
     queryFn: () => api.categories.stats({ workspace, id }),
     staleTime: 0
+  });
+
+export const CATEGORY_PAGE_SIZE = 25;
+
+/** One page, from 1, of the records placed in the category itself. */
+export const categoryEntitiesQuery = (workspace: string, id: string, page: number) =>
+  queryOptions({
+    queryKey: ['categories', workspace, 'entities', id, page],
+    queryFn: () =>
+      api.categories.entities({
+        workspace,
+        id,
+        limit: CATEGORY_PAGE_SIZE,
+        offset: (page - 1) * CATEGORY_PAGE_SIZE
+      }),
+    placeholderData: keepPreviousData
   });
 
 export const categorySearchQuery = (workspace: string, tree: string, query: string, limit = 25) =>

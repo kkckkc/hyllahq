@@ -201,6 +201,40 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
     );
   }
 
+  async listForEntities(workspaceId: string, entityIds: readonly string[]) {
+    return this.all(
+      `SELECT ec.entity_id AS placed_id, c.* FROM category c
+       JOIN entity_category ec ON ec.workspace_id = c.workspace_id AND ec.category_id = c.id
+       WHERE ec.workspace_id = ? AND ec.entity_id IN (SELECT value FROM json_each(?))
+       ORDER BY ec.entity_id, c.tree_code, c.sort_order, c.label, c.id`,
+      [workspaceId, JSON.stringify(entityIds)],
+      ({ placed_id, ...row }) => ({ entity_id: placed_id as string, category: mapCategory(row) })
+    );
+  }
+
+  async pageEntityIds(
+    workspaceId: string,
+    categoryId: string,
+    page: { in_catalogs?: readonly string[]; limit: number; offset: number }
+  ) {
+    const params: unknown[] = [workspaceId, categoryId];
+    let reach = '';
+    if (page.in_catalogs !== undefined) {
+      reach = `AND EXISTS (SELECT 1 FROM effective_catalog_entity ce
+        WHERE ce.workspace_id = ec.workspace_id AND ce.entity_id = ec.entity_id
+          AND ce.catalog_code IN (SELECT value FROM json_each(?)))`;
+      params.push(JSON.stringify(page.in_catalogs));
+    }
+    const from = `FROM entity_category ec WHERE ec.workspace_id = ? AND ec.category_id = ? ${reach}`;
+    const total = this.get(`SELECT COUNT(*) AS total ${from}`, params, row => Number(row['total']));
+    const ids = this.all(
+      `SELECT ec.entity_id ${from} ORDER BY ec.created_at DESC, ec.entity_id LIMIT ? OFFSET ?`,
+      [...params, page.limit, page.offset],
+      row => row['entity_id'] as string
+    );
+    return { ids, total: total ?? 0 };
+  }
+
   async addToCategory(workspaceId: string, entityId: string, categoryId: string, createdAt: Date) {
     this.run(
       `INSERT INTO entity_category (workspace_id, entity_id, category_id, created_at)

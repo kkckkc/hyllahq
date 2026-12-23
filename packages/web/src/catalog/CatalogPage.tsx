@@ -77,7 +77,7 @@ import { PAGE_SIZE, entityFacetQuery, entitySearchQuery } from './entitySearchQu
 import { savedViewsQuery } from './views/savedViewQueries';
 import { SavedViewsPanel } from './views/SavedViewsPanel';
 import { ViewBar } from './views/ViewBar';
-import { differsFromView, filtersDifferFromView } from './views/viewState';
+import { differsFromView, matchesView } from './views/viewState';
 import { viewSearch } from './views/viewState';
 import { relativeTime } from './relativeTime';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -671,10 +671,15 @@ export const CatalogPage = ({
                     {view ? t('catalog.saveAsNewView') : t('catalog.saveView')}
                   </MenuItem>
                 )}
-                {/* A release cannot follow the sub-filter of archived records */}
+                {/* Neither can follow the sub-filter of archived records */}
                 {canRelease && search.archive === undefined && (
                   <MenuItem onClick={() => setReleaseOpen(true)}>
                     {t('channels.createRelease')}
+                  </MenuItem>
+                )}
+                {canRelease && search.archive === undefined && (
+                  <MenuItem onClick={() => setPublishOpen(true)}>
+                    {t('workspacePublications.publishToWorkspace')}
                   </MenuItem>
                 )}
                 {canManageMembers && search.status === 'archived' && (
@@ -1128,7 +1133,7 @@ export const CatalogPage = ({
           selectedIds={selection.all ? [] : [...selection.ids]}
           filter={search.archive === undefined ? filter : undefined}
           views={views.data ?? []}
-          openView={view && !filtersDifferFromView(search, view) ? view.id : undefined}
+          openView={view && matchesView(search, view) ? view.id : undefined}
           onCreated={(channel, release) => {
             setInitialRelease(release.id);
             setReleaseOpen(false);
@@ -1137,10 +1142,13 @@ export const CatalogPage = ({
           onClose={() => setReleaseOpen(false)}
         />
       )}
-      {publishOpen && selectedCount > 0 && (
+      {publishOpen && (
         <PublishToWorkspaceDialog
-          selection={selectionOf(entityTypeId, selection, filter)}
-          selectionLabel={selectedText(selectedCount)}
+          entityTypeId={entityTypeId}
+          // The state of deletion of archived records is not something a search can be saved with
+          filter={search.archive === undefined ? filter : undefined}
+          view={view && matchesView(search, view) ? view : undefined}
+          ids={selection.all ? [] : [...selection.ids]}
           onClose={() => setPublishOpen(false)}
         />
       )}

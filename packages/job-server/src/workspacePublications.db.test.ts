@@ -1327,3 +1327,200 @@ it('reports an upstream move to a parent that was deleted locally', async () => 
     await json(call('GET', `${shop}/subscriptions/${id}/versions/${number}/errors`))
   ).toMatchObject([{ entity_id: child.id, field: 'parent_id' }]);
 });
+
+type PublisherPreview = {
+  records: number;
+  added: number;
+  updated: number | null;
+  referenced: number | null;
+  kept: number;
+  withdrawn: number;
+};
+
+/** Publishes the active products of a text, which `note` holds. */
+const followNote = async (more: Record<string, unknown> = {}, selection?: object) => {
+  const publication = await post<WorkspacePublication>(`${hq}/publications`, {
+    target_workspace: 'shop',
+    name: 'Franchise',
+    selections: [
+      { entity_type_id: ids['product'], ...(selection ?? { filter: { q: 'Franchise' } }) }
+    ],
+    ...more
+  });
+  await post(`${shop}/subscriptions/${publication.id}/accept`, { auto_apply: true });
+  return publication;
+};
+const publisherPreview = (id: string) =>
+  json<PublisherPreview>(call('GET', `${hq}/publications/${id}/preview`));
+const note = (record: string, text: string) => setValue(hq, ids[record]!, ids['note']!, text);
+const statusInShop = async (record: string) => (await received(ids[record]!))?.status;
+const nameInShop = async (record: string) => shopValues((await received(ids[record]!))!.id);
+
+it('publishes what matches the criteria then, and leaves what stopped matching', async () => {
+  await note('cap', 'Franchise');
+  const { id, withdraw_unmatched } = await followNote();
+  expect(withdraw_unmatched).toBe(false);
+  expect(await publisherPreview(id)).toMatchObject({ records: 1, added: 1, updated: 0, kept: 0 });
+  await publish(id);
+  expect(await statusInShop('cap')).toBe('draft');
+  expect(await received(ids['shirt']!)).toBeNull();
+  const cap = (await received(ids['cap']!))!;
+  await setValue(shop, cap.id, (await shopAttribute('size')).id, 'Local');
+
+  // Another record matches, and the first no longer does
+  await note('shirt', 'Franchise');
+  await note('cap', 'Outlet');
+  await setValue(hq, ids['cap']!, ids['name']!, 'Renamed', 'en');
+  expect(await publisherPreview(id)).toMatchObject({
+    records: 3,
+    added: 3,
+    updated: 0,
+    referenced: 1,
+    kept: 1,
+    withdrawn: 0
+  });
+  await publish(id);
+  expect(await statusInShop('shirt')).toBe('draft');
+  expect(await statusInShop('cap')).toBe('draft');
+  expect(await nameInShop('cap')).toMatchObject({
+    [`name|en|${SOURCE}`]: 'Cap',
+    [`note||${SOURCE}`]: 'Franchise'
+  });
+  expect(Object.values(await nameInShop('cap'))).toContain('Local');
+
+  // It is still left by later versions, and is updated once it matches again
+  await publish(id);
+  expect(await statusInShop('cap')).toBe('draft');
+  await note('cap', 'Franchise');
+  expect(await publisherPreview(id)).toMatchObject({ added: 0, updated: 1, kept: 0 });
+  const number = await publish(id);
+  expect(await nameInShop('cap')).toMatchObject({ [`name|en|${SOURCE}`]: 'Renamed' });
+  expect(Object.values(await nameInShop('cap'))).toContain('Local');
+  expect(
+    await json(call('GET', `${shop}/subscriptions/${id}/versions/${number}/preview`))
+  ).toMatchObject({ added: 0, updated: 0, withdrawn: 0 });
+});
+
+it('withdraws what stopped matching when asked to, also what was left before', async () => {
+  await note('cap', 'Franchise');
+  await note('shirt', 'Franchise');
+  const { id, selections } = await followNote();
+  await publish(id);
+  await note('cap', 'Outlet');
+  await publish(id);
+  expect(await statusInShop('cap')).toBe('draft');
+
+  const updated = await json<WorkspacePublication>(
+    call('PUT', `${hq}/publications/${id}`, {
+      name: 'Franchise',
+      selections,
+      withdraw_unmatched: true
+    })
+  );
+  expect(updated.withdraw_unmatched).toBe(true);
+  expect(await publisherPreview(id)).toMatchObject({ kept: 0, withdrawn: 1 });
+  await publish(id);
+  expect(await statusInShop('cap')).toBe('archived');
+  expect(await statusInShop('shirt')).toBe('draft');
+
+  // Left out, the setting stays as it is
+  const renamed = await json<WorkspacePublication>(
+    call('PUT', `${hq}/publications/${id}`, { name: 'Shops', selections })
+  );
+  expect(renamed.withdraw_unmatched).toBe(true);
+});
+
+it('still withdraws matches that are archived, deleted or held back', async () => {
+  const extra = await create({ entity_type_id: ids['product'] });
+  ids['extra'] = extra;
+  ids['stays'] = await create({ entity_type_id: ids['product'] });
+  for (const record of ['cap', 'shirt', 'extra', 'stays']) await note(record, 'Franchise');
+  const { id } = await followNote();
+  await publish(id);
+  await json(call('PATCH', `${hq}/entities/${ids['shirt']}`, { status: 'archived' }));
+  await json(call('DELETE', `${hq}/entities/${extra}`));
+  await post(`${hq}/publications/${id}/withdraw`, { record_ids: [ids['cap']] });
+  const preview = await publisherPreview(id);
+  // The shirt with its two variants, the deleted record and the one held back
+  expect(preview).toMatchObject({ records: 1, kept: 0, withdrawn: 5 });
+  await publish(id);
+  for (const record of ['cap', 'shirt', 'shirtS', 'extra']) {
+    expect(await statusInShop(record)).toBe('archived');
+  }
+  expect(await statusInShop('stays')).toBe('draft');
+});
+
+it('follows a saved view as it is when a version is made', async () => {
+  await note('cap', 'Franchise');
+  await note('shirt', 'Outlet');
+  const view = await post(`${hq}/saved-views`, {
+    name: 'For shops',
+    entity_type_id: ids['product'],
+    visibility: 'workspace',
+    query: { q: 'Franchise' }
+  });
+  const publication = await followNote({}, { view_id: view.id });
+  expect(publication.selections).toEqual([
+    {
+      entity_type_id: ids['product'],
+      view_id: view.id,
+      view: { name: 'For shops', filter: { q: 'Franchise' } }
+    }
+  ]);
+  await publish(publication.id);
+  expect(await received(ids['shirt']!)).toBeNull();
+  await json(call('PATCH', `${hq}/saved-views/${view.id}`, { query: { q: 'Outlet' } }));
+  await publish(publication.id);
+  expect(await statusInShop('shirt')).toBe('draft');
+  expect(await statusInShop('cap')).toBe('draft');
+
+  // One that not everybody can see is not followed, which is told but hides nothing else
+  await json(call('PATCH', `${hq}/saved-views/${view.id}`, { visibility: 'private' }));
+  const refused = await call('POST', `${hq}/publications/${publication.id}/versions`);
+  expect(refused.status).toBe(400);
+  expect(await refused.text()).toContain('saved view');
+  const [listed] = await json<WorkspacePublication[]>(call('GET', `${hq}/publications`));
+  expect(listed!.selections[0]).toMatchObject({ view_id: view.id, view: null });
+  const { name, selections } = listed!;
+  await json(
+    call('PUT', `${hq}/publications/${publication.id}`, {
+      name,
+      selections,
+      withdraw_unmatched: true
+    })
+  );
+  const other = await call('POST', `${hq}/publications`, {
+    target_workspace: 'elsewhere',
+    name: 'Other',
+    selections: [{ entity_type_id: ids['product'], view_id: view.id }]
+  });
+  expect(other.status).toBe(400);
+});
+
+it('tells what criteria would publish before they are saved', async () => {
+  await note('shirt', 'Franchise');
+  ids['draft'] = await create({ entity_type_id: ids['product'], status: 'draft' });
+  await note('draft', 'Franchise');
+  const preview = (selection: object) =>
+    post<Record<string, number>>(`${hq}/publications/preview-selection`, {
+      selection: { entity_type_id: ids['product'], ...selection }
+    });
+  expect(await preview({ filter: { q: 'Franchise' } })).toEqual({
+    matched: 2,
+    not_active: 1,
+    variant_relatives: 2,
+    referenced: 1
+  });
+  expect(await preview({ ids: [ids['shirtS']] })).toMatchObject({
+    matched: 1,
+    variant_relatives: 1
+  });
+  expect(await preview({ filter: { q: 'nothing like it' } })).toMatchObject({ matched: 0 });
+  expect(
+    (
+      await call('POST', `${hq}/publications/preview-selection`, {
+        selection: { entity_type_id: ids['product'] }
+      })
+    ).status
+  ).toBe(400);
+});
