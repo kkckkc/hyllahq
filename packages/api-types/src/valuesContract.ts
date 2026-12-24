@@ -101,6 +101,19 @@ const resolvedValueSchema = z.object({
   overridden: z
     .boolean()
     .describe('True when the entity sets its own value over one set on an ancestor'),
+  review: z
+    .object({
+      by: z
+        .object({ id: z.string(), name: z.string() })
+        .nullable()
+        .describe('The user who confirmed it; null when it was not a user'),
+      at: z.string().describe('When it was confirmed, ISO 8601')
+    })
+    .nullable()
+    .describe(
+      'Who confirmed that the entity is meant to have its own value over an inherited one; null ' +
+        'when nobody has, or when the value or the one it replaces changed since'
+    ),
   dormant: z
     .boolean()
     .describe('True when the attribute is outside the family of the entity; hidden by default'),
@@ -259,6 +272,43 @@ export const valuesContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}/mark-current',
         description: 'Confirms a translation still holds after its source changed'
+      })
+      .input(address)
+      .output(z.object({ ok: z.boolean() })),
+    markReviewed: oc
+      .meta(
+        access({
+          capability: 'data.edit',
+          entity: ['id'],
+          locale: 'locale',
+          catalog: 'catalog',
+          channel: 'channel',
+          attribute: 'attribute_id'
+        })
+      )
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}/review',
+        description:
+          'Confirms that the value a variant sets over an inherited one is meant. The mark goes when that value, or the one it replaces, changes'
+      })
+      .input(address)
+      .output(z.object({ ok: z.boolean() })),
+    clearReview: oc
+      .meta(
+        access({
+          capability: 'data.edit',
+          entity: ['id'],
+          locale: 'locale',
+          catalog: 'catalog',
+          channel: 'channel',
+          attribute: 'attribute_id'
+        })
+      )
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}/review',
+        description: 'Takes back the confirmation of an override'
       })
       .input(address)
       .output(z.object({ ok: z.boolean() })),

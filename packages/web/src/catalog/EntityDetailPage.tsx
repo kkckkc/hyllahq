@@ -92,7 +92,7 @@ import { useOfferUnusedAssets } from '../assets/useOfferUnusedAssets';
 import { entityAssetsQuery } from '../assets/entityAssetQueries';
 import { QualityPanel } from '../quality/QualityPanel';
 import { HistoryPanel } from './HistoryPanel';
-import { requiredGaps } from './inheritance';
+import { type LevelValue, requiredGaps } from './inheritance';
 import { InheritancePanel } from './InheritancePanel';
 import { VariantsPanel } from './VariantsPanel';
 import { displayValue, roleAtLevel } from './levelAttributes';
@@ -384,6 +384,26 @@ export const EntityDetailPage = ({
     onError: failure => setErrors({ page: errorMessage(failure) })
   });
 
+  const review = useMutation({
+    mutationFn: ({ value, reviewed }: { value: LevelValue; reviewed: boolean }) => {
+      const { locale, catalog, channel } = value.from;
+      const address = {
+        workspace,
+        id: entityId,
+        attribute_id: value.attribute_id,
+        locale,
+        catalog,
+        channel
+      };
+      return reviewed ? api.values.markReviewed(address) : api.values.clearReview(address);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['values', workspace] });
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'tree', workspace] });
+    },
+    onError: failure => setErrors({ page: errorMessage(failure) })
+  });
+
   const unusedAssets = useOfferUnusedAssets();
   const save = useMutation({
     // One at a time: each write is a change set of the same record
@@ -436,6 +456,8 @@ export const EntityDetailPage = ({
       await queryClient.invalidateQueries({ queryKey: ['values', workspace] });
       // A value can be the identifier the record is shown with
       await queryClient.invalidateQueries({ queryKey: ['entities', 'detail', workspace] });
+      // The tree counts overrides
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'tree', workspace] });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
     },
     onError: failure => setErrors({ page: errorMessage(failure) })
@@ -1202,6 +1224,12 @@ export const EntityDetailPage = ({
               canEdit={attribute =>
                 !save.isPending && canEditCell(valueCell(attribute, locale, scope), attribute)
               }
+              // Confirming writes no value, so it does not matter which source owns the attribute
+              canReview={(attribute, { from }) =>
+                mayEdit(from, attribute, valueCatalogOf(from, channelList))
+              }
+              reviewing={review.isPending || save.isPending}
+              onReview={(value, reviewed) => review.mutate({ value, reviewed })}
               onReset={attribute => {
                 const cell = valueCell(attribute, locale, scope);
                 setPending(current => ({

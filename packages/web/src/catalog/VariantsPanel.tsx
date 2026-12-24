@@ -3,6 +3,7 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { EntityTree, EntityTreeItem } from '@hyllahq/api-types/entitiesContract';
 import type { VariantDefinition } from '@hyllahq/api-types/variantDefinitionsContract';
 import { Button } from '@hyllahq/components/Button';
+import { Switch } from '@hyllahq/components/Switch';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
@@ -88,6 +89,7 @@ export const VariantsPanel = ({
 
   const [display, setDisplay] = useState<Display>('strip');
   const [filter, setFilter] = useState<Filter>('all');
+  const [showReviewed, setShowReviewed] = useState(false);
   const [selected, setSelected] = useState(entityId);
   const [adding, setAdding] = useState<Adding | null>(null);
   const [open, setOpen] = useState<Set<string>>(() => {
@@ -110,13 +112,16 @@ export const VariantsPanel = ({
 
   const stats = statsOf(grid, lastLevel);
   const lowLeaves = stats.leaves.filter(leaf => (scoreOf(leaf.id) ?? 100) < LOW);
-  const withOverrides = items.filter(item => item.overrides > 0);
+  const overridesOf = (item: EntityTreeItem) =>
+    showReviewed ? item.overrides : item.unreviewed_overrides;
+  const withOverrides = items.filter(item => overridesOf(item) > 0);
+  const anyReviewed = items.some(item => item.overrides > item.unreviewed_overrides);
 
   const selfMatches = (node: GridNode) => {
     if (filter === 'all') return true;
     if (filter === 'missing') return node.item === null;
     if (node.item === null) return false;
-    if (filter === 'overrides') return node.item.overrides > 0;
+    if (filter === 'overrides') return overridesOf(node.item) > 0;
     if (node.level < lastLevel) return false;
     if (filter === 'exist') return true;
     return (scoreOf(node.item.id) ?? 100) < LOW;
@@ -316,6 +321,11 @@ export const VariantsPanel = ({
             </span>
           )}
           <span className={styles.spacer} />
+          {anyReviewed && (
+            <Switch checked={showReviewed} onCheckedChange={setShowReviewed}>
+              {t('catalog.showReviewedOverrides')}
+            </Switch>
+          )}
           <Button variant="outline" tone="neutral" onClick={expandAll}>
             {t('catalog.expandAll')}
           </Button>
@@ -372,8 +382,8 @@ export const VariantsPanel = ({
                   <span className={styles.cell}>{coverageCell(row)}</span>
                   <span className={styles.cell}>{completenessCell(row)}</span>
                   <span className={`${styles.cell} ${styles.end}`}>
-                    {row.item === null ? null : row.item.overrides > 0 ? (
-                      <span className={styles.override}>◆ {row.item.overrides}</span>
+                    {row.item === null ? null : overridesOf(row.item) > 0 ? (
+                      <span className={styles.override}>◆ {overridesOf(row.item)}</span>
                     ) : (
                       <span className={styles.muted}>—</span>
                     )}
@@ -586,7 +596,9 @@ const Inspector = ({
                             >
                               <span className={styles.dot} aria-hidden="true" />
                               {value.overridden
-                                ? t('catalog.originOverrides')
+                                ? value.review
+                                  ? t('catalog.originReviewedOverride')
+                                  : t('catalog.originOverrides')
                                 : t('catalog.originSetHere')}
                             </span>
                           )}

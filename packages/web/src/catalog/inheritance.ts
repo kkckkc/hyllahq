@@ -7,7 +7,7 @@ import { type ContentScope, scopeId } from './contentScope';
 import { ownerLevel } from './variantTree';
 
 /** The part of a resolved value that inheritance looks at. */
-export type LevelValue = Pick<ResolvedValue, 'attribute_id' | 'value' | 'from'>;
+export type LevelValue = Pick<ResolvedValue, 'attribute_id' | 'value' | 'from' | 'review'>;
 
 /** How an attribute resolves at one level of the path. */
 export type InheritanceCell =
@@ -32,6 +32,8 @@ export type InheritanceRow = {
   /** One per level of the path, from the root to the open record */
   cells: InheritanceCell[];
   hasOverride: boolean;
+  /** Whether an override of the path has not been confirmed */
+  hasUnreviewedOverride: boolean;
   hasGap: boolean;
 };
 
@@ -88,6 +90,9 @@ export const buildInheritance = ({
       owner,
       cells,
       hasOverride: cells.some(cell => cell.state === 'override'),
+      hasUnreviewedOverride: cells.some(
+        cell => cell.state === 'override' && cell.resolved.review === null
+      ),
       hasGap
     };
   };

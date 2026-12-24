@@ -233,6 +233,7 @@ value_candidate
   value     JSON, shaped by the attribute type
   number    base-unit amount or number, for filtering
   provenance (actor, API token, job, raw reference), updated_at
+  reviewed_by, reviewed_at, reviewed_over   see below
   primary key (workspace_id, entity_id, attribute_id, locale, catalog, channel, source)
 ```
 
@@ -252,6 +253,11 @@ This replaces the earlier plan of one effective value per key with `source` as a
 Rows are one per value, where Arch Register keeps one JSON blob per entity, because provenance
 (#11), ownership (#10), permissions by locale (#19), completeness (#17) and filtering (#25) all
 work on single values. The cost is more rows and joins when reading a whole entity.
+
+A variant's own value over an inherited one can be confirmed as meant (`123_override_review.*.sql`,
+`overrideReview.ts`). `reviewed_over` is the value it replaced then. Writing another value drops the
+mark. A change above is not written to the variants: the mark counts only while what the record would
+inherit equals `reviewed_over`, so it also counts again if that change is undone.
 
 `''` instead of `NULL` keeps the primary key unique in both SQLite and PostgreSQL.
 

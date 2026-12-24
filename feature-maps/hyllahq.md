@@ -631,7 +631,9 @@
       inspector showing where each value comes from) for creating missing combinations, per-variant
       overrides of overridable attributes, and moving variants between parents. An Inheritance tab on each variant
       shows how every attribute resolves level by level (set, inherited, overridden, missing or not allowed), with a
-      filter for overrides and gaps, resetting an override, and links to where a value is defined. A button in the top bar of a record in a tree, coloured
+      filter for overrides and gaps, resetting an override, and links to where a value is defined. An override that is
+      meant can be marked as reviewed, with who and when, which leaves it out of the filter and the override counts
+      until it or the value it replaces changes. A button in the top bar of a record in a tree, coloured
       for the root, an intermediate level or a leaf, opens the tree to switch to another variant.
 
     - @id:hh.catalog.lots @status:partial

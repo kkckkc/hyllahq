@@ -28,7 +28,10 @@ const candidate = (
   raw_ref: null,
   source_locale: null,
   source_sequence: null,
-  updated_at: now
+  updated_at: now,
+  reviewed_by: null,
+  reviewed_at: null,
+  reviewed_over: null
 });
 
 const held = (candidates: ValueCandidateDb[]) =>
