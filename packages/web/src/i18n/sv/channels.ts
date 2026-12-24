@@ -103,6 +103,8 @@ export const channels: Translation<typeof en.channels> = {
   releaseReadyText: 'Utelämnar poster med blockerande problem. Antalet ovan är före kontrollen.',
   releaseReadyAlways:
     'En leverans håller alltid tillbaka poster med blockerande problem. Antalet ovan är före kontrollen.',
+  releaseReadyAsked:
+    'Kriterierna frågar efter poster som är redo. Var och en kontrolleras igen för publiceringen.',
   releaseReadyWords: 'redo för kanalen och språket',
   releaseCriteria: 'Sökkriterier',
   releaseFollowsView: 'Följer den sparade vyn ”{{view}}”',
@@ -120,6 +122,8 @@ export const channels: Translation<typeof en.channels> = {
   criteria_view_unavailable: 'Utgåvans sparade vy finns inte längre eller delas inte längre.',
   criteria_not_scored:
     'Kanalen poängsätts inte på det här språket, så fullständighet kan inte vara ett kriterium.',
+  criteria_not_ready:
+    'Kriterierna frågar efter poster som inte är redo, och de kan inte ingå i en publicering.',
   criteria_no_matches: 'Inga poster matchar kriterierna.',
   criteria_too_many_matches: 'Kriterierna matchar för många poster. Begränsa dem.',
   releaseNeedsChannel: 'Lägg till en kanal för att skapa en utgåva.',

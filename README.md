@@ -404,6 +404,20 @@ everything again" on the Quality page.
 A checker implements `SpellChecker` (`packages/server/src/spellcheck/spellChecker.ts`) and is added
 to `spellCheckerRegistry.ts`, or by a plugin through `spellCheckers` in its `ServerPlugin`.
 
+### Readiness of records
+
+The record list, saved views and release criteria filter on whether a record is ready for a channel
+and locale (`readiness`, `readiness_channel` and `readiness_locale` of the search). As with quality,
+a change marks the records it concerns, and the job server evaluates them shortly after; until then
+the last status holds, and without a job server it does not change. Changes to one record go before
+those that concern the whole workspace. The daily `assets.notify-rights` job marks the records whose
+assets or documents expired. Releases and publications check each record again when they run, so
+they never rely on the stored status.
+
+A new kind of write that affects readiness must call `markReadinessStale`
+(`packages/server/src/domain/readiness/markStale.ts`), unless it is recorded in the history of the
+record or rescores its completeness, which both do so already.
+
 ### Import and export
 
 `/api/workspaces/{workspace}/transfers` imports and exports attribute values as CSV, as jobs of the

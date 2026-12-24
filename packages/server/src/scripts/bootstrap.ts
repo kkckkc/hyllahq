@@ -4,6 +4,7 @@ import { loadDbConfig, loadPluginConfig, loadStorageConfig } from '../config';
 import { createDatabase } from '../db/factory';
 import { resetDatabase } from '../db/reset';
 import { seedDemoAssets } from '../domain/assets/demoAssets';
+import { markReadinessStale } from '../domain/readiness/markStale';
 import { seedDemoAttention } from '../domain/demoAttention';
 import { seedDemoAttributes } from '../domain/attributes/demoAttributes';
 import { createAdminUser } from '../domain/auth/createAdminUser';
@@ -100,6 +101,8 @@ const main = async () => {
     );
 
     await syncAllWorkspaces(db, plugins);
+    // The demo categories and relations are placed without a history that would mark them
+    await markReadinessStale(db, 'default');
   } finally {
     await db.core.close();
   }

@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../domain/readiness/markStale';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { DatabaseAdapter } from '../db/database';
@@ -183,6 +184,7 @@ const syncAttribute = async (
 
   const updated = { ...next, updated_at: now };
   await tx.attributes.updateAttribute(updated);
+  await markReadinessStale(tx, workspaceId);
   if (moved) {
     await tx.attributes.setAttributeGroups(workspaceId, existing.id, after);
     // A membership change can make stored values dormant or active again

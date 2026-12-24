@@ -68,6 +68,7 @@ import {
 } from '@hyllahq/server/domain/categories/smartCategoryJob';
 import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
 import { createQualityEvaluator } from '@hyllahq/server/domain/quality/qualityEvaluator';
+import { createReadinessEvaluator } from '@hyllahq/server/domain/readiness/readinessEvaluator';
 import { createSpellChecker } from '@hyllahq/server/spellcheck/spellCheckerRegistry';
 import { createAssetFetchJob } from '@hyllahq/server/domain/transfers/assetFetchJob';
 import {
@@ -159,9 +160,11 @@ const main = async () => {
     pollIntervalMs: config.pollIntervalMs
   });
 
+  const readiness = createReadinessEvaluator({ db, pollIntervalMs: config.pollIntervalMs });
+
   const shutdown = async () => {
     logger.info('Shutting down...');
-    await Promise.all([server.stop(), webhooks.stop(), quality.stop()]);
+    await Promise.all([server.stop(), webhooks.stop(), quality.stop(), readiness.stop()]);
     await db.core.close();
     process.exit(0);
   };
@@ -171,6 +174,7 @@ const main = async () => {
   logger.info(`Job server ${config.id} started using ${db.core.driver}`);
   void webhooks.start();
   void quality.start();
+  void readiness.start();
   await server.start();
 };
 

@@ -1,3 +1,4 @@
+import { markBeforeDelete, markReadinessStale } from '../readiness/markStale';
 import { refreshAllCompleteness, refreshCompleteness } from '../completeness/completenessService';
 import { randomUUID } from 'node:crypto';
 import { authorize } from '@hyllahq/api-types/permissions';
@@ -441,6 +442,8 @@ const router = base.router({
         });
         if (input.base_group_ids !== undefined) {
           await tx.entities.setEntityTypeGroups(input.workspace, current.id, input.base_group_ids);
+          // Which attributes a record has decides what is required of it and sent
+          await markReadinessStale(tx, input.workspace);
         }
         const updated = found(
           await tx.entities.getEntityType(input.workspace, current.id),
@@ -666,6 +669,7 @@ const router = base.router({
         await tx.entities.updateFamily(updated);
         if (input.group_ids !== undefined) {
           await tx.entities.setFamilyGroups(input.workspace, current.id, input.group_ids);
+          await markReadinessStale(tx, input.workspace);
         }
         await recordAudit(tx, auditContext(context, input.workspace), [
           {
@@ -1086,6 +1090,7 @@ const router = base.router({
           const catalogs = (
             await tx.catalogs.listEffectiveForEntities(input.workspace, [input.id])
           ).map(row => row.catalog_code);
+          await markBeforeDelete(tx, input.workspace, input.id);
           await tx.entities.deleteEntity(input.workspace, input.id);
           await recordEntityEvent(
             tx,

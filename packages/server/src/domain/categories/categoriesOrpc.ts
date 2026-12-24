@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../readiness/markStale';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { openChangeSet } from '../history/historyService';
 import { assignCategory, removeCategory } from './classificationService';
@@ -486,6 +487,8 @@ const router = base.router({
         if (moved.parent_id !== existing.parent_id || moved.sort_order !== existing.sort_order) {
           await auditCategory(db, context, input.workspace, 'move', existing, moved);
         }
+        // A category without a mapping of its own uses that of the one above it
+        if (moved.parent_id !== existing.parent_id) await markReadinessStale(db, input.workspace);
         return toCategory(moved);
       });
     }),
@@ -502,6 +505,7 @@ const router = base.router({
             }
           }
           await tx.categories.deleteCategory(input.workspace, input.id);
+          await markReadinessStale(tx, input.workspace);
           await auditCategory(tx, context, input.workspace, 'delete', existing, undefined);
         }),
         new ORPCError('CONFLICT', {

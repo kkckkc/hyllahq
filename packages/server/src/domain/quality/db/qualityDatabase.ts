@@ -1,6 +1,7 @@
 import type { CatalogLocaleScope } from '@hyllahq/api-types/permissions';
 import type { CriterionKind } from '@hyllahq/api-types/quality';
 import type { Misspelling } from '../../../spellcheck/spellChecker';
+import type { StaleEntity } from '../../../utils/staleEvaluator';
 
 export type QualityCriterionDb = {
   id: string;
@@ -62,15 +63,6 @@ export type LowestQualityRow = { entity_id: string; entity_type_id: string; scor
 
 /** Which entities of a workspace: the listed ones, those of a type, or with neither, all. */
 export type EntitySelector = { entityIds?: readonly string[]; entityTypeId?: string };
-
-export type StaleEntity = {
-  workspace_id: string;
-  entity_id: string;
-  token: string;
-  /** Which claim took the mark, so that one whose lease ran out can tell it was overtaken */
-  claim: string;
-  attempts: number;
-};
 
 export type IgnoredWordDb = {
   id: string;

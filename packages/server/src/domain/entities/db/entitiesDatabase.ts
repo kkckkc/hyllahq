@@ -2,7 +2,8 @@ import type { TypeAssetRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import type {
   AttributeFilter,
   EntityStatus,
-  FacetValue
+  FacetValue,
+  RecordReadiness
 } from '@hyllahq/api-types/entitiesContract';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
 import type { IdentifierType, PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
@@ -127,6 +128,10 @@ export type EntityMatchFilter = {
   completeness_locale?: string;
   completeness_max?: number;
   completeness_min?: number;
+  /** With both of the following: keeps the records the job server last found so. */
+  readiness?: RecordReadiness;
+  readiness_channel?: string;
+  readiness_locale?: string;
   /**
    * With `signal_kind`: matches on the latest signal of the channel (and `signal_locale`) of the
    * entity or a variant below it, and `signal_sort` orders by the worst of them.

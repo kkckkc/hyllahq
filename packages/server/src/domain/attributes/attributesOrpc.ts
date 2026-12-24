@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../readiness/markStale';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -492,6 +493,7 @@ const router = base.router({
         }
         // Rules and settings decide what quality criteria find, without any value changing
         await markQualityStale(tx, input.workspace);
+        await markReadinessStale(tx, input.workspace);
         await recordAudit(tx, auditContext(context, input.workspace), [
           {
             kind: 'attribute',

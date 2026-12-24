@@ -1392,6 +1392,53 @@ it('leaves records with blocking issues out of a snapshot that asks for ready on
   expect(await releaseOf(all.id)).toMatchObject({ excluded_products: 0, records: 2 });
 });
 
+it('checks each record again when its criteria ask for ready ones', async () => {
+  await requireNames();
+  await json(call('PATCH', `${base}/entities/${draft}`, { status: 'active' }));
+  // Found the wrong way round, as after changes the job server has not caught up with
+  const found = (id: string, status: 'ready' | 'not_ready') =>
+    db.readiness.replaceForRoot('default', id, [{ channel: 'web', locale: 'en', status }]);
+  await found(product, 'not_ready');
+  await found(draft, 'ready');
+  const elsewhere = { readiness: 'ready', readiness_channel: 'app', readiness_locale: 'sv' };
+  const used = { readiness: 'ready', readiness_channel: 'web', readiness_locale: 'en' };
+  expect(
+    await json(
+      call('POST', `${channel}/releases/criteria-preview`, {
+        locale: 'en',
+        selection: { entity_type_id: typeId, filter: elsewhere }
+      })
+    )
+  ).toEqual({ total: 1, filter: used });
+  const view = await saveView(elsewhere);
+  for (const criteria of [{ filter: elsewhere }, { view_id: view.id }]) {
+    const release = await releaseMatching(criteria);
+    await runJobs();
+    expect(await releaseOf(release.id)).toMatchObject({
+      status: 'ready',
+      selected_products: 2,
+      excluded_products: 1,
+      records: 1
+    });
+    expect(await criteriaOf(release.id)).toMatchObject({
+      ready: true,
+      filter: used,
+      counts: { matched: 2, not_ready: 1 }
+    });
+  }
+});
+
+it('refuses criteria that ask for records that are not ready', async () => {
+  const filter = { readiness: 'not_ready', readiness_channel: 'web', readiness_locale: 'en' };
+  const response = await call('POST', `${channel}/releases`, {
+    name: 'No',
+    locale: 'en',
+    selection: { entity_type_id: typeId, filter }
+  });
+  expect(response.status).toBe(400);
+  expect(await response.text()).toContain('not ready');
+});
+
 it('shows a release made from a selection with its ids', async () => {
   const release = await createRelease([product, draft]);
   expect(await criteriaOf(release.id, '?limit=1&offset=1')).toMatchObject({

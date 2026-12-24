@@ -65,6 +65,7 @@ export const recurring = {
   reason_in_progress: 'The previous run was still being published',
   reason_view_unavailable: 'The saved view is gone or no longer shared',
   reason_not_scored: 'The channel is not scored in this locale',
+  reason_not_ready: 'The criteria ask for records that are not ready',
   reason_too_many_matches: 'Too many records match',
   reason_locale_gone: 'The channel no longer has the locale',
   reason_no_targets: 'No delivery target can be used',

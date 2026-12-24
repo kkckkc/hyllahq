@@ -769,6 +769,18 @@ for (const { driver, create, skip } of databases) {
       expect(await atLeast(50)).toEqual([shirt.id, trousers.id, bare.id]);
       expect(await atLeast(51)).toEqual([trousers.id, bare.id]);
 
+      // Readiness: no row is neither, and nothing is asked without a channel and locale
+      const found = (id: string, status: 'ready' | 'not_ready') =>
+        db.readiness.replaceForRoot('default', id, [{ channel: 'web', locale: 'sv', status }]);
+      await found(shirt.id, 'not_ready');
+      await found(trousers.id, 'ready');
+      const about = { readiness_channel: 'web', readiness_locale: 'sv' };
+      expect(await ids({ ...about, readiness: 'ready' })).toEqual([trousers.id]);
+      expect(await ids({ ...about, readiness: 'not_ready' })).toEqual([shirt.id]);
+      expect(await ids({ ...about, readiness_locale: 'en', readiness: 'ready' })).toEqual([]);
+      expect(await ids({ ...about, readiness_channel: 'app', readiness: 'ready' })).toEqual([]);
+      expect(await ids({ readiness: 'ready' })).toHaveLength(3);
+
       // Text: values, ignoring case; identifiers; id; never proposed values or variants
       expect(await ids({ q: 'red SHIRT' })).toEqual([shirt.id]);
       expect(await ids({ q: 'item-47' })).toEqual([bare.id]);

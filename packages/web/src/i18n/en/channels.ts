@@ -100,6 +100,7 @@ export const channels = {
     'Leaves out records with blocking issues. The count above is before this check.',
   releaseReadyAlways:
     'A delivery always holds back records with blocking issues. The count above is before this check.',
+  releaseReadyAsked: 'The criteria ask for ready records. Each is checked again for the release.',
   releaseReadyWords: 'ready for the channel and locale',
   releaseCriteria: 'Search criteria',
   releaseFollowsView: 'Follows the saved view “{{view}}”',
@@ -117,6 +118,8 @@ export const channels = {
   criteria_view_unavailable: 'The saved view of the release is gone or no longer shared.',
   criteria_not_scored:
     'The channel is not scored in this locale, so completeness cannot be a criterion.',
+  criteria_not_ready:
+    'The criteria ask for records that are not ready, which a release cannot hold.',
   criteria_no_matches: 'No records match the criteria.',
   criteria_too_many_matches: 'The criteria match too many records. Narrow them.',
   releaseNeedsChannel: 'Add a channel to create a release.',

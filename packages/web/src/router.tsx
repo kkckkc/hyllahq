@@ -271,6 +271,16 @@ const validateCatalogSearch = (search: Record<string, unknown>): CatalogSearch =
     Number(search['completenessMin']) <= 100
       ? { completenessMin: Number(search['completenessMin']) }
       : {}),
+    ...((search['readiness'] === 'ready' || search['readiness'] === 'not_ready') &&
+    typeof search['readinessChannel'] === 'string' &&
+    search['readinessChannel'] !== '' &&
+    typeof search['readinessLocale'] === 'string'
+      ? {
+          readiness: search['readiness'],
+          readinessChannel: search['readinessChannel'],
+          readinessLocale: search['readinessLocale']
+        }
+      : {}),
     ...parseSignalSearch(search),
     ...(Array.isArray(search['columns'])
       ? { columns: search['columns'].filter(column => typeof column === 'string') }

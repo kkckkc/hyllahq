@@ -88,7 +88,7 @@ export const shownFacetAttributes = <T extends { id: string }>(
   );
 
 export type BuiltInFacetId =
-  'family' | 'catalog' | 'category' | 'completeness' | 'signals' | 'translation';
+  'family' | 'catalog' | 'category' | 'completeness' | 'readiness' | 'signals' | 'translation';
 
 /** The built-in facets to show: those the user did not hide, and those that narrow the list. */
 export const shownBuiltInFacets = <T extends { id: BuiltInFacetId; selected: boolean }>(

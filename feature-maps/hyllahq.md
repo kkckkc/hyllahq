@@ -1263,8 +1263,8 @@
       record list is searching for, from a saved view, or from only the checked products. The dialog shows the
       criteria in words and how many records match now. The release keeps its criteria and finds the records when its
       job runs, follows later changes to a saved view until then, and can be opened to see the criteria used, or the
-      records it was made from. Completeness criteria are always those of the release's own channel and locale, and a
-      release can be limited to records without blocking readiness issues. A background job captures the shaped channel export of
+      records it was made from. Completeness and readiness criteria are always those of the release's own channel and locale, and a
+      release can be limited to records without blocking readiness issues, which it checks again as it runs. A background job captures the shaped channel export of
       eligible active records and variants as it starts. The release shows when it was captured, the export count and
       how many selected products were excluded. Later edits to records or the channel do not change the release.
       Administrators can manually send a ready release to a matching delivery target and see it in the target's
@@ -1305,6 +1305,12 @@
       record. Issues shared by several variants are listed once, each links to where it is fixed, and a
       colour × size grid or list shows which variants are ready. A preview shows what the channel receives of a chosen
       variant and locale, exactly as its export holds it.
+      - @id:hh.integration.channel-readiness.filter
+        The record list can be limited to the records that are ready for a channel and locale, or to those that are
+        not, and saved views keep the filter. A record counts with the variants the channel is sent, whatever its
+        status, and one outside the channel's catalog is in neither. Readiness is kept up to date in the background
+        when values, rules, assets, documents, categories, components or rejections change or a document expires, so
+        the list can be a moment behind.
 
     - @id:hh.integration.channel-rejections
       A channel or connector reports through the API what the channel refused of a record (by id or external

@@ -496,6 +496,59 @@ export const scoringOf = (
     : { completenessChannel: code, completenessLocale: scoredLocale ?? '' };
 };
 
+/** The search without a filter on readiness. */
+export const NO_READINESS = {
+  readiness: undefined,
+  readinessChannel: undefined,
+  readinessLocale: undefined
+} satisfies Partial<CatalogSearch>;
+
+/** The filter on readiness for a channel, in the locale if it serves it, else in its first one. */
+export const readinessFor = (
+  scorings: readonly { value: string }[],
+  readiness: CatalogSearch['readiness'],
+  channel: string | undefined,
+  locale?: string
+): Partial<CatalogSearch> => {
+  if (readiness === undefined || channel === undefined) return NO_READINESS;
+  const { completenessChannel, completenessLocale } = scoringOf(scorings, channel, locale);
+  return completenessChannel === undefined
+    ? NO_READINESS
+    : { readiness, readinessChannel: completenessChannel, readinessLocale: completenessLocale };
+};
+
+/** Whether the records are ready for the channel and locale picked in the header. */
+const Readiness = ({
+  scorings,
+  search,
+  onChange
+}: {
+  scorings: readonly { value: string }[];
+  search: CatalogSearch;
+  onChange: (next: Partial<CatalogSearch>) => void;
+}) => {
+  // A saved view can ask about a channel that is not the one in the header
+  const channel = search.readinessChannel ?? search.channel;
+  const locale = search.readinessLocale ?? search.locale;
+  if (readinessFor(scorings, 'ready', channel, locale).readiness === undefined) {
+    return <span className={styles.note}>{t('catalog.pickChannelForReadiness')}</span>;
+  }
+  return (
+    <div className={styles.values}>
+      {(['ready', 'not_ready'] as const).map(readiness => (
+        <Choice
+          key={readiness}
+          label={readiness === 'ready' ? t('catalog.readyRecords') : t('catalog.notReadyRecords')}
+          chosen={search.readiness === readiness}
+          onChoose={chosen =>
+            onChange(readinessFor(scorings, chosen ? readiness : undefined, channel, locale))
+          }
+        />
+      ))}
+    </div>
+  );
+};
+
 /** A percentage; applied on Enter or when the box is left. */
 const AtLeast = ({
   value,
@@ -943,6 +996,16 @@ export const FacetPanel = ({
         completenessMin: undefined
       },
       body: <Completeness scorings={scorings} scoring={scoring} search={search} onChange={change} />
+    },
+    {
+      id: 'readiness',
+      section: 'quality',
+      title: t('readiness.tab'),
+      applies: scorings.length > 0,
+      selected: search.readiness !== undefined,
+      defaultOpen: search.readiness !== undefined,
+      cleared: NO_READINESS,
+      body: <Readiness scorings={scorings} search={search} onChange={change} />
     },
     {
       id: 'signals',

@@ -699,6 +699,16 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           : this.sql``
       }
       ${
+        filter.readiness !== undefined &&
+        filter.readiness_channel !== undefined &&
+        filter.readiness_locale !== undefined
+          ? this.sql`AND EXISTS (SELECT 1 FROM readiness_status rs
+        WHERE rs.workspace_id = e.workspace_id AND rs.entity_id = e.id
+          AND rs.channel = ${filter.readiness_channel} AND rs.locale = ${filter.readiness_locale}
+          AND rs.status = ${filter.readiness})`
+          : this.sql``
+      }
+      ${
         signal === null || signalRows === null || !signal.narrows
           ? this.sql``
           : this.sql`AND e.id IN (SELECT r.root_id FROM ${signalRows} r WHERE TRUE

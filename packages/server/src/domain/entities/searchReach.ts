@@ -53,10 +53,16 @@ const valueReach = async (db: DatabaseAdapter, access: Access, workspace: string
 /** Whether the search asks about a locale the user cannot read, so it may not be run for them. */
 export const asksUnreadableLocale = (
   access: Access,
-  { locale, outdated_locale, completeness_locale, signal_locale }: Partial<EntityMatchFilter>
+  {
+    locale,
+    outdated_locale,
+    completeness_locale,
+    readiness_locale,
+    signal_locale
+  }: Partial<EntityMatchFilter>
 ) => {
   const readable = localesAnywhere(access, 'data.view');
-  return [locale, outdated_locale, completeness_locale, signal_locale].some(
+  return [locale, outdated_locale, completeness_locale, readiness_locale, signal_locale].some(
     asked => asked !== undefined && !isViewable(readable, asked)
   );
 };
