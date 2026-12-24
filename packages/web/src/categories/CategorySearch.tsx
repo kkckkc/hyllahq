@@ -14,26 +14,26 @@ import { searchTree } from './categoryTreeDraft';
 const LIMIT = 100;
 
 /**
- * A field that finds categories of a tree. While it holds text, the matches and the categories
- * above them are shown in place of `children`, the whole tree.
+ * The search of a category tree: the text, what was found for it and how to move through it. The
+ * field and the results are shown apart, so both take this.
  */
-export const CategorySearch = ({
-  treeCode,
-  children
-}: {
-  treeCode: string;
-  children: ReactNode;
-}) => {
+export const useCategorySearch = (treeCode: string) => {
   const workspace = useWorkspaceId();
   const navigate = useNavigate();
   const [text, setText] = useState('');
+  const [searched, setSearched] = useState(treeCode);
   const input = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
+  // A fresh search for each tree
+  if (searched !== treeCode) {
+    setSearched(treeCode);
+    setText('');
+  }
   const query = text.trim();
   const searching = query !== '';
   const found = useQuery({
     ...categorySearchQuery(workspace, treeCode, query, LIMIT),
-    enabled: searching,
+    enabled: searching && treeCode !== '',
     placeholderData: keepPreviousData
   });
   // What was found for the text as it is now, rather than for what it was before
@@ -83,6 +83,52 @@ export const CategorySearch = ({
     clear();
   };
 
+  return {
+    text,
+    setText,
+    input,
+    results,
+    searching,
+    found,
+    current,
+    onKeyDown,
+    onInputKeyDown,
+    onChoose
+  };
+};
+
+export type CategorySearch = ReturnType<typeof useCategorySearch>;
+
+/** The field to search the categories of a tree in. */
+export const CategorySearchField = ({ search }: { search: CategorySearch }) => (
+  <Input
+    ref={search.input}
+    type="search"
+    autoComplete="off"
+    maxLength={200}
+    aria-label={t('categories.findCategory')}
+    placeholder={t('categories.findCategory')}
+    value={search.text}
+    onChange={event => search.setText(event.target.value)}
+    onKeyDown={search.onInputKeyDown}
+  />
+);
+
+/**
+ * What a search found. While it holds text, the matches and the categories above them are shown in
+ * place of `children`, the whole tree.
+ */
+export const CategorySearchResults = ({
+  search,
+  treeCode,
+  children
+}: {
+  search: CategorySearch;
+  treeCode: string;
+  children: ReactNode;
+}) => {
+  const workspace = useWorkspaceId();
+  const { found, current, searching } = search;
   const status =
     current?.length === 0
       ? t('categories.noCategoriesMatch')
@@ -92,20 +138,6 @@ export const CategorySearch = ({
 
   return (
     <>
-      <div className={styles.search}>
-        <Input
-          ref={input}
-          type="search"
-          size="sm"
-          autoComplete="off"
-          maxLength={200}
-          aria-label={t('categories.findCategory')}
-          placeholder={t('categories.findCategory')}
-          value={text}
-          onChange={event => setText(event.target.value)}
-          onKeyDown={onInputKeyDown}
-        />
-      </div>
       <p role="status" className={styles.status}>
         {status}
       </p>
@@ -115,7 +147,7 @@ export const CategorySearch = ({
         </p>
       )}
       {searching && (
-        <div ref={results} className={styles.tree}>
+        <div ref={search.results} className={styles.tree}>
           {searchTree(found.data ?? []).map(({ category, depth }) => (
             <div
               key={category.id}
@@ -127,8 +159,8 @@ export const CategorySearch = ({
                 params={{ workspace, treeCode, categoryId: category.id }}
                 className={`${secondaryLinkClass} ${styles.link}`}
                 data-ancestor={category.match ? undefined : true}
-                onClick={onChoose}
-                onKeyDown={onKeyDown}
+                onClick={search.onChoose}
+                onKeyDown={search.onKeyDown}
               >
                 {category.label}
               </Link>

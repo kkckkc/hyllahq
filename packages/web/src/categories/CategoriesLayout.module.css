@@ -71,18 +71,15 @@ button.chevron:hover {
   scroll-margin-top: 3rem;
 }
 
-.link[data-ancestor] {
-  color: var(--color-foreground-muted);
+.overview {
+  flex: none;
+  margin-bottom: 0.25rem;
+  padding-left: 0.625rem;
+  font-weight: 500;
 }
 
-/* Stays in reach while a long tree is scrolled */
-.search {
-  position: sticky;
-  z-index: 1;
-  /* Over the padding of the sidebar, where the tree would show above the field */
-  top: -0.875rem;
-  padding: 0.25rem 0 0.5rem;
-  background: var(--color-surface);
+.link[data-ancestor] {
+  color: var(--color-foreground-muted);
 }
 
 .status {

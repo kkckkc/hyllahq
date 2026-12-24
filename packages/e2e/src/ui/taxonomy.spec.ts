@@ -65,7 +65,7 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
 
   // Find a category in the imported tree with the keyboard
   const sidebar = page.getByRole('navigation', { name: 'Categories' });
-  const search = sidebar.getByRole('searchbox', { name: 'Find category' });
+  const search = page.getByRole('searchbox', { name: 'Find category' });
   await expect(sidebar.getByRole('link', { name: 'Apparel' })).toBeVisible();
   await expect(sidebar.getByRole('link', { name: 'Gaiters' })).toHaveCount(0);
   await search.fill('nothing like it');
@@ -290,7 +290,7 @@ test('finds a category of an own tree and opens its path', async ({ page }) => {
 
   await page.goto('/default/category-trees/find_test');
   const sidebar = page.getByRole('navigation', { name: 'Categories' });
-  const search = sidebar.getByRole('searchbox', { name: 'Find category' });
+  const search = page.getByRole('searchbox', { name: 'Find category' });
   await sidebar.getByRole('button', { name: 'Collapse Fruit' }).click();
   await expect(sidebar.getByRole('link', { name: 'Äpplen' })).toHaveCount(0);
 

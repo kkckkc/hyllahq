@@ -153,3 +153,19 @@ test('edits completeness, channel, translation and signal criteria', async ({ pa
   await expect(again.getByLabel('Signal', { exact: true })).toBeHidden();
   await expect(again.getByText(/Listing status/)).toBeHidden();
 });
+
+test('creates a smart category in a dialog that shows what it would hold', async ({ page }) => {
+  const label = `Dialog ${Date.now()}`;
+  await page.goto('/default/category-trees');
+  await page.getByRole('button', { name: 'New category' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New category' });
+  await dialog.getByLabel('Name', { exact: true }).fill(label);
+  await expect(dialog.getByText(/^Path:/)).toContainText(label);
+  await expect(dialog.getByText('0', { exact: true })).toBeVisible();
+
+  await dialog.getByRole('radio', { name: /Smart/ }).click();
+  await expect(dialog.getByText(/records? match(es)? now/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Create smart category' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Categories' }).getByText(label)).toBeVisible();
+});

@@ -15,3 +15,10 @@
   justify-content: flex-end;
   gap: 0.5rem;
 }
+
+/* The search takes the start of the bar, the rest the end */
+.search {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+  margin-inline-end: auto;
+}

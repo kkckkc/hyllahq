@@ -9,6 +9,7 @@ import { catalogsQuery } from '../catalogs/catalogQueries';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { CategoryDialog, CategoryTreeDialog } from './CategoryDialog';
+import { type CategorySearch, CategorySearchField } from './CategorySearch';
 import { categoriesQuery } from './categoryQueries';
 import { TaxonomyImportDialog } from './TaxonomyImportDialog';
 import { TaxonomyUpdateBanner } from './TaxonomyUpdateBanner';
@@ -20,10 +21,12 @@ import styles from './TreeBar.module.css';
  */
 export const TreeBar = ({
   trees,
-  current
+  current,
+  search
 }: {
   trees: CategoryTree[];
   current: CategoryTree | null;
+  search: CategorySearch;
 }) => {
   const workspace = useWorkspaceId();
   const navigate = useNavigate();
@@ -50,6 +53,11 @@ export const TreeBar = ({
   return (
     <div className={styles.bar}>
       <div className={styles.row}>
+        {current && (
+          <div className={styles.search}>
+            <CategorySearchField search={search} />
+          </div>
+        )}
         {current && (
           <Select value={current.code} items={items} onValueChange={code => code && open(code)}>
             <SelectTrigger aria-label={t('common.categoryTree')} label={t('common.categoryTree')} />
