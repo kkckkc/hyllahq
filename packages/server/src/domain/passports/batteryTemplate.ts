@@ -1,9 +1,11 @@
 import type { AttributeType } from '@hyllahq/api-types/attributesContract';
+import type { RestrictedAccessLevel } from '@hyllahq/api-types/passportAccess';
 import type { BatteryCategory } from '@hyllahq/api-types/passportContract';
 
 /**
- * The public data of a battery passport: Annex XIII, point 1, of Regulation (EU) 2023/1542, with
- * the label information of Annex VI, Part A, that its point (a) refers to.
+ * The data of a battery passport: Annex XIII of Regulation (EU) 2023/1542. Point 1 is public, with
+ * the label information of Annex VI, Part A, that its point (a) refers to; points 2 to 4 are for
+ * readers with an access code.
  * `docs/battery-passport.md` lists the same and what the text was checked against; change both.
  */
 
@@ -13,8 +15,10 @@ export type BatteryAttribute = {
   /** The code of the attribute, which is `battery_` followed by the field of the passport */
   field: string;
   label: string;
-  /** The letter of Annex XIII, point 1 */
+  /** The point of Annex XIII, such as `1(a)` */
   point: string;
+  /** Who the data is restricted to; left out for public data */
+  access?: RestrictedAccessLevel;
   description: string;
   type: AttributeType;
   config: Record<string, unknown>;
@@ -41,6 +45,11 @@ export const BATTERY_ITEM_GROUP = {
 export const BATTERY_EV_GROUP = {
   code: 'battery_passport_ev',
   label: 'Battery passport (electric vehicles)'
+};
+/** Apart from the public data, so that a role can be limited to one or the other. */
+export const BATTERY_RESTRICTED_GROUP = {
+  code: 'battery_passport_restricted',
+  label: 'Battery passport (restricted)'
 };
 
 const REQUIRED = { ev: 'required', lmt: 'required', industrial: 'required' } as const;
@@ -76,7 +85,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'manufacturer',
     label: 'Manufacturer',
-    point: 'a',
+    point: '1(a)',
     description: 'Name, trade name or trade mark and the addresses that identify the manufacturer.',
     ...text,
     needs: REQUIRED
@@ -84,7 +93,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'category',
     label: 'Battery category',
-    point: 'a',
+    point: '1(a)',
     description: 'The category of the battery under the regulation.',
     type: 'select',
     config: {
@@ -99,7 +108,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'model_identifier',
     label: 'Battery model identifier',
-    point: 'a',
+    point: '1(a)',
     description: 'Model identification and batch or serial number, or another identification.',
     ...text,
     needs: REQUIRED
@@ -107,7 +116,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'place_of_manufacture',
     label: 'Place of manufacture',
-    point: 'a',
+    point: '1(a)',
     description: 'The geographical location of the manufacturing plant.',
     ...text,
     item: true,
@@ -116,7 +125,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'date_of_manufacture',
     label: 'Date of manufacture',
-    point: 'a',
+    point: '1(a)',
     description:
       'The month and year; use the first day of the month. Set it on each battery or its batch.',
     type: 'date',
@@ -127,7 +136,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'weight',
     label: 'Battery weight',
-    point: 'a',
+    point: '1(a)',
     description: 'The weight of the battery.',
     type: 'measurement',
     config: { family: 'weight', default_unit: 'kg', min: 0 },
@@ -136,7 +145,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'extinguishing_agent',
     label: 'Usable extinguishing agent',
-    point: 'a',
+    point: '1(a)',
     description: 'The extinguishing agent that can be used on the battery.',
     ...text,
     needs: REQUIRED
@@ -144,7 +153,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'chemistry',
     label: 'Battery chemistry',
-    point: 'b',
+    point: '1(b)',
     description: 'The chemistry of the battery, such as LFP or NMC.',
     ...text,
     needs: REQUIRED
@@ -152,7 +161,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'hazardous_substances',
     label: 'Hazardous substances',
-    point: 'b',
+    point: '1(b)',
     description:
       "Hazardous substances in the battery other than mercury, cadmium or lead. Enter 'None' when there are none.",
     type: 'table',
@@ -168,7 +177,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'critical_raw_materials',
     label: 'Critical raw materials',
-    point: 'b',
+    point: '1(b)',
     description:
       "Critical raw materials in the battery above 0.1 % by weight. Enter 'None' when there are none.",
     type: 'table',
@@ -180,7 +189,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'carbon_footprint',
     label: 'Carbon footprint (kg CO2e/kWh)',
-    point: 'c',
+    point: '1(c)',
     description: `Per kWh of the total energy provided over the expected service life. ${FOOTPRINT_DATES}`,
     ...number(3),
     needs: OPTIONAL
@@ -188,7 +197,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'carbon_footprint_class',
     label: 'Carbon footprint performance class',
-    point: 'c',
+    point: '1(c)',
     description: FOOTPRINT_DATES,
     ...text,
     needs: OPTIONAL
@@ -196,7 +205,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'carbon_footprint_study',
     label: 'Carbon footprint study',
-    point: 'c',
+    point: '1(c)',
     description: `Link to the public version of the study. ${FOOTPRINT_DATES}`,
     ...url,
     needs: OPTIONAL
@@ -204,7 +213,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'due_diligence_report',
     label: 'Due diligence report',
-    point: 'd',
+    point: '1(d)',
     description:
       'Link to the report on responsible sourcing under Article 52(3). Not required yet: the due diligence obligations apply from 18 August 2027.',
     ...url,
@@ -213,7 +222,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'recycled_content',
     label: 'Recycled content',
-    point: 'e',
+    point: '1(e)',
     description:
       'The share of cobalt, lead, lithium and nickel recovered from waste, as documented under Article 8(1). Not required yet: applies from 18 August 2028, or from 18 August 2033 for light means of transport batteries.',
     type: 'table',
@@ -239,7 +248,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'renewable_content',
     label: 'Renewable content (%)',
-    point: 'f',
+    point: '1(f)',
     description: 'The share of renewable content.',
     ...percentage,
     needs: REQUIRED
@@ -247,7 +256,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'rated_capacity',
     label: 'Rated capacity (Ah)',
-    point: 'g',
+    point: '1(g)',
     description: 'The rated capacity in ampere-hours.',
     ...number(3),
     needs: REQUIRED
@@ -255,7 +264,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'minimum_voltage',
     label: 'Minimum voltage (V)',
-    point: 'h',
+    point: '1(h)',
     description: 'The minimum voltage.',
     ...number(3),
     needs: REQUIRED
@@ -263,7 +272,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'nominal_voltage',
     label: 'Nominal voltage (V)',
-    point: 'h',
+    point: '1(h)',
     description: 'The nominal voltage.',
     ...number(3),
     needs: REQUIRED
@@ -271,7 +280,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'maximum_voltage',
     label: 'Maximum voltage (V)',
-    point: 'h',
+    point: '1(h)',
     description: 'The maximum voltage.',
     ...number(3),
     needs: REQUIRED
@@ -279,7 +288,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'voltage_temperature_range',
     label: 'Voltage temperature range',
-    point: 'h',
+    point: '1(h)',
     description: 'The temperature range the voltages hold for, when relevant.',
     ...text,
     needs: OPTIONAL
@@ -287,7 +296,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'original_power',
     label: 'Original power capability (W)',
-    point: 'i',
+    point: '1(i)',
     description: 'The original power capability in watts.',
     ...number(2),
     needs: REQUIRED
@@ -295,7 +304,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'power_limits',
     label: 'Power limits',
-    point: 'i',
+    point: '1(i)',
     description: 'The limits of the power capability.',
     ...text,
     needs: REQUIRED
@@ -303,7 +312,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'power_temperature_range',
     label: 'Power temperature range',
-    point: 'i',
+    point: '1(i)',
     description: 'The temperature range the power capability holds for, when relevant.',
     ...text,
     needs: OPTIONAL
@@ -311,7 +320,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'expected_lifetime_cycles',
     label: 'Expected lifetime (cycles)',
-    point: 'j',
+    point: '1(j)',
     description: 'The expected battery lifetime in cycles.',
     ...number(0),
     needs: REQUIRED
@@ -319,7 +328,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'lifetime_reference_test',
     label: 'Lifetime reference test',
-    point: 'j',
+    point: '1(j)',
     description: 'The reference test used for the expected lifetime.',
     ...text,
     needs: REQUIRED
@@ -327,7 +336,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'exhaustion_threshold',
     label: 'Capacity threshold for exhaustion (%)',
-    point: 'k',
+    point: '1(k)',
     description: 'The remaining capacity at which the battery is exhausted.',
     ...percentage,
     needs: EV_ONLY
@@ -335,7 +344,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'idle_temperature_min',
     label: 'Lowest temperature when not in use',
-    point: 'l',
+    point: '1(l)',
     description: 'The lowest temperature the battery withstands when not in use.',
     ...temperature,
     needs: REQUIRED
@@ -343,7 +352,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'idle_temperature_max',
     label: 'Highest temperature when not in use',
-    point: 'l',
+    point: '1(l)',
     description: 'The highest temperature the battery withstands when not in use.',
     ...temperature,
     needs: REQUIRED
@@ -351,7 +360,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'idle_temperature_reference_test',
     label: 'Reference test for temperatures when not in use',
-    point: 'l',
+    point: '1(l)',
     description: 'The reference test used for the temperature range.',
     ...text,
     needs: REQUIRED
@@ -359,7 +368,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'warranty_period',
     label: 'Commercial warranty period',
-    point: 'm',
+    point: '1(m)',
     description: 'The period for which the commercial warranty for the calendar life applies.',
     ...text,
     needs: REQUIRED
@@ -367,7 +376,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'initial_efficiency',
     label: 'Initial round-trip energy efficiency (%)',
-    point: 'n',
+    point: '1(n)',
     description: 'The round-trip energy efficiency when new.',
     ...percentage,
     needs: REQUIRED
@@ -375,7 +384,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'half_life_efficiency',
     label: 'Round-trip energy efficiency at 50 % of cycle life (%)',
-    point: 'n',
+    point: '1(n)',
     description: 'The round-trip energy efficiency at half of the cycle life.',
     ...percentage,
     needs: REQUIRED
@@ -383,7 +392,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'cell_resistance',
     label: 'Internal cell resistance (Ω)',
-    point: 'o',
+    point: '1(o)',
     description: 'The internal resistance of a cell in ohm.',
     ...number(6),
     needs: REQUIRED
@@ -391,7 +400,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'pack_resistance',
     label: 'Internal pack resistance (Ω)',
-    point: 'o',
+    point: '1(o)',
     description: 'The internal resistance of the pack in ohm.',
     ...number(6),
     needs: REQUIRED
@@ -399,7 +408,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'cycle_life_c_rate',
     label: 'C-rate of the cycle-life test',
-    point: 'p',
+    point: '1(p)',
     description: 'The C-rate of the relevant cycle-life test.',
     ...text,
     needs: REQUIRED
@@ -407,7 +416,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'marking',
     label: 'Marking information',
-    point: 'q',
+    point: '1(q)',
     description:
       'The markings of Article 13(4) and (5): separate collection, and the symbols for cadmium and lead when they apply.',
     ...text,
@@ -416,7 +425,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'declaration_of_conformity',
     label: 'EU declaration of conformity',
-    point: 'r',
+    point: '1(r)',
     description: 'Link to the EU declaration of conformity.',
     ...url,
     needs: REQUIRED
@@ -424,10 +433,244 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   {
     field: 'waste_information',
     label: 'Waste prevention and management information',
-    point: 's',
+    point: '1(s)',
     description: 'Link to the information under Article 74(1), points (a) to (f).',
     ...url,
     localizable: true,
     needs: REQUIRED
+  },
+  {
+    field: 'detailed_composition',
+    label: 'Detailed composition',
+    point: '2(a)',
+    access: 'composition',
+    description: 'The materials of the cathode, anode, electrolyte and other components.',
+    type: 'table',
+    config: {
+      columns: [
+        { code: 'component', label: 'Component', kind: 'text', required: true },
+        { code: 'material', label: 'Material', kind: 'text', required: true },
+        share
+      ]
+    },
+    needs: REQUIRED
+  },
+  {
+    field: 'spare_part_numbers',
+    label: 'Part numbers of components',
+    point: '2(b)',
+    access: 'spare_parts',
+    description: 'The part number of each component.',
+    type: 'table',
+    config: {
+      columns: [
+        { code: 'component', label: 'Component', kind: 'text', required: true },
+        { code: 'part_number', label: 'Part number', kind: 'text', required: true }
+      ]
+    },
+    needs: REQUIRED
+  },
+  {
+    field: 'spare_part_sources',
+    label: 'Sources of spare parts',
+    point: '2(b)',
+    access: 'spare_parts',
+    description: 'Contact details of the sources of replacement spares.',
+    type: 'table',
+    config: {
+      columns: [
+        { code: 'name', label: 'Name', kind: 'text', required: true },
+        { code: 'contact', label: 'Contact details', kind: 'text', required: true }
+      ]
+    },
+    needs: REQUIRED
+  },
+  {
+    field: 'exploded_diagrams',
+    label: 'Exploded diagrams',
+    point: '2(c)',
+    access: 'dismantling',
+    description:
+      'Link to exploded diagrams that show where the cells are. The file is only as protected as the place it is kept.',
+    ...url,
+    needs: REQUIRED
+  },
+  {
+    field: 'disassembly_sequence',
+    label: 'Disassembly sequence',
+    point: '2(c)',
+    access: 'dismantling',
+    description: 'The steps to take the battery apart, in order.',
+    ...text,
+    needs: REQUIRED
+  },
+  {
+    field: 'fastenings',
+    label: 'Fastening techniques',
+    point: '2(c)',
+    access: 'dismantling',
+    description: 'The type and number of the fastening techniques to be unlocked.',
+    type: 'table',
+    config: {
+      columns: [
+        { code: 'technique', label: 'Technique', kind: 'text', required: true },
+        { code: 'count', label: 'Number', kind: 'integer', required: true, min: 0 }
+      ]
+    },
+    needs: REQUIRED
+  },
+  {
+    field: 'disassembly_tools',
+    label: 'Tools for disassembly',
+    point: '2(c)',
+    access: 'dismantling',
+    description: 'The tools that disassembly takes.',
+    ...text,
+    needs: REQUIRED
+  },
+  {
+    field: 'damage_warnings',
+    label: 'Warnings of damage',
+    point: '2(c)',
+    access: 'dismantling',
+    description: "Warnings when parts can be damaged. Enter 'None' when there is no such risk.",
+    ...text,
+    needs: REQUIRED
+  },
+  {
+    field: 'cell_count',
+    label: 'Number of cells',
+    point: '2(c)',
+    access: 'dismantling',
+    description: 'The number of cells used.',
+    ...number(0),
+    needs: REQUIRED
+  },
+  {
+    field: 'cell_layout',
+    label: 'Layout of cells',
+    point: '2(c)',
+    access: 'dismantling',
+    description: 'How the cells are laid out.',
+    ...text,
+    needs: REQUIRED
+  },
+  {
+    field: 'safety_measures',
+    label: 'Safety measures',
+    point: '2(d)',
+    access: 'safety',
+    description: 'The safety measures to take with the battery.',
+    ...text,
+    needs: REQUIRED
+  },
+  {
+    field: 'test_reports',
+    label: 'Results of test reports',
+    point: '3',
+    access: 'test_reports',
+    description:
+      'The results of the reports that prove compliance with the regulation. A linked file is only as protected as the place it is kept.',
+    type: 'table',
+    config: {
+      columns: [
+        { code: 'test', label: 'Test', kind: 'text', required: true },
+        { code: 'result', label: 'Result', kind: 'text', required: true },
+        { code: 'report', label: 'Link to the report', kind: 'text' }
+      ]
+    },
+    needs: REQUIRED
+  },
+  {
+    field: 'performance_values',
+    label: 'Performance and durability values',
+    point: '4',
+    access: 'individual_battery',
+    description:
+      'The values of the parameters of Article 10(1) when placed on the market and when the status changes.',
+    type: 'table',
+    config: {
+      columns: [
+        { code: 'parameter', label: 'Parameter', kind: 'text', required: true },
+        { code: 'value', label: 'Value', kind: 'text', required: true },
+        { code: 'recorded', label: 'Recorded on', kind: 'text' }
+      ]
+    },
+    needs: OPTIONAL
+  },
+  {
+    field: 'state_of_health',
+    label: 'State of health (%)',
+    point: '4',
+    access: 'individual_battery',
+    description: 'The state of health under Article 14.',
+    ...percentage,
+    needs: OPTIONAL
+  },
+  {
+    field: 'status',
+    label: 'Battery status',
+    point: '4',
+    access: 'individual_battery',
+    description: 'The status of the battery.',
+    type: 'select',
+    config: {
+      options: [
+        { code: 'original', label: 'Original' },
+        { code: 'repurposed', label: 'Repurposed' },
+        { code: 'reused', label: 'Re-used' },
+        { code: 'remanufactured', label: 'Remanufactured' },
+        { code: 'waste', label: 'Waste' }
+      ]
+    },
+    needs: OPTIONAL
+  },
+  {
+    field: 'charging_cycles',
+    label: 'Charging and discharging cycles',
+    point: '4',
+    access: 'individual_battery',
+    description: 'The number of charging and discharging cycles so far.',
+    ...number(0),
+    needs: OPTIONAL
+  },
+  {
+    field: 'negative_events',
+    label: 'Negative events',
+    point: '4',
+    access: 'individual_battery',
+    description: 'Negative events, such as accidents.',
+    type: 'table',
+    config: {
+      columns: [
+        { code: 'date', label: 'Date', kind: 'text' },
+        { code: 'event', label: 'Event', kind: 'text', required: true }
+      ]
+    },
+    needs: OPTIONAL
+  },
+  {
+    field: 'operating_conditions',
+    label: 'Operating conditions',
+    point: '4',
+    access: 'individual_battery',
+    description:
+      'Periodic records of the operating conditions, including temperature and state of charge.',
+    type: 'table',
+    config: {
+      columns: [
+        { code: 'recorded', label: 'Recorded on', kind: 'text', required: true },
+        { code: 'temperature', label: 'Temperature', kind: 'decimal', unit: '°C' },
+        {
+          code: 'state_of_charge',
+          label: 'State of charge',
+          kind: 'decimal',
+          unit: '%',
+          min: 0,
+          max: 100
+        }
+      ]
+    },
+    needs: OPTIONAL
   }
 ];

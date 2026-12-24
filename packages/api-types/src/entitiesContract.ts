@@ -25,14 +25,21 @@ export const entityTreeItemSchema = z.object({
   parent_id: z.string().nullable(),
   level: z.number().int().describe('0 for the root, 1 for its children, and so on'),
   status: entityStatusSchema,
-  title: z.string().nullable().describe('The first text value, key attributes first'),
+  title: z
+    .string()
+    .nullable()
+    .describe('The title of the record, see `title_attribute_id` of its entity type'),
   axis_values: z
     .record(z.string(), z.unknown())
     .describe('The values of the axes of the level, by attribute id; empty for the root'),
   overrides: z
     .number()
     .int()
-    .describe('How many attributes the record sets itself over a value set on a record above it')
+    .describe('How many attributes the record sets itself over a value set on a record above it'),
+  unreviewed_overrides: z
+    .number()
+    .int()
+    .describe('Those of `overrides` that nobody has confirmed as they are now')
 });
 
 export const entityTreeSchema = z.object({
@@ -66,9 +73,7 @@ export const identifierSchema = z
 export const entitySearchItemSchema = z.object({
   entity: entitySchema,
   family_label: z.string(),
-  title: z
-    .string()
-    .describe('The first text value of the record, key attributes first; its id when it has none'),
+  title: z.string().describe('The title of the record; its id when it has none'),
   identifier: identifierSchema,
   values: z
     .record(z.string(), z.string())
@@ -125,6 +130,10 @@ export const MIN_SEARCH_LENGTH = 3;
 
 /** Whether the text is long enough to search for. */
 export const isSearchable = (q: string) => [...q].length >= MIN_SEARCH_LENGTH;
+
+/** Whether something keeps a record, with its variants, from a channel in a locale. */
+export const recordReadinessSchema = z.enum(['ready', 'not_ready']);
+export type RecordReadiness = z.infer<typeof recordReadinessSchema>;
 
 /** What narrows a record list, besides the entity type. A saved view keeps these. */
 export const entitySearchFilterShape = {
@@ -205,6 +214,16 @@ export const entitySearchFilterShape = {
     .max(100)
     .optional()
     .describe('Only records whose completeness is at least this percentage'),
+  readiness: recordReadinessSchema
+    .optional()
+    .describe(
+      'With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind'
+    ),
+  readiness_channel: z.string().optional().describe('The channel `readiness` is about'),
+  readiness_locale: z
+    .string()
+    .optional()
+    .describe("The locale `readiness` is about, or '' for a channel without an enabled locale"),
   signal_channel: z
     .string()
     .optional()

@@ -77,19 +77,21 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
     await this.sql`
       INSERT INTO value_candidate (workspace_id, entity_id, attribute_id, locale, catalog, channel,
         source, state, value, number, actor, token, job, raw_ref, source_locale, source_sequence,
-        updated_at)
+        updated_at, reviewed_by, reviewed_at, reviewed_over)
       VALUES (${candidate.workspace_id}, ${candidate.entity_id}, ${candidate.attribute_id},
         ${candidate.locale}, ${candidate.catalog}, ${candidate.channel}, ${candidate.source},
         ${candidate.state},
         ${this.json(candidate.value)}, ${candidate.number}, ${candidate.actor}, ${candidate.token},
         ${candidate.job},
         ${candidate.raw_ref}, ${candidate.source_locale}, ${candidate.source_sequence},
-        ${candidate.updated_at})
+        ${candidate.updated_at}, ${candidate.reviewed_by}, ${candidate.reviewed_at},
+        ${candidate.reviewed_over === null ? null : this.json(candidate.reviewed_over)})
       ON CONFLICT (workspace_id, entity_id, attribute_id, locale, catalog, channel, source)
       DO UPDATE SET state = EXCLUDED.state, value = EXCLUDED.value, number = EXCLUDED.number,
         actor = EXCLUDED.actor, token = EXCLUDED.token, job = EXCLUDED.job, raw_ref = EXCLUDED.raw_ref,
         source_locale = EXCLUDED.source_locale, source_sequence = EXCLUDED.source_sequence,
-        updated_at = EXCLUDED.updated_at
+        updated_at = EXCLUDED.updated_at, reviewed_by = EXCLUDED.reviewed_by,
+        reviewed_at = EXCLUDED.reviewed_at, reviewed_over = EXCLUDED.reviewed_over
     `.catch(normalizePostgresError);
   }
 

@@ -37,6 +37,14 @@ export const sv: Translation<typeof en> = {
         'Om det inte var du ska du återställa lösenordet nu och meddela din HyllaHQ-administratör.'
     }
   },
+  passport: {
+    codeLabel: 'En del av passet visas bara med en åtkomstkod. Ange din kod för att se den.',
+    codeOpen: 'Öppna',
+    codeRefused: 'Åtkomstkoden gäller inte för det här passet.',
+    serial: 'Serienummer',
+    batch: 'Batch',
+    identifier: 'Unik identifierare'
+  },
   notification: {
     mentioned: '{{user}} nämnde dig på {{record}}',
     replied: '{{user}} svarade om {{record}}',
@@ -67,6 +75,7 @@ export const sv: Translation<typeof en> = {
     recurringReason_in_progress: 'Den förra körningen håller fortfarande på att publiceras.',
     recurringReason_view_unavailable: 'Den sparade vyn som följs är borta eller delas inte längre.',
     recurringReason_not_scored: 'Kanalen poängsätts inte på det här språket.',
+    recurringReason_not_ready: 'Kriterierna frågar efter poster som inte är redo.',
     recurringReason_too_many_matches: 'Kriterierna matchar för många poster. Begränsa dem.',
     recurringReason_locale_gone: 'Kanalen har inte längre det valda språket.',
     recurringReason_no_targets: 'Inget av leveransmålen kan användas.',
@@ -187,10 +196,5 @@ export const sv: Translation<typeof en> = {
     aiTagAssets_one: 'Föreslå taggar för {{count, num}} bild',
     aiTagAssets_other: 'Föreslå taggar för {{count, num}} bilder',
     undo: 'Ångra: {{label}}'
-  },
-  passport: {
-    serial: 'Serienummer',
-    batch: 'Batch',
-    identifier: 'Unik identifierare'
   }
 };

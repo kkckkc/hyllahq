@@ -1,5 +1,17 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type { ChannelPassportDb, PassportDatabase } from './passportDatabase';
+import {
+  type ChannelPassportDb,
+  type PassportDatabase,
+  type PassportGrantDb,
+  USE_RECORD_INTERVAL_MS
+} from './passportDatabase';
+
+type GrantRow = Omit<PassportGrantDb, 'record_ids'> & { record_ids: string };
+
+const toGrant = (row: GrantRow): PassportGrantDb => ({
+  ...row,
+  record_ids: JSON.parse(row.record_ids) as string[]
+});
 
 export class PostgresPassportDatabase extends PostgresDatabaseBase implements PassportDatabase {
   async getPassport(workspaceId: string, channelCode: string) {
@@ -41,5 +53,48 @@ export class PostgresPassportDatabase extends PostgresDatabaseBase implements Pa
       RETURNING channel_code
     `.catch(normalizePostgresError);
     return rows.length > 0;
+  }
+
+  async createGrant(grant: PassportGrantDb) {
+    await this.sql`
+      INSERT INTO passport_access_grant ${this.sql({
+        ...grant,
+        record_ids: JSON.stringify(grant.record_ids)
+      })}
+    `.catch(normalizePostgresError);
+  }
+
+  async listGrants(workspaceId: string, channelCode: string) {
+    const rows = await this.sql<GrantRow[]>`
+      SELECT * FROM passport_access_grant
+      WHERE workspace_id = ${workspaceId} AND channel_code = ${channelCode}
+      ORDER BY created_at DESC, id
+    `.catch(normalizePostgresError);
+    return rows.map(toGrant);
+  }
+
+  async getGrantByHash(hash: string) {
+    const rows = await this.sql<GrantRow[]>`
+      SELECT * FROM passport_access_grant WHERE code_hash = ${hash}
+    `.catch(normalizePostgresError);
+    return rows[0] ? toGrant(rows[0]) : null;
+  }
+
+  async revokeGrant(workspaceId: string, channelCode: string, id: string, at: Date) {
+    const rows = await this.sql<GrantRow[]>`
+      UPDATE passport_access_grant SET revoked_at = ${at}
+      WHERE workspace_id = ${workspaceId} AND channel_code = ${channelCode} AND id = ${id}
+        AND revoked_at IS NULL
+      RETURNING *
+    `.catch(normalizePostgresError);
+    return rows[0] ? toGrant(rows[0]) : null;
+  }
+
+  async recordGrantUse(id: string, at: Date) {
+    const cutoff = new Date(at.getTime() - USE_RECORD_INTERVAL_MS);
+    await this.sql`
+      UPDATE passport_access_grant SET last_used_at = ${at}
+      WHERE id = ${id} AND (last_used_at IS NULL OR last_used_at <= ${cutoff})
+    `.catch(normalizePostgresError);
   }
 }

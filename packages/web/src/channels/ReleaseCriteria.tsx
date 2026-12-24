@@ -21,6 +21,8 @@ const NOT_CHOSEN = new Set([
   'locale',
   'completeness_channel',
   'completeness_locale',
+  'readiness_channel',
+  'readiness_locale',
   'signal_sort'
 ]);
 
@@ -92,6 +94,8 @@ export const ReleaseRecordsFields = ({
     placeholderData: keepPreviousData,
     retry: false
   });
+  // Also when it is a saved view that asks for it
+  const asked = preview.data?.filter.readiness === 'ready';
   return (
     <>
       <Field>
@@ -163,14 +167,18 @@ export const ReleaseRecordsFields = ({
           )}
           <div>
             <Checkbox
-              checked={deliver || choice.ready}
-              disabled={deliver}
+              checked={deliver || asked || choice.ready}
+              disabled={deliver || asked}
               onCheckedChange={ready => onChange({ ...choice, ready })}
             >
               {t('channels.releaseOnlyReady')}
             </Checkbox>
             <p className={styles.muted}>
-              {deliver ? t('channels.releaseReadyAlways') : t('channels.releaseReadyText')}
+              {asked
+                ? t('channels.releaseReadyAsked')
+                : deliver
+                  ? t('channels.releaseReadyAlways')
+                  : t('channels.releaseReadyText')}
             </p>
           </div>
         </>
@@ -239,7 +247,9 @@ export const ReleaseCriteriaPanel = ({ release }: { release: Release }) => {
       {made.filter && (
         <p>
           <CriteriaSummary criteria={{ ...made.filter, entity_type_id: made.entity_type_id }} />
-          {made.ready && ` · ${t('channels.releaseReadyWords')}`}
+          {made.ready &&
+            made.filter.readiness === undefined &&
+            ` · ${t('channels.releaseReadyWords')}`}
         </p>
       )}
       <p className={styles.muted}>

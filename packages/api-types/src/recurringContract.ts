@@ -59,6 +59,7 @@ export const RECURRING_SKIP_REASONS = [
 export const RECURRING_FAILURE_REASONS = [
   'view_unavailable',
   'not_scored',
+  'not_ready',
   'too_many_matches',
   'locale_gone',
   'no_targets',

@@ -424,6 +424,20 @@ everything again" on the Quality page.
 A checker implements `SpellChecker` (`packages/server/src/spellcheck/spellChecker.ts`) and is added
 to `spellCheckerRegistry.ts`, or by a plugin through `spellCheckers` in its `ServerPlugin`.
 
+### Readiness of records
+
+The record list, saved views and release criteria filter on whether a record is ready for a channel
+and locale (`readiness`, `readiness_channel` and `readiness_locale` of the search). As with quality,
+a change marks the records it concerns, and the job server evaluates them shortly after; until then
+the last status holds, and without a job server it does not change. Changes to one record go before
+those that concern the whole workspace. The daily `assets.notify-rights` job marks the records whose
+assets or documents expired. Releases and publications check each record again when they run, so
+they never rely on the stored status.
+
+A new kind of write that affects readiness must call `markReadinessStale`
+(`packages/server/src/domain/readiness/markStale.ts`), unless it is recorded in the history of the
+record or rescores its completeness, which both do so already.
+
 ### Import and export
 
 `/api/workspaces/{workspace}/transfers` imports and exports attribute values as CSV, as jobs of the
@@ -663,6 +677,10 @@ An entity type can also have a primary identifier, which people see instead of t
 record list, on the record page and in quick search. It is an identifier type, or a text attribute that
 refuses duplicates (`unique`), has no locales or channels and applies to the whole type. It is set with
 `PUT .../entity-types/{id}/primary-identifier`, also for the types of plugins. The demo products use `erp`.
+
+The title of a record is its first text value, key attributes first. An entity type can name a title attribute,
+whose value then comes before the others: a text attribute that applies to the whole type, with or without
+locales and channels. It is set with `PUT .../entity-types/{id}/title-attribute`, also for the types of plugins.
 
 ### Batches and serial items
 
@@ -988,7 +1006,10 @@ level they come from and a link to edit them there. Attributes owned by a level 
 A variant's Inheritance tab shows its attributes by the level that defines them, with a column per
 level from the root down saying whether the value is set, inherited, overridden, missing or not
 allowed there. Selecting a row explains the value, and an override can be reset, which is saved with
-the other changes of the record.
+the other changes of the record. An override that is meant can be marked as reviewed, which is saved
+at once with who did it and when. Reviewed overrides are left out of the overrides filter and of the
+counts on the Variants tab unless Show reviewed is on, and the mark goes when the override or the
+value it replaces changes.
 A variant is
 moved to another parent at the same level from the more-actions menu. A new record can name a
 variant definition, which is how a tree starts.

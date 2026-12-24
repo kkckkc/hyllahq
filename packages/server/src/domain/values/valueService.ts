@@ -20,6 +20,13 @@ import {
   type ChangeSetHandle
 } from '../history/historyService';
 import { conflictRevision } from '../conflicts/conflictRevision';
+import {
+  notReviewed,
+  type OverrideReview,
+  ownWinner,
+  replacedValue,
+  reviewOf
+} from './overrideReview';
 import { resolveValue } from './resolveValue';
 import { searchValuesOf } from './searchValues';
 import {
@@ -47,6 +54,7 @@ import type { ConflictDb } from '../conflicts/db/conflictsDatabase';
 import { policiesByAttribute, policyOf } from '../attributes/attributePolicy';
 import { refreshCompleteness } from '../completeness/completenessService';
 import { markQualityStale } from '../quality/markStale';
+import { markReadinessStale, markSameValueStale } from '../readiness/markStale';
 import { rememberTranslation } from '../translationMemory/remember';
 
 export class ValueError extends Error {}
@@ -79,7 +87,11 @@ export const checkOwnership = (
 /** The locales to try after `locale`. By default they come from the locale tables. */
 export type LocaleFallbacks = (locale: string) => readonly string[];
 
-type Options = { fallbacks?: LocaleFallbacks };
+type Options = {
+  fallbacks?: LocaleFallbacks;
+  /** False when the caller marks the readiness of the whole workspace itself. */
+  markReadiness?: boolean;
+};
 
 export type WriteContext = {
   workspaceId: string;
@@ -313,7 +325,7 @@ export const rebuildProjection = async (
     }))
   );
   await db.values.refreshOutdatedTranslations(workspaceId, input.chain);
-  await refreshCompleteness(db, workspaceId, entityId);
+  await refreshCompleteness(db, workspaceId, entityId, undefined, options.markReadiness);
   return resolved;
 };
 
@@ -340,8 +352,9 @@ export const rebuildAllProjections = async (
   if (isDeferred('projections')) return;
   await db.values.deleteAllResolved(workspaceId);
   for (const entity of await db.entities.listEntities(workspaceId, {})) {
-    await rebuildProjection(db, workspaceId, entity.id, options);
+    await rebuildProjection(db, workspaceId, entity.id, { ...options, markReadiness: false });
   }
+  await markReadinessStale(db, workspaceId);
 };
 
 /**
@@ -485,7 +498,19 @@ const applyChange = async (
   db.core.transaction(async tx => {
     const key = keyOf(context.workspaceId, address);
     const previous = await tx.values.getCandidate(key);
-    const updated = next(previous);
+    const written = next(previous);
+    // A review is of the value as it was: it goes when the value changes, not when it is sent again
+    const unchanged =
+      written !== null &&
+      previous !== null &&
+      written.state === previous.state &&
+      isDeepStrictEqual(written.value, previous.value);
+    const updated = written && {
+      ...written,
+      reviewed_by: unchanged ? previous.reviewed_by : null,
+      reviewed_at: unchanged ? previous.reviewed_at : null,
+      reviewed_over: unchanged ? previous.reviewed_over : null
+    };
 
     if (updated) await tx.values.upsertCandidate(updated);
     else if (previous) await tx.values.deleteCandidate(key);
@@ -521,6 +546,16 @@ const applyChange = async (
     if (updated?.source_locale && attribute) {
       const chain = await entityChain(tx, context.workspaceId, key.entity_id);
       await rememberTranslation(tx, chain, attribute, updated);
+    }
+    // Who else holds the value no longer may, or may again
+    if (attribute) {
+      await markSameValueStale(
+        tx,
+        context.workspaceId,
+        attribute,
+        key,
+        [previous, updated].flatMap(candidate => (candidate ? [candidate.value] : []))
+      );
     }
     const describe = (candidate: ValueCandidateDb | null) =>
       candidate && {
@@ -839,7 +874,9 @@ export const setValue = async (
     raw_ref: context.rawRef ?? null,
     source_locale: mark?.source_locale ?? null,
     source_sequence: mark?.source_sequence ?? null,
-    updated_at: new Date()
+    updated_at: new Date(),
+    // Kept by `applyChange` when the value is the same as before
+    ...notReviewed
   }));
   return true;
 };
@@ -874,6 +911,69 @@ export const markCurrent = async (
     await markQualityStale(tx, context.workspaceId);
   });
 };
+
+/**
+ * Confirms that a variant's own value over an inherited one is meant, without editing it. Holds for
+ * the value shown at the address, whichever source set it, until it or what it replaces changes.
+ */
+export const markOverrideReviewed = async (
+  db: DatabaseAdapter,
+  context: WriteContext,
+  address: Omit<ValueAddress, 'source'>
+) =>
+  db.core.transaction(async tx => {
+    const { workspaceId } = context;
+    const { entityId, attributeId } = address;
+    const attribute = await tx.attributes.getAttribute(workspaceId, attributeId);
+    if (!attribute) throw new ValueError('Attribute not found');
+    const scope = scopeOfAddress(address);
+    const chain = await entityChain(tx, workspaceId, entityId);
+    const request = {
+      chain,
+      candidates: (await tx.values.listCandidates(workspaceId, chain)).filter(
+        candidate => candidate.attribute_id === attributeId
+      ),
+      locales: await tx.locales.listLocales(workspaceId),
+      catalog: await effectiveCatalog(tx, workspaceId, scope),
+      sources: (await policyOf(tx, workspaceId, attribute)).sources
+    };
+    const winner = ownWinner(request, scope);
+    if (!winner) throw new ValueError('The entity has no value of its own here');
+
+    const entity = await tx.entities.getEntity(workspaceId, entityId);
+    const definition =
+      entity?.variant_definition_id == null
+        ? null
+        : await tx.variants.getDefinition(workspaceId, entity.variant_definition_id);
+    if (!definition || chain.length - 1 <= ownerLevel(definition.levels, attributeId)) {
+      throw new ValueError('The value does not override an inherited one');
+    }
+    await tx.values.upsertCandidate({
+      ...winner,
+      reviewed_by: context.actor ?? null,
+      reviewed_at: new Date(),
+      reviewed_over: replacedValue(request, scope)
+    });
+  });
+
+/** Takes back the confirmation of an override. */
+export const clearOverrideReview = async (
+  db: DatabaseAdapter,
+  { workspaceId }: WriteContext,
+  address: Omit<ValueAddress, 'source'>
+) =>
+  db.core.transaction(async tx => {
+    const scope = scopeOfAddress(address);
+    const reviewed = (await tx.values.listCandidates(workspaceId, [address.entityId])).filter(
+      candidate =>
+        candidate.attribute_id === address.attributeId &&
+        sameScope(candidate, scope) &&
+        candidate.reviewed_at !== null
+    );
+    for (const candidate of reviewed) {
+      await tx.values.upsertCandidate({ ...candidate, ...notReviewed });
+    }
+  });
 
 /** Whether the source of a translation has changed since it was written or confirmed. */
 export const isOutdated = async (
@@ -967,6 +1067,8 @@ export type ReadValue = {
   inherited: boolean;
   /** True when the entity sets its own value over one set on an ancestor. */
   overridden: boolean;
+  /** Who confirmed the entity's own value as an override; null when nobody has, or it changed. */
+  review: OverrideReview | null;
   /** True when the attribute is outside the family of the entity; only listed on request. */
   dormant: boolean;
   from: { entity_id: string; source: string } & ValueScope;
@@ -1084,6 +1186,21 @@ export const readValues = async (
               candidate.entity_id !== entityId &&
               candidate.state === 'active'
           ),
+        review:
+          winner.reviewed_at !== null && winner.entity_id === entityId
+            ? reviewOf(
+                {
+                  chain,
+                  candidates: stored.filter(candidate => candidate.attribute_id === attributeId),
+                  locales,
+                  // The value may be set for another scope than the one read
+                  catalog: await effectiveCatalog(db, workspaceId, winner),
+                  ...(override ? { fallbacks: override(winner.locale) } : {}),
+                  sources: policy.sources
+                },
+                winner
+              )
+            : null,
         dormant: !allowed.has(attributeId),
         value: result.value,
         from: result.from,

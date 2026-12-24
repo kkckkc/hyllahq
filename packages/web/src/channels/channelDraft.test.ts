@@ -7,6 +7,7 @@ import {
   eligibleTrees,
   emptyMapping,
   type MappingDraft,
+  mappingDraft,
   mappingProblem,
   nextTreeLink,
   parseCurrencies,
@@ -146,6 +147,18 @@ describe('mappings', () => {
       },
       { unit: 'cm', decimals: 1, value_map: {}, locale_value_maps: {} }
     ]);
+  });
+
+  it('keeps who sees an attribute in the passport', () => {
+    const stored = {
+      ...NO_MAPPING_SETTINGS,
+      attribute_id: 'a',
+      target_field: 'x',
+      passport_access: 'composition' as const
+    };
+    expect(cleanMappings([mappingDraft(stored)], attributes, locales)).toEqual([stored]);
+    // Also while the attributes are not known yet
+    expect(cleanMappings([mappingDraft(stored)], [], locales)).toEqual([stored]);
   });
 
   it('finds an attribute or a field name used twice, templates included', () => {

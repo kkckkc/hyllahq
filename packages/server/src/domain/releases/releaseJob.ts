@@ -89,7 +89,7 @@ const capture = async (
   });
   const byRoot = Map.groupBy(candidates, ({ root }) => root);
   const blocked = new Set<string>();
-  if (selection.ready) {
+  if (resolved?.ready) {
     const context = await loadCompletenessContext(db, workspace);
     for (const [index, [root, group]] of [...byRoot].entries()) {
       if (index % 25 === 0) await setImmediate();

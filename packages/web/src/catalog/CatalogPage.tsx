@@ -10,7 +10,8 @@ import {
   type EntityStatus,
   entityStatuses,
   isSearchable,
-  MIN_SEARCH_LENGTH
+  MIN_SEARCH_LENGTH,
+  type RecordReadiness
 } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -68,7 +69,15 @@ import { filterOf } from './searchFilter';
 import { shownIdentifier } from './shownIdentifier';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { ColumnChooser } from './ColumnChooser';
-import { FacetPanel, facetAttributesOf, facetLabel, measureOf, scoringOf } from './FacetPanel';
+import {
+  FacetPanel,
+  facetAttributesOf,
+  facetLabel,
+  measureOf,
+  NO_READINESS,
+  readinessFor,
+  scoringOf
+} from './FacetPanel';
 import { fromBaseAmount, withAttributeFilter } from './facetFilters';
 import { readContentContext, setContentContext } from './contentContextPreferences';
 import { useFacetsOpen } from './facetPreferences';
@@ -110,6 +119,10 @@ export type CatalogSearch = {
   incomplete?: boolean;
   /** Only records at least this complete, in percent */
   completenessMin?: number;
+  /** With the channel and locale ('' for a channel without one): only records so for them */
+  readiness?: RecordReadiness;
+  readinessChannel?: string;
+  readinessLocale?: string;
   /** With the kind: filters and sorts by the latest channel signal of the record or its variants */
   signalChannel?: string;
   signalKind?: SignalKind;
@@ -329,7 +342,7 @@ export const CatalogPage = ({
       : {};
 
   const withChannel = (base: CatalogSearch, code: string | undefined): CatalogSearch => {
-    // Completeness and signals are those of the channel in the header, so they follow it
+    // Completeness, readiness and signals are those of the channel in the header, so they follow it
     const signal =
       base.signalKind === undefined
         ? {}
@@ -347,6 +360,7 @@ export const CatalogPage = ({
             completenessMin: undefined
           }
         : scoringOf(scorings, code, base.locale)),
+      ...readinessFor(scorings, base.readiness, code, base.locale),
       ...signal,
       page: undefined
     };
@@ -445,6 +459,20 @@ export const CatalogPage = ({
             next: { uncategorized: undefined }
           }
         ]),
+    ...(search.readiness === undefined
+      ? []
+      : [
+          {
+            key: 'readiness',
+            label: `${search.readiness === 'ready' ? t('catalog.readyRecords') : t('catalog.notReadyRecords')}: ${[
+              channels.data?.find(one => one.code === search.readinessChannel)?.label ?? '…',
+              search.readinessLocale
+            ]
+              .filter(Boolean)
+              .join(' · ')}`,
+            next: NO_READINESS
+          }
+        ]),
     ...(search.signalChannel === undefined || search.signalKind === undefined
       ? []
       : [
@@ -501,6 +529,7 @@ export const CatalogPage = ({
       completenessLocale: undefined,
       incomplete: undefined,
       completenessMin: undefined,
+      ...NO_READINESS,
       ...NO_SIGNAL,
       page: undefined
     });
@@ -589,6 +618,9 @@ export const CatalogPage = ({
                   ...(search.completenessChannel === undefined || locale === undefined
                     ? {}
                     : scoredIn(search.completenessChannel, locale)),
+                  ...(locale === undefined
+                    ? {}
+                    : readinessFor(scorings, search.readiness, search.readinessChannel, locale)),
                   page: undefined
                 });
               }}

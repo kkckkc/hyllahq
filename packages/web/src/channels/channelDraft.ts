@@ -10,7 +10,9 @@ import {
   TemplateError,
   type TemplateProblem
 } from '@hyllahq/api-types/channelTemplate';
+import type { PassportAccessLevel } from '@hyllahq/api-types/passportAccess';
 import { t } from '../i18n/i18n';
+
 /** The variant level typed into the form: blank is the root, otherwise a whole number from 0. */
 export const parseSyndicationLevel = (text: string) => {
   const trimmed = text.trim();
@@ -79,6 +81,8 @@ export type MappingDraft = {
   decimals: string;
   /** The value map of each locale, the default under `''` */
   maps: Record<string, ValueEntry[]>;
+  /** Who sees the attribute in the channel's passport */
+  passport_access: PassportAccessLevel;
 };
 
 export type TemplateDraft = {
@@ -94,7 +98,8 @@ export const emptyMapping = (): MappingDraft => ({
   target_field: '',
   unit: '',
   decimals: '',
-  maps: {}
+  maps: {},
+  passport_access: 'public'
 });
 
 const entriesOf = (map: Record<string, string>) =>
@@ -109,7 +114,8 @@ export const mappingDraft = (mapping: ChannelAttributeMapping): MappingDraft => 
     Object.entries({ ...mapping.locale_value_maps, [DEFAULT]: mapping.value_map }).map(
       ([locale, map]) => [locale, entriesOf(map)]
     )
-  )
+  ),
+  passport_access: mapping.passport_access
 });
 
 export const templateDraft = (template: ChannelTemplate): TemplateDraft => ({
@@ -153,7 +159,8 @@ export const cleanMappings = (
             Object.entries(row.maps).map(([locale, entries]) => [locale, toMap(entries)])
           ),
           map => Object.keys(map).length > 0
-        )
+        ),
+        passport_access: row.passport_access
       };
       const type = types.get(row.attribute_id);
       // Until the attributes are known, nothing is judged

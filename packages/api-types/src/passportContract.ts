@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { channelCodeSchema } from './channelsContract';
 import { targetTemplateProblem } from './gs1DigitalLink';
 import { modelImportReportSchema } from './modelTransferContract';
+import { needsRecords, passportAudienceSchema } from './passportAccess';
 
 export const digitalLinkSettingsSchema = z.object({
   gtin_attribute: z
@@ -80,6 +81,33 @@ export const passportItemSchema = z.object({
 });
 
 export type PassportItem = z.infer<typeof passportItemSchema>;
+export const passportGrantSchema = z.object({
+  id: z.string(),
+  name: z.string().describe('Who the code was given to'),
+  audience: passportAudienceSchema.describe(
+    'The kind of reader, which decides the restricted data the code opens'
+  ),
+  records: z.array(z.string()).describe('The records it is limited to; empty for all'),
+  prefix: z.string().describe('The start of the code, to tell codes apart'),
+  created_at: z.string(),
+  expires_at: z.string(),
+  last_used_at: z.string().nullable(),
+  revoked_at: z.string().nullable()
+});
+export type PassportGrant = z.infer<typeof passportGrantSchema>;
+
+const grantInput = channelParams.extend({
+  name: z.string().trim().min(1).max(200),
+  audience: passportAudienceSchema.describe(
+    'repair: repairers, remanufacturers and repurposers; treatment: waste treatment operators, recyclers and training centres; dismantler: treatment facilities for end-of-life vehicles and electronic waste; purchaser: who bought the battery; purchaser_agent: who acts for the purchaser; authority: notified bodies, market surveillance authorities and the Commission'
+  ),
+  records: z
+    .array(z.string())
+    .max(1000)
+    .default([])
+    .describe('Limits the code to these records; required for a purchaser and who acts for one'),
+  expires_at: z.iso.datetime()
+});
 
 export const passportContract = {
   passport: {
@@ -137,6 +165,46 @@ export const passportContract = {
         })
       )
       .output(passportSettingsSchema)
+  },
+  passportAccess: {
+    list: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/passport/access',
+        description:
+          'The access codes to the restricted data of the passports, newest first. The codes themselves are not shown again'
+      })
+      .input(channelParams)
+      .output(z.array(passportGrantSchema)),
+    create: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channels/{channel}/passport/access',
+        successStatus: 201,
+        description:
+          'Gives a reader a code to the restricted data they are entitled to. They enter it on the passport page, or send it as a bearer token to the passport data. It works while the passport is public. The code is only in this answer'
+      })
+      .input(
+        grantInput.refine(
+          ({ audience, records }) => !needsRecords(audience) || records.length > 0,
+          {
+            message: 'Name the records of the batteries that were bought',
+            path: ['records']
+          }
+        )
+      )
+      .output(passportGrantSchema.extend({ code: z.string() })),
+    revoke: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/channels/{channel}/passport/access/{id}',
+        description: 'Stops an access code from working, at once'
+      })
+      .input(channelParams.extend({ id: z.string() }))
+      .output(z.object({ ok: z.boolean() }))
   }
 };
 
@@ -164,7 +232,13 @@ const batteryTemplateInput = z.object({
     .string()
     .nullable()
     .default(null)
-    .describe('The code of the text attribute that holds the GTIN, for GS1 Digital Links')
+    .describe('The code of the text attribute that holds the GTIN, for GS1 Digital Links'),
+  include_restricted: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Whether to add the data of Annex XIII, points 2 to 4, too. It is not on the public pages and is read with an access code'
+    )
 });
 
 export type BatteryTemplateInput = z.infer<typeof batteryTemplateInput>;
@@ -186,7 +260,7 @@ export const passportTemplatesContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/passport-templates/battery/apply',
         description:
-          'Creates a passport channel for batteries with the public data of Annex XIII, point 1, of Regulation (EU) 2023/1542: its attributes, a family per category, their requirements and the field mappings. Its public pages are off. Changes nothing when there are problems or the outcome is no longer the one previewed'
+          'Creates a passport channel for batteries with the public data of Annex XIII, point 1, of Regulation (EU) 2023/1542, and the restricted data of points 2 to 4 when asked for: its attributes, a family per category, their requirements and the field mappings. Its public pages are off. Changes nothing when there are problems or the outcome is no longer the one previewed'
       })
       .input(batteryTemplateInput.extend({ plan_hash: z.string().describe('From the preview') }))
       .output(modelImportReportSchema.extend({ applied: z.boolean() }))

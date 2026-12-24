@@ -1,4 +1,5 @@
 import { type AttributeType, attributeConfigSchemas } from '@hyllahq/api-types/attributesContract';
+import { ACCESS_LEVEL_POINTS } from '@hyllahq/api-types/passportAccess';
 import { type BatteryCategory, BATTERY_CATEGORIES } from '@hyllahq/api-types/passportContract';
 import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
 import { describe, expect, it } from 'vitest';
@@ -29,13 +30,15 @@ const compile = (
   current: ModelDocument,
   categories: BatteryCategory[] = ['ev'],
   code = 'dpp',
-  gtin: string | null = null
+  gtin: string | null = null,
+  restricted = false
 ) =>
   compileBatteryPassport(current, {
     entity_type: 'product',
     categories,
     channel: { code, label: 'Batteries', catalog_code: null, locale_codes: ['en'] },
-    gtin_attribute: gtin
+    gtin_attribute: gtin,
+    include_restricted: restricted
   });
 
 const plainText = (code: string): NonNullable<ModelDocument['attributes']>[number] => ({
@@ -59,10 +62,21 @@ const requiredOf = (document: ModelDocument, code: string) =>
   document.families!.find(family => family.code === code)!.requirements.map(r => r.attribute);
 
 describe('the battery attributes', () => {
-  it('cover every letter of Annex XIII, point 1', () => {
+  it('cover every point of Annex XIII, and restrict all but point 1', () => {
     expect([...new Set(BATTERY_ATTRIBUTES.map(attribute => attribute.point))].sort()).toEqual([
-      ...'abcdefghijklmnopqrs'
+      ...[...'abcdefghijklmnopqrs'].map(letter => `1(${letter})`),
+      '2(a)',
+      '2(b)',
+      '2(c)',
+      '2(d)',
+      '3',
+      '4'
     ]);
+    for (const { point, access } of BATTERY_ATTRIBUTES) {
+      expect(access === undefined ? '1' : ACCESS_LEVEL_POINTS[access]).toBe(
+        access === undefined ? point[0] : point
+      );
+    }
   });
 
   it('have valid settings and a code of their own', () => {
@@ -116,6 +130,27 @@ describe('compileBatteryPassport', () => {
     ]);
     expect(items.every(({ groups }) => groups.includes('battery_passport'))).toBe(true);
     expect(requiredOf(document, 'battery_ev')).not.toContain('battery_date_of_manufacture');
+  });
+
+  it('adds the restricted data only when asked for, in a group of its own', () => {
+    const { document: plain } = compile(workspace());
+    expect(plain.channels![0]!.mappings.every(m => m.passport_access === 'public')).toBe(true);
+    expect(plain.attributes!.some(a => a.code === 'battery_safety_measures')).toBe(false);
+
+    const { document, problems } = compile(workspace(), ['ev'], 'dpp', null, true);
+    expect(problems).toEqual([]);
+    const levelOf = new Map(
+      document.channels![0]!.mappings.map(m => [m.target_field, m.passport_access])
+    );
+    expect(levelOf.get('rated_capacity')).toBe('public');
+    expect(levelOf.get('detailed_composition')).toBe('composition');
+    expect(levelOf.get('state_of_health')).toBe('individual_battery');
+    expect(document.attributes!.find(a => a.code === 'battery_safety_measures')!.groups).toEqual([
+      'battery_passport_restricted'
+    ]);
+    expect(document.families![0]!.groups).toContain('battery_passport_restricted');
+    expect(requiredOf(document, 'battery_ev')).toContain('battery_test_reports');
+    expect(requiredOf(document, 'battery_ev')).not.toContain('battery_state_of_health');
   });
 
   it('uses what an earlier channel made, and keeps its requirements', () => {

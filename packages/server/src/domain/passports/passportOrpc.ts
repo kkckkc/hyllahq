@@ -11,6 +11,7 @@ import type { ChannelPassportDb } from './db/passportDatabase';
 import { itemLinks } from './itemLinks';
 import { listItems } from './itemPassportService';
 import { publishedRecord } from './passportService';
+import { newGrant, toPassportGrant } from './passportGrants';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent; publicAppUrl: string | undefined };
 
@@ -145,6 +146,82 @@ const router = base.router({
         ]);
       });
       return after;
+    })
+  },
+  passportAccess: {
+    list: base.passportAccess.list.handler(async ({ input, context }) => {
+      const { workspace, channel } = input;
+      found(await context.db.locales.getChannel(workspace, channel), 'Channel not found');
+      return (await context.db.passports.listGrants(workspace, channel)).map(toPassportGrant);
+    }),
+
+    create: base.passportAccess.create.handler(async ({ input, context }) => {
+      const { workspace, channel, name, audience } = input;
+      const existing = found(
+        await context.db.locales.getChannel(workspace, channel),
+        'Channel not found'
+      );
+      const expiresAt = new Date(input.expires_at);
+      if (expiresAt <= new Date()) {
+        throw new ORPCError('BAD_REQUEST', { message: 'Expiry must be in the future' });
+      }
+      const records = [...new Set(input.records)];
+      for (const record of records) {
+        if ((await context.db.entities.getEntity(workspace, record)) === null) {
+          throw new ORPCError('BAD_REQUEST', { message: `Record ${record} was not found` });
+        }
+      }
+      const { grant, code } = newGrant({
+        workspace_id: workspace,
+        channel_code: channel,
+        name,
+        audience,
+        record_ids: records,
+        expires_at: expiresAt,
+        created_by: context.event.context.user.id
+      });
+      const created = toPassportGrant(grant);
+      await context.db.core.transaction(async tx => {
+        await tx.passports.createGrant(grant);
+        await recordAudit(tx, auditContextOf(context.event, workspace), [
+          {
+            kind: 'channel',
+            targetId: existing.code,
+            label: existing.label,
+            action: 'update',
+            old: { passport_access: null },
+            new: { passport_access: created }
+          }
+        ]);
+      });
+      return { ...created, code };
+    }),
+
+    revoke: base.passportAccess.revoke.handler(async ({ input, context }) => {
+      const { workspace, channel, id } = input;
+      const existing = found(
+        await context.db.locales.getChannel(workspace, channel),
+        'Channel not found'
+      );
+      await context.db.core.transaction(async tx => {
+        const revoked = toPassportGrant(
+          found(
+            await tx.passports.revokeGrant(workspace, channel, id, new Date()),
+            'Access code not found'
+          )
+        );
+        await recordAudit(tx, auditContextOf(context.event, workspace), [
+          {
+            kind: 'channel',
+            targetId: existing.code,
+            label: existing.label,
+            action: 'update',
+            old: { passport_access: { ...revoked, revoked_at: null } },
+            new: { passport_access: revoked }
+          }
+        ]);
+      });
+      return { ok: true };
     })
   }
 });

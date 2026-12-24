@@ -1,3 +1,4 @@
+import { markBeforeDelete, markReadinessStale } from '../readiness/markStale';
 import { refreshAllCompleteness, refreshCompleteness } from '../completeness/completenessService';
 import { randomUUID } from 'node:crypto';
 import { authorize } from '@hyllahq/api-types/permissions';
@@ -13,6 +14,7 @@ import {
   type Family
 } from '@hyllahq/api-types/entityTypesContract';
 import type { IdentifierType, PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
+import { canBeTitleAttribute, compareForTitle } from '@hyllahq/api-types/titleAttribute';
 import { implement, ORPCError } from '@orpc/server';
 import type { Access } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
@@ -54,6 +56,7 @@ import { readMainImages } from './mainImages';
 import { dropUnmetDocuments, typeRolesProblem } from './typeAssetRoles';
 import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 import { primaryIdentifierOf, requireUsableIdentifier } from './primaryIdentifier';
+import { requireUsableTitle, titleAttributeOf } from './titleAttribute';
 
 /** The role of the main image of a record, one of the roles a workspace starts with. */
 
@@ -83,6 +86,7 @@ const toEntityType = (
   defaultFamilyId: string,
   identifierTypes: IdentifierType[],
   primaryIdentifier: PrimaryIdentifier | null,
+  titleAttributeId: string | null,
   warnings: string[] = []
 ): EntityType => ({
   ...entityType,
@@ -91,6 +95,7 @@ const toEntityType = (
   default_family_id: defaultFamilyId,
   identifier_types: identifierTypes,
   primary_identifier: primaryIdentifier,
+  title_attribute_id: titleAttributeId,
   ...(warnings.length > 0 ? { warnings } : {}),
   created_at: entityType.created_at.toISOString(),
   updated_at: entityType.updated_at.toISOString()
@@ -133,18 +138,21 @@ export const toEntity = ({ workspace_id, ...entity }: EntityDb): Entity => ({
 });
 
 const loadEntityType = async (db: DatabaseAdapter, workspace: string, entityType: EntityTypeDb) => {
-  const [groups, defaultFamily, identifierTypes, primaryIdentifier] = await Promise.all([
-    db.entities.listEntityTypeGroups(workspace),
-    db.entities.getDefaultFamily(workspace, entityType.id),
-    db.entities.listIdentifierTypes(workspace, entityType.id),
-    primaryIdentifierOf(db, workspace, entityType.id)
-  ]);
+  const [groups, defaultFamily, identifierTypes, primaryIdentifier, titleAttributeId] =
+    await Promise.all([
+      db.entities.listEntityTypeGroups(workspace),
+      db.entities.getDefaultFamily(workspace, entityType.id),
+      db.entities.listIdentifierTypes(workspace, entityType.id),
+      primaryIdentifierOf(db, workspace, entityType.id),
+      titleAttributeOf(db, workspace, entityType.id)
+    ]);
   return toEntityType(
     entityType,
     groupIdsByOwner(groups).get(entityType.id) ?? [],
     found(defaultFamily, 'Default family not found').id,
     identifierTypes.map(toIdentifierType),
-    primaryIdentifier
+    primaryIdentifier,
+    titleAttributeId
   );
 };
 
@@ -277,17 +285,22 @@ const router = base.router({
   entityTypes: {
     list: entityTypes.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      const [list, groups, allFamilies, identifierTypes, primaryIdentifiers] = await Promise.all([
-        context.db.entities.listEntityTypes(input.workspace),
-        context.db.entities.listEntityTypeGroups(input.workspace),
-        context.db.entities.listFamilies(input.workspace),
-        context.db.entities.listIdentifierTypes(input.workspace),
-        context.db.entities.listPrimaryIdentifiers(input.workspace)
-      ]);
+      const [list, groups, allFamilies, identifierTypes, primaryIdentifiers, titleAttributes] =
+        await Promise.all([
+          context.db.entities.listEntityTypes(input.workspace),
+          context.db.entities.listEntityTypeGroups(input.workspace),
+          context.db.entities.listFamilies(input.workspace),
+          context.db.entities.listIdentifierTypes(input.workspace),
+          context.db.entities.listPrimaryIdentifiers(input.workspace),
+          context.db.entities.listTitleAttributes(input.workspace)
+        ]);
       const groupIds = groupIdsByOwner(groups);
       const typesByOwner = Map.groupBy(identifierTypes, type => type.entity_type_id);
       const primaryByOwner = new Map(
         primaryIdentifiers.map(({ entity_type_id, identifier }) => [entity_type_id, identifier])
+      );
+      const titleByOwner = new Map(
+        titleAttributes.map(({ entity_type_id, attribute_id }) => [entity_type_id, attribute_id])
       );
       const defaults = new Map(
         allFamilies.filter(family => family.is_default).map(f => [f.entity_type_id, f.id])
@@ -298,7 +311,8 @@ const router = base.router({
           groupIds.get(entityType.id) ?? [],
           defaults.get(entityType.id) ?? '',
           (typesByOwner.get(entityType.id) ?? []).map(toIdentifierType),
-          primaryByOwner.get(entityType.id) ?? null
+          primaryByOwner.get(entityType.id) ?? null,
+          titleByOwner.get(entityType.id) ?? null
         )
       );
     }),
@@ -383,6 +397,7 @@ const router = base.router({
         family.id,
         input.identifier_types,
         null,
+        null,
         warnings
       );
     }),
@@ -441,6 +456,8 @@ const router = base.router({
         });
         if (input.base_group_ids !== undefined) {
           await tx.entities.setEntityTypeGroups(input.workspace, current.id, input.base_group_ids);
+          // Which attributes a record has decides what is required of it and sent
+          await markReadinessStale(tx, input.workspace);
         }
         const updated = found(
           await tx.entities.getEntityType(input.workspace, current.id),
@@ -488,6 +505,32 @@ const router = base.router({
             action: 'update',
             old: snapshot(entityType, { primary_identifier: before }),
             new: snapshot(entityType, { primary_identifier })
+          }
+        ]);
+        return loadEntityType(tx, workspace, entityType);
+      });
+    }),
+
+    setTitleAttribute: entityTypes.setTitleAttribute.handler(async ({ input, context }) => {
+      const { workspace, id, title_attribute_id } = input;
+      return context.db.core.transaction(async tx => {
+        const entityType = found(
+          await tx.entities.getEntityType(workspace, id),
+          'Entity type not found'
+        );
+        const before = await titleAttributeOf(tx, workspace, id);
+        if (title_attribute_id !== null) {
+          await requireUsableTitle(tx, workspace, id, title_attribute_id);
+        }
+        await tx.entities.setTitleAttribute(workspace, id, title_attribute_id);
+        await recordAudit(tx, auditContext(context, workspace), [
+          {
+            kind: 'entity_type',
+            targetId: entityType.id,
+            label: entityType.code,
+            action: 'update',
+            old: snapshot(entityType, { title_attribute_id: before }),
+            new: snapshot(entityType, { title_attribute_id })
           }
         ]);
         return loadEntityType(tx, workspace, entityType);
@@ -666,6 +709,7 @@ const router = base.router({
         await tx.entities.updateFamily(updated);
         if (input.group_ids !== undefined) {
           await tx.entities.setFamilyGroups(input.workspace, current.id, input.group_ids);
+          await markReadinessStale(tx, input.workspace);
         }
         await recordAudit(tx, auditContext(context, input.workspace), [
           {
@@ -806,27 +850,30 @@ const router = base.router({
       const everyAttribute = await db.attributes.listAttributes(workspace, true);
       const reached = await reachedSearch(db, access, workspace, filter);
       const { items, total } = await db.entities.searchEntities(workspace, reached);
-      const [identifiers, primary] = await Promise.all([
+      const [identifiers, primary, chosenTitleId] = await Promise.all([
         db.entities.primaryIdentifiersOf(
           workspace,
           items.map(({ entity }) => entity.id),
           reached
         ),
-        primaryIdentifierOf(db, workspace, filter.entity_type_id)
+        primaryIdentifierOf(db, workspace, filter.entity_type_id),
+        titleAttributeOf(db, workspace, filter.entity_type_id)
       ]);
       // It is shown with the title, like the title attribute
       const identifierAttributeId =
         primary?.kind === 'attribute' ? primary.attribute_id : undefined;
       const asked = attribute_ids === undefined ? undefined : new Set(attribute_ids);
-      // The first key text attribute names the records, so it is not repeated as a column unless asked for
-      const titleAttribute = everyAttribute.find(
-        attribute =>
-          attribute.type === 'text' &&
-          attribute.key_attribute &&
-          !attribute.archived &&
-          appliesToType(attribute, filter.entity_type_id) &&
-          attributeReach(attribute.id)
-      );
+      // The chosen or else the first key text attribute names the records, so it is not repeated as a
+      // column unless asked for
+      const titleAttribute = everyAttribute
+        .filter(
+          attribute =>
+            canBeTitleAttribute(attribute) &&
+            (attribute.key_attribute || attribute.id === chosenTitleId) &&
+            appliesToType(attribute, filter.entity_type_id) &&
+            attributeReach(attribute.id)
+        )
+        .sort(compareForTitle(chosenTitleId))[0];
       const columnAttributes = everyAttribute.filter(
         attribute =>
           !attribute.archived &&
@@ -1086,6 +1133,7 @@ const router = base.router({
           const catalogs = (
             await tx.catalogs.listEffectiveForEntities(input.workspace, [input.id])
           ).map(row => row.catalog_code);
+          await markBeforeDelete(tx, input.workspace, input.id);
           await tx.entities.deleteEntity(input.workspace, input.id);
           await recordEntityEvent(
             tx,

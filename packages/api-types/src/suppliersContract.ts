@@ -41,7 +41,7 @@ export const supplierInviteSchema = z.object({
 
 export const supplierProductSchema = z.object({
   id: z.string(),
-  title: z.string().describe('The first text value of the record; its id when it has none')
+  title: z.string().describe('The title of the record; its id when it has none')
 });
 
 export const dataRequestStatusSchema = z.enum(['open', 'closed']);

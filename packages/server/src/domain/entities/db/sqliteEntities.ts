@@ -15,6 +15,7 @@ import type {
   IdentifierTypeDb,
   NewEntityTypeDb,
   PrimaryIdentifierRow,
+  TitleAttributeDb,
   QuickSearchFilter,
   QuickSearchRow
 } from './entitiesDatabase';
@@ -280,6 +281,30 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       row => row as { id: string; identifier: string | null }
     );
     return new Map(rows.flatMap(row => (row.identifier ? [[row.id, row.identifier]] : [])));
+  }
+
+  async listTitleAttributes(workspaceId: string) {
+    return this.all(
+      'SELECT entity_type_id, attribute_id FROM entity_type_title_attribute WHERE workspace_id = ?',
+      [workspaceId],
+      row => row as TitleAttributeDb
+    );
+  }
+
+  async setTitleAttribute(workspaceId: string, entityTypeId: string, attributeId: string | null) {
+    if (attributeId === null) {
+      this.run(
+        'DELETE FROM entity_type_title_attribute WHERE workspace_id = ? AND entity_type_id = ?',
+        [workspaceId, entityTypeId]
+      );
+      return;
+    }
+    this.run(
+      `INSERT INTO entity_type_title_attribute (workspace_id, entity_type_id, attribute_id)
+       VALUES (?, ?, ?)
+       ON CONFLICT (workspace_id, entity_type_id) DO UPDATE SET attribute_id = excluded.attribute_id`,
+      [workspaceId, entityTypeId, attributeId]
+    );
   }
 
   async listFamilies(workspaceId: string, entityTypeId?: string) {
@@ -816,6 +841,16 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       conditions.push(`${scoreSql} >= ?`);
       params.push(...scoreParams, filter.completeness_min);
     }
+    if (
+      filter.readiness !== undefined &&
+      filter.readiness_channel !== undefined &&
+      filter.readiness_locale !== undefined
+    ) {
+      conditions.push(`EXISTS (SELECT 1 FROM readiness_status rs
+        WHERE rs.workspace_id = e.workspace_id AND rs.entity_id = e.id
+          AND rs.channel = ? AND rs.locale = ? AND rs.status = ?)`);
+      params.push(filter.readiness_channel, filter.readiness_locale, filter.readiness);
+    }
     if (filter.outdated_locale !== undefined) {
       const condition = this.outdatedCondition(workspaceId, filter, filter.outdated_locale);
       conditions.push(condition.sql);
@@ -948,7 +983,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     );
   }
 
-  /** The first active text value of each entity that has one, key attributes first. */
+  /** The first active text value of each entity that has one: title attribute, then key attributes. */
   private titlesOf(
     workspaceId: string,
     ids: readonly string[],
@@ -960,10 +995,13 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     const values = this.all(
       `SELECT v.entity_id, json_extract(v.value, '$') AS value FROM value_candidate v
        JOIN attribute a ON a.workspace_id = v.workspace_id AND a.id = v.attribute_id
+       JOIN entity en ON en.workspace_id = v.workspace_id AND en.id = v.entity_id
+       LEFT JOIN entity_type_title_attribute ta ON ta.workspace_id = en.workspace_id
+         AND ta.entity_type_id = en.entity_type_id AND ta.attribute_id = v.attribute_id
        WHERE v.workspace_id = ? AND v.state = 'active' AND json_type(v.value) = 'text'
          AND v.entity_id IN (SELECT value FROM json_each(?))
          ${reach.sql}
-       ORDER BY a.key_attribute ASC, a.sort_order DESC, a.code DESC,
+       ORDER BY (ta.attribute_id IS NOT NULL) ASC, a.key_attribute ASC, a.sort_order DESC, a.code DESC,
          (v.locale = ?) ASC, v.locale DESC, v.channel DESC, v.source DESC`,
       [workspaceId, JSON.stringify(ids), ...reach.params, preferredLocale ?? null],
       row => row

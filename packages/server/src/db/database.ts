@@ -13,6 +13,7 @@ import type { CatalogsDatabase } from '../domain/catalogs/db/catalogsDatabase';
 import type { CategoriesDatabase } from '../domain/categories/db/categoriesDatabase';
 import type { CompletenessDatabase } from '../domain/completeness/db/completenessDatabase';
 import type { QualityDatabase } from '../domain/quality/db/qualityDatabase';
+import type { ReadinessDatabase } from '../domain/readiness/db/readinessDatabase';
 import type { PassportDatabase } from '../domain/passports/db/passportDatabase';
 import type { EtimDatabase } from '../domain/etim/db/etimDatabase';
 import type { LotsDatabase } from '../domain/lots/db/lotsDatabase';
@@ -103,6 +104,7 @@ export type DatabaseAdapter = {
   anomalies: AnomaliesDatabase;
   completeness: CompletenessDatabase;
   quality: QualityDatabase;
+  readiness: ReadinessDatabase;
   audit: AuditDatabase;
   history: HistoryDatabase;
   events: EventsDatabase;

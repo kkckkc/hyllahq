@@ -182,6 +182,12 @@
       show it instead of the technical id. A record that has none of its own keeps showing its id. The attribute or
       identifier type cannot be made unusable or removed while it is chosen.
 
+    - @id:hh.model.title-attribute
+      Administrators can choose the text attribute that names the records of an entity type wherever titles are
+      shown, such as lists, search results, tasks, translation exports and notifications. A record without a value
+      for it, or whose value the user may not read, is named by its first other text value, key attributes first, as
+      are all records of a type without a choice. The attribute cannot be archived or made unusable while it is chosen.
+
     - @id:hh.model.requirements
       Administrators can require attributes per channel on an entity type or family; a family can tighten but not
       loosen the requirements of its type. They can also require documents (see
@@ -631,7 +637,9 @@
       inspector showing where each value comes from) for creating missing combinations, per-variant
       overrides of overridable attributes, and moving variants between parents. An Inheritance tab on each variant
       shows how every attribute resolves level by level (set, inherited, overridden, missing or not allowed), with a
-      filter for overrides and gaps, resetting an override, and links to where a value is defined. A button in the top bar of a record in a tree, coloured
+      filter for overrides and gaps, resetting an override, and links to where a value is defined. An override that is
+      meant can be marked as reviewed, with who and when, which leaves it out of the filter and the override counts
+      until it or the value it replaces changes. A button in the top bar of a record in a tree, coloured
       for the root, an intermediate level or a leaf, opens the tree to switch to another variant.
 
     - @id:hh.catalog.lots @status:partial
@@ -1160,10 +1168,16 @@
         app and showing what an item still lacks are not yet provided.
       - @id:hh.integration.product-passport.battery-template @status:partial
         An administrator can create a battery passport channel from a template, after a preview: the attributes for
-        the public data of the EU Battery Regulation, a family with its own requirements for each chosen battery
-        category (electric vehicle, light means of transport, industrial) and the field names of the passport. Data
-        with restricted access and registration with the EU are not yet provided. Each battery that is added as a
-        serial item gets a passport of its own, and can have its own date and place of manufacture.
+        the public data of the EU Battery Regulation and, when chosen, its restricted data, a family with its own
+        requirements for each chosen battery category (electric vehicle, light means of transport, industrial) and
+        the field names of the passport. Each battery that is added as a serial item gets a passport of its own, and
+        can have its own date and place of manufacture. Registration with the EU is not yet provided.
+      - @id:hh.integration.product-passport.restricted-access @status:partial
+        Each attribute of a passport channel can be restricted, which keeps it off the public page and its data. An
+        administrator gives a reader (such as a repairer, a recycler, the purchaser or an authority) an access code
+        that opens what that kind of reader is entitled to, on the page and as data. Codes expire, can be limited to
+        records and can be revoked. Who sees what follows a draft EU act that is not adopted yet. Codes cannot be
+        limited to one serial item, so the passport of a serial item leaves out data about the individual battery.
 
     - @id:hh.integration.digital-link @status:partial
       A passport channel names the attributes that hold a record's GTIN, batch and serial number, and each record
@@ -1297,8 +1311,8 @@
       record list is searching for, from a saved view, or from only the checked products. The dialog shows the
       criteria in words and how many records match now. The release keeps its criteria and finds the records when its
       job runs, follows later changes to a saved view until then, and can be opened to see the criteria used, or the
-      records it was made from. Completeness criteria are always those of the release's own channel and locale, and a
-      release can be limited to records without blocking readiness issues. A background job captures the shaped channel export of
+      records it was made from. Completeness and readiness criteria are always those of the release's own channel and locale, and a
+      release can be limited to records without blocking readiness issues, which it checks again as it runs. A background job captures the shaped channel export of
       eligible active records and variants as it starts. The release shows when it was captured, the export count and
       how many selected products were excluded. Later edits to records or the channel do not change the release.
       Administrators can manually send a ready release to a matching delivery target and see it in the target's
@@ -1339,6 +1353,12 @@
       record. Issues shared by several variants are listed once, each links to where it is fixed, and a
       colour × size grid or list shows which variants are ready. A preview shows what the channel receives of a chosen
       variant and locale, exactly as its export holds it.
+      - @id:hh.integration.channel-readiness.filter
+        The record list can be limited to the records that are ready for a channel and locale, or to those that are
+        not, and saved views keep the filter. A record counts with the variants the channel is sent, whatever its
+        status, and one outside the channel's catalog is in neither. Readiness is kept up to date in the background
+        when values, rules, assets, documents, categories, components or rejections change or a document expires, so
+        the list can be a moment behind.
 
     - @id:hh.integration.channel-rejections
       A channel or connector reports through the API what the channel refused of a record (by id or external

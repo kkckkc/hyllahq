@@ -1,5 +1,7 @@
 /** Which transformations of a channel field fit which attribute type. */
 
+import type { PassportAccessLevel } from './passportAccess';
+
 /** The types whose values can be replaced by the channel's own, keyed by option code or text */
 export const VALUE_MAPPED_TYPES: readonly string[] = ['select', 'multi_select', 'boolean', 'text'];
 
@@ -15,13 +17,16 @@ export type MappingSettings = {
   decimals: number | null;
   value_map: Record<string, string>;
   locale_value_maps: Record<string, Record<string, string>>;
+  /** Who sees the attribute in the channel's digital product passport */
+  passport_access: PassportAccessLevel;
 };
 
 export const NO_MAPPING_SETTINGS: MappingSettings = {
   unit: null,
   decimals: null,
   value_map: {},
-  locale_value_maps: {}
+  locale_value_maps: {},
+  passport_access: 'public'
 };
 
 /** The overrides for locales that are still there, leaving out empty ones. */

@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../readiness/markStale';
 import { notifyDocumentRequirements } from '../readiness/documentNotifications';
 import { notify as deliver } from '../notifications/notify';
 import { english } from '../../i18n/translator';
@@ -92,10 +93,36 @@ export const notifyAssetRights = async (db: DatabaseAdapter, now = new Date()) =
   return created;
 };
 
+/**
+ * Has the products evaluated again that link an asset whose rights ended, which no write tells of.
+ * Looks some days back, so that a run that was missed leaves nothing out.
+ */
+export const markExpiredAssets = async (db: DatabaseAdapter, now = new Date()) => {
+  const today = dateOf(now);
+  let marked = 0;
+  for (const workspace of await db.workspaces.listWorkspaces()) {
+    const entityIds = new Set<string>();
+    for (const asset of await db.assets.listAssetsExpiringBetween(
+      workspace.id,
+      addDays(today, -EXPIRED_NOTICE_DAYS),
+      addDays(today, -1)
+    )) {
+      for (const link of await db.assetLinks.listLinksOfAsset(workspace.id, asset.id)) {
+        entityIds.add(link.entity_id);
+      }
+    }
+    await markReadinessStale(db, workspace.id, { entityIds: [...entityIds] });
+    marked += entityIds.size;
+  }
+  return marked;
+};
+
 export const createAssetRightsJob = (db: DatabaseAdapter): AnyJobDefinition => ({
   type: ASSET_RIGHTS_JOB_TYPE,
   payloadSchema: z.object({}),
   handler: async () => ({
+    // First, so that people who are told of it find the record listed as not ready
+    marked: await markExpiredAssets(db),
     notified: await notifyAssetRights(db),
     documents: await notifyDocumentRequirements(db)
   })

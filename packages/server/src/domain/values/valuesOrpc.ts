@@ -9,9 +9,11 @@ import { viewableValues } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import {
+  clearOverrideReview,
   entityChain,
   isOutdated,
   markCurrent,
+  markOverrideReviewed,
   readValues,
   removeValue,
   setValue,
@@ -53,8 +55,11 @@ export const writeContext = (context: Context, workspaceId: string): WriteContex
 export type Names = { users: Map<string, string>; tokens: Map<string, string> };
 
 /** The names of the users and tokens the provenance of a response refers to, read once each. */
-export const namesFor = async (db: DatabaseAdapter, provenances: Provenance[]): Promise<Names> => {
-  const ids = (pick: (provenance: Provenance) => string | null) => [
+export const namesFor = async (
+  db: DatabaseAdapter,
+  provenances: Pick<Provenance, 'actor' | 'token'>[]
+): Promise<Names> => {
+  const ids = (pick: (provenance: Pick<Provenance, 'actor' | 'token'>) => string | null) => [
     ...new Set(provenances.map(pick).filter(id => id !== null))
   ];
   const users = await Promise.all(
@@ -97,7 +102,8 @@ const provenancesOf = (values: ReadValue[]) =>
   values.flatMap(value => [
     value.provenance,
     ...value.conflicts.map(conflict => conflict.provenance),
-    ...value.precedence.candidates.map(candidate => candidate.provenance)
+    ...value.precedence.candidates.map(candidate => candidate.provenance),
+    ...(value.review ? [{ actor: value.review.by, token: null }] : [])
   ]);
 
 const toApiValue =
@@ -107,6 +113,7 @@ const toApiValue =
     value,
     inherited,
     overridden,
+    review,
     dormant,
     from,
     fallback,
@@ -120,6 +127,13 @@ const toApiValue =
     value,
     inherited,
     overridden,
+    review: review && {
+      by:
+        review.by === null
+          ? null
+          : { id: review.by, name: names.users.get(review.by) ?? review.by },
+      at: review.at.toISOString()
+    },
     dormant,
     source_locale: source_locale && toApi(source_locale),
     outdated,
@@ -280,6 +294,29 @@ const router = base.router({
           source: 'ui'
         })
       );
+      return { ok: true };
+    }),
+
+    markReviewed: values.markReviewed.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      await orBadRequest(
+        markOverrideReviewed(context.db, writeContext(context, input.workspace), {
+          entityId: input.id,
+          attributeId: input.attribute_id,
+          ...toStoredScope(input)
+        })
+      );
+      return { ok: true };
+    }),
+
+    clearReview: values.clearReview.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found');
+      await clearOverrideReview(context.db, writeContext(context, input.workspace), {
+        entityId: input.id,
+        attributeId: input.attribute_id,
+        ...toStoredScope(input)
+      });
       return { ok: true };
     }),
 

@@ -43,10 +43,16 @@ test('creates a battery passport from the template and publishes a model and its
     code: string;
   }[];
   const weight = attributes.find(attribute => attribute.code === 'battery_weight')!;
-  const saved = await page.request.put(`${api}/entities/${record.id}/values/${weight.id}/*/*/*`, {
-    data: { value: { amount: 410, unit: 'kg' } }
-  });
-  expect(saved.ok(), await saved.text()).toBe(true);
+  const safety = attributes.find(attribute => attribute.code === 'battery_safety_measures')!;
+  for (const [id, value] of [
+    [weight.id, { amount: 410, unit: 'kg' }],
+    [safety.id, 'Wear insulating gloves']
+  ] as const) {
+    const saved = await page.request.put(`${api}/entities/${record.id}/values/${id}/*/*/*`, {
+      data: { value }
+    });
+    expect(saved.ok(), await saved.text()).toBe(true);
+  }
 
   const passport = `/api/public/passport/battery-e2e/battery_passport/${record.id}/page`;
   expect((await page.request.get(passport)).status()).toBe(404);
@@ -59,6 +65,42 @@ test('creates a battery passport from the template and publishes a model and its
   await page.goto(passport);
   await expect(page.getByText('Battery weight')).toBeVisible();
   await expect(page.getByText('410 kg')).toBeVisible();
+  await expect(page.getByText('Safety measures')).toBeHidden();
+
+  // A reader with an access code sees what they are entitled to, until it is revoked
+  await page.goto('/battery-e2e/channels');
+  await row.getByRole('button', { name: 'Passport' }).click();
+  await settings.getByRole('button', { name: 'Access codes' }).click();
+  await settings.getByRole('button', { name: 'New access code' }).click();
+  await settings.getByRole('textbox', { name: 'Given to' }).fill('Scrapyard Ltd');
+  await settings
+    .getByRole('combobox', { name: 'Kind of reader' })
+    .selectOption('Treatment facility for vehicles or electronic waste');
+  await settings.getByLabel('Expires').fill('2099-01-01');
+  await settings.getByRole('button', { name: 'Create access code' }).click();
+  const code = await settings
+    .getByRole('textbox', { name: 'Access code for Scrapyard Ltd' })
+    .inputValue();
+  await settings.getByRole('button', { name: 'Done' }).click();
+  await expect(settings.getByRole('row').filter({ hasText: 'Scrapyard Ltd' })).toBeVisible();
+
+  const open = async () => {
+    await page.goto(passport);
+    await page.getByLabel('access code').fill(code);
+    await page.getByRole('button', { name: 'Open' }).click();
+  };
+  await open();
+  await expect(page.getByText('Wear insulating gloves')).toBeVisible();
+  await expect(page.getByText('410 kg')).toBeVisible();
+
+  await page.goto('/battery-e2e/channels');
+  await row.getByRole('button', { name: 'Passport' }).click();
+  await settings.getByRole('button', { name: 'Access codes' }).click();
+  await settings.getByRole('button', { name: 'Revoke' }).click();
+  await expect(settings.getByText('Revoked')).toBeVisible();
+  await open();
+  await expect(page.getByRole('alert')).toContainText('not valid');
+  await expect(page.getByText('Wear insulating gloves')).toBeHidden();
 
   // Two batteries of the model, one with a date of its own
   const date = attributes.find(attribute => attribute.code === 'battery_date_of_manufacture')!;

@@ -1,5 +1,9 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { VALUE_MAPPED_TYPES } from '@hyllahq/api-types/channelMappings';
+import {
+  PASSPORT_ACCESS_LEVELS,
+  type PassportAccessLevel
+} from '@hyllahq/api-types/passportAccess';
 import type { Locale } from '@hyllahq/api-types/localesContract';
 import { isMeasurementFamily, unitsInFamily } from '@hyllahq/api-types/measurementUnits';
 import { Button } from '@hyllahq/components/Button';
@@ -8,6 +12,7 @@ import { Input } from '@hyllahq/components/Input';
 import { t } from '../i18n/i18n';
 import { DEFAULT, emptyMapping, type MappingDraft, type ValueEntry } from './channelDraft';
 import styles from './ChannelsPage.module.css';
+import { accessLevelLabel } from './passportLabels';
 
 export type MappingRow = MappingDraft & { id: string };
 
@@ -177,12 +182,15 @@ export const ChannelFieldMappings = ({
   rows,
   attributes,
   locales,
+  passport,
   onChange
 }: {
   rows: MappingRow[];
   attributes: Attribute[];
   /** The locales a value map can be overridden in */
   locales: Locale[];
+  /** Whether the channel publishes a passport, which can keep attributes from the public */
+  passport: boolean;
   onChange: (rows: MappingRow[]) => void;
 }) => {
   const change = (id: string, next: Partial<MappingRow>) =>
@@ -239,6 +247,26 @@ export const ChannelFieldMappings = ({
                   {t('common.remove')}
                 </Button>
               </div>
+              {attribute && (passport || row.passport_access !== 'public') && (
+                <label className={styles.settings}>
+                  {t('channels.passportAccess')}
+                  <select
+                    className={styles.select}
+                    value={row.passport_access}
+                    onChange={event =>
+                      change(row.id, {
+                        passport_access: event.target.value as PassportAccessLevel
+                      })
+                    }
+                  >
+                    {PASSPORT_ACCESS_LEVELS.map(level => (
+                      <option key={level} value={level}>
+                        {accessLevelLabel(level)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {attribute && (
                 <MappingSettings
                   row={row}

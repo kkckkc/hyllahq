@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -70,6 +71,7 @@ const read = async (entityId: string) =>
     value: unknown;
     inherited: boolean;
     overridden: boolean;
+    review: { by: { id: string; name: string } | null; at: string } | null;
   }[];
 
 beforeEach(async () => {
@@ -556,6 +558,183 @@ describe('value overrides', () => {
     expect(await valueFor(small.id, description)).toMatchObject({
       value: 'Blue jacket',
       inherited: true
+    });
+  });
+
+  describe('review', () => {
+    const reviewPath = (id: string, attributeId = description, locale = '*') =>
+      `${base}/entities/${id}/values/${attributeId}/${locale}/*/*/review`;
+    const mark = async (id: string, attributeId = description, locale = '*') =>
+      (await call('POST', reviewPath(id, attributeId, locale))).status;
+    const reviewFor = async (id: string) => (await valueFor(id, description))?.review;
+    /** How many overrides the record has, and how many of them nobody has confirmed */
+    const counts = async (id: string) => {
+      const tree = (await (await call('GET', `${base}/entities/${id}/tree`)).json()) as {
+        items: { id: string; overrides: number; unreviewed_overrides: number }[];
+      };
+      const item = tree.items.find(candidate => candidate.id === id)!;
+      return [item.overrides, item.unreviewed_overrides];
+    };
+    const overriding = async () => {
+      const root = await created({ variant_definition_id: definitionId });
+      const red = await colourOf(root, 'Red');
+      const medium = await sizeOf(red, 'M');
+      await overridable(description, true);
+      await put(root.id, description, 'A jacket');
+      await put(medium.id, description, 'Medium jacket');
+      return { root, red, medium };
+    };
+
+    it('records who confirmed an override and when, and takes it back', async () => {
+      const { medium } = await overriding();
+      expect(await reviewFor(medium.id)).toBeNull();
+      expect(await counts(medium.id)).toEqual([1, 1]);
+
+      expect(await mark(medium.id)).toBe(200);
+      const review = await reviewFor(medium.id);
+      expect(review?.by?.name).toBe('admin');
+      expect(Date.parse(review!.at)).toBeGreaterThan(Date.now() - 60_000);
+      expect(await counts(medium.id)).toEqual([1, 0]);
+
+      expect((await call('DELETE', reviewPath(medium.id))).status).toBe(200);
+      expect(await reviewFor(medium.id)).toBeNull();
+      expect(await counts(medium.id)).toEqual([1, 1]);
+    });
+
+    it('ends when the override changes, not when the same value is saved', async () => {
+      const { medium } = await overriding();
+      await mark(medium.id);
+      await put(medium.id, description, 'Medium jacket');
+      expect(await reviewFor(medium.id)).not.toBeNull();
+      await put(medium.id, description, 'Mid jacket');
+      expect(await reviewFor(medium.id)).toBeNull();
+      // Changing it back is a change too
+      await put(medium.id, description, 'Medium jacket');
+      expect(await reviewFor(medium.id)).toBeNull();
+      expect(await counts(medium.id)).toEqual([1, 1]);
+    });
+
+    it('ends when what it replaces changes, on any level above', async () => {
+      const { root, red, medium } = await overriding();
+      await mark(medium.id);
+      await put(root.id, colour, 'Unrelated');
+      expect(await reviewFor(medium.id)).not.toBeNull();
+      await put(root.id, description, 'A coat');
+      expect(await reviewFor(medium.id)).toBeNull();
+      expect(await counts(medium.id)).toEqual([1, 1]);
+
+      await mark(medium.id);
+      await put(red.id, description, 'Red coat');
+      expect(await reviewFor(medium.id)).toBeNull();
+    });
+
+    it('ends when a move changes what it replaces', async () => {
+      const { root, medium } = await overriding();
+      const blue = await colourOf(root, 'Blue');
+      const green = await colourOf(root, 'Green');
+      await put(blue.id, description, 'Blue jacket');
+      await mark(medium.id);
+      const move = (parentId: string) =>
+        call('POST', `${base}/entities/${medium.id}/move`, { parent_id: parentId });
+      // The new parent passes the same value down
+      expect((await move(green.id)).status).toBe(200);
+      expect(await reviewFor(medium.id)).not.toBeNull();
+      expect((await move(blue.id)).status).toBe(200);
+      expect(await reviewFor(medium.id)).toBeNull();
+    });
+
+    it('refuses values that override nothing', async () => {
+      const { root, red, medium } = await overriding();
+      expect(await mark(root.id)).toBe(400);
+      expect(await mark(red.id)).toBe(400);
+      await put(medium.id, ean, '123');
+      expect(await mark(medium.id, ean)).toBe(400);
+    });
+
+    it('needs the right to edit', async () => {
+      const { medium } = await overriding();
+      const now = new Date();
+      const user = await db.auth.createUser({
+        id: randomUUID(),
+        username: 'vera',
+        email: null,
+        display_name: 'vera',
+        auth_provider: 'local',
+        password_hash: await argon2PasswordHasher.hash(password),
+        is_active: true,
+        is_admin: false,
+        created_at: now,
+        updated_at: now
+      });
+      await db.workspaces.setMemberRoles('default', user.id, ['viewer'], new Date());
+      const viewer = (
+        await app.request('/api/auth/login', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ username: 'vera', password })
+        })
+      ).headers
+        .getSetCookie()
+        .map(c => c.split(';')[0])
+        .join('; ');
+      const response = await call('POST', reviewPath(medium.id), undefined, viewer);
+      expect(response.status).toBe(403);
+    });
+
+    it('looks at each locale by itself', async () => {
+      for (const code of ['en', 'sv']) {
+        await call('POST', `${base}/locales`, { code, label: code });
+      }
+      const { root, medium } = await overriding();
+      const group = await create(`${base}/attribute-groups`, { code: 'texts', label: 'Texts' });
+      const slogan = (
+        await create(`${base}/attributes`, {
+          code: 'slogan',
+          label: 'Slogan',
+          type: 'text',
+          config: {},
+          localizable: true,
+          overridable: true,
+          group_ids: [group.id]
+        })
+      ).id;
+      const type = await call('PATCH', `${base}/entity-types/${typeId}`, {
+        base_group_ids: [
+          ...(
+            (await (await call('GET', `${base}/entity-types/${typeId}`)).json()) as {
+              base_group_ids: string[];
+            }
+          ).base_group_ids,
+          group.id
+        ]
+      });
+      expect(type.status).toBe(200);
+      const write = async (id: string, locale: string, value: string) =>
+        expect(
+          (await call('PUT', `${base}/entities/${id}/values/${slogan}/${locale}/*/*`, { value }))
+            .status
+        ).toBe(200);
+      for (const locale of ['en', 'sv']) {
+        await write(root.id, locale, `Root ${locale}`);
+        await write(medium.id, locale, `Medium ${locale}`);
+      }
+      await mark(medium.id);
+      expect(await counts(medium.id)).toEqual([2, 1]);
+      expect(await mark(medium.id, slogan, 'en')).toBe(200);
+      // The other locale is still to look at
+      expect(await counts(medium.id)).toEqual([2, 1]);
+      expect(await mark(medium.id, slogan, 'sv')).toBe(200);
+      expect(await counts(medium.id)).toEqual([2, 0]);
+      await write(root.id, 'sv', 'Ny');
+      expect(await counts(medium.id)).toEqual([2, 1]);
+      const inLocale = async (locale: string) =>
+        (
+          (await (
+            await call('GET', `${base}/entities/${medium.id}/values?locale=${locale}&channel=*`)
+          ).json()) as { attribute_id: string; review: unknown }[]
+        ).find(value => value.attribute_id === slogan)?.review;
+      expect(await inLocale('en')).not.toBeNull();
+      expect(await inLocale('sv')).toBeNull();
     });
   });
 

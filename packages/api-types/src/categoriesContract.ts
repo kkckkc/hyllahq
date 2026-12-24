@@ -36,9 +36,18 @@ const categoryTreeSchema = z.object({
   created_at: z.string()
 });
 
-/** What a smart category holds: the record list filters, without categories, so no cycles. */
+/**
+ * What a smart category holds: the record list filters, without categories or readiness, which can
+ * depend on a category, so no cycles.
+ */
 export const categoryRuleSchema = entitySearchFilterSchema
-  .omit({ category_ids: true, uncategorized_tree: true })
+  .omit({
+    category_ids: true,
+    uncategorized_tree: true,
+    readiness: true,
+    readiness_channel: true,
+    readiness_locale: true
+  })
   .extend({
     entity_type_id: z.string().describe('The record type the criteria are about'),
     completeness_max: z
@@ -115,7 +124,7 @@ const categoryEntitySchema = z.object({
   entity: entitySchema,
   title: z
     .string()
-    .describe('The first text value of the record, or of its root for a variant; its id when none'),
+    .describe('The title of the record, or of its root for a variant; its id when none'),
   identifier: identifierSchema,
   variant: z.boolean(),
   editable: z
@@ -355,7 +364,7 @@ export const categoriesContract = {
             .array(
               z.object({
                 id: z.string(),
-                title: z.string().nullable().describe('The first text value; null when none'),
+                title: z.string().nullable().describe('The title of the record; null when none'),
                 family_label: z.string()
               })
             )

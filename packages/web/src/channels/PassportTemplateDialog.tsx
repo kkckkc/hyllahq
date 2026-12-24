@@ -73,6 +73,7 @@ export const PassportTemplateDialog = ({
   const [catalog, setCatalog] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [gtin, setGtin] = useState('');
+  const [restricted, setRestricted] = useState(true);
 
   const input: BatteryTemplateInput = {
     workspace,
@@ -84,7 +85,8 @@ export const PassportTemplateDialog = ({
       catalog_code: catalog === '' ? null : catalog,
       locale_codes: selected
     },
-    gtin_attribute: gtin === '' ? null : gtin
+    gtin_attribute: gtin === '' ? null : gtin,
+    include_restricted: restricted
   };
 
   const preview = useMutation({
@@ -166,6 +168,18 @@ export const PassportTemplateDialog = ({
               </div>
               <span className={styles.muted}>{t('channels.batteryCategoriesHint')}</span>
             </Fieldset>
+            <label className={styles.inline}>
+              <input
+                type="checkbox"
+                aria-describedby={`${id}-restricted-hint`}
+                checked={restricted}
+                onChange={event => setRestricted(event.target.checked)}
+              />
+              {t('channels.batteryRestricted')}
+            </label>
+            <span id={`${id}-restricted-hint`} className={styles.muted}>
+              {t('channels.batteryRestrictedHint')}
+            </span>
             <Field>
               <FieldLabel>{t('common.name')}</FieldLabel>
               <Input

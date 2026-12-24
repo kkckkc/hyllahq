@@ -48,6 +48,9 @@ const SAID = new Set([
   'completeness_locale',
   'completeness_max',
   'completeness_min',
+  'readiness',
+  'readiness_channel',
+  'readiness_locale',
   'signal_channel',
   'signal_kind',
   'signal_locale',
@@ -143,6 +146,20 @@ export const criteriaWords = (criteria: Criteria, names: CriteriaNames) => {
       scope === ''
         ? t('categories.ruleCompleteness', { max })
         : t('categories.ruleCompletenessFor', { max, scope })
+    );
+  }
+  // It narrows nothing without the channel and locale it is about
+  if (criteria.readiness && criteria.readiness_channel && criteria.readiness_locale !== undefined) {
+    const about = [
+      names.channel(criteria.readiness_channel),
+      criteria.readiness_locale && names.locale(criteria.readiness_locale)
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    phrases.push(
+      criteria.readiness === 'ready'
+        ? t('categories.ruleReady', { scope: about })
+        : t('categories.ruleNotReady', { scope: about })
     );
   }
   if (criteria.signal_channel && criteria.signal_kind) {

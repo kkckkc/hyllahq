@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../readiness/markStale';
 import { rebuildAllProjections } from '../values/valueService';
 import { refreshAllCompleteness } from '../completeness/completenessService';
 import {
@@ -15,7 +16,11 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit, snapshot } from '../audit/auditService';
-import type { ChannelDb, ChannelTreeLink } from '../locales/db/localesDatabase';
+import type {
+  ChannelAttributeMapping,
+  ChannelDb,
+  ChannelTreeLink
+} from '../locales/db/localesDatabase';
 import type { FileStorage } from '../../storage/fileStorage';
 import { recordChannelChange } from '../assets/assetLinkHistory';
 import { removeRenditionFiles } from '../assets/assetRenditionStore';
@@ -84,6 +89,23 @@ const requireContentTargets = async (
     used.add(target.attribute);
   }
 };
+
+type MappingInput = Omit<ChannelAttributeMapping, 'passport_access'> & {
+  passport_access?: ChannelAttributeMapping['passport_access'] | undefined;
+};
+
+/** A caller that does not know of passport access must not make a restricted attribute public. */
+const withPassportAccess = (
+  mappings: readonly MappingInput[],
+  existing: readonly ChannelAttributeMapping[] = []
+): ChannelAttributeMapping[] =>
+  mappings.map(mapping => ({
+    ...mapping,
+    passport_access:
+      mapping.passport_access ??
+      existing.find(({ attribute_id }) => attribute_id === mapping.attribute_id)?.passport_access ??
+      'public'
+  }));
 
 const uniqueCurrencies = (codes: string[]) => [...new Set(codes)].sort();
 
@@ -217,7 +239,7 @@ const router = base.router({
         locale_codes: [...new Set(input.locale_codes)].sort(),
         syndication_level: input.syndication_level,
         currency_codes: uniqueCurrencies(input.currency_codes),
-        attribute_mappings: input.attribute_mappings,
+        attribute_mappings: withPassportAccess(input.attribute_mappings),
         templates: input.templates,
         content_generation: input.content_generation,
         created_at: new Date()
@@ -233,6 +255,7 @@ const router = base.router({
             requireUniqueFields(channel.attribute_mappings, channel.templates);
             await requireContentTargets(tx, input.workspace, input.content_generation);
             await tx.locales.createChannel(channel);
+            await markReadinessStale(tx, input.workspace);
             await recordAudit(tx, auditContextOf(context.event, input.workspace), [
               {
                 kind: 'channel',
@@ -266,13 +289,16 @@ const router = base.router({
           if (input.catalog_code !== undefined || input.category_trees) {
             await requireTrees(tx, input.workspace, catalogCode, categoryTrees);
           }
-          if (input.attribute_mappings) {
-            await requireMappings(tx, input.workspace, input.attribute_mappings);
+          const mappings =
+            input.attribute_mappings &&
+            withPassportAccess(input.attribute_mappings, existing.attribute_mappings);
+          if (mappings) {
+            await requireMappings(tx, input.workspace, mappings);
           }
           if (input.templates) await requireTemplates(tx, input.workspace, input.templates);
-          if (input.attribute_mappings || input.templates) {
+          if (mappings || input.templates) {
             requireUniqueFields(
-              input.attribute_mappings ?? existing.attribute_mappings,
+              mappings ?? existing.attribute_mappings,
               input.templates ?? existing.templates
             );
           }
@@ -292,7 +318,7 @@ const router = base.router({
             currency_codes: input.currency_codes
               ? uniqueCurrencies(input.currency_codes)
               : existing.currency_codes,
-            attribute_mappings: input.attribute_mappings ?? existing.attribute_mappings,
+            attribute_mappings: mappings ?? existing.attribute_mappings,
             templates: input.templates ?? existing.templates,
             content_generation:
               input.content_generation === undefined
@@ -303,6 +329,8 @@ const router = base.router({
             await requireContentTargets(tx, input.workspace, input.content_generation);
           await requireCategorySource(tx, input.workspace, updated);
           await tx.locales.updateChannel(input.workspace, input.channel, updated);
+          // Its level, category requirement, trees and mappings all decide what is ready
+          await markReadinessStale(tx, input.workspace);
           await recordAudit(tx, auditContextOf(context.event, input.workspace), [
             {
               kind: 'channel',
