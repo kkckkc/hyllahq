@@ -20,7 +20,6 @@ import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { PassportAccessSection } from './PassportAccessSection';
-import { PassportRegistrySection } from './PassportRegistrySection';
 import { passportQuery, qrDownloadUrl, useSavePassport } from './passportQueries';
 import styles from './ChannelsPage.module.css';
 
@@ -28,7 +27,6 @@ type Draft = {
   enabled: boolean;
   public: boolean;
   digital_link: DigitalLinkSettings;
-  serial_items: boolean;
 };
 
 const Editor = ({
@@ -36,7 +34,6 @@ const Editor = ({
   draft,
   setDraft,
   onAccessCodes,
-  onRegistry,
   onClose
 }: {
   channel: Channel;
@@ -44,7 +41,6 @@ const Editor = ({
   draft: Draft | null;
   setDraft: (draft: Draft) => void;
   onAccessCodes: () => void;
-  onRegistry: () => void;
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
@@ -82,8 +78,7 @@ const Editor = ({
       {
         enabled: current.enabled,
         public: current.public,
-        digital_link: current.digital_link,
-        serial_items: current.serial_items
+        digital_link: current.digital_link
       },
       { onSuccess: onClose }
     );
@@ -115,30 +110,10 @@ const Editor = ({
         {current.enabled && current.public && (
           <code>{`${links}{${t('channels.passportRecordId')}}[/page]`}</code>
         )}
-        <label className={styles.inline}>
-          <input
-            type="checkbox"
-            checked={current.enabled && current.serial_items}
-            disabled={!current.enabled}
-            onChange={event =>
-              setDraft({
-                ...current,
-                serial_items: event.target.checked,
-                // The serial in a link is then that of the item
-                digital_link: event.target.checked ? { ...link, serial_attribute: null } : link
-              })
-            }
-          />
-          {t('channels.passportSerialItems')}
-        </label>
-        <span className={styles.muted}>{t('channels.passportSerialItemsHint')}</span>
         {current.enabled && (
           <div>
             <Button type="button" variant="ghost" tone="neutral" size="sm" onClick={onAccessCodes}>
               {t('channels.accessCodes')}
-            </Button>
-            <Button type="button" variant="ghost" tone="neutral" size="sm" onClick={onRegistry}>
-              {t('channels.euRegistry')}
             </Button>
           </div>
         )}
@@ -158,7 +133,6 @@ const Editor = ({
                 <select
                   className={styles.select}
                   value={link[field] ?? ''}
-                  disabled={field === 'serial_attribute' && current.serial_items}
                   onChange={event => setLink({ [field]: event.target.value || null })}
                 >
                   <option value="">{t('channels.linkNone')}</option>
@@ -211,8 +185,7 @@ const Editor = ({
 
 const PARTS = {
   settings: ['channels.passportFor', 'channels.passportDescription'],
-  codes: ['channels.accessCodesFor', 'channels.accessCodesDescription'],
-  registry: ['channels.euRegistryFor', 'channels.euRegistryDescription']
+  codes: ['channels.accessCodesFor', 'channels.accessCodesDescription']
 } as const;
 
 export const PassportDialog = ({ channel, onClose }: { channel: Channel; onClose: () => void }) => {
@@ -228,15 +201,12 @@ export const PassportDialog = ({ channel, onClose }: { channel: Channel; onClose
         </DialogHeader>
         {part === 'codes' ? (
           <PassportAccessSection channel={channel} onBack={() => setPart('settings')} />
-        ) : part === 'registry' ? (
-          <PassportRegistrySection channel={channel} onBack={() => setPart('settings')} />
         ) : (
           <Editor
             channel={channel}
             draft={draft}
             setDraft={setDraft}
             onAccessCodes={() => setPart('codes')}
-            onRegistry={() => setPart('registry')}
             onClose={onClose}
           />
         )}

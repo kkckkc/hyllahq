@@ -5,7 +5,7 @@ import type { ChannelPassportDb } from './db/passportDatabase';
 import { linkPartsOf } from './digitalLinkService';
 
 /** The QR code of a text as a scalable SVG with the quiet zone the standard asks for. */
-export const qrSvg = (text: string) => {
+const qrSvg = (text: string) => {
   const code = qrcode(0, 'M');
   code.addData(text);
   code.make();
@@ -17,7 +17,7 @@ export const digitalLinkBase = (publicAppUrl: string, workspace: string, channel
   `${publicAppUrl.replace(/\/+$/, '')}/api/public/dl/${encodeURIComponent(workspace)}/${encodeURIComponent(channel)}`;
 
 /** A name for the SVG that every file system accepts. */
-export const qrFileName = (name: string) => `${name.replace(/[^\w.-]/g, '_')}.svg`;
+const qrFileName = (name: string) => `${name.replace(/[^\w.-]/g, '_')}.svg`;
 
 export type RecordQr = { link: string; fileName: string; svg: string };
 

@@ -19,11 +19,6 @@ text of 11 November 2026 (CELEX 02023R1542-20261111), not with its exact wording
 - [ ] Check in Article 77(2), point (b), that authorities and notified bodies see point 2 as well as point 3; secondary
       sources disagree
 - [ ] Compare who sees what with the act under Article 77(9) once it is adopted
-- [ ] Read Article 77(10) in the official text: whether registration applies from 18 February 2027 like the passport, and
-      who has to register. No separate date was found
-- [ ] Register one battery in the test environment of the EU registry. HyllaHQ has only been tried against a fake one
-      made from the published specification
-- [ ] Confirm the product group code that is sent for industrial batteries; it was inferred from the schemas
 - [ ] Confirm which acts under Article 7 are adopted, and whether carbon footprint has to be required
 
 ## Attributes
@@ -38,9 +33,9 @@ text of 11 November 2026 (CELEX 02023R1542-20261111), not with its exact wording
 | 1(a)       | Manufacturer email                                     | `battery_manufacturer_email`              | text         | optional         | optional                 | optional           |
 | 1(a)       | Battery category                                       | `battery_category`                        | select       | required         | required                 | required           |
 | 1(a)       | Battery model identifier                               | `battery_model_identifier`                | text         | required         | required                 | required           |
-| 1(a)       | Place of manufacture \*                                | `battery_place_of_manufacture`            | text         | required         | required                 | required           |
-| 1(a)       | Country of manufacture (two letters) \*                | `battery_country_of_manufacture`          | text         | required         | required                 | required           |
-| 1(a)       | Date of manufacture \*                                 | `battery_date_of_manufacture`             | date         | optional         | optional                 | optional           |
+| 1(a)       | Place of manufacture                                   | `battery_place_of_manufacture`            | text         | required         | required                 | required           |
+| 1(a)       | Country of manufacture (two letters)                   | `battery_country_of_manufacture`          | text         | required         | required                 | required           |
+| 1(a)       | Date of manufacture                                    | `battery_date_of_manufacture`             | date         | optional         | optional                 | optional           |
 | 1(a)       | Battery weight                                         | `battery_weight`                          | measurement  | required         | required                 | required           |
 | 1(a)       | Usable extinguishing agent                             | `battery_extinguishing_agent`             | text         | required         | required                 | required           |
 | 1(b)       | Battery chemistry                                      | `battery_chemistry`                       | multi-select | required         | required                 | required           |
@@ -78,94 +73,11 @@ text of 11 November 2026 (CELEX 02023R1542-20261111), not with its exact wording
 | 1(r)       | EU declaration of conformity                           | `battery_declaration_of_conformity`       | table        | required         | required                 | required           |
 | 1(s)       | Waste prevention and management information            | `battery_waste_information`               | text         | required         | required                 | required           |
 
-Channels made from an earlier version of the template keep their attributes and are not converted. Several types have
-changed, so such a channel cannot be registered in the EU registry until it is made again; the template refuses to
-reuse an attribute that has another type.
-
-\* A battery or its batch can have its own value, see [Individual batteries](#individual-batteries).
+Channels made from an earlier version of the template keep their attributes and are not converted. The template refuses
+to reuse an attribute that has another type.
 
 Point 1(a) refers to the label information of Annex VI, Part A. Capacity, chemistry, hazardous substances and critical
 raw materials are part of it too, and are listed under their own points.
-
-## Individual batteries
-
-The regulation asks for a passport per battery, while a record is a battery model. Each battery is a serial item of
-its model (see "Batches and serial items" in [api.md](api.md)), added through `POST …/lots/bulk`, and the template
-turns passports of serial items on for the channel. The passport of a battery shows, for each attribute, the value of
-the battery, else of its batch, else of the model. Nothing is copied, so a correction of the model shows on all its
-batteries.
-
-- **Own values:** batches and serial items carry the group "Battery passport (individual batteries)", with the date,
-  place and country of manufacture. To let them have more, add attributes to that group.
-- **Unique identifier and QR code:** a GS1 Digital Link of the GTIN and serial number, or the address of the battery's
-  passport page when there cannot be one. Fill in the GTIN on the record itself, and use it on one record only, before
-  printing: the QR codes made until then hold the address of the page. Both kinds keep working.
-- **In volume:** `GET …/channels/{channel}/passport/records/{record}/items` pages through the links for a label system.
-- **What takes passports down:** archiving or deleting the battery or its model, merging the model into another record,
-  and turning passports of serial items or public pages off.
-- **Restricted data:** an access code for the model opens the restricted data on its batteries too, except point 4,
-  see [What is not covered](#what-is-not-covered).
-
-## Registration in the EU registry
-
-Article 77(10) asks for the unique identifier of each battery passport to be registered in the
-[EU registry](https://registry.product-passport.ec.europa.eu). Each battery (serial item)
-is registered by itself: the registry does not accept battery models.
-
-### Before you start
-
-- The channel publishes public passports for every serial item.
-- `PUBLIC_APP_URL` is the public `https` address of the installation. The registry opens each passport there.
-- `AI_ENCRYPTION_KEY` is set. It encrypts the private key of the connection.
-- The job server runs.
-- Your organisation is verified in the portal of the registry. The test environment has a portal of its own.
-
-### Connect
-
-1. Open Passport, EU registry on the channel. Choose the environment, enter the registering company and save.
-2. Copy the public key. In the portal, create a service account with the role "Register DPPs" and add the key to it.
-3. Enter the client ID the portal gives you, save, and test the connection.
-
-The registry accepts a key for at most two years and two keys at a time. "New key" makes the next one, and the old one
-stays in use until a test with the new one succeeds.
-
-### Register
-
-Register all batteries of the channel there, or those of one record under "Individual items" on the record.
-"Register new batteries automatically" is off from the start and only takes batteries added after it was turned on.
-
-| Status     | Meaning                                                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------- |
-| Waiting    | To be checked and sent                                                                            |
-| Sent       | The registry has it and has not answered yet                                                      |
-| Registered | Done, with the registration ID of the registry                                                    |
-| Not ready  | Data is missing or does not fit the EU format. It was not sent, and is looked at again once a day |
-| Refused    | The registry refused it, with its reason. Correct the data and register the battery again         |
-
-- **It cannot be undone.** The registry has no way to delete a registration. A channel with registrations in production
-  can therefore not be deleted.
-- **The identifier is fixed once it is sent.** Fill in GTINs first: a GTIN that is added later changes the QR code, but
-  not the registered identifier. Keep the old address working.
-- A battery is registered once per workspace and environment, also when two channels publish it.
-- **Corrections are not sent yet**, see [What is not covered](#what-is-not-covered).
-
-### The passport in the EU format
-
-`/api/public/passport/{workspace}/{channel}/{record}/items/{item}/eu` gives the passport as the Commission's JSON
-(semantics 2.0.0). On channels that are set up for the registry, the QR code and the page address give a browser the
-page, and anything that does not ask for HTML this JSON. The schemas are in
-`packages/server/src/domain/passports/euBattery/schemas`, and the mapping is `buildEuBattery.ts` beside them. Each
-passport is checked against them before it is sent.
-
-- Texts are sent in each language of the channel.
-- Restricted data is never part of it.
-- The EU format has no fields for carbon footprint, due diligence and recycled content. These, and the free text
-  temperature ranges of 1(h) and 1(i), are on the passport page only.
-- The declaration of conformity needs the SHA-256 checksum of the file: `shasum -a 256 file.pdf` gives it.
-
-The findings are from the registry's API guide 1.1 and OpenAPI description 2.0.0 of December 2026. The registry does
-not check the content of passports in its test environment yet, so a success there does not prove the content right.
-`EU_REGISTRY_URL` replaces the host of the registry, for tests.
 
 ## Restricted attributes
 
@@ -193,8 +105,8 @@ never on the public page or in its data.
 | 4          | Negative events                   | `battery_negative_events`      | table  | optional       |
 | 4          | Operating conditions              | `battery_operating_conditions` | table  | optional       |
 
-Point 4 is about one battery, so it is optional: a record is normally a battery model. It is not on the passport of an
-individual battery yet, see [What is not covered](#what-is-not-covered).
+Point 4 is about one battery, so it is optional: a record is normally a battery model. See
+[What is not covered](#what-is-not-covered).
 
 ## Who sees the restricted data
 
@@ -228,8 +140,7 @@ channel from the template, or add the attributes and mappings by hand.
 
 ## Why some are optional
 
-- **Date of manufacture:** it belongs to the battery or its batch, so the model is complete without it. HyllaHQ does
-  not report batteries that lack it.
+- **Date of manufacture:** it belongs to the battery or its batch, so the model is complete without it.
 - **Carbon footprint, 1(c):** applies per category, and only after the Commission's acts under Article 7. No adopted
   act was found on 23 December 2026.
 - **Due diligence report, 1(d):** the obligations apply from 18 August 2027
@@ -245,9 +156,10 @@ families when they apply.
 
 Using the template does not by itself make a passport compliant:
 
-- Data about one battery, Annex XIII, point 4, on the passport of that battery. Access codes name records, not
-  batteries, so such a code cannot tell the battery its reader bought from others of the same model. The passport of a
-  battery therefore leaves point 4 out for every reader.
-- Sending corrections to the EU registry when a registered passport changes. HyllaHQ shows the new data at the
-  registered address, but does not tell the registry.
-- Registering passports of other products than batteries.
+- A passport for each battery. The regulation asks for one, while a record is a battery model and HyllaHQ holds no
+  individual batteries. Data that differs between batteries of a model, such as the date and place of manufacture and
+  Annex XIII, point 4, belongs in the system that knows them. The QR code of a battery can hold a GS1 Digital Link with
+  its batch and serial number: it leads to the passport of the model, or to the link target of the channel, an external
+  system that can use both to show what is specific to the battery.
+- Registration in the EU registry under Article 77(10), and the Commission's data format for it. The passport data is
+  available as JSON to whoever registers the batteries.

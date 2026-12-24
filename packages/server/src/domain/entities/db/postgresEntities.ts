@@ -1074,17 +1074,6 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       throw new DatabaseError('foreign', 'The entity still has children');
     }
     await this.sql`
-      DELETE FROM lot_value WHERE workspace_id = ${workspaceId}
-        AND lot_id IN (SELECT id FROM lot WHERE workspace_id = ${workspaceId} AND entity_id = ${id})
-    `.catch(normalizePostgresError);
-    await this.sql`
-      DELETE FROM lot_identifier WHERE workspace_id = ${workspaceId}
-        AND lot_id IN (SELECT id FROM lot WHERE workspace_id = ${workspaceId} AND entity_id = ${id})
-    `.catch(normalizePostgresError);
-    await this.sql`
-      DELETE FROM lot WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
-    `.catch(normalizePostgresError);
-    await this.sql`
       DELETE FROM entity_resolved WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
     `.catch(normalizePostgresError);
     await this.sql`

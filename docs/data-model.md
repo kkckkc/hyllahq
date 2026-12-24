@@ -26,7 +26,6 @@ Data
  entity (product, brand, material, ...; variants have a parent)    #4, #8
   ├──< value_candidate  (attribute, locale, catalog, channel, source)  #5, #10, #292
   ├──< external_identifier (system, id)                            #9
-  ├──< lot  (batch or serial item, with values and identifiers)  #297
   ├──< entity_category >── category                                #6
   └──< entity_relation >── entity  (typed, directed, with data)    #7
 
@@ -514,42 +513,6 @@ children of the root, level 2 their children.
 - A channel has `syndication_level` (null means the root). `GET /channels/{channel}/export` returns
   the entities at that level with inherited values resolved. A branch that ends above the level is
   exported at its last level.
-
-## Batches and serial items (#297)
-
-Lots hold identifiers and data per batch or serial item of a product or variant. They are not
-entities: there can be millions, and nothing in the record list, search or facets should read them.
-
-```text
-lot (kind batch|serial, entity_id, code, parent_lot_id, status)
- ├──< lot_value       (attribute, locale, channel; one value, no sources)
- └──< lot_identifier  (system, id)
-lot_kind_group (kind, attribute group)
-```
-
-- `code` is unique per entity and kind. A serial item may sit under a batch of the same entity.
-- A kind carries the attributes of its groups, which administrators set in `lot_kind_group`. Values
-  are checked with the same codecs as record values, and locale and channel flags apply.
-- Deleting an entity deletes its lots; archiving it leaves them. A lot has no history of its own,
-  and its changes are not in the audit log yet.
-- A passport channel with `serial_items` publishes every active serial item: for each attribute the value of the item,
-  else of its batch, else of the record, resolved when it is read (#589).
-- Merging records does not move lots to the survivor yet, so the passports of the items go down with the merged record.
-
-### EU registry (#590)
-
-```text
-passport_registry             (channel; environment, registrant, client id, keys, auto_since)
-passport_registration         (environment, item; identifier, status, registration id, problems)
-passport_registry_submission  (idempotency key, body, task, status, polls)
-```
-
-- An item has one registration per workspace and environment, whichever channel it is registered through.
-- The identifier is fixed when it is sent, as the registry cannot change it, and `/eu` keeps stating it.
-- Registrations refer to the record and item without a foreign key: the registry keeps them for good, so they outlive
-  a deleted battery.
-- A submission is stored with its exact body before it is sent. After a crash it is sent again with the same
-  idempotency key, for which the registry returns the first task.
 
 ## Identity (#9)
 

@@ -303,8 +303,6 @@ export type ServerConfig = {
   amazonApiUrl?: string | undefined;
   /** Replaces the Merchant API and the token endpoint of Google, for tests. */
   merchantApiUrl?: string | undefined;
-  /** Replaces the hosts of the EU registry of product passports, for tests. */
-  euRegistryUrl?: string | undefined;
   /** Unset when the audit log keeps changes for good. */
   auditRetentionDays?: number | undefined;
   spellCheck: SpellCheckConfig;
@@ -473,8 +471,6 @@ export const loadAmazonSandboxConfig = (env: Env) => {
 
 const loadMerchantApiUrl = (env: Env) =>
   env['GOOGLE_MERCHANT_API_URL']?.replace(/\/+$/, '') || undefined;
-
-const loadEuRegistryUrl = (env: Env) => env['EU_REGISTRY_URL']?.replace(/\/+$/, '') || undefined;
 
 /** How webhooks are delivered; read by the API server (tests, checks) and the job server. */
 export type WebhookConfig = {
@@ -726,7 +722,6 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     externalConnectors: loadExternalConnectorConfig(env),
     amazonApiUrl: loadAmazonApiUrl(env),
     merchantApiUrl: loadMerchantApiUrl(env),
-    euRegistryUrl: loadEuRegistryUrl(env),
     auditRetentionDays: loadAuditRetentionDays(env),
     spellCheck: loadSpellCheckConfig(env),
     email: loadEmailConfig(env),
@@ -773,7 +768,6 @@ export const loadJobServerConfig = (env: Env) => {
     externalConnectors: loadExternalConnectorConfig(env),
     amazonApiUrl: loadAmazonApiUrl(env),
     merchantApiUrl: loadMerchantApiUrl(env),
-    euRegistryUrl: loadEuRegistryUrl(env),
     spellCheck: loadSpellCheckConfig(env),
     email: loadEmailConfig(env),
     ai: loadAiConfig(env),

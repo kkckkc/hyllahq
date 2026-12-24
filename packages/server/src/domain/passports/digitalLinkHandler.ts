@@ -2,19 +2,22 @@ import { expandTarget, parseDigitalLinkPath } from '@hyllahq/api-types/gs1Digita
 import { defineHandler } from 'h3';
 import type { DatabaseAdapter } from '../../db/database';
 import { resolveDigitalLink } from './digitalLinkService';
-import { euPassportPath, passportPagePath } from './itemLinks';
-import { wantsPage } from './wantsPage';
 
 const PATH = /^\/api\/public\/dl\/([^/]+)\/([^/]+)(\/01\/.*)$/;
+
+/** The path of the passport page of a record. */
+const passportPagePath = (workspace: string, channel: string, record: string) =>
+  `/api/public/passport/${[workspace, channel, record].map(encodeURIComponent).join('/')}/page`;
 
 const notFound = () => new Response('Not found', { status: 404 });
 
 /**
  * Resolves a GS1 Digital Link of a public passport channel,
  * `/api/public/dl/{workspace}/{channel}/01/{gtin}[/10/{batch}][/21/{serial}]`, by redirecting to the
- * channel's target (its template, expanded) or to the passport page of the record or serial item. It is mounted
- * before authentication. On a channel that registers in the EU registry, the link of a serial item leads
- * to its passport in the format of the Commission unless the reader asks for HTML. Nothing says whether a GTIN is known other than the redirect itself.
+ * channel's target (its template, expanded) or to the passport page of the record. It is mounted
+ * before authentication. A batch or serial that the record does not hold is passed on to the target, for
+ * an external system to serve what is specific to it. Nothing says whether a GTIN is known other than
+ * the redirect itself.
  */
 export const createDigitalLinkHandler = (db: DatabaseAdapter) =>
   defineHandler(async event => {
@@ -34,29 +37,23 @@ export const createDigitalLinkHandler = (db: DatabaseAdapter) =>
     const found = await resolveDigitalLink(db, workspace, channel, link);
     if (found === null) return notFound();
 
-    const { record, item, passport } = found;
-    // The registry follows the link too, and can read neither the page nor what a target may be
-    const negotiated =
-      item !== undefined && (await db.passportRegistry.getRegistry(workspace, channel)) !== null;
+    const { record, passport } = found;
     const target =
-      negotiated && !wantsPage(event.req)
-        ? euPassportPath(workspace, channel, record, item)
-        : passport.target_template === null
-          ? passportPagePath(workspace, channel, record, item)
-          : expandTarget(passport.target_template, {
-              gtin: link.gtin,
-              batch: link.batch,
-              serial: link.serial,
-              record,
-              workspace,
-              channel
-            });
+      passport.target_template === null
+        ? passportPagePath(workspace, channel, record)
+        : expandTarget(passport.target_template, {
+            gtin: link.gtin,
+            batch: link.batch,
+            serial: link.serial,
+            record,
+            workspace,
+            channel
+          });
     return new Response(null, {
       status: 302,
       headers: {
         location: target,
-        'cache-control': 'public, max-age=300',
-        ...(negotiated ? { vary: 'accept' } : {})
+        'cache-control': 'public, max-age=300'
       }
     });
   });

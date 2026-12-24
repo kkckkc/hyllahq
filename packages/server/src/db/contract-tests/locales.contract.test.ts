@@ -158,7 +158,7 @@ for (const { driver, create, skip } of databases) {
       expect(await codeOf(db.locales.deleteLocale('default', 'sv-SE'))).toBe('foreign');
     });
 
-    it('counts the values of batches and serial items as use', async () => {
+    it('counts the values of records as use', async () => {
       await db.locales.createLocale(locale('en'));
       await db.locales.createLocale(locale('de'));
       for (const code of ['web', 'print']) {
@@ -209,35 +209,35 @@ for (const { driver, create, skip } of databases) {
         axis_key: null,
         status: 'draft'
       });
-      await db.lots.createLot({
-        ...base,
-        id: 'l1',
-        kind: 'batch',
+      const key = (localeCode: string, channel: string) => ({
+        workspace_id: 'default',
         entity_id: 'e1',
-        code: 'B-1',
-        parent_lot_id: null,
-        status: 'active'
+        attribute_id: 'a1',
+        locale: localeCode,
+        catalog: '',
+        channel,
+        source: 'ui',
+        state: 'active' as const
       });
       const setValue = (localeCode: string, channel: string) =>
-        db.lots.setValue(
-          'default',
-          {
-            lot_id: 'l1',
-            attribute_id: 'a1',
-            locale: localeCode,
-            channel,
-            value: 'x',
-            number: null
-          },
-          now
-        );
+        db.values.upsertCandidate({
+          ...key(localeCode, channel),
+          value: 'x',
+          number: null,
+          actor: null,
+          token: null,
+          job: null,
+          raw_ref: null,
+          source_locale: null,
+          source_sequence: null,
+          updated_at: now,
+          reviewed_by: null,
+          reviewed_at: null,
+          reviewed_over: null
+        });
 
-      expect(await db.lots.latestValueUpdate('default', ['l1'])).toBeNull();
       await setValue('', '');
       expect(await db.locales.isLocaleInUse('default', 'de')).toBe(false);
-      expect(await db.lots.latestValueUpdate('default', ['l1'])).toEqual(now);
-      expect(await db.lots.latestValueUpdate('default', [])).toBeNull();
-      expect(await db.lots.latestValueUpdate('other', ['l1'])).toBeNull();
       expect(await db.locales.isChannelInUse('default', 'web')).toBe(false);
 
       await setValue('de', '');
@@ -251,8 +251,8 @@ for (const { driver, create, skip } of databases) {
       expect(await db.locales.isChannelInUse('default', 'print')).toBe(false);
       expect(await db.locales.isChannelInUse('other', 'web')).toBe(false);
 
-      await db.lots.removeValue('default', 'l1', 'a1', 'de', '');
-      await db.lots.removeValue('default', 'l1', 'a1', '', 'web');
+      await db.values.deleteCandidate(key('de', ''));
+      await db.values.deleteCandidate(key('', 'web'));
       expect(await db.locales.isLocaleInUse('default', 'de')).toBe(false);
       expect(await db.locales.isChannelInUse('default', 'web')).toBe(false);
     });

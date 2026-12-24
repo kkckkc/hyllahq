@@ -6,7 +6,7 @@ import {
   CHEMICAL_SYMBOLS,
   CRITICAL_RAW_MATERIALS,
   optionsOf
-} from './euBattery/euCodes';
+} from './batteryCodes';
 
 /**
  * The data of a battery passport: Annex XIII of Regulation (EU) 2023/1542. Point 1 is public, with
@@ -29,8 +29,6 @@ export type BatteryAttribute = {
   type: AttributeType;
   config: Record<string, unknown>;
   localizable?: boolean;
-  /** Whether a battery or its batch can have a value of its own, in place of that of the model */
-  item?: boolean;
   needs: Record<BatteryCategory, Need>;
 };
 
@@ -43,11 +41,6 @@ export const BATTERY_FAMILIES: Record<BatteryCategory, { code: string; label: st
 };
 
 export const BATTERY_GROUP = { code: 'battery_passport', label: 'Battery passport' };
-/** What a serial item or batch carries, for the passport of an individual battery. */
-export const BATTERY_ITEM_GROUP = {
-  code: 'battery_passport_item',
-  label: 'Battery passport (individual batteries)'
-};
 export const BATTERY_EV_GROUP = {
   code: 'battery_passport_ev',
   label: 'Battery passport (electric vehicles)'
@@ -149,7 +142,6 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
     point: '1(a)',
     description: 'The town or region of the manufacturing plant.',
     ...text,
-    item: true,
     needs: REQUIRED
   },
   {
@@ -159,7 +151,6 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
     description: 'The two capital letters of the country of the manufacturing plant, such as SE.',
     type: 'text',
     config: { pattern: '^[A-Z]{2}$', pattern_message: 'Use two capital letters, such as SE' },
-    item: true,
     needs: REQUIRED
   },
   {
@@ -167,10 +158,9 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
     label: 'Date of manufacture',
     point: '1(a)',
     description:
-      'The month and year; use the first day of the month. Set it on each battery or its batch.',
+      'The month and year; use the first day of the month. Only for a record that stands for batteries made in the same month.',
     type: 'date',
     config: {},
-    item: true,
     needs: OPTIONAL
   },
   {

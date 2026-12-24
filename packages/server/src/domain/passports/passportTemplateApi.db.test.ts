@@ -143,25 +143,8 @@ describe('battery passport template', () => {
     expect((await applyTemplate()).applied).toBe(true);
     expect(await db.passports.getPassport('default', 'battery_dpp')).toMatchObject({
       public: false,
-      gtin_attribute: null,
-      serial_items: true
+      gtin_attribute: null
     });
-  });
-
-  it('lets batches and serial items carry the data of a battery, keeping what they had', async () => {
-    const mine = await create('attribute-groups', { code: 'mine', label: 'Mine' });
-    await db.lots.setKindGroups('default', 'serial', [mine]);
-    expect((await template('preview', input)).notes.join()).toContain('individual batteries');
-    expect(await db.lots.listKindGroups('default')).toHaveLength(1);
-    await applyTemplate();
-    await applyTemplate({ ...input, channel: { ...input.channel, code: 'battery_two' } });
-    const item = (await db.attributes.listGroups('default')).find(
-      ({ code }) => code === 'battery_passport_item'
-    )!.id;
-    expect(await db.lots.listKindGroups('default')).toEqual([
-      { kind: 'batch', group_ids: [item] },
-      { kind: 'serial', group_ids: [mine, item] }
-    ]);
   });
 
   it('applies nothing when the workspace changed after the preview', async () => {

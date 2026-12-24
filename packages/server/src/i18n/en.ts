@@ -37,10 +37,7 @@ export const en = {
   passport: {
     codeLabel: 'Some of this passport is only shown with an access code. Enter yours to see it.',
     codeOpen: 'Open',
-    codeRefused: 'The access code is not valid for this passport.',
-    serial: 'Serial number',
-    batch: 'Batch',
-    identifier: 'Unique identifier'
+    codeRefused: 'The access code is not valid for this passport.'
   },
   notification: {
     mentioned: '{{user}} mentioned you on {{record}}',

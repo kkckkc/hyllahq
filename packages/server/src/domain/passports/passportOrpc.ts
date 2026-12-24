@@ -6,15 +6,10 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit } from '../audit/auditService';
-import { requireRecordRight } from '../workspace/recordAccess';
 import type { ChannelPassportDb } from './db/passportDatabase';
-import { itemLinks } from './itemLinks';
-import { listItems } from './itemPassportService';
-import { publishedRecord } from './passportService';
-import { cannotRegister, type RegistryConfig } from './registry/registryService';
 import { newGrant, toPassportGrant } from './passportGrants';
 
-type Context = { db: DatabaseAdapter; event: AuthenticatedEvent; config: RegistryConfig };
+type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(passportContract).$context<Context>().use(enforceAccess);
 
@@ -27,8 +22,7 @@ const toSettings = (channel: string, passport: ChannelPassportDb | null): Passpo
     batch_attribute: passport?.batch_attribute ?? null,
     serial_attribute: passport?.serial_attribute ?? null,
     target_template: passport?.target_template ?? null
-  },
-  serial_items: passport?.serial_items ?? false
+  }
 });
 
 const settingsOf = async (db: DatabaseAdapter, workspace: string, channel: string) =>
@@ -61,61 +55,6 @@ const requireLinkAttributes = async (
 
 const router = base.router({
   passport: {
-    list: base.passport.list.handler(async ({ input, context }) => {
-      await requireWorkspace(context.db, input.workspace);
-      const passports = await context.db.passports.listPassports(input.workspace);
-      return passports.map(passport => toSettings(passport.channel_code, passport));
-    }),
-
-    items: base.passport.items.handler(async ({ input, context }) => {
-      const { db, event, config } = context;
-      const { workspace, record, after, limit } = input;
-      const channel = found(
-        await db.locales.getChannel(workspace, input.channel),
-        'Channel not found'
-      );
-      const passport = await db.passports.getPassport(workspace, input.channel);
-      if (!passport?.serial_items) {
-        throw new ORPCError('NOT_FOUND', { message: 'The channel has no passports of items' });
-      }
-      await requireRecordRight(db, event.context.access!, workspace, record, 'data.view', true);
-      found(await publishedRecord(db, channel, record), 'The channel does not publish the record');
-      const { items, next } = await listItems(db, workspace, record, { after, limit });
-      const links = await itemLinks(
-        db,
-        config.publicAppUrl ?? event.url.origin,
-        workspace,
-        passport,
-        record,
-        items
-      );
-      const registry = await db.passportRegistry.getRegistry(workspace, input.channel);
-      const registrations = new Map(
-        registry === null
-          ? []
-          : (
-              await db.passportRegistry.listItemRegistrations(
-                workspace,
-                registry.environment,
-                links.map(({ id }) => id)
-              )
-            ).map(registration => [registration.item_id, registration])
-      );
-      return {
-        items: links.map(link => {
-          const registration = registrations.get(link.id);
-          if (registration === undefined) return { ...link, registration: null };
-          const { status, registration_id, identifier, problems } = registration;
-          return { ...link, registration: { status, registration_id, identifier, problems } };
-        }),
-        next,
-        registry: registry && {
-          environment: registry.environment,
-          ready: cannotRegister(passport, registry, config) === null
-        }
-      };
-    }),
-
     get: base.passport.get.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       found(
@@ -133,26 +72,19 @@ const router = base.router({
       );
       const before = await settingsOf(context.db, workspace, channel);
       await requireLinkAttributes(context.db, workspace, input.digital_link);
-      if (input.serial_items && input.digital_link.serial_attribute !== null) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: 'With passports of serial items the serial is theirs, not that of an attribute'
-        });
-      }
       // A passport that is off is not public
       const after: PassportSettings = {
         channel,
         enabled: input.enabled,
         public: input.enabled && input.public,
-        digital_link: input.digital_link,
-        serial_items: input.enabled && input.serial_items
+        digital_link: input.digital_link
       };
       await context.db.core.transaction(async tx => {
         if (after.enabled) {
           await tx.passports.setPassport(workspace, {
             channel_code: channel,
             public: after.public,
-            ...after.digital_link,
-            serial_items: after.serial_items
+            ...after.digital_link
           });
         } else {
           await tx.passports.removePassport(workspace, channel);
@@ -249,9 +181,5 @@ const router = base.router({
   }
 });
 
-export const createPassportHandler = (db: DatabaseAdapter, config: RegistryConfig) =>
-  createOrpcHandler(router, event => ({
-    db,
-    config,
-    event: event as AuthenticatedEvent
-  }));
+export const createPassportHandler = (db: DatabaseAdapter) =>
+  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
