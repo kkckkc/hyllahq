@@ -679,7 +679,9 @@
     - @id:hh.catalog.product-signals
       A record with channel signals has a Signals tab: per channel, market and kind it shows the latest listing
       status, rating, number of reviews, search rank, return rate or content score, the change since the previous
-      report and a trend line for the last 30 days, with the variants below the record listed beside it. The record
+      report and a trend line for the last 30 days, with the variants below the record listed beside it. The trend
+      opens a larger chart, listing status included, for the last 30, 90 or 365 days or any range of dates, where each
+      reported value can be read with the pointer or the keyboard. The record
       list can be narrowed to the records whose latest signal in a channel is within a range or has a listing status,
       where a variant's signal counts for its record, and sorted by it, worst value first or last, with the worst value
       shown as a column. Saved views keep the signal filter.

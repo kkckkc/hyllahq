@@ -1,7 +1,8 @@
 import {
   isHigherWorse,
   type ListingStatus,
-  type SignalKind
+  type SignalKind,
+  type SignalSeries
 } from '@hyllahq/api-types/signalsContract';
 import { format, t } from '../i18n/i18n';
 import type { CatalogSearch } from './CatalogPage';
@@ -51,6 +52,18 @@ export const formatSignal = (kind: SignalKind, value: SignalValue) => {
     default:
       return format().number(value, { maximumFractionDigits: 1 });
   }
+};
+
+/** Says in words what a trend shows: how many reports, over which days and the latest. */
+export const trendLabel = (kind: SignalKind, points: SignalSeries['series']) => {
+  const latest = points.at(-1)!;
+  return t('signals.trendLabel', {
+    kind: kindLabel(kind),
+    count: points.length,
+    from: format().date(points[0]!.date),
+    to: format().date(latest.date),
+    latest: formatSignal(kind, latest.value)
+  });
 };
 
 /** How much a numeric value moved, and whether that is for the better. */

@@ -6,6 +6,7 @@ import {
   SIGNAL_SUMMARY_DEFAULT_DAYS,
   type SignalSeries
 } from '@hyllahq/api-types/signalsContract';
+import { Button } from '@hyllahq/components/Button';
 import {
   Table,
   TableBody,
@@ -15,10 +16,19 @@ import {
   TableRow
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { format, t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { formatChange, formatSignal, kindLabel, signalChange, statusLabel } from './signalFormat';
+import { SignalChartDialog } from './SignalChartDialog';
+import {
+  formatChange,
+  formatSignal,
+  kindLabel,
+  signalChange,
+  statusLabel,
+  trendLabel
+} from './signalFormat';
 import styles from './SignalsPanel.module.css';
 import { signalSummaryQuery } from './signalsQueries';
 import { Sparkline } from './Sparkline';
@@ -50,21 +60,34 @@ const Change = ({ series }: { series: SignalSeries }) => {
   );
 };
 
-const Trend = ({ series }: { series: SignalSeries }) => {
-  if (series.kind === 'listing_status') return null;
-  const values = series.series.map(point => point.value as number);
-  const first = series.series[0]!;
+/** The trend in small, which opens the chart. A listing status has no line, so it says so in text. */
+const Trend = ({
+  series,
+  place,
+  onOpen
+}: {
+  series: SignalSeries;
+  place: string;
+  onOpen: () => void;
+}) => {
+  const trend = trendLabel(series.kind, series.series);
   return (
-    <Sparkline
-      values={values}
-      label={t('signals.trendLabel', {
-        kind: kindLabel(series.kind),
-        count: values.length,
-        from: format().date(first.date),
-        to: format().date(series.latest.date),
-        latest: formatSignal(series.kind, series.latest.value)
-      })}
-    />
+    <Button
+      className={styles.trend}
+      variant="ghost"
+      tone="neutral"
+      size="sm"
+      aria-haspopup="dialog"
+      aria-label={t('signals.showChartOf', { place, trend })}
+      title={t('signals.showChart')}
+      onClick={onOpen}
+    >
+      {series.kind === 'listing_status' ? (
+        t('signals.showChart')
+      ) : (
+        <Sparkline values={series.series.map(point => point.value as number)} label={trend} />
+      )}
+    </Button>
   );
 };
 
@@ -83,6 +106,7 @@ export const SignalsPanel = ({
 }) => {
   const workspace = useWorkspaceId();
   const summary = useQuery(signalSummaryQuery(workspace, entityId, DAYS));
+  const [opened, setOpened] = useState<SignalSeries | null>(null);
   if (summary.isError) return <p className={styles.error}>{errorMessage(summary.error)}</p>;
   if (summary.data === undefined) return null;
   const items = summary.data.items;
@@ -97,7 +121,15 @@ export const SignalsPanel = ({
       ? t('signals.record')
       : variantLabel(item, treeItems, attributes);
   };
+  const localeLabel = (locale: string) => (locale === '' ? t('signals.wholeChannel') : locale);
   const withVariants = new Set(items.map(item => item.entity_id)).size > 1;
+  /** Which row a chart belongs to, beside its kind. */
+  const placeLabel = (series: SignalSeries) =>
+    [
+      ...(withVariants ? [recordLabel(series.entity_id)] : []),
+      channelLabel(series.channel),
+      localeLabel(series.locale)
+    ].join(' · ');
 
   return (
     <div className={styles.panel}>
@@ -121,9 +153,7 @@ export const SignalsPanel = ({
             >
               {withVariants && <TableCell>{recordLabel(series.entity_id)}</TableCell>}
               <TableCell>{channelLabel(series.channel)}</TableCell>
-              <TableCell>
-                {series.locale === '' ? t('signals.wholeChannel') : series.locale}
-              </TableCell>
+              <TableCell>{localeLabel(series.locale)}</TableCell>
               <TableCell>{kindLabel(series.kind)}</TableCell>
               <TableCell>
                 <span className={styles.value}>
@@ -135,12 +165,23 @@ export const SignalsPanel = ({
                 <Change series={series} />
               </TableCell>
               <TableCell>
-                <Trend series={series} />
+                <Trend
+                  series={series}
+                  place={placeLabel(series)}
+                  onOpen={() => setOpened(series)}
+                />
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      {opened !== null && (
+        <SignalChartDialog
+          series={opened}
+          description={placeLabel(opened)}
+          onClose={() => setOpened(null)}
+        />
+      )}
     </div>
   );
 };

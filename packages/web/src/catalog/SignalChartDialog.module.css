@@ -1,0 +1,36 @@
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.date {
+  width: 9.5rem;
+}
+
+/* As tall as the chart with its readout, so that the dialog keeps its height without one */
+.content {
+  min-height: 17.5rem;
+}
+
+.content[data-stale] {
+  opacity: 0.5;
+}
+
+.message,
+.error {
+  margin: 0;
+}
+
+.message {
+  color: var(--color-foreground-muted);
+}
+
+.error {
+  color: var(--color-danger-bg);
+}
