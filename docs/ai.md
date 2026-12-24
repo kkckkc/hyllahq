@@ -33,6 +33,9 @@ URL needs a key of its own, and must enter it again when the base URL or provide
 encrypted with AES-256-GCM. Changing `AI_ENCRYPTION_KEY` makes stored keys unreadable, and they have
 to be entered again.
 
+For development, `pnpm bootstrap` can store these settings in the demo workspace from the `DEMO_AI_*`
+values of `packages/server/.env.bootstrap` (see the [README](../README.md#getting-started)).
+
 The `openai` provider uses the Chat Completions API, which most compatible servers implement. To use
 a model on your own network, such as Ollama, set its base URL and allow private networks.
 

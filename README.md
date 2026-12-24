@@ -50,12 +50,32 @@ The full list is in the [feature map](feature-maps/hyllahq.md).
 ```bash
 pnpm install
 cp packages/server/.env.example packages/server/.env   # then set JWT_SECRET
-NODE_ENV=development pnpm bootstrap --username admin --password <password>
+cp packages/server/.env.bootstrap.example packages/server/.env.bootstrap   # then set ADMIN_PASSWORD
+NODE_ENV=development pnpm bootstrap
 pnpm dev
 ```
 
 Bootstrap resets the database, creates the platform administrator with the supplied credentials, and
 loads the demo workspace. Stop `pnpm dev` first and run bootstrap only against a development database.
+
+Both `pnpm bootstrap` and `create-admin` read `packages/server/.env.bootstrap` when it exists, or the
+file given with `--setup-file <path>`; `--no-setup-file` ignores it. It is ignored by git and takes
+these `KEY=value` settings:
+
+| Setting            | Option       | Notes                                                                  |
+| ------------------ | ------------ | ---------------------------------------------------------------------- |
+| `ADMIN_USERNAME`   | `--username` | Required                                                               |
+| `ADMIN_PASSWORD`   | `--password` | Required; 12+ characters with a number or symbol                       |
+| `ADMIN_EMAIL`      | `--email`    |                                                                        |
+| `DEMO_AI_PROVIDER` |              | `openai` or `openrouter`; required when another `DEMO_AI_` one is set  |
+| `DEMO_AI_MODEL`    |              | The provider's default when left out                                   |
+| `DEMO_AI_API_KEY`  |              | Stored encrypted; needs `AI_ENCRYPTION_KEY` in `packages/server/.env`  |
+| `DEMO_AI_BASE_URL` |              | An OpenAI-compatible endpoint; only for `openai`, and needs an API key |
+| `DEMO_AI_ENABLED`  |              | `true` (default) or `false`                                            |
+
+Options win over environment variables (including `packages/server/.env`), which win over the file.
+Bootstrap stores the AI settings in the demo workspace, as when they are saved under Settings → AI.
+Mistakes in the settings are reported before the database is reset.
 
 The demo includes 105 product models plus variants, brand and material records, Retail and Trade
 assortments, three category trees, and English and Swedish values. Four sample photos are available
@@ -533,6 +553,15 @@ docker compose -f docker-compose.deploy.yml --env-file .env.deploy up -d --build
 docker compose -f docker-compose.deploy.yml --env-file .env.deploy run --rm \
   -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD='<12+ characters, a number or symbol>' app \
   pnpm --filter @hyllahq/server create-admin
+```
+
+To keep the password out of the shell history, put `ADMIN_USERNAME` and `ADMIN_PASSWORD` in a file the
+container's user can read, and mount it instead of passing `-e`:
+
+```sh
+docker compose -f docker-compose.deploy.yml --env-file .env.deploy run --rm \
+  -v "$PWD/.env.bootstrap:/run/admin.env:ro" app \
+  pnpm --filter @hyllahq/server create-admin --setup-file /run/admin.env
 ```
 
 `create-admin` creates the first admin user and does nothing if a user already exists, so it is safe

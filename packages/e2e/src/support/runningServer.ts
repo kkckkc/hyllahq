@@ -94,7 +94,7 @@ export const startServer = async (
       : { SQLITE_PATH: join(directory, `${randomUUID()}.db`) })
   };
 
-  await run(['bootstrap', '--dataset', 'test'], env);
+  await run(['bootstrap', '--no-setup-file', '--dataset', 'test'], env);
 
   const child: ChildProcess = spawn('pnpm', ['start'], {
     cwd: serverDir,
