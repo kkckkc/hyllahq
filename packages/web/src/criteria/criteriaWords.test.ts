@@ -88,6 +88,22 @@ describe('criteriaWords', () => {
     ).toHaveLength(1);
   });
 
+  it('says where a signal is reported, also when that is the whole channel', () => {
+    const signal = (signal_locale?: string) =>
+      criteriaWords(
+        {
+          entity_type_id: 'p',
+          signal_channel: 'shop',
+          signal_kind: 'rating',
+          signal_max: 3,
+          signal_locale
+        },
+        names
+      )[1];
+    expect(signal('sv')).toBe(`${signal()} (locale sv)`);
+    expect(signal('')).toBe(`${signal()} (the whole channel)`);
+  });
+
   it('counts criteria it has no words for', () => {
     const later = { entity_type_id: 'p', something_new: true };
     expect(criteriaWords(later, names)).toHaveLength(2);

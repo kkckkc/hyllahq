@@ -78,3 +78,77 @@ test('pins, excludes and restores products on a smart category', async ({ page }
   await expect(page.getByText('By rule', { exact: true })).toBeVisible();
   await expect(page.getByText('Excluded from', { exact: true })).toBeHidden();
 });
+
+test('edits completeness, channel, translation and signal criteria', async ({ page }) => {
+  const unique = Date.now();
+  const base = '/api/workspaces/default';
+  const tree = `criteria_${unique}`;
+  const label = `Criteria ${unique}`;
+  const types = await page.request.get(`${base}/entity-types`);
+  await expect(types).toBeOK();
+  const type = ((await types.json()) as { id: string; can_be_categorized: boolean }[]).find(
+    one => one.can_be_categorized
+  )!;
+  const post = async (path: string, data: unknown) => {
+    const response = await page.request.post(`${base}${path}`, { data });
+    await expect(response).toBeOK();
+    return (await response.json()) as { id: string };
+  };
+  await post('/category-trees', { code: tree, label: tree, kind: 'channel' });
+  const category = await post(`/category-trees/${tree}/categories`, {
+    code: 'smart',
+    label,
+    rule: { entity_type_id: type.id }
+  });
+  await page.goto(`/default/category-trees/${tree}/${category.id}`);
+
+  const open = async () => {
+    await page.getByRole('button', { name: 'Edit criteria' }).click();
+    const dialog = page.getByRole('dialog', { name: `Criteria of ${label}` });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  const dialog = await open();
+  await dialog.getByLabel('In the range of channel').selectOption('web');
+  await dialog.getByLabel('Completeness for').selectOption('web|en');
+  await expect(dialog.getByText('Set a limit for this to count.')).toBeVisible();
+  await dialog.getByLabel('Incomplete only').check();
+  await dialog.getByLabel('Complete to at least, in percent').fill('20');
+  await dialog.getByLabel('Translation').selectOption('sv-SE');
+  await dialog.getByLabel('Signals of channel').selectOption('web');
+  await dialog.getByLabel('Signal', { exact: true }).selectOption('return_rate');
+  await dialog.getByLabel('Return rate At least').fill('5');
+  await dialog.getByLabel('Return rate At least').blur();
+  await dialog.getByLabel('Locale of the signal').selectOption('');
+
+  for (const words of [
+    'in the range of channel Web shop',
+    'completeness at least 20% for Web shop · English',
+    'completeness at most 99% for Web shop · English',
+    'with an outdated translation into Swedish (Sweden)',
+    /Return rate: from 5% \(the whole channel\)/
+  ]) {
+    await expect(dialog.getByText(words)).toBeVisible();
+  }
+  await expect(dialog.getByText('Set a limit for this to count.')).toBeHidden();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+
+  const again = await open();
+  await expect(again.getByLabel('In the range of channel')).toHaveValue('web');
+  await expect(again.getByLabel('Completeness for')).toHaveValue('web|en');
+  await expect(again.getByLabel('Incomplete only')).toBeChecked();
+  await expect(again.getByLabel('Complete to at least, in percent')).toHaveValue('20');
+  await expect(again.getByLabel('Translation')).toHaveValue('sv-SE');
+  await expect(again.getByLabel('Return rate At least')).toHaveValue('5');
+  await expect(again.getByLabel('Locale of the signal')).toHaveValue('');
+
+  await again.getByLabel('Signal', { exact: true }).selectOption('listing_status');
+  await again.getByLabel('Suppressed').check();
+  await expect(again.getByText(/Listing status: Suppressed/)).toBeVisible();
+
+  // Taking the channel away takes away what is about its signals
+  await again.getByLabel('Signals of channel').selectOption({ label: 'Not filtered' });
+  await expect(again.getByLabel('Signal', { exact: true })).toBeHidden();
+  await expect(again.getByText(/Listing status/)).toBeHidden();
+});

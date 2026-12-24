@@ -1111,6 +1111,202 @@ describe('smart categories', () => {
     expect((await smart('master', 'other', rule)).status).toBe(400);
   });
 
+  /** Members of a category now, after what the job does. */
+  const settledMembers = async (id: string) => {
+    await reconcileWorkspace(db, 'default');
+    return db.categories.listEntityIds('default', id);
+  };
+
+  const createLocales = async () => {
+    for (const code of ['en', 'sv']) {
+      await db.locales.createLocale({
+        workspace_id: 'default',
+        code,
+        label: code,
+        fallback_code: null,
+        enabled: true,
+        created_at: now
+      });
+    }
+  };
+
+  it('follows completeness, outdated translations and channel signals', async () => {
+    await createTree('master', 'master');
+    await createLocales();
+    const channel = await call('POST', `${base}/channels`, {
+      code: 'web',
+      label: 'Web',
+      locale_codes: ['en', 'sv']
+    });
+    expect(channel.status).toBe(201);
+    const [type] = await db.entities.listEntityTypes('default');
+    const create = async (code: string, criteria: Record<string, unknown>) => {
+      const response = await smart('master', code, { entity_type_id: type!.id, ...criteria });
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { id: string }).id;
+    };
+
+    const incomplete = await create('incomplete', {
+      completeness_channel: 'web',
+      completeness_locale: 'en',
+      completeness_max: 99
+    });
+    const score = (filled: number) =>
+      db.completeness.replaceForEntity('default', product, [
+        { channel: 'web', locale: 'en', required: 2, filled, missing: [] }
+      ]);
+    await score(1);
+    expect(await settledMembers(incomplete)).toEqual([product]);
+    await score(2);
+    expect(await settledMembers(incomplete)).toEqual([]);
+
+    const badlyRated = await create('badly_rated', {
+      signal_channel: 'web',
+      signal_kind: 'rating',
+      signal_max: 3
+    });
+    const rate = (date: string, value: number) =>
+      db.signals.upsertSignals([
+        {
+          workspace_id: 'default',
+          entity_id: product,
+          channel_code: 'web',
+          locale: '',
+          kind: 'rating',
+          date,
+          value_number: value,
+          value_text: null,
+          received_at: now
+        }
+      ]);
+    await rate('2026-03-01', 2);
+    expect(await settledMembers(badlyRated)).toEqual([product]);
+    await rate('2026-03-02', 4.5);
+    expect(await settledMembers(badlyRated)).toEqual([]);
+
+    const outdated = await create('outdated', { outdated_locale: 'sv' });
+    const group = (await (
+      await call('POST', `${base}/attribute-groups`, { code: 'texts', label: 'Texts' })
+    ).json()) as { id: string };
+    const used = await call('PATCH', `${base}/entity-types/${type!.id}`, {
+      base_group_ids: [group.id]
+    });
+    expect(used.status, await used.clone().text()).toBe(200);
+    const attribute = (await (
+      await call('POST', `${base}/attributes`, {
+        code: 'title',
+        label: 'Title',
+        type: 'text',
+        config: {},
+        localizable: true,
+        group_ids: [group.id]
+      })
+    ).json()) as { id: string };
+    const write = async (locale: string, value: string) => {
+      const path = `${base}/entities/${product}/values/${attribute.id}/${locale}/*/*`;
+      const response = await call('PUT', path, { value });
+      expect(response.status, await response.clone().text()).toBe(200);
+    };
+    await write('en', 'Chair');
+    // As a translation of the text as it is now
+    const [candidate] = await db.values.listCandidates('default', [product]);
+    const [version] = (
+      (await (await call('GET', `${base}/entities/${product}/history`)).json()) as {
+        items: { sequence: number }[];
+      }
+    ).items;
+    await db.values.upsertCandidate({
+      ...candidate!,
+      locale: 'sv',
+      value: 'Stol',
+      source_locale: 'en',
+      source_sequence: version!.sequence
+    });
+    expect(await settledMembers(outdated)).toEqual([]);
+    await write('en', 'Armchair');
+    expect(await settledMembers(outdated)).toEqual([product]);
+  });
+
+  it('brings its members to exports, and their coming and going to the history', async () => {
+    await createTree('master', 'master');
+    await createTree('site');
+    const [type] = await db.entities.listEntityTypes('default');
+    const { id } = (await (
+      await smart('master', 'live', { entity_type_id: type!.id, status: 'active' })
+    ).json()) as { id: string };
+    const shelf = await createCategory('site', 'shelf');
+    await call('PUT', `${base}/categories/${id}/navigation-mappings/site`, {
+      target_ids: [shelf.id]
+    });
+    const channel = await call('POST', `${base}/channels`, {
+      code: 'web',
+      label: 'Web',
+      category_trees: [{ tree_code: 'site', role: 'navigation' }],
+      requires_category: true
+    });
+    expect(channel.status).toBe(201);
+    const exported = async () =>
+      (await (await call('GET', `${base}/channels/web/export`)).json()) as unknown[];
+    const setStatus = async (status: 'draft' | 'active') =>
+      db.entities.updateEntity({ ...(await db.entities.getEntity('default', product))!, status });
+
+    expect(await exported()).toEqual([]);
+    await setStatus('active');
+    expect(await settledMembers(id)).toEqual([product]);
+    expect(await exported()).toMatchObject([
+      {
+        entity_id: product,
+        navigation_categories: [{ tree_code: 'site', code: 'shelf', path: ['shelf'] }]
+      }
+    ]);
+    await setStatus('draft');
+    expect(await settledMembers(id)).toEqual([]);
+    expect(await exported()).toEqual([]);
+
+    const history = (await (await call('GET', `${base}/entities/${product}/history`)).json()) as {
+      items: { sequence: number; source: string; actor: string | null }[];
+    };
+    expect(history.items).toMatchObject([
+      { source: 'rule', actor: null },
+      { source: 'rule', actor: null }
+    ]);
+    const changes = await Promise.all(
+      history.items.map(async ({ sequence }) => {
+        const response = await call('GET', `${base}/entities/${product}/history/${sequence}`);
+        return ((await response.json()) as { changes: unknown[] }).changes;
+      })
+    );
+    const state = { tree_code: 'master', code: 'live', label: 'live' };
+    // The latest first
+    expect(changes).toEqual([
+      [{ kind: 'category', target_key: id, old_value: state, new_value: null }],
+      [{ kind: 'category', target_key: id, old_value: null, new_value: state }]
+    ]);
+  });
+
+  it('previews no criteria about a locale the user cannot read', async () => {
+    await createLocales();
+    const [type] = await db.entities.listEntityTypes('default');
+    const user = (await db.auth.getUserByUsername('member'))!;
+    await db.workspaces.setMemberGrants(
+      'default',
+      user.id,
+      [{ role_id: 'viewer', catalogs: [], locales: ['en'], attribute_groups: [] }],
+      now
+    );
+    const preview = async (outdated_locale: string) =>
+      (
+        await call(
+          'POST',
+          `${base}/category-rule-preview`,
+          { rule: { entity_type_id: type!.id, outdated_locale } },
+          member
+        )
+      ).status;
+    expect(await preview('en')).toBe(200);
+    expect(await preview('sv')).toBe(403);
+  });
+
   it('refuses rules about categories or unknown types', async () => {
     await createTree('master', 'master');
     const [type] = await db.entities.listEntityTypes('default');

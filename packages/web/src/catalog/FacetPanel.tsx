@@ -15,11 +15,7 @@ import {
   MenuTrigger
 } from '@hyllahq/components/Menu';
 import { Input } from '@hyllahq/components/Input';
-import {
-  LISTING_STATUSES,
-  SIGNAL_KINDS,
-  type SignalKind
-} from '@hyllahq/api-types/signalsContract';
+import { SIGNAL_KINDS, type SignalKind } from '@hyllahq/api-types/signalsContract';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -42,7 +38,9 @@ import {
 } from './facetFilters';
 import { useFacetPreferences } from './facetPreferences';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
-import { kindLabel, statusLabel } from './signalFormat';
+import { Choice } from './Choice';
+import { SignalBounds } from './SignalBounds';
+import { kindLabel } from './signalFormat';
 import { NO_SIGNAL } from './signalSearch';
 
 const filterOfType = (attribute: Attribute) => findAttributeType(attribute.type)?.filter;
@@ -150,31 +148,6 @@ const Facet = ({
     </section>
   );
 };
-
-/** One value that can be chosen on its own: choosing it again takes it away. */
-const Choice = ({
-  label,
-  count,
-  chosen,
-  onChoose
-}: {
-  label: string;
-  /** Left out for a choice that is not counted */
-  count?: number;
-  chosen: boolean;
-  onChoose: (chosen: boolean) => void;
-}) => (
-  <button
-    type="button"
-    className={styles.value}
-    aria-pressed={chosen}
-    data-empty={count === 0 && !chosen}
-    onClick={() => onChoose(!chosen)}
-  >
-    <span className={styles.name}>{label}</span>
-    {count !== undefined && <span className={styles.count}>{format().number(count)}</span>}
-  </button>
-);
 
 const countOf = (values: readonly FacetValue[] | undefined, value: string) =>
   values?.find(candidate => candidate.value === value)?.count ?? 0;
@@ -497,7 +470,7 @@ export const scoringOf = (
 };
 
 /** A percentage; applied on Enter or when the box is left. */
-const AtLeast = ({
+export const AtLeast = ({
   value,
   onChange
 }: {
@@ -584,34 +557,6 @@ const SignalFilter = ({
   onChange: (next: Partial<CatalogSearch>) => void;
 }) => {
   const kind = search.signalKind;
-  // A return rate is typed as a percentage and kept as a share
-  const scale = kind === 'return_rate' ? 100 : 1;
-  const shown = (value: number | undefined) =>
-    value === undefined ? '' : toDecimalText(String(Math.round(value * scale * 1e6) / 1e6));
-  const applied = { min: shown(search.signalMin), max: shown(search.signalMax) };
-  const [typed, setTyped] = useState(applied);
-  useEffect(() => setTyped({ min: applied.min, max: applied.max }), [applied.min, applied.max]);
-  const read = (text: string) => {
-    const number = Number(fromDecimalText(text.trim()));
-    return text.trim() === '' || !Number.isFinite(number) ? undefined : number / scale;
-  };
-  const apply = () => {
-    if (typed.min === applied.min && typed.max === applied.max) return;
-    onChange({ signalMin: read(typed.min), signalMax: read(typed.max) });
-  };
-  const bound = (key: 'min' | 'max', label: string) => (
-    <Input
-      size="sm"
-      inputMode="decimal"
-      aria-label={`${kind === undefined ? '' : kindLabel(kind)} ${label}`}
-      placeholder={label}
-      value={typed[key]}
-      onChange={event => setTyped({ ...typed, [key]: event.target.value })}
-      onBlur={apply}
-      onKeyDown={event => event.key === 'Enter' && apply()}
-    />
-  );
-  const chosenStatuses = search.signalStatuses ?? [];
   // The signals are those of the channel picked in the header
   const channel = search.signalChannel ?? search.channel;
   if (channel === undefined) return <span className={styles.note}>{t('signals.pickChannel')}</span>;
@@ -650,42 +595,28 @@ const SignalFilter = ({
       </Select>
       {kind !== undefined && (
         <>
-          {kind === 'listing_status' ? (
+          <SignalBounds
+            kind={kind}
+            statuses={search.signalStatuses}
+            min={search.signalMin}
+            max={search.signalMax}
+            onChange={({ statuses, min, max }) =>
+              onChange({ signalStatuses: statuses, signalMin: min, signalMax: max })
+            }
+          />
+          {kind !== 'listing_status' && (
             <div className={styles.values}>
-              {LISTING_STATUSES.map(status => (
-                <Choice
-                  key={status}
-                  label={statusLabel(status)}
-                  chosen={chosenStatuses.includes(status)}
-                  onChoose={chosen => {
-                    const next = chosen
-                      ? [...chosenStatuses, status]
-                      : chosenStatuses.filter(one => one !== status);
-                    onChange({ signalStatuses: next.length === 0 ? undefined : next });
-                  }}
-                />
-              ))}
+              <Choice
+                label={t('signals.sortLowest')}
+                chosen={search.signalSort === 'asc'}
+                onChoose={chosen => onChange({ signalSort: chosen ? 'asc' : undefined })}
+              />
+              <Choice
+                label={t('signals.sortHighest')}
+                chosen={search.signalSort === 'desc'}
+                onChoose={chosen => onChange({ signalSort: chosen ? 'desc' : undefined })}
+              />
             </div>
-          ) : (
-            <>
-              <div className={styles.range}>
-                {bound('min', t('signals.atLeast'))}
-                {bound('max', t('signals.atMost'))}
-                {kind === 'return_rate' && <span className={styles.count}>%</span>}
-              </div>
-              <div className={styles.values}>
-                <Choice
-                  label={t('signals.sortLowest')}
-                  chosen={search.signalSort === 'asc'}
-                  onChoose={chosen => onChange({ signalSort: chosen ? 'asc' : undefined })}
-                />
-                <Choice
-                  label={t('signals.sortHighest')}
-                  chosen={search.signalSort === 'desc'}
-                  onChoose={chosen => onChange({ signalSort: chosen ? 'desc' : undefined })}
-                />
-              </div>
-            </>
           )}
           <p className={styles.note}>{t('signals.filterNote')}</p>
         </>
