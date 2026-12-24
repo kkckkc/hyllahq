@@ -239,9 +239,56 @@ export const generateContentOptionsSchema = z.object({
   locale: z.string().min(1),
   kinds: z.array(contentKindSchema).min(1).max(3),
   instructions: z.string().max(2000).nullable().default(null),
-  missing_only: z.boolean().default(true)
+  missing_only: z.boolean().default(true),
+  fill: z
+    .object({
+      keep_fallbacks: z
+        .boolean()
+        .default(false)
+        .describe(
+          'Whether a value shown through a fallback or from a parent counts as a value, instead of only one set for the channel and locale'
+        )
+    })
+    .nullable()
+    .default(null)
+    .describe(
+      'Only fills empty values, whatever missing_only says, and leaves out those with an open AI suggestion. Refused when nothing is empty'
+    )
 });
 export type GenerateContentOptions = z.infer<typeof generateContentOptionsSchema>;
+
+/** The most values one sample of generated content holds. */
+export const AI_CONTENT_SAMPLE_SIZE = 3;
+
+const contentFillShape = {
+  selection: bulkSelectionSchema,
+  channel: z.string().min(1),
+  locale: z.string().min(1),
+  keep_fallbacks: z.boolean().default(false).describe('As in the fill option of generating content')
+};
+
+export const contentCountSchema = z.object({
+  kind: contentKindSchema,
+  attribute_id: z.string(),
+  empty: z.number().int().describe('Values that filling generates'),
+  awaiting_review: z.number().int().describe('Empty values with an open AI suggestion'),
+  unavailable: z
+    .number()
+    .int()
+    .describe('Records that do not take the value, or where the caller may not change it')
+});
+export type ContentCount = z.infer<typeof contentCountSchema>;
+
+export const contentSampleSchema = z.object({
+  entity_id: z.string(),
+  title: z.string(),
+  kind: contentKindSchema,
+  attribute_id: z.string(),
+  before: z.unknown().describe('What is shown through a fallback; null for nothing'),
+  value: z.unknown().describe('The generated value; null when it failed'),
+  error: z.string().nullable()
+});
+export type ContentSample = z.infer<typeof contentSampleSchema>;
 
 /** The job types of reading files; followed on the Jobs page as bulk actions. */
 export const AI_EXTRACT_JOB_TYPE = 'bulk.ai_extract';
@@ -420,6 +467,37 @@ export const aiContract = {
         })
       )
       .output(transferRunSchema),
+    countContent: oc
+      .meta(access({ capability: 'data.edit', proposes: true }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/ai/generate-content/count',
+        description:
+          'Counts the empty values of each content type configured for the channel in the selected records'
+      })
+      .input(workspaceParam.extend(contentFillShape))
+      .output(z.object({ items: z.array(contentCountSchema) })),
+    sampleContent: oc
+      .meta(access({ capability: 'data.edit', proposes: true }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/ai/generate-content/sample',
+        description:
+          'Generates content for a few of the empty values of the selected records, without storing anything'
+      })
+      .input(
+        workspaceParam.extend({
+          ...contentFillShape,
+          kinds: z.array(contentKindSchema).min(1).max(3),
+          offset: z.number().int().min(0).default(0)
+        })
+      )
+      .output(
+        z.object({
+          items: z.array(contentSampleSchema),
+          next_offset: z.number().int().describe('The offset that samples other records')
+        })
+      ),
     classify: oc
       .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({

@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { AiProposal, AiClassification } from '../../api-types/src/aiContract';
+import type {
+  AiClassification,
+  AiProposal,
+  ContentCount,
+  ContentSample
+} from '../../api-types/src/aiContract';
 import { createApp } from '@hyllahq/server/app';
 import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
 import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
@@ -32,6 +37,8 @@ let typeId: string;
 let nameId: string;
 let records: Record<string, string>;
 let asked: string[];
+/** Answers the requests of the app itself instead of `model`, when set. */
+let contentModel: ((request: ModelRequest) => Promise<string>) | null;
 
 type Run = {
   id: string;
@@ -122,6 +129,7 @@ const proposals = async () =>
 
 beforeEach(async () => {
   asked = [];
+  contentModel = null;
   db = await createTestDatabase();
   await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
   app = createApp({
@@ -130,7 +138,7 @@ beforeEach(async () => {
     config,
     authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
     tokenService: createJwtTokenService(config.jwt),
-    aiModel: model
+    aiModel: request => (contentModel ?? model)(request)
   });
   cookie = await login('admin');
   typeId = (
@@ -426,5 +434,113 @@ describe('generating channel content', () => {
       }
     ]);
     expect(await contentProposals()).toHaveLength(1);
+  });
+
+  const target = (ids = Object.values(records)) => ({
+    selection: { entity_type_id: typeId, ids },
+    channel: 'web',
+    locale: 'en'
+  });
+  const count = async (body: object = {}) =>
+    (
+      await json<{ items: ContentCount[] }>(
+        call('POST', `${base}/ai/generate-content/count`, { ...target(), ...body })
+      )
+    ).items;
+  const attributeOf = async (code: string) =>
+    (await db.attributes.listAttributes('default', false)).find(item => item.code === code)!.id;
+  const type = async (record: string, code: string, value: string, channel = 'web') =>
+    json(
+      call(
+        'PUT',
+        `${base}/entities/${records[record]}/values/${await attributeOf(code)}/en/*/${channel}`,
+        { value }
+      )
+    );
+  const startFill = (kinds: string[], fill: object = {}) =>
+    call('POST', `${base}/ai/generate-content`, { ...target(), kinds, fill });
+  const runFill = () =>
+    runJobs(
+      createGenerateContentJob(db, {
+        config: config.ai,
+        model: generationModel,
+        storage: createMemoryStorage()
+      })
+    );
+
+  it('fills as many empty values as it counted, and leaves the rest alone', async () => {
+    await type('Boot', 'generation_title', 'Typed');
+    expect(await count()).toMatchObject([
+      { kind: 'title', empty: 2, awaiting_review: 0, unavailable: 0 },
+      { kind: 'description', empty: 3 },
+      { kind: 'bullets', empty: 3 }
+    ]);
+    const started = await json<Run>(startFill(['description', 'bullets']));
+    await runFill();
+    const finished = await json<Run>(call('GET', `${base}/transfers/runs/${started.id}`));
+    expect(finished.progress).toMatchObject({ total: 3, done: 3 });
+    const made = await contentProposals();
+    const failed = 6 - made.length;
+    const after = await count();
+    expect(after.reduce((sum, item) => sum + item.awaiting_review, 0)).toBe(made.length);
+    expect(after[1]!.empty + after[2]!.empty).toBe(failed);
+
+    // Only Sneaker and Broken lack a title
+    await json(startFill(['title']));
+    await runFill();
+    expect(
+      (await contentProposals()).filter(item => item.attribute.code === 'generation_title')
+    ).toMatchObject([{ entity: { id: records['Sneaker'] } }]);
+  });
+
+  it('keeps what is typed or suggested after the run was started', async () => {
+    await json(startFill(['title']));
+    await type('Boot', 'generation_title', 'Typed');
+    await runFill();
+    const titles = await contentProposals();
+    expect(titles.map(item => item.entity.id)).toEqual([records['Sneaker']]);
+    const before = titles[0]!.id;
+    expect((await startFill(['title'])).status).toBe(200);
+    await runFill();
+    expect((await contentProposals()).map(item => item.id)).toEqual([before]);
+  });
+
+  it('refuses to start when nothing is empty', async () => {
+    for (const name of Object.keys(records)) await type(name, 'generation_title', 'Typed');
+    expect((await startFill(['title'])).status).toBe(400);
+  });
+
+  it('counts a value shown through a fallback as asked', async () => {
+    await type('Boot', 'generation_title', 'Shared', '*');
+    expect((await count())[0]).toMatchObject({ empty: 3 });
+    expect((await count({ keep_fallbacks: true }))[0]).toMatchObject({ empty: 2 });
+  });
+
+  it('samples other records each time without storing anything', async () => {
+    const extra = await json<{ id: string }>(
+      call('POST', `${base}/entities`, { entity_type_id: typeId })
+    );
+    contentModel = generationModel;
+    const ids = [...Object.values(records), extra.id];
+    const sample = (offset: number) =>
+      json<{ items: ContentSample[]; next_offset: number }>(
+        call('POST', `${base}/ai/generate-content/sample`, {
+          ...target(ids),
+          kinds: ['title'],
+          offset
+        })
+      );
+    const first = await sample(0);
+    expect(first.items).toHaveLength(3);
+    const second = await sample(first.next_offset);
+    expect(new Set([...first.items, ...second.items].map(item => item.entity_id)).size).toBe(4);
+    for (const item of [...first.items, ...second.items]) {
+      expect(item).toMatchObject(
+        item.entity_id === records['Broken']
+          ? { title: 'Broken', value: null, error: expect.stringContaining('length') }
+          : { value: 'Generated', error: null }
+      );
+    }
+    expect(await contentProposals()).toEqual([]);
   });
 });

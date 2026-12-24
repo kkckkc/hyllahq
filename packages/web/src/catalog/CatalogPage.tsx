@@ -55,8 +55,8 @@ import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
 import { BulkActionDialog } from './bulk/BulkActionDialog';
 import { channelScope } from './contentScope';
-import { BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
-import { GenerateContentDialog, hasContentGeneration } from '../ai/GenerateContentDialog';
+import { useCanGenerateContent } from '../ai/contentGeneration';
+import { GenerateContentDialog } from '../ai/GenerateContentDialog';
 import { aiStatusQuery } from '../ai/aiQueries';
 import { ClassifyManyDialog } from '../ai/ClassifyManyDialog';
 import { ExtractDialog } from '../ai/ExtractDialog';
@@ -295,9 +295,7 @@ export const CatalogPage = ({
   const [extractOpen, setExtractOpen] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
   const providers = useQuery(aiStatusQuery(workspace)).data?.providers ?? [];
-  const canGenerate =
-    providers.some(provider => provider.code === BUILT_IN_AI_PROVIDER) &&
-    (channels.data ?? []).some(hasContentGeneration);
+  const canGenerate = useCanGenerateContent();
   const canClassify = providers.some(provider => provider.classifies);
   const [taskSelection, setTaskSelection] = useState<TaskSelection>();
   const [releaseOpen, setReleaseOpen] = useState(false);

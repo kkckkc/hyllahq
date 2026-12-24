@@ -1,4 +1,4 @@
-import { CONTENT_KINDS, type ContentKind, type Channel } from '@hyllahq/api-types/channelsContract';
+import { CONTENT_KINDS, type ContentKind } from '@hyllahq/api-types/channelsContract';
 import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
 import {
   Dialog,
@@ -21,9 +21,7 @@ import { api } from '../lib/apiClient';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './Ai.module.css';
-
-export const hasContentGeneration = (channel: Channel) =>
-  CONTENT_KINDS.some(kind => channel.content_generation?.[kind] != null);
+import { hasContentGeneration } from './contentGeneration';
 
 export const GenerateContentDialog = ({
   selection,

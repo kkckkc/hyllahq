@@ -9,6 +9,7 @@ import {
   AI_USAGE_DAYS,
   AI_EXTRACT_JOB_TYPE,
   AI_TAG_JOB_TYPE,
+  AI_CONTENT_SAMPLE_SIZE,
   AI_GENERATE_CONTENT_JOB_TYPE,
   BUILT_IN_AI_PROVIDER,
   AI_MODEL_PROVIDERS,
@@ -29,6 +30,15 @@ import {
   reviewClassification,
   suggestClassification
 } from '../aiSuggestions/classificationService';
+import { CONTENT_KINDS, type ContentKind } from '@hyllahq/api-types/channelsContract';
+import { contentInstructions, contentValue } from '../aiSuggestions/contentGeneration';
+import {
+  contentAttribute,
+  type ContentState,
+  createContentPlanner,
+  emptyKinds
+} from '../aiSuggestions/contentPlan';
+import { recordNames } from '../bulkActions/runRecords';
 import { generateContentPayloadSchema } from '../aiSuggestions/generateContentJob';
 import { classifyPayloadSchema } from '../aiSuggestions/classifyJob';
 import { extractPayloadSchema } from '../aiSuggestions/extractJob';
@@ -46,7 +56,7 @@ import { enqueueJob } from '../jobs/enqueueJob';
 import { english } from '../../i18n/translator';
 import { reachAtStart } from '../transfers/runAuthority';
 import { describeRun } from '../transfers/transfersOrpc';
-import { reviewProposal, SuggestionStaleError } from '../aiSuggestions/suggestionService';
+import { askValue, reviewProposal, SuggestionStaleError } from '../aiSuggestions/suggestionService';
 import { toApi } from '../values/valuesOrpc';
 import { readTitles } from '../variants/variantTree';
 import {
@@ -95,6 +105,34 @@ const orBadRequest = <T>(run: () => T): T => {
   } catch (error) {
     throw error instanceof AiConfigError ? badRequest(error.message) : error;
   }
+};
+
+/** The channel, its content settings and the model to generate with, or why that is not possible. */
+const contentTarget = async (
+  context: Context,
+  workspace: string,
+  channelCode: string,
+  locale: string,
+  kinds: readonly ContentKind[] = []
+) => {
+  const { db } = context;
+  await requireWorkspace(db, workspace);
+  const channel = found(await db.locales.getChannel(workspace, channelCode), 'Channel not found');
+  const generation = channel.content_generation;
+  if (!generation || kinds.some(kind => generation[kind] === null)) {
+    throw badRequest('Configure the selected content types on the channel first');
+  }
+  if (
+    !channel.locale_codes.includes(locale) ||
+    !(await db.locales.getLocale(workspace, locale))?.enabled
+  ) {
+    throw badRequest('Select an enabled locale of the channel');
+  }
+  const provider = (await availableProviders(db, workspace, context)).find(
+    candidate => candidate.code === BUILT_IN_AI_PROVIDER
+  );
+  if (!provider) throw badRequest('The AI model is unavailable');
+  return { channel, generation, provider };
 };
 
 const toApiConfig = (stored: AiConfigDb | null, config: AiConfig) => ({
@@ -614,31 +652,23 @@ const router = base.router({
     }),
 
     generateContent: ai.generateContent.handler(async ({ input, context }) => {
-      const { workspace, channel, locale, kinds, instructions, missing_only } = input;
-      await requireWorkspace(context.db, workspace);
-      const selectedChannel = found(
-        await context.db.locales.getChannel(workspace, channel),
-        'Channel not found'
-      );
-      const generation = selectedChannel.content_generation;
-      if (!generation || kinds.some(kind => generation[kind] === null)) {
-        throw badRequest('Configure the selected content types on the channel first');
-      }
-      if (
-        !selectedChannel.locale_codes.includes(locale) ||
-        !(await context.db.locales.getLocale(workspace, locale))?.enabled
-      ) {
-        throw badRequest('Select an enabled locale of the channel');
-      }
-      if (
-        !(await availableProviders(context.db, workspace, context)).some(
-          provider => provider.code === BUILT_IN_AI_PROVIDER
-        )
-      ) {
-        throw badRequest('The AI model is unavailable');
-      }
+      const { workspace, channel, locale, instructions, missing_only, fill } = input;
+      const kinds = [...new Set(input.kinds)];
+      const target = await contentTarget(context, workspace, channel, locale, kinds);
       const access = context.event.context.access!;
-      const ids = await resolveSelection(context.db, access, workspace, input.selection);
+      let ids = await resolveSelection(context.db, access, workspace, input.selection);
+      if (fill) {
+        const planner = await createContentPlanner(context.db, access, workspace, {
+          ...target,
+          locale,
+          kinds,
+          keepFallbacks: fill.keep_fallbacks
+        });
+        ids = (await planner.plan(ids))
+          .filter(plan => emptyKinds(plan, kinds).length > 0)
+          .map(plan => plan.entityId);
+        if (ids.length === 0) throw badRequest('There are no empty values to fill');
+      }
       const labelParts = { action: { type: 'ai_generate_content' as const }, records: ids.length };
       const run = await enqueueJob(
         context.db,
@@ -651,10 +681,11 @@ const router = base.router({
           ids,
           channel,
           locale,
-          kinds: [...new Set(kinds)],
+          kinds,
           instructions,
           missing_only,
-          generation,
+          fill,
+          generation: target.generation,
           label: bulkLabelText(labelParts, english),
           labelParts,
           reach: reachAtStart(access, 'bulk'),
@@ -664,6 +695,107 @@ const router = base.router({
         { workspaceId: workspace, createdBy: context.event.context.user.id }
       );
       return describeRun(context, run);
+    }),
+
+    countContent: ai.countContent.handler(async ({ input, context }) => {
+      const { workspace, channel, locale } = input;
+      const target = await contentTarget(context, workspace, channel, locale);
+      const kinds = CONTENT_KINDS.filter(kind => target.generation[kind] !== null);
+      const access = context.event.context.access!;
+      const ids = await resolveSelection(context.db, access, workspace, input.selection);
+      const planner = await createContentPlanner(context.db, access, workspace, {
+        ...target,
+        locale,
+        kinds,
+        keepFallbacks: input.keep_fallbacks
+      });
+      const plans = await planner.plan(ids);
+      const attributes = await context.db.attributes.listAttributes(workspace, false);
+      return {
+        items: kinds.flatMap(kind => {
+          const attribute = contentAttribute(attributes, target.generation, kind);
+          if (!attribute) return [];
+          const count = (state: ContentState) =>
+            plans.filter(plan => plan.states[kind] === state).length;
+          return {
+            kind,
+            attribute_id: attribute.id,
+            empty: count('empty'),
+            awaiting_review: count('awaiting_review'),
+            unavailable: count('unavailable')
+          };
+        })
+      };
+    }),
+
+    sampleContent: ai.sampleContent.handler(async ({ input, context }) => {
+      const { workspace, channel, locale, offset } = input;
+      const { db } = context;
+      const kinds = [...new Set(input.kinds)];
+      const { provider, ...target } = await contentTarget(
+        context,
+        workspace,
+        channel,
+        locale,
+        kinds
+      );
+      const access = context.event.context.access!;
+      const ids = await resolveSelection(db, access, workspace, input.selection);
+      const planner = await createContentPlanner(db, access, workspace, {
+        ...target,
+        locale,
+        kinds,
+        keepFallbacks: input.keep_fallbacks
+      });
+      const plans = (await planner.plan(ids)).filter(plan => emptyKinds(plan, kinds).length > 0);
+      const size = Math.min(AI_CONTENT_SAMPLE_SIZE, plans.length);
+      const round = Math.floor(offset / AI_CONTENT_SAMPLE_SIZE);
+      const picked = Array.from({ length: size }, (_, index) => {
+        const plan = plans[(offset + index) % plans.length]!;
+        const empty = emptyKinds(plan, kinds);
+        // Another kind for each row, and for a record that comes back in a later sample
+        return { plan, kind: empty[(index + round) % empty.length]! };
+      });
+      const sampled = picked.map(({ plan }) => plan.entityId);
+      const [attributes, nameOf, reaches] = await Promise.all([
+        db.attributes.listAttributes(workspace, false),
+        recordNames(db, access, workspace, sampled),
+        valueReachesOf(db, access, workspace, sampled)
+      ]);
+      const items = await Promise.all(
+        picked.map(async ({ plan, kind }) => {
+          const attribute = contentAttribute(attributes, target.generation, kind)!;
+          const row = {
+            entity_id: plan.entityId,
+            title: nameOf(plan.entityId),
+            kind,
+            attribute_id: attribute.id,
+            before: plan.shown[kind] ?? null
+          };
+          try {
+            const { value } = await askValue(
+              db,
+              { workspaceId: workspace, actor: context.event.context.user.id },
+              provider,
+              attribute,
+              { entityId: plan.entityId, attributeId: attribute.id, locale, channel },
+              {
+                instructions: contentInstructions(target.generation, kind, null),
+                readable: reaches(plan.entityId),
+                timeoutMs: context.config.timeoutMs,
+                transform: raw =>
+                  contentValue(target.generation, kind, raw, attribute.type === 'rich_text')
+              }
+            );
+            return { ...row, value, error: null };
+          } catch (error) {
+            const answer = suggestionHttpError(error);
+            if (!(answer instanceof ORPCError)) throw error;
+            return { ...row, value: null, error: answer.message };
+          }
+        })
+      );
+      return { items, next_offset: offset + AI_CONTENT_SAMPLE_SIZE };
     }),
 
     classify: ai.classify.handler(async ({ input, context }) => {

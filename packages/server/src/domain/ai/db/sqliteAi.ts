@@ -167,6 +167,21 @@ export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
     );
   }
 
+  async listOpenProposalEntityIds(
+    workspaceId: string,
+    value: Omit<AiProposalKey, 'workspace_id' | 'entity_id' | 'provider'>,
+    entityIds: readonly string[]
+  ) {
+    if (entityIds.length === 0) return [];
+    return this.all(
+      `SELECT DISTINCT entity_id FROM ai_proposal
+       WHERE workspace_id = ? AND status = 'proposed' AND attribute_id = ? AND locale = ?
+         AND catalog = ? AND channel = ? AND entity_id IN (${entityIds.map(() => '?').join(', ')})`,
+      [workspaceId, value.attribute_id, value.locale, value.catalog, value.channel, ...entityIds],
+      row => String(row['entity_id'])
+    );
+  }
+
   async closeProposal(
     workspaceId: string,
     id: string,

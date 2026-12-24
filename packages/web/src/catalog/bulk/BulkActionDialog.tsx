@@ -21,7 +21,6 @@ import {
 } from '@hyllahq/components/Dialog';
 import { DialogCancel, DialogConfirm, DialogSecondary } from '@hyllahq/components/DialogButtons';
 import { Input } from '@hyllahq/components/Input';
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -31,7 +30,10 @@ import { localesQuery } from '../../locales/localeQueries';
 import { api } from '../../lib/apiClient';
 import { transfersKey } from '../../transfers/transferQueries';
 import { useWorkspaceId } from '../../workspaces/currentWorkspace';
+import { useCanGenerateContent } from '../../ai/contentGeneration';
 import { ValueInput } from '../ValueInput';
+import { AiFillPanel } from './AiFillPanel';
+import { Choice, isEmpty, textOf } from './BulkFields';
 import {
   actionOf,
   appliesTo,
@@ -46,7 +48,9 @@ import { changeText, SKIP_LABELS } from './bulkText';
 
 const EVERY = 'every';
 
-const TABS: { type: BulkActionType; label: string }[] = [
+type Tab = BulkActionType | 'ai_fill';
+
+const TABS: { type: Tab; label: string }[] = [
   {
     type: 'set',
     get label() {
@@ -57,6 +61,12 @@ const TABS: { type: BulkActionType; label: string }[] = [
     type: 'find_replace',
     get label() {
       return t('catalog.findReplace');
+    }
+  },
+  {
+    type: 'ai_fill',
+    get label() {
+      return t('ai.fillEmpty');
     }
   }
 ];
@@ -88,6 +98,9 @@ export const BulkActionDialog = ({
   const catalogs = useQuery(catalogsQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
   const [draft, setDraft] = useState<BulkDraft>(emptyDraft);
+  const [aiFill, setAiFill] = useState(false);
+  const [started, setStarted] = useState<{ id: string; name: string }>();
+  const canGenerate = useCanGenerateContent();
 
   const attributes = (attributesResult.data ?? []).filter(attribute =>
     appliesTo(attribute, entityTypeId)
@@ -108,7 +121,10 @@ export const BulkActionDialog = ({
   const start = useMutation({
     mutationFn: (started: BulkActionInput) =>
       api.bulkActions.start({ workspace, selection, action: started }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: transfersKey(workspace) })
+    onSuccess: run => {
+      setStarted(run);
+      return queryClient.invalidateQueries({ queryKey: transfersKey(workspace) });
+    }
   });
   const shown =
     preview.data && preview.data.of === JSON.stringify(action) ? preview.data.result : null;
@@ -139,45 +155,63 @@ export const BulkActionDialog = ({
     );
   const error = preview.error ?? start.error;
 
+  const tabs = (
+    <fieldset className={styles.tabs} aria-label={t('common.action')}>
+      {TABS.filter(tab => tab.type !== 'ai_fill' || canGenerate).map(({ type, label }) => (
+        <button
+          key={type}
+          type="button"
+          className={styles.tab}
+          aria-pressed={aiFill ? type === 'ai_fill' : draft.type === type}
+          onClick={() => {
+            setAiFill(type === 'ai_fill');
+            if (type !== 'ai_fill') change({ type });
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </fieldset>
+  );
+
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent size="lg" className={styles.wide}>
         <DialogHeader>
           <DialogTitle>{t('catalog.bulkAction')}</DialogTitle>
           <span className={styles.muted}>
-            {t('catalog.bulkActionContext', { selection: selectionLabel, place: placeText })}
+            {aiFill
+              ? selectionLabel
+              : t('catalog.bulkActionContext', { selection: selectionLabel, place: placeText })}
           </span>
         </DialogHeader>
-        {start.data ? (
+        {started ? (
           <>
             <DialogBody>
               <p role="status">
-                {rich(t('catalog.runsInBackground'), { name: <strong>{start.data.name}</strong> })}
+                {rich(t('catalog.runsInBackground'), { name: <strong>{started.name}</strong> })}
               </p>
             </DialogBody>
             <DialogActions>
               <DialogCancel onClick={onClose}>{t('common.close')}</DialogCancel>
-              <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: start.data.id }}>
+              <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: started.id }}>
                 <DialogConfirm>{t('catalog.openInJobs')}</DialogConfirm>
               </Link>
             </DialogActions>
           </>
+        ) : aiFill ? (
+          <AiFillPanel
+            tabs={tabs}
+            selection={selection}
+            initialChannel={scope?.channel}
+            initialLocale={locale}
+            onStarted={setStarted}
+            onClose={onClose}
+          />
         ) : (
           <>
             <DialogBody className={styles.body}>
-              <fieldset className={styles.tabs} aria-label={t('common.action')}>
-                {TABS.map(tab => (
-                  <button
-                    key={tab.type}
-                    type="button"
-                    className={styles.tab}
-                    aria-pressed={draft.type === tab.type}
-                    onClick={() => change({ type: tab.type })}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </fieldset>
+              {tabs}
 
               <div className={styles.fields}>
                 {draft.type === 'find_replace' ? (
@@ -417,36 +451,3 @@ export const BulkActionDialog = ({
     </Dialog>
   );
 };
-
-const isEmpty = (value: unknown) => value === null || value === undefined || value === '';
-
-const textOf = (value: unknown) => {
-  if (isEmpty(value)) return '—';
-  return typeof value === 'object' ? JSON.stringify(value) : String(value);
-};
-
-const Choice = ({
-  label,
-  value,
-  items,
-  onChange
-}: {
-  label: string;
-  value: string;
-  items: { value: string; label: string }[];
-  onChange: (value: string) => void;
-}) => (
-  <div className={styles.field}>
-    <span>{label}</span>
-    <Select value={value} onValueChange={next => onChange(String(next))} items={items}>
-      <SelectTrigger aria-label={label} placeholder={t('catalog.choose')} />
-      <SelectContent>
-        {items.map(item => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  </div>
-);

@@ -96,6 +96,22 @@ export class PostgresAiDatabase extends PostgresDatabaseBase implements AiDataba
     return [...rows];
   }
 
+  async listOpenProposalEntityIds(
+    workspaceId: string,
+    value: Omit<AiProposalKey, 'workspace_id' | 'entity_id' | 'provider'>,
+    entityIds: readonly string[]
+  ) {
+    if (entityIds.length === 0) return [];
+    const rows = await this.sql<{ entity_id: string }[]>`
+      SELECT DISTINCT entity_id FROM ai_proposal
+      WHERE workspace_id = ${workspaceId} AND status = 'proposed'
+        AND attribute_id = ${value.attribute_id} AND locale = ${value.locale}
+        AND catalog = ${value.catalog} AND channel = ${value.channel}
+        AND entity_id IN ${this.sql(entityIds)}
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.entity_id);
+  }
+
   async closeProposal(
     workspaceId: string,
     id: string,

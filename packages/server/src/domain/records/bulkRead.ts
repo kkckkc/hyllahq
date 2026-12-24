@@ -23,7 +23,7 @@ export type ReadOptions = {
 };
 
 /** The attributes each family allows: its type's base groups and its own groups. */
-const familyAttributes = async (db: DatabaseAdapter, workspace: string) => {
+export const familyAttributes = async (db: DatabaseAdapter, workspace: string) => {
   const [typeLinks, familyLinks, memberships] = await Promise.all([
     db.entities.listEntityTypeGroups(workspace),
     db.entities.listFamilyGroups(workspace),

@@ -149,6 +149,12 @@ export type AiDatabase = {
   latestProposal(key: AiProposalKey): Promise<AiProposalDb | null>;
   /** Newest first. */
   listProposals(workspaceId: string, query: AiProposalQuery): Promise<AiProposalDb[]>;
+  /** Those of the entities with an open proposal for the value, from any provider. */
+  listOpenProposalEntityIds(
+    workspaceId: string,
+    value: Omit<AiProposalKey, 'workspace_id' | 'entity_id' | 'provider'>,
+    entityIds: readonly string[]
+  ): Promise<string[]>;
   /** Decides an open proposal; false when it is no longer open. */
   closeProposal(
     workspaceId: string,
