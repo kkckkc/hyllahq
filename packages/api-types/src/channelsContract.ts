@@ -2,6 +2,7 @@ import { taxonomySourceSchema } from './taxonomiesContract';
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
+import { passportAccessLevelSchema } from './passportAccess';
 import { structuredDataSchema } from './structuredData';
 
 /** What a category tree is used for by a channel. More roles can be added later. */
@@ -51,6 +52,18 @@ export const channelAttributeMappingSchema = z.object({
     .default({})
     .describe(
       'Values that replace those of value_map in a locale and the locales that fall back to it'
+    ),
+  passport_access: passportAccessLevelSchema.describe(
+    "Who sees the attribute in the channel's digital product passport. Anything but `public` is left out of the public page and data, and shown only to readers with an access code for it. Exports and deliveries are not affected"
+  )
+});
+
+/** A mapping as it is sent: what is left out never makes a restricted attribute public. */
+export const channelAttributeMappingInputSchema = channelAttributeMappingSchema.extend({
+  passport_access: passportAccessLevelSchema
+    .optional()
+    .describe(
+      "Who sees the attribute in the channel's digital product passport. Left out keeps what the attribute has in the channel, or `public` for one that was not mapped"
     )
 });
 
@@ -172,7 +185,7 @@ export const channelCodeSchema = z
 const label = z.string().min(1).max(200);
 const syndicationLevel = z.number().int().nonnegative().nullable();
 const currencyCodes = z.array(currencyCodeSchema);
-const attributeMappings = z.array(channelAttributeMappingSchema);
+const attributeMappings = z.array(channelAttributeMappingInputSchema);
 const templates = z.array(channelTemplateSchema).max(50);
 const ok = z.object({ ok: z.boolean() });
 const channelParams = workspaceParam.extend({ channel: z.string() });

@@ -1,6 +1,6 @@
 import { taxonomySourceSchema } from './taxonomiesContract';
 import {
-  channelAttributeMappingSchema,
+  channelAttributeMappingInputSchema,
   channelTemplateSchema,
   contentGenerationSchema
 } from './channelsContract';
@@ -154,7 +154,7 @@ export const modelSectionSchemas = {
     syndication_level: z.number().int().nonnegative().nullable(),
     currencies: codes,
     mappings: z.array(
-      channelAttributeMappingSchema.omit({ attribute_id: true }).extend({ attribute: code })
+      channelAttributeMappingInputSchema.omit({ attribute_id: true }).extend({ attribute: code })
     ),
     templates: z.array(channelTemplateSchema).default([]),
     content_generation: contentGenerationSchema.nullable().optional(),

@@ -2,7 +2,7 @@ import { scopeKey, scopeOfAddress } from '../values/valueScope';
 import { normalizeGtin, type DigitalLinkParts } from '@hyllahq/api-types/gs1DigitalLink';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChannelPassportDb } from './db/passportDatabase';
-import { buildPublicPassport } from './passportService';
+import { buildPassport } from './passportService';
 
 /** Not scoped and not localized: the address of a value of a Digital Link attribute. */
 const ADDRESS = scopeOfAddress({});
@@ -102,7 +102,7 @@ export const resolveDigitalLink = async (
     const resolved = (await db.values.getResolved(workspaceId, record)) ?? {};
     if (textAt(resolved, attributes.batch) !== link.batch) continue;
     if (textAt(resolved, attributes.serial) !== link.serial) continue;
-    if ((await buildPublicPassport(db, workspaceId, channelCode, record)) !== null) {
+    if ((await buildPassport(db, workspaceId, channelCode, record)) !== null) {
       return { record, passport };
     }
   }

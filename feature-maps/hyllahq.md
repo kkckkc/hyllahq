@@ -1158,9 +1158,15 @@
       attribute sets are provided for batteries, not yet for the EU's other product groups.
       - @id:hh.integration.product-passport.battery-template @status:partial
         An administrator can create a battery passport channel from a template, after a preview: the attributes for
-        the public data of the EU Battery Regulation, a family with its own requirements for each chosen battery
-        category (electric vehicle, light means of transport, industrial) and the field names of the passport. Data
-        with restricted access, data per individual battery and registration with the EU are not yet provided.
+        the public data of the EU Battery Regulation and, when chosen, its restricted data, a family with its own
+        requirements for each chosen battery category (electric vehicle, light means of transport, industrial) and
+        the field names of the passport. A passport of its own for each individual battery and registration with the
+        EU are not yet provided.
+      - @id:hh.integration.product-passport.restricted-access @status:partial
+        Each attribute of a passport channel can be restricted, which keeps it off the public page and its data. An
+        administrator gives a reader (such as a repairer, a recycler, the purchaser or an authority) an access code
+        that opens what that kind of reader is entitled to, on the page and as data. Codes expire, can be limited to
+        records and can be revoked. Who sees what follows a draft EU act that is not adopted yet.
 
     - @id:hh.integration.digital-link @status:partial
       A passport channel names the attributes that hold a record's GTIN, batch and serial number, and each record

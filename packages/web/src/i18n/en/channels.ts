@@ -352,9 +352,9 @@ export const channels = {
   batteryPassport: 'Battery passport',
   newBatteryPassport: 'New battery passport',
   batteryPassportDescription:
-    'Creates a passport channel for batteries with the public data the EU Battery Regulation asks for: attributes, a family per battery category and what each requires.',
+    'Creates a passport channel for batteries with the data the EU Battery Regulation asks for: attributes, a family per battery category and what each requires.',
   batteryPassportLimits:
-    'This alone does not make you compliant. Data for authorities and others with special access, data per individual battery and registration with the EU are not included. Public pages are off until you turn them on under Passport.',
+    'This alone does not make you compliant. A passport of its own for each individual battery and registration with the EU are not included. Public pages are off until you turn them on under Passport.',
   batteryCategories: 'Battery categories',
   batteryCategoriesHint:
     'Each category gets its own family. Move your batteries to these families.',
@@ -364,12 +364,53 @@ export const channels = {
   batteryCatalogHint:
     'Without a catalog, every record in the workspace gets a passport, not only the batteries.',
   batteryPassportProblems: 'The passport cannot be created until these are solved',
+  batteryRestricted: 'Add data with restricted access',
+  batteryRestrictedHint:
+    'Composition, spare parts, dismantling, safety, test reports and the individual battery. It is never on the public page; readers open it with an access code.',
+  passportAccess: 'Who sees it in the passport',
+  passportLevel_public: 'Everyone',
+  passportLevel_composition: 'Restricted: composition',
+  passportLevel_spare_parts: 'Restricted: spare parts',
+  passportLevel_dismantling: 'Restricted: dismantling',
+  passportLevel_safety: 'Restricted: safety measures',
+  passportLevel_test_reports: 'Restricted: test reports',
+  passportLevel_individual_battery: 'Restricted: the individual battery',
+  passportAudience_repair: 'Repairer, remanufacturer or repurposer',
+  passportAudience_treatment: 'Waste treatment operator, recycler or training centre',
+  passportAudience_dismantler: 'Treatment facility for vehicles or electronic waste',
+  passportAudience_purchaser: 'Purchaser of the battery',
+  passportAudience_purchaser_agent: 'Someone acting for the purchaser',
+  passportAudience_authority: 'Authority or notified body',
+  accessCodes: 'Access codes',
+  accessCodesFor: 'Access codes for {{channel}}',
+  accessCodesDescription:
+    'A code opens the restricted data of the passports that its reader is entitled to. What each kind of reader sees follows a draft EU act that is not adopted yet.',
+  accessCodesHint:
+    'The reader enters the code on the passport page. Codes work while the public passport pages are on.',
+  accessCodesNone: 'No access codes yet.',
+  accessCodesBack: 'Back',
+  accessCodeNew: 'New access code',
+  accessCodeCreate: 'Create access code',
+  accessCodeGivenTo: 'Given to',
+  accessCodeReader: 'Kind of reader',
+  accessCodeOpens: 'Opens: {{data}}',
+  accessCodeVerify:
+    'Check that the reader is who they say before you give them a code. HyllaHQ does not.',
+  accessCodeRecords: 'Limit to records (optional)',
+  accessCodeRecordsRequired: 'Records of the batteries they bought',
+  accessCodeRemoveRecord: 'Remove {{record}}',
+  accessCodeExpires: 'Expires',
+  accessCodeLimited_one: 'Only {{count, num}} record',
+  accessCodeLimited_other: 'Only {{count, num}} records',
+  accessCodeFor: 'Access code for {{name}}',
+  accessCodeOnce: 'Copy the code now. It is not shown again.',
   passport: 'Passport',
   passportFor: 'Digital product passport for {{channel}}',
   passportDescription:
     'A passport channel publishes the data of each record that the channel maps, as a page and as data. Mark the attributes the passport needs as required for the channel to see what each record still lacks.',
   passportEnabled: 'Publish a digital product passport',
-  passportEnabledHint: 'Only the attributes this channel maps are part of the passport.',
+  passportEnabledHint:
+    'Only the attributes this channel maps are part of the passport. Who sees each of them is set on the channel.',
   passportPublic: 'Public passport pages',
   passportPublicHint:
     'Anyone with the link of a record can open its passport without signing in. Archived records and records outside the channel have none.',

@@ -61723,11 +61723,25 @@
                               },
                               "default": {},
                               "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                            },
+                            "passport_access": {
+                              "enum": [
+                                "public",
+                                "composition",
+                                "spare_parts",
+                                "dismantling",
+                                "safety",
+                                "test_reports",
+                                "individual_battery"
+                              ],
+                              "type": "string",
+                              "description": "Who sees the attribute in the channel's digital product passport. Anything but `public` is left out of the public page and data, and shown only to readers with an access code for it. Exports and deliveries are not affected"
                             }
                           },
                           "required": [
                             "attribute_id",
-                            "target_field"
+                            "target_field",
+                            "passport_access"
                           ]
                         },
                         "description": "The channel's own field names and values for attributes; unmapped attributes keep their id"
@@ -62081,6 +62095,19 @@
                           },
                           "default": {},
                           "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                        },
+                        "passport_access": {
+                          "enum": [
+                            "public",
+                            "composition",
+                            "spare_parts",
+                            "dismantling",
+                            "safety",
+                            "test_reports",
+                            "individual_battery"
+                          ],
+                          "type": "string",
+                          "description": "Who sees the attribute in the channel's digital product passport. Left out keeps what the attribute has in the channel, or `public` for one that was not mapped"
                         }
                       },
                       "required": [
@@ -62412,11 +62439,25 @@
                             },
                             "default": {},
                             "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                          },
+                          "passport_access": {
+                            "enum": [
+                              "public",
+                              "composition",
+                              "spare_parts",
+                              "dismantling",
+                              "safety",
+                              "test_reports",
+                              "individual_battery"
+                            ],
+                            "type": "string",
+                            "description": "Who sees the attribute in the channel's digital product passport. Anything but `public` is left out of the public page and data, and shown only to readers with an access code for it. Exports and deliveries are not affected"
                           }
                         },
                         "required": [
                           "attribute_id",
-                          "target_field"
+                          "target_field",
+                          "passport_access"
                         ]
                       },
                       "description": "The channel's own field names and values for attributes; unmapped attributes keep their id"
@@ -62768,6 +62809,19 @@
                           },
                           "default": {},
                           "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                        },
+                        "passport_access": {
+                          "enum": [
+                            "public",
+                            "composition",
+                            "spare_parts",
+                            "dismantling",
+                            "safety",
+                            "test_reports",
+                            "individual_battery"
+                          ],
+                          "type": "string",
+                          "description": "Who sees the attribute in the channel's digital product passport. Left out keeps what the attribute has in the channel, or `public` for one that was not mapped"
                         }
                       },
                       "required": [
@@ -63092,11 +63146,25 @@
                             },
                             "default": {},
                             "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                          },
+                          "passport_access": {
+                            "enum": [
+                              "public",
+                              "composition",
+                              "spare_parts",
+                              "dismantling",
+                              "safety",
+                              "test_reports",
+                              "individual_battery"
+                            ],
+                            "type": "string",
+                            "description": "Who sees the attribute in the channel's digital product passport. Anything but `public` is left out of the public page and data, and shown only to readers with an access code for it. Exports and deliveries are not affected"
                           }
                         },
                         "required": [
                           "attribute_id",
-                          "target_field"
+                          "target_field",
+                          "passport_access"
                         ]
                       },
                       "description": "The channel's own field names and values for attributes; unmapped attributes keep their id"
@@ -118423,6 +118491,320 @@
         }
       }
     },
+    "/workspaces/{workspace}/channels/{channel}/passport/access": {
+      "get": {
+        "operationId": "passportAccess.list",
+        "description": "The access codes to the restricted data of the passports, newest first. The codes themselves are not shown again\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Who the code was given to"
+                      },
+                      "audience": {
+                        "enum": [
+                          "repair",
+                          "treatment",
+                          "dismantler",
+                          "purchaser",
+                          "purchaser_agent",
+                          "authority"
+                        ],
+                        "type": "string",
+                        "description": "The kind of reader, which decides the restricted data the code opens"
+                      },
+                      "records": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "The records it is limited to; empty for all"
+                      },
+                      "prefix": {
+                        "type": "string",
+                        "description": "The start of the code, to tell codes apart"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "expires_at": {
+                        "type": "string"
+                      },
+                      "last_used_at": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "revoked_at": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "audience",
+                      "records",
+                      "prefix",
+                      "created_at",
+                      "expires_at",
+                      "last_used_at",
+                      "revoked_at"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "passportAccess.create",
+        "description": "Gives a reader a code to the restricted data they are entitled to. They enter it on the passport page, or send it as a bearer token to the passport data. It works while the passport is public. The code is only in this answer\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "audience": {
+                    "enum": [
+                      "repair",
+                      "treatment",
+                      "dismantler",
+                      "purchaser",
+                      "purchaser_agent",
+                      "authority"
+                    ],
+                    "type": "string",
+                    "description": "repair: repairers, remanufacturers and repurposers; treatment: waste treatment operators, recyclers and training centres; dismantler: treatment facilities for end-of-life vehicles and electronic waste; purchaser: who bought the battery; purchaser_agent: who acts for the purchaser; authority: notified bodies, market surveillance authorities and the Commission"
+                  },
+                  "records": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": [],
+                    "description": "Limits the code to these records; required for a purchaser and who acts for one"
+                  },
+                  "expires_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "name",
+                  "audience",
+                  "expires_at"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Who the code was given to"
+                    },
+                    "audience": {
+                      "enum": [
+                        "repair",
+                        "treatment",
+                        "dismantler",
+                        "purchaser",
+                        "purchaser_agent",
+                        "authority"
+                      ],
+                      "type": "string",
+                      "description": "The kind of reader, which decides the restricted data the code opens"
+                    },
+                    "records": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The records it is limited to; empty for all"
+                    },
+                    "prefix": {
+                      "type": "string",
+                      "description": "The start of the code, to tell codes apart"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "last_used_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "revoked_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "audience",
+                    "records",
+                    "prefix",
+                    "created_at",
+                    "expires_at",
+                    "last_used_at",
+                    "revoked_at",
+                    "code"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/passport/access/{id}": {
+      "delete": {
+        "operationId": "passportAccess.revoke",
+        "description": "Stops an access code from working, at once\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/channels/{channel}/passport/qr/{record}": {
       "get": {
         "operationId": "passportQr.download",
@@ -118603,6 +118985,11 @@
                     ],
                     "default": null,
                     "description": "The code of the text attribute that holds the GTIN, for GS1 Digital Links"
+                  },
+                  "include_restricted": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Whether to add the data of Annex XIII, points 2 to 4, too. It is not on the public pages and is read with an access code"
                   }
                 },
                 "required": [
@@ -118810,7 +119197,7 @@
     "/workspaces/{workspace}/passport-templates/battery/apply": {
       "post": {
         "operationId": "passportTemplates.applyBattery",
-        "description": "Creates a passport channel for batteries with the public data of Annex XIII, point 1, of Regulation (EU) 2023/1542: its attributes, a family per category, their requirements and the field mappings. Its public pages are off. Changes nothing when there are problems or the outcome is no longer the one previewed\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Creates a passport channel for batteries with the public data of Annex XIII, point 1, of Regulation (EU) 2023/1542, and the restricted data of points 2 to 4 when asked for: its attributes, a family per category, their requirements and the field mappings. Its public pages are off. Changes nothing when there are problems or the outcome is no longer the one previewed\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -118896,6 +119283,11 @@
                     ],
                     "default": null,
                     "description": "The code of the text attribute that holds the GTIN, for GS1 Digital Links"
+                  },
+                  "include_restricted": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Whether to add the data of Annex XIII, points 2 to 4, too. It is not on the public pages and is read with an access code"
                   },
                   "plan_hash": {
                     "type": "string",
@@ -129959,6 +130351,19 @@
                                   "default": {},
                                   "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
                                 },
+                                "passport_access": {
+                                  "enum": [
+                                    "public",
+                                    "composition",
+                                    "spare_parts",
+                                    "dismantling",
+                                    "safety",
+                                    "test_reports",
+                                    "individual_battery"
+                                  ],
+                                  "type": "string",
+                                  "description": "Who sees the attribute in the channel's digital product passport. Left out keeps what the attribute has in the channel, or `public` for one that was not mapped"
+                                },
                                 "attribute": {
                                   "type": "string",
                                   "minLength": 1,
@@ -132127,6 +132532,19 @@
                                     },
                                     "default": {},
                                     "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                                  },
+                                  "passport_access": {
+                                    "enum": [
+                                      "public",
+                                      "composition",
+                                      "spare_parts",
+                                      "dismantling",
+                                      "safety",
+                                      "test_reports",
+                                      "individual_battery"
+                                    ],
+                                    "type": "string",
+                                    "description": "Who sees the attribute in the channel's digital product passport. Left out keeps what the attribute has in the channel, or `public` for one that was not mapped"
                                   },
                                   "attribute": {
                                     "type": "string",
@@ -134496,6 +134914,19 @@
                                     },
                                     "default": {},
                                     "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                                  },
+                                  "passport_access": {
+                                    "enum": [
+                                      "public",
+                                      "composition",
+                                      "spare_parts",
+                                      "dismantling",
+                                      "safety",
+                                      "test_reports",
+                                      "individual_battery"
+                                    ],
+                                    "type": "string",
+                                    "description": "Who sees the attribute in the channel's digital product passport. Left out keeps what the attribute has in the channel, or `public` for one that was not mapped"
                                   },
                                   "attribute": {
                                     "type": "string",
