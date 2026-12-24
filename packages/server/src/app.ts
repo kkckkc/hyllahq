@@ -145,7 +145,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createDevLatencyMiddleware(deps.config.dev));
   app.use(createOpenApiHandler());
   app.use(createPublicImagesHandler(deps.db, storage));
-  app.use(createPublicPassportHandler(deps.db));
+  app.use(createPublicPassportHandler(deps.db, deps.config.publicAppUrl));
   app.use(createDigitalLinkHandler(deps.db));
   app.use(createPublicHandler(deps));
   app.use(createOidcHandler(deps));
@@ -211,7 +211,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createVariantsHandler(deps.db));
   app.use(createChannelsHandler(deps.db, storage, deps.config.publicAppUrl));
   app.use(createPassportQrHandler(deps.db, deps.config.publicAppUrl));
-  app.use(createPassportHandler(deps.db));
+  app.use(createPassportHandler(deps.db, deps.config.publicAppUrl));
   app.use(createPassportTemplateHandler(deps.db, storage));
   app.use(createLotsHandler(deps.db));
   app.use(createEtimHandler(deps.db));

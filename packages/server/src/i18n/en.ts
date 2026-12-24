@@ -1,4 +1,4 @@
-/** What the server writes to people: emails, inbox notifications and the names of jobs. */
+/** What the server writes to people: emails, inbox notifications, the names of jobs and public passport pages. */
 export const en = {
   email: {
     invite: {
@@ -182,5 +182,10 @@ export const en = {
     aiTagAssets_one: 'Suggest tags for {{count, num}} image',
     aiTagAssets_other: 'Suggest tags for {{count, num}} images',
     undo: 'Undo: {{label}}'
+  },
+  passport: {
+    serial: 'Serial number',
+    batch: 'Batch',
+    identifier: 'Unique identifier'
   }
 };

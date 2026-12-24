@@ -96,6 +96,8 @@ import { requiredGaps } from './inheritance';
 import { InheritancePanel } from './InheritancePanel';
 import { VariantsPanel } from './VariantsPanel';
 import { displayValue, roleAtLevel } from './levelAttributes';
+import { passportsQuery } from '../channels/passportQueries';
+import { PassportItemsPanel } from './PassportItemsPanel';
 import { signalSummaryQuery } from './signalsQueries';
 import { SignalsPanel } from './SignalsPanel';
 import { VariantPicker } from './VariantPicker';
@@ -165,6 +167,7 @@ export const EntityDetailPage = ({
     | 'assets'
     | 'readiness'
     | 'signals'
+    | 'items'
     | 'comments'
     | 'history';
   /** Where the content tab opens, such as from an issue on the Readiness tab. */
@@ -192,6 +195,8 @@ export const EntityDetailPage = ({
   const blocking = blockingCount(readiness.data?.channels ?? []);
   const warnings = warningCount(readiness.data?.channels ?? []);
   const signals = useQuery(signalSummaryQuery(workspace, entityId));
+  const passports = useQuery(passportsQuery(workspace));
+  const itemPassports = (passports.data ?? []).filter(passport => passport.serial_items);
   const entityTypes = useQuery(entityTypesQuery(workspace));
   const families = useQuery(familiesQuery(workspace, entityTypeId));
   const locales = useQuery(localesQuery(workspace));
@@ -1074,6 +1079,18 @@ export const EntityDetailPage = ({
               {t('signals.tab')}
             </Link>
           )}
+          {(itemPassports.length > 0 || tab === 'items') && (
+            <Link
+              to="/$workspace/catalog/$entityTypeId/$entityId"
+              params={{ workspace, entityTypeId, entityId }}
+              search={{ tab: 'items' }}
+              activeOptions={{ exact: true }}
+              className={styles.section_tab}
+              aria-current={tab === 'items' ? 'page' : undefined}
+            >
+              {t('catalog.itemsTab')}
+            </Link>
+          )}
           <Link
             to="/$workspace/catalog/$entityTypeId/$entityId"
             params={{ workspace, entityTypeId, entityId }}
@@ -1148,6 +1165,15 @@ export const EntityDetailPage = ({
               attributes={attributes.data ?? []}
               channels={channelList}
             />
+          ) : tab === 'items' ? (
+            passports.isSuccess && (
+              <PassportItemsPanel
+                key={entityId}
+                entityId={entityId}
+                passports={itemPassports}
+                channels={channelList}
+              />
+            )
           ) : tab === 'assets' ? (
             <StructuralEditContext.Provider value={structural}>
               <EntityAssetsPanel

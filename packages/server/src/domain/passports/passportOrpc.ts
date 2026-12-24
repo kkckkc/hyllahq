@@ -6,29 +6,31 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit } from '../audit/auditService';
+import { requireRecordRight } from '../workspace/recordAccess';
+import type { ChannelPassportDb } from './db/passportDatabase';
+import { itemLinks } from './itemLinks';
+import { listItems } from './itemPassportService';
+import { publishedRecord } from './passportService';
 
-type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+type Context = { db: DatabaseAdapter; event: AuthenticatedEvent; publicAppUrl: string | undefined };
 
 const base = implement(passportContract).$context<Context>().use(enforceAccess);
 
-const settingsOf = async (
-  db: DatabaseAdapter,
-  workspace: string,
-  channel: string
-): Promise<PassportSettings> => {
-  const passport = await db.passports.getPassport(workspace, channel);
-  return {
-    channel,
-    enabled: passport !== null,
-    public: passport?.public ?? false,
-    digital_link: {
-      gtin_attribute: passport?.gtin_attribute ?? null,
-      batch_attribute: passport?.batch_attribute ?? null,
-      serial_attribute: passport?.serial_attribute ?? null,
-      target_template: passport?.target_template ?? null
-    }
-  };
-};
+const toSettings = (channel: string, passport: ChannelPassportDb | null): PassportSettings => ({
+  channel,
+  enabled: passport !== null,
+  public: passport?.public ?? false,
+  digital_link: {
+    gtin_attribute: passport?.gtin_attribute ?? null,
+    batch_attribute: passport?.batch_attribute ?? null,
+    serial_attribute: passport?.serial_attribute ?? null,
+    target_template: passport?.target_template ?? null
+  },
+  serial_items: passport?.serial_items ?? false
+});
+
+const settingsOf = async (db: DatabaseAdapter, workspace: string, channel: string) =>
+  toSettings(channel, await db.passports.getPassport(workspace, channel));
 
 /** The attributes of a Digital Link hold text and are not scoped or localized. */
 const requireLinkAttributes = async (
@@ -57,6 +59,39 @@ const requireLinkAttributes = async (
 
 const router = base.router({
   passport: {
+    list: base.passport.list.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const passports = await context.db.passports.listPassports(input.workspace);
+      return passports.map(passport => toSettings(passport.channel_code, passport));
+    }),
+
+    items: base.passport.items.handler(async ({ input, context }) => {
+      const { db, event, publicAppUrl } = context;
+      const { workspace, record, after, limit } = input;
+      const channel = found(
+        await db.locales.getChannel(workspace, input.channel),
+        'Channel not found'
+      );
+      const passport = await db.passports.getPassport(workspace, input.channel);
+      if (!passport?.serial_items) {
+        throw new ORPCError('NOT_FOUND', { message: 'The channel has no passports of items' });
+      }
+      await requireRecordRight(db, event.context.access!, workspace, record, 'data.view', true);
+      found(await publishedRecord(db, channel, record), 'The channel does not publish the record');
+      const { items, next } = await listItems(db, workspace, record, { after, limit });
+      return {
+        items: await itemLinks(
+          db,
+          publicAppUrl ?? event.url.origin,
+          workspace,
+          passport,
+          record,
+          items
+        ),
+        next
+      };
+    }),
+
     get: base.passport.get.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       found(
@@ -74,19 +109,26 @@ const router = base.router({
       );
       const before = await settingsOf(context.db, workspace, channel);
       await requireLinkAttributes(context.db, workspace, input.digital_link);
+      if (input.serial_items && input.digital_link.serial_attribute !== null) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'With passports of serial items the serial is theirs, not that of an attribute'
+        });
+      }
       // A passport that is off is not public
       const after: PassportSettings = {
         channel,
         enabled: input.enabled,
         public: input.enabled && input.public,
-        digital_link: input.digital_link
+        digital_link: input.digital_link,
+        serial_items: input.enabled && input.serial_items
       };
       await context.db.core.transaction(async tx => {
         if (after.enabled) {
           await tx.passports.setPassport(workspace, {
             channel_code: channel,
             public: after.public,
-            ...after.digital_link
+            ...after.digital_link,
+            serial_items: after.serial_items
           });
         } else {
           await tx.passports.removePassport(workspace, channel);
@@ -107,8 +149,9 @@ const router = base.router({
   }
 });
 
-export const createPassportHandler = (db: DatabaseAdapter) =>
+export const createPassportHandler = (db: DatabaseAdapter, publicAppUrl: string | undefined) =>
   createOrpcHandler(router, event => ({
     db,
+    publicAppUrl,
     event: event as AuthenticatedEvent
   }));

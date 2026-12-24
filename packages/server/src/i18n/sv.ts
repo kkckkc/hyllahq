@@ -187,5 +187,10 @@ export const sv: Translation<typeof en> = {
     aiTagAssets_one: 'Föreslå taggar för {{count, num}} bild',
     aiTagAssets_other: 'Föreslå taggar för {{count, num}} bilder',
     undo: 'Ångra: {{label}}'
+  },
+  passport: {
+    serial: 'Serienummer',
+    batch: 'Batch',
+    identifier: 'Unik identifierare'
   }
 };

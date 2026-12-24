@@ -354,7 +354,7 @@ export const channels: Translation<typeof en.channels> = {
   batteryPassportDescription:
     'Skapar en passkanal för batterier med de publika uppgifter som EU:s batteriförordning kräver: attribut, en familj per batterikategori och vad var och en kräver.',
   batteryPassportLimits:
-    'Det här räcker inte för att uppfylla kraven. Uppgifter för myndigheter och andra med särskild åtkomst, uppgifter per enskilt batteri och registrering hos EU ingår inte. Publika sidor är avstängda tills du slår på dem under Pass.',
+    'Det här räcker inte för att uppfylla kraven. Uppgifter för myndigheter och andra med särskild åtkomst och registrering hos EU ingår inte. Varje batteri får ett eget pass när det har lagts till som exemplar av sin modell. Publika sidor är avstängda tills du slår på dem under Pass.',
   batteryCategories: 'Batterikategorier',
   batteryCategoriesHint:
     'Varje kategori får en egen familj. Flytta dina batterier till dessa familjer.',
@@ -442,5 +442,8 @@ export const channels: Translation<typeof en.channels> = {
   merchantFeedLabel: 'Flödesetikett (till exempel SE)',
   merchantServiceAccountKey: 'Nyckel till tjänstekonto (JSON)',
   deliveryRefusedReason: 'Avvisad av Google: {{message}}',
-  deliveryProcessingReason: 'Underkänd av Google: {{message}}'
+  deliveryProcessingReason: 'Underkänd av Google: {{message}}',
+  passportSerialItems: 'Ett pass för varje exemplar',
+  passportSerialItemsHint:
+    'Varje aktivt exemplar med serienummer får en egen sida och QR-kod, med postens data och de värden som exemplaret eller dess batch har i stället. Om du stänger av detta tas sidorna ner, även för QR-koder som redan är tryckta.'
 };

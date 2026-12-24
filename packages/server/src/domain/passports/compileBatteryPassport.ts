@@ -13,7 +13,8 @@ import {
   BATTERY_ATTRIBUTES,
   BATTERY_EV_GROUP,
   BATTERY_FAMILIES,
-  BATTERY_GROUP
+  BATTERY_GROUP,
+  BATTERY_ITEM_GROUP
 } from './batteryTemplate';
 
 type Input = Omit<BatteryTemplateInput, 'workspace'>;
@@ -52,7 +53,11 @@ export const compileBatteryPassport = (current: ModelDocument, input: Input) => 
   // What not every category has is in a group of its own, so that the others do not show it
   const isShared = (attribute: (typeof wanted)[number]) =>
     Object.values(attribute.needs).every(need => need !== 'absent');
-  const groupsWanted = [BATTERY_GROUP, ...(categories.includes('ev') ? [BATTERY_EV_GROUP] : [])];
+  const groupsWanted = [
+    BATTERY_GROUP,
+    BATTERY_ITEM_GROUP,
+    ...(categories.includes('ev') ? [BATTERY_EV_GROUP] : [])
+  ];
   for (const group of groupsWanted) {
     if (groups.some(item => item.code === group.code)) continue;
     groups.push({
@@ -65,7 +70,10 @@ export const compileBatteryPassport = (current: ModelDocument, input: Input) => 
 
   for (const attribute of wanted) {
     const code = attributeCodeOf(attribute);
-    const group = isShared(attribute) ? BATTERY_GROUP.code : BATTERY_EV_GROUP.code;
+    const inGroups = [
+      isShared(attribute) ? BATTERY_GROUP.code : BATTERY_EV_GROUP.code,
+      ...(attribute.item ? [BATTERY_ITEM_GROUP.code] : [])
+    ];
     const localizable = attribute.localizable ?? false;
     const mine = attributes.find(item => item.code === code);
     if (mine) {
@@ -74,7 +82,7 @@ export const compileBatteryPassport = (current: ModelDocument, input: Input) => 
         refuse('attributes', code, `It exists as ${mine.type}, not ${attribute.type}`);
       } else if (mine.localizable !== localizable || mine.scopable) {
         refuse('attributes', code, 'It exists with other locale or scope settings');
-      } else mine.groups = union(mine.groups, [group]);
+      } else mine.groups = union(mine.groups, inGroups);
       continue;
     }
     attributes.push({
@@ -91,7 +99,7 @@ export const compileBatteryPassport = (current: ModelDocument, input: Input) => 
       sources: null,
       sort_order: nextOrder(attributes),
       archived: false,
-      groups: [group]
+      groups: inGroups
     });
   }
 

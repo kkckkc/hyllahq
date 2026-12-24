@@ -638,7 +638,8 @@
       A product or variant can hold batches and serial items, each with its own code, identifiers and attribute
       values. Administrators choose which attribute groups a batch or a serial item carries. Lots are kept apart from
       records, so any number of them leaves the record list and search as fast as before, and they are read and
-      written through the API, in bulk too. The web app does not show them yet, and merging two records does not
+      written through the API, in bulk too. The web app shows serial items only for channels that publish a passport
+      for each, and merging two records does not
       carry their lots over.
 
     - @id:hh.catalog.merge
@@ -1150,18 +1151,27 @@
       for the channel. With public pages turned on, anyone with the link of a record can open its passport as a page
       and as JSON without signing in; archived records and records outside the channel have none. Ready-made
       attribute sets are provided for batteries, not yet for the EU's other product groups.
+      - @id:hh.integration.product-passport.serial-items @status:partial
+        A passport channel can give every active serial item of a record a passport of its own, as a page and as
+        JSON, with its serial number, batch and unique identifier. It shows the data of the record, with the values
+        the serial item or its batch has instead, so nothing is copied to the items. An "Individual items" tab on
+        the record lists them with links to their passports and their QR codes, one at a time or a page at once as a
+        ZIP, and the API lists the links for other systems, such as label printing. Adding serial items in the web
+        app and showing what an item still lacks are not yet provided.
       - @id:hh.integration.product-passport.battery-template @status:partial
         An administrator can create a battery passport channel from a template, after a preview: the attributes for
         the public data of the EU Battery Regulation, a family with its own requirements for each chosen battery
         category (electric vehicle, light means of transport, industrial) and the field names of the passport. Data
-        with restricted access, data per individual battery and registration with the EU are not yet provided.
+        with restricted access and registration with the EU are not yet provided. Each battery that is added as a
+        serial item gets a passport of its own, and can have its own date and place of manufacture.
 
     - @id:hh.integration.digital-link @status:partial
       A passport channel names the attributes that hold a record's GTIN, batch and serial number, and each record
       with a valid GTIN gets a GS1 Digital Link built from them. Links of a public passport resolve to the record's
       passport page or to a target URL the channel configures, which can use the GTIN, batch, serial and record in
       its address. QR codes of the links are downloaded as SVG for one record through the API, or all at once as a
-      ZIP from the passport settings; records without a valid GTIN are listed in the ZIP. A download button on the
+      ZIP from the passport settings; records without a valid GTIN are listed in the ZIP. On a
+      channel with passports of serial items, a link with a serial leads to the passport of that item. A download button on the
       record page is not yet provided.
 
     - @id:hh.integration.mcp

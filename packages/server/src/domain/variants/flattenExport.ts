@@ -170,13 +170,15 @@ export const exportExtras = async (
 
 /**
  * The values a channel is sent of one entity, inherited values resolved in. A limited user gets
- * the values within reach, with readable fallbacks for the rest.
+ * the values within reach, with readable fallbacks for the rest. `own` holds values by attribute id
+ * that take the place of the entity's, such as those of one of its serial items.
  */
 export const exportEntityValues = async (
   db: DatabaseAdapter,
   shaping: ExportShaping,
   entityId: string,
-  readable?: ValueReach
+  readable?: ValueReach,
+  own: ReadonlyMap<string, unknown> = new Map()
 ) => {
   const { channel, locale, attributes, locales } = shaping;
   const values = await readValues(
@@ -187,7 +189,10 @@ export const exportEntityValues = async (
     readable ? { readable } : {}
   );
   return shapeForChannel(
-    Object.fromEntries(values.map(value => [value.attribute_id, value.value])),
+    Object.fromEntries([
+      ...values.map(value => [value.attribute_id, value.value] as const),
+      ...own
+    ]),
     channel,
     attributes,
     locales

@@ -1,4 +1,5 @@
 import type { DatabaseAdapter } from '../../db/database';
+import type { ChannelDb } from '../locales/db/localesDatabase';
 import {
   channelEntities,
   entitiesAtLevel,
@@ -7,6 +8,8 @@ import {
   loadExportShaping
 } from '../variants/flattenExport';
 import { entityChain } from '../values/valueService';
+import type { ChannelPassportDb } from './db/passportDatabase';
+import { findItem, itemValues, type PassportItemLot } from './itemPassportService';
 
 export type Passport = {
   record: string;
@@ -26,6 +29,23 @@ export type PassportField = {
   replaced: boolean;
 };
 
+/** The record as the channel publishes it, or null when it is not one that the channel does. */
+export const publishedRecord = async (
+  db: DatabaseAdapter,
+  channel: ChannelDb,
+  recordId: string
+) => {
+  const chain = await entityChain(db, channel.workspace_id, recordId).catch(() => null);
+  const rootId = chain?.at(-1);
+  if (rootId === undefined) return null;
+  const entities = await channelEntities(db, channel, undefined, [rootId]);
+  return (
+    entitiesAtLevel(entities, channel.syndication_level ?? 0).find(
+      ({ entity }) => entity.id === recordId
+    ) ?? null
+  );
+};
+
 /**
  * The passport of one record at a public passport channel, or null when there is none: the
  * channel does not publish passports or not publicly, the record is unknown, archived, outside the
@@ -33,32 +53,45 @@ export type PassportField = {
  *
  * Values of attributes the channel does not map are never part of it, as the export would give them
  * under their attribute id.
+ *
+ * With an item, it is the passport of that serial item of the record: the same data, with the values
+ * the item or its batch has in place of those of the record. Null too when the channel does not
+ * publish items, or the item is archived or not one of the record.
  */
 export const buildPublicPassport = async (
   db: DatabaseAdapter,
   workspaceId: string,
   channelCode: string,
   recordId: string,
-  requestedLocale?: string
-): Promise<{ passport: Passport; fields: ReadonlyMap<string, PassportField> } | null> => {
+  requestedLocale?: string,
+  itemId?: string
+): Promise<{
+  passport: Passport;
+  fields: ReadonlyMap<string, PassportField>;
+  settings: ChannelPassportDb;
+  item: PassportItemLot | null;
+} | null> => {
   const passport = await db.passports.getPassport(workspaceId, channelCode);
   if (passport === null || !passport.public) return null;
+  if (itemId !== undefined && !passport.serial_items) return null;
   const channel = await db.locales.getChannel(workspaceId, channelCode);
   if (channel === null) return null;
   const locale = requestedLocale ?? channel.locale_codes[0] ?? '';
   if (locale !== '' && !channel.locale_codes.includes(locale)) return null;
 
-  const chain = await entityChain(db, workspaceId, recordId).catch(() => null);
-  const rootId = chain?.at(-1);
-  if (rootId === undefined) return null;
-  const entities = await channelEntities(db, channel, undefined, [rootId]);
-  const exported = entitiesAtLevel(entities, channel.syndication_level ?? 0).find(
-    ({ entity }) => entity.id === recordId
-  );
-  if (exported === undefined) return null;
+  const item = itemId === undefined ? null : await findItem(db, workspaceId, recordId, itemId);
+  if (itemId !== undefined && item === null) return null;
+  const exported = await publishedRecord(db, channel, recordId);
+  if (exported === null) return null;
 
   const shaping = await loadExportShaping(db, channel, locale);
-  const values = await exportEntityValues(db, shaping, recordId);
+  const values = await exportEntityValues(
+    db,
+    shaping,
+    recordId,
+    undefined,
+    item === null ? undefined : await itemValues(db, shaping, item)
+  );
   const fields = new Set([
     ...channel.attribute_mappings.map(mapping => mapping.target_field),
     ...channel.templates.map(template => template.target_field)
@@ -82,6 +115,8 @@ export const buildPublicPassport = async (
       data,
       ...(images ? { images } : {})
     },
-    fields: new Map(mapped)
+    fields: new Map(mapped),
+    settings: passport,
+    item
   };
 };

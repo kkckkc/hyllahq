@@ -2,6 +2,7 @@ import { expandTarget, parseDigitalLinkPath } from '@hyllahq/api-types/gs1Digita
 import { defineHandler } from 'h3';
 import type { DatabaseAdapter } from '../../db/database';
 import { resolveDigitalLink } from './digitalLinkService';
+import { passportPagePath } from './itemLinks';
 
 const PATH = /^\/api\/public\/dl\/([^/]+)\/([^/]+)(\/01\/.*)$/;
 
@@ -10,7 +11,7 @@ const notFound = () => new Response('Not found', { status: 404 });
 /**
  * Resolves a GS1 Digital Link of a public passport channel,
  * `/api/public/dl/{workspace}/{channel}/01/{gtin}[/10/{batch}][/21/{serial}]`, by redirecting to the
- * channel's target (its template, expanded) or to the passport page of the record. It is mounted
+ * channel's target (its template, expanded) or to the passport page of the record or serial item. It is mounted
  * before authentication. Nothing says whether a GTIN is known other than the redirect itself.
  */
 export const createDigitalLinkHandler = (db: DatabaseAdapter) =>
@@ -31,10 +32,10 @@ export const createDigitalLinkHandler = (db: DatabaseAdapter) =>
     const found = await resolveDigitalLink(db, workspace, channel, link);
     if (found === null) return notFound();
 
-    const { record, passport } = found;
+    const { record, item, passport } = found;
     const target =
       passport.target_template === null
-        ? `/api/public/passport/${encodeURIComponent(workspace)}/${encodeURIComponent(channel)}/${encodeURIComponent(record)}/page`
+        ? passportPagePath(workspace, channel, record, item)
         : expandTarget(passport.target_template, {
             gtin: link.gtin,
             batch: link.batch,

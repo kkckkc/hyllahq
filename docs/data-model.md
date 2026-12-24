@@ -526,7 +526,9 @@ lot_kind_group (kind, attribute group)
   are checked with the same codecs as record values, and locale and channel flags apply.
 - Deleting an entity deletes its lots; archiving it leaves them. A lot has no history of its own,
   and its changes are not in the audit log yet.
-- Merging records does not move lots to the survivor yet.
+- A passport channel with `serial_items` publishes every active serial item: for each attribute the value of the item,
+  else of its batch, else of the record, resolved when it is read (#589).
+- Merging records does not move lots to the survivor yet, so the passports of the items go down with the merged record.
 
 ## Identity (#9)
 

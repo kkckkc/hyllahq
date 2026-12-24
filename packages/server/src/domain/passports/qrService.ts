@@ -16,6 +16,9 @@ export const qrSvg = (text: string) => {
 export const digitalLinkBase = (publicAppUrl: string, workspace: string, channel: string) =>
   `${publicAppUrl.replace(/\/+$/, '')}/api/public/dl/${encodeURIComponent(workspace)}/${encodeURIComponent(channel)}`;
 
+/** A name for the SVG that every file system accepts. */
+export const qrFileName = (name: string) => `${name.replace(/[^\w.-]/g, '_')}.svg`;
+
 export type RecordQr = { link: string; fileName: string; svg: string };
 
 /** The link and QR code of a record, or why it has none. */
@@ -34,6 +37,5 @@ export const qrOfRecord = async (
     return { skipped: 'The batch or serial is longer than 20 characters' };
   }
   const name = [parts.gtin, parts.batch, parts.serial].filter(Boolean).join('-');
-  const fileName = `${name.replace(/[^\w.-]/g, '_')}.svg`;
-  return { link, fileName, svg: qrSvg(link) };
+  return { link, fileName: qrFileName(name), svg: qrSvg(link) };
 };
