@@ -17,6 +17,15 @@ export type Passport = {
   images?: string[];
 };
 
+/** How the page shows a field of the passport; a field without one is shown by its name. */
+export type PassportField = {
+  label: string;
+  type: string;
+  config: unknown;
+  /** Whether the channel replaces values by its own, which are shown as they are */
+  replaced: boolean;
+};
+
 /**
  * The passport of one record at a public passport channel, or null when there is none: the
  * channel does not publish passports or not publicly, the record is unknown, archived, outside the
@@ -31,7 +40,7 @@ export const buildPublicPassport = async (
   channelCode: string,
   recordId: string,
   requestedLocale?: string
-): Promise<Passport | null> => {
+): Promise<{ passport: Passport; fields: ReadonlyMap<string, PassportField> } | null> => {
   const passport = await db.passports.getPassport(workspaceId, channelCode);
   if (passport === null || !passport.public) return null;
   const channel = await db.locales.getChannel(workspaceId, channelCode);
@@ -56,11 +65,23 @@ export const buildPublicPassport = async (
   ]);
   const data = Object.fromEntries(Object.entries(values).filter(([field]) => fields.has(field)));
   const { images } = await exportExtras(db, shaping, recordId, exported.rootId);
+  const mapped = channel.attribute_mappings.flatMap(mapping => {
+    const attribute = shaping.attributes.get(mapping.attribute_id);
+    if (attribute === undefined) return [];
+    const { label, type, config } = attribute;
+    const replaced =
+      Object.keys(mapping.value_map).length > 0 ||
+      Object.keys(mapping.locale_value_maps).length > 0;
+    return [[mapping.target_field, { label, type, config, replaced }] as const];
+  });
   return {
-    record: recordId,
-    channel: channelCode,
-    locale,
-    data,
-    ...(images ? { images } : {})
+    passport: {
+      record: recordId,
+      channel: channelCode,
+      locale,
+      data,
+      ...(images ? { images } : {})
+    },
+    fields: new Map(mapped)
   };
 };

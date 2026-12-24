@@ -1130,7 +1130,12 @@
       passport's data, and what a record still lacks (required attributes and documents) is shown as its readiness
       for the channel. With public pages turned on, anyone with the link of a record can open its passport as a page
       and as JSON without signing in; archived records and records outside the channel have none. Ready-made
-      attribute sets for the EU's product groups are not yet provided.
+      attribute sets are provided for batteries, not yet for the EU's other product groups.
+      - @id:hh.integration.product-passport.battery-template @status:partial
+        An administrator can create a battery passport channel from a template, after a preview: the attributes for
+        the public data of the EU Battery Regulation, a family with its own requirements for each chosen battery
+        category (electric vehicle, light means of transport, industrial) and the field names of the passport. Data
+        with restricted access, data per individual battery and registration with the EU are not yet provided.
 
     - @id:hh.integration.digital-link @status:partial
       A passport channel names the attributes that hold a record's GTIN, batch and serial number, and each record

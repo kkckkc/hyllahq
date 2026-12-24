@@ -193,6 +193,50 @@ describe('public passport', () => {
     expect(html).not.toContain('internal only');
   });
 
+  it('shows labels, options, measurements and tables as people read them', async () => {
+    await settings({ enabled: true, public: true });
+    const group = (await db.attributes.listGroups('default')).find(g => g.code === 'basics')!.id;
+    const add = (code: string, type: string, config: object) =>
+      create('attributes', { code, label: `${code} <i>`, type, config, group_ids: [group] });
+    const weight = await add('weight', 'measurement', { family: 'weight', default_unit: 'kg' });
+    const grade = await add('grade', 'select', { options: [{ code: 'a', label: 'Best & only' }] });
+    const parts = await add('parts', 'table', {
+      columns: [
+        { code: 'name', label: 'Part', kind: 'text' },
+        { code: 'share', label: 'Share', kind: 'decimal', unit: '%' }
+      ]
+    });
+    for (const [id, value] of [
+      [weight, { amount: 12, unit: 'kg' }],
+      [grade, 'a'],
+      [parts, [{ name: '<script>', share: '2.5' }]]
+    ] as const) {
+      const set = await call('PUT', `${workspace}/entities/${recordId}/values/${id}/*/*/*`, {
+        value
+      });
+      expect(set.status, await set.clone().text()).toBe(200);
+    }
+    const mapped = await call('PATCH', `${workspace}/channels/dpp`, {
+      attribute_mappings: [
+        { attribute_id: weight, target_field: 'weight' },
+        { attribute_id: grade, target_field: 'grade' },
+        { attribute_id: parts, target_field: 'parts' }
+      ]
+    });
+    expect(mapped.status, await mapped.clone().text()).toBe(200);
+
+    const html = await (await publicGet(`dpp/${recordId}/page`)).text();
+    expect(html).toContain('<dt>weight &lt;i&gt;</dt><dd>12 kg</dd>');
+    expect(html).toContain('<dd>Best &amp; only</dd>');
+    expect(html).toContain('<th>Share (%)</th>');
+    expect(html).toContain('<td>&lt;script&gt;</td><td>2.5</td>');
+    expect((await (await publicGet(`dpp/${recordId}`)).json()).data).toEqual({
+      weight: { amount: 12, unit: 'kg' },
+      grade: 'a',
+      parts: [{ name: '<script>', share: '2.5' }]
+    });
+  });
+
   it('is not found when it is not public, turned off, or the record or locale is unknown', async () => {
     expect((await publicGet(`dpp/${recordId}`)).status).toBe(404);
     await settings({ enabled: true, public: false });

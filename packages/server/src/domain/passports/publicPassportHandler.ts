@@ -1,6 +1,6 @@
 import { defineHandler } from 'h3';
 import type { DatabaseAdapter } from '../../db/database';
-import { buildPublicPassport, type Passport } from './passportService';
+import { buildPublicPassport, type Passport, type PassportField } from './passportService';
 
 const PATH = /^\/api\/public\/passport\/([^/]+)\/([^/]+)\/([^/]+?)(\/page)?$/;
 
@@ -20,10 +20,56 @@ const textOf = (value: unknown): string => {
   return String(value);
 };
 
+type Option = { code: string; label: string };
+type Column = { code: string; label: string; unit?: string; options?: Option[] };
+
+const optionLabel = (options: readonly Option[] | undefined, value: unknown) =>
+  options?.find(option => option.code === value)?.label ?? textOf(value);
+
+const tableHtml = (columns: readonly Column[], rows: readonly Record<string, unknown>[]) => {
+  const head = columns
+    .map(({ label, unit }) => `<th>${escapeHtml(unit ? `${label} (${unit})` : label)}</th>`)
+    .join('');
+  const body = rows
+    .map(row => {
+      const cells = columns.map(
+        ({ code, options }) => `<td>${escapeHtml(optionLabel(options, row[code]))}</td>`
+      );
+      return `<tr>${cells.join('')}</tr>`;
+    })
+    .join('');
+  return `<table style="text-align:left;border-spacing:0 .25rem"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+};
+
+/** A value as people read it, escaped. */
+const valueHtml = (value: unknown, field: PassportField | undefined) => {
+  if (field?.type === 'measurement') {
+    const { amount, unit } = value as { amount: number; unit: string };
+    return escapeHtml(`${amount} ${unit === 'C' || unit === 'F' ? `°${unit}` : unit}`);
+  }
+  if (field?.type === 'table') {
+    const { columns } = field.config as { columns: Column[] };
+    return tableHtml(columns, value as Record<string, unknown>[]);
+  }
+  if ((field?.type === 'select' || field?.type === 'multi_select') && !field.replaced) {
+    const { options } = field.config as { options: Option[] };
+    const chosen = Array.isArray(value) ? value : [value];
+    return escapeHtml(chosen.map(code => optionLabel(options, code)).join(', '));
+  }
+  return escapeHtml(textOf(value));
+};
+
 /** A small page with no scripts or styles from elsewhere; every value is escaped. */
-export const renderPassportPage = (passport: Passport, title: string) => {
+export const renderPassportPage = (
+  passport: Passport,
+  title: string,
+  fields: ReadonlyMap<string, PassportField>
+) => {
   const rows = Object.entries(passport.data)
-    .map(([field, value]) => `<dt>${escapeHtml(field)}</dt><dd>${escapeHtml(textOf(value))}</dd>`)
+    .map(([name, value]) => {
+      const field = fields.get(name);
+      return `<dt>${escapeHtml(field?.label ?? name)}</dt><dd>${valueHtml(value, field)}</dd>`;
+    })
     .join('');
   const images = (passport.images ?? [])
     .map(path => `<img src="${escapeHtml(path)}" alt="" style="max-width:16rem">`)
@@ -57,14 +103,15 @@ export const createPublicPassportHandler = (db: DatabaseAdapter) =>
     } catch {
       return notFound();
     }
-    const passport = await buildPublicPassport(
+    const found = await buildPublicPassport(
       db,
       workspace,
       channel,
       record,
       event.url.searchParams.get('locale') ?? undefined
     );
-    if (passport === null) return notFound();
+    if (found === null) return notFound();
+    const { passport, fields } = found;
 
     const headers = {
       // Short enough that turning the passport off takes effect
@@ -77,7 +124,7 @@ export const createPublicPassportHandler = (db: DatabaseAdapter) =>
       });
     }
     const label = (await db.locales.getChannel(workspace, channel))?.label ?? channel;
-    return new Response(method === 'HEAD' ? null : renderPassportPage(passport, label), {
+    return new Response(method === 'HEAD' ? null : renderPassportPage(passport, label, fields), {
       headers: { ...headers, 'content-type': 'text/html; charset=utf-8' }
     });
   });

@@ -9,16 +9,10 @@ import {
 } from '@hyllahq/api-types/modelTransferContract';
 import { effectiveAttributeIds } from '../entities/familyRules';
 import type { ModelProblem } from '../modelTransfer/diffModel';
+import { nextOrder, union } from '../modelTransfer/modelItems';
 import { cellToValue } from '../transfers/csvValues';
 
 const TAKEN = 'The workspace already has something with this code';
-
-const nextOrder = (items: readonly { sort_order: number }[]) =>
-  items.reduce((last, item) => Math.max(last, item.sort_order), -1) + 1;
-
-const union = (mine: readonly string[], added: readonly string[]) => [
-  ...new Set([...mine, ...added])
-];
 
 type SourceColumn = ModelItem<'import_sources'>['columns'][number];
 type Attribute = Pick<ModelItem<'attributes'>, 'type' | 'config' | 'localizable'>;

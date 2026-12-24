@@ -1,7 +1,9 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
+import { channelCodeSchema } from './channelsContract';
 import { targetTemplateProblem } from './gs1DigitalLink';
+import { modelImportReportSchema } from './modelTransferContract';
 
 export const digitalLinkSettingsSchema = z.object({
   gtin_attribute: z
@@ -78,6 +80,59 @@ export const passportContract = {
       })
       .input(channelParams.extend(passportSettingsSchema.omit({ channel: true }).shape))
       .output(passportSettingsSchema)
+  }
+};
+
+/** The categories of batteries that need a passport under Article 77 of Regulation (EU) 2023/1542. */
+export const BATTERY_CATEGORIES = ['ev', 'lmt', 'industrial'] as const;
+export type BatteryCategory = (typeof BATTERY_CATEGORIES)[number];
+
+const batteryTemplateInput = z.object({
+  workspace: z.string(),
+  entity_type: z.string().min(1).describe('The code of the entity type that holds the batteries'),
+  categories: z
+    .array(z.enum(BATTERY_CATEGORIES))
+    .min(1)
+    .refine(list => new Set(list).size === list.length, 'Categories must be unique')
+    .describe(
+      'ev: electric vehicle, lmt: light means of transport, industrial: industrial above 2 kWh. Each gets a family with its own requirements'
+    ),
+  channel: z.object({
+    code: channelCodeSchema,
+    label: z.string().min(1).max(200),
+    catalog_code: z.string().min(1).nullable().default(null),
+    locale_codes: z.array(z.string().min(1)).default([])
+  }),
+  gtin_attribute: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe('The code of the text attribute that holds the GTIN, for GS1 Digital Links')
+});
+
+export type BatteryTemplateInput = z.infer<typeof batteryTemplateInput>;
+
+export const passportTemplatesContract = {
+  passportTemplates: {
+    previewBattery: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/passport-templates/battery/preview',
+        description: 'Reports what creating a battery passport channel would do. Changes nothing'
+      })
+      .input(batteryTemplateInput)
+      .output(modelImportReportSchema),
+    applyBattery: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/passport-templates/battery/apply',
+        description:
+          'Creates a passport channel for batteries with the public data of Annex XIII, point 1, of Regulation (EU) 2023/1542: its attributes, a family per category, their requirements and the field mappings. Its public pages are off. Changes nothing when there are problems or the outcome is no longer the one previewed'
+      })
+      .input(batteryTemplateInput.extend({ plan_hash: z.string().describe('From the preview') }))
+      .output(modelImportReportSchema.extend({ applied: z.boolean() }))
   }
 };
 

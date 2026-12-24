@@ -6,7 +6,11 @@ import { catalogsContract } from './catalogsContract';
 import { categoriesContract } from './categoriesContract';
 import { channelsContract } from './channelsContract';
 import { assetDeliveryContract } from './assetDeliveryContract';
-import { passportContract, passportFilesContract } from './passportContract';
+import {
+  passportContract,
+  passportFilesContract,
+  passportTemplatesContract
+} from './passportContract';
 import { assetLinksContract } from './assetLinksContract';
 import { assetFilesContract, assetsContract } from './assetsContract';
 import { damContract } from './damContract';
@@ -141,6 +145,7 @@ export const protectedContract = {
   ...assetDeliveryContract,
   ...passportContract,
   ...passportFilesContract,
+  ...passportTemplatesContract,
   ...assetFilesContract,
   ...notificationsContract,
   ...savedViewsContract,

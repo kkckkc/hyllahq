@@ -346,6 +346,21 @@ export const channels = {
   deliverNow: 'Deliver now',
   disable: 'Disable',
   enable: 'Enable',
+  batteryPassport: 'Battery passport',
+  newBatteryPassport: 'New battery passport',
+  batteryPassportDescription:
+    'Creates a passport channel for batteries with the public data the EU Battery Regulation asks for: attributes, a family per battery category and what each requires.',
+  batteryPassportLimits:
+    'This alone does not make you compliant. Data for authorities and others with special access, data per individual battery and registration with the EU are not included. Public pages are off until you turn them on under Passport.',
+  batteryCategories: 'Battery categories',
+  batteryCategoriesHint:
+    'Each category gets its own family. Move your batteries to these families.',
+  batteryEv: 'Electric vehicle',
+  batteryLmt: 'Light means of transport',
+  batteryIndustrial: 'Industrial, above 2 kWh',
+  batteryCatalogHint:
+    'Without a catalog, every record in the workspace gets a passport, not only the batteries.',
+  batteryPassportProblems: 'The passport cannot be created until these are solved',
   passport: 'Passport',
   passportFor: 'Digital product passport for {{channel}}',
   passportDescription:

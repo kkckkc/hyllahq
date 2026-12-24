@@ -1,0 +1,152 @@
+import { type AttributeType, attributeConfigSchemas } from '@hyllahq/api-types/attributesContract';
+import { type BatteryCategory, BATTERY_CATEGORIES } from '@hyllahq/api-types/passportContract';
+import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
+import { describe, expect, it } from 'vitest';
+import { attributeCodeOf, BATTERY_ATTRIBUTES } from './batteryTemplate';
+import { compileBatteryPassport } from './compileBatteryPassport';
+
+const workspace = (change: Partial<ModelDocument> = {}): ModelDocument => ({
+  format: 'hyllahq.model',
+  version: 1,
+  attribute_groups: [],
+  attributes: [],
+  entity_types: [
+    {
+      code: 'product',
+      label: 'Product',
+      sort_order: 0,
+      plugin: null,
+      base_groups: [],
+      requirements: []
+    }
+  ],
+  families: [],
+  channels: [],
+  ...change
+});
+
+const compile = (
+  current: ModelDocument,
+  categories: BatteryCategory[] = ['ev'],
+  code = 'dpp',
+  gtin: string | null = null
+) =>
+  compileBatteryPassport(current, {
+    entity_type: 'product',
+    categories,
+    channel: { code, label: 'Batteries', catalog_code: null, locale_codes: ['en'] },
+    gtin_attribute: gtin
+  });
+
+const plainText = (code: string): NonNullable<ModelDocument['attributes']>[number] => ({
+  code,
+  label: code,
+  description: '',
+  type: 'text',
+  config: {},
+  scope: { kind: 'global' },
+  localizable: false,
+  scopable: false,
+  key_attribute: false,
+  overridable: false,
+  sources: null,
+  sort_order: 0,
+  archived: false,
+  groups: []
+});
+
+const requiredOf = (document: ModelDocument, code: string) =>
+  document.families!.find(family => family.code === code)!.requirements.map(r => r.attribute);
+
+describe('the battery attributes', () => {
+  it('cover every letter of Annex XIII, point 1', () => {
+    expect([...new Set(BATTERY_ATTRIBUTES.map(attribute => attribute.point))].sort()).toEqual([
+      ...'abcdefghijklmnopqrs'
+    ]);
+  });
+
+  it('have valid settings and a code of their own', () => {
+    for (const { type, config } of BATTERY_ATTRIBUTES) {
+      const schema = attributeConfigSchemas[type as Exclude<AttributeType, `${string}.${string}`>];
+      expect(schema.safeParse(config).success).toBe(true);
+    }
+    const codes = BATTERY_ATTRIBUTES.map(attributeCodeOf);
+    expect(new Set(codes).size).toBe(codes.length);
+  });
+});
+
+describe('compileBatteryPassport', () => {
+  it('requires of each category what applies to it', () => {
+    const { document, problems } = compile(workspace(), [...BATTERY_CATEGORIES]);
+    expect(problems).toEqual([]);
+    expect(requiredOf(document, 'battery_ev')).toContain('battery_exhaustion_threshold');
+    for (const code of ['battery_lmt', 'battery_industrial']) {
+      expect(requiredOf(document, code)).not.toContain('battery_exhaustion_threshold');
+      expect(requiredOf(document, code)).toContain('battery_rated_capacity');
+      expect(document.families!.find(family => family.code === code)!.groups).toEqual([
+        'battery_passport'
+      ]);
+    }
+    for (const code of ['battery_ev', 'battery_lmt', 'battery_industrial']) {
+      for (const later of ['carbon_footprint', 'due_diligence_report', 'recycled_content']) {
+        expect(requiredOf(document, code)).not.toContain(`battery_${later}`);
+      }
+    }
+  });
+
+  it('leaves out what none of the chosen categories has', () => {
+    const { document } = compile(workspace(), ['lmt']);
+    const codes = document.attributes!.map(attribute => attribute.code);
+    expect(codes).not.toContain('battery_exhaustion_threshold');
+    expect(document.attribute_groups!.map(group => group.code)).toEqual(['battery_passport']);
+    expect(document.channels![0]!.mappings.map(mapping => mapping.attribute)).toEqual(codes);
+  });
+
+  it('uses what an earlier channel made, and keeps its requirements', () => {
+    const first = compile(workspace()).document;
+    const { document, problems } = compile({ ...workspace(), ...first }, ['ev', 'lmt'], 'dpp2');
+    expect(problems).toEqual([]);
+    expect(document.attributes).toEqual(first.attributes);
+    const ev = document.families!.find(family => family.code === 'battery_ev')!;
+    expect(new Set(ev.requirements.map(r => r.channel))).toEqual(new Set(['dpp', 'dpp2']));
+  });
+
+  it('gives the batteries the GTIN attribute and maps it', () => {
+    const { document, problems } = compile(
+      workspace({ attributes: [plainText('ean')] }),
+      ['ev'],
+      'dpp',
+      'ean'
+    );
+    expect(problems).toEqual([]);
+    expect(document.attributes!.find(a => a.code === 'ean')!.groups).toEqual(['battery_passport']);
+    expect(document.channels![0]!.mappings).toContainEqual(
+      expect.objectContaining({ attribute: 'ean', target_field: 'gtin' })
+    );
+  });
+
+  it('refuses what is in the way', () => {
+    const first = compile(workspace()).document;
+    expect(compile({ ...workspace(), ...first }).problems).toMatchObject([
+      { section: 'channels', key: 'dpp' }
+    ]);
+    const clashes = workspace({
+      attributes: [
+        plainText('battery_weight'),
+        { ...plainText('battery_chemistry'), archived: true },
+        { ...plainText('battery_marking'), localizable: true }
+      ]
+    });
+    expect(compile(clashes).problems.map(problem => problem.key)).toEqual([
+      'battery_weight',
+      'battery_chemistry',
+      'battery_marking'
+    ]);
+    expect(compile(workspace({ entity_types: [] })).problems).toMatchObject([
+      { section: 'entity_types' }
+    ]);
+    expect(compile(workspace(), ['ev'], 'dpp', 'missing').problems).toMatchObject([
+      { section: 'attributes', key: 'missing' }
+    ]);
+  });
+});

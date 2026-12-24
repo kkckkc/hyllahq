@@ -31,6 +31,7 @@ import { PageHeader } from '../routes/PageHeader';
 import { ChannelAssetsDialog } from './ChannelAssetsDialog';
 import { ChannelDialog } from './ChannelDialog';
 import { PassportDialog } from './PassportDialog';
+import { PassportTemplateDialog } from './PassportTemplateDialog';
 import { SignalAlertsDialog } from './SignalAlertsDialog';
 import { ReleasesDialog } from './ReleaseDialogs';
 import { ReleasePolicyDialog } from './ReleasePolicyDialog';
@@ -61,6 +62,7 @@ export const ChannelsPage = ({
   const [releasesOf, setReleasesOf] = useState<Channel | null>(null);
   const [alertsOf, setAlertsOf] = useState<Channel | null>(null);
   const [passportOf, setPassportOf] = useState<Channel | null>(null);
+  const [templateOpen, setTemplateOpen] = useState(false);
   const canReadReleases = useCan('data.view');
   const canEdit = useCan('schema.edit');
   const canManagePolicy = useCan('members.manage');
@@ -97,7 +99,12 @@ export const ChannelsPage = ({
           </Button>
         )}
         {canEdit && (
-          <Button onClick={() => setDialog({ channel: null })}>{t('channels.newChannel')}</Button>
+          <>
+            <Button variant="ghost" onClick={() => setTemplateOpen(true)}>
+              {t('channels.newBatteryPassport')}
+            </Button>
+            <Button onClick={() => setDialog({ channel: null })}>{t('channels.newChannel')}</Button>
+          </>
         )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
@@ -246,6 +253,13 @@ export const ChannelsPage = ({
           catalogs={catalogs.data ?? []}
           trees={trees.data ?? []}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {templateOpen && (
+        <PassportTemplateDialog
+          locales={localeList}
+          catalogs={catalogs.data ?? []}
+          onClose={() => setTemplateOpen(false)}
         />
       )}
       {assetsOf && (

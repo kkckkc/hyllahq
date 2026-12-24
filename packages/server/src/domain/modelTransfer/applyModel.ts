@@ -961,6 +961,8 @@ export type ImportOptions = {
   remove: boolean;
   /** Left out to preview, which changes nothing */
   apply?: { discardValues: boolean; planHash: string } | undefined;
+  /** Writes what goes with the import but is not in a document, in its transaction. */
+  afterApply?: (tx: DatabaseAdapter) => Promise<void>;
 };
 
 /**
@@ -975,7 +977,8 @@ export const importModel = async ({
   workspace,
   document,
   remove,
-  apply
+  apply,
+  afterApply
 }: ImportOptions): Promise<ModelImportReport & { applied: boolean }> => {
   // Files are deleted only once the import is kept
   const filesToDelete: Parameters<FileStorage['delete']>[] = [];
@@ -1072,6 +1075,7 @@ export const importModel = async ({
       problems.length === 0 &&
       (losses.length === 0 || apply.discardValues);
     if (!allowed) throw new Rollback(report);
+    await afterApply?.(tx);
     await refresh(tx, workspace, wanted);
     return report;
   };
