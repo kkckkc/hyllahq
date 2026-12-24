@@ -23,9 +23,10 @@ for (const { driver, create, skip } of databases) {
       created_at: now,
       updated_at: now
     });
-    const sent = (id: string, root = id) => ({
+    const sent = (id: string, root = id, history_sequence: number | null = null) => ({
       entity_id: id,
       root_id: root,
+      history_sequence,
       row: { entity_id: id, level: 0, values: { name: id } }
     });
     const archive = (id: string, parent: string | null = null, at = now) =>
@@ -86,6 +87,16 @@ for (const { driver, create, skip } of databases) {
         { entity_id: 'other', release_id: 'release' },
         { entity_id: 'variant', release_id: null }
       ]);
+    });
+
+    it('keeps the history position of what was sent last', async () => {
+      const target = randomUUID();
+      const record = (position: number | null) =>
+        db.listings.record('default', target, [sent('other', 'other', position)], 'run', null, now);
+      for (const position of [4, 9, null]) {
+        await record(position);
+        expect(await db.listings.listed(target)).toMatchObject([{ history_sequence: position }]);
+      }
     });
 
     it('has pending what is archived, below an archived record, or gone', async () => {

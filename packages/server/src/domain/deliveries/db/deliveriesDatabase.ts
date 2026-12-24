@@ -65,6 +65,8 @@ export type DeliveryRunDb = {
   delist: boolean;
   /** Sends the changed values of the fast path, and nothing else. */
   fast_path: boolean;
+  /** The version history position it was built from; null when it is not known or of a release. */
+  history_sequence: number | null;
   status: DeliveryRunStatus;
   records: number;
   rejected_records: number;

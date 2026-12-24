@@ -683,6 +683,7 @@ const router = base.router({
           trigger_kind: 'manual',
           delist: false,
           fast_path: false,
+          history_sequence: null,
           status: 'queued',
           records: 0,
           rejected_records: 0,

@@ -173,6 +173,7 @@ export const catalog = {
   liveInChannels: 'Live in channels',
   liveVersionViaRelease: 'Live in channels: v{{sequence}} via release {{release}} · {{channels}}',
   liveViaRelease: 'Live in channels: via release {{release}} · {{channels}}',
+  liveVersionViaDelivery: 'Live in channels: v{{sequence}} via delivery · {{channels}}',
   liveViaDelivery: '{{channel}}: live via delivery, not a release',
   noLongerLive: '{{channel}}: no longer live',
   notReleasedYet: '{{channel}}: not released yet',

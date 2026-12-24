@@ -725,6 +725,8 @@
       Readers with workspace-wide record access also see releases that held the record or its variants in the list,
       with their channel and the version they contain, which version is live in which channels, and for each channel
       that exports the record whether it is live through a release or a delivery, no longer live or not released yet.
+      A delivery shows the version it sent, unless it was made before this was recorded. Updates of only the fast
+      path, such as price and stock, leave the version as it was.
       The versions and their changes can be filtered by where a change came from (people, ERP and imports, AI, rules)
       and by the name of the field. Changes through an API token count as imports, and what a rule derived from a
       person's edit counts as the rule's.

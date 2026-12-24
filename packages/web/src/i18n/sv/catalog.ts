@@ -175,6 +175,7 @@ export const catalog: Translation<typeof en.catalog> = {
   liveInChannels: 'Live i kanaler',
   liveVersionViaRelease: 'Live i kanaler: v{{sequence}} via utgåvan {{release}} · {{channels}}',
   liveViaRelease: 'Live i kanaler: via utgåvan {{release}} · {{channels}}',
+  liveVersionViaDelivery: 'Live i kanaler: v{{sequence}} via leverans · {{channels}}',
   liveViaDelivery: '{{channel}}: live via leverans, inte via en utgåva',
   noLongerLive: '{{channel}}: inte längre live',
   notReleasedYet: '{{channel}}: inte utgiven ännu',

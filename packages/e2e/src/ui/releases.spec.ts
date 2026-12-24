@@ -368,6 +368,16 @@ test('marks a release and what is live in the history of a record', async ({ pag
   ).toHaveText(/^Live in channels: v\d+ via release .* · Web shop$/);
   await expect(page.getByText(/^Live · Web shop$/).first()).toBeVisible();
 
+  await post(`/channels/web/deliveries/${target.id}/run`, {});
+  await runJobs();
+  await page.reload();
+  const live = page.getByRole('list', { name: 'Live in channels' });
+  await expect(
+    live.getByText(/^Live in channels: v\d+ via delivery · .*Web shop/).first()
+  ).toBeVisible();
+  await expect(live.getByText(releaseName)).toHaveCount(0);
+  await expect(page.getByText(/^Live · .*Web shop/).first()).toBeVisible();
+
   await page.getByRole('link', { name: releaseName }).click();
   await expect(page.getByRole('dialog', { name: 'Releases for Web shop' })).toBeVisible();
 });

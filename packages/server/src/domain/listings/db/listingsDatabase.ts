@@ -22,11 +22,16 @@ export type ListingDb = {
   run_id: string;
   /** The release it was sent with; null for a delivery of live data. */
   release_id: string | null;
+  /**
+   * The version history position the record was exported at, which updates of the fast path leave
+   * as it is; null when it is not known or it was sent with a release.
+   */
+  history_sequence: number | null;
   listed_at: Date;
   delisted_at: Date | null;
 };
 
-export type SentRow = Pick<ListingDb, 'entity_id' | 'root_id' | 'row'>;
+export type SentRow = Pick<ListingDb, 'entity_id' | 'root_id' | 'row' | 'history_sequence'>;
 
 /** No method opens a transaction. */
 export type ListingsDatabase = {

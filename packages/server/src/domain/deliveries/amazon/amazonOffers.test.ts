@@ -43,7 +43,7 @@ const plan = (
 ) =>
   planAmazonOffers(
     [row(values)],
-    [{ entity_id: 'a', root_id: 'a', row: row(before) }],
+    [{ entity_id: 'a', root_id: 'a', history_sequence: 8, row: row(before) }],
     [itemOf(item)],
     settings,
     { fields }
@@ -57,7 +57,7 @@ it('sends only what changed of the price and stock', () => {
   expect(offer).toMatchObject({
     attributes: { fulfillment_availability: [{ quantity: 3 }] },
     offerHash: offerHash(after),
-    held: { row: { values: { ...before, stock: 3 } } }
+    held: { history_sequence: 8, row: { values: { ...before, stock: 3 } } }
   });
   expect(Object.keys(offer!.attributes)).toEqual(['fulfillment_availability']);
   expect(plan({ ...before, name: 'New' })).toEqual([]);
@@ -96,7 +96,12 @@ it('leaves listings that a full delivery has to send to it', () => {
 it('puts those refused before last', () => {
   const offers = planAmazonOffers(
     ['a', 'b'].map(id => row({ ...before, stock: 3 }, id)),
-    ['a', 'b'].map(id => ({ entity_id: id, root_id: id, row: row(before, id) })),
+    ['a', 'b'].map(id => ({
+      entity_id: id,
+      root_id: id,
+      history_sequence: 8,
+      row: row(before, id)
+    })),
     [itemOf({ offer_hash: '' }), itemOf({ entity_id: 'b' })],
     settings,
     { fields: ['stock'] }

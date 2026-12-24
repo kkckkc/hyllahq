@@ -149,6 +149,7 @@ export const createFastPathJob = (
         trigger_kind: 'schedule',
         delist: false,
         fast_path: true,
+        history_sequence: head,
         status: 'running',
         records: 0,
         rejected_records: 0,
@@ -309,8 +310,8 @@ export const createFastPathJob = (
           workspaceId,
           target.id,
           accepted.map(entity => {
-            const { entity_id, root_id, row } = listed.get(entity.entity_id)!;
-            return { entity_id, root_id, row: withFastValues(row, entity, fastPath) };
+            const { row, ...listing } = listed.get(entity.entity_id)!;
+            return { ...listing, row: withFastValues(row, entity, fastPath) };
           }),
           run.id,
           null,

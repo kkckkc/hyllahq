@@ -196,6 +196,7 @@ describe('home channels', () => {
       trigger_kind: 'manual',
       delist: false,
       fast_path: false,
+      history_sequence: null,
       status: 'succeeded',
       records: 3,
       rejected_records: 0,

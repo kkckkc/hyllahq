@@ -259,6 +259,10 @@ describe('Merchant Center delivery', () => {
   it('puts every product in the data source, and signs in once', async () => {
     const result = await deliver();
     expect(result).toMatchObject({ status: 'succeeded', records: 2, rejected_records: 0 });
+    const position = await db.events.headSequence('default');
+    expect(await db.deliveries.latestRun(targetId, false)).toMatchObject({
+      history_sequence: position
+    });
     expect(result.bytes).toBeGreaterThan(0);
     expect(sent().toSorted()).toEqual([`POST ${first}`, `POST ${second}`].toSorted());
     expect(fake.products.get(`en~DE~${first}`)).toMatchObject({

@@ -1214,15 +1214,65 @@ it('shows in the history of a record which version was released and is live', as
   await db.deliveries.deleteRunsBefore(new Date(Date.now() + 60_000));
   expect(await liveOf(product)).toContainEqual(live);
 
+  const delivered = await latestVersion(product);
   await post<DeliveryRun>(`${channel}/deliveries/${target.id}/run`, {});
   await runJobs();
   expect(await liveOf(product)).toContainEqual({
     ...none,
     state: 'delivery',
     channel: 'web',
-    label: 'Web'
+    label: 'Web',
+    version: delivered
   });
   expect((await historyOf(product)).releases).toEqual([marker]);
+});
+
+it('shows in the history of a record which version was delivered', async () => {
+  const createTarget = (name: string) =>
+    post<DeliveryTarget>(`${channel}/deliveries`, { name, method: 'file', locale: 'en' });
+  const deliver = async (target: DeliveryTarget) => {
+    await post<DeliveryRun>(`${channel}/deliveries/${target.id}/run`, {});
+    await runJobs();
+  };
+  const live = (version: number | null) => ({
+    channel: 'web',
+    label: 'Web',
+    state: 'delivery',
+    release: null,
+    version
+  });
+  const first = await createTarget('First');
+  const second = await createTarget('Second');
+  const before = await latestVersion(product);
+  await deliver(first);
+  await deliver(second);
+  expect(await liveOf(product)).toEqual([live(before)]);
+
+  // An edit is not live until it is delivered, and runs are deleted after a while
+  await setName('After delivery');
+  const after = await latestVersion(product);
+  expect(after).toBeGreaterThan(before);
+  await db.deliveries.deleteRunsBefore(new Date(Date.now() + 60_000));
+  expect(await liveOf(product)).toEqual([live(before)]);
+
+  await deliver(second);
+  expect(await liveOf(product)).toEqual([live(before), live(after)]);
+  // The variant itself did not change
+  expect(await liveOf(variant)).toEqual([live(await latestVersion(variant))]);
+
+  // As from before deliveries stored their position
+  for (const target of [first, second]) {
+    const listed = await db.listings.listed(target.id);
+    await db.listings.record(
+      'default',
+      target.id,
+      listed.map(listing => ({ ...listing, history_sequence: null })),
+      'old',
+      null,
+      new Date()
+    );
+  }
+  expect(await liveOf(product)).toEqual([live(null)]);
 });
 
 const criteriaOf = (id: string, query = '') =>

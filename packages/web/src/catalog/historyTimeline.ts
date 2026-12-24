@@ -39,6 +39,11 @@ export const groupLive = (channels: readonly HistoryLiveChannel[]) => {
     if (group) group.channels.push(label);
     else releases.set(key, { ...release, version, channels: [label] });
   }
+  const deliveries = new Map<number | null, Set<string>>();
+  for (const { state, version, label } of channels) {
+    if (state !== 'delivery') continue;
+    deliveries.set(version, (deliveries.get(version) ?? new Set()).add(label));
+  }
   const labelsOf = (state: HistoryLiveChannel['state']) =>
     channels.filter(channel => channel.state === state).map(channel => channel.label);
   return {
@@ -46,7 +51,7 @@ export const groupLive = (channels: readonly HistoryLiveChannel[]) => {
       ...group,
       channels: [...new Set(group.channels)]
     })),
-    delivery: labelsOf('delivery'),
+    deliveries: [...deliveries].map(([version, labels]) => ({ version, channels: [...labels] })),
     removed: labelsOf('removed'),
     none: labelsOf('none')
   };
