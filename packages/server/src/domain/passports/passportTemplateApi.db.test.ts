@@ -99,10 +99,25 @@ const sampleOf = (type: string, config: Record<string, unknown>): unknown => {
   if (type === 'number') return 1;
   if (type === 'date') return '2027-02-01';
   if (type === 'select') return 'ev';
+  if (type === 'multi_select') return [(config['options'] as { code: string }[])[0]!.code];
   if (type === 'measurement') return { amount: 20, unit: config['default_unit'] };
   if (type === 'table') {
-    return [{ [(config['columns'] as { code: string }[])[0]!.code]: 'None' }];
+    const columns = config['columns'] as {
+      code: string;
+      required?: boolean;
+      kind: string;
+      options?: { code: string }[];
+    }[];
+    const cellOf = ({ code, kind, options }: (typeof columns)[number]) => {
+      if (options) return options[0]!.code;
+      if (kind === 'decimal') return '1';
+      return code === 'url' ? 'https://brand.example/doc' : 'a'.repeat(64);
+    };
+    return [
+      Object.fromEntries(columns.filter(one => one.required).map(one => [one.code, cellOf(one)]))
+    ];
   }
+  if (config['pattern'] !== undefined) return 'SE';
   return config['format'] === 'url' ? 'https://brand.example/doc' : 'Text';
 };
 

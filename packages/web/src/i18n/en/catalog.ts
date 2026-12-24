@@ -656,5 +656,13 @@ export const catalog = {
   itemsQrCode: 'QR code',
   itemsOpenPassport: 'Open',
   itemsOpenPassportOf: 'Open the passport of {{serial}}',
-  itemsDownloadQrCodeOf: 'Download QR code of {{serial}}'
+  itemsDownloadQrCodeOf: 'Download QR code of {{serial}}',
+  itemsSelect: 'Select',
+  itemsSelectOf: 'Select {{serial}}',
+  itemsRegisterAll: 'Register all in the EU registry',
+  itemsRegisterSelected_one: 'Register {{count, num}} selected in the EU registry',
+  itemsRegisterSelected_other: 'Register {{count, num}} selected in the EU registry',
+  itemsRegistry: 'Batteries are registered in the EU registry: {{environment}}.',
+  itemsRegistryNotReady:
+    'The channel cannot register in the EU registry ({{environment}}) yet. Its passport settings show what is left.'
 };

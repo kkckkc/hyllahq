@@ -135,6 +135,15 @@ export class PostgresLotsDatabase extends PostgresDatabaseBase implements LotsDa
     `.catch(normalizePostgresError);
   }
 
+  async latestValueUpdate(workspaceId: string, lotIds: readonly string[]) {
+    if (lotIds.length === 0) return null;
+    const rows = await this.sql<{ at: Date | null }[]>`
+      SELECT MAX(updated_at) AS at FROM lot_value
+      WHERE workspace_id = ${workspaceId} AND lot_id IN ${this.sql([...lotIds])}
+    `.catch(normalizePostgresError);
+    return rows[0]?.at ?? null;
+  }
+
   async setValue(workspaceId: string, value: LotValueDb, updatedAt: Date) {
     await this.sql`
       INSERT INTO lot_value (workspace_id, lot_id, attribute_id, locale, channel, value, number, updated_at)

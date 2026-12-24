@@ -9,6 +9,7 @@ import { PostgresReadinessDatabase } from '../domain/readiness/db/postgresReadin
 import { PostgresTranslationsDatabase } from '../domain/translations/db/postgresTranslations';
 import { PostgresCompletenessDatabase } from '../domain/completeness/db/postgresCompleteness';
 import { PostgresPassportDatabase } from '../domain/passports/db/postgresPassport';
+import { PostgresPassportRegistryDatabase } from '../domain/passports/db/postgresPassportRegistry';
 import { PostgresEtimDatabase } from '../domain/etim/db/postgresEtim';
 import { PostgresLotsDatabase } from '../domain/lots/db/postgresLots';
 import { PostgresRequirementsDatabase } from '../domain/requirements/db/postgresRequirements';
@@ -85,6 +86,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   merges: new PostgresMergesDatabase(sql),
   requirements: new PostgresRequirementsDatabase(sql),
   passports: new PostgresPassportDatabase(sql),
+  passportRegistry: new PostgresPassportRegistryDatabase(sql),
   lots: new PostgresLotsDatabase(sql),
   etim: new PostgresEtimDatabase(sql),
   rules: new PostgresRulesDatabase(sql),
@@ -181,6 +183,7 @@ export const createPostgresDatabase = async (
     merges: new PostgresMergesDatabase(sql),
     requirements: new PostgresRequirementsDatabase(sql),
     passports: new PostgresPassportDatabase(sql),
+    passportRegistry: new PostgresPassportRegistryDatabase(sql),
     lots: new PostgresLotsDatabase(sql),
     etim: new PostgresEtimDatabase(sql),
     rules: new PostgresRulesDatabase(sql),

@@ -1,4 +1,6 @@
+import { startFakeEuRegistry } from '../../../server/src/domain/passports/registry/testing/fakeEuRegistry';
 import { expect, test } from '@playwright/test';
+import { euRegistryPort } from '../support/env';
 
 const api = '/api/workspaces/battery-e2e';
 
@@ -123,4 +125,76 @@ test('creates a battery passport from the template and publishes a model and its
   await expect(own.getByText('SN-1', { exact: true })).toBeVisible();
   await expect(own.getByText('2027-03-01')).toBeVisible();
   await expect(own.getByText('410 kg')).toBeVisible();
+
+  // The channel is connected to the EU registry with a key that is added there
+  const registry = await startFakeEuRegistry(euRegistryPort);
+  try {
+    await page.goto('/battery-e2e/channels');
+    await row.getByRole('button', { name: 'Passport' }).click();
+    await settings.getByRole('checkbox', { name: 'A passport for every serial item' }).check();
+    await settings.getByRole('button', { name: 'EU registry' }).click();
+    await settings.getByRole('textbox', { name: 'Registering company' }).fill('Brand AB');
+    await settings.getByRole('textbox', { name: 'Client ID' }).fill('service-account-1');
+    await settings.getByRole('button', { name: 'Save' }).click();
+    const publicKey = settings.getByRole('textbox', { name: 'Public key' });
+    await expect(publicKey).toHaveValue(/BEGIN PUBLIC KEY/);
+    const testConnection = settings.getByRole('button', { name: 'Test the connection' });
+    await testConnection.click();
+    await expect(settings.getByRole('alert')).toContainText('invalid_client');
+    const keyId = (await settings.getByText('Key ID:').innerText()).replace('Key ID: ', '');
+    registry.keys.set(keyId, await publicKey.inputValue());
+    await testConnection.click();
+    await expect(settings.getByText('Connected.')).toBeVisible();
+
+    // This server has no public address, without which nothing can be registered
+    await settings.getByRole('button', { name: 'Register all batteries' }).click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toContainText('no legal effect');
+    await confirm.getByRole('button', { name: 'Register' }).click();
+    await expect(settings.getByRole('alert')).toContainText('PUBLIC_APP_URL');
+  } finally {
+    await registry.close();
+  }
+
+  // How each battery stands, as a server with a public address answers
+  const sent: unknown[] = [];
+  await page.route('**/passport/records/*/items?*', async route => {
+    const answer = (await (await route.fetch()).json()) as {
+      items: { serial: string; link: string; registration: unknown }[];
+    };
+    const registered = { status: 'registered', registration_id: 'URI-AAAA', problems: [] };
+    const problems = [{ kind: 'missing', field: 'Battery chemistry', message: '' }];
+    const notReady = { status: 'not_ready', registration_id: null, problems };
+    await route.fulfill({
+      json: {
+        ...answer,
+        registry: { environment: 'production', ready: true },
+        items: answer.items.map(item => ({
+          ...item,
+          registration: {
+            identifier: item.link,
+            ...(item.serial === 'SN-1' ? registered : notReady)
+          }
+        }))
+      }
+    });
+  });
+  await page.route('**/passport/registry/registrations', async route => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ status: 202, json: { queued: 1 } });
+  });
+  await page.goto(`/battery-e2e/catalog/${type.id}/${record.id}`);
+  await page.getByRole('link', { name: 'Individual items' }).click();
+  await expect(battery).toContainText('URI-AAAA');
+  await expect(page.getByRole('checkbox', { name: 'Select SN-1' })).toBeDisabled();
+  await expect(page.getByRole('row').filter({ hasText: 'SN-2' })).toContainText(
+    'Battery chemistry is missing'
+  );
+  await page.getByRole('checkbox', { name: 'Select SN-2' }).check();
+  await page.getByRole('button', { name: 'Register 1 selected' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toContainText('cannot be undone');
+  await confirm.getByRole('button', { name: 'Register' }).click();
+  await expect(page.getByText('The registration has started')).toBeVisible();
+  expect(sent).toMatchObject([{ record: record.id, items: [expect.any(String)] }]);
 });

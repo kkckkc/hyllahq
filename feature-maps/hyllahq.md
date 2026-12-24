@@ -1172,7 +1172,13 @@
         the public data of the EU Battery Regulation and, when chosen, its restricted data, a family with its own
         requirements for each chosen battery category (electric vehicle, light means of transport, industrial) and
         the field names of the passport. Each battery that is added as a serial item gets a passport of its own, and
-        can have its own date and place of manufacture. Registration with the EU is not yet provided.
+        can have its own date, place and country of manufacture.
+      - @id:hh.integration.product-passport.eu-registry @status:partial
+        An administrator can connect a battery passport channel to the test or production environment of the EU
+        registry of product passports, and register its batteries: chosen ones, all of a record or all of the channel,
+        or new ones automatically. Each battery shows whether it is registered, with its registration ID or what is
+        missing or refused. The passport is also published in the EU format. Sending corrections of registered
+        passports and registering other products than batteries are not yet provided.
       - @id:hh.integration.product-passport.restricted-access @status:partial
         Each attribute of a passport channel can be restricted, which keeps it off the public page and its data. An
         administrator gives a reader (such as a repairer, a recycler, the purchaser or an authority) an access code

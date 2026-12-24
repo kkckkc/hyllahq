@@ -49,6 +49,10 @@ import { createPublicationCaptureJob } from '@hyllahq/server/domain/workspacePub
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { createAmazonStatusJob } from '@hyllahq/server/domain/deliveries/amazon/amazonStatusJob';
 import { createMerchantStatusJob } from '@hyllahq/server/domain/deliveries/merchant/merchantStatusJob';
+import {
+  createRegistryJobs,
+  registrySweepSchedule
+} from '@hyllahq/server/domain/passports/registry/registrationJobs';
 import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
 import { createFastPathJob } from '@hyllahq/server/domain/deliveries/fastPathJob';
 import { createGdsnResponseJob } from '@hyllahq/server/domain/deliveries/gdsnResponseJob';
@@ -106,6 +110,7 @@ const main = async () => {
     memoryBackfillSchedule,
     publicationSchedule,
     anomalyScanSchedule,
+    registrySweepSchedule,
     notificationDigestSchedule
   ]);
 
@@ -142,6 +147,7 @@ const main = async () => {
       createGdsnResponseJob(db, config),
       createAmazonStatusJob(db, config),
       createMerchantStatusJob(db, config),
+      ...createRegistryJobs(db, config),
       createReleaseJob(db),
       createPublicationCaptureJob(db),
       createPublicationApplyJob(db, storage),

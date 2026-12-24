@@ -11,9 +11,10 @@ import type { ChannelPassportDb } from './db/passportDatabase';
 import { itemLinks } from './itemLinks';
 import { listItems } from './itemPassportService';
 import { publishedRecord } from './passportService';
+import { cannotRegister, type RegistryConfig } from './registry/registryService';
 import { newGrant, toPassportGrant } from './passportGrants';
 
-type Context = { db: DatabaseAdapter; event: AuthenticatedEvent; publicAppUrl: string | undefined };
+type Context = { db: DatabaseAdapter; event: AuthenticatedEvent; config: RegistryConfig };
 
 const base = implement(passportContract).$context<Context>().use(enforceAccess);
 
@@ -67,7 +68,7 @@ const router = base.router({
     }),
 
     items: base.passport.items.handler(async ({ input, context }) => {
-      const { db, event, publicAppUrl } = context;
+      const { db, event, config } = context;
       const { workspace, record, after, limit } = input;
       const channel = found(
         await db.locales.getChannel(workspace, input.channel),
@@ -80,16 +81,38 @@ const router = base.router({
       await requireRecordRight(db, event.context.access!, workspace, record, 'data.view', true);
       found(await publishedRecord(db, channel, record), 'The channel does not publish the record');
       const { items, next } = await listItems(db, workspace, record, { after, limit });
+      const links = await itemLinks(
+        db,
+        config.publicAppUrl ?? event.url.origin,
+        workspace,
+        passport,
+        record,
+        items
+      );
+      const registry = await db.passportRegistry.getRegistry(workspace, input.channel);
+      const registrations = new Map(
+        registry === null
+          ? []
+          : (
+              await db.passportRegistry.listItemRegistrations(
+                workspace,
+                registry.environment,
+                links.map(({ id }) => id)
+              )
+            ).map(registration => [registration.item_id, registration])
+      );
       return {
-        items: await itemLinks(
-          db,
-          publicAppUrl ?? event.url.origin,
-          workspace,
-          passport,
-          record,
-          items
-        ),
-        next
+        items: links.map(link => {
+          const registration = registrations.get(link.id);
+          if (registration === undefined) return { ...link, registration: null };
+          const { status, registration_id, identifier, problems } = registration;
+          return { ...link, registration: { status, registration_id, identifier, problems } };
+        }),
+        next,
+        registry: registry && {
+          environment: registry.environment,
+          ready: cannotRegister(passport, registry, config) === null
+        }
       };
     }),
 
@@ -226,9 +249,9 @@ const router = base.router({
   }
 });
 
-export const createPassportHandler = (db: DatabaseAdapter, publicAppUrl: string | undefined) =>
+export const createPassportHandler = (db: DatabaseAdapter, config: RegistryConfig) =>
   createOrpcHandler(router, event => ({
     db,
-    publicAppUrl,
+    config,
     event: event as AuthenticatedEvent
   }));

@@ -1,12 +1,14 @@
-import type { PassportItem } from '@hyllahq/api-types/passportContract';
 import { defineHandler } from 'h3';
 import type { DatabaseAdapter } from '../../db/database';
 import { type Translator, translatorFor } from '../../i18n/translator';
-import { itemLinks } from './itemLinks';
+import { buildEuPassport } from './euPassportService';
+import { euPassportPath, itemLinks, type PassportItemLink } from './itemLinks';
+import { wantsPage } from './wantsPage';
 import { readerOf } from './passportGrants';
 import { buildPassport, type Passport, type PassportField } from './passportService';
 
-const PATH = /^\/api\/public\/passport\/([^/]+)\/([^/]+)\/([^/]+?)(?:\/items\/([^/]+?))?(\/page)?$/;
+const PATH =
+  /^\/api\/public\/passport\/([^/]+)\/([^/]+)\/([^/]+?)(?:\/items\/([^/]+?)(\/eu)?)?(\/page)?$/;
 
 /** More than the form with an access code ever takes. */
 const MAX_FORM_BYTES = 1024;
@@ -97,7 +99,7 @@ const codeFormHtml = ({ t }: Translator, refused: boolean) => {
 };
 
 /** What tells a serial item apart from the others of its record. */
-const itemRowsHtml = ({ t }: Translator, { serial, batch, link }: PassportItem) =>
+const itemRowsHtml = ({ t }: Translator, { serial, batch, link }: PassportItemLink) =>
   (
     [
       [t('passport.serial'), serial],
@@ -145,6 +147,10 @@ export const renderPassportPage = (
  * identifier is a random UUID, so the link cannot be guessed. `?locale=` picks one of the channel's
  * locales. A serial item has its passport below the record, at `/items/{item}`.
  *
+ * On a channel that registers in the EU registry, `/items/{item}/eu` is the same passport in the
+ * format of the Commission, without restricted data. The page of an item leads there unless the
+ * reader asks for HTML, as a browser does.
+ *
  * An access code, as a bearer token or posted from the page, adds the restricted data its reader is
  * entitled to. A code that does not hold is refused rather than answered with the public data.
  */
@@ -156,7 +162,9 @@ export const createPublicPassportHandler = (
     const method = event.req.method;
     const match = PATH.exec(event.url.pathname);
     if (match === null) return;
-    const isPage = match[5] !== undefined;
+    const isEu = match[5] !== undefined;
+    const isPage = match[6] !== undefined;
+    if (isEu && isPage) return notFound();
     const posted = method === 'POST' && isPage;
     if (method !== 'GET' && method !== 'HEAD' && !posted) return;
     let workspace: string, channel: string, record: string, itemId: string | undefined;
@@ -167,6 +175,35 @@ export const createPublicPassportHandler = (
       itemId = match[4] === undefined ? undefined : decodeURIComponent(match[4]);
     } catch {
       return notFound();
+    }
+    if (isEu) {
+      const registry = await db.passportRegistry.getRegistry(workspace, channel);
+      const passport =
+        registry === null
+          ? null
+          : await buildEuPassport(db, publicAppUrl ?? event.url.origin, registry, record, itemId!);
+      if (passport === null || passport.document === null) return notFound();
+      return new Response(method === 'HEAD' ? null : JSON.stringify(passport.document), {
+        headers: {
+          'cache-control': 'public, max-age=300',
+          'content-type': 'application/json; charset=utf-8'
+        }
+      });
+    }
+    // The identifier can be the address of the page, where the registry looks for the data
+    const negotiated =
+      isPage &&
+      itemId !== undefined &&
+      (await db.passportRegistry.getRegistry(workspace, channel)) !== null;
+    if (negotiated && !posted && !wantsPage(event.req)) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: euPassportPath(workspace, channel, record, itemId!),
+          'cache-control': 'public, max-age=300',
+          vary: 'accept, authorization'
+        }
+      });
     }
     const code = posted ? await postedCode(event.req) : bearerOf(event.req);
     if (code === null) return new Response('Too large', { status: 413 });
@@ -203,7 +240,7 @@ export const createPublicPassportHandler = (
       'content-security-policy':
         "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'",
       // The same address answers differently to an access code
-      vary: 'authorization',
+      vary: negotiated ? 'accept, authorization' : 'authorization',
       ...(code === undefined ? {} : PRIVATE)
     };
     if (!isPage) {

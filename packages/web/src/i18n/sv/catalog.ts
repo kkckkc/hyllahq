@@ -659,5 +659,13 @@ export const catalog: Translation<typeof en.catalog> = {
   itemsQrCode: 'QR-kod',
   itemsOpenPassport: 'Öppna',
   itemsOpenPassportOf: 'Öppna passet för {{serial}}',
-  itemsDownloadQrCodeOf: 'Ladda ner QR-kod för {{serial}}'
+  itemsDownloadQrCodeOf: 'Ladda ner QR-kod för {{serial}}',
+  itemsSelect: 'Välj',
+  itemsSelectOf: 'Välj {{serial}}',
+  itemsRegisterAll: 'Registrera alla i EU-registret',
+  itemsRegisterSelected_one: 'Registrera {{count, num}} vald i EU-registret',
+  itemsRegisterSelected_other: 'Registrera {{count, num}} valda i EU-registret',
+  itemsRegistry: 'Batterier registreras i EU-registret: {{environment}}.',
+  itemsRegistryNotReady:
+    'Kanalen kan inte registrera i EU-registret ({{environment}}) ännu. Kanalens passinställningar visar vad som återstår.'
 };

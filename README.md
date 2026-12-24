@@ -584,32 +584,33 @@ to run in production (unlike `pnpm bootstrap`, which wipes the database and need
 
 Configuration is read from environment variables:
 
-| Variable                                              | Default                  | Notes                                                                 |
-| ----------------------------------------------------- | ------------------------ | --------------------------------------------------------------------- |
-| `JWT_SECRET`                                          | none                     | Required, at least 32 characters                                      |
-| `PORT`                                                | 3100                     | Port inside the container                                             |
-| `DB_DRIVER`                                           | `sqlite`                 | `sqlite` or `postgres`                                                |
-| `SQLITE_PATH`                                         | `/data/hyllahq.db`       | In the image; mount a volume at `/data`                               |
-| `DATABASE_URL`                                        | none                     | Required for `postgres`                                               |
-| `STORAGE_DRIVER`                                      | `fs`                     | File storage: `fs`, `s3`, or `memory` outside production              |
-| `STORAGE_FS_PATH`                                     | `/data/files`            | In the image; directory for stored files, on the `/data` volume       |
-| `STORAGE_S3_*`                                        |                          | See [S3-compatible file storage](#s3-compatible-file-storage)         |
-| `EMAIL_PROVIDER`, `EMAIL_FROM`, `PUBLIC_APP_URL`      | off                      | See [Invitations and password reset](#invitations-and-password-reset) |
-| `JWT_ACCESS_TOKEN_EXPIRY`, `JWT_REFRESH_TOKEN_EXPIRY` | `1h`, `7d`               |                                                                       |
-| `TRUSTED_PROXIES`                                     | none                     | Reverse proxies whose `X-Forwarded-For` is believed                   |
-| `LOG_LEVEL`                                           | `info`                   | `debug`, `info`, `warn` or `error`                                    |
-| `LOG_FORMAT`                                          | `json` in production     | `json` or `text`                                                      |
-| `METRICS_TOKEN`                                       | none                     | Bearer token (16+ characters) that enables `/metrics`                 |
-| `WEB_DIST_DIR`                                        | `/app/packages/web/dist` | Built web app served by the server; unset to serve only the API       |
-| `JOB_SERVER_*`, `*_RETENTION_DAYS`                    |                          | See [Background jobs](#background-jobs)                               |
-| `IMPORT_MAX_FILE_BYTES`                               | 52428800                 | Largest CSV file that can be uploaded for import                      |
-| `ASSET_MAX_FILE_BYTES`                                | 209715200                | Largest file that can be uploaded to the asset library                |
-| `ASSET_FETCH_ALLOW_PRIVATE_NETWORKS`                  | `false`                  | Lets imports fetch asset URLs from private addresses (job server)     |
-| `ASSET_FETCH_TIMEOUT_MS`                              | 60000                    | Longest time to fetch one asset URL (job server)                      |
-| `SPELLCHECK_PROVIDER`, `LANGUAGETOOL_*`               | `none`                   | See [Quality and spell checking](#quality-and-spell-checking)         |
-| `WEBHOOK_ALLOW_PRIVATE_NETWORKS`                      | `false` in production    | Lets webhooks post to private addresses, such as an internal ERP      |
-| `AI_*`, `OPENAI_*`, `OPENROUTER_*`                    | off                      | Models for AI suggestions, see [AI suggestions](docs/ai.md)           |
-| `WEBHOOK_*`                                           |                          | See [Change events and webhooks](#change-events-and-webhooks)         |
+| Variable                                              | Default                  | Notes                                                                                                |
+| ----------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `JWT_SECRET`                                          | none                     | Required, at least 32 characters                                                                     |
+| `PORT`                                                | 3100                     | Port inside the container                                                                            |
+| `DB_DRIVER`                                           | `sqlite`                 | `sqlite` or `postgres`                                                                               |
+| `SQLITE_PATH`                                         | `/data/hyllahq.db`       | In the image; mount a volume at `/data`                                                              |
+| `DATABASE_URL`                                        | none                     | Required for `postgres`                                                                              |
+| `STORAGE_DRIVER`                                      | `fs`                     | File storage: `fs`, `s3`, or `memory` outside production                                             |
+| `STORAGE_FS_PATH`                                     | `/data/files`            | In the image; directory for stored files, on the `/data` volume                                      |
+| `STORAGE_S3_*`                                        |                          | See [S3-compatible file storage](#s3-compatible-file-storage)                                        |
+| `EMAIL_PROVIDER`, `EMAIL_FROM`, `PUBLIC_APP_URL`      | off                      | See [Invitations and password reset](#invitations-and-password-reset)                                |
+| `AI_ENCRYPTION_KEY`, `PUBLIC_APP_URL`                 | none                     | For the [EU registry](docs/battery-passport.md#registration-in-the-eu-registry) of battery passports |
+| `JWT_ACCESS_TOKEN_EXPIRY`, `JWT_REFRESH_TOKEN_EXPIRY` | `1h`, `7d`               |                                                                                                      |
+| `TRUSTED_PROXIES`                                     | none                     | Reverse proxies whose `X-Forwarded-For` is believed                                                  |
+| `LOG_LEVEL`                                           | `info`                   | `debug`, `info`, `warn` or `error`                                                                   |
+| `LOG_FORMAT`                                          | `json` in production     | `json` or `text`                                                                                     |
+| `METRICS_TOKEN`                                       | none                     | Bearer token (16+ characters) that enables `/metrics`                                                |
+| `WEB_DIST_DIR`                                        | `/app/packages/web/dist` | Built web app served by the server; unset to serve only the API                                      |
+| `JOB_SERVER_*`, `*_RETENTION_DAYS`                    |                          | See [Background jobs](#background-jobs)                                                              |
+| `IMPORT_MAX_FILE_BYTES`                               | 52428800                 | Largest CSV file that can be uploaded for import                                                     |
+| `ASSET_MAX_FILE_BYTES`                                | 209715200                | Largest file that can be uploaded to the asset library                                               |
+| `ASSET_FETCH_ALLOW_PRIVATE_NETWORKS`                  | `false`                  | Lets imports fetch asset URLs from private addresses (job server)                                    |
+| `ASSET_FETCH_TIMEOUT_MS`                              | 60000                    | Longest time to fetch one asset URL (job server)                                                     |
+| `SPELLCHECK_PROVIDER`, `LANGUAGETOOL_*`               | `none`                   | See [Quality and spell checking](#quality-and-spell-checking)                                        |
+| `WEBHOOK_ALLOW_PRIVATE_NETWORKS`                      | `false` in production    | Lets webhooks post to private addresses, such as an internal ERP                                     |
+| `AI_*`, `OPENAI_*`, `OPENROUTER_*`                    | off                      | Models for AI suggestions, see [AI suggestions](docs/ai.md)                                          |
+| `WEBHOOK_*`                                           |                          | See [Change events and webhooks](#change-events-and-webhooks)                                        |
 
 Notes:
 

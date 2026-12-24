@@ -20,6 +20,7 @@ import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { PassportAccessSection } from './PassportAccessSection';
+import { PassportRegistrySection } from './PassportRegistrySection';
 import { passportQuery, qrDownloadUrl, useSavePassport } from './passportQueries';
 import styles from './ChannelsPage.module.css';
 
@@ -35,13 +36,15 @@ const Editor = ({
   draft,
   setDraft,
   onAccessCodes,
+  onRegistry,
   onClose
 }: {
   channel: Channel;
-  /** What is not saved yet; kept by the dialog while the access codes are shown */
+  /** What is not saved yet; kept by the dialog while another part of it is shown */
   draft: Draft | null;
   setDraft: (draft: Draft) => void;
   onAccessCodes: () => void;
+  onRegistry: () => void;
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
@@ -134,6 +137,9 @@ const Editor = ({
             <Button type="button" variant="ghost" tone="neutral" size="sm" onClick={onAccessCodes}>
               {t('channels.accessCodes')}
             </Button>
+            <Button type="button" variant="ghost" tone="neutral" size="sm" onClick={onRegistry}>
+              {t('channels.euRegistry')}
+            </Button>
           </div>
         )}
         {current.enabled && (
@@ -203,30 +209,34 @@ const Editor = ({
   );
 };
 
+const PARTS = {
+  settings: ['channels.passportFor', 'channels.passportDescription'],
+  codes: ['channels.accessCodesFor', 'channels.accessCodesDescription'],
+  registry: ['channels.euRegistryFor', 'channels.euRegistryDescription']
+} as const;
+
 export const PassportDialog = ({ channel, onClose }: { channel: Channel; onClose: () => void }) => {
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [showsCodes, setShowsCodes] = useState(false);
+  const [part, setPart] = useState<keyof typeof PARTS>('settings');
+  const [title, description] = PARTS[part];
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
-      <DialogContent className={showsCodes ? styles.wide : undefined}>
+      <DialogContent className={part === 'settings' ? undefined : styles.wide}>
         <DialogHeader>
-          <DialogTitle>
-            {t(showsCodes ? 'channels.accessCodesFor' : 'channels.passportFor', {
-              channel: channel.label
-            })}
-          </DialogTitle>
-          <DialogDescription>
-            {t(showsCodes ? 'channels.accessCodesDescription' : 'channels.passportDescription')}
-          </DialogDescription>
+          <DialogTitle>{t(title, { channel: channel.label })}</DialogTitle>
+          <DialogDescription>{t(description)}</DialogDescription>
         </DialogHeader>
-        {showsCodes ? (
-          <PassportAccessSection channel={channel} onBack={() => setShowsCodes(false)} />
+        {part === 'codes' ? (
+          <PassportAccessSection channel={channel} onBack={() => setPart('settings')} />
+        ) : part === 'registry' ? (
+          <PassportRegistrySection channel={channel} onBack={() => setPart('settings')} />
         ) : (
           <Editor
             channel={channel}
             draft={draft}
             setDraft={setDraft}
-            onAccessCodes={() => setShowsCodes(true)}
+            onAccessCodes={() => setPart('codes')}
+            onRegistry={() => setPart('registry')}
             onClose={onClose}
           />
         )}

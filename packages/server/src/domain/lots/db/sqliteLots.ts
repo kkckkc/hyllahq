@@ -9,7 +9,7 @@ import type {
   LotStatus
 } from './lotsDatabase';
 
-const toLot = (row: Record<string, unknown>): LotDb => ({
+export const toLot = (row: Record<string, unknown>): LotDb => ({
   id: row['id'] as string,
   workspace_id: row['workspace_id'] as string,
   kind: row['kind'] as LotKind,
@@ -172,6 +172,18 @@ export class SqliteLotsDatabase extends SqliteDatabaseBase implements LotsDataba
         value: JSON.parse(row['value'] as string),
         number: (row['number'] as number | null) ?? null
       })
+    );
+  }
+
+  async latestValueUpdate(workspaceId: string, lotIds: readonly string[]) {
+    if (lotIds.length === 0) return null;
+    return (
+      this.get(
+        `SELECT MAX(updated_at) AS at FROM lot_value
+         WHERE workspace_id = ? AND lot_id IN (${lotIds.map(() => '?').join(', ')})`,
+        [workspaceId, ...lotIds],
+        row => ({ at: row['at'] === null ? null : new Date(row['at'] as string) })
+      )?.at ?? null
     );
   }
 

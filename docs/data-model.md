@@ -536,6 +536,21 @@ lot_kind_group (kind, attribute group)
   else of its batch, else of the record, resolved when it is read (#589).
 - Merging records does not move lots to the survivor yet, so the passports of the items go down with the merged record.
 
+### EU registry (#590)
+
+```text
+passport_registry             (channel; environment, registrant, client id, keys, auto_since)
+passport_registration         (environment, item; identifier, status, registration id, problems)
+passport_registry_submission  (idempotency key, body, task, status, polls)
+```
+
+- An item has one registration per workspace and environment, whichever channel it is registered through.
+- The identifier is fixed when it is sent, as the registry cannot change it, and `/eu` keeps stating it.
+- Registrations refer to the record and item without a foreign key: the registry keeps them for good, so they outlive
+  a deleted battery.
+- A submission is stored with its exact body before it is sent. After a crash it is sent again with the same
+  idempotency key, for which the registry returns the first task.
+
 ## Identity (#9)
 
 Entities have an internal UUID plus an `external_identifier` table `(entity_id, system, id)` for ERP

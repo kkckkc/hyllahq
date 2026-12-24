@@ -5,6 +5,11 @@ import { channelCodeSchema } from './channelsContract';
 import { targetTemplateProblem } from './gs1DigitalLink';
 import { modelImportReportSchema } from './modelTransferContract';
 import { needsRecords, passportAudienceSchema } from './passportAccess';
+import {
+  registrationProblemSchema,
+  registrationStatusSchema,
+  REGISTRY_ENVIRONMENTS
+} from './passportRegistry';
 
 export const digitalLinkSettingsSchema = z.object({
   gtin_attribute: z
@@ -77,7 +82,16 @@ export const passportItemSchema = z.object({
     .describe(
       'The unique identifier of the item, which its QR code holds: a GS1 Digital Link of the GTIN and serial, or the address of the passport page when there cannot be one. That is when the record has no valid GTIN of its own, shares it with another record, or the serial is not one GS1 allows (at most 20 characters)'
     ),
-  page: z.string().describe('The address of the passport page')
+  page: z.string().describe('The address of the passport page'),
+  registration: z
+    .object({
+      status: registrationStatusSchema,
+      registration_id: z.string().nullable(),
+      identifier: z.string(),
+      problems: z.array(registrationProblemSchema)
+    })
+    .nullable()
+    .describe('How it stands in the EU registry; null when it was never registered')
 });
 
 export type PassportItem = z.infer<typeof passportItemSchema>;
@@ -138,7 +152,17 @@ export const passportContract = {
       .output(
         z.object({
           items: z.array(passportItemSchema),
-          next: z.string().nullable().describe('Pass as `after` for the next page; null at the end')
+          next: z
+            .string()
+            .nullable()
+            .describe('Pass as `after` for the next page; null at the end'),
+          registry: z
+            .object({
+              environment: z.enum(REGISTRY_ENVIRONMENTS),
+              ready: z.boolean().describe('Whether passports can be registered now')
+            })
+            .nullable()
+            .describe('The EU registry the channel registers in; null when it does not')
         })
       ),
     get: oc

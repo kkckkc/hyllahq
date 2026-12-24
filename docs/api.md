@@ -296,6 +296,18 @@ of the record, with the values the item or its batch has instead.
 - `GET …/channels/{channel}/passport/qr/{record}/items/{item}` is one QR code as an SVG, and without the item a ZIP of
   up to 1000 with a `links.csv`. Follow the `Link` header with `rel="next"` for more.
 
+A battery passport channel can register its serial items in the EU registry, see
+[battery-passport.md](battery-passport.md#registration-in-the-eu-registry). Paths are under
+`…/channels/{channel}/passport/registry`; all but the list need `schema.edit`.
+
+- `PUT` sets the environment, registrant, client id and automatic mode. `GET` gives them with the public key, the state
+  of the connection and the number of registrations per status. Private keys are never returned.
+- `POST …/key` makes the next key, and `POST …/test` puts it in use when the registry accepts it.
+- `POST …/registrations` registers `items` of a `record` (at most 500), all of a `record`, or with neither all of the
+  channel. It answers 202: a job does the work, and `queued` is null when the job also has to find the items.
+- `GET …/registrations` pages through the registrations of the records the caller may see, by `record` and `status`,
+  each with its `problems`. The list of serial items above has the same in `registration`.
+
 ## Not in bulk yet
 
 Deleting records, relations and categories have no bulk endpoints. Use the endpoints for one
