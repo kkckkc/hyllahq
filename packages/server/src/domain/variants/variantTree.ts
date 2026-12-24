@@ -10,6 +10,9 @@ import { type AttributeDefinition, parseAttributeValue } from '../attributes/att
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { titleAttributeOf } from '../entities/titleAttribute';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
+import { policiesByAttribute } from '../attributes/attributePolicy';
+import { ownWinner, reviewOf } from '../values/overrideReview';
+import { loadCatalogOf } from '../values/valueScope';
 import {
   applyRules,
   entityChain,
@@ -212,6 +215,8 @@ export type TreeItem = {
   axis_values: Record<string, unknown>;
   /** Attributes the record sets over a value set on a record above it */
   overrides: number;
+  /** Those of `overrides` that nobody has confirmed as they are now */
+  unreviewed_overrides: number;
 };
 
 /** Break ties between values of the same title attribute independently of database row order. */
@@ -325,6 +330,35 @@ export const readTree = async (
   );
   const active = candidates.filter(candidate => candidate.state === 'active');
   const attributesOf = Map.groupBy(active, candidate => candidate.entity_id);
+  /** Whether every value the record shows of its own for the attribute is confirmed. */
+  const reviews = allCandidates.some(candidate => candidate.reviewed_at !== null)
+    ? {
+        locales: await db.locales.listLocales(workspaceId),
+        policies: await policiesByAttribute(db, workspaceId),
+        catalogOf: await loadCatalogOf(db, workspaceId),
+        byAttribute: Map.groupBy(allCandidates, candidate => candidate.attribute_id)
+      }
+    : null;
+  const isReviewed = (id: string, attributeId: string) => {
+    if (reviews === null) return false;
+    const path: string[] = [];
+    for (let at: string | null = id; at !== null; at = entities.get(at)!.parent_id) path.push(at);
+    const policy = reviews.policies.get(attributeId);
+    const shown = (attributesOf.get(id) ?? [])
+      .filter(candidate => candidate.attribute_id === attributeId)
+      .flatMap(scope => {
+        const request = {
+          chain: path,
+          candidates: reviews.byAttribute.get(attributeId) ?? [],
+          locales: reviews.locales,
+          catalog: reviews.catalogOf(scope),
+          ...(policy ? { sources: policy.sources } : {})
+        };
+        const winner = ownWinner(request, scope);
+        return winner ? [reviewOf(request, winner)] : [];
+      });
+    return shown.length > 0 && shown.every(review => review !== null);
+  };
   const overridesOf = (id: string) => {
     const above = new Set<string>();
     for (
@@ -334,11 +368,13 @@ export const readTree = async (
     ) {
       for (const candidate of attributesOf.get(parent) ?? []) above.add(candidate.attribute_id);
     }
-    return new Set(
-      (attributesOf.get(id) ?? [])
-        .map(candidate => candidate.attribute_id)
-        .filter(attributeId => above.has(attributeId))
-    ).size;
+    return [
+      ...new Set(
+        (attributesOf.get(id) ?? [])
+          .map(candidate => candidate.attribute_id)
+          .filter(attributeId => above.has(attributeId))
+      )
+    ];
   };
 
   const items = ids
@@ -355,6 +391,7 @@ export const readTree = async (
             titleRank.get(a.attribute_id)! - titleRank.get(b.attribute_id)! ||
             compareTitleValues(a, b)
         );
+      const overrides = overridesOf(id);
       return {
         id,
         parent_id: entities.get(id)!.parent_id,
@@ -366,7 +403,8 @@ export const readTree = async (
             .filter(candidate => axes.has(candidate.attribute_id))
             .map(candidate => [candidate.attribute_id, candidate.value])
         ),
-        overrides: overridesOf(id)
+        overrides: overrides.length,
+        unreviewed_overrides: overrides.filter(attributeId => !isReviewed(id, attributeId)).length
       };
     });
   return {

@@ -402,7 +402,10 @@ export const seedCatalog = async (
         raw_ref: null,
         source_locale: locale === 'sv' ? 'en' : null,
         source_sequence: locale === 'sv' ? sequence : null,
-        updated_at: entity.updated_at
+        updated_at: entity.updated_at,
+        reviewed_by: null,
+        reviewed_at: null,
+        reviewed_over: null
       }));
       candidates.push(...own);
 

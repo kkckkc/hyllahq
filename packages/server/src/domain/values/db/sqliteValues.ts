@@ -16,7 +16,9 @@ const stringify = (value: unknown) => (value === null ? null : JSON.stringify(va
 const mapCandidate = (row: Record<string, unknown>): ValueCandidateDb => ({
   ...(row as ValueCandidateDb),
   value: parse(row['value']),
-  updated_at: new Date(row['updated_at'] as string)
+  updated_at: new Date(row['updated_at'] as string),
+  reviewed_at: row['reviewed_at'] === null ? null : new Date(row['reviewed_at'] as string),
+  reviewed_over: parse(row['reviewed_over'])
 });
 
 const mapChangeSet = (row: Record<string, unknown>): ChangeSetDb => ({
@@ -107,13 +109,14 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
     this.run(
       `INSERT INTO value_candidate (workspace_id, entity_id, attribute_id, locale, catalog, channel,
          source, state, value, number, actor, token, job, raw_ref, source_locale, source_sequence,
-         updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         updated_at, reviewed_by, reviewed_at, reviewed_over)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (workspace_id, entity_id, attribute_id, locale, catalog, channel, source)
        DO UPDATE SET state = excluded.state, value = excluded.value, number = excluded.number,
          actor = excluded.actor, token = excluded.token, job = excluded.job, raw_ref = excluded.raw_ref,
          source_locale = excluded.source_locale, source_sequence = excluded.source_sequence,
-         updated_at = excluded.updated_at`,
+         updated_at = excluded.updated_at, reviewed_by = excluded.reviewed_by,
+         reviewed_at = excluded.reviewed_at, reviewed_over = excluded.reviewed_over`,
       [
         ...keyParams(candidate),
         candidate.state,
@@ -125,7 +128,10 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
         candidate.raw_ref,
         candidate.source_locale,
         candidate.source_sequence,
-        candidate.updated_at.toISOString()
+        candidate.updated_at.toISOString(),
+        candidate.reviewed_by,
+        candidate.reviewed_at?.toISOString() ?? null,
+        stringify(candidate.reviewed_over)
       ]
     );
   }

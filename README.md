@@ -1006,7 +1006,10 @@ level they come from and a link to edit them there. Attributes owned by a level 
 A variant's Inheritance tab shows its attributes by the level that defines them, with a column per
 level from the root down saying whether the value is set, inherited, overridden, missing or not
 allowed there. Selecting a row explains the value, and an override can be reset, which is saved with
-the other changes of the record.
+the other changes of the record. An override that is meant can be marked as reviewed, which is saved
+at once with who did it and when. Reviewed overrides are left out of the overrides filter and of the
+counts on the Variants tab unless Show reviewed is on, and the mark goes when the override or the
+value it replaces changes.
 A variant is
 moved to another parent at the same level from the more-actions menu. A new record can name a
 variant definition, which is how a tree starts.

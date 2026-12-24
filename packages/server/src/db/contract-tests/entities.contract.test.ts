@@ -139,7 +139,10 @@ for (const { driver, create, skip } of databases) {
           raw_ref: null,
           source_locale: null,
           source_sequence: null,
-          updated_at: now
+          updated_at: now,
+          reviewed_by: null,
+          reviewed_at: null,
+          reviewed_over: null
         });
       };
       for (const { id } of [both, elsewhere]) {
@@ -374,7 +377,10 @@ for (const { driver, create, skip } of databases) {
           raw_ref: null,
           source_locale: 'en',
           source_sequence: sequence,
-          updated_at: now
+          updated_at: now,
+          reviewed_by: null,
+          reviewed_at: null,
+          reviewed_over: null
         });
 
       // Changed on the record itself
@@ -789,7 +795,10 @@ for (const { driver, create, skip } of databases) {
           raw_ref: null,
           source_locale: null,
           source_sequence: null,
-          updated_at: now
+          updated_at: now,
+          reviewed_by: null,
+          reviewed_at: null,
+          reviewed_over: null
         });
       await setText(shirt.id, 'Red Shirt');
       await setText(trousers.id, '100% wool_blend');

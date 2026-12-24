@@ -15,7 +15,8 @@ const item = (
   status: 'draft',
   title: null,
   axis_values,
-  overrides: 0
+  overrides: 0,
+  unreviewed_overrides: 0
 });
 
 const select = (id: string, codes: string[], retired: string[] = []) =>

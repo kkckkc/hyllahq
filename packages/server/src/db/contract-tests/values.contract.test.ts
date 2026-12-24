@@ -286,7 +286,10 @@ for (const { driver, create, skip } of databases) {
         raw_ref: null,
         source_locale: null,
         source_sequence: null,
-        updated_at: now
+        updated_at: now,
+        reviewed_by: null,
+        reviewed_at: null,
+        reviewed_over: null
       };
       expect(await codeOf(db.values.upsertCandidate(candidate))).toBe('foreign');
       const id = await entity();
@@ -299,6 +302,26 @@ for (const { driver, create, skip } of databases) {
           })
         )
       ).toBe('foreign');
+    });
+
+    it('stores who confirmed a value and what it replaced', async () => {
+      const id = await entity();
+      await set(id, 'ui', 'x');
+      const [stored] = await db.values.listCandidates('default', [id]);
+      expect(stored).toMatchObject({ reviewed_by: null, reviewed_at: null, reviewed_over: null });
+
+      const mark = { reviewed_by: 'someone', reviewed_at: now, reviewed_over: { amount: 1 } };
+      await db.values.upsertCandidate({ ...stored!, ...mark });
+      expect(await db.values.getCandidate(stored!)).toEqual({ ...stored, ...mark });
+
+      // Nothing was replaced
+      await db.values.upsertCandidate({ ...stored!, ...mark, reviewed_over: null });
+      expect(await db.values.getCandidate(stored!)).toMatchObject({
+        reviewed_at: now,
+        reviewed_over: null
+      });
+      await db.values.upsertCandidate(stored!);
+      expect(await db.values.getCandidate(stored!)).toEqual(stored);
     });
 
     it('overrides an ERP value by hand', async () => {

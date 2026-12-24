@@ -35,7 +35,11 @@ export const entityTreeItemSchema = z.object({
   overrides: z
     .number()
     .int()
-    .describe('How many attributes the record sets itself over a value set on a record above it')
+    .describe('How many attributes the record sets itself over a value set on a record above it'),
+  unreviewed_overrides: z
+    .number()
+    .int()
+    .describe('Those of `overrides` that nobody has confirmed as they are now')
 });
 
 export const entityTreeSchema = z.object({

@@ -35398,6 +35398,12 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
                             "description": "How many attributes the record sets itself over a value set on a record above it"
+                          },
+                          "unreviewed_overrides": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Those of `overrides` that nobody has confirmed as they are now"
                           }
                         },
                         "required": [
@@ -35407,7 +35413,8 @@
                           "status",
                           "title",
                           "axis_values",
-                          "overrides"
+                          "overrides",
+                          "unreviewed_overrides"
                         ]
                       }
                     }
@@ -38739,6 +38746,50 @@
                         "type": "boolean",
                         "description": "True when the entity sets its own value over one set on an ancestor"
                       },
+                      "review": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "by": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The user who confirmed it; null when it was not a user"
+                              },
+                              "at": {
+                                "type": "string",
+                                "description": "When it was confirmed, ISO 8601"
+                              }
+                            },
+                            "required": [
+                              "by",
+                              "at"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Who confirmed that the entity is meant to have its own value over an inherited one; null when nobody has, or when the value or the one it replaces changed since"
+                      },
                       "dormant": {
                         "type": "boolean",
                         "description": "True when the attribute is outside the family of the entity; hidden by default"
@@ -39280,6 +39331,7 @@
                       "attribute_id",
                       "inherited",
                       "overridden",
+                      "review",
                       "dormant",
                       "source_locale",
                       "outdated",
@@ -39571,6 +39623,50 @@
                     "overridden": {
                       "type": "boolean",
                       "description": "True when the entity sets its own value over one set on an ancestor"
+                    },
+                    "review": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "by": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The user who confirmed it; null when it was not a user"
+                            },
+                            "at": {
+                              "type": "string",
+                              "description": "When it was confirmed, ISO 8601"
+                            }
+                          },
+                          "required": [
+                            "by",
+                            "at"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who confirmed that the entity is meant to have its own value over an inherited one; null when nobody has, or when the value or the one it replaces changed since"
                     },
                     "dormant": {
                       "type": "boolean",
@@ -40113,6 +40209,7 @@
                     "attribute_id",
                     "inherited",
                     "overridden",
+                    "review",
                     "dormant",
                     "source_locale",
                     "outdated",
@@ -40231,6 +40328,50 @@
                         "overridden": {
                           "type": "boolean",
                           "description": "True when the entity sets its own value over one set on an ancestor"
+                        },
+                        "review": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "by": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "name": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "name"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The user who confirmed it; null when it was not a user"
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "description": "When it was confirmed, ISO 8601"
+                                }
+                              },
+                              "required": [
+                                "by",
+                                "at"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Who confirmed that the entity is meant to have its own value over an inherited one; null when nobody has, or when the value or the one it replaces changed since"
                         },
                         "dormant": {
                           "type": "boolean",
@@ -40773,6 +40914,7 @@
                         "attribute_id",
                         "inherited",
                         "overridden",
+                        "review",
                         "dormant",
                         "source_locale",
                         "outdated",
@@ -40882,6 +41024,176 @@
       "post": {
         "operationId": "values.markCurrent",
         "description": "Confirms a translation still holds after its source changed\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The entity"
+            }
+          },
+          {
+            "name": "attribute_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "catalog",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{catalog}/{channel}/review": {
+      "post": {
+        "operationId": "values.markReviewed",
+        "description": "Confirms that the value a variant sets over an inherited one is meant. The mark goes when that value, or the one it replaces, changes\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The entity"
+            }
+          },
+          {
+            "name": "attribute_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "catalog",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "values.clearReview",
+        "description": "Takes back the confirmation of an override\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",

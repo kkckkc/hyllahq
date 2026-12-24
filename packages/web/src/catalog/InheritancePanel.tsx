@@ -10,7 +10,7 @@ import { type CSSProperties, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { referencedIds } from '../attributeTypes/formatStoredValue';
 import { useRecordNames } from '../attributeTypes/useRecordNames';
-import { t } from '../i18n/i18n';
+import { format, t } from '../i18n/i18n';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { type ContentScope, placeParts, scopeName } from './contentScope';
@@ -64,8 +64,11 @@ export const InheritancePanel = ({
   pending,
   unsaved,
   canEdit,
+  canReview,
+  reviewing,
   onReset,
-  onKeep
+  onKeep,
+  onReview
 }: {
   entityTypeId: string;
   entityId: string;
@@ -90,11 +93,18 @@ export const InheritancePanel = ({
   onReset: (attribute: Attribute) => void;
   /** Takes back a reset that is not saved */
   onKeep: (attribute: Attribute) => void;
+  /** Whether the user may confirm the override, wherever it is set and whoever set it */
+  canReview: (attribute: Attribute, value: LevelValue) => boolean;
+  /** Whether a confirmation is being saved */
+  reviewing: boolean;
+  /** Confirms the override, or takes that back; saved at once */
+  onReview: (value: LevelValue, reviewed: boolean) => void;
 }) => {
   const workspace = useWorkspaceId();
   const navigate = useNavigate();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [onlyNotable, setOnlyNotable] = useState(false);
+  const [showReviewed, setShowReviewed] = useState(false);
   const [leaveTo, setLeaveTo] = useState<{ id: string; attribute: string } | null>(null);
 
   const path = [
@@ -140,9 +150,13 @@ export const InheritancePanel = ({
   const shown = sections
     .map(section => ({
       ...section,
-      rows: section.rows.filter(row => !onlyNotable || row.hasOverride || row.hasGap)
+      rows: section.rows.filter(
+        row =>
+          !onlyNotable || row.hasGap || (showReviewed ? row.hasOverride : row.hasUnreviewedOverride)
+      )
     }))
     .filter(section => section.rows.length > 0);
+  const hasOverrides = sections.some(section => section.rows.some(row => row.hasOverride));
   const shownRows = shown.flatMap(section => section.rows);
   const selected = shownRows.find(row => row.attribute.id === selectedId) ?? shownRows[0];
 
@@ -183,6 +197,9 @@ export const InheritancePanel = ({
               {t('catalog.replacesValue', { value: textOf(attribute, cell.replaced) })}
             </span>
           )}
+          {cell.state === 'override' && cell.resolved.review && (
+            <span className={styles.chip}>{t('catalog.reviewed')}</span>
+          )}
         </span>
       </span>
     );
@@ -203,11 +220,20 @@ export const InheritancePanel = ({
           <Switch checked={onlyNotable} onCheckedChange={setOnlyNotable}>
             {t('catalog.onlyOverridesAndGaps')}
           </Switch>
+          {onlyNotable && (
+            <Switch checked={showReviewed} onCheckedChange={setShowReviewed}>
+              {t('catalog.showReviewed')}
+            </Switch>
+          )}
         </div>
 
         {shown.length === 0 ? (
           <p className={styles.muted}>
-            {onlyNotable ? t('catalog.noOverridesOrGaps') : t('catalog.thisFamilyHasNoAttributes')}
+            {!onlyNotable
+              ? t('catalog.thisFamilyHasNoAttributes')
+              : hasOverrides
+                ? t('catalog.onlyReviewedOverrides')
+                : t('catalog.noOverridesOrGaps')}
           </p>
         ) : (
           <section
@@ -277,6 +303,9 @@ export const InheritancePanel = ({
             scopeName(value.from, catalogs, channels)
           }
           canEdit={canEdit(selected.attribute)}
+          canReview={value => canReview(selected.attribute, value)}
+          reviewing={reviewing}
+          onReview={onReview}
           onReset={() => onReset(selected.attribute)}
           onKeep={() => onKeep(selected.attribute)}
           onOpen={id => goToEditor(id, selected.attribute.id)}
@@ -310,8 +339,11 @@ const Resolution = ({
   cell,
   placeOf,
   canEdit,
+  canReview,
+  reviewing,
   onReset,
   onKeep,
+  onReview,
   onOpen
 }: {
   row: InheritanceRow;
@@ -325,8 +357,11 @@ const Resolution = ({
   /** The locale and scope a value is set for, in words */
   placeOf: (value: LevelValue) => string;
   canEdit: boolean;
+  canReview: (value: LevelValue) => boolean;
+  reviewing: boolean;
   onReset: () => void;
   onKeep: () => void;
+  onReview: (value: LevelValue, reviewed: boolean) => void;
   onOpen: (id: string) => void;
 }) => {
   const here = path.at(-1)!;
@@ -406,6 +441,28 @@ const Resolution = ({
                 {t('catalog.keepOverride')}
               </Button>
             </div>
+          )}
+          {last.resolved.review && (
+            <p>
+              {last.resolved.review.by
+                ? t('catalog.reviewedBy', {
+                    name: last.resolved.review.by.name,
+                    date: format().dateTime(last.resolved.review.at)
+                  })
+                : t('catalog.reviewedAt', { date: format().dateTime(last.resolved.review.at) })}
+            </p>
+          )}
+          {canReview(last.resolved) && (
+            <Button
+              variant="outline"
+              tone="neutral"
+              size="sm"
+              // What is confirmed is the value that is saved, not the one being edited
+              disabled={reviewing || edit !== undefined}
+              onClick={() => onReview(last.resolved, last.resolved.review === null)}
+            >
+              {last.resolved.review ? t('catalog.removeReview') : t('catalog.markAsReviewed')}
+            </Button>
           )}
         </div>
       )}
