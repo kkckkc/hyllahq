@@ -664,6 +664,10 @@ record list, on the record page and in quick search. It is an identifier type, o
 refuses duplicates (`unique`), has no locales or channels and applies to the whole type. It is set with
 `PUT .../entity-types/{id}/primary-identifier`, also for the types of plugins. The demo products use `erp`.
 
+The title of a record is its first text value, key attributes first. An entity type can name a title attribute,
+whose value then comes before the others: a text attribute that applies to the whole type, with or without
+locales and channels. It is set with `PUT .../entity-types/{id}/title-attribute`, also for the types of plugins.
+
 ### Batches and serial items
 
 A product or variant can hold lots (batches and serial items) with their own codes, identifiers and

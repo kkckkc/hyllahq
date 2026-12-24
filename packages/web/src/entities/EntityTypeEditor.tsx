@@ -32,6 +32,7 @@ import styles from './EntityTypesPage.module.css';
 import { assetRolesChanged } from './typeAssetRolesDraft';
 import { IdentifierTypesEditor } from './IdentifierTypesEditor';
 import { PrimaryIdentifierField } from './PrimaryIdentifierField';
+import { TitleAttributeField } from './TitleAttributeField';
 import { RequirementsEditor } from './RequirementsEditor';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -274,6 +275,7 @@ export const EntityTypeEditor = ({
         )}
       </section>
       {/* None of these is part of the type as a plugin gives it, so a plugin's type can have them too */}
+      <TitleAttributeField entityType={entityType} editable={canEdit} />
       <PrimaryIdentifierField entityType={entityType} editable={canEdit} />
       <IdentifierTypesEditor entityTypeId={entityType.id} editable={canEdit} />
       <CriteriaEditor entityTypeId={entityType.id} editable={canEdit} />

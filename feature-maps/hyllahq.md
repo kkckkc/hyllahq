@@ -182,6 +182,12 @@
       show it instead of the technical id. A record that has none of its own keeps showing its id. The attribute or
       identifier type cannot be made unusable or removed while it is chosen.
 
+    - @id:hh.model.title-attribute
+      Administrators can choose the text attribute that names the records of an entity type wherever titles are
+      shown, such as lists, search results, tasks, translation exports and notifications. A record without a value
+      for it, or whose value the user may not read, is named by its first other text value, key attributes first, as
+      are all records of a type without a choice. The attribute cannot be archived or made unusable while it is chosen.
+
     - @id:hh.model.requirements
       Administrators can require attributes per channel on an entity type or family; a family can tighten but not
       loosen the requirements of its type. They can also require documents (see

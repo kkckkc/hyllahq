@@ -1,4 +1,5 @@
 import type { Access } from '@hyllahq/api-types/permissions';
+import { compareForTitle } from '@hyllahq/api-types/titleAttribute';
 import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -7,6 +8,7 @@ import { DatabaseError } from '../../db/databaseError';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { type AttributeDefinition, parseAttributeValue } from '../attributes/attributeValues';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
+import { titleAttributeOf } from '../entities/titleAttribute';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import {
   applyRules,
@@ -219,47 +221,56 @@ const compareTitleValues = (a: ValueCandidateDb, b: ValueCandidateDb) =>
   a.catalog.localeCompare(b.catalog) ||
   a.source.localeCompare(b.source);
 
-/** The title of each entity: its first active text value, key attributes first; null if none. */
+/**
+ * The title of each entity: its active value of the title attribute of its type, or else its first
+ * active text value, key attributes first; null if none.
+ */
 export const readTitles = async (
   db: DatabaseAdapter,
   workspaceId: string,
   ids: string[],
   reachOf: (entityId: string) => ValueReach = () => () => true
 ): Promise<Map<string, string | null>> => {
-  const [allCandidates, attributes] = await Promise.all([
+  const [allCandidates, attributes, chosenTitles] = await Promise.all([
     db.values.listCandidates(workspaceId, ids),
-    db.attributes.listAttributes(workspaceId, true)
+    db.attributes.listAttributes(workspaceId, true),
+    db.entities.listTitleAttributes(workspaceId)
   ]);
   const candidates = allCandidates
     .filter(candidate => reachOf(candidate.entity_id)(candidate.attribute_id, candidate.locale))
     .sort(compareTitleValues);
-  const textAttributes = new Map(
-    attributes
-      .filter(attribute => attribute.type === 'text')
-      .map((attribute, index) => [attribute.id, { index, key: attribute.key_attribute }])
+  const textAttributes = attributes.filter(attribute => attribute.type === 'text');
+  const rankFor = (chosenId: string | null) =>
+    new Map(
+      [...textAttributes]
+        .sort(compareForTitle(chosenId))
+        .map((attribute, index) => [attribute.id, index])
+    );
+  const automatic = rankFor(null);
+  const rankByType = new Map(
+    chosenTitles.map(({ entity_type_id, attribute_id }) => [entity_type_id, rankFor(attribute_id)])
+  );
+  const typeOf = new Map(
+    (chosenTitles.length === 0 ? [] : await db.entities.getEntities(workspaceId, ids)).map(
+      entity => [entity.id, entity.entity_type_id]
+    )
   );
   const titles = new Map<string, string | null>(ids.map(id => [id, null]));
-  const best = new Map<string, { key: boolean; index: number }>();
+  const best = new Map<string, number>();
   for (const candidate of candidates) {
-    const attribute = textAttributes.get(candidate.attribute_id);
-    if (candidate.state !== 'active' || typeof candidate.value !== 'string' || !attribute) continue;
-    const current = best.get(candidate.entity_id);
-    if (
-      current &&
-      (Number(current.key) > Number(attribute.key) ||
-        (current.key === attribute.key && current.index <= attribute.index))
-    ) {
-      continue;
-    }
-    best.set(candidate.entity_id, attribute);
-    titles.set(candidate.entity_id, candidate.value);
+    const id = candidate.entity_id;
+    const rank = (rankByType.get(typeOf.get(id) ?? '') ?? automatic).get(candidate.attribute_id);
+    if (candidate.state !== 'active' || typeof candidate.value !== 'string') continue;
+    if (rank === undefined || rank >= (best.get(id) ?? Infinity)) continue;
+    best.set(id, rank);
+    titles.set(id, candidate.value);
   }
   return titles;
 };
 
 /**
  * The whole tree the entity belongs to, root first. A record without a definition is a tree of
- * one. Titles are the first active text value, key attributes first.
+ * one. Titles are those of `readTitles`.
  */
 export const readTree = async (
   db: DatabaseAdapter,
@@ -279,9 +290,10 @@ export const readTree = async (
     root.variant_definition_id === null
       ? null
       : await db.variants.getDefinition(workspaceId, root.variant_definition_id);
-  const [allCandidates, attributes] = await Promise.all([
+  const [allCandidates, attributes, titleAttributeId] = await Promise.all([
     db.values.listCandidates(workspaceId, ids),
-    db.attributes.listAttributes(workspaceId, true)
+    db.attributes.listAttributes(workspaceId, true),
+    titleAttributeOf(db, workspaceId, root.entity_type_id)
   ]);
   const visible =
     access === undefined
@@ -305,9 +317,11 @@ export const readTree = async (
     }
     return level;
   };
-  const rank = new Map(attributes.map((attribute, index) => [attribute.id, index]));
-  const keyAttributes = new Set(
-    attributes.filter(attribute => attribute.key_attribute).map(attribute => attribute.id)
+  const titleRank = new Map(
+    attributes
+      .filter(attribute => attribute.type === 'text')
+      .sort(compareForTitle(titleAttributeId))
+      .map((attribute, index) => [attribute.id, index])
   );
   const active = candidates.filter(candidate => candidate.state === 'active');
   const attributesOf = Map.groupBy(active, candidate => candidate.entity_id);
@@ -335,15 +349,10 @@ export const readTree = async (
       const own = active.filter(candidate => candidate.entity_id === id);
       const titles = own
         .filter(candidate => typeof candidate.value === 'string')
-        .filter(candidate =>
-          attributes.some(
-            attribute => attribute.id === candidate.attribute_id && attribute.type === 'text'
-          )
-        )
+        .filter(candidate => titleRank.has(candidate.attribute_id))
         .sort(
           (a, b) =>
-            Number(keyAttributes.has(b.attribute_id)) - Number(keyAttributes.has(a.attribute_id)) ||
-            (rank.get(a.attribute_id) ?? 0) - (rank.get(b.attribute_id) ?? 0) ||
+            titleRank.get(a.attribute_id)! - titleRank.get(b.attribute_id)! ||
             compareTitleValues(a, b)
         );
       return {

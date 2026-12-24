@@ -50,6 +50,7 @@ import {
   errorMessage
 } from '../attributes/attributeQueries';
 import { authorize, localesOf } from '@hyllahq/api-types/permissions';
+import { compareForTitle } from '@hyllahq/api-types/titleAttribute';
 import { useAccess, useCan, useMustPropose } from '../auth/workspaceAccess';
 import { entityCatalogsQuery } from './entityClassificationQueries';
 import {
@@ -127,15 +128,16 @@ const statusHints: Record<EntityStatus, string> = {
 const without = <T,>(record: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([candidate]) => candidate !== key));
 
-/** The record's name: its first text value, key attributes first. */
+/** The record's name: the value of its title attribute, or its first text value, key attributes first. */
 const recordTitle = (
   attributes: Attribute[],
+  titleAttributeId: string | null | undefined,
   values: Map<string, { value: unknown }>,
   fallback: string
 ) => {
   const candidates = [...attributes]
     .filter(attribute => attribute.type === 'text')
-    .sort((a, b) => Number(b.key_attribute) - Number(a.key_attribute));
+    .sort(compareForTitle(titleAttributeId));
   for (const attribute of candidates) {
     const value = values.get(attribute.id)?.value;
     if (typeof value === 'string' && value.trim() !== '') return value;
@@ -711,7 +713,12 @@ export const EntityDetailPage = ({
   };
 
   const familyLabel = families.data?.find(item => item.id === entity.data.family_id)?.label;
-  const title = recordTitle(attributes.data ?? [], byAttribute, entity.data.id);
+  const title = recordTitle(
+    attributes.data ?? [],
+    entityTypes.data?.find(type => type.id === entity.data.entity_type_id)?.title_attribute_id,
+    byAttribute,
+    entity.data.id
+  );
 
   return (
     <div className={styles.screen}>

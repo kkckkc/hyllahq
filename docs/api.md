@@ -81,6 +81,9 @@ text is ranked among the first 5000 matching values only.
 When the entity type has a primary identifier, `identifier` is the one the record itself has. It is
 left out when there is none or the caller may not read it. `entities.search` and `entities.get` return it too.
 
+A `title` is the record's value of the title attribute of its entity type (`title_attribute_id`). When the type
+has none, or the record has no value the caller may read, it is the first text value, key attributes first.
+
 ## Search and facets
 
 `GET /api/workspaces/{workspace}/entities/search` pages through the root records of one

@@ -95,6 +95,10 @@ export const entities = {
   editLevel: 'Edit level {{level}}, {{attributes}}',
   familyAttributesNote:
     'A family has the attributes of the groups you choose, besides those of the base groups of its entity type. The change is kept when you save the family.',
+  titleAttribute: 'Title attribute',
+  titleAttributeHint:
+    'The text attribute that names the records of this type wherever they are shown. It can have locales and channels, but cannot be local to a family. A record without a value for it is named by its first other text value, key attributes first. Changes are saved at once.',
+  automaticTitle: 'Automatic (first text value, key attributes first)',
   primaryIdentifier: 'Primary identifier',
   primaryIdentifierHint:
     'Shown below the title of a record instead of its id. Choose an identifier type, or a text attribute that must be unique, has no locales or channels and is not local to a family. A record without a value shows its id. Changes are saved at once.',

@@ -25,7 +25,10 @@ export const entityTreeItemSchema = z.object({
   parent_id: z.string().nullable(),
   level: z.number().int().describe('0 for the root, 1 for its children, and so on'),
   status: entityStatusSchema,
-  title: z.string().nullable().describe('The first text value, key attributes first'),
+  title: z
+    .string()
+    .nullable()
+    .describe('The title of the record, see `title_attribute_id` of its entity type'),
   axis_values: z
     .record(z.string(), z.unknown())
     .describe('The values of the axes of the level, by attribute id; empty for the root'),
@@ -66,9 +69,7 @@ export const identifierSchema = z
 export const entitySearchItemSchema = z.object({
   entity: entitySchema,
   family_label: z.string(),
-  title: z
-    .string()
-    .describe('The first text value of the record, key attributes first; its id when it has none'),
+  title: z.string().describe('The title of the record; its id when it has none'),
   identifier: identifierSchema,
   values: z
     .record(z.string(), z.string())
