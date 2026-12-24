@@ -1,6 +1,8 @@
+import { AI_ANOMALY_KIND } from '@hyllahq/api-types/anomaliesContract';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   AnomaliesDatabase,
+  AnomalyAiCheckDb,
   AnomalyDb,
   AnomalyDismissalDb,
   AnomalyFilter,
@@ -21,9 +23,13 @@ const BATCH = 1000;
 
 export class PostgresAnomaliesDatabase extends PostgresDatabaseBase implements AnomaliesDatabase {
   async replaceAll(workspaceId: string, anomalies: readonly AnomalyDb[]) {
-    await this.sql`DELETE FROM anomaly WHERE workspace_id = ${workspaceId}`.catch(
-      normalizePostgresError
-    );
+    await this.sql`
+      DELETE FROM anomaly WHERE workspace_id = ${workspaceId} AND kind <> ${AI_ANOMALY_KIND}
+    `.catch(normalizePostgresError);
+    await this.insert(workspaceId, anomalies);
+  }
+
+  private async insert(workspaceId: string, anomalies: readonly AnomalyDb[]) {
     for (let start = 0; start < anomalies.length; start += BATCH) {
       const rows = anomalies.slice(start, start + BATCH).map(anomaly => ({
         ...anomaly,
@@ -64,8 +70,16 @@ export class PostgresAnomaliesDatabase extends PostgresDatabaseBase implements A
 
   async deleteForValue(workspaceId: string, entityId: string, attributeId: string) {
     await this.sql`
+      DELETE FROM anomaly_ai_check c
+      WHERE c.workspace_id = ${workspaceId} AND c.entity_id = ${entityId} AND EXISTS (
+        SELECT 1 FROM anomaly a
+        WHERE a.workspace_id = c.workspace_id AND a.entity_id = c.entity_id
+          AND a.kind = ${AI_ANOMALY_KIND}
+          AND (a.attribute_id = ${attributeId} OR a.related_attribute_id = ${attributeId}))
+    `.catch(normalizePostgresError);
+    await this.sql`
       DELETE FROM anomaly WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId}
-        AND attribute_id = ${attributeId}
+        AND (attribute_id = ${attributeId} OR related_attribute_id = ${attributeId})
     `.catch(normalizePostgresError);
   }
 
@@ -89,9 +103,11 @@ export class PostgresAnomaliesDatabase extends PostgresDatabaseBase implements A
 
   async getScan(workspaceId: string) {
     const [row] = await this.sql<AnomalyScanDb[]>`
-      SELECT scanned_at, run_id FROM anomaly_scan WHERE workspace_id = ${workspaceId}
+      SELECT scanned_at, run_id, ai_waiting FROM anomaly_scan WHERE workspace_id = ${workspaceId}
     `.catch(normalizePostgresError);
-    return row ? { scanned_at: row.scanned_at, run_id: row.run_id } : null;
+    return row
+      ? { scanned_at: row.scanned_at, run_id: row.run_id, ai_waiting: row.ai_waiting }
+      : null;
   }
 
   async setScanned(workspaceId: string, at: Date) {
@@ -105,6 +121,54 @@ export class PostgresAnomaliesDatabase extends PostgresDatabaseBase implements A
     await this.sql`
       INSERT INTO anomaly_scan (workspace_id, run_id) VALUES (${workspaceId}, ${runId})
       ON CONFLICT (workspace_id) DO UPDATE SET run_id = excluded.run_id
+    `.catch(normalizePostgresError);
+  }
+
+  async listAiChecks(workspaceId: string) {
+    const rows = await this.sql<AnomalyAiCheckDb[]>`
+      SELECT entity_id, content_hash FROM anomaly_ai_check WHERE workspace_id = ${workspaceId}
+    `.catch(normalizePostgresError);
+    return rows.map(({ entity_id, content_hash }) => ({ entity_id, content_hash }));
+  }
+
+  async saveAiChecks(
+    workspaceId: string,
+    checks: readonly AnomalyAiCheckDb[],
+    findings: readonly AnomalyDb[],
+    at: Date
+  ) {
+    await this.forgetAiChecks(
+      workspaceId,
+      checks.map(check => check.entity_id)
+    );
+    for (let start = 0; start < checks.length; start += BATCH) {
+      const rows = checks.slice(start, start + BATCH).map(({ entity_id, content_hash }) => ({
+        workspace_id: workspaceId,
+        entity_id,
+        content_hash,
+        checked_at: at
+      }));
+      await this.sql`INSERT INTO anomaly_ai_check ${this.sql(rows)}`.catch(normalizePostgresError);
+    }
+    await this.insert(workspaceId, findings);
+  }
+
+  async forgetAiChecks(workspaceId: string, entityIds: readonly string[]) {
+    const ids = [...entityIds];
+    await this.sql`
+      DELETE FROM anomaly WHERE workspace_id = ${workspaceId} AND kind = ${AI_ANOMALY_KIND}
+        AND entity_id = ANY(${ids})
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM anomaly_ai_check
+      WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${ids})
+    `.catch(normalizePostgresError);
+  }
+
+  async setAiWaiting(workspaceId: string, waiting: number) {
+    await this.sql`
+      INSERT INTO anomaly_scan (workspace_id, ai_waiting) VALUES (${workspaceId}, ${waiting})
+      ON CONFLICT (workspace_id) DO UPDATE SET ai_waiting = excluded.ai_waiting
     `.catch(normalizePostgresError);
   }
 }

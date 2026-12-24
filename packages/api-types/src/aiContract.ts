@@ -27,6 +27,10 @@ export const AI_ATTRIBUTE_TYPES = [
 /** The most proposals one review call takes. */
 export const AI_REVIEW_MAX = 100;
 
+/** The most records a workspace can have the model check for anomalies in one scan. */
+export const AI_ANOMALY_CHECK_MAX_RECORDS = 2000;
+export const AI_ANOMALY_CHECK_DEFAULT_RECORDS = 200;
+
 export const AI_PROPOSAL_STATUSES = ['proposed', 'accepted', 'rejected', 'replaced'] as const;
 export const aiProposalStatusSchema = z.enum(AI_PROPOSAL_STATUSES);
 export type AiProposalStatus = z.infer<typeof aiProposalStatusSchema>;
@@ -39,6 +43,10 @@ export const aiConfigSchema = z.object({
   model: z.string().nullable(),
   temperature: z.number().nullable(),
   system_prompt: z.string().nullable(),
+  anomaly_check: z
+    .boolean()
+    .describe('Whether scans for anomalies also have the model look for contradicting values'),
+  anomaly_check_max_records: z.number().int().describe('The most records one scan gives the model'),
   can_store_keys: z.boolean().describe('Whether the installation can store workspace keys'),
   installation_providers: z
     .array(aiModelProviderSchema)
@@ -64,7 +72,15 @@ export const aiConfigInputSchema = z.object({
     .describe('An OpenAI-compatible endpoint; only for openai, and needs a workspace key'),
   model: z.string().min(1).max(200).nullable(),
   temperature: z.number().min(0).max(2).nullable(),
-  system_prompt: z.string().max(4000).nullable()
+  system_prompt: z.string().max(4000).nullable(),
+  anomaly_check: z.boolean().optional().describe('Left out keeps the stored setting'),
+  anomaly_check_max_records: z
+    .number()
+    .int()
+    .min(1)
+    .max(AI_ANOMALY_CHECK_MAX_RECORDS)
+    .optional()
+    .describe('Left out keeps the stored setting')
 });
 export type AiConfigInput = z.infer<typeof aiConfigInputSchema>;
 

@@ -15,6 +15,7 @@ import type {
 const mapConfig = (row: Record<string, unknown>): AiConfigDb => ({
   ...(row as unknown as AiConfigDb),
   enabled: row['enabled'] === 1,
+  anomaly_check: row['anomaly_check'] === 1,
   updated_at: new Date(row['updated_at'] as string)
 });
 
@@ -60,12 +61,14 @@ export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
   async saveConfig(config: AiConfigDb) {
     this.run(
       `INSERT INTO workspace_ai_config (workspace_id, enabled, provider, api_key_enc, base_url,
-         model, temperature, system_prompt, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         model, temperature, system_prompt, anomaly_check, anomaly_check_max_records, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (workspace_id) DO UPDATE SET enabled = excluded.enabled,
          provider = excluded.provider, api_key_enc = excluded.api_key_enc,
          base_url = excluded.base_url, model = excluded.model,
          temperature = excluded.temperature, system_prompt = excluded.system_prompt,
+         anomaly_check = excluded.anomaly_check,
+         anomaly_check_max_records = excluded.anomaly_check_max_records,
          updated_at = excluded.updated_at`,
       [
         config.workspace_id,
@@ -76,6 +79,8 @@ export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
         config.model,
         config.temperature,
         config.system_prompt,
+        config.anomaly_check ? 1 : 0,
+        config.anomaly_check_max_records,
         config.updated_at.toISOString()
       ]
     );

@@ -17,6 +17,7 @@ import {
 } from '../externalConnectors/externalConnector';
 import { type AiModel, resolveModelSettings } from './aiModel';
 import { llmClassifier, MAX_PROMPT_CATEGORIES } from './llmClassifier';
+import { type Consistency, type ConsistencyRequest, llmConsistency } from './llmConsistency';
 import { type Extraction, type ExtractionRequest, llmExtractor } from './llmExtractor';
 import { llmProvider } from './llmProvider';
 import { llmModeller, type Modelling, type ModellingRequest } from '../modelProposals/llmModeller';
@@ -55,6 +56,8 @@ export type AvailableProvider = {
   describe?: (request: AltRequest, signal: AbortSignal) => Promise<AltText>;
   /** Present when it can propose a data model from a sample file */
   proposeModel?: (request: ModellingRequest, signal: AbortSignal) => Promise<Modelling>;
+  /** Present when it can look for values of records that contradict each other */
+  checkRecords?: (request: ConsistencyRequest, signal: AbortSignal) => Promise<Consistency>;
 };
 
 /** The built-in provider when the workspace has a model to use, then those of the plugins. */
@@ -74,7 +77,8 @@ export const availableProviders = async (
             extract: llmExtractor(settings, model),
             tag: llmTagger(settings, model),
             describe: llmAltWriter(settings, model),
-            proposeModel: llmModeller(settings, model)
+            proposeModel: llmModeller(settings, model),
+            checkRecords: llmConsistency(settings, model)
           }
         ]
       : []),

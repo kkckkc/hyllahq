@@ -1,61 +1,43 @@
-import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { effectivePolicy, mayWrite, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import type { DatabaseAdapter } from '../../db/database';
-import { effectivePolicy } from '@hyllahq/api-types/attributeOwnership';
 import { policiesByAttribute } from '../attributes/attributePolicy';
-import { ownValues } from '../values/ownValues';
-import type { AnomalyDb } from './db/anomaliesDatabase';
-import { type DetectorRecord, type Finding, findAnomalies, type Observation } from './detectors';
+import type { AttributeDb } from '../attributes/db/attributesDatabase';
+import { isValueRefusal, parseForAttribute } from '../values/valueService';
+import { recordsToCheck } from './consistencyInput';
+import { type DetectorRecord, type Finding, findAnomalies } from './detectors';
+import { obviousFix } from './fixes';
+import { addressOf, canonical, observationsOf, toAnomaly } from './observations';
 
-const CHUNK = 500;
-
-const hash = (text: string) => createHash('sha256').update(text).digest('hex');
-
-/** The same text for the same JSON, however the database orders the keys. */
-const canonical = (value: unknown) =>
-  JSON.stringify(value, (_, item: unknown) =>
-    item !== null && typeof item === 'object' && !Array.isArray(item)
-      ? Object.fromEntries(Object.entries(item).toSorted(([a], [b]) => (a < b ? -1 : 1)))
-      : item
-  );
-
-const chunks = <T>(items: readonly T[]) =>
-  Array.from({ length: Math.ceil(items.length / CHUNK) }, (_, index) =>
-    items.slice(index * CHUNK, (index + 1) * CHUNK)
-  );
-
-/** The values the records set themselves; nothing inherited, so none is counted twice. */
-const observationsOf = async (db: DatabaseAdapter, workspaceId: string, ids: string[]) => {
+/** The findings, those with an obvious fix that a person could save by hand given it. */
+const withFixes = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  findings: readonly Finding[],
+  attributes: ReadonlyMap<string, AttributeDb>,
+  isAxis: (finding: Finding) => boolean
+): Promise<Finding[]> => {
   const policies = await policiesByAttribute(db, workspaceId);
-  const sourcesOf = (attributeId: string) =>
-    (policies.get(attributeId) ?? effectivePolicy(null, [])).sources;
-  const observations: Observation[] = [];
-  for (const chunk of chunks(ids)) {
-    const candidates = await db.values.listCandidates(workspaceId, chunk);
-    observations.push(...ownValues(candidates, sourcesOf));
+  const result: Finding[] = [];
+  for (const finding of findings) {
+    const attribute = attributes.get(finding.observation.attribute_id)!;
+    const fix = obviousFix(finding, attribute);
+    const { sources } = policies.get(attribute.id) ?? effectivePolicy(null, []);
+    let value: unknown;
+    if (fix !== undefined && mayWrite(sources, UI_SOURCE) && !isAxis(finding)) {
+      try {
+        value = await parseForAttribute(db, workspaceId, attribute, fix.value);
+      } catch (error) {
+        if (!(error instanceof Error) || !isValueRefusal(error)) throw error;
+      }
+    }
+    result.push(
+      value === undefined || isDeepStrictEqual(value, finding.observation.value)
+        ? finding
+        : { ...finding, detail: { ...finding.detail, fix: { value } } }
+    );
   }
-  return observations;
-};
-
-const addressOf = ({ entity_id, attribute_id, locale, catalog, channel }: Observation) =>
-  [entity_id, attribute_id, locale, catalog, channel].join('\u0000');
-
-const toAnomaly = (workspaceId: string, finding: Finding, now: Date): AnomalyDb => {
-  const { observation, kind, currency, detail } = finding;
-  return {
-    id: hash([workspaceId, addressOf(observation), kind, currency].join('\u0000')).slice(0, 32),
-    workspace_id: workspaceId,
-    entity_id: observation.entity_id,
-    attribute_id: observation.attribute_id,
-    locale: observation.locale,
-    catalog: observation.catalog,
-    channel: observation.channel,
-    kind,
-    currency,
-    value: observation.value,
-    value_hash: hash(canonical(observation.value)),
-    detail,
-    detected_at: now
-  };
+  return result;
 };
 
 /** Looks through the values of the workspace and replaces what was found before. */
@@ -80,12 +62,26 @@ export const scanWorkspace = async (
   }
   const observations = await observationsOf(db, workspaceId, [...records.keys()]);
   signal?.throwIfAborted();
-  const findings = findAnomalies({
-    records,
-    attributes: new Map(attributes.map(attribute => [attribute.id, attribute])),
-    axes,
-    observations
-  });
+  const attributeById = new Map(attributes.map(attribute => [attribute.id, attribute]));
+  const findings = await withFixes(
+    db,
+    workspaceId,
+    findAnomalies({ records, attributes: attributeById, axes, observations }),
+    attributeById,
+    ({ observation }) =>
+      axes.get(records.get(observation.entity_id)!.family_id)?.has(observation.attribute_id) ??
+      false
+  );
+  // What the AI check found in a record holds for as long as nothing it compared has changed
+  const contents = new Map(
+    recordsToCheck(records.keys(), records, attributeById, observations).map(record => [
+      record.id,
+      record.content_hash
+    ])
+  );
+  const outdated = (await db.anomalies.listAiChecks(workspaceId))
+    .filter(check => contents.get(check.entity_id) !== check.content_hash)
+    .map(check => check.entity_id);
 
   return db.core.transaction(async tx => {
     const now = new Date();
@@ -103,6 +99,7 @@ export const scanWorkspace = async (
       )
       .map(finding => toAnomaly(workspaceId, finding, now));
     await tx.anomalies.replaceAll(workspaceId, anomalies);
+    await tx.anomalies.forgetAiChecks(workspaceId, outdated);
     await tx.anomalies.setScanned(workspaceId, now);
     return anomalies.length;
   });

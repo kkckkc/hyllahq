@@ -152,15 +152,25 @@ for (const { driver, create, skip } of databases) {
         model: 'model-1',
         temperature: 0.2,
         system_prompt: null,
+        anomaly_check: false,
+        anomaly_check_max_records: 200,
         updated_at: at(0)
       };
       expect(await db.ai.getConfig('default')).toBeNull();
       await db.ai.saveConfig(config);
-      await db.ai.saveConfig({ ...config, enabled: false, temperature: null });
+      await db.ai.saveConfig({
+        ...config,
+        enabled: false,
+        temperature: null,
+        anomaly_check: true,
+        anomaly_check_max_records: 50
+      });
       expect(await db.ai.getConfig('default')).toEqual({
         ...config,
         enabled: false,
-        temperature: null
+        temperature: null,
+        anomaly_check: true,
+        anomaly_check_max_records: 50
       });
     });
 

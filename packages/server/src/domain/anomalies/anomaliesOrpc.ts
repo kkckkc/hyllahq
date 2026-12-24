@@ -6,7 +6,7 @@ import {
 import { authorize } from '@hyllahq/api-types/permissions';
 import { implement } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
-import type { AuthenticatedEvent } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { requireWorkspace } from '../../utils/orpcHelpers';
@@ -19,6 +19,7 @@ import {
   visibleTo
 } from '../workspace/recordAccess';
 import { anomalyScanPayloadSchema } from './anomalyJob';
+import { applyFixes, visibleDetail } from './applyFixes';
 import type { ListedAnomalyDb } from './db/anomaliesDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -98,13 +99,14 @@ const router = base.router({
         workspace,
         shown.map(row => row.entity_id)
       );
-      // What is usual comes from records that someone limited to a part may not see
       const whole = authorize(access, 'data.view');
+      const config = await db.ai.getConfig(workspace);
       const scan = await db.anomalies.getScan(workspace);
       return {
         total: rows.length,
         scanned_at: scan?.scanned_at?.toISOString() ?? null,
         scanning: await scanRunning(db, scan?.run_id),
+        ai: config?.anomaly_check ? { waiting: scan?.ai_waiting ?? 0 } : null,
         items: shown.map(
           (row): Anomaly => ({
             id: row.id,
@@ -118,15 +120,28 @@ const router = base.router({
             channel: row.channel,
             currency: row.currency,
             value: row.value,
-            detail: whole
-              ? row.detail
-              : row.detail.unit_hint === undefined
-                ? {}
-                : { unit_hint: row.detail.unit_hint },
+            related_attribute_id: whole ? row.related_attribute_id : null,
+            detail: visibleDetail(access, row),
             detected_at: row.detected_at.toISOString()
           })
         )
       };
+    }),
+
+    apply: base.anomalies.apply.handler(async ({ input, context }) => {
+      const { db, event } = context;
+      const { workspace, ids } = input;
+      await requireWorkspace(db, workspace);
+      const rows = await writable(context, workspace, ids, false);
+      const actor = {
+        workspaceId: workspace,
+        userId: event.context.user.id,
+        token: tokenIdOf(event),
+        source: auditSourceOf(event),
+        access: event.context.access!
+      };
+      const groups = await groupsByAttribute(db, workspace);
+      return { results: await applyFixes(db, actor, ids, rows, groups) };
     }),
 
     dismiss: base.anomalies.dismiss.handler(async ({ input, context }) => {

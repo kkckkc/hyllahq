@@ -81,6 +81,10 @@ export const ai = {
   modelHint: 'Leave empty for the default.',
   temperature: 'Temperature',
   systemPrompt: 'Instructions for every suggestion',
+  anomalyCheck: 'Look for values that contradict each other when scanning for anomalies',
+  anomalyCheckMax: 'Maximum records per scan',
+  anomalyCheckHint:
+    'Limits what a scan costs. Only new and changed records are sent to the model; the rest wait for the next scan.',
   notAvailable: 'No model can be used with these settings: add an API key.',
   saved: 'AI settings saved',
   contentGeneration: 'Content generation',
