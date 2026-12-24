@@ -13,7 +13,7 @@ const MIN_PEERS = 8;
 /** The modified z-score above which a value is an outlier. */
 const MAX_SCORE = 3.5;
 /** An outlier is also apart from the usual values: by this ratio, or by this much of the median. */
-const MIN_RATIO = 1.5;
+export const MIN_RATIO = 1.5;
 /** Larger groups apart from the rest, as of a dearer line of products, are no mistake. */
 const MAX_GROUP = 2;
 const MAX_GROUP_SHARE = 0.1;

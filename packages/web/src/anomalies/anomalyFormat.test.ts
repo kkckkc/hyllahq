@@ -1,6 +1,6 @@
 import type { Anomaly } from '@hyllahq/api-types/anomaliesContract';
 import { describe, expect, it } from 'vitest';
-import { anomalyReason, flaggedValue } from './anomalyFormat';
+import { anomalyReason, flaggedValue, proposedValue } from './anomalyFormat';
 
 const anomaly = (extra: Partial<Anomaly>): Anomaly => ({
   id: 'a',
@@ -14,6 +14,7 @@ const anomaly = (extra: Partial<Anomaly>): Anomaly => ({
   channel: '',
   currency: '',
   value: 1000,
+  related_attribute_id: null,
   detail: {},
   detected_at: '2026-01-01T00:00:00.000Z',
   ...extra
@@ -35,6 +36,24 @@ describe('anomaly texts', () => {
         undefined
       )
     ).toBe('Similar records are usually around 100 (8 compared). About 10 times too small?');
+  });
+
+  it('shows what a fix changes, and the words of the model', () => {
+    const prices = (amount: string) => [
+      { amount: '10', currency: 'EUR' },
+      { amount, currency: 'SEK' }
+    ];
+    const outlier = anomaly({
+      value: prices('900'),
+      currency: 'SEK',
+      detail: { fix: { value: prices('90') } }
+    });
+    expect(proposedValue(outlier, undefined)).toBe('90 SEK');
+    expect(proposedValue(anomaly({}), undefined)).toBeNull();
+    const found = (detail: Anomaly['detail']) =>
+      anomalyReason(anomaly({ kind: 'semantic_mismatch', detail }), undefined);
+    expect(found({ reason: 'The text says cotton.' })).toBe('The text says cotton.');
+    expect(found({})).toBe('Contradicts another value of the record.');
   });
 
   it('does without what the user may not see, and names options', () => {

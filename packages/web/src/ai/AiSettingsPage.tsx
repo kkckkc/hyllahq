@@ -1,4 +1,5 @@
 import {
+  AI_ANOMALY_CHECK_MAX_RECORDS,
   AI_MODEL_PROVIDERS,
   type AiConfig,
   type AiModelProvider
@@ -36,6 +37,8 @@ const AiSettingsForm = ({ config }: { config: AiConfig }) => {
   const [model, setModel] = useState(config.model ?? '');
   const [temperature, setTemperature] = useState(config.temperature?.toString() ?? '');
   const [systemPrompt, setSystemPrompt] = useState(config.system_prompt ?? '');
+  const [anomalyCheck, setAnomalyCheck] = useState(config.anomaly_check);
+  const [anomalyMax, setAnomalyMax] = useState(config.anomaly_check_max_records.toString());
 
   const save = useMutation({
     mutationFn: () =>
@@ -47,7 +50,9 @@ const AiSettingsForm = ({ config }: { config: AiConfig }) => {
         base_url: provider === 'openai' ? baseUrl.trim() || null : null,
         model: model.trim() || null,
         temperature: temperature === '' ? null : Number(temperature),
-        system_prompt: systemPrompt.trim() || null
+        system_prompt: systemPrompt.trim() || null,
+        anomaly_check: anomalyCheck,
+        ...(anomalyMax === '' ? {} : { anomaly_check_max_records: Number(anomalyMax) })
       }),
     onSuccess: saved => {
       setApiKey('');
@@ -145,6 +150,24 @@ const AiSettingsForm = ({ config }: { config: AiConfig }) => {
           onChange={event => setSystemPrompt(event.target.value)}
         />
       </Field>
+      <Checkbox checked={anomalyCheck} onCheckedChange={setAnomalyCheck}>
+        {t('ai.anomalyCheck')}
+      </Checkbox>
+      {anomalyCheck && (
+        <Field>
+          <FieldLabel>{t('ai.anomalyCheckMax')}</FieldLabel>
+          <Input
+            type="number"
+            required
+            min={1}
+            max={AI_ANOMALY_CHECK_MAX_RECORDS}
+            step={1}
+            value={anomalyMax}
+            onChange={event => setAnomalyMax(event.target.value)}
+          />
+          <FieldDescription>{t('ai.anomalyCheckHint')}</FieldDescription>
+        </Field>
+      )}
       <div>
         <Button type="submit" disabled={save.isPending}>
           {t('common.save')}

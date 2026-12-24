@@ -88,6 +88,10 @@ export const ai = {
   modelHint: 'Lämna tomt för standardmodellen.',
   temperature: 'Temperatur',
   systemPrompt: 'Instruktioner för alla förslag',
+  anomalyCheck: 'Leta efter värden som motsäger varandra vid sökning efter avvikelser',
+  anomalyCheckMax: 'Högsta antal poster per sökning',
+  anomalyCheckHint:
+    'Begränsar vad en sökning kostar. Bara nya och ändrade poster skickas till modellen; resten väntar till nästa sökning.',
   notAvailable: 'Ingen modell kan användas med dessa inställningar: lägg till en API-nyckel.',
   saved: 'AI-inställningarna sparades',
   contentGeneration: 'Innehållsgenerering',

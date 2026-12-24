@@ -13,6 +13,10 @@ export type AiConfigDb = {
   model: string | null;
   temperature: number | null;
   system_prompt: string | null;
+  /** Whether a scan for anomalies also asks the model */
+  anomaly_check: boolean;
+  /** The most records one scan gives the model */
+  anomaly_check_max_records: number;
   updated_at: Date;
 };
 

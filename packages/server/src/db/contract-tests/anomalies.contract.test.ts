@@ -89,6 +89,7 @@ for (const { driver, create, skip } of databases) {
       value: 900,
       value_hash: 'first',
       detail: { expected: 10, peers: 8 },
+      related_attribute_id: null,
       detected_at: now,
       ...extra
     });
@@ -149,12 +150,59 @@ for (const { driver, create, skip } of databases) {
       expect(await db.anomalies.list('default', { dismissed: false })).toEqual([]);
     });
 
+    it('keeps what the AI check found apart from the statistical findings', async () => {
+      const contradiction = anomaly({
+        id: 'ai',
+        kind: 'semantic_mismatch',
+        detail: { reason: 'No', model: 'model-1', fix: { value: 9 } },
+        related_attribute_id: 'material'
+      });
+      const check = { entity_id: entityId, content_hash: 'one' };
+      const ids = async () =>
+        (await db.anomalies.list('default', { dismissed: false })).map(row => row.id);
+
+      await db.anomalies.saveAiChecks('default', [check], [contradiction], now);
+      await db.anomalies.replaceAll('default', [anomaly()]);
+      expect(await db.anomalies.list('default', { dismissed: false, ids: ['ai'] })).toEqual([
+        { ...contradiction, entity_type_id: typeId }
+      ]);
+      expect(await ids()).toEqual(['ai', 'finding']);
+      await db.anomalies.replaceAll('default', []);
+      expect(await ids()).toEqual(['ai']);
+
+      // Another value than the two compared leaves the finding and the check
+      await db.anomalies.deleteForValue('default', entityId, 'other');
+      expect(await db.anomalies.listAiChecks('default')).toEqual([check]);
+      await db.anomalies.deleteForValue('default', entityId, 'material');
+      expect(await ids()).toEqual([]);
+      expect(await db.anomalies.listAiChecks('default')).toEqual([]);
+
+      await db.anomalies.saveAiChecks('default', [check], [contradiction], now);
+      await db.anomalies.saveAiChecks('default', [{ ...check, content_hash: 'two' }], [], now);
+      expect(await ids()).toEqual([]);
+      expect(await db.anomalies.listAiChecks('default')).toEqual([
+        { ...check, content_hash: 'two' }
+      ]);
+      await db.anomalies.forgetAiChecks('default', [entityId]);
+      expect(await db.anomalies.listAiChecks('default')).toEqual([]);
+    });
+
     it('remembers the last scan and the requested run', async () => {
       expect(await db.anomalies.getScan('default')).toBeNull();
       await db.anomalies.setScanRun('default', 'run');
-      expect(await db.anomalies.getScan('default')).toEqual({ scanned_at: null, run_id: 'run' });
+      expect(await db.anomalies.getScan('default')).toEqual({
+        scanned_at: null,
+        run_id: 'run',
+        ai_waiting: null
+      });
       await db.anomalies.setScanned('default', now);
-      expect(await db.anomalies.getScan('default')).toEqual({ scanned_at: now, run_id: 'run' });
+      expect(await db.anomalies.getScan('default')).toEqual({
+        scanned_at: now,
+        run_id: 'run',
+        ai_waiting: null
+      });
+      await db.anomalies.setAiWaiting('default', 3);
+      expect((await db.anomalies.getScan('default'))?.ai_waiting).toBe(3);
     });
   });
 }

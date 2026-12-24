@@ -2,7 +2,8 @@
 // answers every chat completion with the same value, streamed as the real API streams; asked to
 // classify a record, it picks the first category offered, sure of it, and no family; asked to read
 // a file, it gives a brand, asked to tag an image, one tag, asked for
-// alt text, always the same one, and asked to design a data model, one
+// alt text, always the same one, asked to find contradictions, that a brand called
+// 'E2E polyester' should be 'E2E cotton', and asked to design a data model, one
 // for articles with a title, a colour and a note.
 import { createServer } from 'node:http';
 
@@ -54,6 +55,30 @@ const answerTo = body => {
         { column: 'c4', attribute: 'e2e_note' }
       ],
       main: { entity_type: 'e2e_article', identifier_column: 'c1', identifier_system: 'e2e_erp' }
+    });
+  }
+  if (text.includes('You find contradictions')) {
+    const values = text
+      .split('\n')
+      .filter(line => line.startsWith('{"number"'))
+      .map(line => JSON.parse(line));
+    const flagged = values.findIndex(value => value.value === 'E2E polyester' && value.own);
+    const related = [values[flagged - 1], values[flagged + 1]].find(value =>
+      String(value?.value).startsWith('E2E cotton')
+    );
+    return JSON.stringify({
+      contradictions:
+        flagged === -1 || !related
+          ? []
+          : [
+              {
+                value: values[flagged].number,
+                related: related.number,
+                reason: 'The name says cotton',
+                confidence: 0.95,
+                fix: 'E2E cotton'
+              }
+            ]
     });
   }
   if (text.includes('You tag images')) return '{"tags": ["stub-tag"]}';

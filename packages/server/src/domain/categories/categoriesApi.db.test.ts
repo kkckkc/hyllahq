@@ -224,6 +224,8 @@ describe('taxonomy updates', () => {
       model: null,
       temperature: null,
       system_prompt: null,
+      anomaly_check: false,
+      anomaly_check_max_records: 200,
       updated_at: now
     };
     await db.ai.saveConfig(aiConfig);

@@ -58,6 +58,7 @@ import { createGenerateContentJob } from '@hyllahq/server/domain/aiSuggestions/g
 import { createClassifyJob } from '@hyllahq/server/domain/aiSuggestions/classifyJob';
 import { createExtractJob } from '@hyllahq/server/domain/aiSuggestions/extractJob';
 import { createTagJob } from '@hyllahq/server/domain/aiSuggestions/tagJob';
+import { createAnomalyAiJob } from '@hyllahq/server/domain/anomalies/anomalyAiJob';
 import {
   anomalyScanSchedule,
   createAnomalyScanJob
@@ -130,7 +131,8 @@ const main = async () => {
       createSmartCategoryJob(db),
       createConnectorJob(db, external),
       createApplyRuleJob(db),
-      createAnomalyScanJob(db),
+      createAnomalyScanJob(db, { config: config.ai, model: askModel, storage, external }),
+      createAnomalyAiJob(db, { config: config.ai, model: askModel, storage, external }),
       createTranslationSendJob(db, { config: config.ai, model: askModel }, external),
       createTranslationPollJob(db),
       createMemoryBackfillJob(db),

@@ -225,6 +225,8 @@ describe('extracting from the files of a record', () => {
       model: null,
       temperature: null,
       system_prompt: null,
+      anomaly_check: false,
+      anomaly_check_max_records: 200,
       updated_at: now
     });
 

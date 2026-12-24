@@ -16,6 +16,12 @@ export const flaggedValue = (anomaly: Anomaly, attribute: Attribute) =>
     attribute
   );
 
+/** What the value would become: of the prices of a record, the one that changes. Null without a fix. */
+export const proposedValue = (anomaly: Anomaly, attribute: Attribute) =>
+  anomaly.detail.fix === undefined
+    ? null
+    : flaggedValue({ ...anomaly, value: anomaly.detail.fix.value }, attribute);
+
 const unitHint = (hint: Anomaly['detail']['unit_hint']) => {
   if (hint === undefined) return null;
   if ('unit' in hint) return t('anomalies.meantUnit', { unit: hint.unit });
@@ -42,6 +48,9 @@ export const anomalyReason = (anomaly: Anomaly, attribute: Attribute): string =>
         return shown === undefined
           ? t('anomalies.differsFromSiblings')
           : t('anomalies.siblingsHave', { expected: shown });
+      case 'semantic_mismatch':
+        // Written by the model, so it is shown as it is
+        return anomaly.detail.reason ?? t('anomalies.contradictsAnother');
     }
   })();
   const hint = unitHint(unit_hint);

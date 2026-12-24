@@ -98542,7 +98542,7 @@
     "/workspaces/{workspace}/anomalies": {
       "get": {
         "operationId": "anomalies.list",
-        "description": "Suspicious values found by the last scan: outliers, inconsistent spellings and variants that differ from their siblings\n\nAccess: `data.view` in the workspace.",
+        "description": "Suspicious values found by the last scan: outliers, inconsistent spellings, variants that differ from their siblings and, when the AI check is on, values that contradict another value of the record (`semantic_mismatch`)\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -98573,7 +98573,8 @@
               "enum": [
                 "outlier",
                 "spelling_variant",
-                "sibling_mismatch"
+                "sibling_mismatch",
+                "semantic_mismatch"
               ],
               "type": "string"
             },
@@ -98643,7 +98644,8 @@
                             "enum": [
                               "outlier",
                               "spelling_variant",
-                              "sibling_mismatch"
+                              "sibling_mismatch",
+                              "semantic_mismatch"
                             ],
                             "type": "string"
                           },
@@ -98683,11 +98685,22 @@
                             "description": "The currency of the suspicious price; '' for other values"
                           },
                           "value": {},
+                          "related_attribute_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The attribute whose value it contradicts, for an AI finding"
+                          },
                           "detail": {
                             "type": "object",
                             "properties": {
                               "expected": {
-                                "description": "What the value was compared with, shaped like a value of the attribute: the median of the others for an outlier (one price for prices), otherwise what the others have"
+                                "description": "What the value was compared with, shaped like a value of the attribute: the median of the others for an outlier (one price for prices), otherwise what the others have. Left out for an AI finding"
                               },
                               "peers": {
                                 "type": "integer",
@@ -98722,9 +98735,24 @@
                                     ]
                                   }
                                 ]
+                              },
+                              "fix": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {}
+                                },
+                                "description": "What the value can be replaced with, when that is obvious; see `apply`"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "description": "What the AI model says is wrong, for an AI finding"
+                              },
+                              "model": {
+                                "type": "string",
+                                "description": "The AI model that made the finding"
                               }
                             },
-                            "description": "What it was compared with is left out for those who cannot view the whole workspace"
+                            "description": "What it was compared with, and what says so or comes from it, is left out for those who cannot view the whole workspace"
                           },
                           "detected_at": {
                             "type": "string",
@@ -98742,6 +98770,7 @@
                           "catalog",
                           "channel",
                           "currency",
+                          "related_attribute_id",
                           "detail",
                           "detected_at"
                         ]
@@ -98766,13 +98795,126 @@
                     "scanning": {
                       "type": "boolean",
                       "description": "True while a requested scan is waiting or running"
+                    },
+                    "ai": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "waiting": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Records left for the next scan, as each checks a limited number"
+                            }
+                          },
+                          "required": [
+                            "waiting"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The AI check; null when it is off"
                     }
                   },
                   "required": [
                     "items",
                     "total",
                     "scanned_at",
-                    "scanning"
+                    "scanning",
+                    "ai"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/anomalies/apply": {
+      "post": {
+        "operationId": "anomalies.apply",
+        "description": "Replaces values with the fixes of their findings. For values the change policy makes the caller propose, a change request per record is submitted for approval instead\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "applied",
+                              "proposed",
+                              "failed"
+                            ],
+                            "type": "string"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "error"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "results"
                   ]
                 }
               }
@@ -123027,6 +123169,16 @@
                         }
                       ]
                     },
+                    "anomaly_check": {
+                      "type": "boolean",
+                      "description": "Whether scans for anomalies also have the model look for contradicting values"
+                    },
+                    "anomaly_check_max_records": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The most records one scan gives the model"
+                    },
                     "can_store_keys": {
                       "type": "boolean",
                       "description": "Whether the installation can store workspace keys"
@@ -123055,6 +123207,8 @@
                     "model",
                     "temperature",
                     "system_prompt",
+                    "anomaly_check",
+                    "anomaly_check_max_records",
                     "can_store_keys",
                     "installation_providers",
                     "available"
@@ -123154,6 +123308,16 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "anomaly_check": {
+                    "type": "boolean",
+                    "description": "Left out keeps the stored setting"
+                  },
+                  "anomaly_check_max_records": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2000,
+                    "description": "Left out keeps the stored setting"
                   }
                 },
                 "required": [
@@ -123230,6 +123394,16 @@
                         }
                       ]
                     },
+                    "anomaly_check": {
+                      "type": "boolean",
+                      "description": "Whether scans for anomalies also have the model look for contradicting values"
+                    },
+                    "anomaly_check_max_records": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The most records one scan gives the model"
+                    },
                     "can_store_keys": {
                       "type": "boolean",
                       "description": "Whether the installation can store workspace keys"
@@ -123258,6 +123432,8 @@
                     "model",
                     "temperature",
                     "system_prompt",
+                    "anomaly_check",
+                    "anomaly_check_max_records",
                     "can_store_keys",
                     "installation_providers",
                     "available"

@@ -5,6 +5,7 @@ import {
   type AiAltProposal,
   type AiProposal,
   type AiTagProposal,
+  AI_ANOMALY_CHECK_DEFAULT_RECORDS,
   AI_CLASSIFY_JOB_TYPE,
   AI_USAGE_DAYS,
   AI_EXTRACT_JOB_TYPE,
@@ -97,6 +98,8 @@ const toApiConfig = (stored: AiConfigDb | null, config: AiConfig) => ({
   model: stored?.model ?? null,
   temperature: stored?.temperature ?? null,
   system_prompt: stored?.system_prompt ?? null,
+  anomaly_check: stored?.anomaly_check ?? false,
+  anomaly_check_max_records: stored?.anomaly_check_max_records ?? AI_ANOMALY_CHECK_DEFAULT_RECORDS,
   can_store_keys: config.encryption !== undefined,
   installation_providers: AI_MODEL_PROVIDERS.filter(provider => config[provider] !== undefined),
   available: resolveModelSettings(stored, config) !== null
@@ -141,6 +144,11 @@ const configToStore = (
     model: input.model?.trim() || null,
     temperature: input.temperature,
     system_prompt: input.system_prompt?.trim() || null,
+    anomaly_check: input.anomaly_check ?? stored?.anomaly_check ?? false,
+    anomaly_check_max_records:
+      input.anomaly_check_max_records ??
+      stored?.anomaly_check_max_records ??
+      AI_ANOMALY_CHECK_DEFAULT_RECORDS,
     updated_at: new Date()
   };
 };

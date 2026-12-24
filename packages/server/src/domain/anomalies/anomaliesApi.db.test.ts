@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Anomaly } from '@hyllahq/api-types/anomaliesContract';
+import type { Anomaly, AnomalyApplyResult } from '@hyllahq/api-types/anomaliesContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -9,6 +9,7 @@ import { loadServerConfig } from '../../config';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '../../db/database';
 import { createAdminUser } from '../auth/createAdminUser';
+import { valueHash } from './observations';
 import { scanWorkspace } from './scanWorkspace';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -21,6 +22,7 @@ type Listed = {
   total: number;
   scanned_at: string | null;
   scanning: boolean;
+  ai: { waiting: number } | null;
 };
 
 let db: DatabaseAdapter;
@@ -133,7 +135,13 @@ afterEach(() => db.core.close());
 
 describe('anomalies', () => {
   it('lists what a scan found', async () => {
-    expect(await list()).toEqual({ items: [], total: 0, scanned_at: null, scanning: false });
+    expect(await list()).toEqual({
+      items: [],
+      total: 0,
+      scanned_at: null,
+      scanning: false,
+      ai: null
+    });
     await scanWorkspace(db, 'default');
     const found = await list();
     expect(found.total).toBe(2);
@@ -226,5 +234,166 @@ describe('anomalies', () => {
     const second = await json<{ run_id: string }>('POST', '/anomalies/scan', {});
     expect(second.run_id).toBe(first.run_id);
     expect((await list()).scanning).toBe(true);
+  });
+
+  const apply = async (ids: string[], cookie = admin) =>
+    (await json<{ results: AnomalyApplyResult[] }>('POST', '/anomalies/apply', { ids }, cookie))
+      .results;
+
+  const shown = async (entity: string, attribute: string) =>
+    json<{ value: unknown; provenance: { source: string } }>(
+      'GET',
+      `/entities/${entity}/values/${attribute}/*/*/*`
+    );
+
+  /** A finding of the AI check, as its job stores it */
+  const contradiction = async (fix?: { value: unknown }) => {
+    const [value] = await db.values
+      .listCandidates('default', [products[1]!])
+      .then(all => all.filter(candidate => candidate.attribute_id === colour));
+    await db.anomalies.saveAiChecks(
+      'default',
+      [{ entity_id: products[1]!, content_hash: 'x' }],
+      [
+        {
+          id: 'contradiction',
+          workspace_id: 'default',
+          entity_id: products[1]!,
+          attribute_id: colour,
+          locale: '',
+          catalog: '',
+          channel: '',
+          kind: 'semantic_mismatch',
+          currency: '',
+          value: value!.value,
+          value_hash: valueHash(value!.value),
+          detail: { reason: 'Not blue', model: 'model-1', ...(fix ? { fix } : {}) },
+          related_attribute_id: weight,
+          detected_at: now
+        }
+      ],
+      now
+    );
+  };
+
+  it('applies obvious fixes, and says what could not be', async () => {
+    await scanWorkspace(db, 'default');
+    const { items } = await list();
+    const byKind = Object.fromEntries(items.map(item => [item.kind, item]));
+    expect(byKind['outlier']!.detail.fix).toEqual({ value: 100 });
+    expect(byKind['spelling_variant']!.detail.fix).toEqual({ value: 'Navy blue' });
+    const results = await apply([...items.map(item => item.id), 'gone']);
+    expect(results.filter(result => result.status === 'applied')).toHaveLength(2);
+    expect(results.find(result => result.id === 'gone')).toMatchObject({ status: 'failed' });
+    expect(await shown(products[8]!, weight)).toMatchObject({
+      value: 100,
+      provenance: { source: 'ui' }
+    });
+    expect((await shown(products[0]!, colour)).value).toBe('Navy blue');
+    expect((await list()).total).toBe(0);
+  });
+
+  it('keeps an applied fix of the model as an accepted AI value', async () => {
+    await contradiction({ value: 'Red' });
+    const [found] = (await list('?kind=semantic_mismatch')).items;
+    expect(found).toMatchObject({
+      related_attribute_id: weight,
+      detail: { reason: 'Not blue', model: 'model-1', fix: { value: 'Red' } }
+    });
+    expect(await apply(['contradiction'])).toEqual([
+      { id: 'contradiction', status: 'applied', error: null }
+    ]);
+    expect(await shown(products[1]!, colour)).toMatchObject({
+      value: 'Red',
+      provenance: { source: 'ai:llm' }
+    });
+    const [proposal] = await db.ai.listProposals('default', { status: 'accepted', limit: 10 });
+    expect(proposal).toMatchObject({
+      model: 'model-1',
+      input: { anomaly: { reason: 'Not blue' } }
+    });
+  });
+
+  it('has no fix to apply when the model gave none', async () => {
+    await contradiction();
+    expect(await apply(['contradiction'])).toMatchObject([
+      { status: 'failed', error: 'The finding has no fix' }
+    ]);
+  });
+
+  it('refuses a fix of a value that has changed', async () => {
+    await contradiction({ value: 'Red' });
+    // Past the API, so that the finding is left behind
+    const [candidate] = (await db.values.listCandidates('default', [products[1]!])).filter(
+      row => row.attribute_id === colour
+    );
+    await db.values.upsertCandidate({ ...candidate!, value: 'Green' });
+    expect(await apply(['contradiction'])).toMatchObject([
+      { status: 'failed', error: 'The value has changed since it was scanned' }
+    ]);
+  });
+
+  it('leaves a value that has precedence', async () => {
+    await scanWorkspace(db, 'default');
+    const [outlier] = (await list('?kind=outlier')).items;
+    const [candidate] = (await db.values.listCandidates('default', [products[8]!])).filter(
+      row => row.attribute_id === weight
+    );
+    await json('PATCH', `/attributes/${weight}`, { sources: ['import', 'ui'] });
+    await db.values.upsertCandidate({ ...candidate!, source: 'import' });
+    const [result] = await apply([outlier!.id]);
+    expect(result).toMatchObject({ status: 'failed' });
+    expect(result!.error).toContain("'import' has precedence");
+  });
+
+  it('proposes the fixes of those who must propose, once', async () => {
+    await scanWorkspace(db, 'default');
+    const editor = await member('editor', []);
+    await json('PUT', '/change-policy', {
+      role_ids: ['editor'],
+      user_ids: [],
+      attribute_group_ids: []
+    });
+    const [outlier] = (await list('?kind=outlier')).items;
+    expect(await apply([outlier!.id], editor)).toMatchObject([{ status: 'proposed' }]);
+    expect((await shown(products[8]!, weight)).value).toBe(1000);
+    const open = await db.changeRequests.listOpen('default', [products[8]!]);
+    expect(open).toMatchObject([{ status: 'pending', title: 'Fix anomalies: weight' }]);
+    expect(await apply([outlier!.id], editor)).toMatchObject([
+      { status: 'failed', error: 'The fix is already waiting for approval' }
+    ]);
+  });
+
+  it('keeps a proposed fix of the model as an AI value once approved', async () => {
+    await contradiction({ value: 'Red' });
+    const editor = await member('editor', []);
+    await json('PUT', '/change-policy', {
+      role_ids: ['editor'],
+      user_ids: [],
+      attribute_group_ids: []
+    });
+    expect(await apply(['contradiction'], editor)).toMatchObject([{ status: 'proposed' }]);
+    const [request] = await db.changeRequests.listOpen('default', [products[1]!]);
+    await json('POST', `/change-requests/${request!.id}/approve`, {});
+    expect(await shown(products[1]!, colour)).toMatchObject({
+      value: 'Red',
+      provenance: { source: 'ai:llm' }
+    });
+  });
+
+  it('tells and applies nothing that comes from what the user may not see', async () => {
+    await json('POST', '/catalogs', { code: 'retail', label: 'Retail' });
+    for (const id of products) await db.catalogs.addToCatalog('default', id, 'retail', now);
+    await scanWorkspace(db, 'default');
+    await contradiction({ value: 'Red' });
+    const editor = await member('editor', ['retail']);
+    const { items } = await list('', editor);
+    const byKind = Object.fromEntries(items.map(item => [item.kind, item]));
+    expect(byKind['outlier']!.detail).toEqual({ unit_hint: { factor: 10 }, fix: { value: 100 } });
+    expect(byKind['spelling_variant']!.detail).toEqual({});
+    expect(byKind['semantic_mismatch']).toMatchObject({ detail: {}, related_attribute_id: null });
+    const viewer = await member('viewer', []);
+    const refused = await call('POST', `${base}/anomalies/apply`, { ids: ['x'] }, viewer);
+    expect(refused.status).toBe(403);
   });
 });

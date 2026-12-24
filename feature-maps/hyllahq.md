@@ -536,6 +536,17 @@
       - @id:hh.quality.anomalies.review
         The findings are listed with why each was flagged. Users open the record to fix it, or dismiss findings
         in bulk, which hides them until the value changes. A finding goes away when its value is changed.
+      - @id:hh.quality.anomalies.fixes
+        Where the mistake is obvious (a wrong unit or decimal point, an unusual spelling) the finding shows the
+        value it proposes instead. Users apply fixes one at a time or many at once; nothing changes until they do.
+        Those the change policy makes propose send them for approval. A fix is refused if the value has changed
+        since, or if a rule or import with precedence holds it.
+      - @id:hh.quality.anomalies.ai
+        Administrators can have scans also ask the workspace's AI model for values of a record that contradict
+        each other, such as a description that says cotton where the material says polyester. It is off by default.
+        These findings are marked as AI, say why, and propose a fix when the model is sure; an applied one shows
+        that it came from AI. A limit on the records per scan bounds the cost: only new and changed records are
+        sent, and the rest wait for the next scan.
 
   - @id:hh.search
     Users find their way around a workspace from anywhere in it.

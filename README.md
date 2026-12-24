@@ -22,8 +22,8 @@ publishes the data that describes its products, so that every channel gets compl
 - **Manage assets.** A library of images, videos and documents, linked to records at any level of a variant
   tree, with usage tracking, duplicate detection, usage rights and an optional external DAM.
 - **Use AI, with a person in charge.** Suggest values, extract them from images and PDFs, write alt text, classify
-  into categories, tag images and propose a data model from a sample file. Nothing is used until someone accepts
-  it, and accepted values show where they came from.
+  into categories, tag images, find values that contradict each other and propose a data model from a sample file.
+  Nothing is used until someone accepts it, and accepted values show where they came from.
 - **Publish and exchange.** A complete REST API (with an OpenAPI document), bulk read and write, an MCP server
   for AI agents, CSV/Excel and BMEcat import, and channel exports and deliveries as JSON, CSV, BMEcat, Google
   Shopping and OpenAI feeds, with reshaping, validation and signed-off releases.
