@@ -43,3 +43,9 @@
   color: var(--worse);
   font-variant-numeric: tabular-nums;
 }
+
+/* Lines the trend up with the column heading */
+.trend {
+  margin-inline-start: -0.5rem;
+  padding-inline: 0.5rem;
+}

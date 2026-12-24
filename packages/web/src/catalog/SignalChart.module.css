@@ -1,0 +1,65 @@
+.readout {
+  margin: 0 0 0.5rem;
+}
+
+.value {
+  color: var(--color-foreground-strong);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.date {
+  color: var(--color-foreground-muted);
+}
+
+.plot {
+  border-radius: var(--radius);
+  cursor: crosshair;
+  /* Sideways reads the values; up and down still scrolls */
+  touch-action: pan-y;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.chart {
+  display: block;
+  /* The size follows the box around it, which must not follow the drawing */
+  max-width: 100%;
+}
+
+.grid {
+  stroke: var(--color-border-subtle);
+  stroke-width: 1;
+}
+
+.guide {
+  stroke: var(--color-foreground-muted);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--color-foreground-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.line {
+  fill: none;
+  stroke: var(--color-primary-bg);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dot {
+  fill: var(--color-primary-bg);
+}
+
+.active {
+  fill: var(--color-primary-bg);
+  stroke: var(--color-surface);
+  stroke-width: 2;
+}
