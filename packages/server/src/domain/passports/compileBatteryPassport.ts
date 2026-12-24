@@ -1,3 +1,4 @@
+import type { PassportAccessLevel } from '@hyllahq/api-types/passportAccess';
 import type { BatteryTemplateInput } from '@hyllahq/api-types/passportContract';
 import {
   MODEL_FORMAT,
@@ -13,7 +14,8 @@ import {
   BATTERY_ATTRIBUTES,
   BATTERY_EV_GROUP,
   BATTERY_FAMILIES,
-  BATTERY_GROUP
+  BATTERY_GROUP,
+  BATTERY_RESTRICTED_GROUP
 } from './batteryTemplate';
 
 type Input = Omit<BatteryTemplateInput, 'workspace'>;
@@ -46,13 +48,24 @@ export const compileBatteryPassport = (current: ModelDocument, input: Input) => 
     refuse('channels', channel.code, 'The workspace already has a channel with this code');
   }
 
-  const wanted = BATTERY_ATTRIBUTES.filter(attribute =>
-    categories.some(category => attribute.needs[category] !== 'absent')
+  const wanted = BATTERY_ATTRIBUTES.filter(
+    attribute =>
+      (attribute.access === undefined || input.include_restricted) &&
+      categories.some(category => attribute.needs[category] !== 'absent')
   );
   // What not every category has is in a group of its own, so that the others do not show it
-  const isShared = (attribute: (typeof wanted)[number]) =>
-    Object.values(attribute.needs).every(need => need !== 'absent');
-  const groupsWanted = [BATTERY_GROUP, ...(categories.includes('ev') ? [BATTERY_EV_GROUP] : [])];
+  const groupOf = (attribute: (typeof wanted)[number]) => {
+    if (attribute.access !== undefined) return BATTERY_RESTRICTED_GROUP;
+    return Object.values(attribute.needs).every(need => need !== 'absent')
+      ? BATTERY_GROUP
+      : BATTERY_EV_GROUP;
+  };
+  const restricted = input.include_restricted ? [BATTERY_RESTRICTED_GROUP] : [];
+  const groupsWanted = [
+    BATTERY_GROUP,
+    ...(categories.includes('ev') ? [BATTERY_EV_GROUP] : []),
+    ...restricted
+  ];
   for (const group of groupsWanted) {
     if (groups.some(item => item.code === group.code)) continue;
     groups.push({
@@ -65,7 +78,7 @@ export const compileBatteryPassport = (current: ModelDocument, input: Input) => 
 
   for (const attribute of wanted) {
     const code = attributeCodeOf(attribute);
-    const group = isShared(attribute) ? BATTERY_GROUP.code : BATTERY_EV_GROUP.code;
+    const group = groupOf(attribute).code;
     const localizable = attribute.localizable ?? false;
     const mine = attributes.find(item => item.code === code);
     if (mine) {
@@ -122,10 +135,11 @@ export const compileBatteryPassport = (current: ModelDocument, input: Input) => 
       };
       families.push(family);
     }
-    family.groups = union(
-      family.groups,
-      category === 'ev' ? [BATTERY_GROUP.code, BATTERY_EV_GROUP.code] : [BATTERY_GROUP.code]
-    );
+    family.groups = union(family.groups, [
+      BATTERY_GROUP.code,
+      ...(category === 'ev' ? [BATTERY_EV_GROUP.code] : []),
+      ...restricted.map(group => group.code)
+    ]);
     family.requirements.push(
       ...wanted
         .filter(attribute => attribute.needs[category] === 'required')
@@ -135,11 +149,13 @@ export const compileBatteryPassport = (current: ModelDocument, input: Input) => 
 
   const mapping = (
     attribute: string,
-    target_field: string
+    target_field: string,
+    passport_access: PassportAccessLevel = 'public'
   ): ModelItem<'channels'>['mappings'][number] => ({
     ...NO_MAPPING_SETTINGS,
     attribute,
-    target_field
+    target_field,
+    passport_access
   });
   const templateCodes = new Set(wanted.map(attributeCodeOf));
   channels.push({
@@ -153,7 +169,9 @@ export const compileBatteryPassport = (current: ModelDocument, input: Input) => 
     currencies: [],
     mappings: [
       ...(gtin === null || templateCodes.has(gtin) ? [] : [mapping(gtin, GTIN_FIELD)]),
-      ...wanted.map(attribute => mapping(attributeCodeOf(attribute), attribute.field))
+      ...wanted.map(attribute =>
+        mapping(attributeCodeOf(attribute), attribute.field, attribute.access)
+      )
     ],
     templates: [],
     content_generation: null,

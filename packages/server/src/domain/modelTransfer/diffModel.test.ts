@@ -62,6 +62,33 @@ describe('diffModel', () => {
     expect(summary(document({ attributes: [attribute('a')] }), document({}))).toEqual([]);
   });
 
+  it('does not make a restricted passport attribute public', () => {
+    const mapped = (passport_access?: 'safety') =>
+      document({
+        channels: [
+          {
+            ...channel([]),
+            mappings: [
+              {
+                attribute: 'a',
+                target_field: 'a',
+                unit: null,
+                decimals: null,
+                value_map: {},
+                locale_value_maps: {},
+                ...(passport_access && { passport_access })
+              }
+            ]
+          }
+        ]
+      });
+    // A document from before mappings had it
+    const { document: result } = reconcile(mapped('safety'), mapped(), false);
+    expect(result.channels![0]!.mappings[0]!.passport_access).toBe('safety');
+    const { document: added } = reconcile(document({}), mapped(), false);
+    expect(added.channels![0]!.mappings[0]!.passport_access).toBe('public');
+  });
+
   it('ignores the order of what is a set', () => {
     expect(
       summary(

@@ -34,6 +34,11 @@ export const en = {
       notYou: 'If this was not you, reset your password now and tell your HyllaHQ administrator.'
     }
   },
+  passport: {
+    codeLabel: 'Some of this passport is only shown with an access code. Enter yours to see it.',
+    codeOpen: 'Open',
+    codeRefused: 'The access code is not valid for this passport.'
+  },
   notification: {
     mentioned: '{{user}} mentioned you on {{record}}',
     replied: '{{user}} replied about {{record}}',

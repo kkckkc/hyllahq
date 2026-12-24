@@ -382,7 +382,11 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
         return {
           ...channel,
           content_generation: channel.content_generation ?? null,
-          requires_category: channel.requires_category ?? false
+          requires_category: channel.requires_category ?? false,
+          mappings: channel.mappings.map(mapping => ({
+            ...mapping,
+            passport_access: mapping.passport_access ?? 'public'
+          }))
         };
       }
       const linked = new Set(channel.category_trees.map(link => `${link.tree}/${link.role}`));
@@ -401,7 +405,15 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           )
         ],
         mappings: [
-          ...channel.mappings,
+          // Documents exported before passport access must not make a restricted attribute public
+          ...channel.mappings.map(mapping => ({
+            ...mapping,
+            passport_access:
+              mapping.passport_access ??
+              mine.mappings.find(({ attribute }) => attribute === mapping.attribute)
+                ?.passport_access ??
+              'public'
+          })),
           ...mine.mappings.filter(mapping => local.attributes.has(mapping.attribute))
         ],
         templates: [

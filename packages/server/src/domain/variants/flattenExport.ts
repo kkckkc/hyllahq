@@ -170,13 +170,15 @@ export const exportExtras = async (
 
 /**
  * The values a channel is sent of one entity, inherited values resolved in. A limited user gets
- * the values within reach, with readable fallbacks for the rest.
+ * the values within reach, with readable fallbacks for the rest. The values of omitted attributes
+ * are left out before anything is made of them, so they are in no templated field either.
  */
 export const exportEntityValues = async (
   db: DatabaseAdapter,
   shaping: ExportShaping,
   entityId: string,
-  readable?: ValueReach
+  readable?: ValueReach,
+  omitted?: ReadonlySet<string>
 ) => {
   const { channel, locale, attributes, locales } = shaping;
   const values = await readValues(
@@ -187,7 +189,11 @@ export const exportEntityValues = async (
     readable ? { readable } : {}
   );
   return shapeForChannel(
-    Object.fromEntries(values.map(value => [value.attribute_id, value.value])),
+    Object.fromEntries(
+      values
+        .filter(value => !omitted?.has(value.attribute_id))
+        .map(value => [value.attribute_id, value.value])
+    ),
     channel,
     attributes,
     locales

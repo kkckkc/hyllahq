@@ -31,14 +31,18 @@ export const toTransform = ({
   unit,
   decimals,
   value_map,
-  locale_value_maps
+  locale_value_maps,
+  passport_access
 }: ChannelAttributeMapping) => {
   const renamedOnly =
     unit === null &&
     decimals === null &&
     Object.keys(value_map).length === 0 &&
-    Object.keys(locale_value_maps).length === 0;
-  return renamedOnly ? null : JSON.stringify({ unit, decimals, value_map, locale_value_maps });
+    Object.keys(locale_value_maps).length === 0 &&
+    passport_access === 'public';
+  return renamedOnly
+    ? null
+    : JSON.stringify({ unit, decimals, value_map, locale_value_maps, passport_access });
 };
 
 export const toTemplate = ({

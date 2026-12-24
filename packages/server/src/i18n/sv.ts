@@ -37,6 +37,11 @@ export const sv: Translation<typeof en> = {
         'Om det inte var du ska du återställa lösenordet nu och meddela din HyllaHQ-administratör.'
     }
   },
+  passport: {
+    codeLabel: 'En del av passet visas bara med en åtkomstkod. Ange din kod för att se den.',
+    codeOpen: 'Öppna',
+    codeRefused: 'Åtkomstkoden gäller inte för det här passet.'
+  },
   notification: {
     mentioned: '{{user}} nämnde dig på {{record}}',
     replied: '{{user}} svarade om {{record}}',

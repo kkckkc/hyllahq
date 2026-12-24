@@ -389,7 +389,8 @@ for (const { driver, create, skip } of databases) {
             attribute_id: 'a1',
             target_field: 'maker',
             value_map: { Acme: 'ACME' },
-            locale_value_maps: { sv: { Acme: 'Akme' } }
+            locale_value_maps: { sv: { Acme: 'Akme' } },
+            passport_access: 'safety' as const
           },
           {
             ...NO_MAPPING_SETTINGS,

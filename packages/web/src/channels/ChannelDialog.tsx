@@ -43,6 +43,7 @@ import {
   parseSyndicationLevel,
   TREE_ROLE_LABELS
 } from './channelDraft';
+import { passportQuery } from './passportQueries';
 import styles from './ChannelsPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -95,6 +96,10 @@ export const ChannelDialog = ({
     }))
   );
   const attributes = useQuery(attributesQuery(workspace));
+  const passport = useQuery({
+    ...passportQuery(workspace, channel?.code ?? ''),
+    enabled: channel !== null
+  });
   const requiresHintId = useId();
   const [error, setError] = useState<unknown>(null);
   const { code, setCode, locked } = useCodeDraft(label, channel?.code);
@@ -323,6 +328,7 @@ export const ChannelDialog = ({
               rows={mappingRows}
               attributes={attributes.data ?? []}
               locales={overrideLocales}
+              passport={passport.data?.enabled === true}
               onChange={setMappingRows}
             />
             <ChannelTemplates
