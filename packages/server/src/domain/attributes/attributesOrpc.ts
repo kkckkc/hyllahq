@@ -36,6 +36,7 @@ import {
 } from './scopeRules';
 import { attributeUsers, groupUsers } from './scopeUsage';
 import { requireStaysPrimary } from '../entities/primaryIdentifier';
+import { requireStaysTitle } from '../entities/titleAttribute';
 import { markQualityStale } from '../quality/markStale';
 import { attributeHasOverrides, rebuildAttributeProjections } from '../values/valueService';
 import { effectivePolicy, type PolicyGroup } from '@hyllahq/api-types/attributeOwnership';
@@ -250,6 +251,7 @@ const changeAttributeScope = async (
     // Locked, so that no entity type starts to use it meanwhile
     await tx.attributes.getAttributeForUpdate(workspace, current.id);
     await requireStaysPrimary(tx, workspace, current, changed);
+    await requireStaysTitle(tx, workspace, current, changed);
     await tx.attributes.setAttributeScope(workspace, current.id, toScopeDb(to), now);
     const groupIds = await groupIdsOf(tx, workspace, current.id);
     const groups = (await policyGroupsOf(tx, workspace)).get(current.id) ?? [];
@@ -478,6 +480,7 @@ const router = base.router({
           updated_at: new Date()
         };
         await requireStaysPrimary(tx, input.workspace, current, updated);
+        await requireStaysTitle(tx, input.workspace, current, updated);
         const policies = await policiesBefore(tx, input.workspace, new Set([current.id]));
         await tx.attributes.updateAttribute(updated);
         if (input.group_ids !== undefined) {

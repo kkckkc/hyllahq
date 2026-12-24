@@ -35,6 +35,9 @@ export type IdentifierTypeDb = IdentifierType & {
 /** What identifies the records of an entity type; types without a choice have none. */
 export type PrimaryIdentifierDb = { entity_type_id: string; identifier: PrimaryIdentifier };
 
+/** The attribute that names the records of an entity type; types without a choice have none. */
+export type TitleAttributeDb = { entity_type_id: string; attribute_id: string };
+
 export type FamilyDb = {
   id: string;
   workspace_id: string;
@@ -155,7 +158,7 @@ export type EntitySearchFilter = EntityMatchFilter & {
 export type EntitySearchRow = {
   entity: EntityDb;
   family_label: string;
-  /** The first active text value of the entity; null when it has none. */
+  /** The title of the entity, as `entityTitles` gives it; null when it has none. */
   title: string | null;
   /** Percentage for the requested completeness channel and locale; null when none was requested. */
   completeness: number | null;
@@ -305,6 +308,14 @@ export type EntitiesDatabase = {
     filter: Pick<EntityMatchFilter, 'value_reach'>
   ): Promise<Map<string, string>>;
 
+  listTitleAttributes(workspaceId: string): Promise<TitleAttributeDb[]>;
+  /** Null removes it. Throws a `foreign` DatabaseError for an unknown attribute. */
+  setTitleAttribute(
+    workspaceId: string,
+    entityTypeId: string,
+    attributeId: string | null
+  ): Promise<void>;
+
   listFamilies(workspaceId: string, entityTypeId?: string): Promise<FamilyDb[]>;
   getFamily(workspaceId: string, id: string): Promise<FamilyDb | null>;
   getDefaultFamily(workspaceId: string, entityTypeId: string): Promise<FamilyDb | null>;
@@ -359,8 +370,8 @@ export type EntitiesDatabase = {
     facetIds: readonly string[]
   ): Promise<Record<string, FacetValue[]>>;
   /**
-   * The title of each of these records that has one: its first active text value, key attributes
-   * first. `value_reach` limits the values read.
+   * The title of each of these records that has one: its value of the title attribute of its type,
+   * or else its first active text value, key attributes first. `value_reach` limits the values read.
    */
   entityTitles(
     workspaceId: string,

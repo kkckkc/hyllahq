@@ -115,7 +115,7 @@ const categoryEntitySchema = z.object({
   entity: entitySchema,
   title: z
     .string()
-    .describe('The first text value of the record, or of its root for a variant; its id when none'),
+    .describe('The title of the record, or of its root for a variant; its id when none'),
   identifier: identifierSchema,
   variant: z.boolean(),
   editable: z
@@ -355,7 +355,7 @@ export const categoriesContract = {
             .array(
               z.object({
                 id: z.string(),
-                title: z.string().nullable().describe('The first text value; null when none'),
+                title: z.string().nullable().describe('The title of the record; null when none'),
                 family_label: z.string()
               })
             )

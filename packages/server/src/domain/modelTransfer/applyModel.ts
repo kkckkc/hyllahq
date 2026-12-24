@@ -335,6 +335,13 @@ const planSteps = ({
     const id = await createLookup(db, workspace).typeId(item.code);
     await api.entityTypes.setPrimaryIdentifier({ workspace, id, primary_identifier: null });
   });
+  const titleChanges = (item: ModelItem<'entity_types'>, key: string) =>
+    (item.title_attribute ?? null) !== (typesBefore.get(key)?.title_attribute ?? null);
+  upserts('entity_types', async ({ db, api }, item, key) => {
+    if (!typesBefore.get(key)?.title_attribute || !titleChanges(item, key)) return;
+    const id = await createLookup(db, workspace).typeId(item.code);
+    await api.entityTypes.setTitleAttribute({ workspace, id, title_attribute_id: null });
+  });
   upserts('attributes', async ({ db, api, lose }, item) => {
     const lookup = createLookup(db, workspace);
     const mine = await lookup.attribute(item.code);
@@ -438,6 +445,15 @@ const planSteps = ({
         wanted.kind === 'attribute'
           ? { kind: 'attribute', attribute_id: await lookup.attributeId(wanted.attribute) }
           : wanted
+    });
+  });
+  upserts('entity_types', async ({ db, api }, item, key) => {
+    if (!item.title_attribute || !titleChanges(item, key)) return;
+    const lookup = createLookup(db, workspace);
+    await api.entityTypes.setTitleAttribute({
+      workspace,
+      id: await lookup.typeId(item.code),
+      title_attribute_id: await lookup.attributeId(item.title_attribute)
     });
   });
   upserts('entity_types', async ({ db, api }, item) => {

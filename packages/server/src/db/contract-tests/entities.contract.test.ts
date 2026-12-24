@@ -88,6 +88,103 @@ for (const { driver, create, skip } of databases) {
       return { entityType, family };
     };
 
+    it('names records by the title attribute of their type', async () => {
+      const { entityType, family } = await typeWithFamily();
+      const other = await typeWithFamily('brand');
+      const attribute = async (code: string, key_attribute: boolean, sort_order: number) => {
+        const id = randomUUID();
+        await db.attributes.createAttribute({
+          id,
+          workspace_id: 'default',
+          code,
+          label: code,
+          description: '',
+          type: 'text',
+          config: {},
+          localizable: false,
+          scopable: false,
+          key_attribute,
+          overridable: true,
+          sources: null,
+          scope_kind: 'global',
+          scope_id: null,
+          archived: false,
+          sort_order,
+          created_at: now,
+          updated_at: now
+        });
+        return id;
+      };
+      const key = await attribute('key', true, 0);
+      const plain = await attribute('plain', false, 1);
+      const both = newEntity(entityType.id, family.id);
+      const keyOnly = newEntity(entityType.id, family.id);
+      const elsewhere = newEntity(other.entityType.id, other.family.id);
+      for (const entity of [both, keyOnly, elsewhere]) await db.entities.createEntity(entity);
+      const write = async (entity_id: string, attribute_id: string, value: string) => {
+        await db.values.upsertCandidate({
+          workspace_id: 'default',
+          entity_id,
+          attribute_id,
+          locale: '',
+          catalog: '',
+          channel: '',
+          source: 'manual',
+          state: 'active',
+          value,
+          number: null,
+          actor: null,
+          token: null,
+          job: null,
+          raw_ref: null,
+          source_locale: null,
+          source_sequence: null,
+          updated_at: now
+        });
+      };
+      for (const { id } of [both, elsewhere]) {
+        await write(id, key, 'Key');
+        await write(id, plain, 'Plain');
+      }
+      await write(keyOnly.id, key, 'Only key');
+      const ids = [both.id, keyOnly.id, elsewhere.id];
+      const titles = async (filter: { value_reach?: { attributes: string[] }[] } = {}) => {
+        const found = await db.entities.entityTitles('default', ids, filter);
+        return ids.map(id => found.get(id));
+      };
+      const automatic = ['Key', 'Only key', 'Key'];
+
+      expect(await titles()).toEqual(automatic);
+      await db.entities.setTitleAttribute('default', entityType.id, key);
+      await db.entities.setTitleAttribute('default', entityType.id, plain);
+      expect(await db.entities.listTitleAttributes('default')).toEqual([
+        { entity_type_id: entityType.id, attribute_id: plain }
+      ]);
+      expect(await titles()).toEqual(['Plain', 'Only key', 'Key']);
+      expect(await titles({ value_reach: [{ attributes: [key] }] })).toEqual(automatic);
+
+      const { items } = await db.entities.searchEntities('default', {
+        entity_type_id: entityType.id,
+        limit: 10,
+        offset: 0
+      });
+      expect(new Map(items.map(({ entity, title }) => [entity.id, title]))).toEqual(
+        new Map([
+          [both.id, 'Plain'],
+          [keyOnly.id, 'Only key']
+        ])
+      );
+      const [hit] = await db.entities.quickSearchEntities('default', { q: both.id, limit: 10 });
+      expect(hit).toMatchObject({ id: both.id, title: 'Plain' });
+
+      expect(await codeOf(db.entities.setTitleAttribute('default', entityType.id, 'unknown'))).toBe(
+        'foreign'
+      );
+      await db.entities.setTitleAttribute('default', entityType.id, null);
+      expect(await db.entities.listTitleAttributes('default')).toEqual([]);
+      expect(await titles()).toEqual(automatic);
+    });
+
     it('reads the primary identifier each record has itself', async () => {
       const { entityType, family } = await typeWithFamily();
       const attributeId = randomUUID();
