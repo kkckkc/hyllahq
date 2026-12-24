@@ -286,6 +286,16 @@ for no locale or channel, but with one source and no proposals.
   reported as such, and `dry_run` to check without saving. Lot changes are not in the audit log or
   the change feed yet.
 
+A channel that publishes digital product passports can give each serial item one, with `serial_items` in
+`PUT …/channels/{channel}/passport`. Its passport is served without signing in at
+`/api/public/passport/{workspace}/{channel}/{record}/items/{item}` (JSON, and a page with `/page` after it): the data
+of the record, with the values the item or its batch has instead.
+
+- `GET …/channels/{channel}/passport/records/{record}/items` pages through the active serial items of a record in id
+  order (`after`, `limit` up to 500), each with the `link` its QR code holds.
+- `GET …/channels/{channel}/passport/qr/{record}/items/{item}` is one QR code as an SVG, and without the item a ZIP of
+  up to 1000 with a `links.csv`. Follow the `Link` header with `rel="next"` for more.
+
 ## Not in bulk yet
 
 Deleting records, relations and categories have no bulk endpoints. Use the endpoints for one

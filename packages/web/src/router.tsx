@@ -350,6 +350,7 @@ type EntitySearch = {
     | 'assets'
     | 'readiness'
     | 'signals'
+    | 'items'
     | 'comments'
     | 'history';
   catalog?: string;
@@ -392,6 +393,7 @@ const entityRoute = createRoute({
       tab === 'assets' ||
       tab === 'readiness' ||
       tab === 'signals' ||
+      tab === 'items' ||
       tab === 'comments' ||
       tab === 'history'
         ? { tab }

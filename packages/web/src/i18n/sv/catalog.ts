@@ -644,5 +644,20 @@ export const catalog: Translation<typeof en.catalog> = {
   noVersionsMatch: 'Inga versioner matchar filtren.',
   noChangesMatch: 'Inga ändringar matchar filtren.',
   clearHistoryFilters: 'Rensa filter',
-  restoreIgnoresFilter: 'Allt återställs, även det som filtren döljer.'
+  restoreIgnoresFilter: 'Allt återställs, även det som filtren döljer.',
+  itemsTab: 'Enskilda exemplar',
+  itemsIntro:
+    'Varje exemplar med serienummer har ett eget pass, med postens data och de värden som exemplaret eller dess batch har i stället. Exemplar läggs till via API:et.',
+  itemsChannel: 'Passkanal',
+  itemsDownloadQrCodes: 'Ladda ner QR-koderna på den här sidan (ZIP)',
+  itemsNotPublic:
+    'Kanalens passidor är inte publika än, så QR-koderna leder ingenstans förrän de är det.',
+  itemsNone: 'Posten har inga aktiva exemplar.',
+  itemsSerial: 'Serienummer',
+  itemsBatch: 'Batch',
+  itemsPassport: 'Pass',
+  itemsQrCode: 'QR-kod',
+  itemsOpenPassport: 'Öppna',
+  itemsOpenPassportOf: 'Öppna passet för {{serial}}',
+  itemsDownloadQrCodeOf: 'Ladda ner QR-kod för {{serial}}'
 };

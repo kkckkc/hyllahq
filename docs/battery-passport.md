@@ -30,8 +30,8 @@ text of 11 November 2026 (CELEX 02023R1542-20261111), not with its exact wording
 | 1(a)       | Manufacturer                                           | `battery_manufacturer`                    | text        | required         | required                 | required           |
 | 1(a)       | Battery category                                       | `battery_category`                        | select      | required         | required                 | required           |
 | 1(a)       | Battery model identifier                               | `battery_model_identifier`                | text        | required         | required                 | required           |
-| 1(a)       | Place of manufacture                                   | `battery_place_of_manufacture`            | text        | required         | required                 | required           |
-| 1(a)       | Date of manufacture                                    | `battery_date_of_manufacture`             | date        | required         | required                 | required           |
+| 1(a)       | Place of manufacture \*                                | `battery_place_of_manufacture`            | text        | required         | required                 | required           |
+| 1(a)       | Date of manufacture \*                                 | `battery_date_of_manufacture`             | date        | optional         | optional                 | optional           |
 | 1(a)       | Battery weight                                         | `battery_weight`                          | measurement | required         | required                 | required           |
 | 1(a)       | Usable extinguishing agent                             | `battery_extinguishing_agent`             | text        | required         | required                 | required           |
 | 1(b)       | Battery chemistry                                      | `battery_chemistry`                       | text        | required         | required                 | required           |
@@ -67,8 +67,29 @@ text of 11 November 2026 (CELEX 02023R1542-20261111), not with its exact wording
 | 1(r)       | EU declaration of conformity                           | `battery_declaration_of_conformity`       | text        | required         | required                 | required           |
 | 1(s)       | Waste prevention and management information            | `battery_waste_information`               | text        | required         | required                 | required           |
 
+\* A battery or its batch can have its own value, see [Individual batteries](#individual-batteries).
+
 Point 1(a) refers to the label information of Annex VI, Part A. Capacity, chemistry, hazardous substances and critical
 raw materials are part of it too, and are listed under their own points.
+
+## Individual batteries
+
+The regulation asks for a passport per battery, while a record is a battery model. Each battery is a serial item of
+its model (see "Batches and serial items" in [api.md](api.md)), added through `POST …/lots/bulk`, and the template
+turns passports of serial items on for the channel. The passport of a battery shows, for each attribute, the value of
+the battery, else of its batch, else of the model. Nothing is copied, so a correction of the model shows on all its
+batteries.
+
+- **Own values:** batches and serial items carry the group "Battery passport (individual batteries)", with the date
+  and place of manufacture. To let them have more, add attributes to that group.
+- **Unique identifier and QR code:** a GS1 Digital Link of the GTIN and serial number, or the address of the battery's
+  passport page when there cannot be one. Fill in the GTIN on the record itself, and use it on one record only, before
+  printing: the QR codes made until then hold the address of the page. Both kinds keep working.
+- **In volume:** `GET …/channels/{channel}/passport/records/{record}/items` pages through the links for a label system.
+- **What takes passports down:** archiving or deleting the battery or its model, merging the model into another record,
+  and turning passports of serial items or public pages off.
+- **Restricted data:** an access code for the model opens the restricted data on its batteries too, except point 4,
+  see [What is not covered](#what-is-not-covered).
 
 ## Restricted attributes
 
@@ -96,7 +117,8 @@ never on the public page or in its data.
 | 4          | Negative events                   | `battery_negative_events`      | table  | optional       |
 | 4          | Operating conditions              | `battery_operating_conditions` | table  | optional       |
 
-Point 4 is about one battery, so it is optional: a record is normally a battery model.
+Point 4 is about one battery, so it is optional: a record is normally a battery model. It is not on the passport of an
+individual battery yet, see [What is not covered](#what-is-not-covered).
 
 ## Who sees the restricted data
 
@@ -130,6 +152,8 @@ channel from the template, or add the attributes and mappings by hand.
 
 ## Why some are optional
 
+- **Date of manufacture:** it belongs to the battery or its batch, so the model is complete without it. HyllaHQ does
+  not report batteries that lack it.
 - **Carbon footprint, 1(c):** applies per category, and only after the Commission's acts under Article 7. No adopted
   act was found on 23 December 2026.
 - **Due diligence report, 1(d):** the obligations apply from 18 August 2027
@@ -145,6 +169,7 @@ families when they apply.
 
 Using the template does not by itself make a passport compliant:
 
-- A passport per individual battery. The attributes of point 4 hold the data of one, but a record is normally a
-  battery model, while the regulation asks for a passport per battery.
+- Data about one battery, Annex XIII, point 4, on the passport of that battery. Access codes name records, not
+  batteries, so such a code cannot tell the battery its reader bought from others of the same model. The passport of a
+  battery therefore leaves point 4 out for every reader.
 - Registering the unique identifier in the EU registry (Article 77(10)).

@@ -112,8 +112,24 @@ describe('compileBatteryPassport', () => {
     const { document } = compile(workspace(), ['lmt']);
     const codes = document.attributes!.map(attribute => attribute.code);
     expect(codes).not.toContain('battery_exhaustion_threshold');
-    expect(document.attribute_groups!.map(group => group.code)).toEqual(['battery_passport']);
+    expect(document.attribute_groups!.map(group => group.code)).toEqual([
+      'battery_passport',
+      'battery_passport_item'
+    ]);
     expect(document.channels![0]!.mappings.map(mapping => mapping.attribute)).toEqual(codes);
+  });
+
+  it('lets a battery have its own date and place, and does not ask the model for the date', () => {
+    const { document } = compile(workspace());
+    const items = document.attributes!.filter(({ groups }) =>
+      groups.includes('battery_passport_item')
+    );
+    expect(items.map(({ code }) => code)).toEqual([
+      'battery_place_of_manufacture',
+      'battery_date_of_manufacture'
+    ]);
+    expect(items.every(({ groups }) => groups.includes('battery_passport'))).toBe(true);
+    expect(requiredOf(document, 'battery_ev')).not.toContain('battery_date_of_manufacture');
   });
 
   it('adds the restricted data only when asked for, in a group of its own', () => {

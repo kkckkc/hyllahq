@@ -118499,6 +118499,242 @@
         }
       }
     },
+    "/workspaces/{workspace}/passports": {
+      "get": {
+        "operationId": "passport.list",
+        "description": "The settings of every channel that publishes a digital product passport\n\nAccess: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "channel": {
+                        "type": "string"
+                      },
+                      "enabled": {
+                        "type": "boolean",
+                        "description": "Whether the channel publishes a digital product passport. The attributes of the passport are those the channel maps; what each record still lacks is shown as its readiness for the channel"
+                      },
+                      "public": {
+                        "type": "boolean",
+                        "description": "Whether the passport of each record, as a page and as data, can be opened without signing in, at /api/public/passport/{workspace}/{channel}/{record} (data) and the same address followed by /page (a page)"
+                      },
+                      "digital_link": {
+                        "type": "object",
+                        "properties": {
+                          "gtin_attribute": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The text attribute holding the GTIN; records without a valid one have no Digital Link"
+                          },
+                          "batch_attribute": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The text attribute holding the batch or lot, added to the link when a record has one"
+                          },
+                          "serial_attribute": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The text attribute holding the serial number, added to the link when a record has one"
+                          },
+                          "target_template": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 2000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Where a Digital Link resolves to, an http(s) URL with the placeholders {gtin}, {batch}, {serial}, {record}, {workspace} and {channel}. Null: the passport page of the record"
+                          }
+                        },
+                        "required": [
+                          "gtin_attribute",
+                          "batch_attribute",
+                          "serial_attribute",
+                          "target_template"
+                        ],
+                        "description": "GS1 Digital Link: links are built from the GTIN and resolve at /api/public/dl/{workspace}/{channel}/01/{gtin}[/10/{batch}][/21/{serial}], which needs public passport pages"
+                      },
+                      "serial_items": {
+                        "type": "boolean",
+                        "description": "Whether every active serial item of a record has a passport of its own, at the address of the record followed by /items/{item}. It shows the data of the record, with the values the serial item or its batch has instead. The serial in a Digital Link is then that of a serial item"
+                      }
+                    },
+                    "required": [
+                      "channel",
+                      "enabled",
+                      "public",
+                      "digital_link",
+                      "serial_items"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/passport/records/{record}/items": {
+      "get": {
+        "operationId": "passport.items",
+        "description": "Pages through the active serial items of a record in id order, with the link their QR code holds. 404 when the channel has no passports of serial items or does not publish the record\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "The `next` of the previous page"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "serial": {
+                            "type": "string",
+                            "description": "The code of the serial item"
+                          },
+                          "batch": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The code of the batch it belongs to"
+                          },
+                          "link": {
+                            "type": "string",
+                            "description": "The unique identifier of the item, which its QR code holds: a GS1 Digital Link of the GTIN and serial, or the address of the passport page when there cannot be one. That is when the record has no valid GTIN of its own, shares it with another record, or the serial is not one GS1 allows (at most 20 characters)"
+                          },
+                          "page": {
+                            "type": "string",
+                            "description": "The address of the passport page"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "serial",
+                          "batch",
+                          "link",
+                          "page"
+                        ]
+                      }
+                    },
+                    "next": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Pass as `after` for the next page; null at the end"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/channels/{channel}/passport": {
       "get": {
         "operationId": "passport.get",
@@ -118596,13 +118832,18 @@
                         "target_template"
                       ],
                       "description": "GS1 Digital Link: links are built from the GTIN and resolve at /api/public/dl/{workspace}/{channel}/01/{gtin}[/10/{batch}][/21/{serial}], which needs public passport pages"
+                    },
+                    "serial_items": {
+                      "type": "boolean",
+                      "description": "Whether every active serial item of a record has a passport of its own, at the address of the record followed by /items/{item}. It shows the data of the record, with the values the serial item or its batch has instead. The serial in a Digital Link is then that of a serial item"
                     }
                   },
                   "required": [
                     "channel",
                     "enabled",
                     "public",
-                    "digital_link"
+                    "digital_link",
+                    "serial_items"
                   ]
                 }
               }
@@ -118702,6 +118943,11 @@
                       "target_template"
                     ],
                     "description": "GS1 Digital Link: links are built from the GTIN and resolve at /api/public/dl/{workspace}/{channel}/01/{gtin}[/10/{batch}][/21/{serial}], which needs public passport pages"
+                  },
+                  "serial_items": {
+                    "type": "boolean",
+                    "description": "Whether every active serial item of a record has a passport of its own, at the address of the record followed by /items/{item}. It shows the data of the record, with the values the serial item or its batch has instead. The serial in a Digital Link is then that of a serial item",
+                    "default": false
                   }
                 },
                 "required": [
@@ -118788,13 +119034,18 @@
                         "target_template"
                       ],
                       "description": "GS1 Digital Link: links are built from the GTIN and resolve at /api/public/dl/{workspace}/{channel}/01/{gtin}[/10/{batch}][/21/{serial}], which needs public passport pages"
+                    },
+                    "serial_items": {
+                      "type": "boolean",
+                      "description": "Whether every active serial item of a record has a passport of its own, at the address of the record followed by /items/{item}. It shows the data of the record, with the values the serial item or its batch has instead. The serial in a Digital Link is then that of a serial item"
                     }
                   },
                   "required": [
                     "channel",
                     "enabled",
                     "public",
-                    "digital_link"
+                    "digital_link",
+                    "serial_items"
                   ]
                 }
               }
@@ -119188,6 +119439,126 @@
             "in": "query",
             "schema": {
               "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "*/*"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/passport/qr/{record}/items/{item}": {
+      "get": {
+        "operationId": "passportQr.downloadItem",
+        "description": "The QR code (SVG) of the passport of one serial item\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "*/*"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/passport/qr/{record}/items": {
+      "get": {
+        "operationId": "passportQr.downloadItems",
+        "description": "A ZIP of the QR codes (SVG) of the active serial items of a record in id order, with the serial, link and file of each in links.csv. At most 1000 at once: the `Link` header with rel=\"next\" has the address of the next ones\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "The id of the serial item to continue after"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 1000
             },
             "allowEmptyValue": true,
             "allowReserved": true

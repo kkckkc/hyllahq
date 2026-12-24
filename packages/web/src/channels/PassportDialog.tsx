@@ -27,6 +27,7 @@ type Draft = {
   enabled: boolean;
   public: boolean;
   digital_link: DigitalLinkSettings;
+  serial_items: boolean;
 };
 
 const Editor = ({
@@ -78,7 +79,8 @@ const Editor = ({
       {
         enabled: current.enabled,
         public: current.public,
-        digital_link: current.digital_link
+        digital_link: current.digital_link,
+        serial_items: current.serial_items
       },
       { onSuccess: onClose }
     );
@@ -110,6 +112,23 @@ const Editor = ({
         {current.enabled && current.public && (
           <code>{`${links}{${t('channels.passportRecordId')}}[/page]`}</code>
         )}
+        <label className={styles.inline}>
+          <input
+            type="checkbox"
+            checked={current.enabled && current.serial_items}
+            disabled={!current.enabled}
+            onChange={event =>
+              setDraft({
+                ...current,
+                serial_items: event.target.checked,
+                // The serial in a link is then that of the item
+                digital_link: event.target.checked ? { ...link, serial_attribute: null } : link
+              })
+            }
+          />
+          {t('channels.passportSerialItems')}
+        </label>
+        <span className={styles.muted}>{t('channels.passportSerialItemsHint')}</span>
         {current.enabled && (
           <div>
             <Button type="button" variant="ghost" tone="neutral" size="sm" onClick={onAccessCodes}>
@@ -133,6 +152,7 @@ const Editor = ({
                 <select
                   className={styles.select}
                   value={link[field] ?? ''}
+                  disabled={field === 'serial_attribute' && current.serial_items}
                   onChange={event => setLink({ [field]: event.target.value || null })}
                 >
                   <option value="">{t('channels.linkNone')}</option>

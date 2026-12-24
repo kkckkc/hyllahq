@@ -8,7 +8,8 @@ const NO_LINK = {
   gtin_attribute: null,
   batch_attribute: null,
   serial_attribute: null,
-  target_template: null
+  target_template: null,
+  serial_items: false
 };
 
 for (const { driver, create, skip } of databases) {
@@ -49,7 +50,8 @@ for (const { driver, create, skip } of databases) {
         gtin_attribute: 'gtin',
         batch_attribute: 'batch',
         serial_attribute: null,
-        target_template: 'https://brand.example/p/{gtin}'
+        target_template: 'https://brand.example/p/{gtin}',
+        serial_items: true
       };
       await db.passports.setPassport('default', { channel_code: 'dpp', public: true, ...link });
       expect(await db.passports.listPassports('default')).toEqual([
@@ -59,6 +61,22 @@ for (const { driver, create, skip } of databases) {
       expect(await db.passports.removePassport('default', 'dpp')).toBe(true);
       expect(await db.passports.removePassport('default', 'dpp')).toBe(false);
       expect(await db.passports.listPassports('default')).toEqual([]);
+    });
+
+    it.skipIf(driver !== 'sqlite')('pages the serial items of a record along an index', () => {
+      const raw = (
+        db.lots as unknown as {
+          db: { prepare: (sql: string) => { all: (...params: string[]) => { detail: string }[] } };
+        }
+      ).db;
+      const plan = raw
+        .prepare(
+          `EXPLAIN QUERY PLAN SELECT * FROM lot WHERE workspace_id = ? AND entity_id = ?
+           AND kind = ? AND status = ? AND id > ? ORDER BY id LIMIT 100`
+        )
+        .all('default', 'record', 'serial', 'active', 'a')
+        .map(({ detail }) => detail);
+      expect(plan).toEqual([expect.stringContaining('USING INDEX lot_entity_page_idx')]);
     });
 
     it('keeps, finds, uses and revokes access grants', async () => {

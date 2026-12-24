@@ -23,6 +23,8 @@ export type BatteryAttribute = {
   type: AttributeType;
   config: Record<string, unknown>;
   localizable?: boolean;
+  /** Whether a battery or its batch can have a value of its own, in place of that of the model */
+  item?: boolean;
   needs: Record<BatteryCategory, Need>;
 };
 
@@ -35,6 +37,11 @@ export const BATTERY_FAMILIES: Record<BatteryCategory, { code: string; label: st
 };
 
 export const BATTERY_GROUP = { code: 'battery_passport', label: 'Battery passport' };
+/** What a serial item or batch carries, for the passport of an individual battery. */
+export const BATTERY_ITEM_GROUP = {
+  code: 'battery_passport_item',
+  label: 'Battery passport (individual batteries)'
+};
 export const BATTERY_EV_GROUP = {
   code: 'battery_passport_ev',
   label: 'Battery passport (electric vehicles)'
@@ -112,16 +119,19 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
     point: '1(a)',
     description: 'The geographical location of the manufacturing plant.',
     ...text,
+    item: true,
     needs: REQUIRED
   },
   {
     field: 'date_of_manufacture',
     label: 'Date of manufacture',
     point: '1(a)',
-    description: 'The month and year; use the first day of the month.',
+    description:
+      'The month and year; use the first day of the month. Set it on each battery or its batch.',
     type: 'date',
     config: {},
-    needs: REQUIRED
+    item: true,
+    needs: OPTIONAL
   },
   {
     field: 'weight',

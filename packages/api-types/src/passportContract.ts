@@ -53,13 +53,34 @@ export const passportSettingsSchema = z.object({
     ),
   digital_link: digitalLinkSettingsSchema.describe(
     'GS1 Digital Link: links are built from the GTIN and resolve at /api/public/dl/{workspace}/{channel}/01/{gtin}[/10/{batch}][/21/{serial}], which needs public passport pages'
-  )
+  ),
+  serial_items: z
+    .boolean()
+    .describe(
+      'Whether every active serial item of a record has a passport of its own, at the address of the record followed by /items/{item}. It shows the data of the record, with the values the serial item or its batch has instead. The serial in a Digital Link is then that of a serial item'
+    )
 });
 
 export type PassportSettings = z.infer<typeof passportSettingsSchema>;
 
 const channelParams = z.object({ workspace: z.string(), channel: z.string() });
 
+/** The most serial items one page of passports lists. */
+export const MAX_PASSPORT_ITEMS = 500;
+
+export const passportItemSchema = z.object({
+  id: z.string(),
+  serial: z.string().describe('The code of the serial item'),
+  batch: z.string().nullable().describe('The code of the batch it belongs to'),
+  link: z
+    .string()
+    .describe(
+      'The unique identifier of the item, which its QR code holds: a GS1 Digital Link of the GTIN and serial, or the address of the passport page when there cannot be one. That is when the record has no valid GTIN of its own, shares it with another record, or the serial is not one GS1 allows (at most 20 characters)'
+    ),
+  page: z.string().describe('The address of the passport page')
+});
+
+export type PassportItem = z.infer<typeof passportItemSchema>;
 export const passportGrantSchema = z.object({
   id: z.string(),
   name: z.string().describe('Who the code was given to'),
@@ -90,6 +111,36 @@ const grantInput = channelParams.extend({
 
 export const passportContract = {
   passport: {
+    list: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/passports',
+        description: 'The settings of every channel that publishes a digital product passport'
+      })
+      .input(z.object({ workspace: z.string() }))
+      .output(z.array(passportSettingsSchema)),
+    items: oc
+      .meta(access({ capability: 'data.view', entity: ['record'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/passport/records/{record}/items',
+        description:
+          'Pages through the active serial items of a record in id order, with the link their QR code holds. 404 when the channel has no passports of serial items or does not publish the record'
+      })
+      .input(
+        channelParams.extend({
+          record: z.string(),
+          after: z.string().optional().describe('The `next` of the previous page'),
+          limit: z.coerce.number().int().min(1).max(MAX_PASSPORT_ITEMS).default(100)
+        })
+      )
+      .output(
+        z.object({
+          items: z.array(passportItemSchema),
+          next: z.string().nullable().describe('Pass as `after` for the next page; null at the end')
+        })
+      ),
     get: oc
       .meta(access({ capability: 'workspace.view' }))
       .route({
@@ -107,7 +158,12 @@ export const passportContract = {
         description:
           'Replaces the passport settings. Turning a passport off also takes its public pages down'
       })
-      .input(channelParams.extend(passportSettingsSchema.omit({ channel: true }).shape))
+      .input(
+        channelParams.extend({
+          ...passportSettingsSchema.omit({ channel: true }).shape,
+          serial_items: passportSettingsSchema.shape.serial_items.default(false)
+        })
+      )
       .output(passportSettingsSchema)
   },
   passportAccess: {
@@ -214,6 +270,9 @@ export const passportTemplatesContract = {
 /** The most records one download of QR codes holds. */
 export const MAX_QR_RECORDS = 5000;
 
+/** The most serial items one download of QR codes holds. */
+export const MAX_QR_ITEMS = 1000;
+
 const qrParams = z.object({ workspace: z.string(), channel: z.string() });
 
 /** Files, answered outside oRPC like the asset files, with the access rules given here. */
@@ -237,6 +296,30 @@ export const passportFilesContract = {
         description: `A ZIP of the QR codes (SVG) of the records the passport publishes that the caller can see, or of the records named in \`records\` (ids separated by commas). Records without a valid GTIN are listed in skipped.csv. At most ${MAX_QR_RECORDS} records`
       })
       .input(qrParams.extend({ records: z.string().optional() }))
+      .output(z.file()),
+    downloadItem: oc
+      .meta(access({ capability: 'data.view', entity: ['record'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/passport/qr/{record}/items/{item}',
+        description: 'The QR code (SVG) of the passport of one serial item'
+      })
+      .input(qrParams.extend({ record: z.string(), item: z.string() }))
+      .output(z.file()),
+    downloadItems: oc
+      .meta(access({ capability: 'data.view', entity: ['record'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/passport/qr/{record}/items',
+        description: `A ZIP of the QR codes (SVG) of the active serial items of a record in id order, with the serial, link and file of each in links.csv. At most ${MAX_QR_ITEMS} at once: the \`Link\` header with rel="next" has the address of the next ones`
+      })
+      .input(
+        qrParams.extend({
+          record: z.string(),
+          after: z.string().optional().describe('The id of the serial item to continue after'),
+          limit: z.coerce.number().int().min(1).max(MAX_QR_ITEMS).default(MAX_QR_ITEMS)
+        })
+      )
       .output(z.file())
   }
 };

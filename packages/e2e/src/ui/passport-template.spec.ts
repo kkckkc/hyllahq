@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 
 const api = '/api/workspaces/battery-e2e';
 
-test('creates a battery passport from the template and publishes a battery', async ({ page }) => {
+test('creates a battery passport from the template and publishes a model and its batteries', async ({
+  page
+}) => {
   // In a workspace of its own, as other tests count the channels and families of the default one
   const setup = async (path: string, data: object) => {
     const response = await page.request.post(path, { data });
@@ -10,6 +12,8 @@ test('creates a battery passport from the template and publishes a battery', asy
     return (await response.json()) as { id: string };
   };
   await setup('/api/workspaces', { id: 'battery-e2e', name: 'Battery e2e' });
+  // The record page needs a locale
+  await setup(`${api}/locales`, { code: 'en', label: 'English' });
   const type = await setup(`${api}/entity-types`, { code: 'pack', label: 'Battery pack' });
 
   await page.goto('/battery-e2e/channels');
@@ -97,4 +101,26 @@ test('creates a battery passport from the template and publishes a battery', asy
   await open();
   await expect(page.getByRole('alert')).toContainText('not valid');
   await expect(page.getByText('Wear insulating gloves')).toBeHidden();
+
+  // Two batteries of the model, one with a date of its own
+  const date = attributes.find(attribute => attribute.code === 'battery_date_of_manufacture')!;
+  await setup(`${api}/entities/${record.id}/lots`, {
+    kind: 'serial',
+    code: 'SN-1',
+    values: [{ attribute_id: date.id, value: '2027-03-01' }]
+  });
+  await setup(`${api}/entities/${record.id}/lots`, { kind: 'serial', code: 'SN-2' });
+  await page.goto(`/battery-e2e/catalog/${type.id}/${record.id}`);
+  await page.getByRole('link', { name: 'Individual items' }).click();
+  const battery = page.getByRole('row').filter({ hasText: 'SN-1' });
+  await expect(page.getByRole('row').filter({ hasText: 'SN-2' })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await battery.getByRole('link', { name: 'Download QR code of SN-1' }).click();
+  expect((await download).suggestedFilename()).toBe('SN-1.svg');
+  const opened = page.waitForEvent('popup');
+  await battery.getByRole('link', { name: 'Open the passport of SN-1' }).click();
+  const own = await opened;
+  await expect(own.getByText('SN-1', { exact: true })).toBeVisible();
+  await expect(own.getByText('2027-03-01')).toBeVisible();
+  await expect(own.getByText('410 kg')).toBeVisible();
 });

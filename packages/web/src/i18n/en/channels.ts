@@ -354,7 +354,7 @@ export const channels = {
   batteryPassportDescription:
     'Creates a passport channel for batteries with the data the EU Battery Regulation asks for: attributes, a family per battery category and what each requires.',
   batteryPassportLimits:
-    'This alone does not make you compliant. A passport of its own for each individual battery and registration with the EU are not included. Public pages are off until you turn them on under Passport.',
+    'This alone does not make you compliant. Registration with the EU is not included. Each battery gets its own passport once it is added as a serial item of its model. Public pages are off until you turn them on under Passport.',
   batteryCategories: 'Battery categories',
   batteryCategoriesHint:
     'Each category gets its own family. Move your batteries to these families.',
@@ -483,5 +483,8 @@ export const channels = {
   merchantFeedLabel: 'Feed label (such as SE)',
   merchantServiceAccountKey: 'Service account key (JSON)',
   deliveryRefusedReason: 'Refused by Google: {{message}}',
-  deliveryProcessingReason: 'Disapproved by Google: {{message}}'
+  deliveryProcessingReason: 'Disapproved by Google: {{message}}',
+  passportSerialItems: 'A passport for every serial item',
+  passportSerialItemsHint:
+    'Every active serial item of a record gets a page and QR code of its own, with the data of the record and the values the item or its batch has instead. Turning this off takes those pages down, also for QR codes already printed.'
 };
