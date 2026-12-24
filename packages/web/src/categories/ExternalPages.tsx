@@ -12,6 +12,7 @@ import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { pathText } from './categoryPath';
 import { categoryQuery, taxonomyUpdatesQuery } from './categoryQueries';
+import { MappedFrom } from './MappedFrom';
 import styles from './CategoryTreesPage.module.css';
 import { TaxonomyImportDialog } from './TaxonomyImportDialog';
 
@@ -122,6 +123,7 @@ export const ExternalCategoryPage = ({
         subtitle={<code>{category.data.external_id}</code>}
       />
       {category.data.retired && <p role="status">{t('categories.retiredCategory')}</p>}
+      <MappedFrom key={categoryId} categoryId={categoryId} />
     </div>
   );
 };

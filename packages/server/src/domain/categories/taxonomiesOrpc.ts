@@ -201,6 +201,8 @@ const listChannelMappings = async (
   const mappings = await db.categories.listMappings(workspace);
   const places = await loadNavigationMappings(db, workspace);
   const ref = (id: string) => categoryRef(db, workspace, id);
+  // Records are placed in the other trees directly; only the master taxonomy is mapped into them
+  const fromMaster = sources.categories.get(category.id)?.master ?? false;
   /** The targets of the nearest category at or above this one that is mapped. */
   const targetsIn = async (byCategory: ReadonlyMap<string, readonly string[]>) => {
     const from = mappedAbove(
@@ -231,10 +233,8 @@ const listChannelMappings = async (
       navigated.push({
         tree_code: tree.code,
         tree_label: tree.label,
-        mappable: !own && tree.kind === 'channel',
-        ...(own
-          ? { targets: [await ref(category.id)], from: null }
-          : await targetsIn(places.get(tree.code) ?? new Map()))
+        mappable: fromMaster && !own && tree.kind === 'channel',
+        ...(own ? { targets: [], from: null } : await targetsIn(places.get(tree.code) ?? new Map()))
       });
     }
     rows.push({
@@ -399,6 +399,23 @@ export const createTaxonomiesRouter = (
         await requireWorkspace(context.db, workspace);
         const category = await requireSource(context.db, workspace, id);
         return listChannelMappings(context.db, context.event.context.access!, workspace, category);
+      }),
+
+      incoming: base.categoryMappings.incoming.handler(async ({ input, context }) => {
+        const { workspace, id } = input;
+        await requireWorkspace(context.db, workspace);
+        found(await context.db.categories.getCategory(workspace, id), 'Category not found');
+        const mappings = [
+          ...(await context.db.categories.listMappings(workspace)),
+          ...(await context.db.categories.listNavigationMappings(workspace))
+        ];
+        const sources = new Set(
+          mappings.filter(mapping => mapping.target_category_id === id).map(m => m.category_id)
+        );
+        const refs = await Promise.all(
+          [...sources].map(source => categoryRef(context.db, workspace, source))
+        );
+        return refs.toSorted((a, b) => a.path.join('/').localeCompare(b.path.join('/')));
       }),
 
       setNavigation: base.categoryMappings.setNavigation.handler(async ({ input, context }) => {

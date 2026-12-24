@@ -16,8 +16,11 @@ export const ProductHeads = () => (
   </>
 );
 
-/** What the lists of a category show of a record: its name, identifier and other categories. */
-export const ProductCells = ({ item }: { item: CategoryEntity }) => {
+/**
+ * What the lists of a category show of a record: its name, identifier and other categories. Those
+ * of another tree than `treeCode` are named after their tree.
+ */
+export const ProductCells = ({ item, treeCode }: { item: CategoryEntity; treeCode: string }) => {
   const workspace = useWorkspaceId();
   const { entity, title, identifier } = item;
   return (
@@ -55,9 +58,12 @@ export const ProductCells = ({ item }: { item: CategoryEntity }) => {
                 treeCode: other.tree_code,
                 categoryId: other.id
               }}
-              className={styles.record}
+              className={styles.chip}
               title={pathText([other.tree_label, ...other.path])}
             >
+              {other.tree_code !== treeCode && (
+                <span className={styles.chipTree}>{other.tree_label}: </span>
+              )}
               {other.path.at(-1)}
             </Link>
           ))}

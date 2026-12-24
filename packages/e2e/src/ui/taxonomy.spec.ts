@@ -65,7 +65,7 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
 
   // Find a category in the imported tree with the keyboard
   const sidebar = page.getByRole('navigation', { name: 'Categories' });
-  const search = sidebar.getByRole('searchbox', { name: 'Find category' });
+  const search = page.getByRole('searchbox', { name: 'Find category' });
   await expect(sidebar.getByRole('link', { name: 'Apparel' })).toBeVisible();
   await expect(sidebar.getByRole('link', { name: 'Gaiters' })).toHaveCount(0);
   await search.fill('nothing like it');
@@ -73,7 +73,7 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   await search.press('Escape');
   await expect(search).toHaveValue('');
   await search.fill('gait');
-  await expect(sidebar.getByRole('link')).toHaveText(['Apparel', 'Gaiters']);
+  await expect(sidebar.getByRole('link')).toHaveText(['Google test', 'Apparel', 'Gaiters']);
   await search.press('ArrowDown');
   await expect(sidebar.getByRole('link', { name: 'Apparel' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
@@ -83,9 +83,19 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
   // The whole tree is back, opened down to the category
-  await expect(sidebar.getByRole('link')).toHaveText(['Apparel', 'Gaiters', 'Socks']);
+  await expect(sidebar.getByRole('link')).toHaveText([
+    'Google test',
+    'Apparel',
+    'Gaiters',
+    'Socks'
+  ]);
   await page.reload();
-  await expect(sidebar.getByRole('link')).toHaveText(['Apparel', 'Gaiters', 'Socks']);
+  await expect(sidebar.getByRole('link')).toHaveText([
+    'Google test',
+    'Apparel',
+    'Gaiters',
+    'Socks'
+  ]);
 
   // Map a category of the master taxonomy
   await page.goto('/default/category-trees/master');
@@ -115,12 +125,13 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   const ads = mappings.getByRole('listitem').filter({ hasText: 'Test ads' });
   await expect(ads.getByText('Requires a category')).toBeVisible();
   await expect(ads.getByText(/products? will be held back from export/)).toBeVisible();
-  await ads.getByRole('button', { name: 'Map for Test ads: Google test' }).click();
-  await mappings.getByRole('combobox', { name: 'Search Google test' }).fill('Gait');
+  await ads.getByRole('button', { name: 'Edit for Test ads: Google test' }).click();
+  const mapDialog = page.getByRole('dialog', { name: 'Edit mappings' });
+  await mapDialog.getByRole('combobox', { name: 'Search Google test' }).fill('Gait');
   await page.getByRole('option', { name: 'Apparel › Gaiters (2)' }).click();
-  await expect(ads.getByText('Apparel › Gaiters (2)')).toBeVisible();
+  await mapDialog.getByRole('button', { name: 'Save' }).click();
+  await expect(ads.getByText('Apparel › Gaiters', { exact: true })).toBeVisible();
   await expect(ads.getByText(/held back from export/)).toHaveCount(0);
-  await expect(ads.getByRole('button', { name: /^Change for Test ads/ })).toBeVisible();
 
   // A new version removes the mapped category
   await page.goto('/default/category-trees/google_test');
@@ -131,7 +142,8 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   await runImport(page);
   await expect(page.getByRole('link', { name: '1 → 2' })).toBeVisible();
   // Every tree tells that the new version waits for a decision
-  await page.getByRole('tab', { name: /\(master\)/ }).click();
+  await page.getByRole('combobox', { name: 'Category tree' }).click();
+  await page.getByRole('option', { name: /\(master\)/ }).click();
   await expect(page.getByText('Google test has a new version, 2.')).toBeVisible();
   await expect(page.getByText('1 item needs a decision')).toBeVisible();
   await page.getByRole('link', { name: 'Review Google test' }).click();
@@ -148,7 +160,9 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
 
   await page.goto(`/default/category-trees/${master.code}/${category.id}`);
   await expect(
-    page.getByRole('region', { name: 'Channel mappings' }).getByText('Leg Protectors (5)')
+    page
+      .getByRole('region', { name: 'Channel mappings' })
+      .getByText('Leg Protectors', { exact: true })
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Review Google test' })).toHaveCount(0);
 });
@@ -246,19 +260,30 @@ test('places a category in several places of a navigation tree', async ({ page }
     .getByRole('listitem')
     .filter({ hasText: 'Test site' });
   await expect(site.getByText('Optional')).toBeVisible();
-  for (const [action, label] of [
-    ['Map', 'Menswear'],
-    ['Add place', 'Womenswear']
-  ]) {
-    await site.getByRole('button', { name: `${action} for Test site: Site test` }).click();
-    await site.getByRole('combobox', { name: 'Search Site test' }).fill(label!);
-    await page.getByRole('option', { name: label!, exact: true }).click();
-    await expect(site.getByText(label!, { exact: true })).toBeVisible();
+  await site.getByRole('button', { name: 'Edit for Test site: Site test' }).click();
+  const placesDialog = page.getByRole('dialog', { name: 'Edit mappings' });
+  for (const label of ['Menswear', 'Womenswear']) {
+    await placesDialog.getByRole('combobox', { name: 'Search Site test' }).fill(label);
+    await page.getByRole('option', { name: label, exact: true }).click();
+    await expect(placesDialog.getByText(label, { exact: true })).toBeVisible();
   }
-  await expect(site.getByText('2 placements')).toBeVisible();
-  await site.getByRole('button', { name: 'Remove Menswear from Test site' }).click();
-  await expect(site.getByText('1 placement', { exact: true })).toBeVisible();
+  await placesDialog.getByRole('button', { name: 'Remove Menswear' }).click();
+  await expect(placesDialog.getByText('Menswear', { exact: true })).toHaveCount(0);
+  await placesDialog.getByRole('button', { name: 'Save' }).click();
+  await expect(placesDialog).toHaveCount(0);
   await expect(site.getByText('Womenswear', { exact: true })).toBeVisible();
+  await expect(site.getByText('Menswear', { exact: true })).toHaveCount(0);
+
+  // The category it is placed in shows where it comes from
+  const placed = (
+    (await (await page.request.get(`${base}/category-trees/site_test/categories`)).json()) as {
+      id: string;
+      label: string;
+    }[]
+  ).find(item => item.label === 'Womenswear')!;
+  await page.goto(`/default/category-trees/site_test/${placed.id}`);
+  const mappedFrom = page.getByRole('region', { name: 'Mapped from' });
+  await expect(mappedFrom.getByRole('link', { name: category.label })).toBeVisible();
 });
 
 test('finds a category of an own tree and opens its path', async ({ page }) => {
@@ -275,16 +300,22 @@ test('finds a category of an own tree and opens its path', async ({ page }) => {
 
   await page.goto('/default/category-trees/find_test');
   const sidebar = page.getByRole('navigation', { name: 'Categories' });
-  const search = sidebar.getByRole('searchbox', { name: 'Find category' });
+  const search = page.getByRole('searchbox', { name: 'Find category' });
   await sidebar.getByRole('button', { name: 'Collapse Fruit' }).click();
   await expect(sidebar.getByRole('link', { name: 'Äpplen' })).toHaveCount(0);
 
   await search.fill('äpp');
-  await expect(sidebar.getByRole('link')).toHaveText(['Fruit', 'Äpplen']);
+  await expect(sidebar.getByRole('link')).toHaveText(['Find test', 'Fruit', 'Äpplen']);
   // Enter opens the best match
   await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'Äpplen' })).toBeVisible();
-  await expect(sidebar.getByRole('link')).toHaveText(['Fruit', 'Äpplen', 'Tools', 'Uncategorised']);
+  await expect(sidebar.getByRole('link')).toHaveText([
+    'Find test',
+    'Fruit',
+    'Äpplen',
+    'Tools',
+    'Uncategorised'
+  ]);
 });
 
 test('adds products to a category from its page, and removes one with undo', async ({ page }) => {

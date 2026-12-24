@@ -834,19 +834,9 @@ export const EntityDetailPage = ({
             </SelectContent>
           </Select>
         </div>
-        {canEditValues && canExtract && tab === 'content' && (
-          <Button
-            variant="outline"
-            disabled={pendingCount > 0}
-            onClick={() => setExtractOpen(true)}
-          >
-            {t('ai.extractFromFiles')}
-          </Button>
-        )}
         {extractOpen && (
           <ExtractDialog
             target={{ entityId }}
-            label={title}
             initialLocale={locale}
             onClose={() => setExtractOpen(false)}
           />
@@ -950,6 +940,14 @@ export const EntityDetailPage = ({
                     </MenuRadioGroup>
                   </MenuGroup>
                   <MenuSeparator />
+                  {canExtract && (
+                    <>
+                      <MenuItem disabled={pendingCount > 0} onClick={() => setExtractOpen(true)}>
+                        {t('ai.extractFromFiles')}
+                      </MenuItem>
+                      <MenuSeparator />
+                    </>
+                  )}
                   <Submenu>
                     <SubmenuTrigger disabled={entity.data.variant_definition_id !== null}>
                       {t('catalog.changeFamily')}

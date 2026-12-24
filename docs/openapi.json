@@ -28776,7 +28776,7 @@
                             },
                             "mappable": {
                               "type": "boolean",
-                              "description": "False for the tree the category is in itself, and for the master taxonomy, where records are placed directly"
+                              "description": "Only a category of the master taxonomy is offered to be mapped to the places of a channel tree. False for any other category, for the tree the category is in itself, and for the master taxonomy, where records are placed directly"
                             },
                             "targets": {
                               "type": "array",
@@ -28882,6 +28882,79 @@
                       "held_back",
                       "classification",
                       "navigation"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/categories/{id}/mapped-from": {
+      "get": {
+        "operationId": "categoryMappings.incoming",
+        "description": "The own categories mapped to this category, in a channel tree or an imported taxonomy. Only mappings set on those categories, not those they pass on to their subcategories\n\nAccess: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "tree_code": {
+                        "type": "string"
+                      },
+                      "external_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "path": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "retired": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "tree_code",
+                      "external_id",
+                      "path",
+                      "retired"
                     ]
                   }
                 }

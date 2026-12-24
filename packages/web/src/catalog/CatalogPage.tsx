@@ -1215,7 +1215,6 @@ export const CatalogPage = ({
       {extractOpen && (
         <ExtractDialog
           target={{ selection: selectionOf(entityTypeId, selection, filter) }}
-          label={selectedText(selectedCount)}
           onClose={() => setExtractOpen(false)}
         />
       )}

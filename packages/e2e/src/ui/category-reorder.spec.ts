@@ -28,7 +28,8 @@ test('reorders and moves categories by dragging and by keyboard', async ({ page,
 
   await page.goto('/default/category-trees');
   await expect(page.getByRole('button', { name: 'New tree' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Order test' }).click();
+  await page.getByRole('combobox', { name: 'Category tree' }).click();
+  await page.getByRole('option', { name: 'Order test' }).click();
   await expect(page).toHaveURL(/category-trees\/order_test$/);
   const sidebar = page.getByRole('navigation', { name: 'Categories' });
   const link = (name: string) => sidebar.getByRole('link', { name, exact: true });

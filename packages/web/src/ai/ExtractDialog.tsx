@@ -38,13 +38,10 @@ const statusText = (file: AiFileResult) => {
  */
 export const ExtractDialog = ({
   target,
-  label,
   initialLocale,
   onClose
 }: {
   target: { entityId: string } | { selection: BulkSelection };
-  /** The record or the selection, as the user reads it */
-  label: string;
   initialLocale?: string | null;
   onClose: () => void;
 }) => {
@@ -77,7 +74,7 @@ export const ExtractDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('ai.extractFromFiles')}</DialogTitle>
-          <DialogDescription>{label}</DialogDescription>
+          <DialogDescription>{t('ai.extractHint')}</DialogDescription>
         </DialogHeader>
         {one.data || many.data ? (
           <>
@@ -126,7 +123,6 @@ export const ExtractDialog = ({
           <>
             <DialogBody>
               <div className={styles.popover}>
-                <p className={styles.muted}>{t('ai.extractHint')}</p>
                 <Field>
                   <FieldLabel>{t('ai.extractLocale')}</FieldLabel>
                   <select
@@ -137,7 +133,7 @@ export const ExtractDialog = ({
                   >
                     {locales.map(item => (
                       <option key={item.code} value={item.code}>
-                        {item.code}
+                        {item.label}
                       </option>
                     ))}
                   </select>

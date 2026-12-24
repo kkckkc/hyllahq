@@ -578,8 +578,17 @@ describe('category trees API', () => {
         ]
       }
     ]);
+    // Seen from the other end, only where the mapping is set, not where it is inherited
+    const mappedFrom = async (id: string) =>
+      (
+        (await (await call('GET', `${base}/categories/${id}/mapped-from`)).json()) as {
+          id: string;
+        }[]
+      ).map(source => source.id);
+    expect(await mappedFrom(men.id)).toEqual([clothes.id]);
+    expect(await mappedFrom(jackets.id)).toEqual([]);
     expect((await rowsOf(men.id))['web']!.navigation).toMatchObject([
-      { mappable: false, from: null, targets: [{ id: men.id }] }
+      { mappable: false, from: null, targets: [] }
     ]);
 
     // Without a mapping, a record placed in the tree itself is not held back

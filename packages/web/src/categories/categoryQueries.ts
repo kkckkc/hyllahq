@@ -1,3 +1,4 @@
+import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 
@@ -103,6 +104,20 @@ export const channelMappingsQuery = (workspace: string, id: string) =>
     queryKey: ['entities', 'search', workspace, 'channelMappings', id],
     queryFn: () => api.categoryMappings.byChannel({ workspace, id }),
     staleTime: 0
+  });
+
+/** How many records the criteria match now, and some of them. */
+export const rulePreviewQuery = (workspace: string, rule: CategoryRule) =>
+  queryOptions({
+    queryKey: ['categories', 'rulePreview', workspace, rule],
+    queryFn: () => api.categories.previewRule({ workspace, rule }),
+    enabled: rule.entity_type_id !== ''
+  });
+
+export const incomingMappingsQuery = (workspace: string, id: string) =>
+  queryOptions({
+    queryKey: ['categoryMappings', workspace, 'incoming', id],
+    queryFn: () => api.categoryMappings.incoming({ workspace, id })
   });
 
 export const taxonomyUpdatesQuery = (workspace: string, tree: string) =>

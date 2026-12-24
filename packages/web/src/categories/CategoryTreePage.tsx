@@ -10,14 +10,14 @@ import { channelsQuery } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { PageHeader } from '../routes/PageHeader';
-import { CategoryDialog, CategoryTreeDialog } from './CategoryDialog';
+import { CategoryTreeDialog } from './CategoryDialog';
 import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
 import { ExternalTreePage } from './ExternalPages';
 import { pickTree } from './categoryTreeDraft';
 import styles from './CategoryTreesPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
-type Dialogs = 'edit' | 'add' | 'delete' | null;
+type Dialogs = 'edit' | 'delete' | null;
 
 /** A category tree as a whole. Without a tree code, the master taxonomy. */
 export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
@@ -106,7 +106,6 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
                 {t('common.delete')}
               </Button>
             )}
-            <Button onClick={() => setDialog('add')}>{t('common.addCategory')}</Button>
           </>
         )}
       </PageHeader>
@@ -125,15 +124,6 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
           tree={current}
           hasMaster={treeList.some(tree => tree.kind === 'master')}
           catalogs={catalogs.data ?? []}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === 'add' && (
-        <CategoryDialog
-          treeCode={current.code}
-          category={null}
-          parentId={null}
-          categories={categories.data ?? []}
           onClose={() => setDialog(null)}
         />
       )}

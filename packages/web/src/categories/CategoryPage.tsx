@@ -1,22 +1,24 @@
 import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@hyllahq/components/Menu';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
-import { PageHeader } from '../routes/PageHeader';
 import { CategoryDialog } from './CategoryDialog';
 import { CriteriaSummary } from '../criteria/CriteriaSummary';
-import { categoriesQuery, categoryStatsQuery, categoryTreesQuery } from './categoryQueries';
+import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
 import { CategoryProducts } from './CategoryProducts';
 import { SmartCategoryProducts } from './SmartCategoryProducts';
 import { CategoryStats } from './CategoryStats';
+import { ChildCategories } from './ChildCategories';
 import { ancestorIds } from './categoryTreeDraft';
 import { ChannelMappingsCard } from './ChannelMappingsCard';
 import { ExternalCategoryPage } from './ExternalPages';
+import { MappedFrom } from './MappedFrom';
 import styles from './CategoryTreesPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -47,7 +49,6 @@ export const CategoryPage = ({
   });
   const [dialog, setDialog] = useState<Dialogs>(null);
   const canEdit = useCan('schema.edit');
-  const stats = useQuery(categoryStatsQuery(workspace, categoryId)).data;
 
   const categoryList = categories.data ?? [];
   const category = categoryList.find(candidate => candidate.id === categoryId);
@@ -90,60 +91,66 @@ export const CategoryPage = ({
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        eyebrow={[tree.label, ...path].join(' / ')}
-        title={category.label}
-        subtitle={<code>{category.code}</code>}
-      >
-        {stats?.entity_type_id && stats.products > 0 && (
-          <Button
-            nativeButton={false}
-            render={
-              <Link
-                to="/$workspace/catalog/$entityTypeId"
-                params={{ workspace, entityTypeId: stats.entity_type_id }}
-                search={{ categories: [category.id] }}
-              />
-            }
-          >
-            {t('categories.openProducts', { count: stats.products })}
-          </Button>
-        )}
-        {canEdit && (
-          <>
-            <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'rename' })}>
-              {t('categories.rename')}
-            </Button>
-            <Button
-              variant="outline"
-              tone="neutral"
-              onClick={() => setDialog({ kind: 'criteria' })}
-            >
-              {category.rule ? t('categories.editCriteria') : t('categories.makeSmart')}
-            </Button>
-            <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'move' })}>
-              {t('categories.move')}
-            </Button>
-            <Button
-              variant="outline"
-              tone="neutral"
-              onClick={() => setDialog({ kind: 'addChild' })}
-            >
-              {t('categories.addChild')}
-            </Button>
-            <Button
-              variant="outline"
-              tone="danger"
-              onClick={() => {
-                remove.reset();
-                setDialog({ kind: 'delete' });
-              }}
-            >
-              {t('common.delete')}
-            </Button>
-          </>
-        )}
-      </PageHeader>
+      <header className={styles.heading}>
+        <div className={styles.headingTitles}>
+          <div className={styles.crumbs}>{[tree.label, ...path].join(' › ')}</div>
+          <h1 className={styles.headingTitle}>{category.label}</h1>
+          <code className={styles.headingCode}>{category.code}</code>
+        </div>
+        <div className={styles.headingActions}>
+          {canEdit && (
+            <>
+              <Button
+                variant="outline"
+                tone="neutral"
+                onClick={() => setDialog({ kind: 'rename' })}
+              >
+                {t('categories.rename')}
+              </Button>
+              <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'move' })}>
+                {t('categories.move')}
+              </Button>
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button variant="outline" tone="neutral" aria-label={t('common.moreActions')} />
+                  }
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <circle cx="5" cy="12" r="1.6" />
+                    <circle cx="12" cy="12" r="1.6" />
+                    <circle cx="19" cy="12" r="1.6" />
+                  </svg>
+                </MenuTrigger>
+                <MenuContent align="end">
+                  <MenuItem onClick={() => setDialog({ kind: 'criteria' })}>
+                    {category.rule ? t('categories.editCriteria') : t('categories.makeSmart')}
+                  </MenuItem>
+                  <MenuItem onClick={() => setDialog({ kind: 'addChild' })}>
+                    {t('categories.addChild')}
+                  </MenuItem>
+                  <MenuSeparator />
+                  <MenuItem
+                    tone="danger"
+                    onClick={() => {
+                      remove.reset();
+                      setDialog({ kind: 'delete' });
+                    }}
+                  >
+                    {t('common.delete')}
+                  </MenuItem>
+                </MenuContent>
+              </Menu>
+            </>
+          )}
+        </div>
+      </header>
       {category.rule && (
         <p className={styles.muted}>
           <strong>{t('categories.byRule')}</strong>: <CriteriaSummary criteria={category.rule} />.{' '}
@@ -151,31 +158,14 @@ export const CategoryPage = ({
         </p>
       )}
       <CategoryStats key={`stats-${category.id}`} categoryId={category.id} />
+      <ChannelMappingsCard key={category.id} categoryId={category.id} />
+      <MappedFrom key={`mapped-${category.id}`} categoryId={category.id} />
       {category.rule === null ? (
         <CategoryProducts key={`products-${category.id}`} category={category} />
       ) : (
         <SmartCategoryProducts key={`products-${category.id}`} category={category} />
       )}
-      {children.length === 0 ? (
-        <p className={styles.muted}>{t('categories.noChildCategories')}</p>
-      ) : (
-        <>
-          <p className={styles.muted}>{t('categories.childCategories')}</p>
-          <ul className={styles.children}>
-            {children.map(child => (
-              <li key={child.id}>
-                <Link
-                  to="/$workspace/category-trees/$treeCode/$categoryId"
-                  params={{ workspace, treeCode, categoryId: child.id }}
-                >
-                  {child.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <ChannelMappingsCard key={category.id} categoryId={category.id} />
+      <ChildCategories treeCode={treeCode} categories={children} />
       {(dialog?.kind === 'rename' || dialog?.kind === 'move' || dialog?.kind === 'criteria') && (
         <CategoryDialog
           key={`${dialog.kind}-${category.id}`}

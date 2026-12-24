@@ -180,7 +180,8 @@ export const CategoryTree = ({
   return (
     <>
       {reorders && (
-        <p id={hintId} className={styles.status}>
+        // Not shown, but read out with each category for those who move them by key
+        <p id={hintId} className={styles.visuallyHidden}>
           {t('categories.reorderHint')}
         </p>
       )}

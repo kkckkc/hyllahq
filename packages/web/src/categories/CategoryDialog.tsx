@@ -13,7 +13,7 @@ import {
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
@@ -21,28 +21,13 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { NewCategoryDialog } from './NewCategoryDialog';
 import { RuleEditor } from './RuleEditor';
+import { useSave } from './useCategorySave';
 import { cleanRule } from './cleanRule';
 import { flattenTree, subtreeIds } from './categoryTreeDraft';
 import styles from './CategoryTreesPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-
-const useSave = (mutationFn: () => Promise<unknown>, onClose: () => void) => {
-  const queryClient = useQueryClient();
-  const [error, setError] = useState<unknown>(null);
-  const save = useMutation({
-    mutationFn,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['categoryTrees'] });
-      await queryClient.invalidateQueries({ queryKey: ['categories'] });
-      // Moving a category moves its records in the counts of those above it
-      await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
-      onClose();
-    },
-    onError: setError
-  });
-  return { save, error };
-};
 
 const Footer = ({
   pending,
@@ -174,7 +159,31 @@ export const CategoryTreeDialog = ({
 };
 
 /** Creates a category under a parent, or renames or moves an existing one. */
-export const CategoryDialog = ({
+export const CategoryDialog = (props: CategoryDialogProps) =>
+  props.category ? (
+    <ChangeCategoryDialog {...props} />
+  ) : (
+    <NewCategoryDialog
+      treeCode={props.treeCode}
+      parentId={props.parentId}
+      categories={props.categories}
+      onClose={props.onClose}
+    />
+  );
+
+type CategoryDialogProps = {
+  treeCode: string;
+  /** Null to create a new category */
+  category: Category | null;
+  /** The parent of a new category */
+  parentId: string | null;
+  categories: Category[];
+  /** What an existing category is changed by; both when left out */
+  mode?: 'rename' | 'move' | 'criteria';
+  onClose: () => void;
+};
+
+const ChangeCategoryDialog = ({
   treeCode,
   category,
   parentId,

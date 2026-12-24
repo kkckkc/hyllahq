@@ -9,11 +9,11 @@ import { withAttributeFilter } from '../catalog/facetFilters';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
-import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { criteriaWords } from '../criteria/criteriaWords';
 import { useCriteriaNames } from '../criteria/useCriteriaNames';
 import { cleanRule } from './cleanRule';
+import { rulePreviewQuery } from './categoryQueries';
 import { RuleQualityCriteria } from './RuleQualityCriteria';
 import styles from './CategoryTreesPage.module.css';
 
@@ -118,21 +118,20 @@ const AttributeCriteria = ({
 /** The criteria of a smart category, with them in words, how many records match, and some. */
 export const RuleEditor = ({
   rule,
-  onChange
+  onChange,
+  showPreview = true
 }: {
   rule: CategoryRule;
   onChange: (rule: CategoryRule) => void;
+  /** Whether the matches are shown below the criteria, rather than where the caller shows them */
+  showPreview?: boolean;
 }) => {
   const workspace = useWorkspaceId();
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
   const families = useQuery(familiesQuery(workspace, rule.entity_type_id)).data ?? [];
   const catalogs = useQuery(catalogsQuery(workspace)).data ?? [];
   const cleaned = cleanRule(rule);
-  const preview = useQuery({
-    queryKey: ['categories', 'rulePreview', workspace, cleaned],
-    queryFn: () => api.categories.previewRule({ workspace, rule: cleaned }),
-    enabled: rule.entity_type_id !== ''
-  });
+  const preview = useQuery(rulePreviewQuery(workspace, cleaned));
   const set = (change: Partial<CategoryRule>) => onChange({ ...rule, ...change });
 
   const words = criteriaWords(cleaned, useCriteriaNames(cleaned));
@@ -213,12 +212,12 @@ export const RuleEditor = ({
       <AttributeCriteria rule={rule} onChange={set} />
       <RuleQualityCriteria rule={rule} onChange={set} />
       <p className={styles.muted}>{words.join(' · ')}</p>
-      {preview.data && (
+      {showPreview && preview.data && (
         <p className={styles.muted} role="status">
           {t('categories.ruleMatches', { count: preview.data.total })}
         </p>
       )}
-      {preview.data && preview.data.sample.length > 0 && (
+      {showPreview && preview.data && preview.data.sample.length > 0 && (
         <>
           <p className={styles.muted}>{t('categories.ruleMatchesSample')}</p>
           <ul className={styles.children}>
@@ -237,7 +236,7 @@ export const RuleEditor = ({
           )}
         </>
       )}
-      {preview.error && <p role="alert">{String(preview.error)}</p>}
+      {showPreview && preview.error && <p role="alert">{String(preview.error)}</p>}
     </>
   );
 };
