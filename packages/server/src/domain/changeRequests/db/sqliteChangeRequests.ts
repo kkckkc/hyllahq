@@ -32,8 +32,8 @@ export class SqliteChangeRequestsDatabase
     for (const item of items) {
       this.run(
         `INSERT INTO change_request_item (request_id, attribute_id, locale, catalog, channel,
-           value, base_value)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+           value, base_value, source, raw_ref)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           requestId,
           item.attribute_id,
@@ -41,7 +41,9 @@ export class SqliteChangeRequestsDatabase
           item.catalog,
           item.channel,
           JSON.stringify(item.value ?? null),
-          JSON.stringify(item.base_value ?? null)
+          JSON.stringify(item.base_value ?? null),
+          item.source,
+          item.raw_ref
         ]
       );
     }
@@ -50,8 +52,9 @@ export class SqliteChangeRequestsDatabase
   async insertRequest(request: ChangeRequestDb, items: ChangeRequestItemDb[]) {
     this.run(
       `INSERT INTO change_request (id, workspace_id, entity_id, title, status, author,
-         submitted_at, decided_by, decision_token, decided_at, decision_comment, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         submitted_at, decided_by, decision_token, decided_at, decision_comment, job_run_id, created_at,
+         updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         request.id,
         request.workspace_id,
@@ -64,6 +67,7 @@ export class SqliteChangeRequestsDatabase
         request.decision_token,
         request.decided_at?.toISOString() ?? null,
         request.decision_comment,
+        request.job_run_id,
         request.created_at.toISOString(),
         request.updated_at.toISOString()
       ]
@@ -77,6 +81,15 @@ export class SqliteChangeRequestsDatabase
       [requestId]
     );
     return row ? (JSON.parse(row.payload) as StoredStructure) : null;
+  }
+
+  async listStructured(requestIds: readonly string[]) {
+    return this.all(
+      `SELECT request_id FROM change_request_structure
+       WHERE request_id IN (SELECT value FROM json_each(?))`,
+      [JSON.stringify(requestIds)],
+      row => row['request_id'] as string
+    );
   }
 
   async setStructure(requestId: string, structure: StoredStructure | null) {
@@ -130,6 +143,15 @@ export class SqliteChangeRequestsDatabase
     );
   }
 
+  async listItemsOf(requestIds: readonly string[]) {
+    return this.all(
+      `SELECT * FROM change_request_item WHERE request_id IN (SELECT value FROM json_each(?))
+       ORDER BY request_id, attribute_id, locale, catalog, channel`,
+      [JSON.stringify(requestIds)],
+      mapItem
+    );
+  }
+
   async listRequests(workspaceId: string, filter: ChangeRequestFilter) {
     const where = ['workspace_id = ?', "(status <> 'draft' OR author = ?)"];
     const params: unknown[] = [workspaceId, filter.viewer];
@@ -145,6 +167,11 @@ export class SqliteChangeRequestsDatabase
       where.push('author = ?');
       params.push(filter.author);
     }
+    if (filter.job_run_id !== undefined) {
+      where.push('job_run_id = ?');
+      params.push(filter.job_run_id);
+    }
+    if (filter.without_run) where.push('job_run_id IS NULL');
     return this.all(
       `SELECT * FROM change_request WHERE ${where.join(' AND ')}
        ORDER BY updated_at DESC, id`,

@@ -28,8 +28,8 @@ import { writeValues } from '../records/bulkWrite';
 import { applyTranslation } from '../translations/translationApply';
 import { readTitles } from '../variants/variantTree';
 import { sameScope } from '../values/valueScope';
-import { isValueRefusal, keyOf } from '../values/valueService';
-import { toApi, toStored } from '../values/valuesOrpc';
+import { isValueRefusal } from '../values/valueService';
+import { toStored } from '../values/valuesOrpc';
 import { toAccess } from '../workspace/access';
 import {
   groupsByAttribute,
@@ -38,6 +38,14 @@ import {
   valueReachesOf
 } from '../workspace/recordAccess';
 import type { ChangeRequestDb, ChangeRequestItemDb } from './db/changeRequestsDatabase';
+import {
+  keepSources,
+  rehearse,
+  replacedValue,
+  toValues,
+  valueKey,
+  writeProposed
+} from './proposedValues';
 
 /** Who acts, and what they may do. */
 export type Actor = {
@@ -125,30 +133,6 @@ export const saveEdits = async (
     return { ok: true };
   });
 
-const valueKey = (
-  item: Pick<ChangeRequestItemDb, 'attribute_id' | 'locale' | 'catalog' | 'channel'>
-) => `${item.attribute_id}:${toApi(item.locale)}:${toApi(item.catalog)}:${toApi(item.channel)}`;
-
-/** The value set by hand at an address; null when there is none. */
-const currentValue = async (
-  db: DatabaseAdapter,
-  workspaceId: string,
-  entityId: string,
-  item: Pick<ChangeRequestItemDb, 'attribute_id' | 'locale' | 'catalog' | 'channel'>
-) => {
-  const candidate = await db.values.getCandidate(
-    keyOf(workspaceId, {
-      entityId,
-      attributeId: item.attribute_id,
-      locale: item.locale,
-      catalog: item.catalog,
-      channel: item.channel,
-      source: UI_SOURCE
-    })
-  );
-  return candidate === null || candidate.state === 'rejected' ? null : (candidate.value ?? null);
-};
-
 /** Holds the actor to what they may do with every value, before anything is read or written. */
 const requireValueRights = async (
   db: DatabaseAdapter,
@@ -169,34 +153,19 @@ const requireValueRights = async (
   }
 };
 
-const toValues = (items: readonly ChangeRequestItemDb[]) =>
-  items.map(item => ({
-    attribute_id: item.attribute_id,
-    locale: toApi(item.locale),
-    catalog: toApi(item.catalog),
-    channel: toApi(item.channel),
-    value: item.value ?? null
-  }));
+/** A proposed value; one the server proposes for an import or AI names the source it is of. */
+export type ProposedInput = ChangeRequestItemInput &
+  Partial<Pick<ChangeRequestItemDb, 'source' | 'raw_ref'>>;
 
-/** The messages of values that would be refused now, by value; nothing is written. */
-export const rehearse = async (
-  db: DatabaseAdapter,
-  workspaceId: string,
-  userId: string,
-  entityId: string,
-  items: readonly ChangeRequestItemDb[]
-): Promise<Map<string, string>> => {
-  try {
-    await writeValues(db, { workspaceId, actor: userId }, entityId, toValues(items), true);
-    return new Map();
-  } catch (error) {
-    if (!(error instanceof ORPCError)) throw error;
-    const fields = (error.data as { field_errors?: Record<string, string> } | undefined)
-      ?.field_errors;
-    if (fields === undefined) throw error;
-    return new Map(Object.entries(fields));
-  }
-};
+/** What a person sends is theirs, whatever source it names. */
+export const byHand = (inputs: readonly ChangeRequestItemInput[]): ProposedInput[] =>
+  inputs.map(({ attribute_id, locale, catalog, channel, value }) => ({
+    attribute_id,
+    locale,
+    catalog,
+    channel,
+    value
+  }));
 
 /**
  * Turns the items a client sends into stored ones, noting what each value is now. Throws for a
@@ -206,7 +175,7 @@ export const stage = async (
   db: DatabaseAdapter,
   actor: Actor,
   entityId: string,
-  inputs: readonly ChangeRequestItemInput[],
+  inputs: readonly ProposedInput[],
   requestId: string
 ): Promise<ChangeRequestItemDb[]> => {
   await requireUnmerged(db, actor.access, actor.workspaceId, entityId);
@@ -220,14 +189,16 @@ export const stage = async (
       catalog: toStored(input.catalog),
       channel: toStored(input.channel),
       value: input.value ?? null,
-      base_value: null as unknown
+      base_value: null as unknown,
+      source: input.source ?? UI_SOURCE,
+      raw_ref: input.raw_ref ?? null
     };
     const key = valueKey(item);
     if (seen.has(key)) {
       throw new ORPCError('BAD_REQUEST', { message: `The value ${key} is proposed twice` });
     }
     seen.add(key);
-    item.base_value = await currentValue(db, actor.workspaceId, entityId, item);
+    item.base_value = await replacedValue(db, actor.workspaceId, entityId, item);
     items.push(item);
   }
   await requireValueRights(db, actor.access, actor.workspaceId, entityId, items, 'data.edit');
@@ -319,6 +290,26 @@ const recordName = async (db: DatabaseAdapter, access: Access, workspace: string
   return (await readTitles(db, workspace, [id], reaches)).get(id) ?? id;
 };
 
+/** The people other than the author who may approve something in the workspace, and their access. */
+export async function* possibleApprovers(
+  db: DatabaseAdapter,
+  workspace: string,
+  author: string | null
+) {
+  const candidates = new Set(
+    (await db.workspaces.listMemberGrants(workspace))
+      .filter(grant => grant.capabilities.includes('data.approve'))
+      .map(grant => grant.user_id)
+  );
+  for (const userId of candidates) {
+    if (userId === author) continue;
+    const user = await db.auth.getUser(userId);
+    if (!user?.is_active) continue;
+    const access = toAccess(user, await db.workspaces.listUserGrants(userId, workspace));
+    yield { workspaceId: workspace, userId, access };
+  }
+}
+
 /** Tells the people who may approve the request that it waits for them. */
 const notifyApprovers = async (
   db: DatabaseAdapter,
@@ -328,18 +319,9 @@ const notifyApprovers = async (
   const workspace = request.workspace_id;
   const groups = await groupsByAttribute(db, workspace);
   const author = request.author === null ? null : await db.auth.getUser(request.author);
-  const candidates = new Set(
-    (await db.workspaces.listMemberGrants(workspace))
-      .filter(grant => grant.capabilities.includes('data.approve'))
-      .map(grant => grant.user_id)
-  );
-  for (const userId of candidates) {
-    if (userId === request.author) continue;
-    const user = await db.auth.getUser(userId);
-    if (!user?.is_active) continue;
-    const access = toAccess(user, await db.workspaces.listUserGrants(userId, workspace));
-    if (!(await mayApprove(db, { workspaceId: workspace, userId, access }, request, items, groups)))
-      continue;
+  for await (const approver of possibleApprovers(db, workspace, request.author)) {
+    if (!(await mayApprove(db, approver, request, items, groups))) continue;
+    const { userId, access } = approver;
     const record = await recordName(db, access, workspace, request.entity_id);
     const params: NotificationParams = {
       type: 'change.submitted',
@@ -409,11 +391,13 @@ export const createRequest = async (
   input: {
     entity_id: string;
     title: string;
-    items: readonly ChangeRequestItemInput[];
+    items: readonly ProposedInput[];
     structural_changes?: readonly StructuralChange[] | undefined;
     expected_structure?: string | undefined;
     submit: boolean;
-  }
+  },
+  /** A run proposes for many records, and tells the approvers once when it is done */
+  { jobRunId = null }: { jobRunId?: string | null } = {}
 ): Promise<RequestRow> =>
   db.core.transaction(async tx => {
     const entity = await tx.entities.getEntity(actor.workspaceId, input.entity_id);
@@ -441,12 +425,13 @@ export const createRequest = async (
       decision_token: null,
       decided_at: null,
       decision_comment: null,
+      job_run_id: jobRunId,
       created_at: now,
       updated_at: now
     };
     await tx.changeRequests.insertRequest(request, items);
     if (structure) await tx.changeRequests.setStructure(id, structure);
-    if (input.submit) await notifyApprovers(tx, request, items);
+    if (input.submit && jobRunId === null) await notifyApprovers(tx, request, items);
     return { request, items };
   });
 
@@ -465,7 +450,13 @@ export const updateDraft = async (
     const { request, items } = await loadOwnRequest(tx, actor, id, 'draft');
     let held = items;
     if (input.items !== undefined) {
-      held = await stage(tx, actor, request.entity_id, input.items, id);
+      const inputs = byHand(input.items).map(item => ({
+        ...item,
+        locale: toStored(item.locale),
+        catalog: toStored(item.catalog),
+        channel: toStored(item.channel)
+      }));
+      held = await stage(tx, actor, request.entity_id, keepSources(inputs, items), id);
       await tx.changeRequests.replaceItems(id, held);
     }
     const structure =
@@ -512,6 +503,11 @@ export const withdrawRequest = async (
     return { request: await save(tx, request, { status: 'withdrawn' }), items };
   });
 
+/** Takes back pending requests for a run that undoes or replaces them; it has checked its rights. */
+export const withdrawForRun = async (tx: DatabaseAdapter, requests: readonly ChangeRequestDb[]) => {
+  for (const request of requests) await save(tx, request, { status: 'withdrawn' });
+};
+
 export const reopenRequest = async (
   db: DatabaseAdapter,
   actor: Actor,
@@ -532,7 +528,7 @@ export const reopenRequest = async (
     };
   });
 
-/** The items whose value set by hand is not the one they were proposed against. */
+/** The items whose value is no longer the one they were proposed against. */
 export const staleItems = async (
   db: DatabaseAdapter,
   request: ChangeRequestDb,
@@ -540,17 +536,21 @@ export const staleItems = async (
 ) => {
   const stale = new Set<string>();
   for (const item of items) {
-    const current = await currentValue(db, request.workspace_id, request.entity_id, item);
+    const current = await replacedValue(db, request.workspace_id, request.entity_id, item);
     if (!isDeepStrictEqual(current, item.base_value ?? null)) stale.add(valueKey(item));
   }
   return stale;
 };
 
+/** How a run decides requests: in versions of its own, telling the author once when it is done. */
+type OfRun = { jobRunId?: string };
+
 export const approveRequest = async (
   db: DatabaseAdapter,
   actor: Actor,
   id: string,
-  input: { comment?: string | undefined; overwrite_stale: boolean }
+  input: { comment?: string | undefined; overwrite_stale: boolean },
+  { jobRunId }: OfRun = {}
 ): Promise<RequestRow> =>
   db.core.transaction(async tx => {
     const { request, items } = await loadRequest(tx, actor, id);
@@ -568,15 +568,18 @@ export const approveRequest = async (
     const note = input.comment === undefined || input.comment === '' ? '' : `: ${input.comment}`;
     const token = actor.token ?? null;
     const message = `Approved by ${approver?.display_name ?? actor.userId} — ${request.title}${note}`;
-    const changeSet = structure
-      ? await openChangeSet(tx, {
-          workspaceId: actor.workspaceId,
-          actor: actor.userId,
-          token: actor.token ?? null,
-          source: actor.source ?? 'ui',
-          message
-        })
-      : undefined;
+    const sourced = items.some(item => item.source !== UI_SOURCE);
+    const changeSet =
+      structure || sourced || jobRunId !== undefined
+        ? await openChangeSet(tx, {
+            workspaceId: actor.workspaceId,
+            actor: actor.userId,
+            token: actor.token ?? null,
+            source: actor.source ?? 'ui',
+            ...(jobRunId === undefined ? {} : { job: jobRunId }),
+            message
+          })
+        : undefined;
     if (structure && changeSet) {
       await requireStructuralRights(
         tx,
@@ -645,7 +648,24 @@ export const approveRequest = async (
       }
       await tx.translations.updateItem({ ...returned, status: 'applied', value: item.value });
     }
-    if (rest.length > 0) {
+    const ofSources = rest.filter(item => item.source !== UI_SOURCE);
+    if (changeSet && ofSources.length > 0) {
+      await writeProposed(
+        tx,
+        {
+          workspaceId: actor.workspaceId,
+          actor: request.author ?? actor.userId,
+          token: null,
+          job: request.job_run_id,
+          message,
+          changeSet
+        },
+        request.entity_id,
+        ofSources
+      );
+    }
+    const ownItems = rest.filter(item => item.source === UI_SOURCE);
+    if (ownItems.length > 0) {
       await writeValues(
         tx,
         {
@@ -658,7 +678,7 @@ export const approveRequest = async (
           ...(changeSet ? { changeSet } : {})
         },
         request.entity_id,
-        toValues(rest),
+        toValues(ownItems),
         false
       );
     }
@@ -669,7 +689,7 @@ export const approveRequest = async (
       decided_at: new Date(),
       decision_comment: input.comment === '' ? null : (input.comment ?? null)
     });
-    await notifyAuthor(tx, updated, 'change.approved');
+    if (jobRunId === undefined) await notifyAuthor(tx, updated, 'change.approved');
     return { request: updated, items };
   });
 
@@ -677,7 +697,8 @@ export const rejectRequest = async (
   db: DatabaseAdapter,
   actor: Actor,
   id: string,
-  comment: string
+  comment: string,
+  { jobRunId }: OfRun = {}
 ): Promise<RequestRow> =>
   db.core.transaction(async tx => {
     const { request, items } = await loadRequest(tx, actor, id);
@@ -697,7 +718,7 @@ export const rejectRequest = async (
       decided_at: new Date(),
       decision_comment: comment
     });
-    await notifyAuthor(tx, updated, 'change.rejected');
+    if (jobRunId === undefined) await notifyAuthor(tx, updated, 'change.rejected');
     return { request: updated, items };
   });
 
@@ -707,10 +728,13 @@ export const mayApprove = async (
   actor: Actor,
   request: ChangeRequestDb,
   items: readonly ChangeRequestItemDb[],
-  groups: Map<string, string[]>
+  groups: Map<string, string[]>,
+  /** The requests known to hold structural changes, when many are asked about */
+  structured?: ReadonlySet<string>
 ) => {
   if (!authorizeSomewhere(actor.access, 'data.approve')) return false;
-  const structure = await db.changeRequests.getStructure(request.id);
+  const structure =
+    structured?.has(request.id) === false ? null : await db.changeRequests.getStructure(request.id);
   if (
     structure &&
     !(await mayStructure(db, actor, request.entity_id, structure.changes, 'data.approve'))

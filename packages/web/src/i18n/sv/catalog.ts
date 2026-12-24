@@ -291,6 +291,12 @@ export const catalog: Translation<typeof en.catalog> = {
   onlyWhereEmptyText: 'Poster som redan visar ett värde behåller det.',
   pickLocaleInHeader: 'Välj ett språk i sidhuvudet för att sätta värdet.',
   previewHint: 'Förhandsgranska för att se de första ändringarna innan något körs.',
+  proposeRecords: 'Föreslå för {{records}}',
+  forReview: 'Föreslås för granskning',
+  skipMustPropose: 'måste föreslås för granskning',
+  willPropose: '{{values}} på {{records}} föreslås för granskning.',
+  willChangeAndPropose:
+    'På {{records}} ändras {{values}} nu och {{proposed}} föreslås för granskning.',
   changeRecords: 'Ändra {{records}}',
   findReplace: 'Sök och ersätt',
   allTextAttributes: 'Alla textattribut',

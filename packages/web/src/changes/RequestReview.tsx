@@ -1,3 +1,4 @@
+import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import type { StructuralDiff } from '@hyllahq/api-types/structuralChangesContract';
 import type { ChangeRequestItem } from '@hyllahq/api-types/changeRequestsContract';
 import { Button } from '@hyllahq/components/Button';
@@ -15,6 +16,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { displayValue } from '../catalog/levelAttributes';
+import { sourceLabel } from '../catalog/valueProvenance';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { itemScope, reviewState } from './changeFormat';
@@ -42,6 +44,11 @@ const ItemRow = ({ item, decided }: { item: ChangeRequestItem; decided: boolean 
           <span className={styles.muted}>{t('changes.removeTheValue')}</span>
         ) : (
           displayValue(item.value)
+        )}
+        {item.source !== UI_SOURCE && (
+          <div className={styles.status}>
+            {t('changes.valueFrom', { source: sourceLabel(item.source) })}
+          </div>
         )}
         {item.error && <span className={styles.flag}>{item.error}</span>}
       </TableCell>

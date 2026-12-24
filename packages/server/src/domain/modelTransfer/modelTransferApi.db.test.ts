@@ -276,6 +276,35 @@ describe('copying the model between workspaces', () => {
     expect((await preview('target', document)).changes).toEqual([]);
   });
 
+  it('carries the currency a calculated rule writes', async () => {
+    const { type, group } = await buildModel('default');
+    const price = await post('default', '/attributes', {
+      code: 'price',
+      label: 'Price',
+      type: 'price',
+      config: { currencies: ['EUR'] },
+      group_ids: [group.id]
+    });
+    const action = { kind: 'calculate', formula: '10 * 1.25', currency: 'EUR', mode: 'fill_empty' };
+    await post('default', '/rules', {
+      code: 'price',
+      entity_type_id: type.id,
+      rule: {
+        name: 'Price',
+        enabled: true,
+        family_ids: [],
+        target: { attribute_id: price.id, locales: ['*'], channels: ['*'] },
+        action
+      }
+    });
+    expect(await apply('target', await exportOf('default'))).toMatchObject({
+      applied: true,
+      problems: []
+    });
+    const { rules } = await exportOf('target');
+    expect(rules!.find(rule => rule.code === 'price')!.action).toEqual(action);
+  });
+
   it('carries navigation placements and the category requirement, which older documents keep', async () => {
     await post('default', '/category-trees', { code: 'own', label: 'Own' });
     await post('default', '/category-trees', { code: 'site', label: 'Site' });

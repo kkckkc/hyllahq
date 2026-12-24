@@ -18,10 +18,15 @@ export const bulkLabelText = ({ action, records, undo }: BulkLabel, { t }: Trans
             ? t('job.aiTagAssets', { count: records })
             : action.type === 'ai_generate_content'
               ? t('job.aiGenerateContent', { count: records })
-              : t(action.type === 'set' ? 'job.set' : 'job.fillEmpty', {
-                  attribute: action.attribute,
-                  count: records
-                });
+              : 'run' in action
+                ? t(action.type === 'approve_run' ? 'job.approveRun' : 'job.rejectRun', {
+                    run: action.run,
+                    count: records
+                  })
+                : t(action.type === 'set' ? 'job.set' : 'job.fillEmpty', {
+                    attribute: action.attribute,
+                    count: records
+                  });
   return undo ? t('job.undo', { label }) : label;
 };
 

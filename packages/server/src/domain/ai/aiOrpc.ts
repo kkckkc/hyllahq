@@ -37,7 +37,9 @@ import { extractValues } from '../aiSuggestions/extractionService';
 import { tagPayloadSchema } from '../aiSuggestions/tagJob';
 import { askAlt, reviewAlt, storeAlt } from '../aiSuggestions/altService';
 import { askTags, reviewTag, storeTags } from '../aiSuggestions/tagService';
+import { shownValue } from '../aiSuggestions/suggestedValue';
 import { orSuggestionHttpError, suggestionHttpError } from '../aiSuggestions/suggestionErrors';
+import { mustPropose } from '../changePolicy/changePolicyService';
 import { bulkLabelText } from '../bulkActions/bulkLabel';
 import { resolveSelection } from '../bulkActions/selection';
 import { categoryPaths } from '../categories/categoryTree';
@@ -45,11 +47,7 @@ import { enqueueJob } from '../jobs/enqueueJob';
 import { english } from '../../i18n/translator';
 import { reachAtStart } from '../transfers/runAuthority';
 import { describeRun } from '../transfers/transfersOrpc';
-import {
-  reviewProposal,
-  shownValue,
-  SuggestionStaleError
-} from '../aiSuggestions/suggestionService';
+import { reviewProposal, SuggestionStaleError } from '../aiSuggestions/suggestionService';
 import { toApi } from '../values/valuesOrpc';
 import { readTitles } from '../variants/variantTree';
 import {
@@ -234,6 +232,7 @@ const toApiProposals = async (
         open &&
         JSON.stringify(await shownValue(db, workspace, address)) !== JSON.stringify(row.base_value),
       can_review: canReview,
+      must_propose: mustPropose(access, groups.get(row.attribute_id)),
       requested_by: await person(row.requested_by),
       created_at: row.created_at.toISOString(),
       decided_by: await person(row.decided_by),
@@ -622,12 +621,25 @@ const router = base.router({
           continue;
         }
         try {
-          await reviewProposal(context.db, writer, id, decision, { overwriteStale });
+          const { changeRequestId } = await reviewProposal(
+            context.db,
+            writer,
+            access,
+            id,
+            decision,
+            { overwriteStale }
+          );
           results.push({
             id,
-            status: decision === 'accept' ? ('accepted' as const) : ('rejected' as const),
+            status:
+              changeRequestId !== null
+                ? ('proposed' as const)
+                : decision === 'accept'
+                  ? ('accepted' as const)
+                  : ('rejected' as const),
             stale: false,
-            error: null
+            error: null,
+            change_request_id: changeRequestId
           });
         } catch (error) {
           const answer = suggestionHttpError(error);

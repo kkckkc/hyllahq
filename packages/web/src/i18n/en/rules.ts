@@ -28,7 +28,7 @@ export const rules = {
   kindDefault: 'Set a default value',
   kindCopy: 'Copy a value',
   kindDerive: 'Build text from other values',
-  kindCalculate: 'Calculate a number',
+  kindCalculate: 'Calculate a number or price',
   target: 'Attribute to write',
   locales: 'Languages to write',
   channels: 'Channels to write',
@@ -43,6 +43,9 @@ export const rules = {
   formulaHint:
     'Use + - * / ( ) and round, floor, ceil, abs, min and max. Read values with {{codes}}; give a unit after : to convert a measurement, and a currency for a price.',
   formulaInvalid: 'The formula cannot be read at character {{position}}.',
+  currency: 'Currency to write',
+  currencyHint:
+    'The price holds this currency only, with its decimals. Where the rule takes precedence, such as over imports, it replaces their prices in all currencies.',
   preview: 'Preview',
   previewRun: 'Try on records',
   previewRunning: 'Trying…',

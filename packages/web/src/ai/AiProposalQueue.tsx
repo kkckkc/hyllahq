@@ -55,9 +55,10 @@ export const AiProposalQueue = () => {
           const failed = results.filter(result => result.status === 'failed');
           setErrors(Object.fromEntries(failed.map(result => [result.id, result.error ?? ''])));
           setSelected(new Set());
-          if (results.length > failed.length) {
-            toasts.add({ title: t('ai.reviewed', { count: results.length - failed.length }) });
-          }
+          const proposed = results.filter(result => result.status === 'proposed').length;
+          const reviewed = results.length - failed.length - proposed;
+          if (reviewed > 0) toasts.add({ title: t('ai.reviewed', { count: reviewed }) });
+          if (proposed > 0) toasts.add({ title: t('ai.proposedCount', { count: proposed }) });
           if (failed.length > 0) {
             toasts.add({ title: t('ai.failed', { count: failed.length }), type: 'danger' });
           }
@@ -91,7 +92,9 @@ export const AiProposalQueue = () => {
           disabled={chosen.length === 0 || review.isPending}
           onClick={() => decide('accept', chosen)}
         >
-          {t('ai.acceptSelected')}
+          {chosen.length > 0 && chosen.every(proposal => proposal.must_propose)
+            ? t('ai.proposeSelected')
+            : t('ai.acceptSelected')}
         </Button>
         <Button
           size="sm"
@@ -160,6 +163,9 @@ export const AiProposalQueue = () => {
               </TableCell>
               <TableCell className={styles.value}>
                 {shownValue(proposal.value, proposal.attribute.type)}
+                {proposal.must_propose && (
+                  <div className={styles.meta}>{t('ai.needsApproval')}</div>
+                )}
                 {errors[proposal.id] && (
                   <div role="alert" className={styles.meta}>
                     {errors[proposal.id]}

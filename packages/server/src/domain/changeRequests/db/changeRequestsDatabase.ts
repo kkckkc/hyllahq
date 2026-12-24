@@ -18,6 +18,8 @@ export type ChangeRequestDb = {
   decision_token: string | null;
   decided_at: Date | null;
   decision_comment: string | null;
+  /** The bulk action or import that proposed it; its requests are reviewed together. */
+  job_run_id: string | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -31,16 +33,23 @@ export type ChangeRequestItemDb = {
   catalog: string;
   /** `''` when not channel specific */
   channel: string;
-  /** The proposed value; null removes the value set by hand. */
+  /** The proposed value; null removes the value of the source. */
   value: unknown;
-  /** The value set by hand when it was proposed; null when there was none. */
+  /** The value it would replace when it was proposed; null when there was none. */
   base_value: unknown;
+  /** Whose value it becomes when approved: `ui`, an import or an AI provider. */
+  source: string;
+  /** Where the source has it from: a place in a file, or an AI model. */
+  raw_ref: string | null;
 };
 
 export type ChangeRequestFilter = {
   status?: ChangeRequestStatus;
   entity_id?: string;
   author?: string;
+  job_run_id?: string;
+  /** Only requests that no run proposed. */
+  without_run?: boolean;
   /** Drafts of anyone else are left out. */
   viewer: string;
 };
@@ -54,6 +63,8 @@ export type StoredStructure = {
 
 export type ChangeRequestsDatabase = {
   getStructure(requestId: string): Promise<StoredStructure | null>;
+  /** Which of the requests hold structural changes. */
+  listStructured(requestIds: readonly string[]): Promise<string[]>;
   setStructure(requestId: string, structure: StoredStructure | null): Promise<void>;
   /** The pending requests that would change what the channel of the catalog shows. */
   countPending(
@@ -65,6 +76,8 @@ export type ChangeRequestsDatabase = {
   insertRequest(request: ChangeRequestDb, items: ChangeRequestItemDb[]): Promise<void>;
   getRequest(workspaceId: string, id: string): Promise<ChangeRequestDb | null>;
   listItems(requestId: string): Promise<ChangeRequestItemDb[]>;
+  /** The items of several requests, those of a request in the order of `listItems`. */
+  listItemsOf(requestIds: readonly string[]): Promise<ChangeRequestItemDb[]>;
   /** Most recently changed first. */
   listRequests(workspaceId: string, filter: ChangeRequestFilter): Promise<ChangeRequestDb[]>;
   /** The drafts and pending requests of the records, whoever wrote them. */

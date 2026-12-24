@@ -106,11 +106,18 @@ export class SqliteSignalAlertsDatabase extends SqliteDatabaseBase implements Si
   async saveAlertStates(states: readonly SignalAlertStateDb[]) {
     for (const state of states) {
       this.run(
-        `INSERT INTO signal_alert_state (rule_id, entity_id, locale, breached, date)
-         VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO signal_alert_state (rule_id, entity_id, locale, breached, baseline, date)
+         VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (rule_id, entity_id, locale) DO UPDATE SET
-           breached = excluded.breached, date = excluded.date`,
-        [state.rule_id, state.entity_id, state.locale, state.breached ? 1 : 0, state.date]
+           breached = excluded.breached, baseline = excluded.baseline, date = excluded.date`,
+        [
+          state.rule_id,
+          state.entity_id,
+          state.locale,
+          state.breached ? 1 : 0,
+          state.baseline,
+          state.date
+        ]
       );
     }
   }

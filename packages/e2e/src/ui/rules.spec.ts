@@ -95,3 +95,36 @@ test('limits a rule to records that meet a condition', async ({ page }) => {
     await deleteRules(page, code);
   }
 });
+
+// Not saved, so that the prices of other tests are left alone
+test('tries a calculated price in the currency chosen on the rule', async ({ page }) => {
+  await page.goto('/default/rules');
+  await page.getByRole('button', { name: 'Add rule' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New rule' });
+  await dialog.getByLabel('Name', { exact: true }).fill('Calculated price');
+  await dialog.getByLabel('Code', { exact: true }).fill('e2e_price');
+  await dialog.getByRole('combobox', { name: 'Entity type' }).click();
+  await page.getByRole('option', { name: 'Product', exact: true }).click();
+  await expect(dialog.getByRole('group', { name: /^Families/ })).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'What it does' }).click();
+  await page.getByRole('option', { name: 'Calculate a number or price' }).click();
+
+  // The currencies the attribute accepts are offered, with the first one chosen
+  await dialog.getByRole('combobox', { name: 'Attribute to write' }).click();
+  await page.getByRole('option', { name: 'List price', exact: true }).click();
+  const currency = dialog.getByRole('combobox', { name: 'Currency to write' });
+  await expect(currency).toHaveText('EUR');
+  await currency.click();
+  await expect(page.getByRole('option')).toHaveText(['EUR', 'SEK', 'USD']);
+  await page.getByRole('option', { name: 'SEK' }).click();
+  await expect(currency).toHaveText('SEK');
+
+  // An attribute that accepts any currency lets it be typed
+  await dialog.getByRole('combobox', { name: 'Attribute to write' }).click();
+  await page.getByRole('option', { name: 'Cost price', exact: true }).click();
+  await dialog.getByLabel('Formula').fill('9.99 * 1.25');
+  await expect(dialog.getByRole('button', { name: 'Try on records' })).toBeDisabled();
+  await dialog.getByLabel('Currency to write').fill('eur');
+  await dialog.getByRole('button', { name: 'Try on records' }).click();
+  await expect(dialog.getByRole('row', { name: /Cost price.*12\.49 EUR/ }).first()).toBeVisible();
+});

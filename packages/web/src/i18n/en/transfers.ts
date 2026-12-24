@@ -127,7 +127,7 @@ export const transfers = {
   showTheUndoOfThis: 'Show the undo of this action',
   undo: 'Undo “{{data}}”?',
   everyValueItChangedIs:
-    'Every value it changed is put back, except values that have been changed since.',
+    'Every value it changed is put back, except values that have been changed since. What it proposed and still waits for approval is withdrawn.',
   theRecordErrorsAndFiles:
     'The record errors and files are for the user who started the job and workspace administrators, with access to all the data the job was started with.',
   skippedAndFailed: 'Skipped and failed',
@@ -178,6 +178,16 @@ export const transfers = {
   kindImport: 'Import',
   kindExport: 'Export',
   kindBulk: 'Bulk action',
+  kindDecision: 'Approval',
+  decided: 'Decided',
+  proposed: 'Proposed',
+  showProposals: 'Show the proposed changes',
+  whatHappens: 'What the change policy does with the columns',
+  columnsWritten: 'Written directly',
+  columnsProposed: 'Proposed for review',
+  columnsSkipped: 'Not imported, as only values can be proposed',
+  noNewRecords:
+    'Your changes must be proposed for review, so rows that would create a record are reported as errors.',
   kindUndo: 'Undo',
   changedByHand_one: '{{count, num}} changed value was set by hand · Review',
   changedByHand_other: '{{count, num}} changed values were set by hand · Review'

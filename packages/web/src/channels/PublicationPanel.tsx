@@ -41,6 +41,51 @@ const localTime = (iso: string) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
+/** Which delivery targets of the channel a release is sent to. */
+export const PublicationTargetsField = ({
+  channel,
+  locale,
+  selected,
+  onChange
+}: {
+  channel: string;
+  locale: string;
+  selected: readonly string[];
+  onChange: (targets: string[]) => void;
+}) => {
+  const workspace = useWorkspaceId();
+  const targets = useQuery({ ...deliveriesQuery(workspace, channel), enabled: channel !== '' });
+  const choices = targets.data?.filter(target => target.enabled && target.locale === locale) ?? [];
+  return (
+    <>
+      {targets.error && <p role="alert">{errorMessage(targets.error)}</p>}
+      <Field>
+        <FieldLabel>{t('channels.publicationTargets')}</FieldLabel>
+        <div className={styles.targets}>
+          {targets.data && choices.length === 0 && (
+            <p className={styles.noTargets}>{t('channels.publicationNoTargets')}</p>
+          )}
+          {choices.map(target => (
+            // A field of its own, or the label of the group would name the checkbox
+            <Field key={target.id}>
+              <Checkbox
+                checked={selected.includes(target.id)}
+                onCheckedChange={checked => {
+                  onChange(
+                    checked ? [...selected, target.id] : selected.filter(id => id !== target.id)
+                  );
+                }}
+              >
+                {target.name}
+              </Checkbox>
+            </Field>
+          ))}
+        </div>
+      </Field>
+    </>
+  );
+};
+
 export const PublicationOptionsFields = ({
   channel,
   locale,
@@ -52,12 +97,8 @@ export const PublicationOptionsFields = ({
   options: PublicationOptions;
   onChange: (options: PublicationOptions) => void;
 }) => {
-  const workspace = useWorkspaceId();
-  const targets = useQuery({ ...deliveriesQuery(workspace, channel), enabled: channel !== '' });
-  const choices = targets.data?.filter(target => target.enabled && target.locale === locale) ?? [];
   return (
     <>
-      {targets.error && <p role="alert">{errorMessage(targets.error)}</p>}
       <Field>
         <FieldLabel>{t('channels.publicationTiming')}</FieldLabel>
         <ChoiceSelect
@@ -98,30 +139,12 @@ export const PublicationOptionsFields = ({
           />
         </Field>
       )}
-      <Field>
-        <FieldLabel>{t('channels.publicationTargets')}</FieldLabel>
-        <div className={styles.targets}>
-          {targets.data && choices.length === 0 && (
-            <p className={styles.noTargets}>{t('channels.publicationNoTargets')}</p>
-          )}
-          {choices.map(target => (
-            // A field of its own, or the label of the group would name the checkbox
-            <Field key={target.id}>
-              <Checkbox
-                checked={options.targets.includes(target.id)}
-                onCheckedChange={checked => {
-                  const selected = checked
-                    ? [...options.targets, target.id]
-                    : options.targets.filter(id => id !== target.id);
-                  onChange({ ...options, targets: selected });
-                }}
-              >
-                {target.name}
-              </Checkbox>
-            </Field>
-          ))}
-        </div>
-      </Field>
+      <PublicationTargetsField
+        channel={channel}
+        locale={locale}
+        selected={options.targets}
+        onChange={targets => onChange({ ...options, targets })}
+      />
     </>
   );
 };

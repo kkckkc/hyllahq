@@ -250,6 +250,7 @@ export class PostgresJobsDatabase extends PostgresDatabaseBase implements JobsDa
         progress_changed = progress_changed + ${update.changed},
         progress_failed = progress_failed + ${update.failed},
         progress_unchanged = progress_unchanged + ${update.unchanged},
+        progress_proposed = progress_proposed + ${update.proposed},
         progress_total = CASE WHEN ${update.total !== undefined} THEN ${update.total ?? null}::int
           ELSE progress_total END,
         checkpoint = ${update.checkpoint == null ? null : this.json(update.checkpoint)}

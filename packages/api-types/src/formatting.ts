@@ -127,6 +127,8 @@ export const createFormatter = ({ ui_language, time_zone, format_locale }: Prefe
         Date.UTC(year, m - 1, day)
       );
     },
+    /** How many minutes the user's time zone is ahead of UTC at a moment. */
+    utcOffset: (value: DateValue) => Math.round(offsetAt(new Date(value).getTime()) / 60_000),
     dayKey,
     hour: (value: DateValue) => parts(value).hour,
     startOfDay,

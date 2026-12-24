@@ -41,6 +41,7 @@ const ProposalItem = ({
         onSuccess: ({ results }) => {
           const [result] = results;
           if (result?.status === 'failed') failed(result.error ?? '');
+          else if (result?.status === 'proposed') toasts.add({ title: t('ai.sentForApproval') });
           else toasts.add({ title: t(decision === 'accept' ? 'ai.accepted' : 'ai.rejected') });
         },
         onError: error => failed(errorMessage(error))
@@ -70,7 +71,11 @@ const ProposalItem = ({
             disabled={disabled || review.isPending}
             onClick={() => decide('accept')}
           >
-            {proposal.stale ? t('ai.acceptAnyway') : t('ai.accept')}
+            {proposal.must_propose
+              ? t('ai.propose')
+              : proposal.stale
+                ? t('ai.acceptAnyway')
+                : t('ai.accept')}
           </Button>
           <Button
             size="sm"

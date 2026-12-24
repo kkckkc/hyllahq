@@ -1,3 +1,4 @@
+import type { RecurringReason } from '@hyllahq/api-types/recurringContract';
 import type { SignalKind } from '@hyllahq/api-types/signalsContract';
 import type { MessageKey, Translator } from '../../i18n/translator';
 import { type BulkLabel, bulkLabelText } from '../bulkActions/bulkLabel';
@@ -8,6 +9,22 @@ import { type BulkLabel, bulkLabelText } from '../bulkActions/bulkLabel';
  */
 export type NotificationParams =
   | { type: 'change.submitted'; user: string | null; record: string; request: string }
+  | {
+      /** A bulk action or import proposed changes to many records. */
+      type: 'run.submitted';
+      user: string | null;
+      label: BulkLabel | string;
+      count: number;
+    }
+  | {
+      type: 'run.decided';
+      decision: 'approve' | 'reject';
+      user: string | null;
+      run: string;
+      count: number;
+      comment: string | null;
+    }
+  | { type: 'run.handled'; label: BulkLabel | string; done: number; failed: number }
   | {
       type: 'change.approved' | 'change.rejected';
       user: string | null;
@@ -37,11 +54,23 @@ export type NotificationParams =
       type: 'bulk.finished';
       label: BulkLabel | string;
       changed: number;
+      /** Left out by notifications from before runs proposed */
+      proposed?: number;
       skipped: number;
       failed: number;
     }
   | { type: 'bulk.stopped'; label: BulkLabel | string }
   | { type: 'release.rollback'; outcome: 'published' | 'partial' | 'failed' }
+  | { type: 'release.approval'; release: string; channel: string; products: number }
+  | {
+      type: 'recurring.finished';
+      name: string;
+      outcome: 'published' | 'partial' | 'skipped';
+      reason: RecurringReason | null;
+      sent: number;
+      held_back: number;
+    }
+  | { type: 'recurring.failed'; name: string; reason: RecurringReason; paused: boolean }
   | { type: 'job.failed'; job: string }
   | { type: 'channel.rejected'; channel: string; count: number }
   | {
@@ -51,6 +80,8 @@ export type NotificationParams =
       channel: string;
       kind: SignalKind;
       value: number | string;
+      /** The value before, when the alert is about a change. */
+      previous?: number;
       /** How many records crossed in one report. */
       count: number;
     }
@@ -79,6 +110,7 @@ const JOB_NAMES: Record<string, MessageKey> = {
   'delivery.channel': 'job.delivery',
   'release.capture': 'job.release',
   'release.publication': 'job.release',
+  'recurring.run': 'job.recurring',
   'workspace-publication.capture': 'job.workspacePublication',
   'workspace-publication.apply': 'job.workspacePublication',
   connector_run: 'job.connector',
@@ -105,6 +137,33 @@ export const notificationText = (
           record: params.record
         }),
         body: params.request
+      };
+    case 'run.submitted':
+      return {
+        title: t('notification.runProposed', {
+          user: params.user ?? t('notification.someone'),
+          count: params.count
+        }),
+        body: labelText(params.label, translator)
+      };
+    case 'run.decided':
+      return {
+        title: t(
+          params.decision === 'approve' ? 'notification.runApproved' : 'notification.runRejected',
+          { user: params.user ?? t('notification.approver'), count: params.count }
+        ),
+        body: params.comment ? `${params.run}: ${params.comment}` : params.run
+      };
+    case 'run.handled':
+      return {
+        title: t('notification.bulkFinished', {
+          label: labelText(params.label, translator),
+          parts: [
+            t('notification.runDone', { count: params.done }),
+            ...(params.failed > 0 ? [t('notification.runNotDone', { count: params.failed })] : [])
+          ].join(', ')
+        }),
+        body: t('notification.runHandledBody')
       };
     case 'change.approved':
     case 'change.rejected':
@@ -192,6 +251,9 @@ export const notificationText = (
           label: labelText(params.label, translator),
           parts: [
             t('notification.bulkChanged', { count: params.changed }),
+            ...(params.proposed
+              ? [t('notification.bulkProposed', { count: params.proposed })]
+              : []),
             ...(params.skipped > 0
               ? [t('notification.bulkSkipped', { count: params.skipped })]
               : []),
@@ -214,26 +276,32 @@ export const notificationText = (
       };
     case 'signal.alert': {
       const kind = t(`notification.signalKind_${params.kind}`);
-      const value =
-        typeof params.value === 'string'
-          ? t(`notification.signalStatus_${params.value}` as MessageKey)
+      const valueText = (value: number | string) =>
+        typeof value === 'string'
+          ? t(`notification.signalStatus_${value}` as MessageKey)
           : params.kind === 'return_rate'
-            ? `${format.number(params.value * 100)} %`
-            : format.number(params.value);
+            ? `${format.number(value * 100)} %`
+            : format.number(value);
+      const one = {
+        record: params.record,
+        channel: params.channel,
+        kind,
+        value: valueText(params.value)
+      };
+      const title = () => {
+        if (params.count > 1) {
+          return t('notification.signalAlertMany', {
+            channel: params.channel,
+            kind,
+            count: params.count
+          });
+        }
+        return params.previous === undefined
+          ? t('notification.signalAlert', one)
+          : t('notification.signalAlertChange', { ...one, previous: valueText(params.previous) });
+      };
       return {
-        title:
-          params.count > 1
-            ? t('notification.signalAlertMany', {
-                channel: params.channel,
-                kind,
-                count: params.count
-              })
-            : t('notification.signalAlert', {
-                record: params.record,
-                channel: params.channel,
-                kind,
-                value
-              }),
+        title: title(),
         body: t(
           params.count > 1 ? 'notification.signalAlertManyBody' : 'notification.signalAlertBody'
         )
@@ -266,6 +334,35 @@ export const notificationText = (
       return {
         title: t('notification.rollbackTitle'),
         body: t(`notification.rollback_${params.outcome}`)
+      };
+    case 'release.approval':
+      return {
+        title: t('notification.releaseApproval', {
+          release: params.release,
+          channel: params.channel
+        }),
+        body: t('notification.releaseApprovalBody', { count: params.products })
+      };
+    case 'recurring.finished':
+      return {
+        title: t(`notification.recurring_${params.outcome}`, { name: params.name }),
+        body:
+          params.reason === null
+            ? [
+                t('notification.recurringSent', { count: params.sent }),
+                ...(params.held_back > 0
+                  ? [t('notification.recurringHeldBack', { count: params.held_back })]
+                  : [])
+              ].join(' ')
+            : t(`notification.recurringReason_${params.reason}`)
+      };
+    case 'recurring.failed':
+      return {
+        title: t(
+          params.paused ? 'notification.recurring_paused' : 'notification.recurring_failed',
+          { name: params.name }
+        ),
+        body: t(`notification.recurringReason_${params.reason}`)
       };
     case 'bulk.stopped':
       return {

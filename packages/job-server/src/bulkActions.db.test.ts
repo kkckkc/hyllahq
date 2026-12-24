@@ -7,6 +7,7 @@ import { loadServerConfig } from '@hyllahq/server/config';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
+import { PermanentJobError } from '@hyllahq/server/domain/jobs/jobRetry';
 import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJobs';
 import type { AnyJobDefinition } from '@hyllahq/server/domain/jobs/jobDefinition';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -41,7 +42,14 @@ type Run = {
   id: string;
   status: string;
   name: string;
-  progress: { total: number; done: number; changed: number; failed: number; unchanged: number };
+  progress: {
+    total: number;
+    done: number;
+    changed: number;
+    failed: number;
+    unchanged: number;
+    proposed: number;
+  };
   can_undo: boolean;
   can_resume: boolean;
   undo_of: string | null;
@@ -719,7 +727,15 @@ describe('concurrent resume and undo', () => {
           id,
           leaseToken,
           at,
-          { total: 2, done: 1, changed: 1, failed: 0, unchanged: 0, checkpoint: { index: 1 } },
+          {
+            total: 2,
+            done: 1,
+            changed: 1,
+            failed: 0,
+            unchanged: 0,
+            proposed: 0,
+            checkpoint: { index: 1 }
+          },
           []
         );
         await tx.jobs.settleRun(id, leaseToken, at, { status: stopped });
@@ -804,4 +820,270 @@ describe('concurrent resume and undo', () => {
       }
     }
   );
+});
+
+describe('proposals the change policy requires', () => {
+  type Requests = {
+    total: number;
+    items: { id: string; job_run_id: string; status: string; entity: { id: string } }[];
+  };
+  let pricing: string;
+  let priceNote: string;
+  let approver: string;
+  let editor: string;
+  let editorId: string;
+
+  const person = async (username: string, role: string) => {
+    const user = await db.auth.createUser({
+      id: randomUUID(),
+      username,
+      email: null,
+      display_name: username,
+      auth_provider: 'local',
+      password_hash: await argon2PasswordHasher.hash(password),
+      is_active: true,
+      is_admin: false,
+      created_at: now,
+      updated_at: now
+    });
+    await db.workspaces.setMemberRoles('default', user.id, [role], now);
+    return user.id;
+  };
+  const setPolicy = (policy: Body) =>
+    json(
+      call('PUT', `${base}/change-policy`, {
+        role_ids: [],
+        user_ids: [],
+        attribute_group_ids: [],
+        ...policy
+      })
+    );
+  const requests = (query = '', as = cookie) =>
+    json<Requests>(call('GET', `${base}/change-requests${query}`, undefined, as));
+  const decide = async (id: string, body: Body, as = approver) => {
+    const started = await json<Run>(
+      call('POST', `${base}/change-requests/runs/${id}/decision`, body, as)
+    );
+    await runJobs();
+    return json<Run>(call('GET', `${base}/transfers/runs/${started.id}`, undefined, as));
+  };
+  const titles = async (as: string) =>
+    (
+      await json<{ items: { title: string; kind: string }[] }>(
+        call('GET', `${base}/notifications`, undefined, as)
+      )
+    ).items.map(({ kind, title }) => `${kind}: ${title}`);
+  const replaceX = () => ({
+    type: 'find_replace',
+    attribute_ids: [season, priceNote],
+    find: 'x',
+    replace: 'y'
+  });
+
+  beforeEach(async () => {
+    const [general] = await db.attributes.listGroups('default');
+    pricing = (
+      await json<{ id: string }>(
+        call('POST', `${base}/attribute-groups`, { code: 'pricing', label: 'Pricing' })
+      )
+    ).id;
+    await db.entities.setEntityTypeGroups('default', typeId, [general!.id, pricing]);
+    priceNote = (
+      await json<{ id: string }>(
+        call('POST', `${base}/attributes`, {
+          code: 'price_note',
+          label: 'Price note',
+          type: 'text',
+          config: {},
+          group_ids: [pricing]
+        })
+      )
+    ).id;
+    const role = await json<{ id: string }>(
+      call('POST', `${base}/roles`, {
+        label: 'Approver',
+        capabilities: ['workspace.view', 'data.view', 'data.edit', 'data.approve']
+      })
+    );
+    await person('approver', role.id);
+    approver = await login('approver');
+    editorId = await person('editor', 'editor');
+    editor = await login('editor');
+  });
+
+  it('writes what is not covered and proposes the rest, as the preview said', async () => {
+    for (const record of [boot, hat]) {
+      await setValue(record, season, 'x1');
+      await setValue(record, priceNote, 'x2');
+    }
+    await setPolicy({ attribute_group_ids: [pricing] });
+
+    const rehearsed = await preview(replaceX(), [boot, hat], editor);
+    expect(rehearsed).toMatchObject({
+      records: 2,
+      values: 2,
+      proposed_records: 2,
+      proposed_values: 2,
+      failed: 0,
+      skipped: {}
+    });
+    expect(rehearsed.samples).toContainEqual(
+      expect.objectContaining({ entity_id: boot, attribute_id: priceNote, proposed: true })
+    );
+
+    const done = await apply(replaceX(), [boot, hat], editor);
+    expect(done).toMatchObject({
+      status: 'succeeded',
+      progress: { done: 2, changed: 2, proposed: 2, failed: 0, unchanged: 0 }
+    });
+    expect(await own(boot, season)).toBe('y1');
+    expect(await own(boot, priceNote)).toBe('x2');
+    const waiting = await requests(`?job_run_id=${done.id}&awaiting_me=true`, approver);
+    expect(waiting.items.map(({ entity }) => entity.id).sort()).toEqual([boot, hat].sort());
+    // Listed as one run, not as a request for each record
+    expect((await requests('?awaiting_me=true&without_runs=true', approver)).total).toBe(0);
+    expect(
+      await json(call('GET', `${base}/change-requests/runs`, undefined, approver))
+    ).toMatchObject([{ job_run_id: done.id, pending: 2, author: { id: editorId } }]);
+    expect((await titles(approver)).filter(title => title.startsWith('change.submitted'))).toEqual([
+      'change.submitted: editor proposed changes to 2 records'
+    ]);
+  });
+
+  it('proposes everything for a named user, and leaves out what would not change', async () => {
+    await setValue(hat, season, 'SS27');
+    await setPolicy({ user_ids: [editorId] });
+    const done = await apply(setSeason('SS27'), [boot, hat], editor);
+    expect(done.progress).toMatchObject({ changed: 0, proposed: 1, unchanged: 1, failed: 0 });
+    expect(await own(boot, season)).toBeUndefined();
+    expect((await requests(`?job_run_id=${done.id}`)).items.map(r => r.entity.id)).toEqual([boot]);
+  });
+
+  it('approves a run together, leaving what changed since to be reviewed', async () => {
+    await setPolicy({ user_ids: [editorId] });
+    const done = await apply(setSeason('SS27'), [boot, hat], editor);
+    await setValue(hat, season, 'Other');
+
+    const decided = await decide(done.id, { decision: 'approve' });
+    expect(decided).toMatchObject({
+      status: 'succeeded',
+      progress: { done: 2, changed: 1, failed: 1 }
+    });
+    expect(await own(boot, season)).toBe('SS27');
+    expect(await own(hat, season)).toBe('Other');
+    const left = await requests(`?job_run_id=${done.id}&status=pending`);
+    expect(left.items.map(({ entity }) => entity.id)).toEqual([hat]);
+    expect((await titles(editor)).filter(title => title.startsWith('change.'))).toEqual([
+      'change.approved: approver approved your changes to 1 record'
+    ]);
+  });
+
+  it('rejects a run with a comment, and only for those who may approve', async () => {
+    await setPolicy({ user_ids: [editorId] });
+    const done = await apply(setSeason('SS27'), [boot, hat], editor);
+    const path = `${base}/change-requests/runs/${done.id}/decision`;
+    expect((await call('POST', path, { decision: 'approve' }, editor)).status).toBe(403);
+    expect((await call('POST', path, { decision: 'reject' }, approver)).status).toBe(400);
+
+    const decided = await decide(done.id, { decision: 'reject', comment: 'Wrong season' });
+    expect(decided.progress).toMatchObject({ changed: 2, failed: 0 });
+    expect((await requests(`?job_run_id=${done.id}&status=rejected`)).total).toBe(2);
+    expect(await own(boot, season)).toBeUndefined();
+    expect((await call('POST', path, { decision: 'approve' }, approver)).status).toBe(404);
+  });
+
+  it('decides only what an approver of some catalogs may approve', async () => {
+    const role = (await db.workspaces.listRoles('default')).find(r => r.label === 'Approver')!;
+    const id = await person('swede', role.id);
+    await db.workspaces.setMemberGrants(
+      'default',
+      id,
+      [
+        { role_id: 'viewer', catalogs: [], locales: [], attribute_groups: [] },
+        { role_id: role.id, catalogs: ['se'], locales: [], attribute_groups: [] }
+      ],
+      now
+    );
+    const swede = await login('swede');
+    await setPolicy({ user_ids: [editorId] });
+    const done = await apply(
+      { type: 'set', attribute_id: description, catalog: 'se', value: 'Swedish' },
+      [boot, hat],
+      editor
+    );
+
+    const decided = await decide(done.id, { decision: 'approve' }, swede);
+    expect(decided.progress).toMatchObject({ done: 1, changed: 1 });
+    expect(await own(boot, description, '', '', 'se')).toBe('Swedish');
+    expect(await own(hat, description, '', '', 'se')).toBeUndefined();
+  });
+
+  it('does not decide a run that is still going', async () => {
+    await setPolicy({ user_ids: [editorId] });
+    const started = await json<Run>(
+      call(
+        'POST',
+        `${base}/bulk-actions`,
+        { selection: selection([boot]), action: setSeason('SS27') },
+        editor
+      )
+    );
+    const response = await call(
+      'POST',
+      `${base}/change-requests/runs/${started.id}/decision`,
+      { decision: 'approve' },
+      approver
+    );
+    expect(response.status).toBe(409);
+  });
+
+  it('withdraws what waits when it is undone', async () => {
+    await setPolicy({ user_ids: [editorId] });
+    const done = await apply(setSeason('SS27'), [boot, hat], editor);
+    expect(done.can_undo).toBe(true);
+    const undone = await undo(done.id);
+    expect(undone).toMatchObject({ status: 'succeeded', progress: { total: 2, changed: 2 } });
+    expect((await requests(`?job_run_id=${done.id}&status=withdrawn`)).total).toBe(2);
+  });
+
+  it('proposes once for each record when a stopped run is resumed', async () => {
+    await setPolicy({ user_ids: [editorId] });
+    const started = await json<Run>(
+      call(
+        'POST',
+        `${base}/bulk-actions`,
+        { selection: selection([boot, hat]), action: setSeason('SS27') },
+        editor
+      )
+    );
+    // Stops the first attempt once its first chunk is saved
+    const [bulk, ...rest] = createBulkActionJobs(db);
+    await runJobs([
+      {
+        ...bulk!,
+        handler: async context => {
+          let chunks = 0;
+          return bulk!.handler({
+            ...context,
+            commitChunk: async work => {
+              await context.commitChunk(work);
+              if (++chunks === 2) throw new PermanentJobError('Stopped');
+            }
+          });
+        }
+      },
+      ...rest
+    ]);
+    const stopped = await db.jobs.getRun(started.id);
+    expect(stopped).toMatchObject({ status: 'failed', progress_proposed: 2 });
+    // Those who may approve hear of what waits although the run stopped
+    expect((await titles(approver)).filter(title => title.startsWith('change.submitted'))).toEqual([
+      'change.submitted: editor proposed changes to 2 records'
+    ]);
+
+    await db.core.transaction(tx => tx.jobs.resumeRun(started.id, new Date()));
+    await runJobs();
+    expect((await run(started.id)).status).toBe('succeeded');
+    expect((await requests(`?job_run_id=${started.id}`)).total).toBe(2);
+  });
 });

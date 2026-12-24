@@ -364,6 +364,23 @@ describe('anomalies', () => {
     ]);
   });
 
+  it('keeps a proposed fix of the model as an AI value once approved', async () => {
+    await contradiction({ value: 'Red' });
+    const editor = await member('editor', []);
+    await json('PUT', '/change-policy', {
+      role_ids: ['editor'],
+      user_ids: [],
+      attribute_group_ids: []
+    });
+    expect(await apply(['contradiction'], editor)).toMatchObject([{ status: 'proposed' }]);
+    const [request] = await db.changeRequests.listOpen('default', [products[1]!]);
+    await json('POST', `/change-requests/${request!.id}/approve`, {});
+    expect(await shown(products[1]!, colour)).toMatchObject({
+      value: 'Red',
+      provenance: { source: 'ai:llm' }
+    });
+  });
+
   it('tells and applies nothing that comes from what the user may not see', async () => {
     await json('POST', '/catalogs', { code: 'retail', label: 'Retail' });
     for (const id of products) await db.catalogs.addToCatalog('default', id, 'retail', now);

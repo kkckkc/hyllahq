@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createJobServer } from '../../../job-server/src/worker';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
+import { createRecurringJob } from '../../../server/src/domain/recurring/recurringJob';
 import { createPublicationApplyJob } from '../../../server/src/domain/workspacePublications/applyPublicationJob';
 import { createPublicationCaptureJob } from '../../../server/src/domain/workspacePublications/publicationCaptureJob';
 import { createFsStorage } from '../../../server/src/storage/fsStorage';
@@ -9,11 +10,15 @@ import { e2eEnv } from '../support/env';
 const IMAGE =
   'iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAACXBIWXMAAAPoAAAD6AG1e1JrAAAARUlEQVRYhe3YsQkAMAwDwd9/Ng2VHdykOXBvELYeqdWXyeJIPceVd4qBjGUGEsFisBgsDhaDxWBxsCgtJpinipjypbMGD4yM+z0gokmtAAAAAElFTkSuQmCC';
 
+/** The list of what is repeated looks for news every five seconds. */
+const SLOW = { timeout: 20_000 };
+
 const runJobs = async () => {
   const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
   const server = createJobServer({
     db,
     definitions: [
+      createRecurringJob(db),
       createPublicationCaptureJob(db),
       createPublicationApplyJob(db, createFsStorage(e2eEnv['STORAGE_FS_PATH']!))
     ],
@@ -291,4 +296,28 @@ test('publishes what matches a search, and shows its criteria', async ({ page })
   await expect(preview.getByText(/New since the last version: [1-9]/)).toBeVisible();
   await expect(preview.getByText('Changed since the last version: 0')).toBeVisible();
   await preview.getByRole('button', { name: 'Cancel' }).click();
+
+  await publication.getByRole('button', { name: 'Publish on a schedule' }).click();
+  const schedule = page.getByRole('dialog', { name: 'Publish on a schedule' });
+  await schedule.getByLabel('Time', { exact: true }).fill('06:15');
+  await schedule.getByRole('button', { name: 'Save schedule' }).click();
+  await expect(schedule).toBeHidden();
+  await expect(publication.getByText('Every day at 06:15')).toBeVisible();
+  await publication.getByRole('button', { name: 'Run now' }).click();
+  await expect
+    .poll(async () => {
+      await runJobs();
+      return publication.getByText(/· Published/).count();
+    }, SLOW)
+    .toBe(1);
+  await expect(publication.getByRole('cell', { name: 'Ready' })).toBeVisible();
+  await publication.getByRole('button', { name: 'Run now' }).click();
+  await expect
+    .poll(async () => {
+      await runJobs();
+      return publication.getByText(/Skipped: Nothing changed since the previous run/).count();
+    }, SLOW)
+    .toBe(1);
+  await publication.getByRole('button', { name: 'Pause' }).click();
+  await expect(publication.getByText('Paused', { exact: true })).toBeVisible();
 });

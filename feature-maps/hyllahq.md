@@ -140,8 +140,8 @@
     - @id:hh.access.require-proposals
       Workspace managers can require proposals: people and roles they choose propose changes for review instead of
       saving them, and values of chosen attribute groups are proposed by everyone. The editor shows Propose instead of
-      Save, the API and background runs such as imports and bulk actions refuse direct writes, approvals are not
-      affected, and changes to the policy are recorded in the audit log. A policy cannot leave the workspace without
+      Save, bulk actions, imports and accepted AI suggestions propose the covered values and write the rest, the API
+      refuses other direct writes, approvals are not affected, and changes to the policy are recorded in the audit log. A policy cannot leave the workspace without
       someone who can approve.
 
     - @id:hh.access.service-accounts
@@ -251,17 +251,19 @@
 
     - @id:hh.model.rules
       Administrators can define rules that set a default value, copy a value between attributes, languages or
-      channels, build a text from other values with a template, or calculate a number or measurement. A rule applies
-      to one entity type, optionally to some of its families. It writes only where there is no other value, or keeps
-      in step with its source; a value set by hand wins. Rules build on each other, and records that already exist are
-      updated in the background when a rule is added, changed, turned off or deleted. Values a rule writes are marked
-      with the rule, and rules are copied between workspaces with the data model.
+      channels, build a text from other values with a template, or calculate a number, measurement or price. A rule
+      applies to one entity type, optionally to some of its families. It writes only where there is no other value, or
+      keeps in step with its source; a value set by hand wins. Rules build on each other, and records that already
+      exist are updated in the background when a rule is added, changed, turned off or deleted. Values a rule writes
+      are marked with the rule, and rules are copied between workspaces with the data model.
       - @id:hh.model.rules.calculated
-        A rule can work out a number or a measurement from number, measurement and price values with a formula: + - * /,
-        parentheses and round, floor, ceil, abs, min and max. A measurement can be read in any unit of its family, a
-        price in one currency, and the result is rounded to the decimals of the attribute. Where a record has no
-        value to read, divides by zero or gets a result the attribute refuses, the rule writes nothing there, and the
-        background run lists the record with the reason.
+        A rule can work out a number, a measurement or a price from number, measurement and price values with a
+        formula: + - * /, parentheses and round, floor, ceil, abs, min and max. A measurement can be read in any unit
+        of its family, a price in one currency, and the result is rounded to the decimals of the attribute. A price is
+        written in one currency chosen on the rule, with that currency's decimals; a rule with a currency the
+        attribute does not accept is refused when saved. Where a record has no value to read, divides by zero or gets
+        a result the attribute refuses, the rule writes nothing there, and the background run lists the record with
+        the reason.
       - @id:hh.model.rules.conditions
         A rule can be limited to records where attributes equal a value, are empty or are not empty; all its
         conditions must hold. A record that stops matching loses the value the rule wrote. Rules whose conditions
@@ -670,9 +672,11 @@
       chosen in the list's header or the grid. Set value either replaces existing values or sets only where no value
       shows, so records that display one through a locale or channel fallback are skipped. A preview shows sample
       values before and after and what is skipped, such as values owned by another source. The change runs as a
-      background job that tells the user in their inbox when it is done.
+      background job that tells the user in their inbox when it is done. Values the change policy covers (see
+      hh.access.require-proposals) are proposed for review instead; the preview and the finished job show how many.
       - @id:hh.catalog.bulk-actions.undo
         All changes of one bulk action can be reviewed together and undone for as long as the job is retained.
+        What the action proposed and still waits for approval is withdrawn.
         Undo keeps later edits to each value, even when an edit returns it to what the bulk action wrote.
         When Resume and Undo are requested together for a failed or cancelled run, one request succeeds and the
         other reports a conflict.
@@ -707,9 +711,13 @@
       the approver and any API token used. The request keeps the approval attribution even when no values change.
       A value set by hand that changed since it was proposed is flagged and needs an explicit overwrite. Approvers
       are told of submitted requests and authors of decisions in the inbox.
-      Users can also propose category assignments, relations, asset links (including roles, order, visibility,
-      channels and localized alt text), catalog membership and external identifiers. Edits across tabs can be
-      saved or proposed together. The review shows automatic replacements and stale structural requests must be refreshed and resubmitted by their author.
+      - @id:hh.catalog.change-approval.runs
+        What a bulk action or import proposed is listed as one entry on the Changes page and announced once to each
+        approver. They review its requests one by one, or approve or reject all of them as a background job. Requests
+        whose values changed since stay waiting and are reported.
+        Users can also propose category assignments, relations, asset links (including roles, order, visibility,
+        channels and localized alt text), catalog membership and external identifiers. Edits across tabs can be
+        saved or proposed together. The review shows automatic replacements and stale structural requests must be refreshed and resubmitted by their author.
 
     - @id:hh.catalog.change-history
       Changes to records are kept, including after a record is deleted.
@@ -936,7 +944,8 @@
       Suggestions are accepted or rejected on the record page, or many at once in the AI suggestions
       view of the Changes page. Accepting replaces a value set by hand or by an earlier suggestion,
       and is refused if the value has changed since unless the user says to replace it anyway, or if
-      a rule or import with precedence holds it.
+      a rule or import with precedence holds it. A value the change policy covers is sent for approval instead, and
+      keeps its AI origin when approved.
     - @id:hh.ai.provenance
       A value from a suggestion shows that it came from AI, who accepted it, the model and what the
       model was given; so does a suggested category or family, before and after it is decided.
@@ -1040,7 +1049,8 @@
       in the command palette. A notification is marked read when it is opened, and links to what it is about.
     - @id:hh.notifications.preferences
       On their Account page, users choose per workspace and kind of event whether they are told in the app, by email or
-      both. Besides mentions, replies, reviews and saved views, they are told when a job they started fails and
+      both. Besides mentions, replies, reviews and saved views, they are told when a job they started fails, when a
+      recurring release or publication of theirs is published, skipped or fails, and
       when a channel they watch rejects records or a product does worse in a channel they have been chosen to hear about (see `hh.integration.channel-signal-alerts`).
     - @id:hh.notifications.email
       When email is set up, notifications are emailed in the reader's language with a link to the inbox; by default
@@ -1089,6 +1099,13 @@
       missing categories. Publishing again leaves relations, placements and content added there in place.
       Family changes and variant moves carry over while preserving structural choices made locally. Both previews
       name structural changes, and failed changes are reported per record.
+
+    - @id:hh.catalogs.recurring-publications
+      A workspace publication can make new versions on a schedule, set on its card: every day, on chosen weekdays or at
+      an interval. A run is skipped when nothing changed since the last version, unless it is set to run anyway, and
+      fails visibly when the other workspace has declined or disconnected. Versions are applied automatically or wait,
+      as the receiving workspace has chosen. Pausing, ownership, run history and notifications work as for recurring
+      releases (see `hh.integration.recurring-releases`).
 
   - @id:hh.suppliers
     Outside suppliers deliver and correct product data themselves in a limited portal.
@@ -1150,7 +1167,8 @@
       article is a record with the fields it names (article number, descriptions, EAN, manufacturer, price, image and
       document links). An article's ETIM class is placed in the ETIM tree and gives the record the class's family, and
       its ETIM features fill the attributes made when the class was activated; features without an attribute are
-      reported. Articles marked delete are skipped. @status:partial
+      reported. Articles marked delete are skipped. Values the change policy covers are proposed for review, as in
+      hh.integration.csv-import. @status:partial
 
     - @id:hh.integration.gdsn-exchange @status:partial
       A delivery target can send a channel's records to a GDSN data pool as GS1 XML 3.1, with their GPC
@@ -1266,9 +1284,22 @@
       publishers can fix or exclude products. Each selected target sends its eligible part of the frozen export.
       Release details show deliveries and a comparison with the previous published snapshot for the channel and locale.
 
+    - @id:hh.integration.recurring-releases
+      When creating a release that is delivered, administrators can choose to repeat it every day, on chosen weekdays or
+      at an interval of at least five minutes. Each run finds the records that match then and makes an ordinary
+      release, which is delivered to the chosen targets; products with blockers are held back and reported. A run is
+      skipped when nothing matches or can be sent, while the previous release is still being delivered, and when
+      nothing changed since the previous run, unless it is set to run anyway. A release still waiting for sign-off is
+      replaced by the next run when something changed. The channel's releases have a list of the recurring ones with
+      the next run and every earlier outcome, where they can be edited, paused, resumed, run at once or deleted.
+      Times are entered in the user's time zone and kept in UTC. Runs act as whoever saved the schedule last; when
+      that person may no longer publish, it is paused and workspace administrators are told. The owner and those who
+      watch the channel are told in their inbox when a run is published, skipped or fails.
+
     - @id:hh.integration.release-signoff
       A workspace policy can require another member with a designated role to approve the frozen export and its
-      delivery plan, for every release or above a product count. The release records who approved it and when.
+      delivery plan, for every release or above a product count. The release records who approved it and when. Members
+      who may approve are told in their inbox when a recurring release waits for them.
 
     - @id:hh.integration.release-rollback [partial]
       Administrators can roll back a published release for one channel and locale. They choose the products and
@@ -1299,10 +1330,11 @@
 
     - @id:hh.integration.channel-signal-alerts
       Administrators set alerts per channel: a signal, optionally one market, the point where it counts as a problem
-      (a value past a threshold, or listing statuses) and the people to tell. When a record's latest signal crosses
-      into the problem, they are told in the inbox, with a link to the record's Signals tab. A record is told about
-      once, and again only after it has recovered and crossed anew; many records crossing in one report give one
-      notification. Alerts can be paused.
+      (a value past a threshold, a drop by a percentage or a number of search rank places from the previous value, or
+      listing statuses) and the people to tell. When a record's latest signal crosses into the problem, they are told
+      in the inbox, with a link to the record's Signals tab and, for a drop, the value before. A record is told about
+      once, and again only after it has recovered (after a drop, come back within the limit of the value before it)
+      and crossed anew; many records crossing in one report give one notification. Alerts can be paused.
 
     - @id:hh.integration.external-identifiers
       Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system. Only the
@@ -1319,7 +1351,9 @@
       by an external identifier and import the values as a background job. Each row becomes one version in the record's
       history with the source `import`; empty cells and unchanged values are skipped, values set by hand are kept, and
       rows that fail are reported per record without stopping the rest. Progress shows the rows changed, unchanged and
-      failed.
+      failed. Values the change policy covers are proposed for review as values of the source, which the user sees per
+      column before starting; a user who must propose everything creates no records and sets no categories, relations
+      or assets by import.
 
     - @id:hh.integration.import-sources
       Users can save the mapping of an upstream system as an import source, reuse it for later files, and write its values

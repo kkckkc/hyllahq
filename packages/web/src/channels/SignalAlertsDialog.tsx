@@ -36,7 +36,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
-import { formatSignal, kindLabel, statusLabel } from '../catalog/signalFormat';
+import { kindLabel, statusLabel } from '../catalog/signalFormat';
 import { t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -46,17 +46,39 @@ import {
   signalAlertsQuery,
   useSignalAlertMutations
 } from './signalAlertQueries';
+import { describeCondition } from './signalAlertText';
 
 /** A return rate is entered as a percentage and kept as a share. */
 const toStored = (kind: SignalKind, entered: number) =>
   kind === 'return_rate' ? entered / 100 : entered;
 
-const describeCondition = (kind: SignalKind, condition: SignalAlertCondition) =>
-  condition.type === 'statuses'
-    ? t('signals.alertWhenStatus', { statuses: condition.statuses.map(statusLabel).join(', ') })
-    : t(isHigherWorse(kind) ? 'signals.alertWhenAbove' : 'signals.alertWhenBelow', {
-        value: formatSignal(kind, condition.value)
-      });
+/** What the number entered for an alert is: a value, or a change from the previous value. */
+type Comparison = 'value' | 'percent' | 'places';
+
+const numberCondition = (
+  kind: SignalKind,
+  comparison: Comparison,
+  entered: number
+): SignalAlertCondition => {
+  switch (comparison) {
+    case 'value':
+      return { type: 'threshold', value: toStored(kind, entered) };
+    case 'percent':
+      return { type: 'drop_percent', percent: entered };
+    case 'places':
+      return { type: 'drop_places', places: entered };
+  }
+};
+
+const numberLabel = (kind: SignalKind, comparison: Comparison) => {
+  if (comparison === 'places') return t('signals.alertFallsBy');
+  if (comparison === 'percent') {
+    if (kind === 'search_rank') return t('signals.alertWorsensBy');
+    return t(isHigherWorse(kind) ? 'signals.alertRisesBy' : 'signals.alertDropsBy');
+  }
+  if (kind === 'return_rate') return t('signals.alertAboveRate');
+  return t(isHigherWorse(kind) ? 'signals.alertAbove' : 'signals.alertBelow');
+};
 
 const toggled = <T,>(list: readonly T[], item: T, on: boolean) =>
   on ? [...list, item] : list.filter(candidate => candidate !== item);
@@ -76,12 +98,19 @@ export const SignalAlertsDialog = ({
 
   const [kind, setKind] = useState<SignalKind>('rating');
   const [locale, setLocale] = useState('');
+  const [comparison, setComparison] = useState<Comparison>('value');
   const [threshold, setThreshold] = useState('');
   const [statuses, setStatuses] = useState<ListingStatus[]>(['suppressed']);
   const [users, setUsers] = useState<string[]>([]);
 
   const isStatus = kind === 'listing_status';
-  const ready = users.length > 0 && (isStatus ? statuses.length > 0 : threshold.trim() !== '');
+  const numberReady = threshold.trim() !== '' && (comparison === 'value' || Number(threshold) > 0);
+  const ready = users.length > 0 && (isStatus ? statuses.length > 0 : numberReady);
+  const compareBy = (next: Comparison) => {
+    setComparison(next);
+    // The number entered was of another unit
+    setThreshold('');
+  };
   const failure = rules.error ?? recipients.error ?? create.error ?? update.error ?? remove.error;
   const nameOf = (id: string) =>
     recipients.data?.find(person => person.id === id)?.display_name ?? id;
@@ -165,7 +194,7 @@ export const SignalAlertsDialog = ({
                 locale: locale === '' ? null : locale,
                 condition: isStatus
                   ? { type: 'statuses', statuses }
-                  : { type: 'threshold', value: toStored(kind, Number(threshold)) },
+                  : numberCondition(kind, comparison, Number(threshold)),
                 user_ids: users,
                 enabled: true
               },
@@ -179,7 +208,11 @@ export const SignalAlertsDialog = ({
               <select
                 className={styles.select}
                 value={kind}
-                onChange={event => setKind(event.target.value as SignalKind)}
+                onChange={event => {
+                  const next = event.target.value as SignalKind;
+                  setKind(next);
+                  if (comparison === 'places' && next !== 'search_rank') compareBy('value');
+                }}
               >
                 {SIGNAL_KINDS.map(option => (
                   <option key={option} value={option}>
@@ -217,19 +250,33 @@ export const SignalAlertsDialog = ({
                 ))}
               </Field>
             ) : (
-              <Field>
-                <FieldLabel>
-                  {kind === 'return_rate'
-                    ? t('signals.alertAboveRate')
-                    : t(isHigherWorse(kind) ? 'signals.alertAbove' : 'signals.alertBelow')}
-                </FieldLabel>
-                <Input
-                  type="number"
-                  step="any"
-                  value={threshold}
-                  onChange={event => setThreshold(event.target.value)}
-                />
-              </Field>
+              <>
+                <Field>
+                  <FieldLabel>{t('signals.alertCompare')}</FieldLabel>
+                  <select
+                    className={styles.select}
+                    value={comparison}
+                    onChange={event => compareBy(event.target.value as Comparison)}
+                  >
+                    <option value="value">{t('signals.alertCompareValue')}</option>
+                    <option value="percent">{t('signals.alertComparePercent')}</option>
+                    {kind === 'search_rank' && (
+                      <option value="places">{t('signals.alertComparePlaces')}</option>
+                    )}
+                  </select>
+                </Field>
+                <Field>
+                  <FieldLabel>{numberLabel(kind, comparison)}</FieldLabel>
+                  <Input
+                    type="number"
+                    step={comparison === 'places' ? 1 : 'any'}
+                    min={comparison === 'value' ? undefined : comparison === 'places' ? 1 : 0}
+                    max={comparison === 'percent' && !isHigherWorse(kind) ? 100 : undefined}
+                    value={threshold}
+                    onChange={event => setThreshold(event.target.value)}
+                  />
+                </Field>
+              </>
             )}
             <Field>
               <FieldLabel>{t('signals.alertWho')}</FieldLabel>

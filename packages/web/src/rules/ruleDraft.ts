@@ -39,6 +39,8 @@ export type RuleDraft = {
   fromChannel: string;
   template: string;
   formula: string;
+  /** What a calculation writes a price in */
+  currency: string;
 };
 
 export const emptyDraft: RuleDraft = {
@@ -58,7 +60,8 @@ export const emptyDraft: RuleDraft = {
   fromLocale: '',
   fromChannel: '',
   template: '',
-  formula: ''
+  formula: '',
+  currency: ''
 };
 
 const chosen = (scope: string) => (scope === unscoped ? '' : scope);
@@ -133,7 +136,12 @@ export const draftOf = (rule: Rule, attributes: readonly Attribute[]): RuleDraft
     return { ...draft, mode: action.mode, template: action.template };
   }
   if (action.kind === 'calculate') {
-    return { ...draft, mode: action.mode, formula: action.formula };
+    return {
+      ...draft,
+      mode: action.mode,
+      formula: action.formula,
+      currency: action.currency ?? ''
+    };
   }
   return {
     ...draft,
@@ -164,9 +172,12 @@ const actionOf = (
       : { kind: 'derive', template: draft.template, mode: draft.mode };
   }
   if (draft.kind === 'calculate') {
-    return draft.formula.trim() === ''
-      ? null
-      : { kind: 'calculate', formula: draft.formula.trim(), mode: draft.mode };
+    const formula = draft.formula.trim();
+    if (formula === '') return null;
+    if (target.type !== 'price') return { kind: 'calculate', formula, mode: draft.mode };
+    return /^[A-Z]{3}$/.test(draft.currency)
+      ? { kind: 'calculate', formula, currency: draft.currency, mode: draft.mode }
+      : null;
   }
   const from = attributes.find(candidate => candidate.id === draft.fromAttributeId);
   if (!from) return null;

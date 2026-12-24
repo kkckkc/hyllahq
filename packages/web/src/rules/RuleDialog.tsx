@@ -35,8 +35,12 @@ import { RulePreview } from './RulePreview';
 
 const TARGET_TYPES: Partial<Record<RuleDraft['kind'], string[]>> = {
   derive: ['text', 'rich_text'],
-  calculate: ['number', 'measurement']
+  calculate: ['number', 'measurement', 'price']
 };
+
+/** The currencies a price attribute accepts; none when it accepts any, or is not a price */
+const currenciesOf = (attribute: Attribute | undefined) =>
+  attribute?.type === 'price' ? (attribute.config.currencies ?? []) : [];
 
 /** How a formula reads each attribute it can use */
 const formulaInputOf = (attribute: Attribute) => {
@@ -46,8 +50,7 @@ const formulaInputOf = (attribute: Attribute) => {
     return unit === undefined ? `{${attribute.code}}` : `{${attribute.code}:${unit}}`;
   }
   if (attribute.type === 'price') {
-    const currencies = (attribute.config as { currencies?: string[] }).currencies;
-    return `{${attribute.code}:${currencies?.[0] ?? 'EUR'}}`;
+    return `{${attribute.code}:${currenciesOf(attribute)[0] ?? 'EUR'}}`;
   }
   return null;
 };
@@ -141,6 +144,9 @@ const RuleForm = ({
   const targets = targetTypes
     ? usable.filter(attribute => targetTypes.includes(attribute.type))
     : usable;
+  const accepted = currenciesOf(target);
+  // One that is no longer accepted stays in the list, so that it can be seen and changed
+  const currencies = [...new Set(draft.currency === '' ? accepted : [...accepted, draft.currency])];
   const sources = usable.filter(attribute => attribute.type === target?.type);
   const from = attributes.find(attribute => attribute.id === draft.fromAttributeId);
   const placeholders = usable
@@ -223,7 +229,8 @@ const RuleForm = ({
               kind: kind as RuleDraft['kind'],
               attributeId: '',
               value: null,
-              fromAttributeId: ''
+              fromAttributeId: '',
+              currency: ''
             })
           }
         />
@@ -232,7 +239,14 @@ const RuleForm = ({
           items={identified(targets)}
           value={draft.attributeId}
           onChange={attributeId =>
-            change({ attributeId, value: null, fromAttributeId: '', locales: [], channels: [] })
+            change({
+              attributeId,
+              value: null,
+              fromAttributeId: '',
+              locales: [],
+              channels: [],
+              currency: currenciesOf(targets.find(({ id }) => id === attributeId))[0] ?? ''
+            })
           }
         />
         {target?.localizable && (
@@ -319,6 +333,31 @@ const RuleForm = ({
               </p>
             )}
           </Field>
+        )}
+        {draft.kind === 'calculate' && target?.type === 'price' && (
+          <>
+            {accepted.length > 0 ? (
+              <Choice
+                label={t('rules.currency')}
+                items={currencies.map(currency => ({ value: currency, label: currency }))}
+                value={draft.currency}
+                onChange={currency => change({ currency })}
+              />
+            ) : (
+              <Field>
+                <FieldLabel>{t('rules.currency')}</FieldLabel>
+                <Input
+                  required
+                  pattern="[A-Z]{3}"
+                  maxLength={3}
+                  placeholder="EUR"
+                  value={draft.currency}
+                  onChange={event => change({ currency: event.target.value.toUpperCase() })}
+                />
+              </Field>
+            )}
+            <p>{t('rules.currencyHint')}</p>
+          </>
         )}
         {draft.kind !== 'default' && (
           <Choice

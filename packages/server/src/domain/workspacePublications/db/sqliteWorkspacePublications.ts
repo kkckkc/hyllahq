@@ -232,11 +232,22 @@ export class SqliteWorkspacePublicationsDatabase
     }
   }
 
+  async getContentHash(publicationId: string, number: number) {
+    return (
+      this.get<{ content_hash: string | null }>(
+        `SELECT content_hash FROM workspace_publication_version
+         WHERE publication_id = ? AND number = ?`,
+        [publicationId, number]
+      )?.content_hash ?? null
+    );
+  }
+
   async completeCapture(publicationId: string, number: number, capture: VersionCapture) {
     return (
       this.run(
         `UPDATE workspace_publication_version SET captured_at = ?, model = ?, notes = ?,
-           selected_records = ?, referenced_records = ?, asset_count = ?, offer = ?, kept_ids = ?
+           selected_records = ?, referenced_records = ?, asset_count = ?, offer = ?, kept_ids = ?,
+           content_hash = ?
          WHERE publication_id = ? AND number = ? AND captured_at IS NULL`,
         [
           capture.captured_at.toISOString(),
@@ -247,6 +258,7 @@ export class SqliteWorkspacePublicationsDatabase
           capture.asset_count,
           JSON.stringify(capture.offer),
           JSON.stringify(capture.kept_ids),
+          capture.content_hash ?? null,
           publicationId,
           number
         ]

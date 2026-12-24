@@ -6,7 +6,7 @@ import type { JobRunDb } from '../jobs/db/jobsDatabase';
 import { type NotificationParams, notificationText } from '../notifications/notificationParams';
 import { bulkLabelSchema, runLabel } from './bulkLabel';
 
-const labelOf = (run: JobRunDb) =>
+export const labelOf = (run: JobRunDb) =>
   bulkLabelSchema.safeParse(run.payload['labelParts']).data ?? runLabel(run, english);
 
 const tell = async (
@@ -44,6 +44,7 @@ export const notifyFinished = async (db: DatabaseAdapter, runId: string) => {
       type: 'bulk.finished',
       label: labelOf(run),
       changed: run.progress_changed,
+      proposed: run.progress_proposed,
       skipped: run.progress_unchanged,
       failed: run.progress_failed
     },

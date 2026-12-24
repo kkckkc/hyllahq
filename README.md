@@ -356,6 +356,28 @@ Administrators can inspect `/api/jobs/servers`, `/api/jobs/schedules` and `/api/
 or trigger schedules and cancel runs; a running run is asked to stop at its next heartbeat. Finished
 runs are deleted after `JOB_RUN_RETENTION_DAYS` (default 30).
 
+### Recurring releases and publications
+
+A recurring definition (`/api/workspaces/{workspace}/recurring`) makes a release of a channel, or a
+version of a workspace publication, on a schedule named `recurring:<id>` with the job type
+`recurring.run`. What a run makes is an ordinary release or version, so delivery, sign-off, rollback
+and automatic application work as usual. Each run is recorded with its outcome:
+
+| Situation                                                             | Outcome                                                     |
+| --------------------------------------------------------------------- | ----------------------------------------------------------- |
+| There is something to send                                            | A release or version; blocked records are held back         |
+| Nothing matches, or nothing that matches can be sent                  | Skipped, also with `run_unchanged`                          |
+| Same content and targets as the last published run                    | Skipped, unless `run_unchanged`; failed targets are retried |
+| The previous release waits for sign-off, and something changed        | The waiting release is cancelled and its run is replaced    |
+| The previous release waits for sign-off, and nothing changed          | Skipped, unless `run_unchanged`; the waiting one stays      |
+| The previous release is still being delivered                         | Skipped                                                     |
+| View or locale gone, too many matches, no usable target, disconnected | Failed, with the reason; a waiting release stays            |
+| The owner may no longer publish                                       | Failed; paused, and workspace administrators are told       |
+
+Runs act as the owner: whoever saved the definition last, or resumed it after the owner lost access.
+Creating, editing and resuming therefore need a signed-in user, not an API token. Times are stored in
+UTC, so the local time moves by an hour when the clocks change.
+
 ### Quality and spell checking
 
 Quality criteria are set per entity type (`/api/workspaces/{workspace}/entity-types/{id}/quality-criteria`).

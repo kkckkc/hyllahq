@@ -1,15 +1,15 @@
 import { BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
 import { AI_ANOMALY_KIND, type AnomalyApplyResult } from '@hyllahq/api-types/anomaliesContract';
-import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import { aiSource, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import { authorize, type Access } from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { DatabaseAdapter } from '../../db/database';
 import { suggestionHttpError } from '../aiSuggestions/suggestionErrors';
+import { shownValue } from '../aiSuggestions/suggestedValue';
 import {
   reviewProposal,
-  shownValue,
   storeProposal,
   SuggestionStateError
 } from '../aiSuggestions/suggestionService';
@@ -105,7 +105,7 @@ const applyFix = (db: DatabaseAdapter, actor: Actor, { row, value }: Fix) =>
         decided_by: null,
         decided_at: null
       });
-      await reviewProposal(tx, writer, proposal.id, 'accept');
+      await reviewProposal(tx, writer, actor.access, proposal.id, 'accept');
       return;
     }
     const address = { ...target, source: UI_SOURCE };
@@ -152,7 +152,11 @@ const proposeFixes = (db: DatabaseAdapter, actor: Actor, fixes: readonly Fix[]) 
         locale: toApi(row.locale),
         catalog: toApi(row.catalog),
         channel: toApi(row.channel),
-        value
+        value,
+        // Once approved it still shows that it came from the model
+        ...(row.kind === AI_ANOMALY_KIND
+          ? { source: aiSource(BUILT_IN_AI_PROVIDER), raw_ref: row.detail.model ?? null }
+          : {})
       })),
       submit: true
     });

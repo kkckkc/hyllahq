@@ -1,11 +1,11 @@
-import { sameScope, type ValueScope } from '../values/valueScope';
+import type { ValueScope } from '../values/valueScope';
 import { english } from '../../i18n/translator';
 import { type BulkLabelAction, bulkLabelSchema, bulkLabelText, runLabel } from './bulkLabel';
 import {
   BULK_ACTION_PREVIEW_RECORDS,
   BULK_UNDO_JOB_TYPE,
   type BulkAction,
-  type BulkChangeRow,
+  type BulkSampleRow,
   type BulkSkipReason,
   type BulkSkipRow,
   bulkActionsContract
@@ -24,13 +24,12 @@ import type { ChangeCursor } from '../history/db/historyDatabase';
 import { parseValueTargetKey } from '../history/historyService';
 import type { JobRunDb } from '../jobs/db/jobsDatabase';
 import { enqueueJob } from '../jobs/enqueueJob';
-import { writeValues } from '../records/bulkWrite';
 import { reachAtStart } from '../transfers/runAuthority';
 import { describeRun, requireRunAuthority } from '../transfers/transfersOrpc';
 import { valueReachesOf } from '../workspace/recordAccess';
 import { createBulkApplyJob } from './bulkApplyJob';
 import { createBulkUndoJob } from './bulkUndoJob';
-import { createPlanner, SKIP_MESSAGES } from './planRecord';
+import { changing, createPlanner, SKIP_MESSAGES } from './planRecord';
 import { recordNames } from './runRecords';
 import { resolveSelection } from './selection';
 
@@ -129,10 +128,12 @@ const preview = async (
   const planner = await createPlanner(db, access!, workspace, action);
 
   const skipped: Partial<Record<BulkSkipReason, number>> = {};
-  const samples: Omit<BulkChangeRow, 'title'>[] = [];
+  const samples: Omit<BulkSampleRow, 'title'>[] = [];
   const skipSamples: Omit<BulkSkipRow, 'title'>[] = [];
   let records = 0;
   let values = 0;
+  let proposedRecords = 0;
+  let proposedValues = 0;
   let failed = 0;
   let examined = 0;
   let looked = 0;
@@ -157,17 +158,20 @@ const preview = async (
       for (const entry of plan.skips) {
         skip(plan.entityId, entry.attributeId, entry.reason, SKIP_MESSAGES[entry.reason]);
       }
-      if (plan.writes.length === 0) continue;
+      const planned = [
+        ...plan.writes.map(write => ({ write, proposed: false })),
+        ...plan.proposals.map(write => ({ write, proposed: true }))
+      ];
+      if (planned.length === 0) continue;
       try {
-        const outcome = await writeValues(db, writer, plan.entityId, plan.writes, true);
-        const changes = outcome.changes ?? [];
-        if (changes.length > 0) records++;
-        values += changes.length;
-        for (const write of plan.writes) {
-          const changed = changes.some(
-            change => change.attribute_id === write.attribute_id && sameScope(change, write)
-          );
-          if (!changed) {
+        const written = await changing(db, writer, plan.entityId, plan.writes);
+        const wanted = await changing(db, writer, plan.entityId, plan.proposals);
+        if (written.length + wanted.length > 0) records++;
+        if (wanted.length > 0) proposedRecords++;
+        values += written.length;
+        proposedValues += wanted.length;
+        for (const { write, proposed } of planned) {
+          if (!(proposed ? wanted : written).includes(write)) {
             skip(plan.entityId, write.attribute_id, 'unchanged', SKIP_MESSAGES.unchanged);
           } else if (samples.length < SAMPLES) {
             samples.push({
@@ -177,14 +181,15 @@ const preview = async (
               catalog: write.catalog,
               channel: write.channel,
               before: write.before,
-              after: write.value ?? null
+              after: write.value ?? null,
+              proposed
             });
           }
         }
       } catch (error) {
         if (!(error instanceof ORPCError)) throw error;
         failed++;
-        skip(plan.entityId, plan.writes[0]!.attribute_id, 'invalid', error.message);
+        skip(plan.entityId, planned[0]!.write.attribute_id, 'invalid', error.message);
       }
     }
   }
@@ -204,6 +209,8 @@ const preview = async (
     examined,
     records,
     values,
+    proposed_records: proposedRecords,
+    proposed_values: proposedValues,
     failed,
     skipped,
     samples: samples.map(named),

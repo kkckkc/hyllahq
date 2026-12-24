@@ -19,8 +19,10 @@ import {
   CHANGE_PAGE_SIZE,
   CHANGE_VIEWS,
   type ChangesSearch,
-  changeRequestsQuery
+  changeRequestsQuery,
+  proposingRunsQuery
 } from './changeRequestQueries';
+import { ProposingRuns } from './ProposingRuns';
 import { RequestReview } from './RequestReview';
 import styles from './ChangesPage.module.css';
 
@@ -94,6 +96,13 @@ export const ChangesPage = ({
   const view = search.view ?? 'awaiting';
   const isAiView = view === 'suggestions' || view === 'classifications' || view === 'tags';
   const changes = useQuery(changeRequestsQuery(workspace, search));
+  const runs = useQuery({ ...proposingRunsQuery(workspace), enabled: canApprove && !isAiView });
+  // On a run's own page only that run, else all of them where the user looks for what waits
+  const shownRuns = isAiView
+    ? []
+    : (runs.data ?? []).filter(run =>
+        search.run ? run.job_run_id === search.run : view === 'awaiting'
+      );
   const page = search.page ?? 1;
   const total = changes.data?.total ?? 0;
   const first = total === 0 ? 0 : (page - 1) * CHANGE_PAGE_SIZE + 1;
@@ -114,7 +123,8 @@ export const ChangesPage = ({
           value={view}
           onValueChange={value =>
             onSearchChange({
-              view: value === 'awaiting' ? undefined : (value as ChangesSearch['view'])
+              view: value === 'awaiting' ? undefined : (value as ChangesSearch['view']),
+              run: search.run
             })
           }
         >
@@ -127,18 +137,37 @@ export const ChangesPage = ({
             ))}
           </SelectContent>
         </Select>
+        {search.run && !isAiView && (
+          <Button
+            size="sm"
+            variant="ghost"
+            tone="neutral"
+            onClick={() => onSearchChange({ ...search, run: undefined, page: undefined })}
+          >
+            {t('changes.showEveryRequest')}
+          </Button>
+        )}
       </div>
+      {runs.error && <p role="alert">{errorMessage(runs.error)}</p>}
+      {shownRuns.length > 0 && (
+        <ProposingRuns
+          runs={shownRuns}
+          {...(search.run ? {} : { onReview: (run: string) => onSearchChange({ run }) })}
+        />
+      )}
       {view === 'suggestions' && <AiProposalQueue />}
       {view === 'classifications' && <AiClassificationQueue />}
       {view === 'tags' && <AiTagQueue />}
       {!isAiView &&
         changes.data &&
         (total === 0 ? (
-          <p className={styles.muted}>
-            {view === 'awaiting'
-              ? t('changes.nothingWaitsForYourApproval')
-              : t('changes.noRequestsMatch')}
-          </p>
+          shownRuns.length === 0 && (
+            <p className={styles.muted}>
+              {view === 'awaiting'
+                ? t('changes.nothingWaitsForYourApproval')
+                : t('changes.noRequestsMatch')}
+            </p>
+          )
         ) : (
           <ul className={styles.list} aria-label={t('changes.changeRequests')}>
             {changes.data.items.map(request => (

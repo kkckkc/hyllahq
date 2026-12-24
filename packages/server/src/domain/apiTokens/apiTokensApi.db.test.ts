@@ -177,6 +177,10 @@ describe('API tokens', () => {
       ['DELETE', '/entities/e1'],
       ['POST', '/entities'],
       ['POST', '/records/bulk'],
+      ['POST', '/bulk-actions'],
+      ['POST', '/transfers/imports'],
+      ['POST', '/ai/proposals/review'],
+      ['POST', '/change-requests/runs/r1/decision'],
       ['POST', '/assets'],
       ['POST', '/entities/e1/edits'],
       ['POST', '/change-requests/c1/approve']

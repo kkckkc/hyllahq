@@ -45,7 +45,7 @@ type Dialogs = { channel: Channel | null } | null;
 export const ChannelsPage = ({
   releaseLink
 }: {
-  releaseLink: { channel?: string; release?: string };
+  releaseLink: { channel?: string; release?: string; recurring?: true };
 }) => {
   const navigate = useNavigate({ from: '/$workspace/channels' });
   const workspace = useWorkspaceId();
@@ -275,6 +275,7 @@ export const ChannelsPage = ({
           key={`${releaseChannel.code}:${releaseLink.release ?? ''}`}
           channel={releaseChannel}
           initialRelease={releaseLink.release}
+          initialRecurring={releaseLink.recurring}
           onClose={() => {
             setReleasesOf(null);
             if (linkedChannel) void navigate({ search: {}, replace: true });

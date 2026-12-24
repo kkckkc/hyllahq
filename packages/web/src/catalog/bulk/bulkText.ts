@@ -31,6 +31,9 @@ export const SKIP_LABELS: Record<BulkSkipReason, string> = {
   },
   get missing() {
     return t('catalog.skipMissing');
+  },
+  get must_propose() {
+    return t('catalog.skipMustPropose');
   }
 };
 
@@ -38,16 +41,29 @@ export const SKIP_LABELS: Record<BulkSkipReason, string> = {
 export const changeText = ({
   values,
   records,
+  proposed_values: proposed,
   failed
 }: {
   values: number;
+  /** With either, once each */
   records: number;
+  proposed_values: number;
   failed: number;
 }) => {
-  const change = t('catalog.willChange', {
-    values: t('catalog.valueCount', { count: values }),
-    records: t('catalog.recordCount', { count: records })
-  });
+  const places = { records: t('catalog.recordCount', { count: records }) };
+  const change =
+    proposed === 0
+      ? t('catalog.willChange', { ...places, values: t('catalog.valueCount', { count: values }) })
+      : values === 0
+        ? t('catalog.willPropose', {
+            ...places,
+            values: t('catalog.valueCount', { count: proposed })
+          })
+        : t('catalog.willChangeAndPropose', {
+            ...places,
+            values: t('catalog.valueCount', { count: values }),
+            proposed: t('catalog.valueCount', { count: proposed })
+          });
   return failed === 0 ? change : `${change} ${t('catalog.willBeRefused', { count: failed })}`;
 };
 

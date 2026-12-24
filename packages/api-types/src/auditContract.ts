@@ -22,6 +22,7 @@ export const auditKindSchema = z.enum([
   'rule',
   'glossary_term',
   'workspace_publication',
+  'recurring_definition',
   'change_policy',
   'security'
 ]);

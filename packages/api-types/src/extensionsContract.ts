@@ -52,7 +52,14 @@ export const suggestionSchema = z.object({
   source: z.string().describe('`ai:` and the code of the provider'),
   state: z.enum(['active', 'proposed', 'rejected']),
   value: z.unknown(),
-  model: z.string().nullable()
+  model: z.string().nullable(),
+  change_request_id: z
+    .string()
+    .nullable()
+    .describe(
+      'Accepted where the change policy has the user propose: the request that waits for approval, ' +
+        'until which the value stays as it is'
+    )
 });
 
 export const suggestionEventSchema = z.discriminatedUnion('type', [
@@ -74,6 +81,7 @@ const address = workspaceParam.extend({
 
 const editsValue = access({
   capability: 'data.edit',
+  proposes: true,
   entity: ['id'],
   locale: 'locale',
   catalog: 'catalog',

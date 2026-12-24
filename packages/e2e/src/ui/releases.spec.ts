@@ -3,9 +3,13 @@ import { createJobServer } from '../../../job-server/src/worker';
 import { loadServerConfig } from '../../../server/src/config';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { createDeliveryJob } from '../../../server/src/domain/deliveries/deliveryJob';
+import { createRecurringJob } from '../../../server/src/domain/recurring/recurringJob';
 import { createPublicationJob } from '../../../server/src/domain/releases/publicationJob';
 import { createReleaseJob } from '../../../server/src/domain/releases/releaseJob';
 import { e2eEnv } from '../support/env';
+
+/** The list of what is repeated looks for news every five seconds. */
+const SLOW = { timeout: 20_000 };
 
 const runJobs = async () => {
   const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
@@ -13,6 +17,7 @@ const runJobs = async () => {
     db,
     definitions: [
       createReleaseJob(db),
+      createRecurringJob(db),
       createPublicationJob(db),
       createDeliveryJob(db, loadServerConfig(e2eEnv))
     ],
@@ -108,6 +113,77 @@ test('creates a release from the search of the list and shows its criteria after
   await releases.getByRole('button', { name: 'Releases', exact: true }).click();
   await releases.getByRole('button', { name: 'Active release' }).click();
   await expect(criteria).toBeVisible();
+});
+
+test('repeats a release on a schedule, and shows how its runs ended', async ({ page }) => {
+  await page.goto('/');
+  const target = await page.request.post('/api/workspaces/default/channels/web/deliveries', {
+    data: { name: 'Nightly file', method: 'file', locale: 'en' }
+  });
+  expect(target.ok()).toBe(true);
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('checkbox', { name: 'Select Trail Backpack 30L', exact: true }).check();
+  await page.getByRole('button', { name: 'Release' }).click();
+  await page.getByRole('menuitem', { name: 'Create release' }).click();
+  const creation = page.getByRole('dialog', { name: 'Create release' });
+  await creation.getByRole('textbox', { name: 'Name' }).fill('Nightly range');
+  await creation.getByRole('combobox', { name: 'Channel' }).click();
+  await page.getByRole('option', { name: 'Web shop', exact: true }).click();
+  await creation.getByRole('combobox', { name: 'Locale' }).click();
+  await page.getByRole('option', { name: /^(English|en)$/ }).click();
+  await creation.getByRole('switch', { name: 'Repeat on a schedule' }).click();
+  await creation.getByRole('combobox', { name: 'How often' }).click();
+  await page.getByRole('option', { name: 'On chosen days' }).click();
+  for (const day of ['Tuesday', 'Wednesday', 'Thursday']) {
+    await creation.getByRole('checkbox', { name: day }).uncheck();
+  }
+  await creation.getByLabel('Time', { exact: true }).fill('00:30');
+  await creation.getByRole('checkbox', { name: 'Nightly file' }).check();
+  await creation.getByRole('button', { name: 'Save schedule' }).click();
+
+  const releases = page.getByRole('dialog', { name: 'Releases for Web shop' });
+  const item = releases.getByRole('region', { name: 'Nightly range' });
+  await expect(item.getByText('Monday, Friday at 00:30')).toBeVisible();
+  await expect(item.getByText(/^Next run: /)).toBeVisible();
+  await item.getByRole('button', { name: 'Run now' }).click();
+  await expect
+    .poll(async () => {
+      await runJobs();
+      return item.getByText(/· Published/).count();
+    }, SLOW)
+    .toBe(1);
+  await item.getByRole('button', { name: 'Run now' }).click();
+  await expect
+    .poll(async () => {
+      await runJobs();
+      return item.getByText(/Skipped: Nothing changed since the previous run/).count();
+    }, SLOW)
+    .toBe(1);
+  await item.getByRole('button', { name: 'Runs', exact: true }).click();
+  await expect(item.getByRole('table', { name: 'Runs of Nightly range' })).toBeVisible();
+
+  await item.getByRole('button', { name: 'Edit' }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit Nightly range' });
+  await expect(editor.getByLabel('Time', { exact: true })).toHaveValue('00:30');
+  await expect(editor.getByRole('checkbox', { name: 'Monday' })).toBeChecked();
+  await expect(editor.getByRole('checkbox', { name: 'Tuesday' })).not.toBeChecked();
+  await editor.getByRole('combobox', { name: 'How often' }).click();
+  await page.getByRole('option', { name: 'Every day' }).click();
+  await editor.getByRole('button', { name: 'Save schedule' }).click();
+  await expect(editor).toBeHidden();
+  await expect(item.getByText('Every day at 00:30')).toBeVisible();
+  await item.getByRole('button', { name: 'Pause' }).click();
+  await expect(item.getByText('Paused', { exact: true })).toBeVisible();
+
+  await item.getByRole('button', { name: 'Open release' }).first().click();
+  await expect(releases.getByText('Nightly range').first()).toBeVisible();
+  await releases.getByRole('button', { name: 'Recurring releases' }).click();
+  await item.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(item).toBeHidden();
 });
 
 test('configures a target rule and opens its rejection report', async ({ page }) => {

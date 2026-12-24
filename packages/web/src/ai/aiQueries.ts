@@ -8,6 +8,7 @@ import {
   useQueryClient
 } from '@tanstack/react-query';
 import { invalidateAssetData } from '../assets/assetCache';
+import { changeRequestsKey } from '../changes/changeRequestQueries';
 import { api } from '../lib/apiClient';
 import { transfersKey } from '../transfers/transferQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -102,8 +103,12 @@ export const useReviewProposals = () => {
       decision: 'accept' | 'reject';
       overwrite_stale?: boolean;
     }) => api.ai.reviewProposals({ workspace, overwrite_stale: false, ...input }),
-    // Accepting changes values, which the proposals are keyed under
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['values', workspace] })
+    // Accepting changes values, which the proposals are keyed under, or sends them for approval
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['values', workspace] }),
+        queryClient.invalidateQueries({ queryKey: changeRequestsKey(workspace) })
+      ])
   });
 };
 

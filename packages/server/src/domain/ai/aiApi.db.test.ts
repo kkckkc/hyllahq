@@ -386,6 +386,59 @@ describe('a proposal of the built-in provider', () => {
     expect(response.status).toBe(403);
   });
 
+  it('is submitted for approval where the change policy has the user propose', async () => {
+    const [group] = await db.attributes.listGroups('default');
+    // A group policy binds everyone, whoever may save otherwise
+    await ok('PUT', `${base}/change-policy`, {
+      role_ids: [],
+      user_ids: [],
+      attribute_group_ids: [group!.id]
+    });
+    const batch = await suggested('pitch');
+    expect((await proposals())[0]).toMatchObject({ id: batch.id, must_propose: true });
+    const [result] = await review([batch.id], 'accept');
+    expect(result).toMatchObject({
+      status: 'proposed',
+      change_request_id: expect.any(String)
+    });
+    expect(await shown('pitch')).toBeUndefined();
+
+    const id = (result as unknown as { change_request_id: string }).change_request_id;
+    const request = await ok<{ items: { source: string }[] }>(
+      'GET',
+      `${base}/change-requests/${id}`
+    );
+    expect(request.items).toMatchObject([{ source: 'ai:llm', stale: false }]);
+    await ok('POST', `${base}/change-requests/${id}/approve`, {});
+    expect(await shown('pitch')).toBe('Suggested');
+    expect(
+      (await db.values.listCandidates('default', [record]))
+        .filter(({ attribute_id }) => attribute_id === attributes['pitch'])
+        .map(({ source }) => source)
+    ).toEqual(['ai:llm']);
+  });
+
+  it('is submitted from the record page too, for a user who must propose everything', async () => {
+    const editor = await userWith('proposer', 'editor');
+    const user = (await db.auth.listUsers()).find(({ username }) => username === 'proposer')!;
+    await ok('PUT', `${base}/change-policy`, {
+      role_ids: [],
+      user_ids: [user.id],
+      attribute_group_ids: []
+    });
+    const made = await suggest('pitch', '*', record, editor);
+    expect(made.status).toBe(200);
+    const { source } = (await made.json()) as { source: string };
+    const accepted = await ok<{ change_request_id: string | null }>(
+      'POST',
+      `${path('pitch')}/suggestions/${source.replace('ai:', '')}/accept`,
+      {},
+      editor
+    );
+    expect(accepted.change_request_id).not.toBeNull();
+    expect(await shown('pitch')).toBeUndefined();
+  });
+
   it('is listed in pages', async () => {
     const first = await suggested('pitch');
     const second = await suggested('weight').catch(() => null);

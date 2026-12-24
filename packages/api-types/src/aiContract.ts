@@ -121,6 +121,9 @@ export const aiProposalSchema = z.object({
   current_value: z.unknown().describe('What the record shows the caller now; null for nothing'),
   stale: z.boolean().describe('The record shows something else than when the value was proposed'),
   can_review: z.boolean().describe('Whether the caller may accept or reject it'),
+  must_propose: z
+    .boolean()
+    .describe('The change policy has the caller propose the value, so accepting submits it'),
   requested_by: z.object({ id: z.string(), name: z.string() }).nullable(),
   created_at: z.string(),
   decided_by: z.object({ id: z.string(), name: z.string() }).nullable(),
@@ -130,11 +133,18 @@ export type AiProposal = z.infer<typeof aiProposalSchema>;
 
 export const aiReviewResultSchema = z.object({
   id: z.string(),
-  status: z.enum(['accepted', 'rejected', 'failed']),
+  status: z
+    .enum(['accepted', 'proposed', 'rejected', 'failed'])
+    .describe('proposed: accepted by the caller and submitted for approval by the change policy'),
   stale: z
     .boolean()
     .describe('Failed only because the value changed; `overwrite_stale` accepts it'),
-  error: z.string().nullable()
+  error: z.string().nullable(),
+  change_request_id: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('The change request of a proposed value')
 });
 
 /** What a classification proposes: a category to add the record to, or a family for it. */
@@ -381,7 +391,7 @@ export const aiContract = {
       )
       .output(z.object({ items: z.array(aiProposalSchema), next_cursor: z.string().nullable() })),
     reviewProposals: oc
-      .meta(access({ capability: 'data.edit' }))
+      .meta(access({ capability: 'data.edit', proposes: true }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/ai/proposals/review',
@@ -396,7 +406,7 @@ export const aiContract = {
       )
       .output(z.object({ results: z.array(aiReviewResultSchema) })),
     generateContent: oc
-      .meta(access({ capability: 'data.edit' }))
+      .meta(access({ capability: 'data.edit', proposes: true }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/ai/generate-content',
@@ -467,7 +477,7 @@ export const aiContract = {
       )
       .output(z.object({ results: z.array(aiReviewResultSchema) })),
     extract: oc
-      .meta(access({ capability: 'data.edit', entity: ['id'] }))
+      .meta(access({ capability: 'data.edit', proposes: true, entity: ['id'] }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/ai/extract',
@@ -477,7 +487,7 @@ export const aiContract = {
       .input(workspaceParam.extend({ id: z.string(), ...extractOptions }))
       .output(z.object({ items: z.array(aiProposalSchema), files: z.array(aiFileResultSchema) })),
     extractMany: oc
-      .meta(access({ capability: 'data.edit' }))
+      .meta(access({ capability: 'data.edit', proposes: true }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/ai/extract',
