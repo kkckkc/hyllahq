@@ -3,6 +3,7 @@ import type {
   StructuralChange,
   StructuralPreview
 } from '@hyllahq/api-types/structuralChangesContract';
+import { usePreviewThumbnails } from '../assets/usePreviewThumbnails';
 import { api } from '../lib/apiClient';
 
 type Draft = {
@@ -48,7 +49,9 @@ export const useStructuralDraft = (workspace: string, entityId: string) => {
     queue.current = work.catch(() => undefined);
     return work.finally(() => setBusy(count => count - 1));
   };
-  return { ...draft, stage, replace, refresh, busy: busy > 0 };
+  const assets = usePreviewThumbnails(workspace, draft.preview?.assets ?? []);
+  const preview = draft.preview && { ...draft.preview, assets };
+  return { changes: draft.changes, preview, stage, replace, refresh, busy: busy > 0 };
 };
 
 export const StructuralEditContext = createContext<ReturnType<typeof useStructuralDraft> | null>(

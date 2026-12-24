@@ -788,7 +788,8 @@
       asset records its kind, file name, type, size, image dimensions or video duration, and who uploaded it and
       when; images get a thumbnail immediately, and newly uploaded or replaced videos and PDFs get a frame or
       first-page preview from a background job. The library and the Assets tab show the kind icon until a
-      thumbnail is available, and refresh the preview automatically.
+      thumbnail is available, and refresh the preview automatically, also while the record has unsaved changes. The
+      icon stays when no preview can be made.
 
     - @id:hh.assets.bulk-link
       Users with edit rights can link many files at once by naming them `<identifier>_<role>-<number>`, with an
