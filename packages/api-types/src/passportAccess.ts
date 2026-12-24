@@ -10,8 +10,7 @@ export const PASSPORT_ACCESS_LEVELS = [
   'spare_parts',
   'dismantling',
   'safety',
-  'test_reports',
-  'individual_battery'
+  'test_reports'
 ] as const;
 export const passportAccessLevelSchema = z.enum(PASSPORT_ACCESS_LEVELS);
 export type PassportAccessLevel = z.infer<typeof passportAccessLevelSchema>;
@@ -23,8 +22,7 @@ export const ACCESS_LEVEL_POINTS: Record<RestrictedAccessLevel, string> = {
   spare_parts: '2(b)',
   dismantling: '2(c)',
   safety: '2(d)',
-  test_reports: '3',
-  individual_battery: '4'
+  test_reports: '3'
 };
 
 /** The kinds of readers an access code to restricted passport data is given to. */
@@ -33,7 +31,6 @@ export const PASSPORT_AUDIENCES = [
   'treatment',
   'dismantler',
   'purchaser',
-  'purchaser_agent',
   'authority'
 ] as const;
 export const passportAudienceSchema = z.enum(PASSPORT_AUDIENCES);
@@ -56,13 +53,10 @@ export const AUDIENCE_ACCESS: Record<PassportAudience, readonly RestrictedAccess
   // Treatment facilities for end-of-life vehicles and electronic waste: draft Article 1(3)
   dismantler: ['safety'],
   // Draft Article 1(2) to (4)
-  purchaser: ['spare_parts', 'safety', 'individual_battery'],
-  // Third parties acting for the purchaser: draft Article 1(4)
-  purchaser_agent: ['individual_battery'],
+  purchaser: ['spare_parts', 'safety'],
   // Notified bodies, market surveillance authorities and the Commission
   authority: ['composition', 'spare_parts', 'dismantling', 'safety', 'test_reports']
 };
 
 /** Readers who may only see the batteries they have bought, so their codes name the records. */
-export const needsRecords = (audience: PassportAudience) =>
-  AUDIENCE_ACCESS[audience].includes('individual_battery');
+export const needsRecords = (audience: PassportAudience) => audience === 'purchaser';

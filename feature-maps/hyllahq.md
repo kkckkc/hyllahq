@@ -1168,8 +1168,8 @@
         An administrator can create a battery passport channel from a template, after a preview: the attributes for
         the public data of the EU Battery Regulation and, when chosen, its restricted data, a family with its own
         requirements for each chosen battery category (electric vehicle, light means of transport, industrial) and
-        the field names of the passport. The passport is of the battery model: passports of individual batteries and
-        registration in the EU registry are not provided.
+        the field names of the passport. The passport is of the battery model: passports of individual batteries, their own data
+        (such as state of health and charging cycles) and registration in the EU registry are not provided.
       - @id:hh.integration.product-passport.restricted-access @status:partial
         Each attribute of a passport channel can be restricted, which keeps it off the public page and its data. An
         administrator gives a reader (such as a repairer, a recycler, the purchaser or an authority) an access code

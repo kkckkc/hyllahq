@@ -78,7 +78,7 @@ export type PassportGrant = z.infer<typeof passportGrantSchema>;
 const grantInput = channelParams.extend({
   name: z.string().trim().min(1).max(200),
   audience: passportAudienceSchema.describe(
-    'repair: repairers, remanufacturers and repurposers; treatment: waste treatment operators, recyclers and training centres; dismantler: treatment facilities for end-of-life vehicles and electronic waste; purchaser: who bought the battery; purchaser_agent: who acts for the purchaser; authority: notified bodies, market surveillance authorities and the Commission'
+    'repair: repairers, remanufacturers and repurposers; treatment: waste treatment operators, recyclers and training centres; dismantler: treatment facilities for end-of-life vehicles and electronic waste; purchaser: who bought the battery; authority: notified bodies, market surveillance authorities and the Commission'
   ),
   records: z
     .array(z.string())
@@ -181,7 +181,7 @@ const batteryTemplateInput = z.object({
     .boolean()
     .default(false)
     .describe(
-      'Whether to add the data of Annex XIII, points 2 to 4, too. It is not on the public pages and is read with an access code'
+      'Whether to add the data of Annex XIII, points 2 and 3, too. It is not on the public pages and is read with an access code'
     )
 });
 
@@ -204,7 +204,7 @@ export const passportTemplatesContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/passport-templates/battery/apply',
         description:
-          'Creates a passport channel for batteries with the public data of Annex XIII, point 1, of Regulation (EU) 2023/1542, and the restricted data of points 2 to 4 when asked for: its attributes, a family per category, their requirements and the field mappings. Its public pages are off. Changes nothing when there are problems or the outcome is no longer the one previewed'
+          'Creates a passport channel for batteries with the public data of Annex XIII, point 1, of Regulation (EU) 2023/1542, and the restricted data of points 2 and 3 when asked for: its attributes, a family per category, their requirements and the field mappings. Its public pages are off. Changes nothing when there are problems or the outcome is no longer the one previewed'
       })
       .input(batteryTemplateInput.extend({ plan_hash: z.string().describe('From the preview') }))
       .output(modelImportReportSchema.extend({ applied: z.boolean() }))

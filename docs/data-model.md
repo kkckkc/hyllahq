@@ -287,7 +287,7 @@ Implementation (#292), in `095_catalog_values.*.sql` and `server/src/domain/valu
 - Code that compares addresses uses the helpers of `valueScope.ts`. Testing only for an empty
   `channel` would take a catalog's value for the shared one.
 - Moving a channel to another catalog rebuilds the projections, as what the channel shows changes.
-- Lot values, rule targets and inputs, requirements and quality criteria have no catalog scope.
+- Rule targets and inputs, requirements and quality criteria have no catalog scope.
 
 ### Ownership (#10)
 
@@ -528,7 +528,7 @@ The systems are defined per entity type in `entity_type_identifier_type (entity_
 format)`, where `code` is the system. Every write of an identifier checks that its entity type has the
 system and that the identifier has its format (`text`, `digits` or `gtin`). A changed format is only
 checked on new identifiers. A type in use cannot be deleted: a write holds a lock on the type until it
-commits, and a deletion counts the use after it has removed the row. Lot identifiers are not covered.
+commits, and a deletion counts the use after it has removed the row.
 
 `entity_type_primary_identifier (entity_type, attribute | identifier_type_code)` holds what identifies the
 records of a type to people (#477); a type without a row shows ids. Foreign keys keep an identifier type

@@ -17,13 +17,12 @@ describe('the access to restricted passport data', () => {
       repair: ['2(a)', '2(b)', '2(c)', '2(d)'],
       treatment: ['2(a)', '2(c)', '2(d)'],
       dismantler: ['2(d)'],
-      purchaser: ['2(b)', '2(d)', '4'],
-      purchaser_agent: ['4'],
+      purchaser: ['2(b)', '2(d)'],
       authority: ['2(a)', '2(b)', '2(c)', '2(d)', '3']
     });
   });
 
-  it('is limited to named records where it is about an individual battery', () => {
-    expect(PASSPORT_AUDIENCES.filter(needsRecords)).toEqual(['purchaser', 'purchaser_agent']);
+  it('is limited to named records for the purchaser', () => {
+    expect(PASSPORT_AUDIENCES.filter(needsRecords)).toEqual(['purchaser']);
   });
 });
