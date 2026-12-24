@@ -82,7 +82,10 @@ export type PublishedHidden = { record: string; asset: string; role: string };
 export type PublishedLocaleFile = Pick<
   AssetLocaleFileDb,
   'purpose' | 'locale' | 'file_key' | 'content_type' | 'size' | 'sha256'
->;
+> & {
+  /** Missing in what was published before names were kept */
+  name?: string;
+};
 
 /** An asset as published. Its files stay in the storage of the publishing workspace. */
 export type PublishedAsset = Pick<

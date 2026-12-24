@@ -12,6 +12,7 @@ import { seededTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { bytesOf, streamOf } from '../../storage/fileStorage';
 import { createMemoryStorage } from '../../storage/memoryStorage';
 import { createAdminUser } from '../auth/createAdminUser';
+import { LOCALE_FILE_SCOPE } from './assetLocaleFiles';
 import { ASSET_SCOPE } from './assetService';
 import type { AssetDb } from './db/assetsDatabase';
 
@@ -1091,6 +1092,65 @@ describe('merging duplicate assets', () => {
       asset_id: original.id
     });
     expect(await db.assetLinks.listAlt('default', [onMoss.id])).toHaveLength(1);
+  });
+
+  it('moves the language versions that the original lacks, with their names', async () => {
+    const original = await assetNamed('manual.pdf', 'document');
+    const copy = await assetNamed('manual copy.pdf', 'document');
+    for (const code of ['en', 'sv']) {
+      await db.locales.createLocale({
+        workspace_id: 'default',
+        code,
+        label: code,
+        fallback_code: null,
+        enabled: true,
+        created_at: now
+      });
+    }
+    const version = async (assetId: string, locale: string, name: string) => {
+      const file_key = randomUUID();
+      await storage.write(
+        'default',
+        LOCALE_FILE_SCOPE,
+        file_key,
+        streamOf(new TextEncoder().encode(name))
+      );
+      await db.assets.putLocaleFile({
+        workspace_id: 'default',
+        id: randomUUID(),
+        asset_id: assetId,
+        purpose: 'version',
+        locale,
+        name,
+        file_key,
+        content_type: 'application/pdf',
+        size: 10,
+        sha256: 'b'.repeat(64),
+        created_by: null,
+        created_at: now
+      });
+      return file_key;
+    };
+    const kept = await version(original.id, 'en', 'care.pdf');
+    const dropped = await version(copy.id, 'en', 'care copy.pdf');
+    const moved = await version(copy.id, 'sv', 'skötsel.pdf');
+
+    const response = await merge(copy.id, original.id);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      locale_files: [
+        { locale: 'en', name: 'care.pdf' },
+        { locale: 'sv', name: 'skötsel.pdf' }
+      ]
+    });
+    expect(
+      (await db.assets.listLocaleFiles('default', [original.id])).map(file => file.file_key)
+    ).toEqual([kept, moved]);
+    const bytes = await bytesOf(await storage.read('default', LOCALE_FILE_SCOPE, moved));
+    expect(new TextDecoder().decode(bytes)).toBe('skötsel.pdf');
+    expect(await storage.exists('default', LOCALE_FILE_SCOPE, kept)).toBe(true);
+    expect(await storage.exists('default', LOCALE_FILE_SCOPE, dropped)).toBe(false);
   });
 
   it.each([

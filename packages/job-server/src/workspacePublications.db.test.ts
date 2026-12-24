@@ -709,7 +709,11 @@ const addAssets = async () => {
     })
   );
   await json(call('PUT', `${hq}/entities/${ids['shirtS']}/assets/${ids['backLink']}/hidden`));
-  const { body, ...request } = await uploadRequest('default', '', pdf('bruksanvisning'));
+  const { body, ...request } = await uploadRequest(
+    'default',
+    'bruksanvisning.pdf',
+    pdf('bruksanvisning')
+  );
   await setLocaleFile({
     ...request,
     assetId: ids['manual']!,
@@ -758,10 +762,35 @@ it('publishes the assets of records, with their links and references', async () 
   expect(await bytesIn('shop', 'assets', front!.file_key)).toEqual(png(10));
   expect(await storage.exists('shop', 'asset-thumbnails', front!.file_key)).toBe(true);
   const [version] = await db.assets.listLocaleFiles('shop', [manual!.id]);
+  expect(version!.name).toBe('bruksanvisning.pdf');
   expect(await bytesIn('shop', 'asset-locale-files', version!.file_key)).toEqual(
     pdf('bruksanvisning')
   );
   expect(await shopValues(shirt.id)).toMatchObject({ [`sheet||${SOURCE}`]: manual!.id });
+});
+
+it('names a language version after its asset when it was published without a name', async () => {
+  await addAssets();
+  // Transactions have their own repository, hence the spy on the class
+  const repository: DatabaseAdapter['assets'] = Object.getPrototypeOf(db.assets);
+  const list = repository.listLocaleFiles;
+  const spy = vi.spyOn(repository, 'listLocaleFiles').mockImplementation(async function (
+    this: DatabaseAdapter['assets'],
+    ...args
+  ) {
+    const files = await list.apply(this, args);
+    // As in publications from before names were kept
+    return files.map(({ name: _, ...file }) => file as (typeof files)[number]);
+  });
+  try {
+    await publish(await connect([ids['shirt']!]));
+  } finally {
+    spy.mockRestore();
+  }
+  const manual = await shopAsset(ids['manual']!);
+  expect(await db.assets.listLocaleFiles('shop', [manual!.id])).toMatchObject([
+    { locale: 'sv', name: 'manual.pdf.sv.pdf' }
+  ]);
 });
 
 it('publishes default alt text and keeps what was changed in the receiving workspace', async () => {

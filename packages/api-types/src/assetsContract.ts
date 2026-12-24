@@ -70,6 +70,7 @@ export const localeFileSchema = z.object({
     '`caption`: a WebVTT file of a video; `version`: a language version of a document'
   ),
   locale: z.string(),
+  name: z.string().describe('The file name'),
   size: z.number().int().describe('In bytes'),
   created_at: z.string()
 });
@@ -303,10 +304,7 @@ export const assetsContract = {
 
 const uploadHeaders = z.object({
   'content-type': z.string().optional().describe('Ignored: the type is read from the content'),
-  'content-disposition': z
-    .string()
-    .optional()
-    .describe('`attachment; filename="…"` names the asset')
+  'content-disposition': z.string().optional().describe('`attachment; filename="…"` names the file')
 });
 
 const localeFileParams = assetParams.extend({
@@ -438,10 +436,11 @@ export const assetFilesContract = {
         description:
           'Sets the file of an asset in a locale, replacing the one there. A `caption` is a ' +
           'WebVTT file (starting with `WEBVTT`) of a video; a `version` is a PDF, the language ' +
-          'version of a document. The body is the file itself. A grant limited to locales may ' +
-          'only set those'
+          'version of a document. The body is the file itself. Without a file name in ' +
+          '`content-disposition` it is named after the asset and the locale. A grant limited to ' +
+          'locales may only set those'
       })
-      .input(z.object({ params: localeFileParams, body: z.file() }))
+      .input(z.object({ params: localeFileParams, headers: uploadHeaders, body: z.file() }))
       .output(localeFileSchema),
     download: oc
       .meta(access({ capability: 'data.view' }))

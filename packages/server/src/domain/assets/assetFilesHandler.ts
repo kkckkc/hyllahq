@@ -317,6 +317,7 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
         assetId,
         purpose,
         locale,
+        name: fileNameFromDisposition(event.req.headers.get('content-disposition')),
         body: event.req.body ?? new ReadableStream<Uint8Array>({ start: c => c.close() })
       });
       return Response.json(file);
@@ -337,17 +338,16 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
     locale: string
   ) => {
     const file = await db.assets.getLocaleFile(workspaceId, assetId, purpose, locale);
-    const asset = file === null ? null : await db.assets.getAsset(workspaceId, assetId);
-    if (file === null || asset === null) {
+    if (file === null) {
       throw new ORPCError('NOT_FOUND', { message: 'Locale file not found' });
     }
-    const extension = purpose === 'caption' ? 'vtt' : 'pdf';
+    const disposition = contentDisposition('attachment', file.name);
     const redirect = await redirectToStorage(
       LOCALE_FILE_SCOPE,
       workspaceId,
       file.file_key,
       CONTENT_TYPES[purpose],
-      contentDisposition('attachment', `${asset.name}.${locale}.${extension}`)
+      disposition
     );
     if (redirect !== null) return redirect;
     const content = await storage.read(workspaceId, LOCALE_FILE_SCOPE, file.file_key);
@@ -356,10 +356,7 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
         ...FILE_HEADERS,
         'content-type': CONTENT_TYPES[purpose],
         'content-length': String(file.size),
-        'content-disposition': contentDisposition(
-          'attachment',
-          `${asset.name}.${locale}.${extension}`
-        ),
+        'content-disposition': disposition,
         'cache-control': 'private, no-cache'
       }
     });

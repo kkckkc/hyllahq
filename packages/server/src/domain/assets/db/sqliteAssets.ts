@@ -353,15 +353,16 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
       ]);
     }
     this.run(
-      `INSERT INTO asset_locale_file (workspace_id, id, asset_id, purpose, locale, file_key,
-         content_type, size, sha256, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO asset_locale_file (workspace_id, id, asset_id, purpose, locale, name,
+         file_key, content_type, size, sha256, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         file.workspace_id,
         file.id,
         file.asset_id,
         file.purpose,
         file.locale,
+        file.name,
         file.file_key,
         file.content_type,
         file.size,

@@ -840,9 +840,10 @@
         it lacks.
       - @id:hh.assets.localized.captions
         A video can have a WebVTT caption file per locale, which can be uploaded, replaced, downloaded and removed.
+        The name of the uploaded file is kept, shown and used for the download.
       - @id:hh.assets.localized.versions
         A document can have a PDF language version per locale, such as care instructions in English, Swedish and
-        German.
+        German. The name of the uploaded file is kept, shown and used for the download.
       - @id:hh.assets.localized.missing
         The Assets tab shows, for each image, video and document, which locales lack alt text, captions or language
         versions. An image's default alt text counts. Users limited to some locales can only change those.
@@ -932,8 +933,9 @@
       - @id:hh.assets.duplicates.merge
         A duplicate can be merged into the original when the caller can edit every record whose links or hide settings
         change. Its links move to the original, dropping links the original already has in the same role. Its tags are
-        added and the duplicate is deleted. If any affected record is outside the caller’s edit scope, the merge leaves
-        both assets and all links intact. The same check applies to sessions and API tokens.
+        added, as are its captions and language versions in locales where the original has none, and the duplicate is
+        deleted. If any affected record is outside the caller’s edit scope, the merge leaves both assets and all links
+        intact. The same check applies to sessions and API tokens.
       - @id:hh.assets.duplicates.dismiss
         Users with edit rights can mark an asset as not a duplicate, so that it is not suggested as one again.
       - @id:hh.assets.duplicates.filter

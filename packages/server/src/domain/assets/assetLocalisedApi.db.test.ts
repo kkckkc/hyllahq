@@ -717,6 +717,48 @@ describe('captions and language versions', () => {
     expect(new TextDecoder().decode(await bytesOf(download.body!))).toBe(PDF);
   });
 
+  it.each([
+    { kind: 'video', purpose: 'caption', bytes: VTT, extension: 'vtt' },
+    { kind: 'document', purpose: 'version', bytes: PDF, extension: 'pdf' }
+  ] as const)(
+    'keeps the file name of a $purpose, and downloads it by that name',
+    async ({ kind, purpose, bytes, extension }) => {
+      const asset = await assetOf(kind, 'manual');
+      const path = url(asset.id, purpose, 'sv-SE');
+      const put = async (name?: string) => {
+        const response = await app.request(`/api${path}`, {
+          method: 'PUT',
+          headers: {
+            cookie: admin,
+            ...(name === undefined
+              ? {}
+              : {
+                  'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`
+                })
+          },
+          body: new TextEncoder().encode(bytes)
+        });
+        expect(response.status, await response.clone().text()).toBe(200);
+        return ((await response.json()) as { name: string }).name;
+      };
+      const listed = async () =>
+        (
+          (await (await call('GET', `${base}/assets/${asset.id}`)).json()) as Asset
+        ).locale_files.map(file => file.name);
+
+      expect(await put(`../mapp/skötsel\n.${extension}`)).toBe(`skötsel.${extension}`);
+      expect(await listed()).toEqual([`skötsel.${extension}`]);
+      expect((await call('GET', path)).headers.get('content-disposition')).toContain(
+        `filename*=UTF-8''sk%C3%B6tsel.${extension}`
+      );
+
+      expect(await put(`v2.${extension}`)).toBe(`v2.${extension}`);
+      expect(await listed()).toEqual([`v2.${extension}`]);
+
+      expect(await put()).toBe(`manual.sv-SE.${extension}`);
+    }
+  );
+
   it('refuses what is not a caption, a PDF, the right kind of asset or a known locale', async () => {
     const video = await assetOf('video');
     const document = await assetOf('document');

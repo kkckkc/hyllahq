@@ -24,7 +24,7 @@ import {
   toAssets,
   writeDefaultAlt
 } from './assetService';
-import { assetOf } from './db/assetsDatabase';
+import { type AssetLocaleFileDb, assetOf } from './db/assetsDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -269,7 +269,18 @@ export const createAssetsRouter = (storage: FileStorage) =>
             updated_by: actor,
             updated_at: new Date()
           });
-          const localeFiles = await tx.assets.listLocaleFiles(workspace, [id]);
+          // The original takes the captions and language versions it lacks; their files stay in storage
+          const addressOf = (file: AssetLocaleFileDb) => `${file.purpose}|${file.locale}`;
+          const kept = new Set((await tx.assets.listLocaleFiles(workspace, [into])).map(addressOf));
+          const localeFiles: AssetLocaleFileDb[] = [];
+          for (const file of await tx.assets.listLocaleFiles(workspace, [id])) {
+            if (kept.has(addressOf(file))) {
+              localeFiles.push(file);
+              continue;
+            }
+            await tx.assets.deleteLocaleFile(workspace, id, file.purpose, file.locale);
+            await tx.assets.putLocaleFile({ ...file, asset_id: into });
+          }
           const renditions = await tx.assetDelivery.listRenditions(workspace, {
             assetIds: [id]
           });

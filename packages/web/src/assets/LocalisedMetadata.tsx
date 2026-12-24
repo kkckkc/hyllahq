@@ -9,6 +9,7 @@ import { Button } from '@hyllahq/components/Button';
 import { SparkleIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
 import { useToast } from '@hyllahq/components/Toast';
+import { Tooltip } from '@hyllahq/components/Tooltip';
 import { useQuery } from '@tanstack/react-query';
 import type { AiAltProposal } from '@hyllahq/api-types/aiContract';
 import { useRef } from 'react';
@@ -69,9 +70,18 @@ const LocaleFileRow = ({
       <div className={styles.fileRow}>
         <span className={styles.fileState}>
           {file ? (
-            <a href={localeFileUrl(workspace, item.asset.id, purpose, locale)} download>
-              {formatSize(file.size)}
-            </a>
+            <>
+              <Tooltip content={<span className={styles.fullName}>{file.name}</span>}>
+                <a
+                  className={styles.fileName}
+                  href={localeFileUrl(workspace, item.asset.id, purpose, locale)}
+                  download
+                >
+                  {file.name}
+                </a>
+              </Tooltip>
+              <span className={styles.fileSize}>{formatSize(file.size)}</span>
+            </>
           ) : (
             <span className={styles.missing}>
               {purpose === 'version' ? t('assets.noLanguageOverride') : t('common.missing')}
