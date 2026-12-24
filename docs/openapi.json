@@ -60718,8 +60718,7 @@
                                 "spare_parts",
                                 "dismantling",
                                 "safety",
-                                "test_reports",
-                                "individual_battery"
+                                "test_reports"
                               ],
                               "type": "string",
                               "description": "Who sees the attribute in the channel's digital product passport. Anything but `public` is left out of the public page and data, and shown only to readers with an access code for it. Exports and deliveries are not affected"
@@ -61090,8 +61089,7 @@
                             "spare_parts",
                             "dismantling",
                             "safety",
-                            "test_reports",
-                            "individual_battery"
+                            "test_reports"
                           ],
                           "type": "string",
                           "description": "Who sees the attribute in the channel's digital product passport. Left out keeps what the attribute has in the channel, or `public` for one that was not mapped"
@@ -61434,8 +61432,7 @@
                               "spare_parts",
                               "dismantling",
                               "safety",
-                              "test_reports",
-                              "individual_battery"
+                              "test_reports"
                             ],
                             "type": "string",
                             "description": "Who sees the attribute in the channel's digital product passport. Anything but `public` is left out of the public page and data, and shown only to readers with an access code for it. Exports and deliveries are not affected"
@@ -61804,8 +61801,7 @@
                             "spare_parts",
                             "dismantling",
                             "safety",
-                            "test_reports",
-                            "individual_battery"
+                            "test_reports"
                           ],
                           "type": "string",
                           "description": "Who sees the attribute in the channel's digital product passport. Left out keeps what the attribute has in the channel, or `public` for one that was not mapped"
@@ -62141,8 +62137,7 @@
                               "spare_parts",
                               "dismantling",
                               "safety",
-                              "test_reports",
-                              "individual_battery"
+                              "test_reports"
                             ],
                             "type": "string",
                             "description": "Who sees the attribute in the channel's digital product passport. Anything but `public` is left out of the public page and data, and shown only to readers with an access code for it. Exports and deliveries are not affected"
@@ -117573,7 +117568,6 @@
                           "treatment",
                           "dismantler",
                           "purchaser",
-                          "purchaser_agent",
                           "authority"
                         ],
                         "type": "string",
@@ -117674,11 +117668,10 @@
                       "treatment",
                       "dismantler",
                       "purchaser",
-                      "purchaser_agent",
                       "authority"
                     ],
                     "type": "string",
-                    "description": "repair: repairers, remanufacturers and repurposers; treatment: waste treatment operators, recyclers and training centres; dismantler: treatment facilities for end-of-life vehicles and electronic waste; purchaser: who bought the battery; purchaser_agent: who acts for the purchaser; authority: notified bodies, market surveillance authorities and the Commission"
+                    "description": "repair: repairers, remanufacturers and repurposers; treatment: waste treatment operators, recyclers and training centres; dismantler: treatment facilities for end-of-life vehicles and electronic waste; purchaser: who bought the battery; authority: notified bodies, market surveillance authorities and the Commission"
                   },
                   "records": {
                     "type": "array",
@@ -117724,7 +117717,6 @@
                         "treatment",
                         "dismantler",
                         "purchaser",
-                        "purchaser_agent",
                         "authority"
                       ],
                       "type": "string",
@@ -118026,7 +118018,7 @@
                   "include_restricted": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Whether to add the data of Annex XIII, points 2 to 4, too. It is not on the public pages and is read with an access code"
+                    "description": "Whether to add the data of Annex XIII, points 2 and 3, too. It is not on the public pages and is read with an access code"
                   }
                 },
                 "required": [
@@ -118234,7 +118226,7 @@
     "/workspaces/{workspace}/passport-templates/battery/apply": {
       "post": {
         "operationId": "passportTemplates.applyBattery",
-        "description": "Creates a passport channel for batteries with the public data of Annex XIII, point 1, of Regulation (EU) 2023/1542, and the restricted data of points 2 to 4 when asked for: its attributes, a family per category, their requirements and the field mappings. Its public pages are off. Changes nothing when there are problems or the outcome is no longer the one previewed\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Creates a passport channel for batteries with the public data of Annex XIII, point 1, of Regulation (EU) 2023/1542, and the restricted data of points 2 and 3 when asked for: its attributes, a family per category, their requirements and the field mappings. Its public pages are off. Changes nothing when there are problems or the outcome is no longer the one previewed\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -118324,7 +118316,7 @@
                   "include_restricted": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Whether to add the data of Annex XIII, points 2 to 4, too. It is not on the public pages and is read with an access code"
+                    "description": "Whether to add the data of Annex XIII, points 2 and 3, too. It is not on the public pages and is read with an access code"
                   },
                   "plan_hash": {
                     "type": "string",
@@ -130078,8 +130070,7 @@
                                     "spare_parts",
                                     "dismantling",
                                     "safety",
-                                    "test_reports",
-                                    "individual_battery"
+                                    "test_reports"
                                   ],
                                   "type": "string",
                                   "description": "Who sees the attribute in the channel's digital product passport. Left out keeps what the attribute has in the channel, or `public` for one that was not mapped"
@@ -132260,8 +132251,7 @@
                                       "spare_parts",
                                       "dismantling",
                                       "safety",
-                                      "test_reports",
-                                      "individual_battery"
+                                      "test_reports"
                                     ],
                                     "type": "string",
                                     "description": "Who sees the attribute in the channel's digital product passport. Left out keeps what the attribute has in the channel, or `public` for one that was not mapped"
@@ -134642,8 +134632,7 @@
                                       "spare_parts",
                                       "dismantling",
                                       "safety",
-                                      "test_reports",
-                                      "individual_battery"
+                                      "test_reports"
                                     ],
                                     "type": "string",
                                     "description": "Who sees the attribute in the channel's digital product passport. Left out keeps what the attribute has in the channel, or `public` for one that was not mapped"

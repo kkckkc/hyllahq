@@ -11,14 +11,7 @@ import { createAdminUser } from '../auth/createAdminUser';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const workspace = '/workspaces/default';
-const LEVELS = [
-  'composition',
-  'spare_parts',
-  'dismantling',
-  'safety',
-  'test_reports',
-  'individual_battery'
-] as const;
+const LEVELS = ['composition', 'spare_parts', 'dismantling', 'safety', 'test_reports'] as const;
 
 let db: DatabaseAdapter;
 let app: ReturnType<typeof createApp>;

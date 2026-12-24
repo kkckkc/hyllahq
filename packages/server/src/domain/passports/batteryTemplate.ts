@@ -10,7 +10,7 @@ import {
 
 /**
  * The data of a battery passport: Annex XIII of Regulation (EU) 2023/1542. Point 1 is public, with
- * the label information of Annex VI, Part A, that its point (a) refers to; points 2 to 4 are for
+ * the label information of Annex VI, Part A, that its point (a) refers to; points 2 and 3 are for
  * readers with an access code.
  * `docs/battery-passport.md` lists the same and what the text was checked against; change both.
  */
@@ -678,97 +678,5 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
       ]
     },
     needs: REQUIRED
-  },
-  {
-    field: 'performance_values',
-    label: 'Performance and durability values',
-    point: '4',
-    access: 'individual_battery',
-    description:
-      'The values of the parameters of Article 10(1) when placed on the market and when the status changes.',
-    type: 'table',
-    config: {
-      columns: [
-        { code: 'parameter', label: 'Parameter', kind: 'text', required: true },
-        { code: 'value', label: 'Value', kind: 'text', required: true },
-        { code: 'recorded', label: 'Recorded on', kind: 'text' }
-      ]
-    },
-    needs: OPTIONAL
-  },
-  {
-    field: 'state_of_health',
-    label: 'State of health (%)',
-    point: '4',
-    access: 'individual_battery',
-    description: 'The state of health under Article 14.',
-    ...percentage,
-    needs: OPTIONAL
-  },
-  {
-    field: 'status',
-    label: 'Battery status',
-    point: '4',
-    access: 'individual_battery',
-    description: 'The status of the battery.',
-    type: 'select',
-    config: {
-      options: [
-        { code: 'original', label: 'Original' },
-        { code: 'repurposed', label: 'Repurposed' },
-        { code: 'reused', label: 'Re-used' },
-        { code: 'remanufactured', label: 'Remanufactured' },
-        { code: 'waste', label: 'Waste' }
-      ]
-    },
-    needs: OPTIONAL
-  },
-  {
-    field: 'charging_cycles',
-    label: 'Charging and discharging cycles',
-    point: '4',
-    access: 'individual_battery',
-    description: 'The number of charging and discharging cycles so far.',
-    ...number(0),
-    needs: OPTIONAL
-  },
-  {
-    field: 'negative_events',
-    label: 'Negative events',
-    point: '4',
-    access: 'individual_battery',
-    description: 'Negative events, such as accidents.',
-    type: 'table',
-    config: {
-      columns: [
-        { code: 'date', label: 'Date', kind: 'text' },
-        { code: 'event', label: 'Event', kind: 'text', required: true }
-      ]
-    },
-    needs: OPTIONAL
-  },
-  {
-    field: 'operating_conditions',
-    label: 'Operating conditions',
-    point: '4',
-    access: 'individual_battery',
-    description:
-      'Periodic records of the operating conditions, including temperature and state of charge.',
-    type: 'table',
-    config: {
-      columns: [
-        { code: 'recorded', label: 'Recorded on', kind: 'text', required: true },
-        { code: 'temperature', label: 'Temperature', kind: 'decimal', unit: '°C' },
-        {
-          code: 'state_of_charge',
-          label: 'State of charge',
-          kind: 'decimal',
-          unit: '%',
-          min: 0,
-          max: 100
-        }
-      ]
-    },
-    needs: OPTIONAL
   }
 ];

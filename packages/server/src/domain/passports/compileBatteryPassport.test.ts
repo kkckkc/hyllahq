@@ -69,8 +69,7 @@ describe('the battery attributes', () => {
       '2(b)',
       '2(c)',
       '2(d)',
-      '3',
-      '4'
+      '3'
     ]);
     for (const { point, access } of BATTERY_ATTRIBUTES) {
       expect(access === undefined ? '1' : ACCESS_LEVEL_POINTS[access]).toBe(
@@ -133,7 +132,7 @@ describe('compileBatteryPassport', () => {
     );
     expect(levelOf.get('rated_capacity')).toBe('public');
     expect(levelOf.get('detailed_composition')).toBe('composition');
-    expect(levelOf.get('state_of_health')).toBe('individual_battery');
+    expect(levelOf.get('test_reports')).toBe('test_reports');
     expect(document.attributes!.find(a => a.code === 'battery_safety_measures')!.groups).toEqual([
       'battery_passport_restricted'
     ]);
