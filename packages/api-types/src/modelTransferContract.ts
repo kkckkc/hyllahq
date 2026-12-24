@@ -91,6 +91,10 @@ export const modelSectionSchemas = {
       .nullable()
       .optional()
       .describe('What identifies the records of the type; left as it is when left out'),
+    title_attribute: code
+      .nullable()
+      .optional()
+      .describe('The attribute that names the records of the type; left as it is when left out'),
     requirements: z.array(requirementSchema)
   }),
   families: z.object({

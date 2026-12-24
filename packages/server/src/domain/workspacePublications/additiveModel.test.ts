@@ -119,6 +119,22 @@ describe('additiveModel', () => {
     expect(added(mine)).toBeUndefined();
   });
 
+  it('takes the title attribute of a new type only when the attribute here can name records', () => {
+    const theirs = model({
+      ...published,
+      attributes: [attribute('name', ['basic'], 'text', {})],
+      entity_types: [{ ...type('product', ['basic']), title_attribute: 'name' }]
+    });
+    const added = (mine: typeof published) =>
+      additiveModel(mine, theirs, null).document.entity_types![0]!.title_attribute;
+    expect(added(empty)).toBe('name');
+    const archived = { ...attribute('name', ['basic'], 'text', {}), archived: true };
+    expect(added(model({ ...empty, attributes: [archived] }))).toBeNull();
+    // A type that is here keeps its own choice
+    const mine = model({ ...theirs, entity_types: [type('product', ['basic'])] });
+    expect(added(mine)).toBeUndefined();
+  });
+
   it('does not bring back what was removed here since the last version', () => {
     const mine = model({
       ...published,

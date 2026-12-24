@@ -22,6 +22,9 @@ export type ChangeRequestStatus = z.infer<typeof changeRequestStatusSchema>;
 /** The most changes one request holds. */
 export const CHANGE_REQUEST_MAX_ITEMS = 500;
 
+/** The most requests one call decides. */
+export const CHANGE_REQUEST_DECIDE_MAX = 100;
+
 export const changeRequestItemInputSchema = z.object({
   attribute_id: z.string(),
   locale: scopeSchema,
@@ -58,7 +61,7 @@ export const changeRequestSchema = z
     entity: z.object({
       id: z.string(),
       entity_type_id: z.string(),
-      title: z.string().describe('The first text value of the record; its id when it has none')
+      title: z.string().describe('The title of the record; its id when it has none')
     }),
     title: z.string(),
     status: changeRequestStatusSchema.describe(
@@ -93,6 +96,36 @@ export const proposingRunSchema = z.object({
   pending: z.number().int().describe('Its requests that wait for the caller')
 });
 export type ProposingRun = z.infer<typeof proposingRunSchema>;
+
+export const CHANGE_DECISION_FAILURES = [
+  'values_changed',
+  'structure_changed',
+  'already_decided',
+  'not_found',
+  'not_allowed',
+  'refused',
+  'failed'
+] as const;
+export type ChangeDecisionFailure = (typeof CHANGE_DECISION_FAILURES)[number];
+
+export const changeDecisionResultSchema = z.object({
+  id: z.string(),
+  status: z
+    .enum(['approved', 'rejected', 'failed'])
+    .describe('failed: nothing was changed, and a pending request stays pending'),
+  reason: z
+    .enum(CHANGE_DECISION_FAILURES)
+    .nullable()
+    .describe(
+      'Why it failed. values_changed: a value changed since it was proposed; structure_changed: ' +
+        'its author must refresh and resubmit it; already_decided: it is no longer pending; ' +
+        'not_found: it does not exist or is out of reach; not_allowed: the caller may not ' +
+        'approve all of it; refused: the changes are not valid now, as `error` says; failed: ' +
+        'an unexpected error'
+    ),
+  error: z.string().nullable()
+});
+export type ChangeDecisionResult = z.infer<typeof changeDecisionResultSchema>;
 
 const workspaceParam = z.object({ workspace: z.string() });
 const requestParam = workspaceParam.extend({ id: z.string() });
@@ -199,6 +232,25 @@ export const changeRequestsContract = {
         })
       )
       .output(transferRunSchema),
+    decide: oc
+      .meta(access({ capability: 'data.approve' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/change-requests/decisions',
+        description:
+          'Approves or rejects several pending requests, each on its own and in the order given: ' +
+          'one that fails is reported with the reason and leaves the others be. A request whose ' +
+          'values changed since it was proposed fails, and can be approved by itself with ' +
+          '`overwrite_stale`'
+      })
+      .input(
+        workspaceParam.extend({
+          ids: z.array(z.string()).min(1).max(CHANGE_REQUEST_DECIDE_MAX),
+          decision: z.enum(['approve', 'reject']),
+          comment: commentSchema.optional().describe('Kept with every request; required to reject')
+        })
+      )
+      .output(z.object({ results: z.array(changeDecisionResultSchema) })),
     get: oc
       .meta(access({ capability: 'data.view' }))
       .route({

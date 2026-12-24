@@ -45,7 +45,7 @@ export const translationItemSchema = z.object({
   entity: z.object({
     id: z.string(),
     entity_type_id: z.string(),
-    title: z.string().describe('The first text value of the record; its id when it has none')
+    title: z.string().describe('The title of the record; its id when it has none')
   }),
   attribute: z.object({
     id: z.string(),

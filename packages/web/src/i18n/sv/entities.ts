@@ -98,6 +98,10 @@ export const entities: Translation<typeof en.entities> = {
   editLevel: 'Redigera nivå {{level}}, {{attributes}}',
   familyAttributesNote:
     'En familj har attributen i grupperna du väljer, utöver dem i entitetstypens grundgrupper. Ändringen sparas när du sparar familjen.',
+  titleAttribute: 'Titelattribut',
+  titleAttributeHint:
+    'Textattributet som namnger posterna av den här typen överallt där de visas. Det kan ha språk och kanaler, men inte vara lokalt för en familj. En post utan värde för det namnges av sitt första andra textvärde, nyckelattribut först. Ändringar sparas direkt.',
+  automaticTitle: 'Automatisk (första textvärdet, nyckelattribut först)',
   primaryIdentifier: 'Primär identifierare',
   primaryIdentifierHint:
     'Visas under postens titel i stället för dess id. Välj en identifierartyp, eller ett textattribut som måste vara unikt, saknar språk och kanaler och inte är lokalt för en familj. En post utan värde visar sitt id. Ändringar sparas direkt.',

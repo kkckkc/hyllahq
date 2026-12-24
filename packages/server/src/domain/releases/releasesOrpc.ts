@@ -284,7 +284,7 @@ const router = base.router({
         kind: 'search' as const,
         entity_type_id,
         filter,
-        ready: plan !== null || selection.ready === true,
+        ready: plan !== null || selection.ready === true || filter?.readiness === 'ready',
         view:
           selection.view_id === undefined
             ? null

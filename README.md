@@ -50,12 +50,32 @@ The full list is in the [feature map](feature-maps/hyllahq.md).
 ```bash
 pnpm install
 cp packages/server/.env.example packages/server/.env   # then set JWT_SECRET
-NODE_ENV=development pnpm bootstrap --username admin --password <password>
+cp packages/server/.env.bootstrap.example packages/server/.env.bootstrap   # then set ADMIN_PASSWORD
+NODE_ENV=development pnpm bootstrap
 pnpm dev
 ```
 
 Bootstrap resets the database, creates the platform administrator with the supplied credentials, and
 loads the demo workspace. Stop `pnpm dev` first and run bootstrap only against a development database.
+
+Both `pnpm bootstrap` and `create-admin` read `packages/server/.env.bootstrap` when it exists, or the
+file given with `--setup-file <path>`; `--no-setup-file` ignores it. It is ignored by git and takes
+these `KEY=value` settings:
+
+| Setting            | Option       | Notes                                                                  |
+| ------------------ | ------------ | ---------------------------------------------------------------------- |
+| `ADMIN_USERNAME`   | `--username` | Required                                                               |
+| `ADMIN_PASSWORD`   | `--password` | Required; 12+ characters with a number or symbol                       |
+| `ADMIN_EMAIL`      | `--email`    |                                                                        |
+| `DEMO_AI_PROVIDER` |              | `openai` or `openrouter`; required when another `DEMO_AI_` one is set  |
+| `DEMO_AI_MODEL`    |              | The provider's default when left out                                   |
+| `DEMO_AI_API_KEY`  |              | Stored encrypted; needs `AI_ENCRYPTION_KEY` in `packages/server/.env`  |
+| `DEMO_AI_BASE_URL` |              | An OpenAI-compatible endpoint; only for `openai`, and needs an API key |
+| `DEMO_AI_ENABLED`  |              | `true` (default) or `false`                                            |
+
+Options win over environment variables (including `packages/server/.env`), which win over the file.
+Bootstrap stores the AI settings in the demo workspace, as when they are saved under Settings → AI.
+Mistakes in the settings are reported before the database is reset.
 
 The demo includes 105 product models plus variants, brand and material records, Retail and Trade
 assortments, three category trees, and English and Swedish values. Four sample photos are available
@@ -404,6 +424,20 @@ everything again" on the Quality page.
 A checker implements `SpellChecker` (`packages/server/src/spellcheck/spellChecker.ts`) and is added
 to `spellCheckerRegistry.ts`, or by a plugin through `spellCheckers` in its `ServerPlugin`.
 
+### Readiness of records
+
+The record list, saved views and release criteria filter on whether a record is ready for a channel
+and locale (`readiness`, `readiness_channel` and `readiness_locale` of the search). As with quality,
+a change marks the records it concerns, and the job server evaluates them shortly after; until then
+the last status holds, and without a job server it does not change. Changes to one record go before
+those that concern the whole workspace. The daily `assets.notify-rights` job marks the records whose
+assets or documents expired. Releases and publications check each record again when they run, so
+they never rely on the stored status.
+
+A new kind of write that affects readiness must call `markReadinessStale`
+(`packages/server/src/domain/readiness/markStale.ts`), unless it is recorded in the history of the
+record or rescores its completeness, which both do so already.
+
 ### Import and export
 
 `/api/workspaces/{workspace}/transfers` imports and exports attribute values as CSV, as jobs of the
@@ -535,6 +569,15 @@ docker compose -f docker-compose.deploy.yml --env-file .env.deploy run --rm \
   pnpm --filter @hyllahq/server create-admin
 ```
 
+To keep the password out of the shell history, put `ADMIN_USERNAME` and `ADMIN_PASSWORD` in a file the
+container's user can read, and mount it instead of passing `-e`:
+
+```sh
+docker compose -f docker-compose.deploy.yml --env-file .env.deploy run --rm \
+  -v "$PWD/.env.bootstrap:/run/admin.env:ro" app \
+  pnpm --filter @hyllahq/server create-admin --setup-file /run/admin.env
+```
+
 `create-admin` creates the first admin user and does nothing if a user already exists, so it is safe
 to run in production (unlike `pnpm bootstrap`, which wipes the database and needs
 `NODE_ENV=development`).
@@ -634,6 +677,10 @@ An entity type can also have a primary identifier, which people see instead of t
 record list, on the record page and in quick search. It is an identifier type, or a text attribute that
 refuses duplicates (`unique`), has no locales or channels and applies to the whole type. It is set with
 `PUT .../entity-types/{id}/primary-identifier`, also for the types of plugins. The demo products use `erp`.
+
+The title of a record is its first text value, key attributes first. An entity type can name a title attribute,
+whose value then comes before the others: a text attribute that applies to the whole type, with or without
+locales and channels. It is set with `PUT .../entity-types/{id}/title-attribute`, also for the types of plugins.
 
 ### Batches and serial items
 

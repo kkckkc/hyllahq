@@ -1,4 +1,18 @@
 import { expect, test } from '@playwright/test';
+import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
+import { createReadinessEvaluator } from '../../../server/src/domain/readiness/readinessEvaluator';
+import { e2eEnv } from '../support/env';
+
+/** What the job server does after a change, which does not run here. */
+const evaluateReadiness = async () => {
+  const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
+  const evaluator = createReadinessEvaluator({ db, pollIntervalMs: 5 });
+  try {
+    while ((await evaluator.tick()) > 0);
+  } finally {
+    await db.core.close();
+  }
+};
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -62,6 +76,50 @@ test('narrows the list by facets and keeps them in a saved view', async ({ page 
 
   await page.getByRole('button', { name: 'Remove filter Colour: Red' }).click();
   await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
+});
+
+test('narrows the list to records that are not ready and keeps it in a view', async ({ page }) => {
+  const base = '/api/workspaces/default';
+  const backpack = page.getByRole('link', { name: 'Trail Backpack 30L' });
+  const entityId = (await backpack.getAttribute('href'))!.split('?')[0]!.split('/').at(-1)!;
+  const rejected = await page.request.post(`${base}/channels/web/rejections`, {
+    data: { rejections: [{ entity_id: entityId, reason: 'The images are too small' }] }
+  });
+  expect(rejected.ok()).toBe(true);
+  try {
+    await evaluateReadiness();
+
+    const filters = page.getByRole('region', { name: 'Filters', exact: true });
+    await filters.getByRole('button', { name: 'Readiness' }).first().click();
+    await expect(filters.getByText('Pick a channel above to filter on readiness')).toBeVisible();
+    await page.getByRole('combobox', { name: 'Channel' }).click();
+    await page.getByRole('option', { name: 'Web shop', exact: true }).click();
+    await filters.getByRole('button', { name: 'Ready', exact: true }).click();
+    await expect(page).toHaveURL(/readiness=ready/);
+    await expect(backpack).toHaveCount(0);
+    await filters.getByRole('button', { name: 'Not ready', exact: true }).click();
+    await expect(page).toHaveURL(/readiness=not_ready/);
+    await expect(backpack).toBeVisible();
+
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Save view' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('textbox').fill('To fix');
+    await dialog.getByRole('button', { name: /save|create/i }).click();
+    await page.getByRole('button', { name: /^Remove filter Not ready: Web shop/ }).click();
+    await expect(page).not.toHaveURL(/readiness=/);
+    await page.getByRole('button', { name: /^To fix/ }).click();
+    await expect(page).toHaveURL(/readiness=not_ready/);
+    await expect(backpack).toBeVisible();
+  } finally {
+    // The other tests release and deliver the same record
+    const open = (await (
+      await page.request.get(`${base}/channels/web/rejections?entity_id=${entityId}`)
+    ).json()) as { id: string }[];
+    for (const { id } of open) {
+      await page.request.delete(`${base}/entities/${entityId}/rejections/${id}`);
+    }
+  }
 });
 
 test('hides the filters into a button and shows them again', async ({ page }) => {

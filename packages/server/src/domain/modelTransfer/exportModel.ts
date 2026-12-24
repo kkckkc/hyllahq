@@ -82,6 +82,12 @@ export const exportModel = async (
       one.identifier
     ])
   );
+  const titleAttributes = new Map(
+    (await db.entities.listTitleAttributes(workspace)).map(one => [
+      one.entity_type_id,
+      one.attribute_id
+    ])
+  );
   const families: FamilyDb[] = await db.entities.listFamilies(workspace);
   const familyGroups = groupedByOwner(await db.entities.listFamilyGroups(workspace));
   const requirements = await db.requirements.listRequirements(workspace);
@@ -118,6 +124,11 @@ export const exportModel = async (
     return identifier.kind === 'attribute'
       ? { kind: 'attribute', attribute: attributeCode(identifier.attribute_id) }
       : identifier;
+  };
+
+  const titleAttribute = (typeId: string) => {
+    const id = titleAttributes.get(typeId);
+    return id === undefined ? null : attributeCode(id);
   };
 
   const requirementsOf = (kind: RequirementDb['owner_kind'], owner: string) =>
@@ -280,6 +291,7 @@ export const exportModel = async (
         format
       })),
       primary_identifier: primaryIdentifier(type.id),
+      title_attribute: titleAttribute(type.id),
       requirements: requirementsOf('entity_type', type.id)
     })),
     families: families.map(family => ({

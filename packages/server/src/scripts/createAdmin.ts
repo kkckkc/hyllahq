@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { argon2PasswordHasher } from '../auth/argon2PasswordHasher';
-import { loadDbConfig } from '../config';
+import { loadAdminConfig, loadDbConfig, loadSetupEnv } from '../config';
 import { createDatabase } from '../db/factory';
 import { createAdminUser } from '../domain/auth/createAdminUser';
 
@@ -10,25 +10,23 @@ const main = async () => {
     options: {
       username: { type: 'string' },
       password: { type: 'string' },
-      email: { type: 'string' }
+      email: { type: 'string' },
+      'setup-file': { type: 'string' },
+      'no-setup-file': { type: 'boolean' }
     }
   });
 
-  const username = values.username ?? process.env['ADMIN_USERNAME'];
-  const password = values.password ?? process.env['ADMIN_PASSWORD'];
-  if (!username || !password) {
-    throw new Error('Provide --username and --password, or set ADMIN_USERNAME and ADMIN_PASSWORD');
-  }
+  const env = loadSetupEnv(process.env, {
+    file: values['setup-file'],
+    useFile: !values['no-setup-file']
+  });
+  const adminInput = loadAdminConfig(env, values);
 
   const db = await createDatabase(loadDbConfig(process.env));
   try {
-    const user = await createAdminUser(db, argon2PasswordHasher, {
-      username,
-      password,
-      email: values.email ?? process.env['ADMIN_EMAIL']
-    });
+    const user = await createAdminUser(db, argon2PasswordHasher, adminInput);
     console.log(
-      user ? `Created admin user '${username}'.` : 'Users already exist; nothing was changed.'
+      user ? `Created admin user '${user.username}'.` : 'Users already exist; nothing was changed.'
     );
   } finally {
     await db.core.close();

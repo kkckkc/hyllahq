@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../readiness/markStale';
 import { rebuildAllProjections } from '../values/valueService';
 import { refreshAllCompleteness } from '../completeness/completenessService';
 import {
@@ -233,6 +234,7 @@ const router = base.router({
             requireUniqueFields(channel.attribute_mappings, channel.templates);
             await requireContentTargets(tx, input.workspace, input.content_generation);
             await tx.locales.createChannel(channel);
+            await markReadinessStale(tx, input.workspace);
             await recordAudit(tx, auditContextOf(context.event, input.workspace), [
               {
                 kind: 'channel',
@@ -303,6 +305,8 @@ const router = base.router({
             await requireContentTargets(tx, input.workspace, input.content_generation);
           await requireCategorySource(tx, input.workspace, updated);
           await tx.locales.updateChannel(input.workspace, input.channel, updated);
+          // Its level, category requirement, trees and mappings all decide what is ready
+          await markReadinessStale(tx, input.workspace);
           await recordAudit(tx, auditContextOf(context.event, input.workspace), [
             {
               kind: 'channel',

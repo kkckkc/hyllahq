@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../../readiness/markStale';
 import { randomUUID } from 'node:crypto';
 import type { TaxonomySource } from '@hyllahq/api-types/taxonomiesContract';
 import type { DatabaseAdapter } from '../../../db/database';
@@ -122,6 +123,7 @@ export const importTaxonomy = async (
     .map(category => ({ ...category, retired_at: now }));
   // Retired categories come last: their parents exist by then
   await tx.categories.saveImportedCategories([...current, ...retired]);
+  await markReadinessStale(tx, workspaceId);
   if (parsed.etim) await tx.etim.replaceCatalog(workspaceId, treeCode, parsed.etim);
 
   let updateId: string | null = null;

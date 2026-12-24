@@ -182,6 +182,12 @@
       show it instead of the technical id. A record that has none of its own keeps showing its id. The attribute or
       identifier type cannot be made unusable or removed while it is chosen.
 
+    - @id:hh.model.title-attribute
+      Administrators can choose the text attribute that names the records of an entity type wherever titles are
+      shown, such as lists, search results, tasks, translation exports and notifications. A record without a value
+      for it, or whose value the user may not read, is named by its first other text value, key attributes first, as
+      are all records of a type without a choice. The attribute cannot be archived or made unusable while it is chosen.
+
     - @id:hh.model.requirements
       Administrators can require attributes per channel on an entity type or family; a family can tighten but not
       loosen the requirements of its type. They can also require documents (see
@@ -715,6 +721,10 @@
       the approver and any API token used. The request keeps the approval attribution even when no values change.
       A value set by hand that changed since it was proposed is flagged and needs an explicit overwrite. Approvers
       are told of submitted requests and authors of decisions in the inbox.
+      - @id:hh.catalog.change-approval.bulk
+        Approvers can select up to 100 requests that wait for them, across pages, and approve or reject them
+        together. Each is checked by itself, and the result lists which were decided and which failed, with the
+        reason. Requests whose values changed since they were proposed stay waiting, to be reviewed one by one.
       - @id:hh.catalog.change-approval.runs
         What a bulk action or import proposed is listed as one entry on the Changes page and announced once to each
         approver. They review its requests one by one, or approve or reject all of them as a background job. Requests
@@ -1285,8 +1295,8 @@
       record list is searching for, from a saved view, or from only the checked products. The dialog shows the
       criteria in words and how many records match now. The release keeps its criteria and finds the records when its
       job runs, follows later changes to a saved view until then, and can be opened to see the criteria used, or the
-      records it was made from. Completeness criteria are always those of the release's own channel and locale, and a
-      release can be limited to records without blocking readiness issues. A background job captures the shaped channel export of
+      records it was made from. Completeness and readiness criteria are always those of the release's own channel and locale, and a
+      release can be limited to records without blocking readiness issues, which it checks again as it runs. A background job captures the shaped channel export of
       eligible active records and variants as it starts. The release shows when it was captured, the export count and
       how many selected products were excluded. Later edits to records or the channel do not change the release.
       Administrators can manually send a ready release to a matching delivery target and see it in the target's
@@ -1327,6 +1337,12 @@
       record. Issues shared by several variants are listed once, each links to where it is fixed, and a
       colour × size grid or list shows which variants are ready. A preview shows what the channel receives of a chosen
       variant and locale, exactly as its export holds it.
+      - @id:hh.integration.channel-readiness.filter
+        The record list can be limited to the records that are ready for a channel and locale, or to those that are
+        not, and saved views keep the filter. A record counts with the variants the channel is sent, whatever its
+        status, and one outside the channel's catalog is in neither. Readiness is kept up to date in the background
+        when values, rules, assets, documents, categories, components or rejections change or a document expires, so
+        the list can be a moment behind.
 
     - @id:hh.integration.channel-rejections
       A channel or connector reports through the API what the channel refused of a record (by id or external

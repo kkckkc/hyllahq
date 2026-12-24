@@ -1,3 +1,4 @@
+import { markBeforeDelete } from '../readiness/markStale';
 import { sourceScope } from '../values/valueScope';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -513,6 +514,7 @@ const removeMerged = async (
     // them along
     await tx.comments.moveThreads(context.workspaceId, entity.id, target);
     await tx.signals.moveSignals(context.workspaceId, entity.id, target);
+    await markBeforeDelete(tx, context.workspaceId, entity.id);
     await tx.entities.deleteEntity(context.workspaceId, entity.id);
   }
 };

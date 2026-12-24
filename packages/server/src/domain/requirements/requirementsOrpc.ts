@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../readiness/markStale';
 import { refreshAllCompleteness } from '../completeness/completenessService';
 import { requirementsContract } from '@hyllahq/api-types/requirementsContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -204,12 +205,15 @@ const router = base.router({
           });
         }
         await checkDocumentRequirements(context.db, input.workspace, type.id, input.requirements);
-        await context.db.requirements.setDocumentRequirements(
-          input.workspace,
-          'entity_type',
-          type.id,
-          documentKeysOf(input.requirements)
-        );
+        await context.db.core.transaction(async tx => {
+          await tx.requirements.setDocumentRequirements(
+            input.workspace,
+            'entity_type',
+            type.id,
+            documentKeysOf(input.requirements)
+          );
+          await markReadinessStale(tx, input.workspace);
+        });
         return documentKeysOf(input.requirements);
       }
     ),
@@ -239,12 +243,15 @@ const router = base.router({
           input.requirements
         );
         await checkDocumentRequirements(context.db, input.workspace, family.entity_type_id, own);
-        await context.db.requirements.setDocumentRequirements(
-          input.workspace,
-          'family',
-          family.id,
-          documentKeysOf(own)
-        );
+        await context.db.core.transaction(async tx => {
+          await tx.requirements.setDocumentRequirements(
+            input.workspace,
+            'family',
+            family.id,
+            documentKeysOf(own)
+          );
+          await markReadinessStale(tx, input.workspace);
+        });
         return documentKeysOf(own);
       }
     ),

@@ -6,6 +6,7 @@ data/
 *.tsbuildinfo
 .env
 .env.local
+.env.bootstrap
 .DS_Store
 .idea/
 *.log

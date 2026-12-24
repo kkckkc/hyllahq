@@ -15,6 +15,7 @@ import type {
   IdentifierTypeDb,
   NewEntityTypeDb,
   PrimaryIdentifierRow,
+  TitleAttributeDb,
   QuickSearchFilter,
   QuickSearchRow
 } from './entitiesDatabase';
@@ -224,6 +225,28 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       WHERE e.workspace_id = ${workspaceId} AND e.id = ANY(${[...ids]}::text[])
     `.catch(normalizePostgresError);
     return new Map(rows.flatMap(row => (row.identifier ? [[row.id, row.identifier]] : [])));
+  }
+
+  async listTitleAttributes(workspaceId: string) {
+    return await this.sql<TitleAttributeDb[]>`
+      SELECT entity_type_id, attribute_id FROM entity_type_title_attribute
+      WHERE workspace_id = ${workspaceId}
+    `.catch(normalizePostgresError);
+  }
+
+  async setTitleAttribute(workspaceId: string, entityTypeId: string, attributeId: string | null) {
+    if (attributeId === null) {
+      await this.sql`
+        DELETE FROM entity_type_title_attribute
+        WHERE workspace_id = ${workspaceId} AND entity_type_id = ${entityTypeId}
+      `.catch(normalizePostgresError);
+      return;
+    }
+    await this.sql`
+      INSERT INTO entity_type_title_attribute (workspace_id, entity_type_id, attribute_id)
+      VALUES (${workspaceId}, ${entityTypeId}, ${attributeId})
+      ON CONFLICT (workspace_id, entity_type_id) DO UPDATE SET attribute_id = excluded.attribute_id
+    `.catch(normalizePostgresError);
   }
 
   async listFamilies(workspaceId: string, entityTypeId?: string) {
@@ -699,6 +722,16 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           : this.sql``
       }
       ${
+        filter.readiness !== undefined &&
+        filter.readiness_channel !== undefined &&
+        filter.readiness_locale !== undefined
+          ? this.sql`AND EXISTS (SELECT 1 FROM readiness_status rs
+        WHERE rs.workspace_id = e.workspace_id AND rs.entity_id = e.id
+          AND rs.channel = ${filter.readiness_channel} AND rs.locale = ${filter.readiness_locale}
+          AND rs.status = ${filter.readiness})`
+          : this.sql``
+      }
+      ${
         signal === null || signalRows === null || !signal.narrows
           ? this.sql``
           : this.sql`AND e.id IN (SELECT r.root_id FROM ${signalRows} r WHERE TRUE
@@ -797,7 +830,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     return rows.map(row => row.id);
   }
 
-  /** The first active text value of each entity that has one, key attributes first. */
+  /** The first active text value of each entity that has one: title attribute, then key attributes. */
   private async titlesOf(
     workspaceId: string,
     ids: readonly string[],
@@ -810,11 +843,15 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       SELECT DISTINCT ON (v.entity_id) v.entity_id, v.value #>> '{}' AS value
       FROM value_candidate v
       JOIN attribute a ON a.workspace_id = v.workspace_id AND a.id = v.attribute_id
+      JOIN entity en ON en.workspace_id = v.workspace_id AND en.id = v.entity_id
+      LEFT JOIN entity_type_title_attribute ta ON ta.workspace_id = en.workspace_id
+        AND ta.entity_type_id = en.entity_type_id AND ta.attribute_id = v.attribute_id
       WHERE v.workspace_id = ${workspaceId} AND v.state = 'active'
         AND jsonb_typeof(v.value) = 'string'
         AND v.entity_id IN ${this.sql([...ids])}
         ${reach}
-      ORDER BY v.entity_id, a.key_attribute DESC, a.sort_order, a.code,
+      ORDER BY v.entity_id, (ta.attribute_id IS NOT NULL) DESC, a.key_attribute DESC,
+        a.sort_order, a.code,
         (v.locale = ${preferredLocale ?? null}::text) DESC, v.locale, v.channel, v.source
     `.catch(normalizePostgresError);
     for (const row of values) titles.set(row.entity_id, row.value);

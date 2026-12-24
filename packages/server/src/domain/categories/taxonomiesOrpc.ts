@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../readiness/markStale';
 import { type Access, authorize } from '@hyllahq/api-types/permissions';
 import { taxonomiesContract } from '@hyllahq/api-types/taxonomiesContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -353,6 +354,7 @@ export const createTaxonomiesRouter = (
             updated_at: now,
             updated_by: context.event.context.user.id
           });
+          await markReadinessStale(tx, workspace);
           await recordAudit(tx, auditContextOf(context.event, workspace), [
             {
               kind: 'category_mapping',
@@ -379,6 +381,7 @@ export const createTaxonomiesRouter = (
           if (!(await tx.categories.removeMapping(workspace, id, tree))) {
             throw new ORPCError('NOT_FOUND', { message: 'The category is not mapped' });
           }
+          await markReadinessStale(tx, workspace);
           await recordAudit(tx, auditContextOf(context.event, workspace), [
             {
               kind: 'category_mapping',
@@ -421,6 +424,7 @@ export const createTaxonomiesRouter = (
             .filter(m => m.category_id === id && m.target_tree_code === tree)
             .map(m => m.target_category_id);
           if (new Set(previous).symmetricDifference(new Set(targetIds)).size === 0) return;
+          await markReadinessStale(tx, workspace);
           await tx.categories.replaceNavigationMappings(
             workspace,
             id,
@@ -658,6 +662,7 @@ export const createTaxonomiesRouter = (
             }
           }
           await tx.categories.setUpdateKept(workspace, id, [...kept]);
+          if (mappings > 0) await markReadinessStale(tx, workspace);
           return { mappings, records: records.size };
         });
       })

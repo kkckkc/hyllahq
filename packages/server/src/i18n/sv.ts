@@ -67,6 +67,7 @@ export const sv: Translation<typeof en> = {
     recurringReason_in_progress: 'Den förra körningen håller fortfarande på att publiceras.',
     recurringReason_view_unavailable: 'Den sparade vyn som följs är borta eller delas inte längre.',
     recurringReason_not_scored: 'Kanalen poängsätts inte på det här språket.',
+    recurringReason_not_ready: 'Kriterierna frågar efter poster som inte är redo.',
     recurringReason_too_many_matches: 'Kriterierna matchar för många poster. Begränsa dem.',
     recurringReason_locale_gone: 'Kanalen har inte längre det valda språket.',
     recurringReason_no_targets: 'Inget av leveransmålen kan användas.',

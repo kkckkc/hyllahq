@@ -325,9 +325,12 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
       const primary_identifier =
         type.primary_identifier === undefined ? mine?.primary_identifier : type.primary_identifier;
       const identified = primary_identifier === undefined ? {} : { primary_identifier };
+      const title_attribute =
+        type.title_attribute === undefined ? mine?.title_attribute : type.title_attribute;
+      const named = title_attribute === undefined ? {} : { title_attribute };
       // They are the workspace's own, also on the type of a plugin
       if (mine && mine.plugin !== null) {
-        return [{ ...mine, identifier_types, ...identified }];
+        return [{ ...mine, identifier_types, ...identified, ...named }];
       }
       if (type.plugin !== null) {
         needsPlugin('entity_types', type.code);
@@ -350,6 +353,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           base_groups: withLocal(type.base_groups, mine?.base_groups, local.groups),
           identifier_types,
           ...identified,
+          ...named,
           requirements: localRequirements(mine?.requirements, type.requirements)
         }
       ];

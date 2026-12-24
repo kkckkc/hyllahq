@@ -30917,6 +30917,17 @@
                         ],
                         "description": "What is shown to identify records of the type; null shows their id"
                       },
+                      "title_attribute_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The text attribute that names records of the type. Records without a value for it, and all records when it is null, are named by their first text value, key attributes first"
+                      },
                       "warnings": {
                         "type": "array",
                         "items": {
@@ -30949,6 +30960,7 @@
                       "can_be_categorized",
                       "identifier_types",
                       "primary_identifier",
+                      "title_attribute_id",
                       "sort_order",
                       "created_at",
                       "updated_at"
@@ -31348,6 +31360,17 @@
                       ],
                       "description": "What is shown to identify records of the type; null shows their id"
                     },
+                    "title_attribute_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The text attribute that names records of the type. Records without a value for it, and all records when it is null, are named by their first text value, key attributes first"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -31380,6 +31403,7 @@
                     "can_be_categorized",
                     "identifier_types",
                     "primary_identifier",
+                    "title_attribute_id",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -31625,6 +31649,17 @@
                       ],
                       "description": "What is shown to identify records of the type; null shows their id"
                     },
+                    "title_attribute_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The text attribute that names records of the type. Records without a value for it, and all records when it is null, are named by their first text value, key attributes first"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -31657,6 +31692,7 @@
                     "can_be_categorized",
                     "identifier_types",
                     "primary_identifier",
+                    "title_attribute_id",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -32019,6 +32055,17 @@
                       ],
                       "description": "What is shown to identify records of the type; null shows their id"
                     },
+                    "title_attribute_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The text attribute that names records of the type. Records without a value for it, and all records when it is null, are named by their first text value, key attributes first"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -32051,6 +32098,7 @@
                     "can_be_categorized",
                     "identifier_types",
                     "primary_identifier",
+                    "title_attribute_id",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -32356,6 +32404,17 @@
                       ],
                       "description": "What is shown to identify records of the type; null shows their id"
                     },
+                    "title_attribute_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The text attribute that names records of the type. Records without a value for it, and all records when it is null, are named by their first text value, key attributes first"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -32388,6 +32447,322 @@
                     "can_be_categorized",
                     "identifier_types",
                     "primary_identifier",
+                    "title_attribute_id",
+                    "sort_order",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entity-types/{id}/title-attribute": {
+      "put": {
+        "operationId": "entityTypes.setTitleAttribute",
+        "description": "Chooses the attribute that names the records of the type, also for the entity types of plugins\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title_attribute_id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "A text attribute that is not archived and applies to the whole type. Use null to name records by their first text value, key attributes first"
+                  }
+                },
+                "required": [
+                  "title_attribute_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 130,
+                      "pattern": "^([a-z][a-z0-9_]*\\.)?[a-z][a-z0-9_]*$"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "box",
+                            "tag",
+                            "layers",
+                            "barcode",
+                            "basket",
+                            "bag",
+                            "cart",
+                            "warehouse",
+                            "truck",
+                            "clipboard",
+                            "grid",
+                            "folder",
+                            "file",
+                            "book",
+                            "image",
+                            "palette",
+                            "shirt",
+                            "shoe",
+                            "watch",
+                            "laptop",
+                            "phone",
+                            "wrench",
+                            "chair",
+                            "lamp",
+                            "plant",
+                            "leaf",
+                            "bottle",
+                            "flask",
+                            "gem",
+                            "ruler"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Navigation icon; null uses the default icon"
+                    },
+                    "plugin": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The plugin that owns the type; null for your own types"
+                    },
+                    "base_group_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Groups every family of the type includes"
+                    },
+                    "default_family_id": {
+                      "type": "string"
+                    },
+                    "asset_roles": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string",
+                                "description": "The code of the asset role"
+                              },
+                              "kinds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "kinds"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The asset roles records of the type accept; null accepts every role, an empty list none"
+                    },
+                    "can_be_categorized": {
+                      "type": "boolean",
+                      "description": "Whether records of the type can be placed in categories; only such types are counted in the category trees"
+                    },
+                    "identifier_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_-]{1,64}$",
+                            "description": "The system the identifiers belong to, e.g. erp or gtin"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "format": {
+                            "enum": [
+                              "text",
+                              "digits",
+                              "gtin"
+                            ],
+                            "type": "string",
+                            "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label",
+                          "format"
+                        ]
+                      },
+                      "description": "The external identifiers records of the type can have; no others are accepted"
+                    },
+                    "primary_identifier": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "attribute"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "A unique text attribute without locales or channels that applies to the type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "identifier_type"
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_-]{1,64}$",
+                                  "description": "An identifier type of the entity type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "code"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What is shown to identify records of the type; null shows their id"
+                    },
+                    "title_attribute_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The text attribute that names records of the type. Records without a value for it, and all records when it is null, are named by their first text value, key attributes first"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Soft guards, such as using a group that is local to another family"
+                    },
+                    "sort_order": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workspace",
+                    "code",
+                    "label",
+                    "icon",
+                    "plugin",
+                    "base_group_ids",
+                    "default_family_id",
+                    "asset_roles",
+                    "can_be_categorized",
+                    "identifier_types",
+                    "primary_identifier",
+                    "title_attribute_id",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -33803,6 +34178,43 @@
             "allowReserved": true
           },
           {
+            "name": "readiness",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ready",
+                "not_ready"
+              ],
+              "type": "string",
+              "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "readiness_channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "The channel `readiness` is about"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "readiness_locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "signal_channel",
             "in": "query",
             "required": false,
@@ -34056,7 +34468,7 @@
                           },
                           "title": {
                             "type": "string",
-                            "description": "The first text value of the record, key attributes first; its id when it has none"
+                            "description": "The title of the record; its id when it has none"
                           },
                           "identifier": {
                             "type": "string",
@@ -34362,6 +34774,43 @@
               "minimum": 1,
               "maximum": 100,
               "description": "Only records whose completeness is at least this percentage"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "readiness",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ready",
+                "not_ready"
+              ],
+              "type": "string",
+              "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "readiness_channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "The channel `readiness` is about"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "readiness_locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -34934,7 +35383,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "The first text value, key attributes first"
+                            "description": "The title of the record, see `title_attribute_id` of its entity type"
                           },
                           "axis_values": {
                             "type": "object",
@@ -35674,6 +36123,40 @@
               "minimum": 1,
               "maximum": 100,
               "description": "Only records whose completeness is at least this percentage"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "readiness",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "ready",
+                "not_ready"
+              ],
+              "type": "string",
+              "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "readiness_channel",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "The channel `readiness` is about"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "readiness_locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -43293,7 +43776,7 @@
                               },
                               "title": {
                                 "type": "string",
-                                "description": "The first text value of the record; its id when it has none"
+                                "description": "The title of the record; its id when it has none"
                               }
                             },
                             "required": [
@@ -44606,7 +45089,7 @@
                         },
                         "title": {
                           "type": "string",
-                          "description": "The first text value of the record; its id when it has none"
+                          "description": "The title of the record; its id when it has none"
                         }
                       },
                       "required": [
@@ -45800,6 +46283,131 @@
         }
       }
     },
+    "/workspaces/{workspace}/change-requests/decisions": {
+      "post": {
+        "operationId": "changeRequests.decide",
+        "description": "Approves or rejects several pending requests, each on its own and in the order given: one that fails is reported with the reason and leaves the others be. A request whose values changed since it was proposed fails, and can be approved by itself with `overwrite_stale`\n\nAccess: `data.approve` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "decision": {
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ],
+                    "type": "string"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "Kept with every request; required to reject"
+                  }
+                },
+                "required": [
+                  "ids",
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "approved",
+                              "rejected",
+                              "failed"
+                            ],
+                            "type": "string",
+                            "description": "failed: nothing was changed, and a pending request stays pending"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "values_changed",
+                                  "structure_changed",
+                                  "already_decided",
+                                  "not_found",
+                                  "not_allowed",
+                                  "refused",
+                                  "failed"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why it failed. values_changed: a value changed since it was proposed; structure_changed: its author must refresh and resubmit it; already_decided: it is no longer pending; not_found: it does not exist or is out of reach; not_allowed: the caller may not approve all of it; refused: the changes are not valid now, as `error` says; failed: an unexpected error"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "reason",
+                          "error"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "results"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/change-requests/{id}": {
       "get": {
         "operationId": "changeRequests.get",
@@ -45844,7 +46452,7 @@
                         },
                         "title": {
                           "type": "string",
-                          "description": "The first text value of the record; its id when it has none"
+                          "description": "The title of the record; its id when it has none"
                         }
                       },
                       "required": [
@@ -47141,7 +47749,7 @@
                         },
                         "title": {
                           "type": "string",
-                          "description": "The first text value of the record; its id when it has none"
+                          "description": "The title of the record; its id when it has none"
                         }
                       },
                       "required": [
@@ -47937,7 +48545,7 @@
                         },
                         "title": {
                           "type": "string",
-                          "description": "The first text value of the record; its id when it has none"
+                          "description": "The title of the record; its id when it has none"
                         }
                       },
                       "required": [
@@ -48733,7 +49341,7 @@
                         },
                         "title": {
                           "type": "string",
-                          "description": "The first text value of the record; its id when it has none"
+                          "description": "The title of the record; its id when it has none"
                         }
                       },
                       "required": [
@@ -49529,7 +50137,7 @@
                         },
                         "title": {
                           "type": "string",
-                          "description": "The first text value of the record; its id when it has none"
+                          "description": "The title of the record; its id when it has none"
                         }
                       },
                       "required": [
@@ -50345,7 +50953,7 @@
                         },
                         "title": {
                           "type": "string",
-                          "description": "The first text value of the record; its id when it has none"
+                          "description": "The title of the record; its id when it has none"
                         }
                       },
                       "required": [
@@ -51161,7 +51769,7 @@
                         },
                         "title": {
                           "type": "string",
-                          "description": "The first text value of the record; its id when it has none"
+                          "description": "The title of the record; its id when it has none"
                         }
                       },
                       "required": [
@@ -53119,7 +53727,7 @@
                     },
                     "record_title": {
                       "type": "string",
-                      "description": "The first text value of the record; its id when it has none"
+                      "description": "The title of the record; its id when it has none"
                     }
                   },
                   "required": [
@@ -54771,6 +55379,22 @@
                             "maximum": 100,
                             "description": "Only records whose completeness is at least this percentage"
                           },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                          },
                           "signal_channel": {
                             "type": "string",
                             "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -55185,6 +55809,22 @@
                             "minimum": 1,
                             "maximum": 100,
                             "description": "Only records whose completeness is at least this percentage"
+                          },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                           },
                           "signal_channel": {
                             "type": "string",
@@ -56178,7 +56818,7 @@
                               },
                               "title": {
                                 "type": "string",
-                                "description": "The first text value of the record; its id when it has none"
+                                "description": "The title of the record; its id when it has none"
                               }
                             },
                             "required": [
@@ -58738,7 +59378,7 @@
                               },
                               "title": {
                                 "type": "string",
-                                "description": "The first text value of the record; its id when it has none"
+                                "description": "The title of the record; its id when it has none"
                               }
                             },
                             "required": [
@@ -59211,7 +59851,7 @@
                         },
                         "title": {
                           "type": "string",
-                          "description": "The first text value of the record; its id when it has none"
+                          "description": "The title of the record; its id when it has none"
                         }
                       },
                       "required": [
@@ -70005,6 +70645,22 @@
                             "maximum": 100,
                             "description": "Only records whose completeness is at least this percentage"
                           },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                          },
                           "signal_channel": {
                             "type": "string",
                             "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -70055,7 +70711,7 @@
                             "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
                           }
                         },
-                        "description": "Criteria as in the record search. Completeness is always that of the release's own channel and locale"
+                        "description": "Criteria as in the record search. Completeness and readiness are always those of the release's own channel and locale, and `readiness` can only ask for ready records, which are checked again when the job runs"
                       },
                       "view_id": {
                         "type": "string",
@@ -71610,6 +72266,22 @@
                             "maximum": 100,
                             "description": "Only records whose completeness is at least this percentage"
                           },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                          },
                           "signal_channel": {
                             "type": "string",
                             "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -71660,7 +72332,7 @@
                             "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
                           }
                         },
-                        "description": "Criteria as in the record search. Completeness is always that of the release's own channel and locale"
+                        "description": "Criteria as in the record search. Completeness and readiness are always those of the release's own channel and locale, and `readiness` can only ask for ready records, which are checked again when the job runs"
                       },
                       "view_id": {
                         "type": "string",
@@ -71805,6 +72477,22 @@
                           "minimum": 1,
                           "maximum": 100,
                           "description": "Only records whose completeness is at least this percentage"
+                        },
+                        "readiness": {
+                          "enum": [
+                            "ready",
+                            "not_ready"
+                          ],
+                          "type": "string",
+                          "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                        },
+                        "readiness_channel": {
+                          "type": "string",
+                          "description": "The channel `readiness` is about"
+                        },
+                        "readiness_locale": {
+                          "type": "string",
+                          "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                         },
                         "signal_channel": {
                           "type": "string",
@@ -72094,6 +72782,22 @@
                                   "minimum": 1,
                                   "maximum": 100,
                                   "description": "Only records whose completeness is at least this percentage"
+                                },
+                                "readiness": {
+                                  "enum": [
+                                    "ready",
+                                    "not_ready"
+                                  ],
+                                  "type": "string",
+                                  "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                },
+                                "readiness_channel": {
+                                  "type": "string",
+                                  "description": "The channel `readiness` is about"
+                                },
+                                "readiness_locale": {
+                                  "type": "string",
+                                  "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                 },
                                 "signal_channel": {
                                   "type": "string",
@@ -76305,6 +77009,22 @@
                                         "maximum": 100,
                                         "description": "Only records whose completeness is at least this percentage"
                                       },
+                                      "readiness": {
+                                        "enum": [
+                                          "ready",
+                                          "not_ready"
+                                        ],
+                                        "type": "string",
+                                        "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                      },
+                                      "readiness_channel": {
+                                        "type": "string",
+                                        "description": "The channel `readiness` is about"
+                                      },
+                                      "readiness_locale": {
+                                        "type": "string",
+                                        "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                                      },
                                       "signal_channel": {
                                         "type": "string",
                                         "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -76355,7 +77075,7 @@
                                         "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
                                       }
                                     },
-                                    "description": "Criteria as in the record search. Completeness is always that of the release's own channel and locale"
+                                    "description": "Criteria as in the record search. Completeness and readiness are always those of the release's own channel and locale, and `readiness` can only ask for ready records, which are checked again when the job runs"
                                   },
                                   "view_id": {
                                     "type": "string",
@@ -76521,6 +77241,22 @@
                                         "minimum": 1,
                                         "maximum": 100,
                                         "description": "Only records whose completeness is at least this percentage"
+                                      },
+                                      "readiness": {
+                                        "enum": [
+                                          "ready",
+                                          "not_ready"
+                                        ],
+                                        "type": "string",
+                                        "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                      },
+                                      "readiness_channel": {
+                                        "type": "string",
+                                        "description": "The channel `readiness` is about"
+                                      },
+                                      "readiness_locale": {
+                                        "type": "string",
+                                        "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                       },
                                       "signal_channel": {
                                         "type": "string",
@@ -76750,6 +77486,7 @@
                                       "in_progress",
                                       "view_unavailable",
                                       "not_scored",
+                                      "not_ready",
                                       "too_many_matches",
                                       "locale_gone",
                                       "no_targets",
@@ -77033,6 +77770,22 @@
                                     "maximum": 100,
                                     "description": "Only records whose completeness is at least this percentage"
                                   },
+                                  "readiness": {
+                                    "enum": [
+                                      "ready",
+                                      "not_ready"
+                                    ],
+                                    "type": "string",
+                                    "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                  },
+                                  "readiness_channel": {
+                                    "type": "string",
+                                    "description": "The channel `readiness` is about"
+                                  },
+                                  "readiness_locale": {
+                                    "type": "string",
+                                    "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                                  },
                                   "signal_channel": {
                                     "type": "string",
                                     "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -77083,7 +77836,7 @@
                                     "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
                                   }
                                 },
-                                "description": "Criteria as in the record search. Completeness is always that of the release's own channel and locale"
+                                "description": "Criteria as in the record search. Completeness and readiness are always those of the release's own channel and locale, and `readiness` can only ask for ready records, which are checked again when the job runs"
                               },
                               "view_id": {
                                 "type": "string",
@@ -77367,6 +78120,22 @@
                                       "maximum": 100,
                                       "description": "Only records whose completeness is at least this percentage"
                                     },
+                                    "readiness": {
+                                      "enum": [
+                                        "ready",
+                                        "not_ready"
+                                      ],
+                                      "type": "string",
+                                      "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                    },
+                                    "readiness_channel": {
+                                      "type": "string",
+                                      "description": "The channel `readiness` is about"
+                                    },
+                                    "readiness_locale": {
+                                      "type": "string",
+                                      "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                                    },
                                     "signal_channel": {
                                       "type": "string",
                                       "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -77417,7 +78186,7 @@
                                       "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
                                     }
                                   },
-                                  "description": "Criteria as in the record search. Completeness is always that of the release's own channel and locale"
+                                  "description": "Criteria as in the record search. Completeness and readiness are always those of the release's own channel and locale, and `readiness` can only ask for ready records, which are checked again when the job runs"
                                 },
                                 "view_id": {
                                   "type": "string",
@@ -77583,6 +78352,22 @@
                                       "minimum": 1,
                                       "maximum": 100,
                                       "description": "Only records whose completeness is at least this percentage"
+                                    },
+                                    "readiness": {
+                                      "enum": [
+                                        "ready",
+                                        "not_ready"
+                                      ],
+                                      "type": "string",
+                                      "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                    },
+                                    "readiness_channel": {
+                                      "type": "string",
+                                      "description": "The channel `readiness` is about"
+                                    },
+                                    "readiness_locale": {
+                                      "type": "string",
+                                      "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                     },
                                     "signal_channel": {
                                       "type": "string",
@@ -77812,6 +78597,7 @@
                                     "in_progress",
                                     "view_unavailable",
                                     "not_scored",
+                                    "not_ready",
                                     "too_many_matches",
                                     "locale_gone",
                                     "no_targets",
@@ -78104,6 +78890,22 @@
                                     "maximum": 100,
                                     "description": "Only records whose completeness is at least this percentage"
                                   },
+                                  "readiness": {
+                                    "enum": [
+                                      "ready",
+                                      "not_ready"
+                                    ],
+                                    "type": "string",
+                                    "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                  },
+                                  "readiness_channel": {
+                                    "type": "string",
+                                    "description": "The channel `readiness` is about"
+                                  },
+                                  "readiness_locale": {
+                                    "type": "string",
+                                    "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                                  },
                                   "signal_channel": {
                                     "type": "string",
                                     "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -78154,7 +78956,7 @@
                                     "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
                                   }
                                 },
-                                "description": "Criteria as in the record search. Completeness is always that of the release's own channel and locale"
+                                "description": "Criteria as in the record search. Completeness and readiness are always those of the release's own channel and locale, and `readiness` can only ask for ready records, which are checked again when the job runs"
                               },
                               "view_id": {
                                 "type": "string",
@@ -78438,6 +79240,22 @@
                                       "maximum": 100,
                                       "description": "Only records whose completeness is at least this percentage"
                                     },
+                                    "readiness": {
+                                      "enum": [
+                                        "ready",
+                                        "not_ready"
+                                      ],
+                                      "type": "string",
+                                      "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                    },
+                                    "readiness_channel": {
+                                      "type": "string",
+                                      "description": "The channel `readiness` is about"
+                                    },
+                                    "readiness_locale": {
+                                      "type": "string",
+                                      "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                                    },
                                     "signal_channel": {
                                       "type": "string",
                                       "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -78488,7 +79306,7 @@
                                       "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
                                     }
                                   },
-                                  "description": "Criteria as in the record search. Completeness is always that of the release's own channel and locale"
+                                  "description": "Criteria as in the record search. Completeness and readiness are always those of the release's own channel and locale, and `readiness` can only ask for ready records, which are checked again when the job runs"
                                 },
                                 "view_id": {
                                   "type": "string",
@@ -78654,6 +79472,22 @@
                                       "minimum": 1,
                                       "maximum": 100,
                                       "description": "Only records whose completeness is at least this percentage"
+                                    },
+                                    "readiness": {
+                                      "enum": [
+                                        "ready",
+                                        "not_ready"
+                                      ],
+                                      "type": "string",
+                                      "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                    },
+                                    "readiness_channel": {
+                                      "type": "string",
+                                      "description": "The channel `readiness` is about"
+                                    },
+                                    "readiness_locale": {
+                                      "type": "string",
+                                      "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                     },
                                     "signal_channel": {
                                       "type": "string",
@@ -78883,6 +79717,7 @@
                                     "in_progress",
                                     "view_unavailable",
                                     "not_scored",
+                                    "not_ready",
                                     "too_many_matches",
                                     "locale_gone",
                                     "no_targets",
@@ -79221,6 +80056,22 @@
                                       "maximum": 100,
                                       "description": "Only records whose completeness is at least this percentage"
                                     },
+                                    "readiness": {
+                                      "enum": [
+                                        "ready",
+                                        "not_ready"
+                                      ],
+                                      "type": "string",
+                                      "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                    },
+                                    "readiness_channel": {
+                                      "type": "string",
+                                      "description": "The channel `readiness` is about"
+                                    },
+                                    "readiness_locale": {
+                                      "type": "string",
+                                      "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                                    },
                                     "signal_channel": {
                                       "type": "string",
                                       "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -79271,7 +80122,7 @@
                                       "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
                                     }
                                   },
-                                  "description": "Criteria as in the record search. Completeness is always that of the release's own channel and locale"
+                                  "description": "Criteria as in the record search. Completeness and readiness are always those of the release's own channel and locale, and `readiness` can only ask for ready records, which are checked again when the job runs"
                                 },
                                 "view_id": {
                                   "type": "string",
@@ -79437,6 +80288,22 @@
                                       "minimum": 1,
                                       "maximum": 100,
                                       "description": "Only records whose completeness is at least this percentage"
+                                    },
+                                    "readiness": {
+                                      "enum": [
+                                        "ready",
+                                        "not_ready"
+                                      ],
+                                      "type": "string",
+                                      "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                    },
+                                    "readiness_channel": {
+                                      "type": "string",
+                                      "description": "The channel `readiness` is about"
+                                    },
+                                    "readiness_locale": {
+                                      "type": "string",
+                                      "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                     },
                                     "signal_channel": {
                                       "type": "string",
@@ -79666,6 +80533,7 @@
                                     "in_progress",
                                     "view_unavailable",
                                     "not_scored",
+                                    "not_ready",
                                     "too_many_matches",
                                     "locale_gone",
                                     "no_targets",
@@ -79962,6 +80830,22 @@
                                       "maximum": 100,
                                       "description": "Only records whose completeness is at least this percentage"
                                     },
+                                    "readiness": {
+                                      "enum": [
+                                        "ready",
+                                        "not_ready"
+                                      ],
+                                      "type": "string",
+                                      "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                    },
+                                    "readiness_channel": {
+                                      "type": "string",
+                                      "description": "The channel `readiness` is about"
+                                    },
+                                    "readiness_locale": {
+                                      "type": "string",
+                                      "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                                    },
                                     "signal_channel": {
                                       "type": "string",
                                       "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -80012,7 +80896,7 @@
                                       "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
                                     }
                                   },
-                                  "description": "Criteria as in the record search. Completeness is always that of the release's own channel and locale"
+                                  "description": "Criteria as in the record search. Completeness and readiness are always those of the release's own channel and locale, and `readiness` can only ask for ready records, which are checked again when the job runs"
                                 },
                                 "view_id": {
                                   "type": "string",
@@ -80178,6 +81062,22 @@
                                       "minimum": 1,
                                       "maximum": 100,
                                       "description": "Only records whose completeness is at least this percentage"
+                                    },
+                                    "readiness": {
+                                      "enum": [
+                                        "ready",
+                                        "not_ready"
+                                      ],
+                                      "type": "string",
+                                      "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                    },
+                                    "readiness_channel": {
+                                      "type": "string",
+                                      "description": "The channel `readiness` is about"
+                                    },
+                                    "readiness_locale": {
+                                      "type": "string",
+                                      "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                     },
                                     "signal_channel": {
                                       "type": "string",
@@ -80407,6 +81307,7 @@
                                     "in_progress",
                                     "view_unavailable",
                                     "not_scored",
+                                    "not_ready",
                                     "too_many_matches",
                                     "locale_gone",
                                     "no_targets",
@@ -80703,6 +81604,22 @@
                                       "maximum": 100,
                                       "description": "Only records whose completeness is at least this percentage"
                                     },
+                                    "readiness": {
+                                      "enum": [
+                                        "ready",
+                                        "not_ready"
+                                      ],
+                                      "type": "string",
+                                      "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                    },
+                                    "readiness_channel": {
+                                      "type": "string",
+                                      "description": "The channel `readiness` is about"
+                                    },
+                                    "readiness_locale": {
+                                      "type": "string",
+                                      "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                                    },
                                     "signal_channel": {
                                       "type": "string",
                                       "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -80753,7 +81670,7 @@
                                       "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
                                     }
                                   },
-                                  "description": "Criteria as in the record search. Completeness is always that of the release's own channel and locale"
+                                  "description": "Criteria as in the record search. Completeness and readiness are always those of the release's own channel and locale, and `readiness` can only ask for ready records, which are checked again when the job runs"
                                 },
                                 "view_id": {
                                   "type": "string",
@@ -80919,6 +81836,22 @@
                                       "minimum": 1,
                                       "maximum": 100,
                                       "description": "Only records whose completeness is at least this percentage"
+                                    },
+                                    "readiness": {
+                                      "enum": [
+                                        "ready",
+                                        "not_ready"
+                                      ],
+                                      "type": "string",
+                                      "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                    },
+                                    "readiness_channel": {
+                                      "type": "string",
+                                      "description": "The channel `readiness` is about"
+                                    },
+                                    "readiness_locale": {
+                                      "type": "string",
+                                      "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                     },
                                     "signal_channel": {
                                       "type": "string",
@@ -81148,6 +82081,7 @@
                                     "in_progress",
                                     "view_unavailable",
                                     "not_scored",
+                                    "not_ready",
                                     "too_many_matches",
                                     "locale_gone",
                                     "no_targets",
@@ -81355,6 +82289,7 @@
                                   "in_progress",
                                   "view_unavailable",
                                   "not_scored",
+                                  "not_ready",
                                   "too_many_matches",
                                   "locale_gone",
                                   "no_targets",
@@ -85817,7 +86752,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "The first text value; null when none"
+                            "description": "The title of the record; null when none"
                           },
                           "family_label": {
                             "type": "string"
@@ -85969,7 +86904,7 @@
                           },
                           "title": {
                             "type": "string",
-                            "description": "The first text value of the record, or of its root for a variant; its id when none"
+                            "description": "The title of the record, or of its root for a variant; its id when none"
                           },
                           "identifier": {
                             "type": "string",
@@ -86180,7 +87115,7 @@
                           },
                           "title": {
                             "type": "string",
-                            "description": "The first text value of the record, or of its root for a variant; its id when none"
+                            "description": "The title of the record, or of its root for a variant; its id when none"
                           },
                           "identifier": {
                             "type": "string",
@@ -95007,7 +95942,7 @@
                       },
                       "title": {
                         "type": "string",
-                        "description": "The first text value of the record; its id when it has none"
+                        "description": "The title of the record; its id when it has none"
                       }
                     },
                     "required": [
@@ -104818,6 +105753,22 @@
                             "maximum": 100,
                             "description": "Only records whose completeness is at least this percentage"
                           },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                          },
                           "signal_channel": {
                             "type": "string",
                             "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -105390,6 +106341,22 @@
                             "minimum": 1,
                             "maximum": 100,
                             "description": "Only records whose completeness is at least this percentage"
+                          },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                           },
                           "signal_channel": {
                             "type": "string",
@@ -120294,6 +121261,22 @@
                             "maximum": 100,
                             "description": "Only records whose completeness is at least this percentage"
                           },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                          },
                           "signal_channel": {
                             "type": "string",
                             "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -120542,6 +121525,22 @@
                         "maximum": 100,
                         "description": "Only records whose completeness is at least this percentage"
                       },
+                      "readiness": {
+                        "enum": [
+                          "ready",
+                          "not_ready"
+                        ],
+                        "type": "string",
+                        "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                      },
+                      "readiness_channel": {
+                        "type": "string",
+                        "description": "The channel `readiness` is about"
+                      },
+                      "readiness_locale": {
+                        "type": "string",
+                        "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                      },
                       "signal_channel": {
                         "type": "string",
                         "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -120750,6 +121749,22 @@
                           "minimum": 1,
                           "maximum": 100,
                           "description": "Only records whose completeness is at least this percentage"
+                        },
+                        "readiness": {
+                          "enum": [
+                            "ready",
+                            "not_ready"
+                          ],
+                          "type": "string",
+                          "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                        },
+                        "readiness_channel": {
+                          "type": "string",
+                          "description": "The channel `readiness` is about"
+                        },
+                        "readiness_locale": {
+                          "type": "string",
+                          "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                         },
                         "signal_channel": {
                           "type": "string",
@@ -121008,6 +122023,22 @@
                           "maximum": 100,
                           "description": "Only records whose completeness is at least this percentage"
                         },
+                        "readiness": {
+                          "enum": [
+                            "ready",
+                            "not_ready"
+                          ],
+                          "type": "string",
+                          "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                        },
+                        "readiness_channel": {
+                          "type": "string",
+                          "description": "The channel `readiness` is about"
+                        },
+                        "readiness_locale": {
+                          "type": "string",
+                          "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                        },
                         "signal_channel": {
                           "type": "string",
                           "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -121259,6 +122290,22 @@
                         "maximum": 100,
                         "description": "Only records whose completeness is at least this percentage"
                       },
+                      "readiness": {
+                        "enum": [
+                          "ready",
+                          "not_ready"
+                        ],
+                        "type": "string",
+                        "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                      },
+                      "readiness_channel": {
+                        "type": "string",
+                        "description": "The channel `readiness` is about"
+                      },
+                      "readiness_locale": {
+                        "type": "string",
+                        "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                      },
                       "signal_channel": {
                         "type": "string",
                         "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -121461,6 +122508,22 @@
                           "minimum": 1,
                           "maximum": 100,
                           "description": "Only records whose completeness is at least this percentage"
+                        },
+                        "readiness": {
+                          "enum": [
+                            "ready",
+                            "not_ready"
+                          ],
+                          "type": "string",
+                          "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                        },
+                        "readiness_channel": {
+                          "type": "string",
+                          "description": "The channel `readiness` is about"
+                        },
+                        "readiness_locale": {
+                          "type": "string",
+                          "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                         },
                         "signal_channel": {
                           "type": "string",
@@ -121761,6 +122824,22 @@
                           "maximum": 100,
                           "description": "Only records whose completeness is at least this percentage"
                         },
+                        "readiness": {
+                          "enum": [
+                            "ready",
+                            "not_ready"
+                          ],
+                          "type": "string",
+                          "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                        },
+                        "readiness_channel": {
+                          "type": "string",
+                          "description": "The channel `readiness` is about"
+                        },
+                        "readiness_locale": {
+                          "type": "string",
+                          "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                        },
                         "signal_channel": {
                           "type": "string",
                           "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -122015,6 +123094,22 @@
                           "minimum": 1,
                           "maximum": 100,
                           "description": "Only records whose completeness is at least this percentage"
+                        },
+                        "readiness": {
+                          "enum": [
+                            "ready",
+                            "not_ready"
+                          ],
+                          "type": "string",
+                          "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                        },
+                        "readiness_channel": {
+                          "type": "string",
+                          "description": "The channel `readiness` is about"
+                        },
+                        "readiness_locale": {
+                          "type": "string",
+                          "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                         },
                         "signal_channel": {
                           "type": "string",
@@ -124423,6 +125518,22 @@
                             "maximum": 100,
                             "description": "Only records whose completeness is at least this percentage"
                           },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                          },
                           "signal_channel": {
                             "type": "string",
                             "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -125274,6 +126385,22 @@
                             "minimum": 1,
                             "maximum": 100,
                             "description": "Only records whose completeness is at least this percentage"
+                          },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                           },
                           "signal_channel": {
                             "type": "string",
@@ -126609,6 +127736,22 @@
                             "minimum": 1,
                             "maximum": 100,
                             "description": "Only records whose completeness is at least this percentage"
+                          },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                           },
                           "signal_channel": {
                             "type": "string",
@@ -128691,6 +129834,19 @@
                               }
                             ],
                             "description": "What identifies the records of the type; left as it is when left out"
+                          },
+                          "title_attribute": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The attribute that names the records of the type; left as it is when left out"
                           },
                           "requirements": {
                             "type": "array",
@@ -130847,6 +132003,19 @@
                                 }
                               ],
                               "description": "What identifies the records of the type; left as it is when left out"
+                            },
+                            "title_attribute": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The attribute that names the records of the type; left as it is when left out"
                             },
                             "requirements": {
                               "type": "array",
@@ -133203,6 +134372,19 @@
                                 }
                               ],
                               "description": "What identifies the records of the type; left as it is when left out"
+                            },
+                            "title_attribute": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The attribute that names the records of the type; left as it is when left out"
                             },
                             "requirements": {
                               "type": "array",
@@ -137001,6 +138183,22 @@
                                   "maximum": 100,
                                   "description": "Only records whose completeness is at least this percentage"
                                 },
+                                "readiness": {
+                                  "enum": [
+                                    "ready",
+                                    "not_ready"
+                                  ],
+                                  "type": "string",
+                                  "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                },
+                                "readiness_channel": {
+                                  "type": "string",
+                                  "description": "The channel `readiness` is about"
+                                },
+                                "readiness_locale": {
+                                  "type": "string",
+                                  "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                                },
                                 "signal_channel": {
                                   "type": "string",
                                   "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -137171,6 +138369,22 @@
                                           "minimum": 1,
                                           "maximum": 100,
                                           "description": "Only records whose completeness is at least this percentage"
+                                        },
+                                        "readiness": {
+                                          "enum": [
+                                            "ready",
+                                            "not_ready"
+                                          ],
+                                          "type": "string",
+                                          "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                        },
+                                        "readiness_channel": {
+                                          "type": "string",
+                                          "description": "The channel `readiness` is about"
+                                        },
+                                        "readiness_locale": {
+                                          "type": "string",
+                                          "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                         },
                                         "signal_channel": {
                                           "type": "string",
@@ -137446,6 +138660,22 @@
                               "minimum": 1,
                               "maximum": 100,
                               "description": "Only records whose completeness is at least this percentage"
+                            },
+                            "readiness": {
+                              "enum": [
+                                "ready",
+                                "not_ready"
+                              ],
+                              "type": "string",
+                              "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                            },
+                            "readiness_channel": {
+                              "type": "string",
+                              "description": "The channel `readiness` is about"
+                            },
+                            "readiness_locale": {
+                              "type": "string",
+                              "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                             },
                             "signal_channel": {
                               "type": "string",
@@ -137848,6 +139078,22 @@
                                 "maximum": 100,
                                 "description": "Only records whose completeness is at least this percentage"
                               },
+                              "readiness": {
+                                "enum": [
+                                  "ready",
+                                  "not_ready"
+                                ],
+                                "type": "string",
+                                "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                              },
+                              "readiness_channel": {
+                                "type": "string",
+                                "description": "The channel `readiness` is about"
+                              },
+                              "readiness_locale": {
+                                "type": "string",
+                                "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                              },
                               "signal_channel": {
                                 "type": "string",
                                 "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -138018,6 +139264,22 @@
                                         "minimum": 1,
                                         "maximum": 100,
                                         "description": "Only records whose completeness is at least this percentage"
+                                      },
+                                      "readiness": {
+                                        "enum": [
+                                          "ready",
+                                          "not_ready"
+                                        ],
+                                        "type": "string",
+                                        "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                      },
+                                      "readiness_channel": {
+                                        "type": "string",
+                                        "description": "The channel `readiness` is about"
+                                      },
+                                      "readiness_locale": {
+                                        "type": "string",
+                                        "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                       },
                                       "signal_channel": {
                                         "type": "string",
@@ -138297,6 +139559,22 @@
                               "minimum": 1,
                               "maximum": 100,
                               "description": "Only records whose completeness is at least this percentage"
+                            },
+                            "readiness": {
+                              "enum": [
+                                "ready",
+                                "not_ready"
+                              ],
+                              "type": "string",
+                              "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                            },
+                            "readiness_channel": {
+                              "type": "string",
+                              "description": "The channel `readiness` is about"
+                            },
+                            "readiness_locale": {
+                              "type": "string",
+                              "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                             },
                             "signal_channel": {
                               "type": "string",
@@ -138698,6 +139976,22 @@
                                 "maximum": 100,
                                 "description": "Only records whose completeness is at least this percentage"
                               },
+                              "readiness": {
+                                "enum": [
+                                  "ready",
+                                  "not_ready"
+                                ],
+                                "type": "string",
+                                "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                              },
+                              "readiness_channel": {
+                                "type": "string",
+                                "description": "The channel `readiness` is about"
+                              },
+                              "readiness_locale": {
+                                "type": "string",
+                                "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                              },
                               "signal_channel": {
                                 "type": "string",
                                 "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -138868,6 +140162,22 @@
                                         "minimum": 1,
                                         "maximum": 100,
                                         "description": "Only records whose completeness is at least this percentage"
+                                      },
+                                      "readiness": {
+                                        "enum": [
+                                          "ready",
+                                          "not_ready"
+                                        ],
+                                        "type": "string",
+                                        "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                      },
+                                      "readiness_channel": {
+                                        "type": "string",
+                                        "description": "The channel `readiness` is about"
+                                      },
+                                      "readiness_locale": {
+                                        "type": "string",
+                                        "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                       },
                                       "signal_channel": {
                                         "type": "string",
@@ -139378,6 +140688,22 @@
                                 "maximum": 100,
                                 "description": "Only records whose completeness is at least this percentage"
                               },
+                              "readiness": {
+                                "enum": [
+                                  "ready",
+                                  "not_ready"
+                                ],
+                                "type": "string",
+                                "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                              },
+                              "readiness_channel": {
+                                "type": "string",
+                                "description": "The channel `readiness` is about"
+                              },
+                              "readiness_locale": {
+                                "type": "string",
+                                "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                              },
                               "signal_channel": {
                                 "type": "string",
                                 "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -139548,6 +140874,22 @@
                                         "minimum": 1,
                                         "maximum": 100,
                                         "description": "Only records whose completeness is at least this percentage"
+                                      },
+                                      "readiness": {
+                                        "enum": [
+                                          "ready",
+                                          "not_ready"
+                                        ],
+                                        "type": "string",
+                                        "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                      },
+                                      "readiness_channel": {
+                                        "type": "string",
+                                        "description": "The channel `readiness` is about"
+                                      },
+                                      "readiness_locale": {
+                                        "type": "string",
+                                        "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                       },
                                       "signal_channel": {
                                         "type": "string",
@@ -139811,6 +141153,22 @@
                             "minimum": 1,
                             "maximum": 100,
                             "description": "Only records whose completeness is at least this percentage"
+                          },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                           },
                           "signal_channel": {
                             "type": "string",
@@ -140873,6 +142231,22 @@
                                 "maximum": 100,
                                 "description": "Only records whose completeness is at least this percentage"
                               },
+                              "readiness": {
+                                "enum": [
+                                  "ready",
+                                  "not_ready"
+                                ],
+                                "type": "string",
+                                "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                              },
+                              "readiness_channel": {
+                                "type": "string",
+                                "description": "The channel `readiness` is about"
+                              },
+                              "readiness_locale": {
+                                "type": "string",
+                                "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                              },
                               "signal_channel": {
                                 "type": "string",
                                 "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -141043,6 +142417,22 @@
                                         "minimum": 1,
                                         "maximum": 100,
                                         "description": "Only records whose completeness is at least this percentage"
+                                      },
+                                      "readiness": {
+                                        "enum": [
+                                          "ready",
+                                          "not_ready"
+                                        ],
+                                        "type": "string",
+                                        "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                      },
+                                      "readiness_channel": {
+                                        "type": "string",
+                                        "description": "The channel `readiness` is about"
+                                      },
+                                      "readiness_locale": {
+                                        "type": "string",
+                                        "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                       },
                                       "signal_channel": {
                                         "type": "string",
@@ -141534,6 +142924,22 @@
                                 "maximum": 100,
                                 "description": "Only records whose completeness is at least this percentage"
                               },
+                              "readiness": {
+                                "enum": [
+                                  "ready",
+                                  "not_ready"
+                                ],
+                                "type": "string",
+                                "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                              },
+                              "readiness_channel": {
+                                "type": "string",
+                                "description": "The channel `readiness` is about"
+                              },
+                              "readiness_locale": {
+                                "type": "string",
+                                "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                              },
                               "signal_channel": {
                                 "type": "string",
                                 "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
@@ -141704,6 +143110,22 @@
                                         "minimum": 1,
                                         "maximum": 100,
                                         "description": "Only records whose completeness is at least this percentage"
+                                      },
+                                      "readiness": {
+                                        "enum": [
+                                          "ready",
+                                          "not_ready"
+                                        ],
+                                        "type": "string",
+                                        "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                                      },
+                                      "readiness_channel": {
+                                        "type": "string",
+                                        "description": "The channel `readiness` is about"
+                                      },
+                                      "readiness_locale": {
+                                        "type": "string",
+                                        "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
                                       },
                                       "signal_channel": {
                                         "type": "string",

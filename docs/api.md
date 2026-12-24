@@ -81,6 +81,9 @@ text is ranked among the first 5000 matching values only.
 When the entity type has a primary identifier, `identifier` is the one the record itself has. It is
 left out when there is none or the caller may not read it. `entities.search` and `entities.get` return it too.
 
+A `title` is the record's value of the title attribute of its entity type (`title_attribute_id`). When the type
+has none, or the record has no value the caller may read, it is the first text value, key attributes first.
+
 ## Search and facets
 
 `GET /api/workspaces/{workspace}/entities/search` pages through the root records of one
@@ -239,6 +242,11 @@ not changed. It stays a draft, seen only by its author, unless `submit` is set o
 concerned approves (`/approve`) or rejects (`/reject`, a comment is required) it. Approving writes the
 values as one version of the record and is refused with 409 when a value set by hand changed since it was
 proposed, unless `overwrite_stale` is set. Only values can be proposed.
+
+`POST …/change-requests/decisions` approves or rejects up to 100 requests by their `ids`, each on its own.
+The answer lists every request as `approved`, `rejected` or `failed`, with a `reason` such as
+`values_changed` or `not_allowed`. What failed is left as it was; approve a request whose values changed by
+itself with `overwrite_stale`.
 
 Only the author can change, submit, withdraw or reopen a request, and needs edit access to every value
 on it. Replacing the values needs edit access to the new ones too.

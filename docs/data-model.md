@@ -557,6 +557,13 @@ scoped, archived or local to something else) are refused. It is read per record:
 holds itself, from `search_value`, or its oldest external identifier of the type. Nothing is inherited, as
 a variant is not identified by the number of its parent.
 
+`entity_type_title_attribute (entity_type, attribute)` holds the text attribute that names the records of a
+type (#573). It only comes first in the order titles are picked in, before key attributes, so a type without a
+row, and a record without a readable value for it, gets the first text value as before. The order is in
+`readTitles` and `readTree`, in the SQL of `titlesOf`, and on the record page; the first two and the page share
+`compareForTitle`. Changes that would make a chosen attribute unusable (another type than text, archived or
+local to something else) are refused.
+
 ### Import sources and delta sync (#13)
 
 An upstream system that sends files is an `import_source (workspace, code, name, match column and

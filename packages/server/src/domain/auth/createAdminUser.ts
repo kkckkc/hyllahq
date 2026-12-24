@@ -3,7 +3,17 @@ import { passwordProblem, unmetPasswordRules } from '@hyllahq/api-types/password
 import type { PasswordHasher } from '../../auth/passwordHasher';
 import type { DatabaseAdapter } from '../../db/database';
 
-type AdminInput = { username: string; password: string; email?: string };
+export type AdminInput = { username: string; password: string; email?: string | undefined };
+
+/** Throws when the user cannot be created with this name and password; returns the name to store. */
+export const checkAdminInput = (input: AdminInput) => {
+  const username = input.username.trim();
+  if (!username) throw new Error('Username is required');
+
+  const unmet = unmetPasswordRules(input.password, [username, input.email]);
+  if (unmet.length > 0) throw new Error(passwordProblem(unmet));
+  return username;
+};
 
 /** Creates the first user. Returns null, changing nothing, if any user already exists. */
 export const createAdminUser = async (
@@ -13,12 +23,7 @@ export const createAdminUser = async (
 ) => {
   if ((await db.auth.countUsers()) > 0) return null;
 
-  const username = input.username.trim();
-  if (!username) throw new Error('Username is required');
-
-  const unmet = unmetPasswordRules(input.password, [username, input.email]);
-  if (unmet.length > 0) throw new Error(passwordProblem(unmet));
-
+  const username = checkAdminInput(input);
   const now = new Date();
   return db.auth.createUser({
     id: randomUUID(),

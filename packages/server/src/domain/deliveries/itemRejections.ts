@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../readiness/markStale';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
 import { notifyRejections } from '../readiness/rejectionNotifications';
@@ -52,6 +53,7 @@ export const replaceItemRejections = async (
     await db.rejections.deleteRejection(workspace, id);
   }
   await db.rejections.createRejections(created);
+  await markReadinessStale(db, workspace, { entityIds: items.map(item => item.entity_id) });
   await notifyRejections(db, workspace, channel, created, open);
   const byRecord = new Map<string, string[]>();
   for (const { id, entity_id } of created) {

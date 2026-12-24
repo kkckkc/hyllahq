@@ -54,6 +54,43 @@
   flex: 1;
 }
 
+.bulk {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  /* In line with the checkboxes of the requests below */
+  padding: 0 calc(1rem + 1px);
+}
+
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.resultTitle,
+.outcomeTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.outcomes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  max-height: 20rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
 .value {
   overflow-wrap: anywhere;
 }

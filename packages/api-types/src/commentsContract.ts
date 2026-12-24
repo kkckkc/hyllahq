@@ -90,7 +90,7 @@ export type CommentThread = z.infer<typeof commentThreadSchema>;
 
 export const commentThreadDetailSchema = commentThreadSchema.extend({
   entity_type_id: z.string(),
-  record_title: z.string().describe('The first text value of the record; its id when it has none')
+  record_title: z.string().describe('The title of the record; its id when it has none')
 });
 
 export type CommentThreadDetail = z.infer<typeof commentThreadDetailSchema>;
