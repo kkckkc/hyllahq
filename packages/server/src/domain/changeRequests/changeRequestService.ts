@@ -57,7 +57,17 @@ export type Actor = {
 };
 
 const notFound = () => new ORPCError('NOT_FOUND', { message: 'Change request not found' });
-const wrongState = (message: string) => new ORPCError('CONFLICT', { message });
+
+/** A request that cannot be moved along, and what stands in the way. */
+export class RequestConflictError extends ORPCError<'CONFLICT', undefined> {
+  constructor(
+    readonly reason: 'already_decided' | 'values_changed' | 'structure_changed',
+    message: string
+  ) {
+    super('CONFLICT', { message });
+  }
+}
+
 const requireItems = (items: readonly unknown[], changes: readonly unknown[]) => {
   const count = items.length + changes.length;
   if (count < 1 || count > CHANGE_REQUEST_MAX_ITEMS)
@@ -243,7 +253,7 @@ const requireAuthor = (request: ChangeRequestDb, actor: Actor) => {
 
 const requireStatus = (request: ChangeRequestDb, ...allowed: ChangeRequestStatus[]) => {
   if (!allowed.includes(request.status)) {
-    throw wrongState(`The request is ${request.status}`);
+    throw new RequestConflictError('already_decided', `The request is ${request.status}`);
   }
 };
 
@@ -279,7 +289,10 @@ const save = async (
 ) => {
   const updated = { ...request, ...patch, updated_at: new Date() };
   if (!(await db.changeRequests.updateRequest(updated, request.status))) {
-    throw wrongState('The change request status changed. Reload the request and try again.');
+    throw new RequestConflictError(
+      'already_decided',
+      'The change request status changed. Reload the request and try again.'
+    );
   }
   return updated;
 };
@@ -485,7 +498,10 @@ export const submitRequest = async (
     if (structure) {
       const current = await stageStructure(tx, actor, request.entity_id, structure.changes);
       if (!current || !sameStructure(structure, current))
-        throw wrongState('Structural changes are stale. Refresh the draft before submitting.');
+        throw new RequestConflictError(
+          'structure_changed',
+          'Structural changes are stale. Refresh the draft before submitting.'
+        );
     }
     const now = new Date();
     const updated = await save(tx, request, { status: 'pending', submitted_at: now });
@@ -598,13 +614,19 @@ export const approveRequest = async (
           request.author ?? actor.userId
         );
         if (!sameStructure(structure, applied))
-          throw wrongState('Structural changes are stale. Refresh and resubmit the request.');
+          throw new RequestConflictError(
+            'structure_changed',
+            'Structural changes are stale. Refresh and resubmit the request.'
+          );
       } catch (error) {
         if (
           error instanceof ORPCError &&
           ['BAD_REQUEST', 'NOT_FOUND', 'CONFLICT'].includes(error.code)
         ) {
-          throw wrongState('Structural changes are stale. Refresh and resubmit the request.');
+          throw new RequestConflictError(
+            'structure_changed',
+            'Structural changes are stale. Refresh and resubmit the request.'
+          );
         }
         throw error;
       }
@@ -612,7 +634,8 @@ export const approveRequest = async (
     if (!input.overwrite_stale) {
       const stale = await staleItems(tx, request, items);
       if (stale.size > 0) {
-        throw wrongState(
+        throw new RequestConflictError(
+          'values_changed',
           `Values changed after they were proposed: ${[...stale].join(', ')}. Review them, or approve with overwrite_stale`
         );
       }

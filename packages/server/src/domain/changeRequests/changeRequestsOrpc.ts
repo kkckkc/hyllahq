@@ -41,6 +41,7 @@ import {
   withdrawRequest
 } from './changeRequestService';
 import type { ChangeRequestDb, ChangeRequestItemDb } from './db/changeRequestsDatabase';
+import { decideRequests } from './decideRequests';
 import { createDecideRunJob } from './decideRunJob';
 import { rehearse, replacedValue, valueKey } from './proposedValues';
 
@@ -383,6 +384,17 @@ const router = base.router({
         { workspaceId: workspace, createdBy: actor.userId }
       );
       return describeRun(context, queued);
+    }),
+
+    decide: base.changeRequests.decide.handler(async ({ input, context }) => {
+      const { workspace, ids, decision } = input;
+      await requireWorkspace(context.db, workspace);
+      const actor = actorOf(context, workspace);
+      const comment = input.comment ?? '';
+      if (decision === 'reject' && comment === '') {
+        throw new ORPCError('BAD_REQUEST', { message: 'Say why the changes are rejected' });
+      }
+      return { results: await decideRequests(context.db, actor, ids, { decision, comment }) };
     }),
 
     get: base.changeRequests.get.handler(async ({ input, context }) => {

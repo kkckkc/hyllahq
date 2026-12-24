@@ -700,6 +700,10 @@
       the approver and any API token used. The request keeps the approval attribution even when no values change.
       A value set by hand that changed since it was proposed is flagged and needs an explicit overwrite. Approvers
       are told of submitted requests and authors of decisions in the inbox.
+      - @id:hh.catalog.change-approval.bulk
+        Approvers can select up to 100 requests that wait for them, across pages, and approve or reject them
+        together. Each is checked by itself, and the result lists which were decided and which failed, with the
+        reason. Requests whose values changed since they were proposed stay waiting, to be reviewed one by one.
       - @id:hh.catalog.change-approval.runs
         What a bulk action or import proposed is listed as one entry on the Changes page and announced once to each
         approver. They review its requests one by one, or approve or reject all of them as a background job. Requests

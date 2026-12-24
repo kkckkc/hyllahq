@@ -1,5 +1,6 @@
 import { t } from '../i18n/i18n';
 import type {
+  ChangeDecisionResult,
   ChangeRequest,
   ChangeRequestItem,
   ChangeRequestItemInput,
@@ -46,6 +47,27 @@ export const viewLabels = {
   },
   get all() {
     return t('changes.viewAll');
+  }
+};
+
+/** Why a request could not be decided together with others, and what to do about it. */
+export const failureText = ({ reason, error }: ChangeDecisionResult) => {
+  switch (reason) {
+    case 'values_changed':
+      return t('changes.failedValuesChanged');
+    case 'structure_changed':
+      return t('changes.structuralStale');
+    case 'already_decided':
+      return t('changes.failedAlreadyDecided');
+    case 'not_found':
+      return t('changes.failedNotFound');
+    case 'not_allowed':
+      return t('changes.failedNotAllowed');
+    // Only the server knows what is wrong with the values
+    case 'refused':
+      return error ?? t('changes.failedUnexpectedly');
+    default:
+      return t('changes.failedUnexpectedly');
   }
 };
 

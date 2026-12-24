@@ -1,7 +1,13 @@
 import type { StructuralChange } from '@hyllahq/api-types/structuralChangesContract';
 import { invalidateAssetData } from '../assets/assetCache';
 import type { ChangeRequestItemInput } from '@hyllahq/api-types/changeRequestsContract';
-import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  type QueryClient,
+  queryOptions,
+  useMutation,
+  useQueryClient
+} from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 import { transfersKey } from '../transfers/transferQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -138,9 +144,28 @@ export type ChangeAction =
   | { action: 'approve'; comment?: string; overwrite_stale: boolean }
   | { action: 'reject'; comment: string };
 
-/**
- * Moves a request along. Approving changes a record, so its values are refreshed as well.
- */
+/** Refreshes what a decision may change: approving changes records as well. */
+const refreshDecided = (queryClient: QueryClient, workspace: string) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: changeRequestsKey(workspace) }),
+    queryClient.invalidateQueries({ queryKey: ['values', workspace] }),
+    queryClient.invalidateQueries({ queryKey: ['notifications', workspace] }),
+    queryClient.invalidateQueries({ queryKey: ['entities'] }),
+    invalidateAssetData(queryClient, workspace)
+  ]);
+
+/** Approves or rejects several requests, each on its own, and answers how each went. */
+export const useDecideRequests = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { ids: string[]; decision: 'approve' | 'reject'; comment?: string }) =>
+      api.changeRequests.decide({ workspace, ...input }),
+    onSettled: () => refreshDecided(queryClient, workspace)
+  });
+};
+
+/** Moves a request along. */
 export const useChangeRequestAction = () => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
@@ -164,14 +189,6 @@ export const useChangeRequestAction = () => {
           return api.changeRequests.reject({ ...target, comment: input.comment });
       }
     },
-    onSettled: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: changeRequestsKey(workspace) }),
-        queryClient.invalidateQueries({ queryKey: ['values', workspace] }),
-        queryClient.invalidateQueries({ queryKey: ['notifications', workspace] }),
-        queryClient.invalidateQueries({ queryKey: ['entities'] }),
-        invalidateAssetData(queryClient, workspace)
-      ]);
-    }
+    onSettled: () => refreshDecided(queryClient, workspace)
   });
 };
