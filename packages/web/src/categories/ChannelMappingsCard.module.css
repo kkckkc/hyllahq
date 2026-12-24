@@ -1,5 +1,41 @@
+/* A bordered card with a heading row, the same as the products */
 .card {
   --warning: var(--color-warning, #b45309);
+  display: flex;
+  flex-direction: column;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.75rem;
+  padding: 0.75rem 0.875rem;
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.header p {
+  margin: 0;
+}
+
+.card > h3 {
+  margin: 0;
+  padding: 1rem 0.875rem 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.card > [role="alert"] {
+  margin: 0;
+  padding: 0 0.875rem 0.75rem;
 }
 
 .rows {
@@ -11,15 +47,16 @@
 }
 
 .row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem 1rem;
-  padding: 0.75rem 0;
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 0.375rem 0.75rem;
+  align-items: center;
+  min-height: 2.875rem;
+  padding: 0.5rem 0.875rem;
   border-top: var(--border-width) solid var(--color-border-subtle);
 }
 
 .channel {
-  flex: 1 1 10rem;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -27,7 +64,6 @@
 }
 
 .trees {
-  flex: 3 1 20rem;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -68,4 +104,39 @@
   margin: 0;
   color: var(--warning);
   font-weight: 500;
+}
+
+/* One place: its path with the channel's id below, and what can be done to it at the end */
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.placeText {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mono {
+  color: var(--color-foreground-muted);
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-size: 0.6875rem;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+@media (width < 40rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

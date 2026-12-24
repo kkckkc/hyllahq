@@ -20,6 +20,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AddProductsDialog } from './AddProductsDialog';
 import styles from './CategoryProducts.module.css';
 import { CATEGORY_PAGE_SIZE, categoryMembersQuery } from './categoryQueries';
+import { OpenProductsButton } from './OpenProductsButton';
 import { ProductCells, ProductHeads } from './ProductCells';
 
 type State = 'included' | 'excluded';
@@ -96,7 +97,7 @@ export const SmartCategoryProducts = ({ category }: { category: Category }) => {
                 const action = actionText(item.reason, item.title);
                 return (
                   <TableRow key={item.entity.id}>
-                    <ProductCells item={item} />
+                    <ProductCells item={item} treeCode={category.tree_code} />
                     <TableCell title={reason.hint}>{reason.label}</TableCell>
                     <TableCell align="end">
                       {item.editable && (
@@ -159,17 +160,19 @@ export const SmartCategoryProducts = ({ category }: { category: Category }) => {
         <h2 id="category-products" className={styles.title}>
           {t('common.products')}
         </h2>
-        {canAdd && (
-          <Button variant="outline" tone="neutral" size="sm" onClick={() => setAdding(true)}>
-            <PlusIcon />
-            {t('categories.addProducts')}
-          </Button>
-        )}
+        <div className={styles.headerActions}>
+          <OpenProductsButton categoryId={category.id} />
+          {canAdd && (
+            <Button variant="outline" tone="neutral" size="sm" onClick={() => setAdding(true)}>
+              <PlusIcon />
+              {t('categories.addProducts')}
+            </Button>
+          )}
+        </div>
       </div>
-      <p className={styles.muted}>{t('categories.productsHint')}</p>
       {change.error && <p role="alert">{errorMessage(change.error)}</p>}
       <Tabs value={state} onValueChange={value => setState(value as State)}>
-        <TabsList>
+        <TabsList className={styles.tabList}>
           {tab('included', t('categories.included'), included)}
           {tab('excluded', t('categories.excluded'), excluded)}
         </TabsList>

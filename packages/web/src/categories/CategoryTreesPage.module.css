@@ -67,3 +67,42 @@
   margin: 0;
   padding-left: 1.25rem;
 }
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.headingTitles {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.crumbs {
+  color: var(--color-foreground-muted);
+  font-size: 0.75rem;
+}
+
+.headingTitle {
+  margin: 0.25rem 0 0;
+  color: var(--color-foreground-strong);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.headingCode {
+  color: var(--color-foreground-muted);
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-size: 0.71875rem;
+}
+
+.headingActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

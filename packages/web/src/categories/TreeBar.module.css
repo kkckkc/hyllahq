@@ -1,32 +1,17 @@
 .bar {
   display: flex;
   flex: none;
-  align-items: center;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.5rem;
   padding: 0.5rem 0.875rem;
   background: var(--color-surface);
   border-bottom: var(--border-width) solid var(--color-border-subtle);
 }
 
-/* One row, scrolled sideways where the tabs do not fit */
-.tabs {
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-
-.tabs > * {
-  width: max-content;
-}
-
-.select {
-  flex: 0 1 18rem;
-  min-width: 0;
-}
-
-.actions {
+.row {
   display: flex;
-  flex: none;
-  gap: 0.25rem;
-  margin-inline-start: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }

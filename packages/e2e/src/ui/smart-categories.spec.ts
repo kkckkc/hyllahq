@@ -103,7 +103,8 @@ test('edits completeness, channel, translation and signal criteria', async ({ pa
   await page.goto(`/default/category-trees/${tree}/${category.id}`);
 
   const open = async () => {
-    await page.getByRole('button', { name: 'Edit criteria' }).click();
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit criteria' }).click();
     const dialog = page.getByRole('dialog', { name: `Criteria of ${label}` });
     await expect(dialog).toBeVisible();
     return dialog;

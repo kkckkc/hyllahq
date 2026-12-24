@@ -1,6 +1,6 @@
 import type { Category, CategoryEntity } from '@hyllahq/api-types/categoriesContract';
 import { Button } from '@hyllahq/components/Button';
-import { PlusIcon, TrashIcon } from '@hyllahq/components/icons';
+import { PlusIcon, LinkOffIcon } from '@hyllahq/components/icons';
 import {
   Table,
   TableBody,
@@ -20,6 +20,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AddProductsDialog } from './AddProductsDialog';
 import styles from './CategoryProducts.module.css';
 import { CATEGORY_PAGE_SIZE, categoryEntitiesQuery } from './categoryQueries';
+import { OpenProductsButton } from './OpenProductsButton';
 import { ProductCells, ProductHeads } from './ProductCells';
 
 /** The records placed in a manual category itself, which can be added and removed here. */
@@ -79,14 +80,16 @@ export const CategoryProducts = ({ category }: { category: Category }) => {
         <h2 id="category-products" ref={heading} tabIndex={-1} className={styles.title}>
           {t('common.products')}
         </h2>
-        {mayEdit && !mustPropose && (
-          <Button variant="outline" tone="neutral" size="sm" onClick={() => setAdding(true)}>
-            <PlusIcon />
-            {t('categories.addProducts')}
-          </Button>
-        )}
+        <div className={styles.headerActions}>
+          <OpenProductsButton categoryId={category.id} />
+          {mayEdit && !mustPropose && (
+            <Button variant="outline" tone="neutral" size="sm" onClick={() => setAdding(true)}>
+              <PlusIcon />
+              {t('categories.addProducts')}
+            </Button>
+          )}
+        </div>
       </div>
-      <p className={styles.muted}>{t('categories.productsHint')}</p>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {products.isPending && <p className={styles.muted}>{t('common.loading')}</p>}
       {products.data && total === 0 && <p className={styles.muted}>{t('categories.noProducts')}</p>}
@@ -104,20 +107,20 @@ export const CategoryProducts = ({ category }: { category: Category }) => {
                 const { entity, title } = item;
                 return (
                   <TableRow key={entity.id}>
-                    <ProductCells item={item} />
+                    <ProductCells item={item} treeCode={category.tree_code} />
                     {removable && (
                       <TableCell align="end">
                         {item.editable && (
                           <Button
                             variant="ghost"
-                            tone="danger"
+                            tone="neutral"
                             size="sm"
                             aria-label={t('categories.removeProduct', { product: title })}
                             title={t('common.remove')}
                             disabled={remove.isPending}
                             onClick={() => remove.mutate(item)}
                           >
-                            <TrashIcon />
+                            <LinkOffIcon />
                           </Button>
                         )}
                       </TableCell>

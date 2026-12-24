@@ -1,43 +1,40 @@
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.625rem;
 }
 
 .tile {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.875rem;
-  border: var(--border-width) solid var(--color-border);
+  gap: 0.125rem;
+  padding: 0.75rem;
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  background: var(--color-background-2);
   color: inherit;
   text-decoration: none;
 }
 
 .tile[data-link]:hover {
-  background: color-mix(in oklch, var(--color-foreground-strong) 5%, var(--color-surface));
+  background: color-mix(in oklch, var(--color-foreground-strong) 8%, var(--color-background-2));
 }
 
 .label {
-  color: var(--color-foreground-strong);
-  font-size: 0.875rem;
-  font-weight: 500;
+  color: var(--color-foreground-muted);
+  font-size: 0.71875rem;
 }
 
 .count {
   color: var(--color-foreground-strong);
-  font-size: 1.625rem;
-  font-weight: 600;
+  font-size: 1.125rem;
   font-variant-numeric: tabular-nums;
 }
 
 .count[data-tone="warning"] {
-  color: var(--color-foreground-strong);
+  color: var(--color-warning, #b45309);
 }
 
 .detail {
   color: var(--color-foreground-muted);
-  font-size: 0.8125rem;
+  font-size: 0.71875rem;
 }

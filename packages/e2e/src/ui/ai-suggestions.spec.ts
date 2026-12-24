@@ -239,7 +239,8 @@ test('extracts a value from a file of a record, and tags an image', async ({ pag
     ).ok()
   ).toBe(true);
   await page.reload();
-  await page.getByRole('button', { name: 'Extract from files' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Extract from files' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(
@@ -259,7 +260,8 @@ test('extracts a value from a file of a record, and tags an image', async ({ pag
   expect(linked.ok()).toBe(true);
 
   await page.reload();
-  await page.getByRole('button', { name: 'Extract from files' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Extract from files' }).click();
   await dialog.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(dialog.getByText('1 suggestion to review.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).first().click();

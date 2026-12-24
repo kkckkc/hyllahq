@@ -10,7 +10,6 @@ import { CategoryTree } from './CategoryTree';
 import { categoriesQuery, categoryCountsQuery, categoryTreesQuery } from './categoryQueries';
 import { pickTree } from './categoryTreeDraft';
 import { ExternalTree } from './ExternalTree';
-import { TaxonomyUpdateBanner } from './TaxonomyUpdateBanner';
 import { TreeBar } from './TreeBar';
 import styles from './CategoriesLayout.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -62,7 +61,6 @@ export const CategoriesLayout = () => {
     enabled: current !== null && current.source === null
   });
   const canView = useCan('data.view');
-  const canEdit = useCan('schema.edit');
   const counts = useQuery({
     ...categoryCountsQuery(workspace, current?.code ?? ''),
     enabled: canView && current !== null && current.source === null
@@ -71,9 +69,8 @@ export const CategoriesLayout = () => {
   return (
     <div className={styles.screen}>
       <TreeBar trees={treeList} current={current} />
-      {/* Deciding takes the same access as editing the trees */}
-      {canEdit && <TaxonomyUpdateBanner trees={treeList} />}
-      <SecondaryLayout label={t('common.categories')} width="15rem">
+      {/* The bar above holds what the heading would */}
+      <SecondaryLayout label={t('common.categories')} header={false} width="15rem">
         {current && (
           // A fresh search and set of collapsed categories for each tree
           <CategorySearch key={current.code} treeCode={current.code}>

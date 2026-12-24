@@ -82,7 +82,7 @@ const channelMappingSchema = z.object({
         mappable: z
           .boolean()
           .describe(
-            'False for the tree the category is in itself, and for the master taxonomy, where records are placed directly'
+            'Only a category of the master taxonomy is offered to be mapped to the places of a channel tree. False for any other category, for the tree the category is in itself, and for the master taxonomy, where records are placed directly'
           ),
         targets: z.array(categoryRefSchema),
         from: categoryRefSchema
@@ -250,6 +250,16 @@ export const taxonomiesContract = {
       })
       .input(idParams)
       .output(z.array(channelMappingSchema)),
+    incoming: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/categories/{id}/mapped-from',
+        description:
+          'The own categories mapped to this category, in a channel tree or an imported taxonomy. Only mappings set on those categories, not those they pass on to their subcategories'
+      })
+      .input(idParams)
+      .output(z.array(categoryRefSchema)),
     setNavigation: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({

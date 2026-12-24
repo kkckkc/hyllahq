@@ -1,7 +1,27 @@
+/* A bordered card with a heading row, the same as the channel mappings */
 .section {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+/* The card is the frame, so the table needs none of its own */
+.section :has(> table) {
+  border: 0;
+  border-radius: 0;
+}
+
+.section > :is(.muted, .pager, [role="alert"]),
+.section [role="tabpanel"] > :is(.muted, .pager, [role="alert"]) {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+}
+
+.tabList {
+  padding-inline: 0.875rem;
 }
 
 .header {
@@ -10,11 +30,22 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .title {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .muted {
@@ -46,7 +77,27 @@
 .others {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
+  gap: 0.25rem;
+}
+
+/* The tree of a category that is in another tree, dimmer than its name */
+.chipTree {
+  color: var(--color-foreground-muted);
+}
+
+/* Another category of the record, as a small tag */
+.chip {
+  padding: 0 0.4375rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  color: var(--color-foreground);
+  font-size: 0.71875rem;
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--color-foreground-muted);
+    color: var(--color-foreground-strong);
+  }
 }
 
 .pager {

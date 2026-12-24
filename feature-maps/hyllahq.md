@@ -342,9 +342,12 @@
         channel classifies by, and the places in its navigation trees, of which there can be several, such as Men and
         Women. Administrators can map, change and remove them, and subcategories inherit them. Channels that do not
         require a category are shown as optional, and one that does warns how many products it will hold back.
+      - @id:hh.model.category-trees.mapped-from
+        A category page lists the own categories mapped to it, in a channel tree or an imported taxonomy, each linking
+        to that category, so a mapping can be followed from either end.
       - @id:hh.model.category-trees.tabs
-        The category trees are switched with tabs above the tree, or a dropdown when there are more than six, next to
-        New tree and Import for those who may edit the model.
+        The category trees are switched with a labelled dropdown in a bar above the tree, next to New category (in an
+        own tree), New tree and Import for those who may edit the model.
       - @id:hh.model.category-trees.reorder
         Users who may edit the model can reorder the categories of an own tree, and move them with everything below
         them under another category, by drag and drop or with Alt and the arrow keys. The order is kept for everyone.

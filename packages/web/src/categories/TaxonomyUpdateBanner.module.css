@@ -1,16 +1,23 @@
 .banners {
   --tone: var(--color-warning, #b45309);
+  display: flex;
   flex: none;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.banners:empty {
+  display: none;
 }
 
 .banner {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
+  flex-direction: column;
+  gap: 0.125rem;
   margin: 0;
-  padding: 0.5rem 0.875rem;
-  border-bottom: var(--border-width) solid color-mix(in oklch, var(--tone) 45%, transparent);
+  padding: 0.5rem 0.625rem;
+  border: var(--border-width) solid color-mix(in oklch, var(--tone) 55%, transparent);
+  border-radius: var(--radius-lg);
   background: color-mix(in oklch, var(--tone) 14%, transparent);
   color: var(--color-foreground-strong);
 }

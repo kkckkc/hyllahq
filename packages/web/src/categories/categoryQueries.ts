@@ -105,6 +105,12 @@ export const channelMappingsQuery = (workspace: string, id: string) =>
     staleTime: 0
   });
 
+export const incomingMappingsQuery = (workspace: string, id: string) =>
+  queryOptions({
+    queryKey: ['categoryMappings', workspace, 'incoming', id],
+    queryFn: () => api.categoryMappings.incoming({ workspace, id })
+  });
+
 export const taxonomyUpdatesQuery = (workspace: string, tree: string) =>
   queryOptions({
     queryKey: ['taxonomyUpdates', workspace, tree],

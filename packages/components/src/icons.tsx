@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
 
-const Icon = ({ children }: { children: ReactNode }) => (
+/** `grid` is the size of the drawing; the stroke is scaled to look the same on either. */
+const Icon = ({ children, grid = 16 }: { children: ReactNode; grid?: 16 | 24 }) => (
   <svg
     aria-hidden="true"
     width="1em"
     height="1em"
-    viewBox="0 0 16 16"
+    viewBox={`0 0 ${grid} ${grid}`}
     fill="none"
     stroke="currentColor"
-    strokeWidth="2"
+    strokeWidth={grid === 24 ? 3 : 2}
     strokeLinecap="round"
     strokeLinejoin="round"
   >
@@ -74,6 +75,16 @@ export const ChevronLeftIcon = () => (
 export const TrashIcon = () => (
   <Icon>
     <path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5M6.5 7v4M9.5 7v4" />
+  </Icon>
+);
+
+/** Tabler Icons "link-off" (MIT) */
+export const LinkOffIcon = () => (
+  <Icon grid={24}>
+    <path d="M9 15l3 -3m2 -2l1 -1" />
+    <path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464" />
+    <path d="M3 3l18 18" />
+    <path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463" />
   </Icon>
 );
 
