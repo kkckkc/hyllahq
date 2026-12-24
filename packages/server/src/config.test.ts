@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { resolve } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  loadAdminConfig,
+  loadDemoAiConfig,
+  loadSetupEnv,
   loadDbConfig,
   loadEmailConfig,
   loadJobServerConfig,
@@ -375,5 +380,102 @@ describe('loadExternalConnectorConfig', () => {
       maxRunsPerMinute: 10,
       maxBusyMsPerMinute: 5_000
     });
+  });
+});
+
+describe('loadSetupEnv', () => {
+  let directory: string;
+  let defaultFile: string;
+
+  beforeEach(() => {
+    directory = mkdtempSync(join(tmpdir(), 'hyllahq-setup-'));
+    defaultFile = join(directory, '.env.bootstrap');
+  });
+
+  afterEach(() => rmSync(directory, { recursive: true }));
+
+  it('lets options win over the environment, and the environment over the file', () => {
+    writeFileSync(
+      defaultFile,
+      'ADMIN_USERNAME=file\nADMIN_PASSWORD=file-password\nADMIN_EMAIL=file@example.com'
+    );
+    const env = loadSetupEnv(
+      { ADMIN_USERNAME: 'environment', ADMIN_PASSWORD: 'env-password', ADMIN_EMAIL: '' },
+      { defaultFile }
+    );
+    expect(loadAdminConfig(env, { username: 'option' })).toEqual({
+      username: 'option',
+      password: 'env-password',
+      email: 'file@example.com'
+    });
+  });
+
+  it('finds a named file from where pnpm was started, and reads it instead of the default', () => {
+    writeFileSync(defaultFile, 'ADMIN_USERNAME=default');
+    writeFileSync(join(directory, 'mine.env'), 'ADMIN_USERNAME=mine');
+    const env = loadSetupEnv({ INIT_CWD: directory }, { file: 'mine.env', defaultFile });
+    expect(env['ADMIN_USERNAME']).toBe('mine');
+  });
+
+  it('needs a named file to exist, but not the default one', () => {
+    expect(loadSetupEnv({ A: 'b' }, { defaultFile })).toEqual({ A: 'b' });
+    expect(() => loadSetupEnv({ INIT_CWD: directory }, { file: 'none.env' })).toThrow(
+      'does not exist'
+    );
+  });
+
+  it('can leave the default file out', () => {
+    writeFileSync(defaultFile, 'ADMIN_USERNAME=file');
+    expect(loadSetupEnv({}, { useFile: false, defaultFile })).toEqual({});
+    expect(() => loadSetupEnv({}, { useFile: false, file: 'mine.env' })).toThrow('not both');
+  });
+
+  it('refuses malformed lines and settings it does not know, without showing values', () => {
+    const load = () => loadSetupEnv({}, { defaultFile });
+    writeFileSync(defaultFile, 'hunter2');
+    expect(load).toThrow('Line 1');
+    expect(load).not.toThrow('hunter2');
+    writeFileSync(defaultFile, 'DEMO_AI_KEY=hunter2');
+    expect(load).toThrow('unknown settings: DEMO_AI_KEY');
+    expect(load).not.toThrow('hunter2');
+  });
+});
+
+describe('loadAdminConfig', () => {
+  it('needs a username and a password', () => {
+    expect(() => loadAdminConfig({ ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: '' })).toThrow(
+      'Provide --username and --password'
+    );
+  });
+});
+
+describe('loadDemoAiConfig', () => {
+  it('is null without settings', () => {
+    expect(loadDemoAiConfig({ DEMO_AI_PROVIDER: '', OPENAI_API_KEY: 'key' })).toBeNull();
+  });
+
+  it('is enabled unless switched off', () => {
+    expect(loadDemoAiConfig({ DEMO_AI_PROVIDER: 'openai' })).toMatchObject({
+      enabled: true,
+      provider: 'openai',
+      model: null,
+      base_url: null
+    });
+    expect(
+      loadDemoAiConfig({ DEMO_AI_PROVIDER: 'openai', DEMO_AI_ENABLED: 'false' })
+    ).toMatchObject({ enabled: false });
+  });
+
+  it.each([
+    [{ DEMO_AI_API_KEY: 'hunter2' }, 'DEMO_AI_PROVIDER'],
+    [{ DEMO_AI_PROVIDER: 'hunter2' }, 'DEMO_AI_PROVIDER'],
+    [{ DEMO_AI_PROVIDER: 'openai', DEMO_AI_ENABLED: 'hunter2' }, 'DEMO_AI_ENABLED'],
+    [
+      { DEMO_AI_PROVIDER: 'openai', DEMO_AI_API_KEY: `hunter2${'x'.repeat(500)}` },
+      'DEMO_AI_API_KEY'
+    ]
+  ])('refuses %o without showing the value', (env, message) => {
+    expect(() => loadDemoAiConfig(env)).toThrow(message);
+    expect(() => loadDemoAiConfig(env)).not.toThrow('hunter2');
   });
 });
