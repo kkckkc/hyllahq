@@ -9,6 +9,7 @@ import { SqliteReadinessDatabase } from '../domain/readiness/db/sqliteReadiness'
 import { SqliteTranslationsDatabase } from '../domain/translations/db/sqliteTranslations';
 import { SqliteCompletenessDatabase } from '../domain/completeness/db/sqliteCompleteness';
 import { SqlitePassportDatabase } from '../domain/passports/db/sqlitePassport';
+import { SqlitePassportRegistryDatabase } from '../domain/passports/db/sqlitePassportRegistry';
 import { SqliteEtimDatabase } from '../domain/etim/db/sqliteEtim';
 import { SqliteLotsDatabase } from '../domain/lots/db/sqliteLots';
 import { SqliteRequirementsDatabase } from '../domain/requirements/db/sqliteRequirements';
@@ -82,6 +83,7 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   merges: new SqliteMergesDatabase(db),
   requirements: new SqliteRequirementsDatabase(db),
   passports: new SqlitePassportDatabase(db),
+  passportRegistry: new SqlitePassportRegistryDatabase(db),
   lots: new SqliteLotsDatabase(db),
   etim: new SqliteEtimDatabase(db),
   rules: new SqliteRulesDatabase(db),

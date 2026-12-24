@@ -118756,6 +118756,86 @@
                           "page": {
                             "type": "string",
                             "description": "The address of the passport page"
+                          },
+                          "registration": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "enum": [
+                                      "queued",
+                                      "submitted",
+                                      "registered",
+                                      "not_ready",
+                                      "failed"
+                                    ],
+                                    "type": "string",
+                                    "description": "queued: waits to be checked and sent; submitted: with the registry; registered: has a registration id; not_ready: something is missing or wrong in the passport, so it was not sent; failed: the registry refused it"
+                                  },
+                                  "registration_id": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "identifier": {
+                                    "type": "string"
+                                  },
+                                  "problems": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "enum": [
+                                            "missing",
+                                            "invalid",
+                                            "unpublished",
+                                            "registry"
+                                          ],
+                                          "type": "string",
+                                          "description": "missing: the passport lacks the field; invalid: its value does not fit the EU format; unpublished: the channel has no passport of the battery; registry: what the registry says"
+                                        },
+                                        "field": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "The label of the attribute, when it is about one"
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "field",
+                                        "message"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "registration_id",
+                                  "identifier",
+                                  "problems"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "How it stands in the EU registry; null when it was never registered"
                           }
                         },
                         "required": [
@@ -118763,7 +118843,8 @@
                           "serial",
                           "batch",
                           "link",
-                          "page"
+                          "page",
+                          "registration"
                         ]
                       }
                     },
@@ -118777,11 +118858,40 @@
                         }
                       ],
                       "description": "Pass as `after` for the next page; null at the end"
+                    },
+                    "registry": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "environment": {
+                              "enum": [
+                                "acceptance",
+                                "production"
+                              ],
+                              "type": "string"
+                            },
+                            "ready": {
+                              "type": "boolean",
+                              "description": "Whether passports can be registered now"
+                            }
+                          },
+                          "required": [
+                            "environment",
+                            "ready"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The EU registry the channel registers in; null when it does not"
                     }
                   },
                   "required": [
                     "items",
-                    "next"
+                    "next",
+                    "registry"
                   ]
                 }
               }
@@ -119415,6 +119525,941 @@
                   },
                   "required": [
                     "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/passport/registry": {
+      "get": {
+        "operationId": "passportRegistry.get",
+        "description": "How the channel registers battery passports in the EU registry, or null when it does not. Private keys are never shown\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "channel": {
+                          "type": "string"
+                        },
+                        "environment": {
+                          "enum": [
+                            "acceptance",
+                            "production"
+                          ],
+                          "type": "string"
+                        },
+                        "registrant": {
+                          "type": "string",
+                          "description": "The name of the economic operator that registers"
+                        },
+                        "client_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The client id of the service account"
+                        },
+                        "key": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "description": "The `kid`: the SHA-256 thumbprint of the public key"
+                                },
+                                "public_key": {
+                                  "type": "string",
+                                  "description": "The public key in PEM, to add in the portal of the registry"
+                                },
+                                "created_at": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "public_key",
+                                "created_at"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The key in use, which a connection test accepted"
+                        },
+                        "next_key": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "description": "The `kid`: the SHA-256 thumbprint of the public key"
+                                },
+                                "public_key": {
+                                  "type": "string",
+                                  "description": "The public key in PEM, to add in the portal of the registry"
+                                },
+                                "created_at": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "public_key",
+                                "created_at"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "A key that takes over once a connection test succeeds with it"
+                        },
+                        "auto": {
+                          "type": "boolean",
+                          "description": "Whether batteries added from now on are registered by themselves"
+                        },
+                        "connected_at": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When a connection test last succeeded"
+                        },
+                        "connection_error": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Why the registry denied access. Nothing is sent until a connection test succeeds again"
+                        },
+                        "counts": {
+                          "type": "object",
+                          "propertyNames": {
+                            "enum": [
+                              "queued",
+                              "submitted",
+                              "registered",
+                              "not_ready",
+                              "failed"
+                            ],
+                            "type": "string",
+                            "description": "queued: waits to be checked and sent; submitted: with the registry; registered: has a registration id; not_ready: something is missing or wrong in the passport, so it was not sent; failed: the registry refused it"
+                          },
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "description": "The registrations of the channel in the environment, per status"
+                        }
+                      },
+                      "required": [
+                        "channel",
+                        "environment",
+                        "registrant",
+                        "client_id",
+                        "key",
+                        "next_key",
+                        "auto",
+                        "connected_at",
+                        "connection_error",
+                        "counts"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "passportRegistry.put",
+        "description": "Changes how the channel registers battery passports. A key pair is made the first time. Another environment or client id needs a new connection test, and is refused (409) while registrations are under way. `auto` registers the batteries that are added from then on\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "environment": {
+                    "enum": [
+                      "acceptance",
+                      "production"
+                    ],
+                    "type": "string"
+                  },
+                  "registrant": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "client_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "auto": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "environment",
+                  "registrant"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "channel": {
+                      "type": "string"
+                    },
+                    "environment": {
+                      "enum": [
+                        "acceptance",
+                        "production"
+                      ],
+                      "type": "string"
+                    },
+                    "registrant": {
+                      "type": "string",
+                      "description": "The name of the economic operator that registers"
+                    },
+                    "client_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The client id of the service account"
+                    },
+                    "key": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "The `kid`: the SHA-256 thumbprint of the public key"
+                            },
+                            "public_key": {
+                              "type": "string",
+                              "description": "The public key in PEM, to add in the portal of the registry"
+                            },
+                            "created_at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "public_key",
+                            "created_at"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The key in use, which a connection test accepted"
+                    },
+                    "next_key": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "The `kid`: the SHA-256 thumbprint of the public key"
+                            },
+                            "public_key": {
+                              "type": "string",
+                              "description": "The public key in PEM, to add in the portal of the registry"
+                            },
+                            "created_at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "public_key",
+                            "created_at"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "A key that takes over once a connection test succeeds with it"
+                    },
+                    "auto": {
+                      "type": "boolean",
+                      "description": "Whether batteries added from now on are registered by themselves"
+                    },
+                    "connected_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When a connection test last succeeded"
+                    },
+                    "connection_error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why the registry denied access. Nothing is sent until a connection test succeeds again"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "propertyNames": {
+                        "enum": [
+                          "queued",
+                          "submitted",
+                          "registered",
+                          "not_ready",
+                          "failed"
+                        ],
+                        "type": "string",
+                        "description": "queued: waits to be checked and sent; submitted: with the registry; registered: has a registration id; not_ready: something is missing or wrong in the passport, so it was not sent; failed: the registry refused it"
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "description": "The registrations of the channel in the environment, per status"
+                    }
+                  },
+                  "required": [
+                    "channel",
+                    "environment",
+                    "registrant",
+                    "client_id",
+                    "key",
+                    "next_key",
+                    "auto",
+                    "connected_at",
+                    "connection_error",
+                    "counts"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/passport/registry/key": {
+      "post": {
+        "operationId": "passportRegistry.createKey",
+        "description": "Makes a new key pair, to replace the one in use before its credential expires. Add its public key to the service account in the portal of the registry; it takes over when a connection test succeeds\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "channel": {
+                      "type": "string"
+                    },
+                    "environment": {
+                      "enum": [
+                        "acceptance",
+                        "production"
+                      ],
+                      "type": "string"
+                    },
+                    "registrant": {
+                      "type": "string",
+                      "description": "The name of the economic operator that registers"
+                    },
+                    "client_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The client id of the service account"
+                    },
+                    "key": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "The `kid`: the SHA-256 thumbprint of the public key"
+                            },
+                            "public_key": {
+                              "type": "string",
+                              "description": "The public key in PEM, to add in the portal of the registry"
+                            },
+                            "created_at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "public_key",
+                            "created_at"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The key in use, which a connection test accepted"
+                    },
+                    "next_key": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "The `kid`: the SHA-256 thumbprint of the public key"
+                            },
+                            "public_key": {
+                              "type": "string",
+                              "description": "The public key in PEM, to add in the portal of the registry"
+                            },
+                            "created_at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "public_key",
+                            "created_at"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "A key that takes over once a connection test succeeds with it"
+                    },
+                    "auto": {
+                      "type": "boolean",
+                      "description": "Whether batteries added from now on are registered by themselves"
+                    },
+                    "connected_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When a connection test last succeeded"
+                    },
+                    "connection_error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why the registry denied access. Nothing is sent until a connection test succeeds again"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "propertyNames": {
+                        "enum": [
+                          "queued",
+                          "submitted",
+                          "registered",
+                          "not_ready",
+                          "failed"
+                        ],
+                        "type": "string",
+                        "description": "queued: waits to be checked and sent; submitted: with the registry; registered: has a registration id; not_ready: something is missing or wrong in the passport, so it was not sent; failed: the registry refused it"
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "description": "The registrations of the channel in the environment, per status"
+                    }
+                  },
+                  "required": [
+                    "channel",
+                    "environment",
+                    "registrant",
+                    "client_id",
+                    "key",
+                    "next_key",
+                    "auto",
+                    "connected_at",
+                    "connection_error",
+                    "counts"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/passport/registry/test": {
+      "post": {
+        "operationId": "passportRegistry.test",
+        "description": "Signs in to the registry with the new key when there is one, else with the one in use. Success puts the key in use and continues what was waiting\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/passport/registry/registrations": {
+      "get": {
+        "operationId": "passportRegistrations.list",
+        "description": "Pages through the registrations of the channel in its environment, of the records the caller can see. A page can have fewer than `limit` while there are more\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "queued",
+                "submitted",
+                "registered",
+                "not_ready",
+                "failed"
+              ],
+              "type": "string",
+              "description": "queued: waits to be checked and sent; submitted: with the registry; registered: has a registration id; not_ready: something is missing or wrong in the passport, so it was not sent; failed: the registry refused it"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "The `next` of the previous page"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "registrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "record": {
+                            "type": "string"
+                          },
+                          "item": {
+                            "type": "string",
+                            "description": "The id of the serial item; it may have been deleted since"
+                          },
+                          "serial": {
+                            "type": "string"
+                          },
+                          "environment": {
+                            "enum": [
+                              "acceptance",
+                              "production"
+                            ],
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "queued",
+                              "submitted",
+                              "registered",
+                              "not_ready",
+                              "failed"
+                            ],
+                            "type": "string",
+                            "description": "queued: waits to be checked and sent; submitted: with the registry; registered: has a registration id; not_ready: something is missing or wrong in the passport, so it was not sent; failed: the registry refused it"
+                          },
+                          "identifier": {
+                            "type": "string",
+                            "description": "The unique product identifier. Once submitted it stays the same, whatever the link of the item becomes"
+                          },
+                          "registration_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The unique registration identifier of the EU"
+                          },
+                          "problems": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "enum": [
+                                    "missing",
+                                    "invalid",
+                                    "unpublished",
+                                    "registry"
+                                  ],
+                                  "type": "string",
+                                  "description": "missing: the passport lacks the field; invalid: its value does not fit the EU format; unpublished: the channel has no passport of the battery; registry: what the registry says"
+                                },
+                                "field": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The label of the attribute, when it is about one"
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "field",
+                                "message"
+                              ]
+                            }
+                          },
+                          "registered_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "updated_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "record",
+                          "item",
+                          "serial",
+                          "environment",
+                          "status",
+                          "identifier",
+                          "registration_id",
+                          "problems",
+                          "registered_at",
+                          "updated_at"
+                        ]
+                      }
+                    },
+                    "next": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Pass as `after` for the next page; null at the end"
+                    }
+                  },
+                  "required": [
+                    "registrations",
+                    "next"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "passportRegistrations.register",
+        "description": "Registers passports of serial items in the EU registry, in the background: the named items of a record, every item of a record, or every item of the channel. Those registered or under way are left alone, and those that were refused or not ready are tried again. A registration cannot be undone\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "record": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "queued": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "How many of the named items were queued; null when they are queued later"
+                    }
+                  },
+                  "required": [
+                    "queued"
                   ]
                 }
               }

@@ -11,6 +11,8 @@ const GS1_SERIAL = /^[!"%-?A-Z_a-z]{1,20}$/;
 /** A path segment that a browser would resolve away */
 const DOTS = /^\.{1,2}$/;
 
+export type PassportItemLink = Omit<PassportItem, 'registration'>;
+
 /** The path of the passport page of a record, or of one of its serial items. */
 export const passportPagePath = (
   workspace: string,
@@ -21,6 +23,10 @@ export const passportPagePath = (
   `/api/public/passport/${[workspace, channel, record].map(encodeURIComponent).join('/')}${
     item === undefined ? '' : `/items/${encodeURIComponent(item)}`
   }/page`;
+
+/** The path of the passport of a serial item in the format of the Commission. */
+export const euPassportPath = (workspace: string, channel: string, record: string, item: string) =>
+  passportPagePath(workspace, channel, record, item).replace(/\/page$/, '/eu');
 
 /**
  * Serial items of one record with their links. A link ends up printed on the item, so it is a
@@ -33,7 +39,7 @@ export const itemLinks = async (
   passport: ChannelPassportDb,
   record: string,
   items: readonly PassportItemLot[]
-): Promise<PassportItem[]> => {
+): Promise<PassportItemLink[]> => {
   const gtin = await ownGtin(db, workspace, passport, record);
   const base = digitalLinkBase(publicUrl, workspace, passport.channel_code);
   return items.map(({ lot, batch }) => {

@@ -486,5 +486,50 @@ export const channels = {
   deliveryProcessingReason: 'Disapproved by Google: {{message}}',
   passportSerialItems: 'A passport for every serial item',
   passportSerialItemsHint:
-    'Every active serial item of a record gets a page and QR code of its own, with the data of the record and the values the item or its batch has instead. Turning this off takes those pages down, also for QR codes already printed.'
+    'Every active serial item of a record gets a page and QR code of its own, with the data of the record and the values the item or its batch has instead. Turning this off takes those pages down, also for QR codes already printed.',
+  euRegistry: 'EU registry',
+  euRegistryFor: 'EU registry for {{channel}}',
+  euRegistryDescription:
+    'Registers the passport of each battery in the EU registry of digital product passports. Your organisation has to be verified there and have a service account that may register passports.',
+  registryEnvironment: 'Environment',
+  registryEnvironment_acceptance: 'Test (acceptance)',
+  registryEnvironment_production: 'Production',
+  registryRegistrant: 'Registering company',
+  registryClientId: 'Client ID of the service account',
+  registryAuto: 'Register new batteries automatically',
+  registryAutoHint:
+    'Batteries added from now on are registered within about 15 minutes once their passport is complete. Those you have already are not.',
+  registrySaveFirst: 'Save to go on with the connection and the registrations.',
+  registryConnection: 'Connection',
+  registryKeyHint:
+    'Add this public key to the service account in the portal of the EU registry, enter the client ID it gives you, and test the connection. The private key never leaves HyllaHQ.',
+  registryKeyInUse:
+    'The key in use was made {{day}}. The registry accepts a key for at most two years; make a new one before then.',
+  registryPublicKey: 'Public key',
+  registryKeyId: 'Key ID: {{id}}',
+  registryCopyKey: 'Copy the public key',
+  registryNewKey: 'New key',
+  registryTest: 'Test the connection',
+  registryTesting: 'Testing the connection…',
+  registryConnected: 'Connected. Last tested {{time}}.',
+  registrations: 'Registrations',
+  registrationCount: '{{status}}: {{count, num}}',
+  registration_queued: 'Waiting',
+  registration_submitted: 'Sent',
+  registration_registered: 'Registered',
+  registration_not_ready: 'Not ready',
+  registration_failed: 'Refused',
+  registrationProblems: 'Batteries that are not registered (the first ones)',
+  registrationProblem: 'Problem',
+  registryProblemMissing: '{{field}} is missing',
+  registryProblemInvalid: '{{field}} does not fit the EU format',
+  registryProblemUnpublished: 'The channel has no passport of the battery',
+  registerAll: 'Register all batteries',
+  registerAllTitle: 'Register all batteries of the channel?',
+  registerConfirm: 'Register',
+  registerStarted: 'The registration has started. It goes on in the background.',
+  registerProductionHint:
+    'A registration cannot be undone, and the identifier of a battery cannot be changed afterwards. Fill in the GTIN first if the identifiers are to be GS1 Digital Links.',
+  registerAcceptanceHint:
+    'This is the test environment of the EU. Registrations in it have no legal effect.'
 };

@@ -232,8 +232,12 @@ for (const { driver, create, skip } of databases) {
           now
         );
 
+      expect(await db.lots.latestValueUpdate('default', ['l1'])).toBeNull();
       await setValue('', '');
       expect(await db.locales.isLocaleInUse('default', 'de')).toBe(false);
+      expect(await db.lots.latestValueUpdate('default', ['l1'])).toEqual(now);
+      expect(await db.lots.latestValueUpdate('default', [])).toBeNull();
+      expect(await db.lots.latestValueUpdate('other', ['l1'])).toBeNull();
       expect(await db.locales.isChannelInUse('default', 'web')).toBe(false);
 
       await setValue('de', '');

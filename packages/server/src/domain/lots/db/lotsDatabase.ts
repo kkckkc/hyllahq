@@ -67,6 +67,8 @@ export type LotsDatabase = {
   deleteLot(workspaceId: string, id: string): Promise<boolean>;
 
   listValues(workspaceId: string, lotIds: readonly string[]): Promise<LotValueDb[]>;
+  /** When a value of the lots was last written; null when they have none. */
+  latestValueUpdate(workspaceId: string, lotIds: readonly string[]): Promise<Date | null>;
   setValue(workspaceId: string, value: LotValueDb, updatedAt: Date): Promise<void>;
   removeValue(
     workspaceId: string,

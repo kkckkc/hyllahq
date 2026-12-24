@@ -1,6 +1,12 @@
 import type { AttributeType } from '@hyllahq/api-types/attributesContract';
 import type { RestrictedAccessLevel } from '@hyllahq/api-types/passportAccess';
 import type { BatteryCategory } from '@hyllahq/api-types/passportContract';
+import {
+  BATTERY_CHEMISTRIES,
+  CHEMICAL_SYMBOLS,
+  CRITICAL_RAW_MATERIALS,
+  optionsOf
+} from './euBattery/euCodes';
 
 /**
  * The data of a battery passport: Annex XIII of Regulation (EU) 2023/1542. Point 1 is public, with
@@ -86,9 +92,33 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
     field: 'manufacturer',
     label: 'Manufacturer',
     point: '1(a)',
-    description: 'Name, trade name or trade mark and the addresses that identify the manufacturer.',
+    description: 'Name, registered trade name or registered trade mark of the manufacturer.',
     ...text,
     needs: REQUIRED
+  },
+  {
+    field: 'manufacturer_address',
+    label: 'Manufacturer address',
+    point: '1(a)',
+    description: 'The postal address of the single contact point of the manufacturer.',
+    ...text,
+    needs: REQUIRED
+  },
+  {
+    field: 'manufacturer_website',
+    label: 'Manufacturer website',
+    point: '1(a)',
+    description: 'The web address of the manufacturer, when there is one.',
+    ...url,
+    needs: OPTIONAL
+  },
+  {
+    field: 'manufacturer_email',
+    label: 'Manufacturer email',
+    point: '1(a)',
+    description: 'The email address of the manufacturer, when there is one.',
+    ...text,
+    needs: OPTIONAL
   },
   {
     field: 'category',
@@ -117,8 +147,18 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
     field: 'place_of_manufacture',
     label: 'Place of manufacture',
     point: '1(a)',
-    description: 'The geographical location of the manufacturing plant.',
+    description: 'The town or region of the manufacturing plant.',
     ...text,
+    item: true,
+    needs: REQUIRED
+  },
+  {
+    field: 'country_of_manufacture',
+    label: 'Country of manufacture',
+    point: '1(a)',
+    description: 'The two capital letters of the country of the manufacturing plant, such as SE.',
+    type: 'text',
+    config: { pattern: '^[A-Z]{2}$', pattern_message: 'Use two capital letters, such as SE' },
     item: true,
     needs: REQUIRED
   },
@@ -148,15 +188,25 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
     point: '1(a)',
     description: 'The extinguishing agent that can be used on the battery.',
     ...text,
+    localizable: true,
     needs: REQUIRED
   },
   {
     field: 'chemistry',
     label: 'Battery chemistry',
     point: '1(b)',
-    description: 'The chemistry of the battery, such as LFP or NMC.',
-    ...text,
+    description: 'The chemistry of the battery.',
+    type: 'multi_select',
+    config: { options: optionsOf(BATTERY_CHEMISTRIES), min_items: 1 },
     needs: REQUIRED
+  },
+  {
+    field: 'other_chemistry',
+    label: 'Other battery chemistry',
+    point: '1(b)',
+    description: "The name of the chemistry when 'Other battery chemistry' is chosen.",
+    ...text,
+    needs: OPTIONAL
   },
   {
     field: 'hazardous_substances',
@@ -179,10 +229,19 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
     label: 'Critical raw materials',
     point: '1(b)',
     description:
-      "Critical raw materials in the battery above 0.1 % by weight. Enter 'None' when there are none.",
+      "Critical raw materials in the battery above 0.1 % by weight. Choose 'No critical raw material' when there are none.",
     type: 'table',
     config: {
-      columns: [{ code: 'material', label: 'Material', kind: 'text', required: true }, share]
+      columns: [
+        {
+          code: 'material',
+          label: 'Material',
+          kind: 'select',
+          required: true,
+          options: optionsOf(CRITICAL_RAW_MATERIALS)
+        },
+        share
+      ]
     },
     needs: REQUIRED
   },
@@ -305,8 +364,16 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
     field: 'power_limits',
     label: 'Power limits',
     point: '1(i)',
-    description: 'The limits of the power capability.',
-    ...text,
+    description:
+      'The limits of the power capability, each with the temperatures it holds for when relevant.',
+    type: 'table',
+    config: {
+      columns: [
+        { code: 'power', label: 'Power', kind: 'decimal', unit: 'W', min: 0, required: true },
+        { code: 'temperature_min', label: 'From', kind: 'decimal', unit: '°C' },
+        { code: 'temperature_max', label: 'To', kind: 'decimal', unit: '°C' }
+      ]
+    },
     needs: REQUIRED
   },
   {
@@ -331,6 +398,7 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
     point: '1(j)',
     description: 'The reference test used for the expected lifetime.',
     ...text,
+    localizable: true,
     needs: REQUIRED
   },
   {
@@ -363,14 +431,15 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
     point: '1(l)',
     description: 'The reference test used for the temperature range.',
     ...text,
+    localizable: true,
     needs: REQUIRED
   },
   {
     field: 'warranty_period',
-    label: 'Commercial warranty period',
+    label: 'Commercial warranty period (months)',
     point: '1(m)',
     description: 'The period for which the commercial warranty for the calendar life applies.',
-    ...text,
+    ...number(1),
     needs: REQUIRED
   },
   {
@@ -407,27 +476,66 @@ export const BATTERY_ATTRIBUTES: readonly BatteryAttribute[] = [
   },
   {
     field: 'cycle_life_c_rate',
-    label: 'C-rate of the cycle-life test',
+    label: 'C-rate of the cycle-life test, charging (1/h)',
     point: '1(p)',
-    description: 'The C-rate of the relevant cycle-life test.',
-    ...text,
+    description: 'The C-rate at which the battery is charged in the relevant cycle-life test.',
+    ...number(3),
     needs: REQUIRED
+  },
+  {
+    field: 'cycle_life_discharge_c_rate',
+    label: 'C-rate of the cycle-life test, discharging (1/h)',
+    point: '1(p)',
+    description: 'The C-rate at which the battery is discharged in the relevant cycle-life test.',
+    ...number(3),
+    needs: OPTIONAL
   },
   {
     field: 'marking',
     label: 'Marking information',
     point: '1(q)',
     description:
-      'The markings of Article 13(4) and (5): separate collection, and the symbols for cadmium and lead when they apply.',
-    ...text,
+      'The symbols of Article 13(5) on the battery. The passport always states the symbol for separate collection, which every battery has.',
+    type: 'multi_select',
+    config: { options: optionsOf(CHEMICAL_SYMBOLS), min_items: 1 },
     needs: REQUIRED
   },
   {
     field: 'declaration_of_conformity',
     label: 'EU declaration of conformity',
     point: '1(r)',
-    description: 'Link to the EU declaration of conformity.',
-    ...url,
+    description:
+      'Where the EU declaration of conformity is, a row per language. The checksum is the SHA-256 of the file, in hexadecimal.',
+    type: 'table',
+    config: {
+      columns: [
+        {
+          code: 'url',
+          label: 'Address',
+          kind: 'text',
+          required: true,
+          pattern: '^https?://\\S+$'
+        },
+        {
+          code: 'content_type',
+          label: 'File type',
+          kind: 'select',
+          required: true,
+          options: [
+            { code: 'pdf', label: 'PDF' },
+            { code: 'html', label: 'Web page (HTML)' }
+          ]
+        },
+        { code: 'language', label: 'Language, such as en-IE', kind: 'text' },
+        {
+          code: 'sha256',
+          label: 'SHA-256',
+          kind: 'text',
+          required: true,
+          pattern: '^[0-9a-fA-F]{64}$'
+        }
+      ]
+    },
     needs: REQUIRED
   },
   {

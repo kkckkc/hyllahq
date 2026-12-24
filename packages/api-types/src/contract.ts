@@ -11,6 +11,7 @@ import {
   passportFilesContract,
   passportTemplatesContract
 } from './passportContract';
+import { passportRegistryContract } from './passportRegistryContract';
 import { assetLinksContract } from './assetLinksContract';
 import { assetFilesContract, assetsContract } from './assetsContract';
 import { damContract } from './damContract';
@@ -144,6 +145,7 @@ export const protectedContract = {
   ...assetLinksContract,
   ...assetDeliveryContract,
   ...passportContract,
+  ...passportRegistryContract,
   ...passportFilesContract,
   ...passportTemplatesContract,
   ...assetFilesContract,

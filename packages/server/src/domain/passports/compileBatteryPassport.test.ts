@@ -126,6 +126,7 @@ describe('compileBatteryPassport', () => {
     );
     expect(items.map(({ code }) => code)).toEqual([
       'battery_place_of_manufacture',
+      'battery_country_of_manufacture',
       'battery_date_of_manufacture'
     ]);
     expect(items.every(({ groups }) => groups.includes('battery_passport'))).toBe(true);
