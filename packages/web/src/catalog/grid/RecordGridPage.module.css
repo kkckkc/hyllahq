@@ -98,7 +98,7 @@
   cursor: not-allowed;
 }
 .invalid {
-  box-shadow: inset 0 0 0 1px var(--color-danger-fg);
+  box-shadow: inset 0 0 0 1px var(--color-danger-bg);
 }
 .badge {
   font-size: 0.6875rem;
@@ -127,7 +127,18 @@
   background: var(--color-surface);
 }
 .bad {
-  color: var(--color-danger-fg);
+  color: var(--color-danger-text);
+}
+/* Red cannot be read on the background of an edited or selected cell */
+.edited,
+.selected {
+  &.invalid {
+    box-shadow: inset 0 0 0 1px var(--color-primary-fg);
+  }
+
+  & > .bad {
+    color: var(--color-primary-fg);
+  }
 }
 .muted {
   color: var(--color-foreground-muted);

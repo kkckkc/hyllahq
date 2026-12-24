@@ -137,7 +137,7 @@
 }
 
 .error {
-  color: var(--color-danger-fg);
+  color: var(--color-danger-text);
 }
 
 .list {

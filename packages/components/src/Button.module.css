@@ -46,7 +46,7 @@
       --button-bg: var(--color-danger-solid);
       --button-fg: var(--color-danger-solid-fg);
       --button-border: var(--color-danger-solid-border);
-      --button-text: var(--color-danger-bg);
+      --button-text: var(--color-danger-text);
     }
 
     &[data-variant="solid"] {

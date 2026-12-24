@@ -421,6 +421,6 @@
 
 .damProblem {
   margin: 0;
-  color: var(--color-danger-fg);
+  color: var(--color-danger-text);
   font-size: 0.8rem;
 }

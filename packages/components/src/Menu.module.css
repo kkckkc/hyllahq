@@ -44,7 +44,7 @@
 
   /* A destructive entry, such as Remove */
   .item[data-tone="danger"] {
-    color: var(--color-danger-bg);
+    color: var(--color-danger-text);
 
     &[data-highlighted] {
       background-color: color-mix(in oklab, var(--color-danger-bg) 12%, transparent);

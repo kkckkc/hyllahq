@@ -46,6 +46,6 @@
   }
 
   & tr[data-state="failed"] td:last-child {
-    color: var(--color-danger-fg);
+    color: var(--color-danger-text);
   }
 }

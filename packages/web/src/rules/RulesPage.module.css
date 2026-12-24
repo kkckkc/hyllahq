@@ -26,7 +26,7 @@
 
 .problem {
   display: block;
-  color: var(--color-danger, #c0392b);
+  color: var(--color-danger-text);
   font-size: 0.75rem;
 }
 

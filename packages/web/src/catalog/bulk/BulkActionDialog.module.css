@@ -125,14 +125,14 @@
   color: var(--color-foreground-muted);
 }
 .before {
-  color: var(--color-danger-bg);
+  color: var(--color-danger-text);
   text-decoration: line-through;
 }
 .muted {
   color: var(--color-foreground-muted);
 }
 .error {
-  color: var(--color-danger-fg);
+  color: var(--color-danger-text);
 }
 
 .modes {

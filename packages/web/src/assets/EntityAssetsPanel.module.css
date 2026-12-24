@@ -264,7 +264,7 @@
 
 .error {
   margin: 0;
-  color: var(--color-danger-fg);
+  color: var(--color-danger-text);
   font-size: 0.85rem;
 }
 
@@ -343,7 +343,7 @@
 
   &[data-status="expired"] {
     background: color-mix(in oklab, var(--color-danger-solid) 18%, transparent);
-    color: var(--color-danger-fg);
+    color: var(--color-danger-text);
   }
 }
 
@@ -396,7 +396,7 @@
 
 .error {
   margin: 0;
-  color: var(--color-danger-fg);
+  color: var(--color-danger-text);
   font-size: 0.85rem;
 }
 
