@@ -240,6 +240,11 @@ concerned approves (`/approve`) or rejects (`/reject`, a comment is required) it
 values as one version of the record and is refused with 409 when a value set by hand changed since it was
 proposed, unless `overwrite_stale` is set. Only values can be proposed.
 
+`POST …/change-requests/decisions` approves or rejects up to 100 requests by their `ids`, each on its own.
+The answer lists every request as `approved`, `rejected` or `failed`, with a `reason` such as
+`values_changed` or `not_allowed`. What failed is left as it was; approve a request whose values changed by
+itself with `overwrite_stale`.
+
 Only the author can change, submit, withdraw or reopen a request, and needs edit access to every value
 on it. Replacing the values needs edit access to the new ones too.
 

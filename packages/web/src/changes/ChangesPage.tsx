@@ -1,9 +1,12 @@
 import { format, t } from '../i18n/i18n';
-import type { ChangeRequest } from '@hyllahq/api-types/changeRequestsContract';
+import {
+  CHANGE_REQUEST_DECIDE_MAX,
+  type ChangeRequest
+} from '@hyllahq/api-types/changeRequestsContract';
 import { Button } from '@hyllahq/components/Button';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { AiClassificationQueue } from '../ai/AiClassificationQueue';
 import { AiProposalQueue } from '../ai/AiProposalQueue';
@@ -14,6 +17,7 @@ import { currentUserQuery } from '../auth/session';
 import { InboxEyebrow } from '../routes/InboxEyebrow';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { BulkDecision, type Selection, withSelected } from './BulkDecision';
 import { statusLabels, viewLabels } from './changeFormat';
 import {
   CHANGE_PAGE_SIZE,
@@ -23,34 +27,43 @@ import {
   proposingRunsQuery
 } from './changeRequestQueries';
 import { ProposingRuns } from './ProposingRuns';
+import { RecordLink } from './RecordLink';
 import { RequestReview } from './RequestReview';
 import styles from './ChangesPage.module.css';
 
 const RequestCard = ({
   request,
   canApprove,
-  userId
+  userId,
+  selected,
+  full,
+  onSelect
 }: {
   request: ChangeRequest;
   canApprove: boolean;
   userId: string | undefined;
+  selected: boolean;
+  /** No more can be selected */
+  full: boolean;
+  /** Left out where requests are not decided together */
+  onSelect?: ((on: boolean) => void) | undefined;
 }) => {
-  const workspace = useWorkspaceId();
   const [open, setOpen] = useState(false);
   return (
     <li className={styles.request}>
       <div className={styles.summary}>
+        {onSelect && (
+          <Checkbox
+            aria-label={t('catalog.select', {
+              title: `${request.title} · ${request.entity.title}`
+            })}
+            checked={selected}
+            disabled={full && !selected}
+            onCheckedChange={on => onSelect(on)}
+          />
+        )}
         <span className={styles.title}>{request.title}</span>
-        <Link
-          to="/$workspace/catalog/$entityTypeId/$entityId"
-          params={{
-            workspace,
-            entityTypeId: request.entity.entity_type_id,
-            entityId: request.entity.id
-          }}
-        >
-          {request.entity.title}
-        </Link>
+        <RecordLink entity={request.entity} />
         <span className={styles.status}>
           {statusLabels[request.status]}
           {request.author && ` · ${request.author.name}`}
@@ -103,6 +116,16 @@ export const ChangesPage = ({
     : (runs.data ?? []).filter(run =>
         search.run ? run.job_run_id === search.run : view === 'awaiting'
       );
+  // Only this view is limited to what the user may decide
+  const selectable = canApprove && view === 'awaiting';
+  const scope = `${workspace}:${view}:${search.run ?? ''}`;
+  const [picked, setPicked] = useState<{ scope: string; selection: Selection }>({
+    scope,
+    selection: new Map()
+  });
+  const selection: Selection =
+    selectable && picked.scope === scope ? picked.selection : new Map<string, ChangeRequest>();
+  const select = (next: Selection) => setPicked({ scope, selection: next });
   const page = search.page ?? 1;
   const total = changes.data?.total ?? 0;
   const first = total === 0 ? 0 : (page - 1) * CHANGE_PAGE_SIZE + 1;
@@ -155,6 +178,19 @@ export const ChangesPage = ({
           {...(search.run ? {} : { onReview: (run: string) => onSearchChange({ run }) })}
         />
       )}
+      {selectable && (
+        <BulkDecision
+          key={scope}
+          shown={changes.data?.items ?? []}
+          selection={selection}
+          onSelectionChange={select}
+          onDecided={() => {
+            select(new Map());
+            // This page may be gone with what was decided
+            if (page > 1) goTo(1);
+          }}
+        />
+      )}
       {view === 'suggestions' && <AiProposalQueue />}
       {view === 'classifications' && <AiClassificationQueue />}
       {view === 'tags' && <AiTagQueue />}
@@ -176,6 +212,11 @@ export const ChangesPage = ({
                 request={request}
                 canApprove={canApprove}
                 userId={user?.id}
+                selected={selection.has(request.id)}
+                full={selection.size >= CHANGE_REQUEST_DECIDE_MAX}
+                onSelect={
+                  selectable ? on => select(withSelected(selection, [request], on)) : undefined
+                }
               />
             ))}
           </ul>

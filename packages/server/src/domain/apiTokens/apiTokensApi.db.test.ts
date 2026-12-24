@@ -181,6 +181,7 @@ describe('API tokens', () => {
       ['POST', '/transfers/imports'],
       ['POST', '/ai/proposals/review'],
       ['POST', '/change-requests/runs/r1/decision'],
+      ['POST', '/change-requests/decisions'],
       ['POST', '/assets'],
       ['POST', '/entities/e1/edits'],
       ['POST', '/change-requests/c1/approve']

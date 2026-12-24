@@ -45488,6 +45488,131 @@
         }
       }
     },
+    "/workspaces/{workspace}/change-requests/decisions": {
+      "post": {
+        "operationId": "changeRequests.decide",
+        "description": "Approves or rejects several pending requests, each on its own and in the order given: one that fails is reported with the reason and leaves the others be. A request whose values changed since it was proposed fails, and can be approved by itself with `overwrite_stale`\n\nAccess: `data.approve` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "decision": {
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ],
+                    "type": "string"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "Kept with every request; required to reject"
+                  }
+                },
+                "required": [
+                  "ids",
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "approved",
+                              "rejected",
+                              "failed"
+                            ],
+                            "type": "string",
+                            "description": "failed: nothing was changed, and a pending request stays pending"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "values_changed",
+                                  "structure_changed",
+                                  "already_decided",
+                                  "not_found",
+                                  "not_allowed",
+                                  "refused",
+                                  "failed"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why it failed. values_changed: a value changed since it was proposed; structure_changed: its author must refresh and resubmit it; already_decided: it is no longer pending; not_found: it does not exist or is out of reach; not_allowed: the caller may not approve all of it; refused: the changes are not valid now, as `error` says; failed: an unexpected error"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "reason",
+                          "error"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "results"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/change-requests/{id}": {
       "get": {
         "operationId": "changeRequests.get",

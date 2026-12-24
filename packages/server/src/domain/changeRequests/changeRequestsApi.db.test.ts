@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { AuditEntry } from '@hyllahq/api-types/auditContract';
-import type { ChangeRequest } from '@hyllahq/api-types/changeRequestsContract';
+import type {
+  ChangeDecisionResult,
+  ChangeRequest
+} from '@hyllahq/api-types/changeRequestsContract';
 import type { HistoryVersion } from '@hyllahq/api-types/historyContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
@@ -458,6 +461,109 @@ describe('change requests', () => {
     ).json()) as { total: number };
     expect(others.total).toBe(1);
     expect(approverId).not.toBe(editorId);
+  });
+});
+
+describe('deciding several change requests', () => {
+  const decide = (body: Record<string, unknown>, cookie = approver) =>
+    call('POST', `${base}/change-requests/decisions`, body, cookie);
+
+  const decided = async (ids: string[], body: Record<string, unknown> = {}) => {
+    const response = await decide({ ids, decision: 'approve', ...body });
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { results: ChangeDecisionResult[] }).results;
+  };
+
+  const statusOf = async (id: string) =>
+    (await db.changeRequests.getRequest('default', id))?.status;
+
+  const proposedName = (value: string, locale = 'en') =>
+    proposed(value, {
+      items: [{ attribute_id: nameId, locale, channel: '*', value }],
+      submit: true
+    });
+
+  it('approves what it can and reports the rest with the reason', async () => {
+    const stale = await proposed('N-1', { submit: true });
+    await call('PUT', `${base}/entities/${model}/values/${sku}/*/*/*`, { value: 'changed' });
+    const done = await proposedName('Boot');
+    await act(done.id, 'reject', { comment: 'no' }, approver);
+    const good = await proposedName('Shoe');
+
+    expect(await decided([stale.id, done.id, 'missing', good.id, good.id])).toMatchObject([
+      { id: stale.id, status: 'failed', reason: 'values_changed' },
+      { id: done.id, status: 'failed', reason: 'already_decided' },
+      { id: 'missing', status: 'failed', reason: 'not_found' },
+      { id: good.id, status: 'approved', reason: null, error: null }
+    ]);
+    expect(await live()).toBe('changed');
+    expect(await statusOf(stale.id)).toBe('pending');
+    expect(await statusOf(done.id)).toBe('rejected');
+    expect(await statusOf(good.id)).toBe('approved');
+  });
+
+  it('applies the first of two requests for the same value', async () => {
+    const first = await proposed('N-1', { submit: true });
+    const second = await proposed('N-2', { submit: true });
+    expect(await decided([first.id, second.id])).toMatchObject([
+      { status: 'approved' },
+      { status: 'failed', reason: 'values_changed' }
+    ]);
+    expect(await live()).toBe('N-1');
+  });
+
+  it('holds the approver to their grants for each request', async () => {
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code: 'sv',
+      label: 'sv',
+      fallback_code: null,
+      enabled: true,
+      created_at: now
+    });
+    const swedish = await proposedName('Sko', 'sv');
+    const english = await proposedName('Shoe');
+    await db.workspaces.setMemberGrants(
+      'default',
+      approverId,
+      [{ role_id: approverRole, catalogs: [], locales: ['en'], attribute_groups: [] }],
+      now
+    );
+    for (const [decision, status] of [
+      ['reject', 'rejected'],
+      ['approve', 'failed']
+    ] as const) {
+      expect(await decided([swedish.id, english.id], { decision, comment: 'no' })).toMatchObject([
+        { status: 'failed', reason: 'not_allowed' },
+        { status }
+      ]);
+    }
+    expect(await statusOf(swedish.id)).toBe('pending');
+    expect((await decide({ ids: [swedish.id], decision: 'approve' }, editor)).status).toBe(403);
+  });
+
+  it('rejects with a comment that every author is told', async () => {
+    const mine = await proposed('N-1', { submit: true });
+    const other = await proposed('N-2', { submit: true }, otherEditor);
+    const ids = [mine.id, other.id];
+    expect((await decide({ ids, decision: 'reject' })).status).toBe(400);
+    expect((await decide({ ids, decision: 'reject', comment: ' ' })).status).toBe(400);
+    expect(await decided(ids, { decision: 'reject', comment: 'Wrong format' })).toMatchObject([
+      { status: 'rejected' },
+      { status: 'rejected' }
+    ]);
+    expect((await db.changeRequests.getRequest('default', mine.id))?.decision_comment).toBe(
+      'Wrong format'
+    );
+    for (const author of [editor, otherEditor]) {
+      expect((await inbox(author)).map(note => note.kind)).toEqual(['change.rejected']);
+    }
+  });
+
+  it('takes between 1 and 100 requests', async () => {
+    const ids = Array.from({ length: 101 }, (_, index) => `r${index}`);
+    expect((await decide({ ids, decision: 'approve' })).status).toBe(400);
+    expect((await decide({ ids: [], decision: 'approve' })).status).toBe(400);
   });
 });
 
@@ -1058,6 +1164,15 @@ describe('structural change requests', () => {
     ).toBe(200);
     const review = await call('GET', `${base}/change-requests/${request.id}`);
     expect(((await review.json()) as ChangeRequest).structural?.stale).toBe(true);
+    const together = await call(
+      'POST',
+      `${base}/change-requests/decisions`,
+      { ids: [request.id], decision: 'approve' },
+      approver
+    );
+    expect(await together.json()).toMatchObject({
+      results: [{ status: 'failed', reason: 'structure_changed' }]
+    });
     expect((await act(request.id, 'approve', { overwrite_stale: true }, approver)).status).toBe(
       409
     );
