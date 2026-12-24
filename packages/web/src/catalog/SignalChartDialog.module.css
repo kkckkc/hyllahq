@@ -32,5 +32,5 @@
 }
 
 .error {
-  color: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }

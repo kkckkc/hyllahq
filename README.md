@@ -141,6 +141,9 @@ Parts are styled by class; variants by data attributes (`data-variant`, `data-to
 Design tokens and both themes are in `src/tokens.css`. Browse the components with `pnpm storybook`
 (http://localhost:6006).
 
+Text in the danger colour uses `--color-danger-text`. `--color-danger-fg` is only for text on
+`--color-danger-bg`. `pnpm lint` checks both.
+
 Buttons in `DialogActions` and `AlertDialogActions` come from `@hyllahq/components/DialogButtons`,
 which sets their look by role. Place them in this order:
 

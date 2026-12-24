@@ -58,7 +58,7 @@
 
 .error {
   margin: 0;
-  color: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .list {

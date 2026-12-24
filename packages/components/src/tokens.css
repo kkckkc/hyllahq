@@ -15,6 +15,8 @@
     --color-neutral-solid-border: oklch(0.86 0.005 260);
     --color-danger-bg: oklch(0.53 0.19 30);
     --color-danger-fg: oklch(0.99 0.005 260);
+    /* Danger text on an ordinary or tinted background; the -fg above is for text on -bg */
+    --color-danger-text: oklch(0.47 0.18 30);
     --color-danger-solid: oklch(0.53 0.18 30);
     --color-danger-solid-fg: oklch(0.99 0.005 260);
     --color-danger-solid-border: oklch(0.47 0.17 30);
@@ -55,6 +57,7 @@
     --color-neutral-solid-border: oklch(0.305 0.005 260);
     --color-danger-bg: oklch(0.72 0.15 30);
     --color-danger-fg: oklch(0.15 0.01 260);
+    --color-danger-text: oklch(0.72 0.15 30);
     --color-danger-solid: oklch(0.36 0.1 30);
     --color-danger-solid-fg: oklch(0.97 0.005 260);
     --color-danger-solid-border: oklch(0.52 0.14 30);

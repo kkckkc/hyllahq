@@ -85,11 +85,11 @@
   font-size: 0.85rem;
 
   &[data-passed="false"] {
-    color: var(--color-danger, inherit);
+    color: var(--color-danger-text);
   }
 }
 
 .error {
   margin: 0;
-  color: var(--color-danger, inherit);
+  color: var(--color-danger-text);
 }

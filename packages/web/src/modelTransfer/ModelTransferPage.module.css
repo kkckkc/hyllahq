@@ -30,7 +30,7 @@
 }
 
 .error {
-  color: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .field {
@@ -56,7 +56,7 @@
 }
 
 .action[data-action="remove"] {
-  color: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .list {

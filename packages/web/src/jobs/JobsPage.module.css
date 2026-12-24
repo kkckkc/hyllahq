@@ -40,7 +40,7 @@
 
 .unavailable,
 .failed {
-  color: var(--color-danger, #b91c1c);
+  color: var(--color-danger-text);
 }
 
 .details {

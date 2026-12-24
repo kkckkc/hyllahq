@@ -10,7 +10,7 @@
 }
 
 .error {
-  color: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .stack {
@@ -53,7 +53,7 @@
 }
 
 .status[data-tone="danger"] {
-  color: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .status[data-tone="muted"] {
