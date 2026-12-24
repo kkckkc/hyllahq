@@ -71,6 +71,7 @@ import { createAssetsHandler } from './domain/assets/assetsOrpc';
 import { createDamHandler } from './domain/assets/damOrpc';
 import { createPublicImagesHandler } from './domain/assets/publicImagesHandler';
 import { createPassportHandler } from './domain/passports/passportOrpc';
+import { createPassportTemplateHandler } from './domain/passports/passportTemplateOrpc';
 import { createEtimHandler } from './domain/etim/etimOrpc';
 import { createLotsHandler } from './domain/lots/lotsOrpc';
 import { createPassportQrHandler } from './domain/passports/qrHandler';
@@ -210,6 +211,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createChannelsHandler(deps.db, storage, deps.config.publicAppUrl));
   app.use(createPassportQrHandler(deps.db, deps.config.publicAppUrl));
   app.use(createPassportHandler(deps.db));
+  app.use(createPassportTemplateHandler(deps.db, storage));
   app.use(createLotsHandler(deps.db));
   app.use(createEtimHandler(deps.db));
   app.use(createLocalesHandler(deps.db));

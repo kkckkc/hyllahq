@@ -162,7 +162,7 @@ export const exportedEntitySchema = z.object({
 });
 
 const workspaceParam = z.object({ workspace: z.string() });
-const codeSchema = z
+export const channelCodeSchema = z
   .string()
   .max(64)
   .regex(
@@ -194,7 +194,7 @@ export const channelsContract = {
       })
       .input(
         workspaceParam.extend({
-          code: codeSchema,
+          code: channelCodeSchema,
           label,
           catalog_code: z.string().min(1).nullable().default(null),
           locale_codes: z.array(z.string().min(1)).default([]),

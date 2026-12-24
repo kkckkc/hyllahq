@@ -349,6 +349,20 @@ export const channels: Translation<typeof en.channels> = {
   deliverNow: 'Leverera nu',
   disable: 'Inaktivera',
   enable: 'Aktivera',
+  batteryPassport: 'Batteripass',
+  newBatteryPassport: 'Nytt batteripass',
+  batteryPassportDescription:
+    'Skapar en passkanal för batterier med de publika uppgifter som EU:s batteriförordning kräver: attribut, en familj per batterikategori och vad var och en kräver.',
+  batteryPassportLimits:
+    'Det här räcker inte för att uppfylla kraven. Uppgifter för myndigheter och andra med särskild åtkomst, uppgifter per enskilt batteri och registrering hos EU ingår inte. Publika sidor är avstängda tills du slår på dem under Pass.',
+  batteryCategories: 'Batterikategorier',
+  batteryCategoriesHint:
+    'Varje kategori får en egen familj. Flytta dina batterier till dessa familjer.',
+  batteryEv: 'Elfordon',
+  batteryLmt: 'Lätta transportmedel',
+  batteryIndustrial: 'Industri, över 2 kWh',
+  batteryCatalogHint: 'Utan katalog får varje post i arbetsytan ett pass, inte bara batterierna.',
+  batteryPassportProblems: 'Passet kan inte skapas förrän det här är löst',
   passport: 'Pass',
   passportFor: 'Digitalt produktpass för {{channel}}',
   passportDescription:
