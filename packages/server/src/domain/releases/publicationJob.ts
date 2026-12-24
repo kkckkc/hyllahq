@@ -260,6 +260,7 @@ const advanceDelivery = async (
       trigger_kind: 'schedule',
       delist: false,
       fast_path: false,
+      history_sequence: null,
       status: 'queued',
       records: 0,
       rejected_records: 0,

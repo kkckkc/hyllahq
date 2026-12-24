@@ -98,6 +98,7 @@ export const queueDelistRun = async (
     trigger_kind: 'manual',
     delist: true,
     fast_path: false,
+    history_sequence: null,
     status: 'queued',
     records: 0,
     rejected_records: 0,
@@ -189,6 +190,7 @@ export const createDeliveryJob = (
           trigger_kind: 'schedule',
           delist: false,
           fast_path: false,
+          history_sequence: null,
           status: 'queued',
           records: 0,
           rejected_records: 0,
@@ -222,7 +224,8 @@ export const createDeliveryJob = (
     let delivered: ExportedEntity[] = [];
     let rollback: PlannedTarget['rollback'];
     let delisted: string[] = [];
-    // The change feed as it was before the export, so that changes made during it are found later
+    // The change feed as it was before the export, so that changes made during it are found later,
+    // and the version history position of what is sent
     let position: number | null = null;
     const saveOutcome = async (
       result: Pick<DeliveryRunDb, 'status' | 'error' | 'records' | 'bytes'>,
@@ -248,6 +251,7 @@ export const createDeliveryJob = (
             targetId: target.id,
             runId: started.id,
             releaseId,
+            historySequence: position,
             at: finishedAt,
             rows: started.delist
               ? []
@@ -276,6 +280,7 @@ export const createDeliveryJob = (
           ...started,
           ...result,
           file_id: fileId,
+          history_sequence: position,
           rejected_records: rejectedRecords,
           validation_reach: validationReach,
           finished_at: result.status === 'queued' ? null : finishedAt
@@ -422,6 +427,7 @@ export const createDeliveryJob = (
         );
         return { records, bytes: 0 };
       }
+      position = await db.events.headSequence(target.workspace_id);
       const prepared = await prepareMerchantProducts({
         db,
         target,
@@ -514,6 +520,7 @@ export const createDeliveryJob = (
         if (releaseId !== null) {
           throw new PermanentJobError('A GDSN target sends changes, not releases');
         }
+        position = await db.events.headSequence(workspaceId);
         const gdsn = await prepareGdsnSend(db, target, channel, access);
         rejections = gdsn.rejections;
         rejectedRecords = gdsn.rejectedRecords;

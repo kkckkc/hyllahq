@@ -52,6 +52,8 @@ describe('live channels', () => {
     channel('Amazon'),
     channel('Google', { ...spring, release: { id: 'r2', name: 'Spring' } }),
     channel('Marketplace', { state: 'delivery' }),
+    channel('Kiosk', { state: 'delivery', version: 8 }),
+    channel('App', { state: 'delivery', version: 8 }),
     channel('Outlet', { state: 'removed' }),
     channel('Web shop', spring),
     channel('Web shop', { ...spring, release: { id: 'r0', name: 'Winter' }, version: 5 })
@@ -63,7 +65,10 @@ describe('live channels', () => {
         { id: 'r2', name: 'Spring', version: 8, channels: ['Google', 'Web shop'] },
         { id: 'r0', name: 'Winter', version: 5, channels: ['Web shop'] }
       ],
-      delivery: ['Marketplace'],
+      deliveries: [
+        { version: null, channels: ['Marketplace'] },
+        { version: 8, channels: ['Kiosk', 'App'] }
+      ],
       removed: ['Outlet'],
       none: ['Amazon']
     });
@@ -71,7 +76,7 @@ describe('live channels', () => {
 
   it('knows where each version is live', () => {
     expect([...liveVersions(channels)]).toEqual([
-      [8, ['Google', 'Web shop']],
+      [8, ['Google', 'Kiosk', 'App', 'Web shop']],
       [5, ['Web shop']]
     ]);
   });

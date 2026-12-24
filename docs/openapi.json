@@ -100262,7 +100262,7 @@
     "/workspaces/{workspace}/entities/{id}/history-live": {
       "get": {
         "operationId": "history.live",
-        "description": "What each channel that exports the record or its variants holds of it. A channel whose delivery targets hold different releases is listed once for each. Empty without workspace-wide record access.\n\nAccess: `data.view` in the workspace.",
+        "description": "What each channel that exports the record or its variants holds of it. A channel whose delivery targets hold different releases or versions is listed once for each. Empty without workspace-wide record access.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -100343,7 +100343,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "The version that is live; null when it is not known or not from a release"
+                            "description": "The version that is live; null when it is not known, as for deliveries from before it was stored, or nothing is live"
                           }
                         },
                         "required": [

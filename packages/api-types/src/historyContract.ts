@@ -101,7 +101,9 @@ export const historyLiveChannelSchema = z.object({
     .number()
     .int()
     .nullable()
-    .describe('The version that is live; null when it is not known or not from a release')
+    .describe(
+      'The version that is live; null when it is not known, as for deliveries from before it was stored, or nothing is live'
+    )
 });
 
 export type HistoryLiveChannel = z.infer<typeof historyLiveChannelSchema>;
@@ -170,7 +172,7 @@ export const historyContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/history-live',
         description:
-          'What each channel that exports the record or its variants holds of it. A channel whose delivery targets hold different releases is listed once for each. Empty without workspace-wide record access.'
+          'What each channel that exports the record or its variants holds of it. A channel whose delivery targets hold different releases or versions is listed once for each. Empty without workspace-wide record access.'
       })
       .input(entityParam)
       .output(z.object({ channels: z.array(historyLiveChannelSchema) })),

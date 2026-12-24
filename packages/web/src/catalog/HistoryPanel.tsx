@@ -491,9 +491,14 @@ export const HistoryPanel = ({
                       })}
                 </li>
               ))}
-              {liveGroups.delivery.map(label => (
-                <li key={label} className={styles.chip} data-live="true">
-                  {t('catalog.liveViaDelivery', { channel: label })}
+              {liveGroups.deliveries.map(({ version, channels: labels }) => (
+                <li key={`delivery:${version}`} className={styles.chip} data-live="true">
+                  {version === null
+                    ? t('catalog.liveViaDelivery', { channel: labels.join(', ') })
+                    : t('catalog.liveVersionViaDelivery', {
+                        sequence: version,
+                        channels: labels.join(', ')
+                      })}
                 </li>
               ))}
               {liveGroups.removed.map(label => (

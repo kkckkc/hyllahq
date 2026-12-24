@@ -169,8 +169,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
          file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach,
-         delist, fast_path)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         delist, fast_path, history_sequence)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         run.id,
         run.target_id,
@@ -188,7 +188,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         run.rejected_records,
         json(run.validation_reach),
         run.delist ? 1 : 0,
-        run.fast_path ? 1 : 0
+        run.fast_path ? 1 : 0,
+        run.history_sequence
       ]
     );
   }
@@ -208,7 +209,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
   async updateRun(run: DeliveryRunDb) {
     this.run(
       `UPDATE delivery_run SET status = ?, records = ?, bytes = ?, file_id = ?, error = ?,
-         started_at = ?, finished_at = ?, rejected_records = ?, validation_reach = ?
+         started_at = ?, finished_at = ?, rejected_records = ?, validation_reach = ?,
+         history_sequence = ?
        WHERE id = ?`,
       [
         run.status,
@@ -220,6 +222,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         iso(run.finished_at),
         run.rejected_records,
         json(run.validation_reach),
+        run.history_sequence,
         run.id
       ]
     );

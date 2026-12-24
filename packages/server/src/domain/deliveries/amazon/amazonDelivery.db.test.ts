@@ -254,6 +254,10 @@ afterEach(async () => {
 describe('Amazon delivery', () => {
   it('lists a family as parent and variants, then sends only what changed', async () => {
     expect(await deliver()).toMatchObject({ status: 'succeeded', records: 3, error: null });
+    const position = await db.events.headSequence('default');
+    expect(await db.deliveries.latestRun(targetId, false)).toMatchObject({
+      history_sequence: position
+    });
     expect(sent()[0]).toBe('PUT BAG');
     expect(sent().toSorted()).toEqual(['PUT BAG', 'PUT BAG-Blue', 'PUT BAG-Red']);
     expect(fake.listings.get('BAG')).toMatchObject({ parentage_level: [{ value: 'parent' }] });

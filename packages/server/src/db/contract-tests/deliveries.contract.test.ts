@@ -94,6 +94,7 @@ for (const { driver, create, skip } of databases) {
       trigger_kind: 'manual' as const,
       delist: false,
       fast_path: false,
+      history_sequence: null,
       status: 'queued' as const,
       records: 0,
       rejected_records: 0,
@@ -622,6 +623,7 @@ for (const { driver, create, skip } of databases) {
         status: 'succeeded' as const,
         records: 3,
         bytes: 120,
+        history_sequence: 8,
         started_at: now,
         finished_at: later
       };

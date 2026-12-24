@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { AmazonIssue, AmazonSettings } from '@hyllahq/api-types/amazon';
 import type { FastPath } from '@hyllahq/api-types/deliveriesContract';
 import type { DatabaseAdapter } from '../../../db/database';
-import type { ListingDb } from '../../listings/db/listingsDatabase';
+import type { SentRow } from '../../listings/db/listingsDatabase';
 import type { ExportedEntity } from '../../variants/flattenExport';
 import type { AmazonItemDb, DeliveryTargetDb } from '../db/deliveriesDatabase';
 import { withFastValues } from '../fastPathPlan';
@@ -11,8 +11,6 @@ import { buildOffer, OFFER_ATTRIBUTES } from './amazonItem';
 import { replaceAmazonRejections } from './amazonRejections';
 import type { ListingPatch, SpApiClient } from './spApiClient';
 
-type HeldListing = Pick<ListingDb, 'entity_id' | 'root_id' | 'row'>;
-
 /** The price and stock to patch on a listing that Amazon has. */
 export type AmazonOffer = {
   entity: ExportedEntity;
@@ -20,7 +18,7 @@ export type AmazonOffer = {
   /** The attributes to patch. */
   attributes: Record<string, unknown>;
   /** What the target holds of the record once they are accepted. */
-  held: HeldListing;
+  held: SentRow;
   /** The hash of the whole offer Amazon then has, or `''` when a part of it is not known. */
   offerHash: string;
 };
@@ -32,7 +30,7 @@ export type AmazonOffer = {
  */
 export const planAmazonOffers = (
   exported: readonly ExportedEntity[],
-  listed: readonly HeldListing[],
+  listed: readonly SentRow[],
   items: readonly AmazonItemDb[],
   settings: AmazonSettings,
   { fields }: Pick<FastPath, 'fields'>
@@ -68,7 +66,7 @@ export const planAmazonOffers = (
         entity,
         item,
         attributes,
-        held: { entity_id: listing.entity_id, root_id: listing.root_id, row },
+        held: { ...listing, row },
         offerHash: isWhole ? hashOf(after) : ''
       }
     ];

@@ -248,8 +248,12 @@ describe('GDSN exchange', () => {
     const { ids, each, box, settings, template } = await setUp();
     const target = await createTarget({ gdsn: settings, output_template: template });
 
+    const position = await db.events.headSequence('default');
     const first = await deliver(target.id);
     expect(first).toMatchObject({ status: 'succeeded', records: 2, rejected_records: 0 });
+    expect(await db.deliveries.getRun(target.id, first.id)).toMatchObject({
+      history_sequence: position
+    });
     const [notification, publication] = await messagesOf(target.id, first);
     expect(notification).toContain('<documentCommandHeader type="ADD">');
     expect(notification).toContain('<quantity>12</quantity>');

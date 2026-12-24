@@ -209,6 +209,26 @@ it('sends only the records whose stock changed, once', async () => {
   expect(shown).toMatchObject({ last_run: { records: 3 }, last_fast_run: { records: 1 } });
 });
 
+it('leaves the version a record was delivered in as it was', async () => {
+  const target = await newTarget();
+  const positionOf = async () =>
+    (await db.listings.listed(target.id)).find(listing => listing.entity_id === lamp)!
+      .history_sequence;
+  const delivered = await db.events.headSequence('default');
+  await deliver(target);
+  expect(await positionOf()).toBe(delivered);
+
+  await set(lamp, name, 'Desk lamp');
+  await set(lamp, stock, 6);
+  const updated = await db.events.headSequence('default');
+  expect(updated).toBeGreaterThan(delivered);
+  expect(await update(target)).toHaveLength(1);
+  expect(await positionOf()).toBe(delivered);
+  expect(await db.deliveries.latestRun(target.id, true)).toMatchObject({
+    history_sequence: updated
+  });
+});
+
 it('sends variants what they inherit, and everything that a mapping changes', async () => {
   const target = await newTarget();
   await deliver(target);
