@@ -42756,6 +42756,10 @@
                                     "locale": {
                                       "type": "string"
                                     },
+                                    "name": {
+                                      "type": "string",
+                                      "description": "The file name"
+                                    },
                                     "size": {
                                       "type": "integer",
                                       "minimum": -9007199254740991,
@@ -42769,6 +42773,7 @@
                                   "required": [
                                     "purpose",
                                     "locale",
+                                    "name",
                                     "size",
                                     "created_at"
                                   ]
@@ -112127,6 +112132,10 @@
                                 "locale": {
                                   "type": "string"
                                 },
+                                "name": {
+                                  "type": "string",
+                                  "description": "The file name"
+                                },
                                 "size": {
                                   "type": "integer",
                                   "minimum": -9007199254740991,
@@ -112140,6 +112149,7 @@
                               "required": [
                                 "purpose",
                                 "locale",
+                                "name",
                                 "size",
                                 "created_at"
                               ]
@@ -112374,7 +112384,7 @@
             "in": "header",
             "schema": {
               "type": "string",
-              "description": "`attachment; filename=\"…\"` names the asset"
+              "description": "`attachment; filename=\"…\"` names the file"
             }
           }
         ],
@@ -112548,6 +112558,10 @@
                           "locale": {
                             "type": "string"
                           },
+                          "name": {
+                            "type": "string",
+                            "description": "The file name"
+                          },
                           "size": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -112561,6 +112575,7 @@
                         "required": [
                           "purpose",
                           "locale",
+                          "name",
                           "size",
                           "created_at"
                         ]
@@ -112932,6 +112947,10 @@
                           "locale": {
                             "type": "string"
                           },
+                          "name": {
+                            "type": "string",
+                            "description": "The file name"
+                          },
                           "size": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -112945,6 +112964,7 @@
                         "required": [
                           "purpose",
                           "locale",
+                          "name",
                           "size",
                           "created_at"
                         ]
@@ -113294,6 +113314,10 @@
                           "locale": {
                             "type": "string"
                           },
+                          "name": {
+                            "type": "string",
+                            "description": "The file name"
+                          },
                           "size": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -113307,6 +113331,7 @@
                         "required": [
                           "purpose",
                           "locale",
+                          "name",
                           "size",
                           "created_at"
                         ]
@@ -113724,6 +113749,10 @@
                           "locale": {
                             "type": "string"
                           },
+                          "name": {
+                            "type": "string",
+                            "description": "The file name"
+                          },
                           "size": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -113737,6 +113766,7 @@
                         "required": [
                           "purpose",
                           "locale",
+                          "name",
                           "size",
                           "created_at"
                         ]
@@ -114159,6 +114189,10 @@
                           "locale": {
                             "type": "string"
                           },
+                          "name": {
+                            "type": "string",
+                            "description": "The file name"
+                          },
                           "size": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -114172,6 +114206,7 @@
                         "required": [
                           "purpose",
                           "locale",
+                          "name",
                           "size",
                           "created_at"
                         ]
@@ -114596,6 +114631,10 @@
                           "locale": {
                             "type": "string"
                           },
+                          "name": {
+                            "type": "string",
+                            "description": "The file name"
+                          },
                           "size": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -114609,6 +114648,7 @@
                         "required": [
                           "purpose",
                           "locale",
+                          "name",
                           "size",
                           "created_at"
                         ]
@@ -115185,6 +115225,10 @@
                           "locale": {
                             "type": "string"
                           },
+                          "name": {
+                            "type": "string",
+                            "description": "The file name"
+                          },
                           "size": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -115198,6 +115242,7 @@
                         "required": [
                           "purpose",
                           "locale",
+                          "name",
                           "size",
                           "created_at"
                         ]
@@ -116273,6 +116318,10 @@
                                 "locale": {
                                   "type": "string"
                                 },
+                                "name": {
+                                  "type": "string",
+                                  "description": "The file name"
+                                },
                                 "size": {
                                   "type": "integer",
                                   "minimum": -9007199254740991,
@@ -116286,6 +116335,7 @@
                               "required": [
                                 "purpose",
                                 "locale",
+                                "name",
                                 "size",
                                 "created_at"
                               ]
@@ -117983,6 +118033,10 @@
                                     "locale": {
                                       "type": "string"
                                     },
+                                    "name": {
+                                      "type": "string",
+                                      "description": "The file name"
+                                    },
                                     "size": {
                                       "type": "integer",
                                       "minimum": -9007199254740991,
@@ -117996,6 +118050,7 @@
                                   "required": [
                                     "purpose",
                                     "locale",
+                                    "name",
                                     "size",
                                     "created_at"
                                   ]
@@ -120218,7 +120273,7 @@
             "in": "header",
             "schema": {
               "type": "string",
-              "description": "`attachment; filename=\"…\"` names the asset"
+              "description": "`attachment; filename=\"…\"` names the file"
             }
           }
         ],
@@ -120392,6 +120447,10 @@
                           "locale": {
                             "type": "string"
                           },
+                          "name": {
+                            "type": "string",
+                            "description": "The file name"
+                          },
                           "size": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -120405,6 +120464,7 @@
                         "required": [
                           "purpose",
                           "locale",
+                          "name",
                           "size",
                           "created_at"
                         ]
@@ -120651,7 +120711,7 @@
             "in": "header",
             "schema": {
               "type": "string",
-              "description": "`attachment; filename=\"…\"` names the asset"
+              "description": "`attachment; filename=\"…\"` names the file"
             }
           }
         ],
@@ -120825,6 +120885,10 @@
                           "locale": {
                             "type": "string"
                           },
+                          "name": {
+                            "type": "string",
+                            "description": "The file name"
+                          },
                           "size": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -120838,6 +120902,7 @@
                         "required": [
                           "purpose",
                           "locale",
+                          "name",
                           "size",
                           "created_at"
                         ]
@@ -121097,7 +121162,7 @@
     "/workspaces/{workspace}/assets/{id}/locale-files/{purpose}/{locale}": {
       "put": {
         "operationId": "localeFiles.upload",
-        "description": "Sets the file of an asset in a locale, replacing the one there. A `caption` is a WebVTT file (starting with `WEBVTT`) of a video; a `version` is a PDF, the language version of a document. The body is the file itself. A grant limited to locales may only set those\n\nAccess: `data.edit` in the workspace.",
+        "description": "Sets the file of an asset in a locale, replacing the one there. A `caption` is a WebVTT file (starting with `WEBVTT`) of a video; a `version` is a PDF, the language version of a document. The body is the file itself. Without a file name in `content-disposition` it is named after the asset and the locale. A grant limited to locales may only set those\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -121134,6 +121199,22 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "content-type",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "description": "Ignored: the type is read from the content"
+            }
+          },
+          {
+            "name": "content-disposition",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "description": "`attachment; filename=\"…\"` names the file"
+            }
           }
         ],
         "requestBody": {
@@ -121166,6 +121247,10 @@
                     "locale": {
                       "type": "string"
                     },
+                    "name": {
+                      "type": "string",
+                      "description": "The file name"
+                    },
                     "size": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -121179,6 +121264,7 @@
                   "required": [
                     "purpose",
                     "locale",
+                    "name",
                     "size",
                     "created_at"
                   ]

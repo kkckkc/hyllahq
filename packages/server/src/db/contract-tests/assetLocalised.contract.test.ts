@@ -141,6 +141,7 @@ for (const { driver, create, skip } of databases) {
         asset_id: assetId,
         purpose,
         locale: code,
+        name: `${purpose}.${code}`,
         file_key: randomUUID(),
         content_type: purpose === 'caption' ? 'text/vtt' : 'application/pdf',
         size: 12,
@@ -418,18 +419,22 @@ for (const { driver, create, skip } of databases) {
       expect(await db.assets.putLocaleFile(first)).toBeNull();
       await db.assets.putLocaleFile(file(video.id, 'caption', 'sv-SE'));
 
-      const second = file(video.id, 'caption', 'en');
+      const second = { ...file(video.id, 'caption', 'en'), name: 'textning på engelska.vtt' };
       expect(await db.assets.putLocaleFile(second)).toMatchObject({
-        id: first.id
+        id: first.id,
+        name: 'caption.en'
       });
       expect(await db.assets.getLocaleFile('default', video.id, 'caption', 'en')).toMatchObject({
         id: second.id,
+        name: 'textning på engelska.vtt',
         content_type: 'text/vtt',
         size: 12
       });
-      expect((await db.assets.listLocaleFiles('default', [video.id])).map(f => f.locale)).toEqual([
-        'en',
-        'sv-SE'
+      expect(
+        (await db.assets.listLocaleFiles('default', [video.id])).map(f => [f.locale, f.name])
+      ).toEqual([
+        ['en', 'textning på engelska.vtt'],
+        ['sv-SE', 'caption.sv-SE']
       ]);
       expect(await db.assets.getLocaleFile('default', video.id, 'version', 'en')).toBeNull();
 

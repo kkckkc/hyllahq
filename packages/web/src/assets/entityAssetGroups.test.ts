@@ -139,6 +139,7 @@ describe('localised metadata', () => {
     const file = (purpose: 'caption' | 'version', locale: string) => ({
       purpose,
       locale,
+      name: `file.${locale}`,
       size: 1,
       created_at: '2026-12-11T10:00:00.000Z'
     });

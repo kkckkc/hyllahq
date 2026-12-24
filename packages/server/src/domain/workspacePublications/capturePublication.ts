@@ -77,6 +77,7 @@ export const publishedAsset = async (
     locale_files: files.map(file => ({
       purpose: file.purpose,
       locale: file.locale,
+      name: file.name,
       file_key: file.file_key,
       content_type: file.content_type,
       size: file.size,

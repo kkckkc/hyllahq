@@ -3,7 +3,11 @@ import { isDeepStrictEqual } from 'node:util';
 import type { DatabaseAdapter } from '../../db/database';
 import type { FileStorage } from '../../storage/fileStorage';
 import { findDuplicate } from '../assets/assetDuplicates';
-import { LOCALE_FILE_SCOPE, removeLocaleFiles } from '../assets/assetLocaleFiles';
+import {
+  defaultLocaleFileName,
+  LOCALE_FILE_SCOPE,
+  removeLocaleFiles
+} from '../assets/assetLocaleFiles';
 import { enqueueRenditions } from '../assets/assetRenditionStore';
 import { enqueueThumbnail } from '../assets/assetThumbnailQueue';
 import {
@@ -330,6 +334,7 @@ export const receiveAsset = async (
       const { file_key: _, ...published } = file;
       const previous = await tx.assets.putLocaleFile({
         ...published,
+        name: file.name ?? defaultLocaleFileName(data.name, file.purpose, file.locale),
         workspace_id: workspace,
         id: randomUUID(),
         asset_id: assetId,

@@ -87,6 +87,8 @@ export type AssetLocaleFileDb = {
   asset_id: string;
   purpose: LocaleFilePurpose;
   locale: string;
+  /** The name of the uploaded file, which downloads get. */
+  name: string;
   /** The name of the file in storage, new for every upload. */
   file_key: string;
   content_type: string;

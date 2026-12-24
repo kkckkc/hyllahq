@@ -24,6 +24,12 @@ export class AssetUploadFailed extends Error {
   }
 }
 
+/** The headers of an upload, whose body is the file itself. */
+const fileHeaders = (file: File) => ({
+  'content-type': file.type || 'application/octet-stream',
+  'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`
+});
+
 /**
  * Sends the file itself as the body, rather than a form, so that the server can stream it to
  * storage; the browser reads it from disk as it goes.
@@ -33,10 +39,7 @@ const send = async (method: 'POST' | 'PUT', url: string, file: File): Promise<As
     new Request(new URL(url, window.location.origin), {
       method,
       body: file,
-      headers: {
-        'content-type': file.type || 'application/octet-stream',
-        'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`
-      }
+      headers: fileHeaders(file)
     })
   );
   if (!response.ok) {
@@ -106,7 +109,7 @@ export const setLocaleFile = async (
     new Request(new URL(localeFilePath(workspace, id, purpose, locale), window.location.origin), {
       method: 'PUT',
       body: file,
-      headers: { 'content-type': file.type || 'application/octet-stream' }
+      headers: fileHeaders(file)
     })
   );
   if (!response.ok) throw await failed(response);

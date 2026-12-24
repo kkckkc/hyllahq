@@ -54,7 +54,15 @@ describe('111_asset_locale_protection migration (SQLite)', () => {
         ('default', 'version', 'document', 'version', 'fr', 'version-key', 'application/pdf', 10, 'version-hash', 'editor', '${at}');
     `);
     const altRows = () => db.prepare('SELECT * FROM asset_link_alt').all();
-    const fileRows = () => db.prepare('SELECT * FROM asset_locale_file ORDER BY id').all();
+    // The columns of then; later migrations add others
+    const fileRows = () =>
+      db
+        .prepare(
+          `SELECT workspace_id, id, asset_id, purpose, locale, file_key, content_type, size, sha256,
+             created_by, created_at
+           FROM asset_locale_file ORDER BY id`
+        )
+        .all();
     const before = [altRows(), fileRows()];
 
     runSqliteMigrations(db);

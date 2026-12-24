@@ -19,9 +19,17 @@ export const CONTENT_TYPES: Record<LocaleFilePurpose, string> = {
   version: 'application/pdf'
 };
 
+/** The name of a locale file that was sent without one. */
+export const defaultLocaleFileName = (
+  assetName: string,
+  purpose: LocaleFilePurpose,
+  locale: string
+) => `${assetName}.${locale}.${purpose === 'caption' ? 'vtt' : 'pdf'}`;
+
 export const toLocaleFile = (file: AssetLocaleFileDb): LocaleFile => ({
   purpose: file.purpose,
   locale: file.locale,
+  name: file.name,
   size: file.size,
   created_at: file.created_at.toISOString()
 });
@@ -126,6 +134,8 @@ export type SetLocaleFileRequest = {
   assetId: string;
   purpose: LocaleFilePurpose;
   locale: string;
+  /** The file name sent with it, if any */
+  name: string | null;
   body: ReadableStream<Uint8Array>;
 };
 
@@ -154,6 +164,7 @@ export const setLocaleFile = async (request: SetLocaleFileRequest): Promise<Loca
     asset_id: assetId,
     purpose,
     locale,
+    name: request.name ?? defaultLocaleFileName(asset.name, purpose, locale),
     created_by: request.userId,
     created_at: new Date()
   };
