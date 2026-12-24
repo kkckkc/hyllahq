@@ -14,8 +14,6 @@ import {
   DialogTitle
 } from '@hyllahq/components/Dialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
-import { Field, FieldLabel } from '@hyllahq/components/Field';
-import { Input } from '@hyllahq/components/Input';
 import { Radio, RadioGroup } from '@hyllahq/components/RadioGroup';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -29,7 +27,7 @@ import {
 } from '../attributeTypes/formatStoredValue';
 import { useRecordNames } from '../attributeTypes/useRecordNames';
 import { api } from '../lib/apiClient';
-import { useQuickSearch } from '../search/quickSearchQueries';
+import { RecordPicker } from '../search/RecordPicker';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { entityTreeQuery } from './entityDetailQueries';
 import styles from './MergeDialog.module.css';
@@ -71,60 +69,6 @@ const shown = (
 ) => {
   if (choice.kind === 'asset') return (value as { name: string }).name;
   return formatStoredValue(value, attribute, resolve);
-};
-
-/** Picks the record that the one being viewed is the same as. */
-const RecordPicker = ({
-  entityTypeId,
-  entityId,
-  onPick
-}: {
-  entityTypeId: string;
-  entityId: string;
-  onPick: (record: { id: string; title: string }) => void;
-}) => {
-  const workspace = useWorkspaceId();
-  const [text, setText] = useState('');
-  const search = useQuickSearch(workspace, text, true);
-  const items = search.items.filter(
-    item => item.entity_type_id === entityTypeId && !item.variant && item.id !== entityId
-  );
-  return (
-    <>
-      <Field>
-        <FieldLabel>{t('catalog.findTheOtherRecord')}</FieldLabel>
-        <Input
-          type="search"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={t('catalog.nameIdentifierOrId')}
-          value={text}
-          onChange={event => setText(event.target.value)}
-          // Enter must not submit the dialog's form
-          onKeyDown={event => event.key === 'Enter' && event.preventDefault()}
-        />
-      </Field>
-      <ul className={styles.results} aria-label={t('catalog.matchingRecords')}>
-        {items.map(item => (
-          <li key={item.id}>
-            <button type="button" className={styles.result} onClick={() => onPick(item)}>
-              <span>{item.title}</span>
-              <span className={styles.muted}>
-                {item.match.label}: {item.match.text}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p className={styles.muted} role="status">
-        {search.failed
-          ? t('catalog.theSearchFailed')
-          : text !== '' && !search.searching && items.length === 0
-            ? t('catalog.noOtherRecordMatches')
-            : ''}
-      </p>
-    </>
-  );
 };
 
 /**
@@ -243,7 +187,13 @@ export const MergeDialog = ({
         <DialogForm onSubmit={submit}>
           <DialogBody>
             {other === null ? (
-              <RecordPicker entityTypeId={entityTypeId} entityId={entityId} onPick={setOther} />
+              <RecordPicker
+                label={t('catalog.findTheOtherRecord')}
+                offers={item =>
+                  item.entity_type_id === entityTypeId && !item.variant && item.id !== entityId
+                }
+                onPick={setOther}
+              />
             ) : (
               <>
                 <dl className={styles.pair}>

@@ -325,9 +325,12 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
       const primary_identifier =
         type.primary_identifier === undefined ? mine?.primary_identifier : type.primary_identifier;
       const identified = primary_identifier === undefined ? {} : { primary_identifier };
+      const title_attribute =
+        type.title_attribute === undefined ? mine?.title_attribute : type.title_attribute;
+      const named = title_attribute === undefined ? {} : { title_attribute };
       // They are the workspace's own, also on the type of a plugin
       if (mine && mine.plugin !== null) {
-        return [{ ...mine, identifier_types, ...identified }];
+        return [{ ...mine, identifier_types, ...identified, ...named }];
       }
       if (type.plugin !== null) {
         needsPlugin('entity_types', type.code);
@@ -350,6 +353,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           base_groups: withLocal(type.base_groups, mine?.base_groups, local.groups),
           identifier_types,
           ...identified,
+          ...named,
           requirements: localRequirements(mine?.requirements, type.requirements)
         }
       ];
@@ -382,7 +386,11 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
         return {
           ...channel,
           content_generation: channel.content_generation ?? null,
-          requires_category: channel.requires_category ?? false
+          requires_category: channel.requires_category ?? false,
+          mappings: channel.mappings.map(mapping => ({
+            ...mapping,
+            passport_access: mapping.passport_access ?? 'public'
+          }))
         };
       }
       const linked = new Set(channel.category_trees.map(link => `${link.tree}/${link.role}`));
@@ -401,7 +409,15 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           )
         ],
         mappings: [
-          ...channel.mappings,
+          // Documents exported before passport access must not make a restricted attribute public
+          ...channel.mappings.map(mapping => ({
+            ...mapping,
+            passport_access:
+              mapping.passport_access ??
+              mine.mappings.find(({ attribute }) => attribute === mapping.attribute)
+                ?.passport_access ??
+              'public'
+          })),
           ...mine.mappings.filter(mapping => local.attributes.has(mapping.attribute))
         ],
         templates: [

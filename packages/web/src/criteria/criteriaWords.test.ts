@@ -74,6 +74,16 @@ describe('criteriaWords', () => {
     expect(words[1]).toContain('channel web · locale en');
   });
 
+  it('says what readiness is about', () => {
+    const about = { entity_type_id: 'p', readiness_channel: 'web', readiness_locale: 'en' };
+    const ready = criteriaWords({ ...about, readiness: 'ready' }, names);
+    const blocked = criteriaWords({ ...about, readiness: 'not_ready' }, names);
+    expect(ready[1]).toContain('channel web · locale en');
+    expect(blocked[1]).toContain('channel web · locale en');
+    expect(blocked[1]).not.toBe(ready[1]);
+    expect(criteriaWords(about, names)).toHaveLength(1);
+  });
+
   it('leaves out what narrows nothing', () => {
     expect(
       criteriaWords(

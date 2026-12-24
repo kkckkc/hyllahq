@@ -540,6 +540,38 @@ describe('copying the model between workspaces', () => {
     expect((await exportOf('target')).entity_types![0]!.primary_identifier).toBeNull();
   });
 
+  it('carries the title attribute, also when the old attribute is archived', async () => {
+    const attribute = (code: string) =>
+      post('target', '/attributes', { code, label: code, type: 'text', config: {}, group_ids: [] });
+    const name = await attribute('name');
+    await attribute('model');
+    const type = await post('target', '/entity-types', { code: 'brand', label: 'Brand' });
+    await send('PUT', `/workspaces/target/entity-types/${type.id}/title-attribute`, {
+      title_attribute_id: name.id
+    });
+    const titleIn = async (workspace: string) =>
+      (await exportOf(workspace)).entity_types!.find(({ code }) => code === 'brand')
+        ?.title_attribute;
+    const document = await exportOf('target');
+    const brand = document.entity_types![0]!;
+    expect(brand.title_attribute).toBe('name');
+
+    expect((await apply('default', document)).applied).toBe(true);
+    expect(await titleIn('default')).toBe('name');
+
+    delete brand.title_attribute;
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    brand.title_attribute = 'model';
+    document.attributes!.find(({ code }) => code === 'name')!.archived = true;
+    expect(await apply('target', document)).toMatchObject({ applied: true, problems: [] });
+    expect(await titleIn('target')).toBe('model');
+
+    brand.title_attribute = null;
+    expect((await apply('target', document)).applied).toBe(true);
+    expect(await titleIn('target')).toBeNull();
+  });
+
   it('updates whether translations need approval, and keeps it when older documents omit it', async () => {
     await post('target', '/locales', { code: 'sv-SE', label: 'Swedish' });
     const document = await exportOf('target');

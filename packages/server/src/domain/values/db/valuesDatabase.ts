@@ -35,6 +35,11 @@ export type ValueCandidateDb = CandidateKey & {
   /** The sequence of the latest change to the source when this value was written or confirmed. */
   source_sequence: number | null;
   updated_at: Date;
+  /** The user who confirmed the value as an override; null when nobody has. */
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  /** The value it replaced when it was confirmed; null when it replaced none. */
+  reviewed_over: unknown;
 };
 
 export type ChangeSetDb = {

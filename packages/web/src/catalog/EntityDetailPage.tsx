@@ -50,6 +50,7 @@ import {
   errorMessage
 } from '../attributes/attributeQueries';
 import { authorize, localesOf } from '@hyllahq/api-types/permissions';
+import { compareForTitle } from '@hyllahq/api-types/titleAttribute';
 import { useAccess, useCan, useMustPropose } from '../auth/workspaceAccess';
 import { entityCatalogsQuery } from './entityClassificationQueries';
 import {
@@ -92,7 +93,7 @@ import { useOfferUnusedAssets } from '../assets/useOfferUnusedAssets';
 import { entityAssetsQuery } from '../assets/entityAssetQueries';
 import { QualityPanel } from '../quality/QualityPanel';
 import { HistoryPanel } from './HistoryPanel';
-import { requiredGaps } from './inheritance';
+import { type LevelValue, requiredGaps } from './inheritance';
 import { InheritancePanel } from './InheritancePanel';
 import { VariantsPanel } from './VariantsPanel';
 import { displayValue, roleAtLevel } from './levelAttributes';
@@ -127,15 +128,16 @@ const statusHints: Record<EntityStatus, string> = {
 const without = <T,>(record: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([candidate]) => candidate !== key));
 
-/** The record's name: its first text value, key attributes first. */
+/** The record's name: the value of its title attribute, or its first text value, key attributes first. */
 const recordTitle = (
   attributes: Attribute[],
+  titleAttributeId: string | null | undefined,
   values: Map<string, { value: unknown }>,
   fallback: string
 ) => {
   const candidates = [...attributes]
     .filter(attribute => attribute.type === 'text')
-    .sort((a, b) => Number(b.key_attribute) - Number(a.key_attribute));
+    .sort(compareForTitle(titleAttributeId));
   for (const attribute of candidates) {
     const value = values.get(attribute.id)?.value;
     if (typeof value === 'string' && value.trim() !== '') return value;
@@ -384,6 +386,26 @@ export const EntityDetailPage = ({
     onError: failure => setErrors({ page: errorMessage(failure) })
   });
 
+  const review = useMutation({
+    mutationFn: ({ value, reviewed }: { value: LevelValue; reviewed: boolean }) => {
+      const { locale, catalog, channel } = value.from;
+      const address = {
+        workspace,
+        id: entityId,
+        attribute_id: value.attribute_id,
+        locale,
+        catalog,
+        channel
+      };
+      return reviewed ? api.values.markReviewed(address) : api.values.clearReview(address);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['values', workspace] });
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'tree', workspace] });
+    },
+    onError: failure => setErrors({ page: errorMessage(failure) })
+  });
+
   const unusedAssets = useOfferUnusedAssets();
   const save = useMutation({
     // One at a time: each write is a change set of the same record
@@ -436,6 +458,8 @@ export const EntityDetailPage = ({
       await queryClient.invalidateQueries({ queryKey: ['values', workspace] });
       // A value can be the identifier the record is shown with
       await queryClient.invalidateQueries({ queryKey: ['entities', 'detail', workspace] });
+      // The tree counts overrides
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'tree', workspace] });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
     },
     onError: failure => setErrors({ page: errorMessage(failure) })
@@ -711,7 +735,12 @@ export const EntityDetailPage = ({
   };
 
   const familyLabel = families.data?.find(item => item.id === entity.data.family_id)?.label;
-  const title = recordTitle(attributes.data ?? [], byAttribute, entity.data.id);
+  const title = recordTitle(
+    attributes.data ?? [],
+    entityTypes.data?.find(type => type.id === entity.data.entity_type_id)?.title_attribute_id,
+    byAttribute,
+    entity.data.id
+  );
 
   return (
     <div className={styles.screen}>
@@ -1202,6 +1231,12 @@ export const EntityDetailPage = ({
               canEdit={attribute =>
                 !save.isPending && canEditCell(valueCell(attribute, locale, scope), attribute)
               }
+              // Confirming writes no value, so it does not matter which source owns the attribute
+              canReview={(attribute, { from }) =>
+                mayEdit(from, attribute, valueCatalogOf(from, channelList))
+              }
+              reviewing={review.isPending || save.isPending}
+              onReview={(value, reviewed) => review.mutate({ value, reviewed })}
               onReset={attribute => {
                 const cell = valueCell(attribute, locale, scope);
                 setPending(current => ({

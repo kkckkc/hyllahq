@@ -34,6 +34,11 @@ export const en = {
       notYou: 'If this was not you, reset your password now and tell your HyllaHQ administrator.'
     }
   },
+  passport: {
+    codeLabel: 'Some of this passport is only shown with an access code. Enter yours to see it.',
+    codeOpen: 'Open',
+    codeRefused: 'The access code is not valid for this passport.'
+  },
   notification: {
     mentioned: '{{user}} mentioned you on {{record}}',
     replied: '{{user}} replied about {{record}}',
@@ -63,6 +68,7 @@ export const en = {
     recurringReason_in_progress: 'The previous run is still being published.',
     recurringReason_view_unavailable: 'The saved view it follows is gone or no longer shared.',
     recurringReason_not_scored: 'The channel is not scored in this locale.',
+    recurringReason_not_ready: 'The criteria ask for records that are not ready.',
     recurringReason_too_many_matches: 'The criteria match too many records. Narrow them.',
     recurringReason_locale_gone: 'The channel no longer has its locale.',
     recurringReason_no_targets: 'None of its delivery targets can be used.',

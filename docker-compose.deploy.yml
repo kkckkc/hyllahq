@@ -4,6 +4,7 @@
 #   docker compose -f docker-compose.deploy.yml --env-file .env.deploy up -d --build
 #   docker compose -f docker-compose.deploy.yml --env-file .env.deploy run --rm \
 #     -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD=<password of at least 12 characters> app pnpm --filter @hyllahq/server create-admin
+#   (or mount a file with both and pass --setup-file, see the README)
 #
 # For PostgreSQL instead of SQLite, add `--profile postgres` and set DB_DRIVER=postgres in .env.deploy.
 # For S3-compatible file storage instead of the /data volume, set STORAGE_DRIVER=s3 and the

@@ -47,8 +47,10 @@ export default defineConfig({
       env: { PORT: String(modelPort) }
     },
     {
-      // Bootstrap starts from scratch, so every run sees the same seeded data
-      command: 'pnpm --filter @hyllahq/server bootstrap && pnpm --filter @hyllahq/server start',
+      // Bootstrap starts from scratch, so every run sees the same seeded data;
+      // a developer's setup file would replace the AI settings the tests rely on
+      command:
+        'pnpm --filter @hyllahq/server bootstrap --no-setup-file && pnpm --filter @hyllahq/server start',
       cwd: '../..',
       url: `http://localhost:${serverPort}/api/health`,
       reuseExistingServer: false,

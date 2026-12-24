@@ -6,6 +6,7 @@ import { resolveAssets } from '../assets/resolveAssets';
 import { effectiveAttributeIds, effectiveRequirements } from '../entities/familyRules';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { markQualityStale } from '../quality/markStale';
+import { markReadinessStale } from '../readiness/markStale';
 import type { CompletenessRow } from './db/completenessDatabase';
 
 /** The entity followed by its ancestors, so values inherited from variant parents are found. */
@@ -309,7 +310,9 @@ export const refreshCompleteness = async (
   db: DatabaseAdapter,
   workspaceId: string,
   entityId: string,
-  context?: CompletenessContext
+  context?: CompletenessContext,
+  /** False when the caller marks the whole workspace, which then waits for single edits. */
+  markReadiness = true
 ) => {
   const entity = await db.entities.getEntity(workspaceId, entityId);
   if (!entity) return;
@@ -322,6 +325,7 @@ export const refreshCompleteness = async (
   await db.completeness.replaceForEntity(workspaceId, entityId, rows);
   // What changes completeness can change quality, which the job server scores later
   await markQualityStale(db, workspaceId, { entityIds: [entityId] });
+  if (markReadiness) await markReadinessStale(db, workspaceId, { entityIds: [entityId] });
 };
 
 /** Rescores the entities and every one below them, which inherit their assets, each once. */
@@ -353,6 +357,7 @@ export const refreshAllCompleteness = async (db: DatabaseAdapter, workspaceId: s
     );
   }
   await markQualityStale(db, workspaceId);
+  await markReadinessStale(db, workspaceId);
 };
 
 /**

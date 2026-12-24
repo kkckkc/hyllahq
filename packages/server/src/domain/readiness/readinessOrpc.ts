@@ -1,3 +1,4 @@
+import { markReadinessStale } from './markStale';
 import { authorize } from '@hyllahq/api-types/permissions';
 import { notifyRejections } from './rejectionNotifications';
 import { randomUUID } from 'node:crypto';
@@ -99,7 +100,11 @@ const router = base.router({
         'data.edit',
         true
       );
-      return { ok: await db.rejections.deleteRejection(input.workspace, input.rejection) };
+      return db.core.transaction(async tx => {
+        const ok = await tx.rejections.deleteRejection(input.workspace, input.rejection);
+        await markReadinessStale(tx, input.workspace, { entityIds: [rejection.entity_id] });
+        return { ok };
+      });
     })
   },
 
@@ -155,6 +160,9 @@ const router = base.router({
             ])
           : 0;
         await tx.rejections.createRejections(rows);
+        await markReadinessStale(tx, input.workspace, {
+          entityIds: [...new Set(rows.map(row => row.entity_id))]
+        });
         await notifyRejections(tx, input.workspace, input.channel, rows, open);
         return { created: rows.length, cleared };
       });

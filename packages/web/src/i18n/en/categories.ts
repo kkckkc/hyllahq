@@ -13,6 +13,8 @@ export const categories = {
   ruleChannel: 'in the range of channel {{channel}}',
   ruleLocale: 'for attributes in {{locale}}',
   ruleOutdated: 'with an outdated translation into {{locale}}',
+  ruleReady: 'ready for {{scope}}',
+  ruleNotReady: 'not ready for {{scope}}',
   ruleCompletenessMin: 'completeness at least {{min}}%',
   ruleCompletenessMinFor: 'completeness at least {{min}}% for {{scope}}',
   ruleCompleteness: 'completeness at most {{max}}%',

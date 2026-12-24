@@ -47,6 +47,13 @@ const entityTypeSchema = z.object({
   primary_identifier: primaryIdentifierSchema
     .nullable()
     .describe('What is shown to identify records of the type; null shows their id'),
+  title_attribute_id: z
+    .string()
+    .nullable()
+    .describe(
+      'The text attribute that names records of the type. Records without a value for it, and all ' +
+        'records when it is null, are named by their first text value, key attributes first'
+    ),
   warnings: z
     .array(z.string())
     .optional()
@@ -161,6 +168,26 @@ export const entityTypesContract = {
           primary_identifier: primaryIdentifierSchema
             .nullable()
             .describe('Use null to show the id of the records')
+        })
+      )
+      .output(entityTypeSchema),
+    setTitleAttribute: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/entity-types/{id}/title-attribute',
+        description:
+          'Chooses the attribute that names the records of the type, also for the entity types of plugins'
+      })
+      .input(
+        idParams.extend({
+          title_attribute_id: z
+            .string()
+            .nullable()
+            .describe(
+              'A text attribute that is not archived and applies to the whole type. Use null to ' +
+                'name records by their first text value, key attributes first'
+            )
         })
       )
       .output(entityTypeSchema)

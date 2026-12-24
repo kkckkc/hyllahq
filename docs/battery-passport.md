@@ -14,6 +14,11 @@ text of 11 November 2026 (CELEX 02023R1542-20261111), not with its exact wording
 
 - [ ] Compare the table with the official text of Annex XIII, point 1, and Annex VI, Part A
 - [ ] Compare the dates below with Articles 7, 8, 48, 74 and 77
+- [ ] Compare the restricted attributes with the official text of Annex XIII, points 2 to 4: they were written from
+      secondary sources, as EUR-Lex could not be read
+- [ ] Check in Article 77(2), point (b), that authorities and notified bodies see point 2 as well as point 3; secondary
+      sources disagree
+- [ ] Compare who sees what with the act under Article 77(9) once it is adopted
 - [ ] Confirm which acts under Article 7 are adopted, and whether carbon footprint has to be required
 
 ## Attributes
@@ -65,6 +70,64 @@ text of 11 November 2026 (CELEX 02023R1542-20261111), not with its exact wording
 Point 1(a) refers to the label information of Annex VI, Part A. Capacity, chemistry, hazardous substances and critical
 raw materials are part of it too, and are listed under their own points.
 
+## Restricted attributes
+
+Added when "Add data with restricted access" is chosen, in the attribute group `battery_passport_restricted`. They are
+never on the public page or in its data.
+
+| Annex XIII | Attribute                         | Code                           | Type   | All categories |
+| ---------- | --------------------------------- | ------------------------------ | ------ | -------------- |
+| 2(a)       | Detailed composition              | `battery_detailed_composition` | table  | required       |
+| 2(b)       | Part numbers of components        | `battery_spare_part_numbers`   | table  | required       |
+| 2(b)       | Sources of spare parts            | `battery_spare_part_sources`   | table  | required       |
+| 2(c)       | Exploded diagrams                 | `battery_exploded_diagrams`    | text   | required       |
+| 2(c)       | Disassembly sequence              | `battery_disassembly_sequence` | text   | required       |
+| 2(c)       | Fastening techniques              | `battery_fastenings`           | table  | required       |
+| 2(c)       | Tools for disassembly             | `battery_disassembly_tools`    | text   | required       |
+| 2(c)       | Warnings of damage                | `battery_damage_warnings`      | text   | required       |
+| 2(c)       | Number of cells                   | `battery_cell_count`           | number | required       |
+| 2(c)       | Layout of cells                   | `battery_cell_layout`          | text   | required       |
+| 2(d)       | Safety measures                   | `battery_safety_measures`      | text   | required       |
+| 3          | Results of test reports           | `battery_test_reports`         | table  | required       |
+| 4          | Performance and durability values | `battery_performance_values`   | table  | optional       |
+| 4          | State of health (%)               | `battery_state_of_health`      | number | optional       |
+| 4          | Battery status                    | `battery_status`               | select | optional       |
+| 4          | Charging and discharging cycles   | `battery_charging_cycles`      | number | optional       |
+| 4          | Negative events                   | `battery_negative_events`      | table  | optional       |
+| 4          | Operating conditions              | `battery_operating_conditions` | table  | optional       |
+
+Point 4 is about one battery, so it is optional: a record is normally a battery model.
+
+## Who sees the restricted data
+
+The act that decides this, under Article 77(9), was not adopted on 24 December 2026. The table follows the
+[Commission's draft](https://members.wto.org/crnattachments/2026/TBT/EEC/26_05561_00_e.pdf) (WTO notification
+G/TBT/N/EU/1248). It is kept in `packages/api-types/src/passportAccess.ts`; a change there also applies to the access
+codes already given out.
+
+| Kind of reader                                                      | Annex XIII             | Source                           |
+| ------------------------------------------------------------------- | ---------------------- | -------------------------------- |
+| Repairers, remanufacturers, repurposers                             | 2(a), 2(b), 2(c), 2(d) | Draft Article 1(1) to (3)        |
+| Waste treatment operators, recyclers, training centres              | 2(a), 2(c), 2(d)       | Draft Article 1(1) and (3)       |
+| Treatment facilities for end-of-life vehicles and electronic waste  | 2(d)                   | Draft Article 1(3)               |
+| Purchaser of the battery                                            | 2(b), 2(d), 4          | Draft Article 1(2) to (4)        |
+| Third party acting for the purchaser                                | 4                      | Draft Article 1(4)               |
+| Notified bodies, market surveillance authorities and the Commission | 2(a) to 2(d), 3        | Article 77(2)(b), to be verified |
+
+Give a reader an access code under Passport, Access codes. It is shown once, expires, can be limited to records and can
+be revoked. For a purchaser, or who acts for one, the records have to be named. The reader enters the code on the
+passport page, or sends it as `Authorization: Bearer <code>` to the passport data. Codes work while the public pages
+are on.
+
+- Check who a reader is before giving them a code: HyllaHQ does not.
+- A file behind a link, such as a test report, is only as protected as the place it is kept.
+- Exports and deliveries of the channel hold all that it maps, also the restricted data. Do not deliver a passport
+  channel to an open feed.
+- The draft also limits what readers may do with the data (Article 2). HyllaHQ does not enforce that.
+
+Who sees an attribute is set per attribute mapping of the channel. For a battery passport made before this, create a new
+channel from the template, or add the attributes and mappings by hand.
+
 ## Why some are optional
 
 - **Carbon footprint, 1(c):** applies per category, and only after the Commission's acts under Article 7. No adopted
@@ -82,8 +145,6 @@ families when they apply.
 
 Using the template does not by itself make a passport compliant:
 
-- Annex XIII, points 2 to 4: data for authorities and for persons with a legitimate interest. Passport pages have no
-  access levels, so never map such data to a public passport channel.
-- Data per individual battery. A record is normally a battery model, while the regulation asks for a passport per
-  battery.
+- A passport per individual battery. The attributes of point 4 hold the data of one, but a record is normally a
+  battery model, while the regulation asks for a passport per battery.
 - Registering the unique identifier in the EU registry (Article 77(10)).

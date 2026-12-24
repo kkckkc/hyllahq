@@ -1,7 +1,14 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { resolve } from 'node:path';
+import {
+  type AiConfigInput,
+  aiConfigInputSchema,
+  AI_MODEL_PROVIDERS
+} from '@hyllahq/api-types/aiContract';
 import { z } from 'zod';
 import { parseProxyList } from './utils/clientIp';
+import { parseEnvFile } from './utils/envFile';
 
 const assetMaxFileBytes = z.coerce
   .number()
@@ -765,5 +772,102 @@ export const loadJobServerConfig = (env: Env) => {
     email: loadEmailConfig(env),
     ai: loadAiConfig(env),
     publicAppUrl: loadPublicAppUrl(env)
+  };
+};
+
+const adminEnvSchema = z.object({
+  ADMIN_USERNAME: z.string().optional(),
+  ADMIN_PASSWORD: z.string().optional(),
+  ADMIN_EMAIL: z.string().optional()
+});
+
+const providerNames = AI_MODEL_PROVIDERS.join(' or ');
+
+const demoAiEnvSchema = z.object({
+  DEMO_AI_PROVIDER: z.enum(AI_MODEL_PROVIDERS, {
+    error: `DEMO_AI_PROVIDER must be ${providerNames} when any DEMO_AI_ setting is given`
+  }),
+  DEMO_AI_MODEL: aiConfigInputSchema.shape.model.unwrap().optional(),
+  DEMO_AI_BASE_URL: aiConfigInputSchema.shape.base_url.unwrap().optional(),
+  DEMO_AI_API_KEY: z.string().trim().min(1).max(500).optional(),
+  DEMO_AI_ENABLED: z.enum(['true', 'false']).default('true')
+});
+
+const adminKeys = Object.keys(adminEnvSchema.shape);
+const demoAiKeys = Object.keys(demoAiEnvSchema.shape);
+const setupKeys = [...adminKeys, ...demoAiKeys];
+
+/** Read by `bootstrap` and `create-admin` when it exists. */
+const defaultSetupFile = resolve(serverPackageDir, '.env.bootstrap');
+
+export type SetupFileOptions = {
+  /** Relative to where pnpm was started; it must exist. */
+  file?: string | undefined;
+  /** False to not read the default file either. */
+  useFile?: boolean;
+  defaultFile?: string;
+};
+
+/** The environment, completed by the settings of the setup file: the environment wins. */
+export const loadSetupEnv = (
+  env: Env,
+  { file, useFile = true, defaultFile = defaultSetupFile }: SetupFileOptions = {}
+): Env => {
+  if (!useFile) {
+    if (file !== undefined) throw new Error('Provide --setup-file or --no-setup-file, not both');
+    return env;
+  }
+  if (file === '') throw new Error('Provide the path of a file with --setup-file');
+  // pnpm runs the scripts in the package, and keeps the caller's directory in INIT_CWD
+  const path = file === undefined ? defaultFile : resolve(env['INIT_CWD'] ?? process.cwd(), file);
+  if (!existsSync(path)) {
+    if (file === undefined) return env;
+    throw new Error(`The setup file ${path} does not exist`);
+  }
+
+  let settings: Record<string, string>;
+  try {
+    settings = parseEnvFile(readFileSync(path, 'utf8'));
+  } catch (error) {
+    throw new Error(`Cannot read the setup file ${path}: ${(error as Error).message}`);
+  }
+  const unknown = Object.keys(settings).filter(key => !setupKeys.includes(key));
+  if (unknown.length > 0) {
+    throw new Error(
+      `The setup file ${path} has unknown settings: ${unknown.join(', ')}. It takes ${setupKeys.join(', ')}; other configuration belongs in packages/server/.env`
+    );
+  }
+  return { ...withoutEmpty(settings), ...withoutEmpty(env) };
+};
+
+/** The first admin user; command-line options win over the environment. */
+export const loadAdminConfig = (
+  env: Env,
+  options: { username?: string; password?: string; email?: string } = {}
+) => {
+  const values = parse(adminEnvSchema, withoutEmpty(env));
+  const username = options.username ?? values.ADMIN_USERNAME;
+  const password = options.password ?? values.ADMIN_PASSWORD;
+  if (!username || !password) {
+    throw new Error(
+      'Provide --username and --password, or set ADMIN_USERNAME and ADMIN_PASSWORD in the environment or a setup file'
+    );
+  }
+  return { username, password, email: options.email ?? values.ADMIN_EMAIL };
+};
+
+/** The AI settings bootstrap gives the demo workspace; null when none are given. */
+export const loadDemoAiConfig = (env: Env): AiConfigInput | null => {
+  const given = withoutEmpty(env);
+  if (!demoAiKeys.some(key => given[key] !== undefined)) return null;
+  const values = parse(demoAiEnvSchema, given);
+  return {
+    enabled: values.DEMO_AI_ENABLED === 'true',
+    provider: values.DEMO_AI_PROVIDER,
+    api_key: values.DEMO_AI_API_KEY,
+    base_url: values.DEMO_AI_BASE_URL ?? null,
+    model: values.DEMO_AI_MODEL ?? null,
+    temperature: null,
+    system_prompt: null
   };
 };

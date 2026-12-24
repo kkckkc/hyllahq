@@ -69,6 +69,7 @@ export const recurring: Translation<typeof en.recurring> = {
   reason_in_progress: 'Den förra körningen höll fortfarande på att publiceras',
   reason_view_unavailable: 'Den sparade vyn är borta eller delas inte längre',
   reason_not_scored: 'Kanalen poängsätts inte på det här språket',
+  reason_not_ready: 'Kriterierna frågar efter poster som inte är redo',
   reason_too_many_matches: 'För många poster matchar',
   reason_locale_gone: 'Kanalen har inte längre språket',
   reason_no_targets: 'Inget leveransmål kan användas',

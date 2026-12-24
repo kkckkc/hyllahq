@@ -16,6 +16,8 @@ export const categories: Translation<typeof en.categories> = {
   ruleChannel: 'i sortimentet för kanalen {{channel}}',
   ruleLocale: 'för attribut på {{locale}}',
   ruleOutdated: 'med en inaktuell översättning till {{locale}}',
+  ruleReady: 'redo för {{scope}}',
+  ruleNotReady: 'inte redo för {{scope}}',
   ruleCompletenessMin: 'minst {{min}} % komplett',
   ruleCompletenessMinFor: 'minst {{min}} % komplett för {{scope}}',
   ruleCompleteness: 'högst {{max}} % komplett',

@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
+import { Button } from '@hyllahq/components/Button';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
@@ -18,19 +19,34 @@ import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { PassportAccessSection } from './PassportAccessSection';
 import { passportQuery, qrDownloadUrl, useSavePassport } from './passportQueries';
 import styles from './ChannelsPage.module.css';
 
-const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void }) => {
+type Draft = {
+  enabled: boolean;
+  public: boolean;
+  digital_link: DigitalLinkSettings;
+};
+
+const Editor = ({
+  channel,
+  draft,
+  setDraft,
+  onAccessCodes,
+  onClose
+}: {
+  channel: Channel;
+  /** What is not saved yet; kept by the dialog while the access codes are shown */
+  draft: Draft | null;
+  setDraft: (draft: Draft) => void;
+  onAccessCodes: () => void;
+  onClose: () => void;
+}) => {
   const workspace = useWorkspaceId();
   const settings = useQuery(passportQuery(workspace, channel.code));
   const save = useSavePassport(workspace, channel.code);
   const attributes = useQuery(attributesQuery(workspace));
-  const [draft, setDraft] = useState<{
-    enabled: boolean;
-    public: boolean;
-    digital_link: DigitalLinkSettings;
-  } | null>(null);
   const current = draft ?? settings.data ?? null;
 
   if (current === null) {
@@ -93,6 +109,13 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
         <span className={styles.muted}>{t('channels.passportPublicHint')}</span>
         {current.enabled && current.public && (
           <code>{`${links}{${t('channels.passportRecordId')}}[/page]`}</code>
+        )}
+        {current.enabled && (
+          <div>
+            <Button type="button" variant="ghost" tone="neutral" size="sm" onClick={onAccessCodes}>
+              {t('channels.accessCodes')}
+            </Button>
+          </div>
         )}
         {current.enabled && (
           <fieldset className={styles.fieldset}>
@@ -160,14 +183,34 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
   );
 };
 
-export const PassportDialog = ({ channel, onClose }: { channel: Channel; onClose: () => void }) => (
-  <Dialog open onOpenChange={open => !open && onClose()}>
-    <DialogContent>
-      <DialogHeader>
-        <DialogTitle>{t('channels.passportFor', { channel: channel.label })}</DialogTitle>
-        <DialogDescription>{t('channels.passportDescription')}</DialogDescription>
-      </DialogHeader>
-      <Editor channel={channel} onClose={onClose} />
-    </DialogContent>
-  </Dialog>
-);
+export const PassportDialog = ({ channel, onClose }: { channel: Channel; onClose: () => void }) => {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [showsCodes, setShowsCodes] = useState(false);
+  return (
+    <Dialog open onOpenChange={open => !open && onClose()}>
+      <DialogContent className={showsCodes ? styles.wide : undefined}>
+        <DialogHeader>
+          <DialogTitle>
+            {t(showsCodes ? 'channels.accessCodesFor' : 'channels.passportFor', {
+              channel: channel.label
+            })}
+          </DialogTitle>
+          <DialogDescription>
+            {t(showsCodes ? 'channels.accessCodesDescription' : 'channels.passportDescription')}
+          </DialogDescription>
+        </DialogHeader>
+        {showsCodes ? (
+          <PassportAccessSection channel={channel} onBack={() => setShowsCodes(false)} />
+        ) : (
+          <Editor
+            channel={channel}
+            draft={draft}
+            setDraft={setDraft}
+            onAccessCodes={() => setShowsCodes(true)}
+            onClose={onClose}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};

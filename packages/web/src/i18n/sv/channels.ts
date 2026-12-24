@@ -103,6 +103,8 @@ export const channels: Translation<typeof en.channels> = {
   releaseReadyText: 'Utelämnar poster med blockerande problem. Antalet ovan är före kontrollen.',
   releaseReadyAlways:
     'En leverans håller alltid tillbaka poster med blockerande problem. Antalet ovan är före kontrollen.',
+  releaseReadyAsked:
+    'Kriterierna frågar efter poster som är redo. Var och en kontrolleras igen för publiceringen.',
   releaseReadyWords: 'redo för kanalen och språket',
   releaseCriteria: 'Sökkriterier',
   releaseFollowsView: 'Följer den sparade vyn ”{{view}}”',
@@ -120,6 +122,8 @@ export const channels: Translation<typeof en.channels> = {
   criteria_view_unavailable: 'Utgåvans sparade vy finns inte längre eller delas inte längre.',
   criteria_not_scored:
     'Kanalen poängsätts inte på det här språket, så fullständighet kan inte vara ett kriterium.',
+  criteria_not_ready:
+    'Kriterierna frågar efter poster som inte är redo, och de kan inte ingå i en publicering.',
   criteria_no_matches: 'Inga poster matchar kriterierna.',
   criteria_too_many_matches: 'Kriterierna matchar för många poster. Begränsa dem.',
   releaseNeedsChannel: 'Lägg till en kanal för att skapa en utgåva.',
@@ -352,9 +356,9 @@ export const channels: Translation<typeof en.channels> = {
   batteryPassport: 'Batteripass',
   newBatteryPassport: 'Nytt batteripass',
   batteryPassportDescription:
-    'Skapar en passkanal för batterier med de publika uppgifter som EU:s batteriförordning kräver: attribut, en familj per batterikategori och vad var och en kräver.',
+    'Skapar en passkanal för batterier med de uppgifter som EU:s batteriförordning kräver: attribut, en familj per batterikategori och vad var och en kräver.',
   batteryPassportLimits:
-    'Det här räcker inte för att uppfylla kraven. Uppgifter för myndigheter och andra med särskild åtkomst, uppgifter per enskilt batteri och registrering hos EU ingår inte. Publika sidor är avstängda tills du slår på dem under Pass.',
+    'Det här räcker inte för att uppfylla kraven. Ett eget pass för varje enskilt batteri och registrering hos EU ingår inte. Publika sidor är avstängda tills du slår på dem under Pass.',
   batteryCategories: 'Batterikategorier',
   batteryCategoriesHint:
     'Varje kategori får en egen familj. Flytta dina batterier till dessa familjer.',
@@ -363,12 +367,53 @@ export const channels: Translation<typeof en.channels> = {
   batteryIndustrial: 'Industri, över 2 kWh',
   batteryCatalogHint: 'Utan katalog får varje post i arbetsytan ett pass, inte bara batterierna.',
   batteryPassportProblems: 'Passet kan inte skapas förrän det här är löst',
+  batteryRestricted: 'Lägg till uppgifter med begränsad åtkomst',
+  batteryRestrictedHint:
+    'Sammansättning, reservdelar, demontering, säkerhet, provningsrapporter och det enskilda batteriet. De visas aldrig på den publika sidan; läsare öppnar dem med en åtkomstkod.',
+  passportAccess: 'Vem ser det i passet',
+  passportLevel_public: 'Alla',
+  passportLevel_composition: 'Begränsad: sammansättning',
+  passportLevel_spare_parts: 'Begränsad: reservdelar',
+  passportLevel_dismantling: 'Begränsad: demontering',
+  passportLevel_safety: 'Begränsad: säkerhetsåtgärder',
+  passportLevel_test_reports: 'Begränsad: provningsrapporter',
+  passportLevel_individual_battery: 'Begränsad: det enskilda batteriet',
+  passportAudience_repair: 'Reparatör, återtillverkare eller aktör som ändrar användningsområde',
+  passportAudience_treatment: 'Avfallsbehandlare, materialåtervinnare eller utbildningscenter',
+  passportAudience_dismantler: 'Behandlingsanläggning för fordon eller elavfall',
+  passportAudience_purchaser: 'Köpare av batteriet',
+  passportAudience_purchaser_agent: 'Någon som agerar för köparen',
+  passportAudience_authority: 'Myndighet eller anmält organ',
+  accessCodes: 'Åtkomstkoder',
+  accessCodesFor: 'Åtkomstkoder för {{channel}}',
+  accessCodesDescription:
+    'En kod öppnar de begränsade uppgifter i passen som läsaren har rätt till. Vad varje slags läsare ser följer ett utkast till EU-akt som ännu inte är antagen.',
+  accessCodesHint:
+    'Läsaren anger koden på passidan. Koderna fungerar medan de publika passidorna är på.',
+  accessCodesNone: 'Inga åtkomstkoder ännu.',
+  accessCodesBack: 'Tillbaka',
+  accessCodeNew: 'Ny åtkomstkod',
+  accessCodeCreate: 'Skapa åtkomstkod',
+  accessCodeGivenTo: 'Given till',
+  accessCodeReader: 'Slags läsare',
+  accessCodeOpens: 'Öppnar: {{data}}',
+  accessCodeVerify:
+    'Kontrollera att läsaren är den som hen utger sig för att vara innan du lämnar ut en kod. HyllaHQ gör det inte.',
+  accessCodeRecords: 'Begränsa till poster (valfritt)',
+  accessCodeRecordsRequired: 'Poster för batterierna de har köpt',
+  accessCodeRemoveRecord: 'Ta bort {{record}}',
+  accessCodeExpires: 'Går ut',
+  accessCodeLimited_one: 'Bara {{count, num}} post',
+  accessCodeLimited_other: 'Bara {{count, num}} poster',
+  accessCodeFor: 'Åtkomstkod för {{name}}',
+  accessCodeOnce: 'Kopiera koden nu. Den visas inte igen.',
   passport: 'Pass',
   passportFor: 'Digitalt produktpass för {{channel}}',
   passportDescription:
     'En passkanal publicerar de uppgifter om varje post som kanalen mappar, som en sida och som data. Markera de attribut passet behöver som obligatoriska för kanalen för att se vad varje post fortfarande saknar.',
   passportEnabled: 'Publicera ett digitalt produktpass',
-  passportEnabledHint: 'Bara de attribut som kanalen mappar ingår i passet.',
+  passportEnabledHint:
+    'Bara de attribut som kanalen mappar ingår i passet. Vem som ser vart och ett ställs in på kanalen.',
   passportPublic: 'Publika passidor',
   passportPublicHint:
     'Alla som har länken till en post kan öppna dess pass utan att logga in. Arkiverade poster och poster utanför kanalen har inget pass.',

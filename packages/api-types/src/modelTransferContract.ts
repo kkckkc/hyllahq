@@ -1,6 +1,6 @@
 import { taxonomySourceSchema } from './taxonomiesContract';
 import {
-  channelAttributeMappingSchema,
+  channelAttributeMappingInputSchema,
   channelTemplateSchema,
   contentGenerationSchema
 } from './channelsContract';
@@ -91,6 +91,10 @@ export const modelSectionSchemas = {
       .nullable()
       .optional()
       .describe('What identifies the records of the type; left as it is when left out'),
+    title_attribute: code
+      .nullable()
+      .optional()
+      .describe('The attribute that names the records of the type; left as it is when left out'),
     requirements: z.array(requirementSchema)
   }),
   families: z.object({
@@ -150,7 +154,7 @@ export const modelSectionSchemas = {
     syndication_level: z.number().int().nonnegative().nullable(),
     currencies: codes,
     mappings: z.array(
-      channelAttributeMappingSchema.omit({ attribute_id: true }).extend({ attribute: code })
+      channelAttributeMappingInputSchema.omit({ attribute_id: true }).extend({ attribute: code })
     ),
     templates: z.array(channelTemplateSchema).default([]),
     content_generation: contentGenerationSchema.nullable().optional(),

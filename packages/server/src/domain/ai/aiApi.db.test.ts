@@ -350,7 +350,10 @@ describe('a proposal of the built-in provider', () => {
       raw_ref: null,
       source_locale: null,
       source_sequence: null,
-      updated_at: now
+      updated_at: now,
+      reviewed_by: null,
+      reviewed_at: null,
+      reviewed_over: null
     });
     const { id } = await suggested('pitch');
     expect(await review([id], 'accept')).toMatchObject([{ status: 'failed', stale: false }]);

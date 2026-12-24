@@ -16,7 +16,7 @@ export const releaseSelectionSchema = z
     filter: entitySearchFilterSchema
       .optional()
       .describe(
-        "Criteria as in the record search. Completeness is always that of the release's own channel and locale"
+        "Criteria as in the record search. Completeness and readiness are always those of the release's own channel and locale, and `readiness` can only ask for ready records, which are checked again when the job runs"
       ),
     view_id: z
       .string()
@@ -47,6 +47,7 @@ export type ReleaseSelection = Omit<z.infer<typeof releaseSelectionSchema>, 'rea
 export const releaseCriteriaErrors = [
   'view_unavailable',
   'not_scored',
+  'not_ready',
   'no_matches',
   'too_many_matches'
 ] as const;

@@ -17,7 +17,12 @@ const value = (
 ): LevelValue => ({
   attribute_id: id,
   value: content,
-  from: { entity_id: holder, locale: '*', ...shared, source: 'ui' }
+  from: { entity_id: holder, locale: '*', ...shared, source: 'ui' },
+  review: null
+});
+const reviewed = (of: LevelValue): LevelValue => ({
+  ...of,
+  review: { by: { id: 'u1', name: 'Ada' }, at: '2026-12-24T10:00:00.000Z' }
 });
 
 const build = (ids: string[], values: LevelValue[][], required: string[] = [], length = 3) =>
@@ -76,6 +81,23 @@ describe('buildInheritance', () => {
       'override',
       'inherited'
     ]);
+  });
+
+  it('tells confirmed overrides from those still to look at', () => {
+    const root = value('name', 'root');
+    const middle = value('name', 'moss');
+    const own = value('name', 'moss-m');
+    const flags = (values: LevelValue[][]) => {
+      const row = build(['name'], values)[0]?.rows[0];
+      return [row?.hasOverride, row?.hasUnreviewedOverride];
+    };
+    expect(flags([[root], [root], [root]])).toEqual([false, false]);
+    expect(flags([[root], [root], [own]])).toEqual([true, true]);
+    expect(flags([[root], [root], [reviewed(own)]])).toEqual([true, false]);
+    // Every level of the path counts
+    expect(flags([[root], [reviewed(middle)], [own]])).toEqual([true, true]);
+    expect(flags([[root], [middle], [reviewed(own)]])).toEqual([true, true]);
+    expect(flags([[root], [reviewed(middle)], [reviewed(middle)]])).toEqual([true, false]);
   });
 
   it('tells a required gap from an optional empty value', () => {

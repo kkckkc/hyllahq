@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../readiness/markStale';
 import type { Access } from '@hyllahq/api-types/permissions';
 import { visibleTo } from '../workspace/recordAccess';
 import { randomUUID } from 'node:crypto';
@@ -116,6 +117,7 @@ export const applyGdsnResponse = async (
     created.push(...rows);
   }
   await db.rejections.createRejections(created);
+  await markReadinessStale(db, target.workspace_id, { entityIds: ids });
   await notifyRejections(db, target.workspace_id, target.channel_code, created, open);
   return { matched, unmatched: answers.length - matched, rejected };
 };

@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../readiness/markStale';
 import { randomUUID } from 'node:crypto';
 import type { EtimActivation } from '@hyllahq/api-types/etimContract';
 import { measurementOfAbbreviation } from '@hyllahq/api-types/etimUnits';
@@ -260,6 +261,8 @@ export const activateEtimClass = async (
       }
     ]);
   }
+  // Attributes that existed can have more options or be in one more group
+  await markReadinessStale(tx, workspace);
   return {
     class_code: input.classCode,
     group_id: group.id,

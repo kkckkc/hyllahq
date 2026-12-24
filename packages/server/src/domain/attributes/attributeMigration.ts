@@ -1,4 +1,6 @@
+import { markReadinessStale } from '../readiness/markStale';
 import { primaryIdentifierProblem } from '../entities/primaryIdentifier';
+import { titleAttributeProblem } from '../entities/titleAttribute';
 import { CellError } from '@hyllahq/api-types/attributeTypes/definition';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { isDeepStrictEqual } from 'node:util';
@@ -158,14 +160,11 @@ const plan = async (
     }
   }
 
-  const identifierProblem = await primaryIdentifierProblem(db, workspaceId, attribute, {
-    ...attribute,
-    type,
-    config,
-    localizable,
-    scopable
-  });
+  const migrated = { ...attribute, type, config, localizable, scopable };
+  const identifierProblem = await primaryIdentifierProblem(db, workspaceId, attribute, migrated);
   if (identifierProblem) blocked(identifierProblem);
+  const titleProblem = await titleAttributeProblem(db, workspaceId, attribute, migrated);
+  if (titleProblem) blocked(titleProblem);
 
   const entityIds = await db.values.listAttributeEntityIds(workspaceId, attribute.id);
   const candidates = (await db.values.listCandidates(workspaceId, entityIds)).filter(
@@ -299,6 +298,7 @@ export const applyAttributeMigration = async (
     await tx.attributes.setAttributeType(workspaceId, attribute.id, type, config, now);
   }
   await tx.attributes.updateAttribute({ ...updated, updated_at: now });
+  await markReadinessStale(tx, workspaceId);
 
   const changeSet = await openChangeSet(tx, { workspaceId, actor, message });
   await recordAudit(tx, { workspaceId, actor, message, changeSet }, [

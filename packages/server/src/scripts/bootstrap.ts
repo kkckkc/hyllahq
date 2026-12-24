@@ -1,12 +1,22 @@
 import { parseArgs } from 'node:util';
 import { argon2PasswordHasher } from '../auth/argon2PasswordHasher';
-import { loadDbConfig, loadPluginConfig, loadStorageConfig } from '../config';
+import {
+  loadAdminConfig,
+  loadAiConfig,
+  loadDbConfig,
+  loadDemoAiConfig,
+  loadPluginConfig,
+  loadSetupEnv,
+  loadStorageConfig
+} from '../config';
 import { createDatabase } from '../db/factory';
 import { resetDatabase } from '../db/reset';
 import { seedDemoAssets } from '../domain/assets/demoAssets';
+import { markReadinessStale } from '../domain/readiness/markStale';
 import { seedDemoAttention } from '../domain/demoAttention';
 import { seedDemoAttributes } from '../domain/attributes/demoAttributes';
-import { createAdminUser } from '../domain/auth/createAdminUser';
+import { prepareDemoAiConfig } from '../domain/ai/demoAiConfig';
+import { checkAdminInput, createAdminUser } from '../domain/auth/createAdminUser';
 import { seedDemoUsers } from '../domain/auth/demoUsers';
 import { seedDemoCategories } from '../domain/categories/demoCategories';
 import { seedDemoRelations } from '../domain/relations/demoRelations';
@@ -26,6 +36,8 @@ const main = async () => {
       username: { type: 'string' },
       password: { type: 'string' },
       email: { type: 'string' },
+      'setup-file': { type: 'string' },
+      'no-setup-file': { type: 'boolean' },
       dataset: { type: 'string', default: 'demo' }
     }
   });
@@ -35,14 +47,18 @@ const main = async () => {
     throw new Error('Provide --dataset demo or --dataset test');
   }
 
-  const username = values.username ?? process.env['ADMIN_USERNAME'];
-  const password = values.password ?? process.env['ADMIN_PASSWORD'];
-  if (!username || !password) {
-    throw new Error('Provide --username and --password, or set ADMIN_USERNAME and ADMIN_PASSWORD');
-  }
   if (process.env['NODE_ENV'] !== 'development') {
     throw new Error('Bootstrap deletes all data and requires NODE_ENV=development');
   }
+
+  // Everything that can be wrong with the settings is found before the data is gone
+  const env = loadSetupEnv(process.env, {
+    file: values['setup-file'],
+    useFile: !values['no-setup-file']
+  });
+  const adminInput = loadAdminConfig(env, values);
+  checkAdminInput(adminInput);
+  const demoAi = prepareDemoAiConfig(loadDemoAiConfig(env), loadAiConfig(process.env));
 
   const storageConfig = loadStorageConfig(process.env);
   const storage = storageConfig.driver === 'memory' ? null : await createStorage(storageConfig);
@@ -52,11 +68,7 @@ const main = async () => {
   installPlugins(plugins, loadPluginConfig(process.env));
   const db = await createDatabase(config);
   try {
-    const admin = await createAdminUser(db, argon2PasswordHasher, {
-      username,
-      password,
-      email: values.email ?? process.env['ADMIN_EMAIL']
-    });
+    const admin = await createAdminUser(db, argon2PasswordHasher, adminInput);
     if (!admin) throw new Error('Expected to create the platform administrator after reset');
     console.log(`Created admin user '${admin.username}'.`);
 
@@ -99,7 +111,12 @@ const main = async () => {
       `Left ${attention.conflicts} conflicts, ${attention.requests} change request and ${attention.licences} expiring licence waiting for review.`
     );
 
+    if (demoAi.config) await db.ai.saveConfig(demoAi.config);
+    for (const message of demoAi.messages) console.log(message);
+
     await syncAllWorkspaces(db, plugins);
+    // The demo categories and relations are placed without a history that would mark them
+    await markReadinessStale(db, 'default');
   } finally {
     await db.core.close();
   }
