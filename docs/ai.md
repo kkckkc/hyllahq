@@ -80,6 +80,22 @@ job, including for a single record. The Jobs page reports progress and field err
 proposals go through the existing AI suggestions review workflow, with the prompt and model stored
 as provenance. Cancel and resume continue from the last committed batch of records.
 
+### Filling empty values
+
+The **AI fill empty cells** tab of the Bulk action dialog runs the same job for the empty values of a
+selection. It counts them per content type, and generates a few as a sample before anything is
+started. Only the selected records are filled, not their variants.
+
+- `fill` on `POST .../ai/generate-content` starts such a run: existing values and those with an open AI
+  suggestion are left out, whatever `missing_only` says. With `fill.keep_fallbacks`, a value shown
+  through a fallback or from a parent also counts as existing. The job covers only the records
+  with something to fill, and the request is refused when there are none. A value that is typed or suggested
+  while the job waits is left alone.
+- `POST .../ai/generate-content/count` takes `selection`, `channel`, `locale` and `keep_fallbacks`, and
+  counts the values that are `empty`, `awaiting_review` or `unavailable` per content type.
+- `POST .../ai/generate-content/sample` also takes `kinds` and `offset`, and generates up to three values
+  without storing them. Pass `next_offset` as the `offset` of the next call to sample other records.
+
 ## Extraction from files
 
 The built-in provider can also read the files of a record (#53); plugin providers cannot, and

@@ -152,6 +152,57 @@ test('configures channel content generation and reviews a generated title', asyn
   await expect(proposal).toBeHidden();
 });
 
+test('fills empty content from the bulk action dialog', async ({ page }) => {
+  // The channel writes titles to the short description, set in the test above
+  const name = `E2E fill ${Date.now()}`;
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.waitForURL('**/catalog/*');
+  const list = page.url();
+  await page.getByRole('button', { name: 'New record' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Create record' }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+
+  const row = page.getByRole('row').filter({ hasText: name });
+  const openTab = async () => {
+    await page.goto(list);
+    await page.getByLabel('Search records').fill(name);
+    await row.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Bulk action' }).click();
+    await page.getByRole('button', { name: 'AI fill empty cells' }).click();
+  };
+  await openTab();
+  const dialog = page.getByRole('dialog', { name: 'Bulk action' });
+  await expect(dialog.getByText('1 empty')).toBeVisible();
+  const generate = dialog.getByRole('button', { name: 'Generate 1 value' });
+  await expect(generate).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Preview' }).click();
+  const sample = dialog.getByRole('row').filter({ hasText: name });
+  await expect(sample.getByText('Stub value')).toBeVisible();
+  await dialog.getByRole('button', { name: 'New sample' }).click();
+  await expect(sample.getByText('Stub value')).toBeVisible();
+
+  await dialog.getByRole('checkbox', { name: 'Title' }).uncheck();
+  await expect(dialog.getByRole('button', { name: 'Generate', exact: true })).toBeDisabled();
+  await dialog.getByRole('checkbox', { name: 'Title' }).check();
+  await generate.click();
+  await dialog.getByRole('link', { name: 'Open in Jobs' }).click();
+  await runGeneration();
+  await page.getByRole('link', { name: 'Review generated content' }).click();
+  await expect(page.getByRole('row').filter({ hasText: name }).getByText('Stub value')).toBeVisible(
+    { timeout: 30_000 }
+  );
+
+  // What awaits review is not generated again
+  await openTab();
+  await expect(dialog.getByText('1 awaiting review, left out')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Generate', exact: true })).toBeDisabled();
+});
+
 // The stub reads the brand 'Extracted brand' from any file, and tags any image 'stub-tag'
 test('extracts a value from a file of a record, and tags an image', async ({ page }) => {
   await page.goto('/');

@@ -12,8 +12,8 @@ import {
 } from './contentScope';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { setContentContext, useContentContext } from './contentContextPreferences';
-import { BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
-import { GenerateContentDialog, hasContentGeneration } from '../ai/GenerateContentDialog';
+import { useCanGenerateContent } from '../ai/contentGeneration';
+import { GenerateContentDialog } from '../ai/GenerateContentDialog';
 import { aiStatusQuery } from '../ai/aiQueries';
 import { ExtractDialog } from '../ai/ExtractDialog';
 import { statusLabel } from './statusLabel';
@@ -206,9 +206,7 @@ export const EntityDetailPage = ({
   const [generateOpen, setGenerateOpen] = useState(false);
   const [extractOpen, setExtractOpen] = useState(false);
   const aiProviders = useQuery(aiStatusQuery(workspace)).data?.providers ?? [];
-  const canGenerate =
-    aiProviders.some(provider => provider.code === BUILT_IN_AI_PROVIDER) &&
-    (channels.data ?? []).some(hasContentGeneration);
+  const canGenerate = useCanGenerateContent();
   const canExtract = aiProviders.some(provider => provider.extracts);
   const attributes = useQuery(attributesQuery(workspace));
   const groups = useQuery(attributeGroupsQuery(workspace));

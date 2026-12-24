@@ -1,9 +1,11 @@
 import type { AiClassificationKind, AiProposalStatus } from '@hyllahq/api-types/aiContract';
 import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
+import type { ContentKind } from '@hyllahq/api-types/channelsContract';
 import { useState } from 'react';
 import {
   infiniteQueryOptions,
   queryOptions,
+  skipToken,
   useMutation,
   useQueryClient
 } from '@tanstack/react-query';
@@ -301,5 +303,48 @@ export const useReviewAlt = (entityId: string) => {
     }) => api.ai.reviewAltProposal({ workspace, id: entityId, ...input }),
     // Accepting changes the alt text of the link or image, and what depends on it
     onSettled: () => invalidateAssetData(queryClient, workspace)
+  });
+};
+
+/** The records whose empty content is filled, and where. */
+export type ContentFill = {
+  selection: BulkSelection;
+  channel: string;
+  locale: string;
+  /** Whether a value shown through a fallback counts as a value */
+  keep_fallbacks: boolean;
+};
+
+/** How many values are empty, per content type of the channel. */
+export const contentCountQuery = (workspace: string, fill: ContentFill | null) =>
+  queryOptions({
+    // Under the values, so that a change to a value or a suggestion counts again
+    queryKey: [...proposalsKey(workspace), 'content-count', fill],
+    // A job may have stored suggestions since
+    staleTime: 0,
+    queryFn: fill ? () => api.ai.countContent({ workspace, ...fill }) : skipToken
+  });
+
+/** Generates a few values without storing them; `of` says what they were made for. */
+export const useSampleContent = () => {
+  const workspace = useWorkspaceId();
+  return useMutation({
+    mutationFn: async ({
+      of,
+      ...input
+    }: ContentFill & { kinds: ContentKind[]; offset: number; of: string }) => ({
+      of,
+      ...(await api.ai.sampleContent({ workspace, ...input }))
+    })
+  });
+};
+
+export const useFillContent = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ keep_fallbacks, ...input }: ContentFill & { kinds: ContentKind[] }) =>
+      api.ai.generateContent({ workspace, ...input, fill: { keep_fallbacks } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: transfersKey(workspace) })
   });
 };

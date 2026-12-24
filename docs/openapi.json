@@ -126475,6 +126475,25 @@
                   "missing_only": {
                     "type": "boolean",
                     "default": true
+                  },
+                  "fill": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "keep_fallbacks": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Whether a value shown through a fallback or from a parent counts as a value, instead of only one set for the channel and locale"
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Only fills empty values, whatever missing_only says, and leaves out those with an open AI suggestion. Refused when nothing is empty"
                   }
                 },
                 "required": [
@@ -126744,6 +126763,639 @@
                     "undo_run_id",
                     "decides_run",
                     "ai_classification"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/ai/generate-content/count": {
+      "post": {
+        "operationId": "ai.countContent",
+        "description": "Counts the empty values of each content type configured for the channel in the selected records\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "entity_type_id": {
+                        "type": "string"
+                      },
+                      "ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20000,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "filter": {
+                        "type": "object",
+                        "properties": {
+                          "q": {
+                            "type": "string",
+                            "description": "Matches id, external identifiers and text values; at least 3 characters"
+                          },
+                          "status": {
+                            "enum": [
+                              "draft",
+                              "active",
+                              "archived"
+                            ],
+                            "type": "string"
+                          },
+                          "family_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records in any of these families"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "description": "Only records in this catalog"
+                          },
+                          "category_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "uncategorized_tree": {
+                            "type": "string",
+                            "description": "A category tree code: only records that, with their variants, are in no category of it"
+                          },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "description": "The locale `attribute_filters` match localised values in; any when left out"
+                          },
+                          "attribute_filters": {
+                            "type": "array",
+                            "maxItems": 20,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "values": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "maxItems": 100,
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                },
+                                "min": {
+                                  "type": "string",
+                                  "description": "At least this: a number, a measurement in its base unit, or a date"
+                                },
+                                "max": {
+                                  "type": "string",
+                                  "description": "At most this, as `min`"
+                                }
+                              },
+                              "required": [
+                                "attribute_id"
+                              ]
+                            },
+                            "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                          },
+                          "outdated_locale": {
+                            "type": "string",
+                            "description": "Only records with a translation into this locale that is outdated"
+                          },
+                          "completeness_channel": {
+                            "type": "string",
+                            "description": "The channel whose completeness filters and scores the records"
+                          },
+                          "completeness_locale": {
+                            "type": "string",
+                            "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                          },
+                          "completeness_max": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100,
+                            "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                          },
+                          "completeness_min": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "Only records whose completeness is at least this percentage"
+                          },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                          },
+                          "signal_channel": {
+                            "type": "string",
+                            "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                          },
+                          "signal_kind": {
+                            "enum": [
+                              "listing_status",
+                              "rating",
+                              "review_count",
+                              "search_rank",
+                              "return_rate",
+                              "content_score"
+                            ],
+                            "type": "string"
+                          },
+                          "signal_locale": {
+                            "type": "string",
+                            "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                          },
+                          "signal_statuses": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "enum": [
+                                "live",
+                                "inactive",
+                                "suppressed",
+                                "missing"
+                              ],
+                              "type": "string"
+                            },
+                            "description": "For `listing_status`: any of these"
+                          },
+                          "signal_min": {
+                            "type": "number",
+                            "description": "At least this latest value"
+                          },
+                          "signal_max": {
+                            "type": "number",
+                            "description": "At most this latest value"
+                          },
+                          "signal_sort": {
+                            "enum": [
+                              "asc",
+                              "desc"
+                            ],
+                            "type": "string",
+                            "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "entity_type_id"
+                    ]
+                  },
+                  "channel": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "locale": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "keep_fallbacks": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "As in the fill option of generating content"
+                  }
+                },
+                "required": [
+                  "selection",
+                  "channel",
+                  "locale"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "title",
+                              "description",
+                              "bullets"
+                            ],
+                            "type": "string"
+                          },
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "empty": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Values that filling generates"
+                          },
+                          "awaiting_review": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Empty values with an open AI suggestion"
+                          },
+                          "unavailable": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Records that do not take the value, or where the caller may not change it"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "attribute_id",
+                          "empty",
+                          "awaiting_review",
+                          "unavailable"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/ai/generate-content/sample": {
+      "post": {
+        "operationId": "ai.sampleContent",
+        "description": "Generates content for a few of the empty values of the selected records, without storing anything\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "entity_type_id": {
+                        "type": "string"
+                      },
+                      "ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20000,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "filter": {
+                        "type": "object",
+                        "properties": {
+                          "q": {
+                            "type": "string",
+                            "description": "Matches id, external identifiers and text values; at least 3 characters"
+                          },
+                          "status": {
+                            "enum": [
+                              "draft",
+                              "active",
+                              "archived"
+                            ],
+                            "type": "string"
+                          },
+                          "family_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records in any of these families"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "description": "Only records in this catalog"
+                          },
+                          "category_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Only records that, or whose variants, are in any of these categories or one below them"
+                          },
+                          "uncategorized_tree": {
+                            "type": "string",
+                            "description": "A category tree code: only records that, with their variants, are in no category of it"
+                          },
+                          "identifier_system": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, have an external identifier in this system"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "description": "The locale `attribute_filters` match localised values in; any when left out"
+                          },
+                          "attribute_filters": {
+                            "type": "array",
+                            "maxItems": 20,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "values": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "maxItems": 100,
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                },
+                                "min": {
+                                  "type": "string",
+                                  "description": "At least this: a number, a measurement in its base unit, or a date"
+                                },
+                                "max": {
+                                  "type": "string",
+                                  "description": "At most this, as `min`"
+                                }
+                              },
+                              "required": [
+                                "attribute_id"
+                              ]
+                            },
+                            "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                          },
+                          "outdated_locale": {
+                            "type": "string",
+                            "description": "Only records with a translation into this locale that is outdated"
+                          },
+                          "completeness_channel": {
+                            "type": "string",
+                            "description": "The channel whose completeness filters and scores the records"
+                          },
+                          "completeness_locale": {
+                            "type": "string",
+                            "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                          },
+                          "completeness_max": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100,
+                            "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                          },
+                          "completeness_min": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "Only records whose completeness is at least this percentage"
+                          },
+                          "readiness": {
+                            "enum": [
+                              "ready",
+                              "not_ready"
+                            ],
+                            "type": "string",
+                            "description": "With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind"
+                          },
+                          "readiness_channel": {
+                            "type": "string",
+                            "description": "The channel `readiness` is about"
+                          },
+                          "readiness_locale": {
+                            "type": "string",
+                            "description": "The locale `readiness` is about, or '' for a channel without an enabled locale"
+                          },
+                          "signal_channel": {
+                            "type": "string",
+                            "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                          },
+                          "signal_kind": {
+                            "enum": [
+                              "listing_status",
+                              "rating",
+                              "review_count",
+                              "search_rank",
+                              "return_rate",
+                              "content_score"
+                            ],
+                            "type": "string"
+                          },
+                          "signal_locale": {
+                            "type": "string",
+                            "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                          },
+                          "signal_statuses": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "enum": [
+                                "live",
+                                "inactive",
+                                "suppressed",
+                                "missing"
+                              ],
+                              "type": "string"
+                            },
+                            "description": "For `listing_status`: any of these"
+                          },
+                          "signal_min": {
+                            "type": "number",
+                            "description": "At least this latest value"
+                          },
+                          "signal_max": {
+                            "type": "number",
+                            "description": "At most this latest value"
+                          },
+                          "signal_sort": {
+                            "enum": [
+                              "asc",
+                              "desc"
+                            ],
+                            "type": "string",
+                            "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "entity_type_id"
+                    ]
+                  },
+                  "channel": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "locale": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "keep_fallbacks": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "As in the fill option of generating content"
+                  },
+                  "kinds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "items": {
+                      "enum": [
+                        "title",
+                        "description",
+                        "bullets"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "default": 0
+                  }
+                },
+                "required": [
+                  "selection",
+                  "channel",
+                  "locale",
+                  "kinds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "title",
+                              "description",
+                              "bullets"
+                            ],
+                            "type": "string"
+                          },
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "before": {
+                            "description": "What is shown through a fallback; null for nothing"
+                          },
+                          "value": {
+                            "description": "The generated value; null when it failed"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "entity_id",
+                          "title",
+                          "kind",
+                          "attribute_id",
+                          "error"
+                        ]
+                      }
+                    },
+                    "next_offset": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The offset that samples other records"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_offset"
                   ]
                 }
               }

@@ -353,6 +353,22 @@ for (const { driver, create, skip } of databases) {
       expect(await list({ status: 'accepted' })).toEqual([]);
     });
 
+    it('finds the records with an open proposal for a value', async () => {
+      await db.ai.insertProposal(proposal());
+      await db.ai.insertProposal(proposal({ provider: 'other' }));
+      await db.ai.insertProposal(proposal({ entity_id: second, status: 'rejected' }));
+      const open = (value: object, ids: string[]) =>
+        db.ai.listOpenProposalEntityIds(
+          'default',
+          { attribute_id: attributeId, locale: '', catalog: '', channel: '', ...value },
+          ids
+        );
+      expect(await open({}, [first, second])).toEqual([first]);
+      expect(await open({ locale: 'en' }, [first])).toEqual([]);
+      expect(await open({}, [second])).toEqual([]);
+      expect(await open({}, [])).toEqual([]);
+    });
+
     it('moves proposals to another record, keeping its open ones', async () => {
       const moved = proposal({ provider: 'other' });
       const clash = proposal();

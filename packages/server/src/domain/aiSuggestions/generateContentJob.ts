@@ -23,6 +23,7 @@ import {
   viewableValues
 } from '../workspace/recordAccess';
 import { contentInstructions, contentValue } from './contentGeneration';
+import { contentAttribute, createContentPlanner, emptyKinds } from './contentPlan';
 import { suggestionHttpError } from './suggestionErrors';
 import { askValue, storeProposal } from './suggestionService';
 
@@ -63,6 +64,15 @@ export const createGenerateContentJob = (
     const attributes = await db.attributes.listAttributes(workspaceId, false);
     const groups = await groupsByAttribute(db, workspaceId);
     const writer = { workspaceId, actor: userId };
+    const planner =
+      payload.fill &&
+      (await createContentPlanner(db, access, workspaceId, {
+        channel,
+        locale: payload.locale,
+        kinds: payload.kinds,
+        generation: payload.generation,
+        keepFallbacks: payload.fill.keep_fallbacks
+      }));
     const ask = async (entityId: string) => {
       const proposals: AiProposalDb[] = [];
       const errors: Problem[] = [];
@@ -77,18 +87,14 @@ export const createGenerateContentJob = (
         return { entityId, proposals, errors };
       }
       const readable = await viewableValues(db, access, workspaceId, entityId);
-      for (const kind of payload.kinds) {
+      // What was typed or suggested since the run was started is left alone
+      const [plan] = planner ? await planner.plan([entityId]) : [];
+      for (const kind of plan ? emptyKinds(plan, payload.kinds) : payload.kinds) {
         signal.throwIfAborted();
         const target = payload.generation[kind];
         if (!target) continue;
-        const attribute = attributes.find(candidate => candidate.code === target.attribute);
-        if (
-          !attribute?.scopable ||
-          !attribute.localizable ||
-          (kind === 'bullets'
-            ? attribute.type !== 'rich_text'
-            : !['text', 'rich_text'].includes(attribute.type))
-        ) {
+        const attribute = contentAttribute(attributes, payload.generation, kind);
+        if (!attribute) {
           problem(target.attribute, 'The content attribute is unavailable');
           continue;
         }
@@ -105,7 +111,7 @@ export const createGenerateContentJob = (
           continue;
         }
         try {
-          if (payload.missing_only) {
+          if (payload.missing_only && !plan) {
             const values = await readValues(
               db,
               workspaceId,

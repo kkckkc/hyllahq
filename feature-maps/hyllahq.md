@@ -684,6 +684,14 @@
       values before and after and what is skipped, such as values owned by another source. The change runs as a
       background job that tells the user in their inbox when it is done. Values the change policy covers (see
       hh.access.require-proposals) are proposed for review instead; the preview and the finished job show how many.
+      - @id:hh.catalog.bulk-actions.ai-fill
+        When AI is configured, users can have it fill the empty titles, descriptions and bullet points of the selected
+        records for one channel and locale, among the content types configured for the channel. Each content type
+        shows how many values are empty, and the total is shown before starting. Users choose whether values that show
+        through a fallback count as empty. Existing values are never replaced, and values with an open AI suggestion
+        are left out. A preview generates values for a few records, and others on request, without saving anything.
+        The run is a background job and its results are AI suggestions for review. Variants of the selected records are
+        not filled.
       - @id:hh.catalog.bulk-actions.undo
         All changes of one bulk action can be reviewed together and undone for as long as the job is retained.
         What the action proposed and still waits for approval is withdrawn.
@@ -992,7 +1000,8 @@
       per channel, mapping them to localizable, channel-scoped attributes. Users can generate any of those
       content types for a chosen channel and locale from a record or a selection in the catalog, with their
       own instructions, optionally only for missing values. Generation runs in a background job and its
-      valid outputs are held as AI value suggestions for review.
+      valid outputs are held as AI value suggestions for review. Empty values can also be filled from the Bulk action
+      dialog (see hh.catalog.bulk-actions.ai-fill).
     - @id:hh.ai.classify
       Users who may edit a record can ask AI to suggest categories from a category tree they pick
       (the master taxonomy by default) and a family, on the record's Classification tab or for many
