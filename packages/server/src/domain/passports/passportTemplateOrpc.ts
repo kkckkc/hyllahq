@@ -2,7 +2,6 @@ import {
   type BatteryTemplateInput,
   passportTemplatesContract
 } from '@hyllahq/api-types/passportContract';
-import { LOT_KINDS } from '@hyllahq/api-types/lotsContract';
 import type { ModelImportReport } from '@hyllahq/api-types/modelTransferContract';
 import { implement } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -14,21 +13,7 @@ import { requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit } from '../audit/auditService';
 import { importModel } from '../modelTransfer/applyModel';
 import { exportModel } from '../modelTransfer/exportModel';
-import { BATTERY_ITEM_GROUP } from './batteryTemplate';
 import { compileBatteryPassport } from './compileBatteryPassport';
-
-/** Lets batches and serial items carry the attributes of an individual battery. */
-const addItemGroup = async (tx: DatabaseAdapter, workspace: string) => {
-  const groups = await tx.attributes.listGroups(workspace);
-  const group = groups.find(({ code }) => code === BATTERY_ITEM_GROUP.code)!;
-  const kinds = await tx.lots.listKindGroups(workspace);
-  for (const kind of LOT_KINDS) {
-    const current = kinds.find(entry => entry.kind === kind)?.group_ids ?? [];
-    if (!current.includes(group.id)) {
-      await tx.lots.setKindGroups(workspace, kind, [...current, group.id]);
-    }
-  }
-};
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent; storage: FileStorage };
 
@@ -48,7 +33,7 @@ const importBatteryPassport = async (
     return { changes: [], problems, value_losses: [], notes: [], plan_hash: '', applied: false };
   }
   const { code, label } = input.channel;
-  const report = await importModel({
+  return importModel({
     db,
     event,
     storage,
@@ -58,7 +43,6 @@ const importBatteryPassport = async (
     ...(planHash === undefined ? {} : { apply: { discardValues: false, planHash } }),
     // A model document has no passport settings
     afterApply: async tx => {
-      await addItemGroup(tx, workspace);
       const digital_link = {
         gtin_attribute: input.gtin_attribute,
         batch_attribute: null,
@@ -68,8 +52,7 @@ const importBatteryPassport = async (
       await tx.passports.setPassport(workspace, {
         channel_code: code,
         public: false,
-        ...digital_link,
-        serial_items: true
+        ...digital_link
       });
       await recordAudit(tx, auditContextOf(event, workspace), [
         {
@@ -83,21 +66,13 @@ const importBatteryPassport = async (
               channel: code,
               enabled: true,
               public: false,
-              digital_link,
-              serial_items: true
+              digital_link
             }
           }
         }
       ]);
     }
   });
-  return {
-    ...report,
-    notes: [
-      ...report.notes,
-      `Every serial item of a battery gets a passport of its own, and batches and serial items carry the attributes of the group '${BATTERY_ITEM_GROUP.label}'`
-    ]
-  };
 };
 
 const router = base.router({

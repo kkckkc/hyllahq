@@ -40,10 +40,7 @@ export const sv: Translation<typeof en> = {
   passport: {
     codeLabel: 'En del av passet visas bara med en åtkomstkod. Ange din kod för att se den.',
     codeOpen: 'Öppna',
-    codeRefused: 'Åtkomstkoden gäller inte för det här passet.',
-    serial: 'Serienummer',
-    batch: 'Batch',
-    identifier: 'Unik identifierare'
+    codeRefused: 'Åtkomstkoden gäller inte för det här passet.'
   },
   notification: {
     mentioned: '{{user}} nämnde dig på {{record}}',

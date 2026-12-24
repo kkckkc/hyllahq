@@ -15,9 +15,7 @@ import type { CompletenessDatabase } from '../domain/completeness/db/completenes
 import type { QualityDatabase } from '../domain/quality/db/qualityDatabase';
 import type { ReadinessDatabase } from '../domain/readiness/db/readinessDatabase';
 import type { PassportDatabase } from '../domain/passports/db/passportDatabase';
-import type { PassportRegistryDatabase } from '../domain/passports/db/passportRegistryDatabase';
 import type { EtimDatabase } from '../domain/etim/db/etimDatabase';
-import type { LotsDatabase } from '../domain/lots/db/lotsDatabase';
 import type { RequirementsDatabase } from '../domain/requirements/db/requirementsDatabase';
 import type { ChangePolicyDatabase } from '../domain/changePolicy/db/changePolicyDatabase';
 import type { RulesDatabase } from '../domain/rules/db/rulesDatabase';
@@ -98,8 +96,6 @@ export type DatabaseAdapter = {
   merges: MergesDatabase;
   requirements: RequirementsDatabase;
   passports: PassportDatabase;
-  passportRegistry: PassportRegistryDatabase;
-  lots: LotsDatabase;
   etim: EtimDatabase;
   rules: RulesDatabase;
   changePolicy: ChangePolicyDatabase;

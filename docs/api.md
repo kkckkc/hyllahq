@@ -267,46 +267,11 @@ went through can send it again. Webhook deliveries are at least once; dedupe the
 
 ## Batches and serial items
 
-A product or variant can hold lots: batches and serial items, kept apart from records so that any
-number of them leaves the record list and search untouched. A lot has a `kind` (`batch` or
-`serial`), a `code` that is unique per record and kind, `identifiers` (`system` and `id`, unique
-per system), `values` and a `status` (`active` or `archived`). A serial item may name a batch of
-the same record as its `parent_lot_id`. Which attributes a kind carries is set per kind under
-`PUT …/lot-kinds/{kind}` as attribute groups, and values are written like record values, at `*`
-for no locale or channel, but with one source and no proposals.
-
-- `GET …/lots` pages through lots in id order (`after`, `limit` up to 500), filtered by
-  `entity_id`, `kind`, `code` and `status`. A caller whose access is limited to catalogs must name
-  the `entity_id`.
-- `POST …/entities/{id}/lots`, `GET`, `PATCH` and `DELETE …/lots/{id}` work on one lot. A batch
-  with serial items cannot be deleted. `GET …/entities/{id}/lot-counts` counts them per kind.
-- `POST …/lots/bulk` takes `lots`, each with a `match` (by id, by `entity_id` with `kind` and
-  `code`, or by identifier), an optional `create`, `status`, `identifiers` and `values`, and works
-  like `…/records/bulk`: at most 500 lots and 10 000 values, each lot on its own, unchanged lots
-  reported as such, and `dry_run` to check without saving. Lot changes are not in the audit log or
-  the change feed yet.
-
-A channel that publishes digital product passports can give each serial item one, with `serial_items` in
-`PUT …/channels/{channel}/passport`. Its passport is served without signing in at
-`/api/public/passport/{workspace}/{channel}/{record}/items/{item}` (JSON, and a page with `/page` after it): the data
-of the record, with the values the item or its batch has instead.
-
-- `GET …/channels/{channel}/passport/records/{record}/items` pages through the active serial items of a record in id
-  order (`after`, `limit` up to 500), each with the `link` its QR code holds.
-- `GET …/channels/{channel}/passport/qr/{record}/items/{item}` is one QR code as an SVG, and without the item a ZIP of
-  up to 1000 with a `links.csv`. Follow the `Link` header with `rel="next"` for more.
-
-A battery passport channel can register its serial items in the EU registry, see
-[battery-passport.md](battery-passport.md#registration-in-the-eu-registry). Paths are under
-`…/channels/{channel}/passport/registry`; all but the list need `schema.edit`.
-
-- `PUT` sets the environment, registrant, client id and automatic mode. `GET` gives them with the public key, the state
-  of the connection and the number of registrations per status. Private keys are never returned.
-- `POST …/key` makes the next key, and `POST …/test` puts it in use when the registry accepts it.
-- `POST …/registrations` registers `items` of a `record` (at most 500), all of a `record`, or with neither all of the
-  channel. It answers 202: a job does the work, and `queued` is null when the job also has to find the items.
-- `GET …/registrations` pages through the registrations of the records the caller may see, by `record` and `status`,
-  each with its `problems`. The list of serial items above has the same in `registration`.
+HyllaHQ holds master data, not individual items: batches and serial numbers belong in the system that makes or moves
+them. A GS1 Digital Link of a public passport channel may still have them,
+`/api/public/dl/{workspace}/{channel}/01/{gtin}/10/{batch}/21/{serial}`. It leads to the passport page of the record, or
+to the `target_template` of the channel, which can pass the batch and serial on to that system. Nothing is stored. Only
+a record that itself holds a batch or serial, in the attributes the channel names, needs the link to have the same.
 
 ## Not in bulk yet
 

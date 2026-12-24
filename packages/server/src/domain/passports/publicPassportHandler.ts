@@ -1,14 +1,10 @@
 import { defineHandler } from 'h3';
 import type { DatabaseAdapter } from '../../db/database';
 import { type Translator, translatorFor } from '../../i18n/translator';
-import { buildEuPassport } from './euPassportService';
-import { euPassportPath, itemLinks, type PassportItemLink } from './itemLinks';
-import { wantsPage } from './wantsPage';
 import { readerOf } from './passportGrants';
 import { buildPassport, type Passport, type PassportField } from './passportService';
 
-const PATH =
-  /^\/api\/public\/passport\/([^/]+)\/([^/]+)\/([^/]+?)(?:\/items\/([^/]+?)(\/eu)?)?(\/page)?$/;
+const PATH = /^\/api\/public\/passport\/([^/]+)\/([^/]+)\/([^/]+?)(\/page)?$/;
 
 /** More than the form with an access code ever takes. */
 const MAX_FORM_BYTES = 1024;
@@ -98,30 +94,12 @@ const codeFormHtml = ({ t }: Translator, refused: boolean) => {
   return `<form method="post"><p><label for="code">${escapeHtml(t('passport.codeLabel'))}</label></p>${problem}<input id="code" name="code" type="password" autocomplete="current-password" required${refused ? ' aria-invalid="true" aria-describedby="problem"' : ''}> <button>${escapeHtml(t('passport.codeOpen'))}</button></form>`;
 };
 
-/** What tells a serial item apart from the others of its record. */
-const itemRowsHtml = ({ t }: Translator, { serial, batch, link }: PassportItemLink) =>
-  (
-    [
-      [t('passport.serial'), serial],
-      [t('passport.batch'), batch],
-      [t('passport.identifier'), link]
-    ] as const
-  )
-    .flatMap(([label, value]) =>
-      value === null
-        ? []
-        : [
-            `<dt>${escapeHtml(label)}</dt><dd style="overflow-wrap:anywhere">${escapeHtml(value)}</dd>`
-          ]
-    )
-    .join('');
-
 /** A small page with no scripts or styles from elsewhere; every value is escaped. */
 export const renderPassportPage = (
   passport: Passport,
   title: string,
   fields: ReadonlyMap<string, PassportField>,
-  { itemRows = '', footer = '' }: { itemRows?: string; footer?: string } = {}
+  footer = ''
 ) => {
   const rows = Object.entries(passport.data)
     .map(([name, value]) => {
@@ -136,7 +114,7 @@ export const renderPassportPage = (
 <html lang="${escapeHtml(passport.locale || 'en')}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head>
 <body style="font-family:system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem">
-<h1>${escapeHtml(title)}</h1>${images}<dl>${itemRows}${rows}</dl>${footer}
+<h1>${escapeHtml(title)}</h1>${images}<dl>${rows}</dl>${footer}
 </body></html>`;
 };
 
@@ -145,65 +123,26 @@ export const renderPassportPage = (
  * that are public: its data as JSON at `/api/public/passport/{workspace}/{channel}/{record}` and a
  * page at the same address followed by `/page`. It is mounted before authentication. The record's
  * identifier is a random UUID, so the link cannot be guessed. `?locale=` picks one of the channel's
- * locales. A serial item has its passport below the record, at `/items/{item}`.
- *
- * On a channel that registers in the EU registry, `/items/{item}/eu` is the same passport in the
- * format of the Commission, without restricted data. The page of an item leads there unless the
- * reader asks for HTML, as a browser does.
+ * locales.
  *
  * An access code, as a bearer token or posted from the page, adds the restricted data its reader is
  * entitled to. A code that does not hold is refused rather than answered with the public data.
  */
-export const createPublicPassportHandler = (
-  db: DatabaseAdapter,
-  publicAppUrl: string | undefined
-) =>
+export const createPublicPassportHandler = (db: DatabaseAdapter) =>
   defineHandler(async event => {
     const method = event.req.method;
     const match = PATH.exec(event.url.pathname);
     if (match === null) return;
-    const isEu = match[5] !== undefined;
-    const isPage = match[6] !== undefined;
-    if (isEu && isPage) return notFound();
+    const isPage = match[4] !== undefined;
     const posted = method === 'POST' && isPage;
     if (method !== 'GET' && method !== 'HEAD' && !posted) return;
-    let workspace: string, channel: string, record: string, itemId: string | undefined;
+    let workspace: string, channel: string, record: string;
     try {
       workspace = decodeURIComponent(match[1] ?? '');
       channel = decodeURIComponent(match[2] ?? '');
       record = decodeURIComponent(match[3] ?? '');
-      itemId = match[4] === undefined ? undefined : decodeURIComponent(match[4]);
     } catch {
       return notFound();
-    }
-    if (isEu) {
-      const registry = await db.passportRegistry.getRegistry(workspace, channel);
-      const passport =
-        registry === null
-          ? null
-          : await buildEuPassport(db, publicAppUrl ?? event.url.origin, registry, record, itemId!);
-      if (passport === null || passport.document === null) return notFound();
-      return new Response(method === 'HEAD' ? null : JSON.stringify(passport.document), {
-        headers: {
-          'cache-control': 'public, max-age=300',
-          'content-type': 'application/json; charset=utf-8'
-        }
-      });
-    }
-    // The identifier can be the address of the page, where the registry looks for the data
-    const negotiated =
-      isPage &&
-      itemId !== undefined &&
-      (await db.passportRegistry.getRegistry(workspace, channel)) !== null;
-    if (negotiated && !posted && !wantsPage(event.req)) {
-      return new Response(null, {
-        status: 302,
-        headers: {
-          location: euPassportPath(workspace, channel, record, itemId!),
-          'cache-control': 'public, max-age=300',
-          vary: 'accept, authorization'
-        }
-      });
     }
     const code = posted ? await postedCode(event.req) : bearerOf(event.req);
     if (code === null) return new Response('Too large', { status: 413 });
@@ -219,19 +158,10 @@ export const createPublicPassportHandler = (
 
     const found = await buildPassport(db, workspace, channel, record, {
       locale: event.url.searchParams.get('locale') ?? undefined,
-      levels: reader?.levels ?? [],
-      item: itemId
+      levels: reader?.levels ?? []
     });
     if (found === null) return notFound();
-    const { passport, fields, restricted, settings } = found;
-    const item =
-      found.item === null
-        ? null
-        : (
-            await itemLinks(db, publicAppUrl ?? event.url.origin, workspace, settings, record, [
-              found.item
-            ])
-          )[0]!;
+    const { passport, fields, restricted } = found;
     if (reader !== null) await db.passports.recordGrantUse(reader.grantId, new Date());
 
     const headers = {
@@ -240,20 +170,11 @@ export const createPublicPassportHandler = (
       'content-security-policy':
         "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'",
       // The same address answers differently to an access code
-      vary: negotiated ? 'accept, authorization' : 'authorization',
+      vary: 'authorization',
       ...(code === undefined ? {} : PRIVATE)
     };
     if (!isPage) {
-      const { record: id, ...rest } = passport;
-      const body =
-        item === null
-          ? passport
-          : {
-              record: id,
-              item: { id: item.id, serial: item.serial, batch: item.batch, identifier: item.link },
-              ...rest
-            };
-      return new Response(method === 'HEAD' ? null : JSON.stringify(body), {
+      return new Response(method === 'HEAD' ? null : JSON.stringify(passport), {
         headers: { ...headers, 'content-type': 'application/json; charset=utf-8' }
       });
     }
@@ -262,13 +183,7 @@ export const createPublicPassportHandler = (
       ui_language: passport.locale.toLowerCase().startsWith('sv') ? 'sv' : 'en'
     });
     const footer = restricted && reader === null ? codeFormHtml(translator, refused) : '';
-    const html =
-      method === 'HEAD'
-        ? null
-        : renderPassportPage(passport, label, fields, {
-            footer,
-            itemRows: item === null ? '' : itemRowsHtml(translator, item)
-          });
+    const html = method === 'HEAD' ? null : renderPassportPage(passport, label, fields, footer);
     return new Response(html, {
       status: refused ? 403 : 200,
       headers: { ...headers, 'content-type': 'text/html; charset=utf-8' }

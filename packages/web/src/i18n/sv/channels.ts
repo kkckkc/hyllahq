@@ -358,7 +358,7 @@ export const channels: Translation<typeof en.channels> = {
   batteryPassportDescription:
     'Skapar en passkanal för batterier med de uppgifter som EU:s batteriförordning kräver: attribut, en familj per batterikategori och vad var och en kräver.',
   batteryPassportLimits:
-    'Det här räcker inte för att uppfylla kraven. Registrering hos EU ingår inte. Varje batteri får ett eget pass när det har lagts till som exemplar av sin modell. Publika sidor är avstängda tills du slår på dem under Pass.',
+    'Det här räcker inte för att uppfylla kraven. Varje batterimodell får ett pass: ett för varje enskilt batteri och registrering hos EU ingår inte. Publika sidor är avstängda tills du slår på dem under Pass.',
   batteryCategories: 'Batterikategorier',
   batteryCategoriesHint:
     'Varje kategori får en egen familj. Flytta dina batterier till dessa familjer.',
@@ -420,7 +420,7 @@ export const channels: Translation<typeof en.channels> = {
   passportRecordId: 'post-id',
   digitalLink: 'GS1 Digital Link',
   digitalLinkHint:
-    'Länkarna byggs av varje posts GTIN, med batch och serienummer när posten har dem. De kräver publika passidor för att fungera.',
+    'Länkarna byggs av varje posts GTIN, med batch och serienummer när posten har dem. Länkar med en batch eller ett serienummer som posten saknar fungerar också. De kräver publika passidor för att fungera.',
   linkGtin: 'GTIN-attribut',
   linkBatch: 'Batchattribut',
   linkSerial: 'Serienummerattribut',
@@ -487,53 +487,5 @@ export const channels: Translation<typeof en.channels> = {
   merchantFeedLabel: 'Flödesetikett (till exempel SE)',
   merchantServiceAccountKey: 'Nyckel till tjänstekonto (JSON)',
   deliveryRefusedReason: 'Avvisad av Google: {{message}}',
-  deliveryProcessingReason: 'Underkänd av Google: {{message}}',
-  passportSerialItems: 'Ett pass för varje exemplar',
-  passportSerialItemsHint:
-    'Varje aktivt exemplar med serienummer får en egen sida och QR-kod, med postens data och de värden som exemplaret eller dess batch har i stället. Om du stänger av detta tas sidorna ner, även för QR-koder som redan är tryckta.',
-  euRegistry: 'EU-registret',
-  euRegistryFor: 'EU-registret för {{channel}}',
-  euRegistryDescription:
-    'Registrerar varje batteris pass i EU:s register för digitala produktpass. Er organisation måste vara verifierad där och ha ett tjänstekonto som får registrera pass.',
-  registryEnvironment: 'Miljö',
-  registryEnvironment_acceptance: 'Test (acceptans)',
-  registryEnvironment_production: 'Produktion',
-  registryRegistrant: 'Registrerande företag',
-  registryClientId: 'Tjänstekontots klient-id',
-  registryAuto: 'Registrera nya batterier automatiskt',
-  registryAutoHint:
-    'Batterier som läggs till från och med nu registreras inom ungefär 15 minuter när deras pass är komplett. De som redan finns registreras inte.',
-  registrySaveFirst: 'Spara för att gå vidare med anslutningen och registreringarna.',
-  registryConnection: 'Anslutning',
-  registryKeyHint:
-    'Lägg till den här publika nyckeln på tjänstekontot i EU-registrets portal, ange det klient-id du får där och testa anslutningen. Den privata nyckeln lämnar aldrig HyllaHQ.',
-  registryKeyInUse:
-    'Nyckeln som används skapades {{day}}. Registret godtar en nyckel i högst två år; skapa en ny innan dess.',
-  registryPublicKey: 'Publik nyckel',
-  registryKeyId: 'Nyckel-id: {{id}}',
-  registryCopyKey: 'Kopiera den publika nyckeln',
-  registryNewKey: 'Ny nyckel',
-  registryTest: 'Testa anslutningen',
-  registryTesting: 'Testar anslutningen…',
-  registryConnected: 'Ansluten. Senast testad {{time}}.',
-  registrations: 'Registreringar',
-  registrationCount: '{{status}}: {{count, num}}',
-  registration_queued: 'Väntar',
-  registration_submitted: 'Skickad',
-  registration_registered: 'Registrerad',
-  registration_not_ready: 'Inte klar',
-  registration_failed: 'Avvisad',
-  registrationProblems: 'Batterier som inte är registrerade (de första)',
-  registrationProblem: 'Problem',
-  registryProblemMissing: '{{field}} saknas',
-  registryProblemInvalid: '{{field}} passar inte EU:s format',
-  registryProblemUnpublished: 'Kanalen har inget pass för batteriet',
-  registerAll: 'Registrera alla batterier',
-  registerAllTitle: 'Registrera kanalens alla batterier?',
-  registerConfirm: 'Registrera',
-  registerStarted: 'Registreringen har startat. Den fortsätter i bakgrunden.',
-  registerProductionHint:
-    'En registrering kan inte ångras, och batteriets identifierare kan inte ändras efteråt. Fyll i GTIN först om identifierarna ska vara GS1 Digital Link.',
-  registerAcceptanceHint:
-    'Det här är EU:s testmiljö. Registreringar i den har ingen rättslig verkan.'
+  deliveryProcessingReason: 'Underkänd av Google: {{message}}'
 };

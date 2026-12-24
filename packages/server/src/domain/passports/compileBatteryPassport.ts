@@ -15,7 +15,6 @@ import {
   BATTERY_EV_GROUP,
   BATTERY_FAMILIES,
   BATTERY_GROUP,
-  BATTERY_ITEM_GROUP,
   BATTERY_RESTRICTED_GROUP
 } from './batteryTemplate';
 
@@ -64,7 +63,6 @@ export const compileBatteryPassport = (current: ModelDocument, input: Input) => 
   const restricted = input.include_restricted ? [BATTERY_RESTRICTED_GROUP] : [];
   const groupsWanted = [
     BATTERY_GROUP,
-    BATTERY_ITEM_GROUP,
     ...(categories.includes('ev') ? [BATTERY_EV_GROUP] : []),
     ...restricted
   ];
@@ -80,10 +78,7 @@ export const compileBatteryPassport = (current: ModelDocument, input: Input) => 
 
   for (const attribute of wanted) {
     const code = attributeCodeOf(attribute);
-    const inGroups = [
-      groupOf(attribute).code,
-      ...(attribute.item ? [BATTERY_ITEM_GROUP.code] : [])
-    ];
+    const inGroups = [groupOf(attribute).code];
     const localizable = attribute.localizable ?? false;
     const mine = attributes.find(item => item.code === code);
     if (mine) {

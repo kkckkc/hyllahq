@@ -9,8 +9,6 @@ import {
   loadExportShaping
 } from '../variants/flattenExport';
 import { entityChain } from '../values/valueService';
-import type { ChannelPassportDb } from './db/passportDatabase';
-import { findItem, itemValues, type PassportItemLot } from './itemPassportService';
 
 export type Passport = {
   record: string;
@@ -51,8 +49,6 @@ export type PassportRequest = {
   locale?: string | undefined;
   /** The restricted levels the reader is entitled to */
   levels?: readonly RestrictedAccessLevel[];
-  /** The serial item of the record that the passport is of; the record itself without one */
-  item?: string | undefined;
 };
 
 export type BuiltPassport = {
@@ -60,8 +56,6 @@ export type BuiltPassport = {
   fields: ReadonlyMap<string, PassportField>;
   /** Whether the channel has data that not everyone sees */
   restricted: boolean;
-  settings: ChannelPassportDb;
-  item: PassportItemLot | null;
 };
 
 /**
@@ -72,35 +66,25 @@ export type BuiltPassport = {
  * Values of attributes the channel does not map are never part of it, as the export would give them
  * under their attribute id. Those the channel restricts are left out, also of its templates, unless
  * the reader is entitled to their level; without `levels` it is what anyone sees.
- *
- * With an item, it is the passport of that serial item of the record: the same data, with the values
- * the item or its batch has in place of those of the record. Null too when the channel does not
- * publish items, or the item is archived or not one of the record. Data about one individual
- * battery is then left out whatever the levels: an access code names records, so it cannot tell the
- * battery its reader bought from the others of the same model.
  */
 export const buildPassport = async (
   db: DatabaseAdapter,
   workspaceId: string,
   channelCode: string,
   recordId: string,
-  { locale: requestedLocale, levels: entitled = [], item: itemId }: PassportRequest = {}
+  { locale: requestedLocale, levels = [] }: PassportRequest = {}
 ): Promise<BuiltPassport | null> => {
   const passport = await db.passports.getPassport(workspaceId, channelCode);
   if (passport === null || !passport.public) return null;
-  if (itemId !== undefined && !passport.serial_items) return null;
   const channel = await db.locales.getChannel(workspaceId, channelCode);
   if (channel === null) return null;
   const locale = requestedLocale ?? channel.locale_codes[0] ?? '';
   if (locale !== '' && !channel.locale_codes.includes(locale)) return null;
 
-  const item = itemId === undefined ? null : await findItem(db, workspaceId, recordId, itemId);
-  if (itemId !== undefined && item === null) return null;
   const exported = await publishedRecord(db, channel, recordId);
   if (exported === null) return null;
 
   const shaping = await loadExportShaping(db, channel, locale);
-  const levels = item === null ? entitled : entitled.filter(l => l !== 'individual_battery');
   const visible = channel.attribute_mappings.filter(
     ({ passport_access }) => passport_access === 'public' || levels.includes(passport_access)
   );
@@ -109,10 +93,7 @@ export const buildPassport = async (
       .filter(mapping => !visible.includes(mapping))
       .map(mapping => mapping.attribute_id)
   );
-  const values = await exportEntityValues(db, shaping, recordId, undefined, {
-    omitted: hidden,
-    ...(item === null ? {} : { own: await itemValues(db, shaping, item) })
-  });
+  const values = await exportEntityValues(db, shaping, recordId, undefined, hidden);
   const fields = new Set([
     ...visible.map(mapping => mapping.target_field),
     ...channel.templates.map(template => template.target_field)
@@ -139,8 +120,6 @@ export const buildPassport = async (
     fields: new Map(mapped),
     restricted: channel.attribute_mappings.some(
       ({ passport_access }) => passport_access !== 'public'
-    ),
-    settings: passport,
-    item
+    )
   };
 };

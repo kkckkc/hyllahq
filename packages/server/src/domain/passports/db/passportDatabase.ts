@@ -13,8 +13,6 @@ export type ChannelPassportDb = {
   serial_attribute: string | null;
   /** Where the Digital Link resolves to, with placeholders; null for the passport page. */
   target_template: string | null;
-  /** Whether every active serial item of a record has a passport of its own. */
-  serial_items: boolean;
 };
 
 /** A code that opens the restricted data of a channel's passports to one reader. */

@@ -85,74 +85,35 @@ const recordsWithGtin = async (
 };
 
 /**
- * The GTIN of a record when it alone has it, so that a Digital Link with it leads to the record.
- * Null when it has none that is valid, inherits it or shares it with another record.
- */
-export const ownGtin = async (
-  db: DatabaseAdapter,
-  workspaceId: string,
-  passport: ChannelPassportDb,
-  recordId: string
-): Promise<string | null> => {
-  const attributes = await linkAttributesOf(db, workspaceId, passport);
-  const parts = await linkPartsOf(db, workspaceId, passport, recordId);
-  if (attributes === null || parts === null) return null;
-  const records = await recordsWithGtin(db, workspaceId, attributes.gtin, parts.gtin);
-  return records.length === 1 && records[0] === recordId ? parts.gtin : null;
-};
-
-/** The serial item of a record that a Digital Link names, when the channel publishes it. */
-const resolveItem = async (
-  db: DatabaseAdapter,
-  workspaceId: string,
-  channelCode: string,
-  record: string,
-  serial: string,
-  batch: string | undefined
-): Promise<string | null> => {
-  const lot = await db.lots.findByCode(workspaceId, record, 'serial', serial);
-  if (lot === null) return null;
-  const found = await buildPassport(db, workspaceId, channelCode, record, { item: lot.id });
-  if (found === null) return null;
-  return batch === undefined || found.item?.batch?.code === batch ? lot.id : null;
-};
-
-/**
  * The record of a public passport channel a Digital Link stands for, or null: the channel has no
- * passport, it is not public, nothing has the GTIN (and batch and serial, when the link has
- * them and the channel holds them) or the record is not one the passport publishes. Records are
- * found by the value they set themselves, so a GTIN is set where the record is published. On a
- * channel with passports of serial items, a link with a serial stands for one of those.
+ * passport, it is not public, nothing has the GTIN or the record is not one the passport publishes.
+ * Records are found by the value they set themselves, so a GTIN is set where the record is published.
+ *
+ * A record that holds a batch or serial is only found by a link with the same one. One that holds none is
+ * found whatever batch or serial the link has: those are facts of the item, which other systems own.
+ * Of records that share a GTIN, the one that holds most of what the link names is tried first.
  */
 export const resolveDigitalLink = async (
   db: DatabaseAdapter,
   workspaceId: string,
   channelCode: string,
   link: { gtin: string; batch?: string; serial?: string }
-): Promise<{ record: string; item?: string; passport: ChannelPassportDb } | null> => {
+): Promise<{ record: string; passport: ChannelPassportDb } | null> => {
   const passport = await db.passports.getPassport(workspaceId, channelCode);
   if (passport === null || !passport.public) return null;
   const attributes = await linkAttributesOf(db, workspaceId, passport);
   if (attributes === null) return null;
-  if (passport.serial_items && link.serial !== undefined) {
-    for (const record of await recordsWithGtin(db, workspaceId, attributes.gtin, link.gtin)) {
-      const item = await resolveItem(db, workspaceId, channelCode, record, link.serial, link.batch);
-      if (item !== null) return { record, item, passport };
-    }
-    return null;
-  }
-  // A qualifier the link has but the channel does not hold cannot be matched
-  if (
-    (link.batch !== undefined && attributes.batch === null) ||
-    (link.serial !== undefined && attributes.serial === null)
-  ) {
-    return null;
-  }
 
+  const candidates: { record: string; held: number }[] = [];
   for (const record of await recordsWithGtin(db, workspaceId, attributes.gtin, link.gtin)) {
     const resolved = (await db.values.getResolved(workspaceId, record)) ?? {};
-    if (textAt(resolved, attributes.batch) !== link.batch) continue;
-    if (textAt(resolved, attributes.serial) !== link.serial) continue;
+    const batch = textAt(resolved, attributes.batch);
+    const serial = textAt(resolved, attributes.serial);
+    if (batch !== undefined && batch !== link.batch) continue;
+    if (serial !== undefined && serial !== link.serial) continue;
+    candidates.push({ record, held: [batch, serial].filter(value => value !== undefined).length });
+  }
+  for (const { record } of candidates.sort((a, b) => b.held - a.held)) {
     if ((await buildPassport(db, workspaceId, channelCode, record)) !== null) {
       return { record, passport };
     }

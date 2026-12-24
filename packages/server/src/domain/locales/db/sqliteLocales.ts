@@ -97,8 +97,6 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
        OR EXISTS (
          SELECT 1 FROM value_candidate WHERE workspace_id = ? AND locale = ?)
        OR EXISTS (
-         SELECT 1 FROM lot_value WHERE workspace_id = ? AND locale = ?)
-       OR EXISTS (
          SELECT 1 FROM member_grant_locale WHERE workspace_id = ? AND locale_code = ?)
        OR EXISTS (
          SELECT 1 FROM asset_link_alt WHERE workspace_id = ? AND locale = ?)
@@ -107,8 +105,6 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
        OR EXISTS (
          SELECT 1 FROM asset_alt WHERE workspace_id = ? AND locale = ?)`,
       [
-        workspaceId,
-        code,
         workspaceId,
         code,
         workspaceId,
@@ -294,10 +290,8 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       `SELECT 1 AS used WHERE EXISTS (
          SELECT 1 FROM requirement WHERE workspace_id = ? AND channel = ?)
        OR EXISTS (
-         SELECT 1 FROM value_candidate WHERE workspace_id = ? AND channel = ?)
-       OR EXISTS (
-         SELECT 1 FROM lot_value WHERE workspace_id = ? AND channel = ?)`,
-      [workspaceId, code, workspaceId, code, workspaceId, code]
+         SELECT 1 FROM value_candidate WHERE workspace_id = ? AND channel = ?)`,
+      [workspaceId, code, workspaceId, code]
     );
     return row !== null;
   }

@@ -168,24 +168,17 @@ export const exportExtras = async (
   };
 };
 
-type EntityExportOptions = {
-  omitted?: ReadonlySet<string>;
-  own?: ReadonlyMap<string, unknown>;
-};
-
 /**
  * The values a channel is sent of one entity, inherited values resolved in. A limited user gets
- * the values within reach, with readable fallbacks for the rest. `own` holds values by attribute id
- * that take the place of the entity's, such as those of one of its serial items. The values of
- * omitted attributes, own ones too, are left out before anything is made of them, so they are in no
- * templated field either.
+ * the values within reach, with readable fallbacks for the rest. The values of omitted attributes
+ * are left out before anything is made of them, so they are in no templated field either.
  */
 export const exportEntityValues = async (
   db: DatabaseAdapter,
   shaping: ExportShaping,
   entityId: string,
   readable?: ValueReach,
-  { omitted, own = new Map() }: EntityExportOptions = {}
+  omitted?: ReadonlySet<string>
 ) => {
   const { channel, locale, attributes, locales } = shaping;
   const values = await readValues(
@@ -197,9 +190,9 @@ export const exportEntityValues = async (
   );
   return shapeForChannel(
     Object.fromEntries(
-      [...values.map(value => [value.attribute_id, value.value] as const), ...own].filter(
-        ([attributeId]) => !omitted?.has(attributeId)
-      )
+      values
+        .filter(value => !omitted?.has(value.attribute_id))
+        .map(value => [value.attribute_id, value.value])
     ),
     channel,
     attributes,

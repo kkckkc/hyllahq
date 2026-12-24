@@ -202,57 +202,6 @@ describe('restricted passport data', () => {
     expect((await post('x'.repeat(2000))).status).toBe(413);
   });
 
-  it('is guarded on serial items too, with what is about one battery left out for all', async () => {
-    const group = (await db.attributes.listGroups('default')).find(g => g.code === 'basics')!.id;
-    await db.lots.setKindGroups('default', 'serial', [group]);
-    await ok('PUT', `${workspace}/channels/dpp/passport`, {
-      enabled: true,
-      public: true,
-      digital_link: {
-        gtin_attribute: null,
-        batch_attribute: null,
-        serial_attribute: null,
-        target_template: null
-      },
-      serial_items: true
-    });
-    const item = await create(`entities/${record}/lots`, {
-      kind: 'serial',
-      code: 'SN-1',
-      values: Object.entries(attributes).map(([code, attribute_id]) => ({
-        attribute_id,
-        value: code === 'origin' ? 'Norway' : `own ${code}`
-      }))
-    });
-    const path = `${address()}/items/${item}`;
-    for (const open of [path, `${path}/page`]) {
-      const text = await (await read(undefined, open)).text();
-      expect(text).toContain('Norway');
-      for (const level of LEVELS) {
-        expect(text).not.toContain(`own ${level}`);
-        expect(text).not.toContain(`secret ${level}`);
-      }
-    }
-
-    for (const audience of PASSPORT_AUDIENCES) {
-      const { code } = await issue({ audience, records: [record] });
-      const { data } = (await (await read(code, path)).json()) as { data: object };
-      // The code names the model, so it says nothing about which of its batteries was bought
-      const levels = AUDIENCE_ACCESS[audience].filter(level => level !== 'individual_battery');
-      expect(Object.keys(data).sort(), audience).toEqual(
-        ['field_origin', 'summary', ...levels.map(level => `field_${level}`)].sort()
-      );
-      for (const level of levels) expect(data).toHaveProperty(`field_${level}`, `own ${level}`);
-    }
-
-    const { code } = await issue({ audience: 'dismantler' });
-    const page = await (await post(code, `${path}/page`)).text();
-    expect(page).toContain('own safety');
-    expect(page).toContain('SN-1');
-    const elsewhere = await issue({ records: [other] });
-    expect((await read(elsewhere.code, path)).status).toBe(401);
-  });
-
   it('is refused to a code that does not hold', async () => {
     await addChannel('dpp2');
     const expectRefused = async (code: string, id = record, channel = 'dpp') => {

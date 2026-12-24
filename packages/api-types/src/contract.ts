@@ -11,7 +11,6 @@ import {
   passportFilesContract,
   passportTemplatesContract
 } from './passportContract';
-import { passportRegistryContract } from './passportRegistryContract';
 import { assetLinksContract } from './assetLinksContract';
 import { assetFilesContract, assetsContract } from './assetsContract';
 import { damContract } from './damContract';
@@ -54,7 +53,6 @@ import { qualityContract } from './qualityContract';
 import { readinessContract } from './readinessContract';
 import { recordsContract } from './recordsContract';
 import { etimContract } from './etimContract';
-import { lotsContract } from './lotsContract';
 import { relationsContract } from './relationsContract';
 import { rolesContract } from './rolesContract';
 import { changePolicyContract } from './changePolicyContract';
@@ -99,7 +97,6 @@ export const protectedContract = {
   ...entityTypesContract,
   ...entitiesContract,
   ...recordsContract,
-  ...lotsContract,
   ...etimContract,
   ...valuesContract,
   ...changeRequestsContract,
@@ -145,7 +142,6 @@ export const protectedContract = {
   ...assetLinksContract,
   ...assetDeliveryContract,
   ...passportContract,
-  ...passportRegistryContract,
   ...passportFilesContract,
   ...passportTemplatesContract,
   ...assetFilesContract,

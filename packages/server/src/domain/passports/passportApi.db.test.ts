@@ -117,7 +117,6 @@ const settings = (body: {
   enabled: boolean;
   public: boolean;
   digital_link?: Partial<LinkSettings>;
-  serial_items?: boolean;
 }) =>
   call('PUT', `${workspace}/channels/dpp/passport`, {
     ...body,
@@ -131,8 +130,7 @@ describe('passport settings', () => {
       channel: 'dpp',
       enabled: false,
       public: false,
-      digital_link: NO_LINK,
-      serial_items: false
+      digital_link: NO_LINK
     });
 
     const off = await settings({ enabled: false, public: true });
@@ -140,8 +138,7 @@ describe('passport settings', () => {
       channel: 'dpp',
       enabled: false,
       public: false,
-      digital_link: NO_LINK,
-      serial_items: false
+      digital_link: NO_LINK
     });
 
     const on = await settings({ enabled: true, public: true });
@@ -149,8 +146,7 @@ describe('passport settings', () => {
       channel: 'dpp',
       enabled: true,
       public: true,
-      digital_link: NO_LINK,
-      serial_items: false
+      digital_link: NO_LINK
     });
     expect(await (await call('GET', `${workspace}/channels/dpp/passport`)).json()).toMatchObject({
       enabled: true,
@@ -254,6 +250,13 @@ describe('public passport', () => {
     expect((await publicGet(`dpp/${recordId}`)).status).toBe(404);
   });
 
+  it('has no public address for individual items', async () => {
+    await settings({ enabled: true, public: true });
+    for (const path of ['items/x', 'items/x/page', 'items/x/eu']) {
+      expect((await publicGet(`dpp/${recordId}/${path}`)).status).toBe(401);
+    }
+  });
+
   it('is not served for an archived record', async () => {
     await settings({ enabled: true, public: true });
     const entity = (await db.entities.getEntity('default', recordId))!;
@@ -350,7 +353,49 @@ describe('digital link resolver', () => {
     expect((await resolve(`01/${GTIN14}`)).status).toBe(404);
     expect((await resolve(`01/${GTIN14}/10/L2`)).status).toBe(404);
     expect((await resolve(`01/${GTIN14}/10/L1`)).status).toBe(302);
+    // The record holds no serial, so it is for the reader of the link
+    expect((await resolve(`01/${GTIN14}/10/L1/21/9`)).status).toBe(302);
+    await setText('serial', '8');
     expect((await resolve(`01/${GTIN14}/10/L1/21/9`)).status).toBe(404);
+    expect((await resolve(`01/${GTIN14}/10/L1/21/8`)).status).toBe(302);
+  });
+
+  it('accepts a batch and serial the record does not hold, and passes them on', async () => {
+    for (const digital_link of [{ gtin_attribute: 'gtin' }, LINK]) {
+      await settings({ enabled: true, public: true, digital_link });
+      const response = await resolve(`01/${GTIN14}/10/B1/21/S1`);
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(
+        `/api/public/passport/default/dpp/${recordId}/page`
+      );
+    }
+    const target_template = 'https://brand.example/{gtin}/{batch}/{serial}';
+    await settings({
+      enabled: true,
+      public: true,
+      digital_link: { gtin_attribute: 'gtin', target_template }
+    });
+    expect((await resolve(`01/${GTIN14}/10/B1/21/S1`)).headers.get('location')).toBe(
+      `https://brand.example/${GTIN14}/B1/S1`
+    );
+  });
+
+  it('prefers the record that holds the batch over one that accepts any', async () => {
+    const type = await db.entities.getEntityTypeByCode('default', 'product');
+    await settings({ enabled: true, public: true, digital_link: LINK });
+    const locationOf = async (path: string) => (await resolve(path)).headers.get('location');
+    // Records that hold as much are tried in id order, so let the last one hold the batch
+    const other = (
+      (await (
+        await call('POST', `${workspace}/entities`, { entity_type_id: type!.id })
+      ).json()) as { id: string }
+    ).id;
+    await setText('gtin', GTIN, other);
+    const [first, last] = [recordId, other].sort() as [string, string];
+    await setText('batch', 'L1', last);
+    expect(await locationOf(`01/${GTIN14}/10/L1`)).toContain(last);
+    expect(await locationOf(`01/${GTIN14}/10/L2`)).toContain(first);
+    expect(await locationOf(`01/${GTIN14}`)).toContain(first);
   });
 
   it('is not found for an unknown or invalid GTIN, a private or archived passport', async () => {
@@ -417,239 +462,5 @@ describe('passport QR codes', () => {
 
     const only = unzipSync(new Uint8Array(await (await qr(`?records=${recordId}`)).arrayBuffer()));
     expect(strFromU8(only['skipped.csv']!)).toBe('record,reason\n');
-  });
-});
-
-describe('passports of serial items', () => {
-  const ITEM_LINK = { gtin_attribute: 'gtin' };
-  let origin: string;
-  let secret: string;
-
-  const lot = async (kind: 'batch' | 'serial', code: string, body: object = {}) =>
-    create(`entities/${recordId}/lots`, { kind, code, ...body });
-  const on = (digital_link: Partial<LinkSettings> = ITEM_LINK) =>
-    settings({ enabled: true, public: true, digital_link, serial_items: true });
-  const passportOf = async (item: string, record = recordId) =>
-    publicGet(`dpp/${record}/items/${item}`);
-  const list = (query = '', record = recordId) =>
-    call('GET', `${workspace}/channels/dpp/passport/records/${record}/items${query}`);
-  const linkOf = async (item: string, record = recordId) => {
-    const { items } = (await (await list('', record)).json()) as {
-      items: { id: string; link: string }[];
-    };
-    return items.find(({ id }) => id === item)!.link;
-  };
-  /** Follows a link as a scanner does, to the passport as data. */
-  const follow = async (link: string) => {
-    let path = new URL(link).pathname;
-    const first = await app.request(path, { redirect: 'manual' });
-    if (first.status === 302) path = first.headers.get('location')!;
-    return (await (await app.request(path.replace(/\/page$/, ''))).json()) as {
-      record: string;
-      item: { serial: string };
-    };
-  };
-
-  beforeEach(async () => {
-    const attributes = await db.attributes.listAttributes('default', false);
-    origin = attributes.find(({ code }) => code === 'origin')!.id;
-    secret = attributes.find(({ code }) => code === 'secret')!.id;
-    const group = (await db.attributes.listGroups('default')).find(g => g.code === 'basics')!.id;
-    for (const kind of ['batch', 'serial'] as const) {
-      await db.lots.setKindGroups('default', kind, [group]);
-    }
-  });
-
-  it('use the values of the item, then of its batch, then of the record', async () => {
-    await on({});
-    const batch = await lot('batch', 'B1', { values: [{ attribute_id: origin, value: 'Batch' }] });
-    const own = await lot('serial', 'S1', {
-      parent_lot_id: batch,
-      values: [
-        { attribute_id: origin, value: 'Item' },
-        { attribute_id: secret, value: 'item secret' }
-      ]
-    });
-    const batched = await lot('serial', 'S2', { parent_lot_id: batch });
-    const plain = await lot('serial', 'S3');
-    const data = async (item: string) =>
-      ((await (await passportOf(item)).json()) as { data: object }).data;
-    expect(await data(own)).toEqual({ country_of_origin: 'Item' });
-    expect(await data(batched)).toEqual({ country_of_origin: 'Batch' });
-    expect(await data(plain)).toEqual({ country_of_origin: 'Sweden <b>' });
-
-    // Nothing is copied, so a change of the model shows on every item without its own value
-    await setText('origin', 'Norway');
-    expect(await data(plain)).toEqual({ country_of_origin: 'Norway' });
-    expect(await data(own)).toEqual({ country_of_origin: 'Item' });
-
-    // Values the kind of lot no longer carries are not published
-    await db.lots.setKindGroups('default', 'serial', []);
-    expect(await data(own)).toEqual({ country_of_origin: 'Batch' });
-
-    const html = await (await publicGet(`dpp/${recordId}/items/${own}/page`)).text();
-    expect(html).toContain('<dt>Serial number</dt>');
-    expect(html).toContain('>S1</dd>');
-    expect(html).toContain('>B1</dd>');
-    expect(html).toContain('Unique identifier');
-    expect(html).not.toContain('item secret');
-  });
-
-  it('fall back between locales as records do', async () => {
-    await db.locales.createLocale({
-      workspace_id: 'default',
-      code: 'sv',
-      label: 'Swedish',
-      fallback_code: 'en',
-      enabled: true,
-      created_at: new Date()
-    });
-    const group = (await db.attributes.listGroups('default')).find(g => g.code === 'basics')!.id;
-    const note = await create('attributes', {
-      code: 'note',
-      label: 'note',
-      type: 'text',
-      config: {},
-      localizable: true,
-      group_ids: [group]
-    });
-    const mapped = await call('PATCH', `${workspace}/channels/dpp`, {
-      locale_codes: ['en', 'sv'],
-      attribute_mappings: [{ attribute_id: note, target_field: 'note' }]
-    });
-    expect(mapped.status, await mapped.clone().text()).toBe(200);
-    await on({});
-    const item = await lot('serial', 'S1', {
-      values: [{ attribute_id: note, locale: 'en', value: 'English' }]
-    });
-    expect(await (await publicGet(`dpp/${recordId}/items/${item}?locale=sv`)).json()).toMatchObject(
-      { locale: 'sv', data: { note: 'English' } }
-    );
-    const page = await publicGet(`dpp/${recordId}/items/${item}/page?locale=sv`);
-    expect(await page.text()).toContain('<dt>Serienummer</dt>');
-  });
-
-  it('are not found unless turned on, for an active serial item of the record', async () => {
-    const item = await lot('serial', 'S1');
-    const batch = await lot('batch', 'B1');
-    await settings({ enabled: true, public: true, digital_link: ITEM_LINK });
-    expect((await passportOf(item)).status).toBe(404);
-    expect((await list()).status).toBe(404);
-    await settings({ enabled: true, public: false, serial_items: true });
-    expect((await passportOf(item)).status).toBe(404);
-    await on();
-    expect((await passportOf(item)).status).toBe(200);
-    expect((await passportOf(batch)).status).toBe(404);
-    expect((await passportOf(randomUUID())).status).toBe(404);
-    const type = await db.entities.getEntityTypeByCode('default', 'product');
-    const other = await create('entities', { entity_type_id: type!.id });
-    expect((await passportOf(item, other)).status).toBe(404);
-    await call('PATCH', `${workspace}/lots/${item}`, { status: 'archived' });
-    expect((await passportOf(item)).status).toBe(404);
-    expect(((await (await list()).json()) as { items: unknown[] }).items).toEqual([]);
-
-    await call('PATCH', `${workspace}/lots/${item}`, { status: 'active' });
-    const entity = (await db.entities.getEntity('default', recordId))!;
-    await db.entities.updateEntity({ ...entity, status: 'archived' } as never);
-    expect((await passportOf(item)).status).toBe(404);
-  });
-
-  it('resolve a Digital Link with the serial, and the batch when it has one', async () => {
-    await setText('gtin', GTIN);
-    const batch = await lot('batch', 'B1');
-    const item = await lot('serial', 'S/1', { parent_lot_id: batch });
-    await on();
-    expect(await linkOf(item)).toMatch(new RegExp(`/01/${GTIN14}/21/S%2F1$`));
-    const target = `/api/public/passport/default/dpp/${recordId}/items/${item}/page`;
-    for (const path of ['21/S%2F1', '10/B1/21/S%2F1']) {
-      const response = await resolve(`01/${GTIN14}/${path}`);
-      expect(response.headers.get('location'), path).toBe(target);
-    }
-    expect((await resolve(`01/${GTIN14}/10/B2/21/S%2F1`)).status).toBe(404);
-    expect((await resolve(`01/${GTIN14}/21/nope`)).status).toBe(404);
-    // The model keeps its own passport
-    expect((await resolve(`01/${GTIN14}`)).headers.get('location')).toBe(
-      `/api/public/passport/default/dpp/${recordId}/page`
-    );
-  });
-
-  it('have a link that leads back to the item, whatever its GTIN and serial', async () => {
-    const serials = ['S1', 'S 2', '..', 'å', '100%', 'a?b&c', 'x'.repeat(21)];
-    const items = new Map<string, string>();
-    for (const serial of serials) items.set(serial, await lot('serial', serial));
-    await on();
-    // Without a GTIN
-    for (const [serial, id] of items) {
-      const link = await linkOf(id);
-      expect(link).toContain(`/items/${id}/page`);
-      expect((await follow(link)).item.serial).toBe(serial);
-    }
-    await setText('gtin', GTIN);
-    for (const [serial, id] of items) {
-      const link = await linkOf(id);
-      expect(link.includes('/21/'), serial).toBe(['S1', '100%', 'a?b&c'].includes(serial));
-      expect((await follow(link)).item.serial).toBe(serial);
-    }
-    // Shared with another record, written in another way
-    const type = await db.entities.getEntityTypeByCode('default', 'product');
-    const other = await create('entities', { entity_type_id: type!.id });
-    await setText('gtin', GTIN14, other);
-    expect(await linkOf(items.get('S1')!)).toContain('/items/');
-  });
-
-  it('are listed a page at a time, to those who may see the record', async () => {
-    const ids = [];
-    for (const serial of ['S1', 'S2', 'S3']) ids.push(await lot('serial', serial));
-    await on();
-    type Page = { items: { id: string }[]; next: string | null };
-    const first = (await (await list('?limit=2')).json()) as Page;
-    const second = (await (await list(`?limit=2&after=${first.next}`)).json()) as Page;
-    expect([...first.items, ...second.items].map(({ id }) => id)).toEqual(ids.sort());
-    expect(second.next).toBeNull();
-    expect((await list('', randomUUID())).status).toBe(404);
-    const path = `/api${workspace}/channels/dpp/passport/records/${recordId}/items`;
-    expect((await app.request(path)).status).toBe(401);
-    expect(await (await call('GET', `${workspace}/passports`)).json()).toMatchObject([
-      { channel: 'dpp', serial_items: true }
-    ]);
-  });
-
-  it('have QR codes, one at a time and in pages', async () => {
-    await setText('gtin', GTIN);
-    const slash = await lot('serial', 'a/1');
-    await lot('serial', 'a_1');
-    await lot('serial', 'b');
-    await on();
-    const qr = (path = '') =>
-      call('GET', `${workspace}/channels/dpp/passport/qr/${recordId}/items${path}`);
-    const one = await qr(`/${slash}`);
-    expect(one.status, await one.clone().text()).toBe(200);
-    expect(one.headers.get('content-disposition')).toContain('a_1.svg');
-    expect(await one.text()).toContain('<svg');
-    expect((await qr(`/${randomUUID()}`)).status).toBe(404);
-    expect((await qr('?limit=0')).status).toBe(400);
-    expect((await qr('?limit=1001')).status).toBe(400);
-
-    const all = await qr();
-    expect(all.headers.get('link')).toBeNull();
-    const files = unzipSync(new Uint8Array(await all.arrayBuffer()));
-    expect(Object.keys(files).sort()).toEqual(['a_1-2.svg', 'a_1.svg', 'b.svg', 'links.csv']);
-    const rows = strFromU8(files['links.csv']!).trim().split('\n');
-    expect(rows).toHaveLength(4);
-    expect(rows).toContainEqual(expect.stringMatching(/^b,http.*\/21\/b,b\.svg$/));
-
-    const first = await qr('?limit=2');
-    const next = /<(.*)>; rel="next"/.exec(first.headers.get('link')!)![1]!;
-    const rest = await call('GET', next.replace(/^\/api/, ''));
-    expect(rest.headers.get('link')).toBeNull();
-    const last = unzipSync(new Uint8Array(await rest.arrayBuffer()));
-    expect(Object.keys(last)).toHaveLength(2);
-
-    await settings({ enabled: true, public: true, digital_link: ITEM_LINK });
-    expect((await qr()).status).toBe(404);
-  });
-
-  it('take the serial from the item, not from an attribute', async () => {
-    expect((await on(LINK)).status).toBe(400);
   });
 });

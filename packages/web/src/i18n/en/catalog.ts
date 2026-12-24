@@ -641,28 +641,5 @@ export const catalog = {
   noVersionsMatch: 'No versions match the filters.',
   noChangesMatch: 'No changes match the filters.',
   clearHistoryFilters: 'Clear filters',
-  restoreIgnoresFilter: 'Everything is restored, also what the filters hide.',
-  itemsTab: 'Individual items',
-  itemsIntro:
-    "Each serial item has a passport of its own, with this record's data and the values the item or its batch has instead. Serial items are added through the API.",
-  itemsChannel: 'Passport channel',
-  itemsDownloadQrCodes: 'Download the QR codes on this page (ZIP)',
-  itemsNotPublic:
-    'The passport pages of this channel are not public yet, so the QR codes lead nowhere until they are.',
-  itemsNone: 'This record has no active serial items.',
-  itemsSerial: 'Serial number',
-  itemsBatch: 'Batch',
-  itemsPassport: 'Passport',
-  itemsQrCode: 'QR code',
-  itemsOpenPassport: 'Open',
-  itemsOpenPassportOf: 'Open the passport of {{serial}}',
-  itemsDownloadQrCodeOf: 'Download QR code of {{serial}}',
-  itemsSelect: 'Select',
-  itemsSelectOf: 'Select {{serial}}',
-  itemsRegisterAll: 'Register all in the EU registry',
-  itemsRegisterSelected_one: 'Register {{count, num}} selected in the EU registry',
-  itemsRegisterSelected_other: 'Register {{count, num}} selected in the EU registry',
-  itemsRegistry: 'Batteries are registered in the EU registry: {{environment}}.',
-  itemsRegistryNotReady:
-    'The channel cannot register in the EU registry ({{environment}}) yet. Its passport settings show what is left.'
+  restoreIgnoresFilter: 'Everything is restored, also what the filters hide.'
 };

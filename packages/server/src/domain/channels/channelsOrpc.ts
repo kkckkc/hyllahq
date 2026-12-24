@@ -359,17 +359,6 @@ const router = base.router({
         await context.db.locales.getChannel(input.workspace, input.channel),
         'Channel not found'
       );
-      // The registry of the EU keeps these for good, and opens the passports they stand for
-      const registered = await context.db.passportRegistry.countRegistrations(
-        input.workspace,
-        input.channel,
-        'production'
-      );
-      if (registered.registered + registered.submitted > 0) {
-        throw new ORPCError('CONFLICT', {
-          message: 'Battery passports of the channel are registered in the EU registry'
-        });
-      }
       if (await context.db.locales.isChannelInUse(input.workspace, input.channel)) {
         throw new ORPCError('CONFLICT', {
           message: 'The channel is still used by a requirement or a value'
