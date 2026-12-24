@@ -73,7 +73,7 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   await search.press('Escape');
   await expect(search).toHaveValue('');
   await search.fill('gait');
-  await expect(sidebar.getByRole('link')).toHaveText(['Apparel', 'Gaiters']);
+  await expect(sidebar.getByRole('link')).toHaveText(['Google test', 'Apparel', 'Gaiters']);
   await search.press('ArrowDown');
   await expect(sidebar.getByRole('link', { name: 'Apparel' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
@@ -83,9 +83,19 @@ test('imports a taxonomy, maps to it and moves the mapping to a new version', as
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
   // The whole tree is back, opened down to the category
-  await expect(sidebar.getByRole('link')).toHaveText(['Apparel', 'Gaiters', 'Socks']);
+  await expect(sidebar.getByRole('link')).toHaveText([
+    'Google test',
+    'Apparel',
+    'Gaiters',
+    'Socks'
+  ]);
   await page.reload();
-  await expect(sidebar.getByRole('link')).toHaveText(['Apparel', 'Gaiters', 'Socks']);
+  await expect(sidebar.getByRole('link')).toHaveText([
+    'Google test',
+    'Apparel',
+    'Gaiters',
+    'Socks'
+  ]);
 
   // Map a category of the master taxonomy
   await page.goto('/default/category-trees/master');
@@ -295,11 +305,17 @@ test('finds a category of an own tree and opens its path', async ({ page }) => {
   await expect(sidebar.getByRole('link', { name: 'Äpplen' })).toHaveCount(0);
 
   await search.fill('äpp');
-  await expect(sidebar.getByRole('link')).toHaveText(['Fruit', 'Äpplen']);
+  await expect(sidebar.getByRole('link')).toHaveText(['Find test', 'Fruit', 'Äpplen']);
   // Enter opens the best match
   await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'Äpplen' })).toBeVisible();
-  await expect(sidebar.getByRole('link')).toHaveText(['Fruit', 'Äpplen', 'Tools', 'Uncategorised']);
+  await expect(sidebar.getByRole('link')).toHaveText([
+    'Find test',
+    'Fruit',
+    'Äpplen',
+    'Tools',
+    'Uncategorised'
+  ]);
 });
 
 test('adds products to a category from its page, and removes one with undo', async ({ page }) => {
