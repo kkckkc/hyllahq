@@ -63,6 +63,7 @@ export const en = {
     recurringReason_in_progress: 'The previous run is still being published.',
     recurringReason_view_unavailable: 'The saved view it follows is gone or no longer shared.',
     recurringReason_not_scored: 'The channel is not scored in this locale.',
+    recurringReason_not_ready: 'The criteria ask for records that are not ready.',
     recurringReason_too_many_matches: 'The criteria match too many records. Narrow them.',
     recurringReason_locale_gone: 'The channel no longer has its locale.',
     recurringReason_no_targets: 'None of its delivery targets can be used.',

@@ -1,5 +1,6 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type { Misspelling } from '../../../spellcheck/spellChecker';
+import type { StaleEntity } from '../../../utils/staleEvaluator';
 import type {
   EntitySelector,
   IgnoredWordDb,
@@ -9,8 +10,7 @@ import type {
   QualityFilter,
   QualityOverviewRow,
   QualityScoreRow,
-  SpellKey,
-  StaleEntity
+  SpellKey
 } from './qualityDatabase';
 
 const toCriterion = (row: Record<string, unknown>): QualityCriterionDb => ({

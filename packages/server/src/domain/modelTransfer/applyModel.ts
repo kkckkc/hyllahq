@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../readiness/markStale';
 import type {
   ModelDocument,
   ModelImportReport,
@@ -1112,4 +1113,6 @@ const refresh = async (db: DatabaseAdapter, workspace: string, wanted: Set<Refre
     await rebuildAllProjections(db, workspace);
     await markQualityStale(db, workspace);
   } else if (wanted.has('completeness')) await refreshAllCompleteness(db, workspace);
+  // Also what asks for no rebuild, such as a category that a channel now requires
+  await markReadinessStale(db, workspace);
 };

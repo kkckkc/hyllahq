@@ -127,6 +127,10 @@ export const MIN_SEARCH_LENGTH = 3;
 /** Whether the text is long enough to search for. */
 export const isSearchable = (q: string) => [...q].length >= MIN_SEARCH_LENGTH;
 
+/** Whether something keeps a record, with its variants, from a channel in a locale. */
+export const recordReadinessSchema = z.enum(['ready', 'not_ready']);
+export type RecordReadiness = z.infer<typeof recordReadinessSchema>;
+
 /** What narrows a record list, besides the entity type. A saved view keeps these. */
 export const entitySearchFilterShape = {
   q: z
@@ -206,6 +210,16 @@ export const entitySearchFilterShape = {
     .max(100)
     .optional()
     .describe('Only records whose completeness is at least this percentage'),
+  readiness: recordReadinessSchema
+    .optional()
+    .describe(
+      'With `readiness_channel` and `readiness_locale`: only records in the channel that have no blocking issue there, or that have one. Kept by the job server, so it can be a moment behind'
+    ),
+  readiness_channel: z.string().optional().describe('The channel `readiness` is about'),
+  readiness_locale: z
+    .string()
+    .optional()
+    .describe("The locale `readiness` is about, or '' for a channel without an enabled locale"),
   signal_channel: z
     .string()
     .optional()

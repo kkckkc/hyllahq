@@ -1,3 +1,4 @@
+import { markReadinessStale } from '../readiness/markStale';
 import { primaryIdentifierProblem } from '../entities/primaryIdentifier';
 import { titleAttributeProblem } from '../entities/titleAttribute';
 import { CellError } from '@hyllahq/api-types/attributeTypes/definition';
@@ -297,6 +298,7 @@ export const applyAttributeMigration = async (
     await tx.attributes.setAttributeType(workspaceId, attribute.id, type, config, now);
   }
   await tx.attributes.updateAttribute({ ...updated, updated_at: now });
+  await markReadinessStale(tx, workspaceId);
 
   const changeSet = await openChangeSet(tx, { workspaceId, actor, message });
   await recordAudit(tx, { workspaceId, actor, message, changeSet }, [

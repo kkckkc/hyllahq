@@ -5,6 +5,7 @@ import Database from 'better-sqlite3';
 import { SqliteChangePolicyDatabase } from '../domain/changePolicy/db/sqliteChangePolicy';
 import { SqliteRulesDatabase } from '../domain/rules/db/sqliteRules';
 import { SqliteQualityDatabase } from '../domain/quality/db/sqliteQuality';
+import { SqliteReadinessDatabase } from '../domain/readiness/db/sqliteReadiness';
 import { SqliteTranslationsDatabase } from '../domain/translations/db/sqliteTranslations';
 import { SqliteCompletenessDatabase } from '../domain/completeness/db/sqliteCompleteness';
 import { SqlitePassportDatabase } from '../domain/passports/db/sqlitePassport';
@@ -88,6 +89,7 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   anomalies: new SqliteAnomaliesDatabase(db),
   completeness: new SqliteCompletenessDatabase(db),
   quality: new SqliteQualityDatabase(db),
+  readiness: new SqliteReadinessDatabase(db),
   audit: new SqliteAuditDatabase(db),
   history: new SqliteHistoryDatabase(db),
   events: new SqliteEventsDatabase(db),

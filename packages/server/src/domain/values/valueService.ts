@@ -47,6 +47,7 @@ import type { ConflictDb } from '../conflicts/db/conflictsDatabase';
 import { policiesByAttribute, policyOf } from '../attributes/attributePolicy';
 import { refreshCompleteness } from '../completeness/completenessService';
 import { markQualityStale } from '../quality/markStale';
+import { markReadinessStale, markSameValueStale } from '../readiness/markStale';
 import { rememberTranslation } from '../translationMemory/remember';
 
 export class ValueError extends Error {}
@@ -79,7 +80,11 @@ export const checkOwnership = (
 /** The locales to try after `locale`. By default they come from the locale tables. */
 export type LocaleFallbacks = (locale: string) => readonly string[];
 
-type Options = { fallbacks?: LocaleFallbacks };
+type Options = {
+  fallbacks?: LocaleFallbacks;
+  /** False when the caller marks the readiness of the whole workspace itself. */
+  markReadiness?: boolean;
+};
 
 export type WriteContext = {
   workspaceId: string;
@@ -313,7 +318,7 @@ export const rebuildProjection = async (
     }))
   );
   await db.values.refreshOutdatedTranslations(workspaceId, input.chain);
-  await refreshCompleteness(db, workspaceId, entityId);
+  await refreshCompleteness(db, workspaceId, entityId, undefined, options.markReadiness);
   return resolved;
 };
 
@@ -340,8 +345,9 @@ export const rebuildAllProjections = async (
   if (isDeferred('projections')) return;
   await db.values.deleteAllResolved(workspaceId);
   for (const entity of await db.entities.listEntities(workspaceId, {})) {
-    await rebuildProjection(db, workspaceId, entity.id, options);
+    await rebuildProjection(db, workspaceId, entity.id, { ...options, markReadiness: false });
   }
+  await markReadinessStale(db, workspaceId);
 };
 
 /**
@@ -521,6 +527,16 @@ const applyChange = async (
     if (updated?.source_locale && attribute) {
       const chain = await entityChain(tx, context.workspaceId, key.entity_id);
       await rememberTranslation(tx, chain, attribute, updated);
+    }
+    // Who else holds the value no longer may, or may again
+    if (attribute) {
+      await markSameValueStale(
+        tx,
+        context.workspaceId,
+        attribute,
+        key,
+        [previous, updated].flatMap(candidate => (candidate ? [candidate.value] : []))
+      );
     }
     const describe = (candidate: ValueCandidateDb | null) =>
       candidate && {
