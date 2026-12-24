@@ -173,9 +173,10 @@ export const criteriaWords = (criteria: Criteria, names: CriteriaNames) => {
       },
       names.channel(criteria.signal_channel)
     );
-    phrases.push(
-      criteria.signal_locale ? `${label} (${names.locale(criteria.signal_locale)})` : label
-    );
+    const { signal_locale: locale } = criteria;
+    const place =
+      locale === '' ? t('categories.ruleSignalWholeChannel') : names.locale(locale ?? '');
+    phrases.push(locale === undefined ? label : `${label} (${place})`);
   }
   const others = Object.entries(criteria).filter(
     ([key, value]) => !SAID.has(key) && value !== undefined

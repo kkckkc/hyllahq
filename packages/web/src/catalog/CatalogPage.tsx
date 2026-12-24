@@ -69,6 +69,7 @@ import { filterOf } from './searchFilter';
 import { shownIdentifier } from './shownIdentifier';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { ColumnChooser } from './ColumnChooser';
+import { scoringOptions } from './scoringOptions';
 import {
   FacetPanel,
   facetAttributesOf,
@@ -213,15 +214,7 @@ export const CatalogPage = ({
   const channels = useQuery(channelsQuery(workspace));
   const attributes = useQuery(attributesQuery(workspace));
   const views = useQuery(savedViewsQuery(workspace, entityTypeId));
-  // Each locale a channel serves is scored on its own; a channel without one is scored as a whole
-  const scorings = (channels.data ?? []).flatMap(channel =>
-    (channel.locale_codes.length === 0 ? [''] : channel.locale_codes)
-      .filter(locale => locale === '' || readable === 'all' || readable.includes(locale))
-      .map(locale => ({
-        value: `${channel.code}|${locale}`,
-        label: locale === '' ? channel.label : `${channel.label} · ${locale}`
-      }))
-  );
+  const scorings = scoringOptions(channels.data ?? [], readable);
   const scoring =
     search.completenessChannel === undefined
       ? undefined

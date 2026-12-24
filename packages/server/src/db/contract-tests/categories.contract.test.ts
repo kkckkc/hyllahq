@@ -438,6 +438,88 @@ for (const { driver, create, skip } of databases) {
       expect(await db.categories.listForEntity('default', placed)).toEqual([]);
     });
 
+    it('keeps the rule of a smart category, whatever it narrows by, until it is manual', async () => {
+      await tree('master', 'master');
+      const id = await category('master', 'smart');
+      const manual = (await db.categories.getCategory('default', id))!;
+      const rule: CategoryDb['rule'] = {
+        entity_type_id: entityTypeId,
+        q: 'chair',
+        status: 'active',
+        family_ids: [familyId],
+        catalog: 'shop',
+        channel: 'web',
+        locale: 'sv',
+        attribute_filters: [{ attribute_id: 'color', values: ['red'] }],
+        outdated_locale: 'sv',
+        completeness_channel: 'print',
+        completeness_locale: '',
+        completeness_min: 20,
+        completeness_max: 99,
+        signal_channel: 'web',
+        signal_kind: 'return_rate',
+        signal_locale: '',
+        signal_min: 0,
+        signal_max: 0.25
+      };
+      const created: CategoryDb = { ...manual, id: randomUUID(), code: 'created', rule };
+      await db.categories.createCategory(created);
+      expect(await db.categories.getCategory('default', created.id)).toEqual(created);
+
+      await db.categories.updateCategory({ ...manual, rule });
+      expect(await db.categories.getCategory('default', id)).toEqual({ ...manual, rule });
+      const listed = await db.categories.listCategories('default', 'master');
+      expect(listed.map(one => one.rule)).toEqual([rule, rule]);
+      const member = await entity();
+      await db.categories.addToCategory('default', member, id, now);
+      expect((await db.categories.listForEntity('default', member))[0]!.rule).toEqual(rule);
+
+      await db.categories.updateCategory({ ...manual, rule: null });
+      expect(await db.categories.getCategory('default', id)).toEqual(manual);
+    });
+
+    it('lists the smart categories of a workspace, and the workspaces that have any', async () => {
+      expect(await db.categories.listSmartWorkspaceIds()).toEqual([]);
+      await tree('b');
+      await tree('a');
+      const manual = await category('a', 'manual');
+      const smart = async (treeCode: string, code: string) => {
+        const id = await category(treeCode, code);
+        await db.categories.updateCategory({
+          ...(await db.categories.getCategory('default', id))!,
+          rule: { entity_type_id: entityTypeId }
+        });
+        return id;
+      };
+      const [last, first] = [await smart('b', 'one'), await smart('a', 'two')];
+
+      // Another workspace with only a manual category, and then a smart one
+      await db.workspaces.createWorkspace({ id: 'other', name: 'Other', created_at: now });
+      await db.categories.createTree({
+        ...(await db.categories.getTree('default', 'a'))!,
+        workspace_id: 'other'
+      });
+      const elsewhere: CategoryDb = {
+        ...(await db.categories.getCategory('default', manual))!,
+        workspace_id: 'other',
+        id: randomUUID()
+      };
+      await db.categories.createCategory(elsewhere);
+      expect(await db.categories.listSmartCategories('other')).toEqual([]);
+      expect(await db.categories.listSmartWorkspaceIds()).toEqual(['default']);
+      const rule = { entity_type_id: entityTypeId };
+      await db.categories.updateCategory({ ...elsewhere, rule });
+
+      const ids = async (workspace: string) =>
+        (await db.categories.listSmartCategories(workspace)).map(one => one.id);
+      expect(await ids('default')).toEqual([first, last]);
+      expect(await ids('other')).toEqual([elsewhere.id]);
+      expect((await db.categories.listSmartWorkspaceIds()).toSorted()).toEqual([
+        'default',
+        'other'
+      ]);
+    });
+
     it('keeps one override per record and category, until either is deleted', async () => {
       await tree('master', 'master');
       const sale = await category('master', 'sale');

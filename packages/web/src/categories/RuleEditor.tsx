@@ -14,6 +14,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { criteriaWords } from '../criteria/criteriaWords';
 import { useCriteriaNames } from '../criteria/useCriteriaNames';
 import { cleanRule } from './cleanRule';
+import { RuleQualityCriteria } from './RuleQualityCriteria';
 import styles from './CategoryTreesPage.module.css';
 
 /** The values an attribute must hold, for the attributes of the record type. */
@@ -210,6 +211,7 @@ export const RuleEditor = ({
         <Input value={rule.q ?? ''} onChange={event => set({ q: event.target.value })} />
       </Field>
       <AttributeCriteria rule={rule} onChange={set} />
+      <RuleQualityCriteria rule={rule} onChange={set} />
       <p className={styles.muted}>{words.join(' · ')}</p>
       {preview.data && (
         <p className={styles.muted} role="status">

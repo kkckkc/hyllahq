@@ -11,7 +11,7 @@ import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { isViewable, rootOf } from '../workspace/recordAccess';
 import { type Access, authorize, localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
-import { catalogReach, reachedSearch } from '../entities/searchReach';
+import { asksUnreadableLocale, catalogReach, reachedSearch } from '../entities/searchReach';
 import { mustPropose } from '../changePolicy/changePolicyService';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
@@ -587,6 +587,9 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       await requireRule(context.db, input.workspace, input.rule);
       const access = context.event.context.access!;
+      if (asksUnreadableLocale(access, input.rule)) {
+        throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+      }
       const { items, total } = await context.db.entities.searchEntities(input.workspace, {
         ...(await reachedSearch(context.db, access, input.workspace, input.rule)),
         limit: 10,
