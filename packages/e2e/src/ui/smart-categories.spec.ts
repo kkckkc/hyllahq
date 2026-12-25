@@ -396,3 +396,87 @@ test('changes a category in dialogs that open in their first field', async ({ pa
   await manual.click();
   await expect(criteria.getByRole('region', { name: 'Rules' })).toBeHidden();
 });
+
+test('starts the rules from the record list, and sets exceptions up front', async ({ page }) => {
+  const unique = Date.now();
+  const base = '/api/workspaces/default';
+  const tree = `copied_${unique}`;
+  const label = `Copied ${unique}`;
+  const kept = `Jacket ${unique} kept`;
+  const dropped = `Jacket ${unique} dropped`;
+  const pinned = `Boots ${unique}`;
+  const response = await page.request.post(`${base}/category-trees`, {
+    data: { code: tree, label: tree, kind: 'channel' }
+  });
+  await expect(response).toBeOK();
+
+  const openDialog = async () => {
+    await page.goto(`/default/category-trees/${tree}`);
+    await page.getByRole('button', { name: 'New category' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New category' });
+    await dialog.getByRole('radio', { name: /Smart/ }).click();
+    return dialog;
+  };
+  const copyName = 'Copy filters from the product list';
+
+  // Nothing to copy before a list was visited
+  const early = await openDialog();
+  await expect(early.getByRole('button', { name: copyName })).toBeDisabled();
+  await expect(early.getByText('Filter the product list first')).toBeVisible();
+
+  let entityTypeId = '';
+  for (const name of [kept, dropped, pinned]) {
+    await page.goto('/');
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Product', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'New record' }).click();
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Create record' }).click();
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    entityTypeId = new URL(page.url()).pathname.split('/').at(-2)!;
+  }
+  const query = new URLSearchParams({ q: `Jacket ${unique}`, status: 'draft' });
+  await page.goto(`/default/catalog/${entityTypeId}?${query}`);
+  await expect(page.getByRole('link', { name: kept })).toBeVisible();
+
+  const dialog = await openDialog();
+  await dialog.getByLabel('Name', { exact: true }).fill(label);
+  await dialog.getByRole('button', { name: copyName }).click();
+  await expect(dialog.getByText('Copied from the list of Product.')).toBeVisible();
+  const rules = dialog.getByRole('region', { name: 'Rules' });
+  await expect(rules.getByRole('textbox')).toHaveValue(`Jacket ${unique}`);
+  const preview = dialog.getByRole('region', { name: 'Matching products' });
+  await expect(preview.getByText('records match now')).toBeVisible();
+  await expect(preview.getByRole('listitem').filter({ hasText: 'Jacket' })).toHaveCount(2);
+
+  const exceptions = dialog.getByRole('region', { name: 'Exceptions' });
+  const find = exceptions.getByRole('searchbox', { name: 'Find products' });
+  await find.fill(pinned);
+  await exceptions.getByRole('button', { name: `Always include ${pinned}` }).click();
+  await find.press('Enter');
+  await expect(dialog).toBeVisible();
+  await find.fill(dropped);
+  await exceptions.getByRole('button', { name: `Always include ${dropped}` }).click();
+  // The other choice replaces the first
+  await exceptions.getByRole('button', { name: `Never include ${dropped}` }).click();
+  await expect(
+    exceptions.getByRole('list', { name: 'Always include' }).getByRole('listitem')
+  ).toHaveCount(1);
+  await expect(
+    preview.getByText('2 match the rules · 1 added by exception · 1 kept out')
+  ).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Create smart category' }).click();
+  const created = page.getByRole('dialog', { name: 'Category created' });
+  await expect(created.getByText('records in it right now')).toBeVisible();
+  await created.getByRole('button', { name: 'Open category' }).click();
+  const products = page.getByRole('region', { name: 'Products' });
+  const row = (name: string) => products.getByRole('row').filter({ hasText: name });
+  await expect(row(kept)).toContainText('By rule');
+  await expect(row(pinned)).toContainText('Pinned');
+  await expect(row(dropped)).toBeHidden();
+  await products.getByRole('tab', { name: 'Excluded (1)' }).click();
+  await expect(row(dropped)).toContainText('Excluded');
+});

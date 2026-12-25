@@ -3,6 +3,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { shownIdentifier } from '../catalog/shownIdentifier';
 import { statusLabel } from '../catalog/statusLabel';
 import { format, t } from '../i18n/i18n';
+import { type CategoryException, exceptionIds, exceptionsOf } from './CategoryExceptions';
 import styles from './CategoryDialog.module.css';
 import type { RuleDraft } from './ruleDraft';
 import { useRulePreview } from './useRulePreview';
@@ -10,24 +11,45 @@ import { useRulePreview } from './useRulePreview';
 /** What is found of the records the criteria match now: how many, by status, and some of them. */
 export const RuleMatches = ({
   draft,
-  note
+  exceptions = []
 }: {
   draft: RuleDraft;
-  /** How records come and go, and where to add one by hand */
-  note: string;
+  /** The records that are always or never in the category, when they are chosen with the rules */
+  exceptions?: readonly CategoryException[];
 }) => {
-  const { preview, words } = useRulePreview(draft);
+  const { preview, words } = useRulePreview(draft, exceptionsOf(exceptions));
   if (preview.error) return <p role="alert">{errorMessage(preview.error)}</p>;
   if (!preview.data) return <p className={styles.muted}>{t('common.loading')}</p>;
-  const { total, status_counts: counts, sample } = preview.data;
+  const {
+    total,
+    pinned_extra: pinned,
+    excluded_matches: excluded,
+    status_counts: counts,
+    sample
+  } = preview.data;
+  const holds = total + pinned - excluded;
+  const keptOut = new Set(exceptionIds(exceptions, 'exclude'));
   const statuses = entityStatuses.filter(status => counts[status] > 0);
   return (
     <>
       <div>
         <div className={styles.count}>
-          <span className={styles.number}>{format().number(total)}</span>
-          <span role="status">{t('categories.matchesNow', { count: total })}</span>
+          <span className={styles.number}>{format().number(holds)}</span>
+          <span role="status">
+            {exceptions.length > 0
+              ? t('categories.wouldHold', { count: holds })
+              : t('categories.matchesNow', { count: total })}
+          </span>
         </div>
+        {exceptions.length > 0 && (
+          <p className={styles.muted}>
+            {[
+              t('categories.matchRules', { count: total }),
+              t('categories.addedByException', { count: pinned }),
+              t('categories.keptOutByException', { count: excluded })
+            ].join(' · ')}
+          </p>
+        )}
       </div>
       {statuses.length > 0 && (
         <ul className={styles.statuses} aria-label={t('common.status')}>
@@ -57,6 +79,7 @@ export const RuleMatches = ({
                   <span className={styles.details}>
                     {identifier !== name && <span className={styles.mono}>{identifier}</span>}
                     <span className={styles.muted}>{item.family_label}</span>
+                    {keptOut.has(item.id) && <span>{t('categories.neverInclude')}</span>}
                   </span>
                 </li>
               );
@@ -71,7 +94,7 @@ export const RuleMatches = ({
       )}
       <div className={styles.notes}>
         {counts.draft > 0 && <p>{t('categories.matchesDrafts', { count: counts.draft })}</p>}
-        <p className={styles.muted}>{note}</p>
+        <p className={styles.muted}>{t('categories.membershipUpdates')}</p>
       </div>
     </>
   );

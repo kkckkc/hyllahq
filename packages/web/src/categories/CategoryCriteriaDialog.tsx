@@ -68,9 +68,7 @@ export const CategoryCriteriaDialog = ({
             </div>
             <section aria-label={t('categories.matchingProducts')} className={styles.preview}>
               {smart ? (
-                draft.entityTypeId !== '' && (
-                  <RuleMatches draft={draft} note={t('categories.membershipUpdatesExisting')} />
-                )
+                draft.entityTypeId !== '' && <RuleMatches draft={draft} />
               ) : (
                 <div className={styles.empty}>
                   <span className={styles.muted}>{t('categories.manualHolds')}</span>

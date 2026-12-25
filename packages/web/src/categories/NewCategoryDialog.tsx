@@ -1,4 +1,5 @@
-import type { Category } from '@hyllahq/api-types/categoriesContract';
+import type { Category, CategoryRule } from '@hyllahq/api-types/categoriesContract';
+import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
@@ -13,13 +14,16 @@ import { DialogCancel, DialogConfirm, DialogSecondary } from '@hyllahq/component
 import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { useCanSomewhere, useMustPropose } from '../auth/workspaceAccess';
+import { readListFilter } from '../catalog/lastListFilter';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useCodeDraft } from '../lib/CodeField';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { type CategoryException, CategoryExceptions, exceptionsOf } from './CategoryExceptions';
 import { ancestorIds, flattenTree } from './categoryTreeDraft';
 import { categoryMembersQuery, categoryTreesQuery } from './categoryQueries';
 import styles from './CategoryDialog.module.css';
@@ -31,8 +35,9 @@ import {
   ParentField
 } from './CategoryDialogParts';
 import { type Kind, KindPicker } from './KindPicker';
-import { newRuleDraft, type RuleDraft, ruleOf } from './ruleDraft';
+import { draftOf, newRuleDraft, type RuleDraft, ruleOf } from './ruleDraft';
 import { RuleEditor } from './RuleEditor';
+import { ruleFromList } from './ruleFromList';
 import { RuleMatches } from './RuleMatches';
 import { useSave } from './useCategorySave';
 
@@ -47,6 +52,50 @@ const Holds = ({ category }: { category: Category }) => {
     <div className={styles.count}>
       <span className={styles.number}>{format().number(total)}</span>
       <span role="status">{t('categories.holdsNow', { count: total })}</span>
+    </div>
+  );
+};
+
+/** Fills in the rules from the filters of the record list last visited in this tab. */
+const CopyListFilters = ({ onCopy }: { onCopy: (rule: CategoryRule) => void }) => {
+  const workspace = useWorkspaceId();
+  const hintId = useId();
+  const types = useQuery(entityTypesQuery(workspace)).data ?? [];
+  const [listed] = useState(() => readListFilter(workspace));
+  const [copied, setCopied] = useState(false);
+  const type = types.find(candidate => candidate.id === listed?.entityTypeId);
+  const { rule, leftOut } = listed ? ruleFromList(listed) : { rule: null, leftOut: false };
+  const usable = type?.can_be_categorized ? rule : null;
+  const cannotHold = leftOut ? t('categories.copyFiltersLeftOut') : '';
+  const hint =
+    type && !type.can_be_categorized
+      ? t('categories.copyFiltersType', { type: type.label })
+      : !type || !usable
+        ? [t('categories.copyFiltersNone'), cannotHold].filter(Boolean).join(' ')
+        : copied
+          ? [t('categories.copyFiltersDone', { type: type.label }), cannotHold]
+              .filter(Boolean)
+              .join(' ')
+          : '';
+  return (
+    <div className={styles.copy}>
+      <Button
+        variant="outline"
+        tone="neutral"
+        size="sm"
+        disabled={!usable}
+        aria-describedby={hintId}
+        onClick={() => {
+          if (!usable) return;
+          onCopy(usable);
+          setCopied(true);
+        }}
+      >
+        {t('categories.copyFilters')}
+      </Button>
+      <span id={hintId} role="status" className={styles.muted}>
+        {hint}
+      </span>
     </div>
   );
 };
@@ -150,6 +199,12 @@ const NewCategoryForm = ({
   const [changed, setDraft] = useState<RuleDraft | null>(null);
   const draft = changed ?? newRuleDraft(types.find(type => type.can_be_categorized)?.id ?? '');
   const smart = kind === 'smart';
+  // Counts the copies, as the rule editor starts over with the values of each
+  const [copies, setCopies] = useState(0);
+  const [exceptions, setExceptions] = useState<CategoryException[]>([]);
+  // Where every change must be proposed, that is done on the record
+  const mustPropose = useMustPropose().all;
+  const canExcept = useCanSomewhere('data.edit') && !mustPropose;
 
   const parentOptions = flattenTree(categories);
   const byId = new Map(categories.map(category => [category.id, category]));
@@ -168,7 +223,8 @@ const NewCategoryForm = ({
       label,
       parent_id: newParent,
       sort_order: categories.filter(item => item.parent_id === newParent).length,
-      rule: smart ? ruleOf(draft) : null
+      rule: smart ? ruleOf(draft) : null,
+      ...exceptionsOf(smart ? exceptions : [])
     });
   }, onCreated);
 
@@ -213,9 +269,29 @@ const NewCategoryForm = ({
             <KindPicker kind={kind} onChange={setKind} />
 
             {smart ? (
-              <section aria-label={t('categories.rulesHeading')} className={styles.rules}>
-                <RuleEditor draft={draft} onChange={setDraft} />
-              </section>
+              <>
+                <section aria-label={t('categories.rulesHeading')} className={styles.rules}>
+                  <CopyListFilters
+                    onCopy={copied => {
+                      setDraft(draftOf(copied));
+                      setCopies(copies + 1);
+                    }}
+                  />
+                  <RuleEditor
+                    key={copies}
+                    draft={draft}
+                    exceptions={exceptionsOf(exceptions)}
+                    onChange={setDraft}
+                  />
+                </section>
+                {canExcept && (
+                  <CategoryExceptions
+                    exceptions={exceptions}
+                    appliesTo={draft.appliesTo}
+                    onChange={setExceptions}
+                  />
+                )}
+              </>
             ) : (
               <p className={styles.hint}>{t('categories.manualAfterCreate')}</p>
             )}
@@ -224,9 +300,7 @@ const NewCategoryForm = ({
 
           <section aria-label={t('categories.matchingProducts')} className={styles.preview}>
             {smart ? (
-              draft.entityTypeId !== '' && (
-                <RuleMatches draft={draft} note={t('categories.membershipUpdates')} />
-              )
+              draft.entityTypeId !== '' && <RuleMatches draft={draft} exceptions={exceptions} />
             ) : (
               <div className={styles.empty}>
                 <span className={styles.number}>0</span>

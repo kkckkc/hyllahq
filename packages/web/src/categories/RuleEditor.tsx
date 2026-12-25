@@ -34,15 +34,19 @@ import {
   withRow
 } from './ruleDraft';
 import styles from './RuleEditor.module.css';
+import type { RuleExceptions } from './categoryQueries';
 import { RuleRow, rowLabel } from './RuleRow';
 import { useRulePreview } from './useRulePreview';
 
 /** The rule of a smart category: what it includes, a row per rule, and a menu to add one. */
 export const RuleEditor = ({
   draft,
+  exceptions,
   onChange
 }: {
   draft: RuleDraft;
+  /** The exceptions that a preview shown by the caller counts, so that both ask for the same */
+  exceptions?: RuleExceptions;
   onChange: (draft: RuleDraft) => void;
 }) => {
   const workspace = useWorkspaceId();
@@ -60,7 +64,7 @@ export const RuleEditor = ({
   const catalogs = useQuery(catalogsQuery(workspace)).data ?? [];
   const channels = useQuery(channelsQuery(workspace)).data ?? [];
   const locales = useQuery(localesQuery(workspace)).data ?? [];
-  const { counts } = useRulePreview(draft);
+  const { counts } = useRulePreview(draft, exceptions);
 
   const type = types.find(candidate => candidate.id === draft.entityTypeId);
   const variants = draft.appliesTo === 'variants';

@@ -106,15 +106,22 @@ export const channelMappingsQuery = (workspace: string, id: string) =>
     staleTime: 0
   });
 
-/** How many records the rule matches now, some of them, and how many each condition matches alone. */
+/** Records in or kept out of a smart category whatever its rule says. */
+export type RuleExceptions = { pinned_ids: string[]; excluded_ids: string[] };
+
+/**
+ * How many records the rule matches now, some of them, how many each condition matches alone, and
+ * what the exceptions change.
+ */
 export const rulePreviewQuery = (
   workspace: string,
   rule: CategoryRule,
-  conditions: CategoryCriteria[]
+  conditions: CategoryCriteria[],
+  exceptions: RuleExceptions = { pinned_ids: [], excluded_ids: [] }
 ) =>
   queryOptions({
-    queryKey: ['categories', 'rulePreview', workspace, rule, conditions],
-    queryFn: () => api.categories.previewRule({ workspace, rule, conditions }),
+    queryKey: ['categories', 'rulePreview', workspace, rule, conditions, exceptions],
+    queryFn: () => api.categories.previewRule({ workspace, rule, conditions, ...exceptions }),
     enabled: rule.entity_type_id !== ''
   });
 
