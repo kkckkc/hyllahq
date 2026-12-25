@@ -1,6 +1,6 @@
 import type { TypeAssetRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import type { AssetRole } from '@hyllahq/api-types/assetLinksContract';
-import { ASSET_KINDS, type AssetKind } from '@hyllahq/api-types/assetsContract';
+import { ASSET_KINDS } from '@hyllahq/api-types/assetsContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Table,
@@ -10,16 +10,10 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
+import { assetKindTitle } from '../assets/assetKindTitle';
 import { t } from '../i18n/i18n';
 import styles from './EntityTypesPage.module.css';
 import { acceptsKind, toggleRoleKind } from './typeAssetRolesDraft';
-
-const kindTitle = (kind: AssetKind) =>
-  kind === 'image'
-    ? t('assets.images')
-    : kind === 'video'
-      ? t('common.video')
-      : t('common.documents');
 
 /**
  * Which asset roles records of a type accept, each with the kinds of asset it is accepted with.
@@ -43,7 +37,7 @@ export const AssetRolesEditor = ({
           <TableHead>{t('common.role')}</TableHead>
           {ASSET_KINDS.map(kind => (
             <TableHead key={kind} className={styles.channelColumn}>
-              {kindTitle(kind)}
+              {assetKindTitle(kind)}
             </TableHead>
           ))}
         </TableRow>
@@ -64,7 +58,7 @@ export const AssetRolesEditor = ({
                   <Checkbox
                     aria-label={t('entities.acceptsKindInRole', {
                       role: role.label,
-                      kind: kindTitle(kind)
+                      kind: assetKindTitle(kind)
                     })}
                     checked={acceptsKind(value, role, kind)}
                     disabled={!editable}

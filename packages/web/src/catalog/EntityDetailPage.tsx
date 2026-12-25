@@ -583,7 +583,13 @@ export const EntityDetailPage = ({
   // flows down from above is listed in a table
   const levels = definition?.levels;
   const familyAttributes = useMemo(
-    () => groupAttributes(family.data?.attribute_ids ?? [], readableAttributes, groups.data ?? []),
+    () =>
+      groupAttributes(
+        family.data?.attribute_ids ?? [],
+        readableAttributes,
+        groups.data ?? [],
+        family.data?.group_ids ?? []
+      ),
     [family.data, readableAttributes, groups.data]
   );
   const sections = useMemo(
@@ -1153,6 +1159,7 @@ export const EntityDetailPage = ({
             <HistoryPanel
               entityTypeId={entityTypeId}
               entityId={entityId}
+              groupOrder={family.data?.group_ids ?? []}
               canEdit={canEdit}
               openVersion={version}
             />
@@ -1205,6 +1212,7 @@ export const EntityDetailPage = ({
               tree={tree.data}
               definition={definition}
               attributes={attributes.data ?? []}
+              groupOrder={family.data?.group_ids ?? []}
               canEdit={canEdit}
               locale={locale ?? ''}
               scope={scope}

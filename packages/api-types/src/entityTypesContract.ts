@@ -4,7 +4,7 @@ import { typeAssetRolesSchema } from './allowedAssetRoles';
 import { entityTypeIconSchema } from './entityTypeIcons';
 import { identifierTypeSchema, primaryIdentifierSchema } from './identifierTypes';
 import { criterionInputSchema } from './qualityContract';
-import { documentRequirementSchema, requirementSchema } from './requirementsContract';
+import { assetRequirementSchema, requirementSchema } from './requirementsContract';
 import { z } from 'zod';
 
 const simpleCode = '[a-z][a-z0-9_]*';
@@ -33,7 +33,9 @@ const entityTypeSchema = z.object({
   label: z.string(),
   icon: entityTypeIconSchema.nullable().describe('Navigation icon; null uses the default icon'),
   plugin: z.string().nullable().describe('The plugin that owns the type; null for your own types'),
-  base_group_ids: z.array(z.string()).describe('Groups every family of the type includes'),
+  base_group_ids: z
+    .array(z.string())
+    .describe('Groups every family of the type includes, in the order records show them'),
   hidden_attribute_ids: z
     .array(z.string())
     .describe(
@@ -78,7 +80,9 @@ const familySchema = z.object({
   code: familyCodeSchema,
   label: z.string(),
   is_default: z.boolean(),
-  group_ids: z.array(z.string()).describe('Groups added by the family, besides the base groups'),
+  group_ids: z
+    .array(z.string())
+    .describe('Groups added by the family, shown after the base groups in this order'),
   hidden_attribute_ids: z
     .array(z.string())
     .describe(
@@ -106,7 +110,10 @@ const createTypeSchema = z.object({
   code: entityTypeCodeSchema,
   label,
   icon: entityTypeIconSchema.nullable().optional(),
-  base_group_ids: z.array(z.string()).default([]),
+  base_group_ids: z
+    .array(z.string())
+    .default([])
+    .describe('Groups every family of the type includes, in the order records show them'),
   asset_roles: typeAssetRolesSchema
     .default([])
     .describe(
@@ -120,7 +127,10 @@ const createTypeSchema = z.object({
 const updateTypeSchema = z.object({
   label: label.optional(),
   icon: entityTypeIconSchema.nullable().optional().describe('Use null to reset the icon'),
-  base_group_ids: z.array(z.string()).optional(),
+  base_group_ids: z
+    .array(z.string())
+    .optional()
+    .describe('Groups every family of the type includes, in the order records show them'),
   asset_roles: typeAssetRolesSchema
     .optional()
     .describe(
@@ -157,7 +167,7 @@ export const entityTypeDraftsContract = {
             })
           ]),
           requirements: z.array(requirementSchema).optional(),
-          document_requirements: z.array(documentRequirementSchema).optional(),
+          asset_requirements: z.array(assetRequirementSchema).optional(),
           hidden_attribute_ids: z.array(z.string()).optional(),
           title_attribute_id: z.string().nullable().optional(),
           primary_identifier: primaryIdentifierSchema.nullable().optional(),

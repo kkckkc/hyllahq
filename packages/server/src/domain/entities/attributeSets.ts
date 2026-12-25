@@ -30,17 +30,25 @@ export const loadAttributeSetModel = async (
   return { typeLinks, familyLinks, hidden, familyHidden, memberships };
 };
 
+const groupsOf = (links: readonly GroupLinkDb[], ownerId: string | null) =>
+  links.filter(link => link.owner_id === ownerId).map(link => link.group_id);
+
+/** The groups of a family in the order they are shown: the type's, then its own, each once. */
+export const groupIdsOf = (
+  { typeLinks, familyLinks }: AttributeSetModel,
+  entityTypeId: string,
+  familyId: string | null
+) => [...new Set([...groupsOf(typeLinks, entityTypeId), ...groupsOf(familyLinks, familyId)])];
+
 /** The attributes of a family of the type, or without a family those of the type's base groups. */
 export const attributeIdsOf = (
   { typeLinks, familyLinks, hidden, familyHidden, memberships }: AttributeSetModel,
   entityTypeId: string,
   familyId: string | null
 ) => {
-  const own = (links: readonly GroupLinkDb[], id: string | null) =>
-    links.filter(link => link.owner_id === id).map(link => link.group_id);
   return effectiveAttributeIds(
-    own(typeLinks, entityTypeId),
-    own(familyLinks, familyId),
+    groupsOf(typeLinks, entityTypeId),
+    groupsOf(familyLinks, familyId),
     memberships,
     [
       ...hidden.filter(row => row.entity_type_id === entityTypeId),

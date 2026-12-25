@@ -3,6 +3,12 @@ import type { Translation } from '../translation';
 
 export const entities: Translation<typeof en.entities> = {
   selectAttributeGroups: 'Välj attributgrupper',
+  groupOrder: 'Gruppernas ordning',
+  groupOrderHint:
+    'Poster visar grupperna i den här ordningen, följda av dem som familjen lägger till.',
+  moveGroupUp: 'Flytta upp {{group}}',
+  moveGroupDown: 'Flytta ned {{group}}',
+  groupMoved: '{{group}} flyttades till plats {{position}} av {{total}}',
   recordDisplay: 'Visning av poster',
   tabGeneral: 'Allmänt',
   createEntityType: 'Skapa entitetstyp',
@@ -68,12 +74,18 @@ export const entities: Translation<typeof en.entities> = {
   root: 'Rot',
   noAttributeGroupsYet: 'Inga attributgrupper ännu.',
   noChannelsYet: 'Inga kanaler ännu.',
-  requiredDocuments: 'Obligatoriska dokument',
-  requiredDocumentsHint:
-    'Certifikat, provrapporter och andra dokument som en post måste ha, giltiga och inte utgångna, för att vara redo för en kanal. En post utan dokument hålls tillbaka från kanalen.',
-  documentRole: 'Dokument',
-  noDocumentRolesYet: 'Ingen tillgångsroll tar dokument ännu.',
-  documentRequiredIn: '{{role}} är obligatoriskt i {{channel}}',
+  requiredAssets: 'Obligatoriska resurser',
+  requiredAssetsHint:
+    'De bilder, videor och dokument som en post måste ha för varje kanal, länkade och med rättigheter som inte har gått ut. Ett krav som blockerar håller tillbaka posten från kanalen. De andra räknas bara in i kvalitetskriteriet ”Obligatoriska resurser”.',
+  assetRequiredIn: '{{role}} är obligatoriskt i {{channel}}',
+  assetSettingOf: '{{name}}: {{setting}}',
+  assetMinimum: 'Minst {{count}}',
+  assetMinimumLabel: 'Minst',
+  assetBlocks: 'Blockerar',
+  assetQualityOnly: 'Endast kvalitet',
+  assetBlocking: 'Blockera kanalen',
+  assetBlockingHint: 'Av räknas kravet bara in i kvaliteten.',
+  assetInheritedHint: 'Entitetstypen kräver detta. En familj kan bara kräva mer.',
   shown: 'Visas',
   isShown: '{{attribute}} visas',
   required: 'Obligatoriskt',
@@ -127,7 +139,7 @@ export const entities: Translation<typeof en.entities> = {
     'De länkades innan typen slutade ta dem i rollen. De används fortfarande. Öppna posten för att flytta dem eller ta bort länken.',
   linkedAsset: 'Resurs',
   linksOutOfReach: 'På den här sidan finns {{count}} till på poster som du inte har åtkomst till',
-  noDocumentRolesAccepted: 'Typen tar ingen resursroll för dokument.',
+  noAssetRolesAccepted: 'Typen tar inga resursroller.',
   savedWithNotes: 'Entitetstypen är sparad',
   identifierTypes: 'Identifierartyper',
   identifierTypesHint:

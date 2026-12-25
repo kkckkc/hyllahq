@@ -685,6 +685,10 @@ The title of a record is its first text value, key attributes first. An entity t
 whose value then comes before the others: a text attribute that applies to the whole type, with or without
 locales and channels. It is set with `PUT .../entity-types/{id}/title-attribute`, also for the types of plugins.
 
+The order of `base_group_ids` is the order in which records of the type show the groups. The groups a family adds
+come after them, in the order of its `group_ids`; `GET .../families/{id}/effective` lists them all in `group_ids`.
+For the types of plugins, the plugin decides the order.
+
 An entity type can hide attributes of its groups with `PUT .../entity-types/{id}/hidden-attributes`. Its records
 do not have them, in any family; stored values are kept as dormant values and return when the attribute is shown
 again. An attribute that is required, names or identifies the records, or is used in variant levels cannot be

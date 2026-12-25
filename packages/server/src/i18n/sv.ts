@@ -109,6 +109,19 @@ export const sv: Translation<typeof en> = {
     rightsExpired: 'Rättigheterna till {{asset}} har gått ut',
     rightsExpiredBody:
       'Sista användningsdag var {{date}}. Resursen hålls tillbaka från leverans till kanalerna.',
+    assetMissing: '{{record}} har för få resurser i {{role}} för {{channel}}',
+    assetMissingImages_one:
+      '{{found, num}} av {{count, num}} obligatorisk bild kan skickas. Posten hålls tillbaka från kanalen tills den är länkad.',
+    assetMissingImages_other:
+      '{{found, num}} av {{count, num}} obligatoriska bilder kan skickas. Posten hålls tillbaka från kanalen tills det finns tillräckligt många.',
+    assetMissingVideos_one:
+      '{{found, num}} av {{count, num}} obligatorisk video kan skickas. Posten hålls tillbaka från kanalen tills den är länkad.',
+    assetMissingVideos_other:
+      '{{found, num}} av {{count, num}} obligatoriska videor kan skickas. Posten hålls tillbaka från kanalen tills det finns tillräckligt många.',
+    assetMissingDocuments_one:
+      '{{found, num}} av {{count, num}} obligatoriskt dokument kan skickas. Posten hålls tillbaka från kanalen tills det är länkat.',
+    assetMissingDocuments_other:
+      '{{found, num}} av {{count, num}} obligatoriska dokument kan skickas. Posten hålls tillbaka från kanalen tills det finns tillräckligt många.',
     documentMissing: '{{record}} saknar {{role}} för {{channel}}',
     documentMissingBody: 'Posten hålls tillbaka från kanalen tills dokumentet är länkat.',
     documentExpiresToday: '{{role}} för {{record}} går ut i dag',

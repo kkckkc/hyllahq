@@ -10,6 +10,8 @@ import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { useQuickSearch } from '../search/quickSearchQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import type { RuleExceptions } from './categoryQueries';
+import type { RuleDraft } from './ruleDraft';
 import styles from './CategoryExceptions.module.css';
 
 type Kind = 'pin' | 'exclude';
@@ -20,15 +22,24 @@ export type CategoryException = { id: string; title: string; kind: Kind };
 export const exceptionIds = (exceptions: readonly CategoryException[], kind: Kind) =>
   exceptions.filter(one => one.kind === kind).map(one => one.id);
 
+/** The exceptions as the API takes them. */
+export const exceptionsOf = (exceptions: readonly CategoryException[]): RuleExceptions => ({
+  pinned_ids: exceptionIds(exceptions, 'pin'),
+  excluded_ids: exceptionIds(exceptions, 'exclude')
+});
+
 const identifierOf = ({ id, identifier, title }: QuickSearchItem) =>
   shownIdentifier({ id, ...(identifier === undefined ? {} : { identifier }) }, title);
 
 /** Finds records to always include in a smart category, or never. */
 export const CategoryExceptions = ({
   exceptions,
+  appliesTo,
   onChange
 }: {
   exceptions: readonly CategoryException[];
+  /** What the rules match, which is what there is to keep out */
+  appliesTo: RuleDraft['appliesTo'];
   onChange: (exceptions: CategoryException[]) => void;
 }) => {
   const workspace = useWorkspaceId();
@@ -91,8 +102,10 @@ export const CategoryExceptions = ({
                 </span>
                 <span className={styles.choices}>
                   {kinds
-                    // Rules match whole products, so there is no variant to keep out
-                    .filter(({ kind }) => kind === 'pin' || !item.variant)
+                    // Rules match either whole products or variants, so only those can be kept out
+                    .filter(
+                      ({ kind }) => kind === 'pin' || item.variant === (appliesTo === 'variants')
+                    )
                     .map(({ kind, title, nameFor }) => (
                       <Button
                         key={kind}

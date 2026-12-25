@@ -1,4 +1,4 @@
-import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
+import type { CategoryCriteria, CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 
@@ -106,18 +106,22 @@ export const channelMappingsQuery = (workspace: string, id: string) =>
     staleTime: 0
   });
 
-/** How many records the criteria match now, and some of them, and what exceptions change. */
+/** Records in or kept out of a smart category whatever its rule says. */
+export type RuleExceptions = { pinned_ids: string[]; excluded_ids: string[] };
+
+/**
+ * How many records the rule matches now, some of them, how many each condition matches alone, and
+ * what the exceptions change.
+ */
 export const rulePreviewQuery = (
   workspace: string,
   rule: CategoryRule,
-  exceptions: { pinned_ids: string[]; excluded_ids: string[] } = {
-    pinned_ids: [],
-    excluded_ids: []
-  }
+  conditions: CategoryCriteria[],
+  exceptions: RuleExceptions = { pinned_ids: [], excluded_ids: [] }
 ) =>
   queryOptions({
-    queryKey: ['categories', 'rulePreview', workspace, rule, exceptions],
-    queryFn: () => api.categories.previewRule({ workspace, rule, ...exceptions }),
+    queryKey: ['categories', 'rulePreview', workspace, rule, conditions, exceptions],
+    queryFn: () => api.categories.previewRule({ workspace, rule, conditions, ...exceptions }),
     enabled: rule.entity_type_id !== ''
   });
 

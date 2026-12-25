@@ -27,7 +27,13 @@ import { toEntity } from '../entities/entitiesOrpc';
 import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { categoryPaths } from './categoryPaths';
 import { placementRefusal } from './categorizable';
-import { changeOverride, reasonOf, reconcileCategory, settleMembership } from './smartCategories';
+import {
+  changeOverride,
+  filterOfRule,
+  reasonOf,
+  reconcileCategory,
+  settleMembership
+} from './smartCategories';
 import { placeAmong, wouldCreateCycle } from './categoryTree';
 import type { CategoryDb, CategoryTreeDb } from './db/categoriesDatabase';
 
@@ -655,18 +661,44 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       await requireRule(context.db, input.workspace, input.rule);
       const access = context.event.context.access!;
-      if (asksUnreadableLocale(access, input.rule)) {
+      const asked = [input.rule, ...(input.rule.any_of ?? []), ...input.conditions];
+      if (asked.some(criteria => asksUnreadableLocale(access, criteria))) {
         throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
       }
       const { entities } = context.db;
       const { status } = input.rule;
-      const reached = await reachedSearch(context.db, access, input.workspace, input.rule);
+      const filter = filterOfRule(input.rule);
+      const reached = await reachedSearch(context.db, access, input.workspace, filter);
       const { items, total } = await entities.searchEntities(input.workspace, {
         ...reached,
         limit: RULE_PREVIEW_SAMPLE,
         offset: 0
       });
-      const [facets, identifiers] = await Promise.all([
+      const { in_catalogs, signal_reach, value_reach, entity_type_id } = reached;
+      const alone = { in_catalogs, signal_reach, value_reach, entity_type_id, level: filter.level };
+      // A variant is named by the root of its tree, as on the page of the category
+      const roots = new Map(
+        await Promise.all(
+          items
+            .filter(({ entity }) => entity.parent_id !== null)
+            .map(async ({ entity }) => [entity.id, (await rootOf(context.db, entity)).id] as const)
+        )
+      );
+      const [conditionCounts, rootTitles, facets, identifiers] = await Promise.all([
+        Promise.all(
+          input.conditions.map(
+            async condition =>
+              (
+                await entities.searchEntities(input.workspace, {
+                  ...condition,
+                  ...alone,
+                  limit: 1,
+                  offset: 0
+                })
+              ).total
+          )
+        ),
+        entities.entityTitles(input.workspace, [...new Set(roots.values())], reached),
         // The facet leaves out the status the criteria ask for, which every match then has
         status === undefined
           ? entities.countFacets(input.workspace, reached, ['status'])
@@ -697,6 +729,7 @@ const router = base.router({
         total,
         pinned_extra: pinned.length - pinnedMatches.length,
         excluded_matches: excludedMatches.length,
+        condition_counts: conditionCounts,
         status_counts: {
           draft: countOf('draft'),
           active: countOf('active'),
@@ -704,7 +737,7 @@ const router = base.router({
         },
         sample: items.map(({ entity, title, family_label }) => ({
           id: entity.id,
-          title,
+          title: roots.has(entity.id) ? (rootTitles.get(roots.get(entity.id)!) ?? title) : title,
           ...(identifiers.has(entity.id) ? { identifier: identifiers.get(entity.id) } : {}),
           family_label
         }))

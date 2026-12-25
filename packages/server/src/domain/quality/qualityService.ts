@@ -1,5 +1,6 @@
 import { scopeKey, type ValueScope } from '../values/valueScope';
 import { createHash } from 'node:crypto';
+import { dateOf } from '@hyllahq/api-types/assetRights';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { countWords, qualityScore } from '@hyllahq/api-types/quality';
 import type { DatabaseAdapter } from '../../db/database';
@@ -15,6 +16,7 @@ import {
 } from '../completeness/completenessService';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { attributeIdsOf } from '../entities/attributeSets';
+import { assetEntriesOf, assetStatus, requiredAssets } from '../readiness/assetRequirements';
 import { brokenRules } from '../validation/valueIssues';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { isOutdated } from '../values/valueService';
@@ -222,6 +224,32 @@ export const evaluateEntity = async (
             );
             const passed = new Set(images.map(a => a.asset_id)).size >= (config['min'] as number);
             return { status: 'evaluated', fraction: passed ? 1 : 0, attribute_ids: [] };
+          }
+          case 'asset_requirements': {
+            const required = requiredAssets(
+              context.completeness.assetRequirements,
+              entity,
+              channel.code
+            );
+            if (required.length === 0) return unjudged('not_applicable');
+            const { entries } = await loadChannelDelivery(
+              db,
+              workspaceId,
+              entity.id,
+              channel.code,
+              locale
+            );
+            const assets = assetEntriesOf(entries);
+            const today = dateOf(new Date());
+            const met = required.filter(requirement => {
+              const { status } = assetStatus(assets, requirement, today);
+              return status === 'ok' || status === 'expiring';
+            });
+            return {
+              status: 'evaluated',
+              fraction: met.length / required.length,
+              attribute_ids: []
+            };
           }
           case 'spelling': {
             const wanted = config['attribute_ids'] as string[];

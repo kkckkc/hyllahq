@@ -24,41 +24,37 @@ import { useCanSomewhere, useMustPropose } from '../auth/workspaceAccess';
 import { readListFilter } from '../catalog/lastListFilter';
 import { shownIdentifier } from '../catalog/shownIdentifier';
 import { statusLabel } from '../catalog/statusLabel';
-import { criteriaWords } from '../criteria/criteriaWords';
-import { useCriteriaNames } from '../criteria/useCriteriaNames';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useCodeDraft } from '../lib/CodeField';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { type CategoryException, CategoryExceptions, exceptionIds } from './CategoryExceptions';
-import { cleanRule } from './cleanRule';
+import {
+  type CategoryException,
+  CategoryExceptions,
+  exceptionIds,
+  exceptionsOf
+} from './CategoryExceptions';
 import { ancestorIds, flattenTree } from './categoryTreeDraft';
-import { categoryMembersQuery, categoryTreesQuery, rulePreviewQuery } from './categoryQueries';
+import { categoryMembersQuery, categoryTreesQuery } from './categoryQueries';
 import styles from './NewCategoryDialog.module.css';
+import { draftOf, newRuleDraft, type RuleDraft, ruleOf } from './ruleDraft';
 import { RuleEditor } from './RuleEditor';
 import { ruleFromList } from './ruleFromList';
 import { useSave } from './useCategorySave';
+import { useRulePreview } from './useRulePreview';
 
 type Kind = 'manual' | 'smart';
 
 /** What is found of the records the criteria match now: how many, by status, and some of them. */
 const Matches = ({
-  rule,
+  draft,
   exceptions
 }: {
-  rule: CategoryRule;
+  draft: RuleDraft;
   exceptions: readonly CategoryException[];
 }) => {
-  const workspace = useWorkspaceId();
-  const cleaned = cleanRule(rule);
-  const preview = useQuery(
-    rulePreviewQuery(workspace, cleaned, {
-      pinned_ids: exceptionIds(exceptions, 'pin'),
-      excluded_ids: exceptionIds(exceptions, 'exclude')
-    })
-  );
-  const words = criteriaWords(cleaned, useCriteriaNames(cleaned));
+  const { preview, words } = useRulePreview(draft, exceptionsOf(exceptions));
   if (preview.error) return <p role="alert">{errorMessage(preview.error)}</p>;
   if (!preview.data) return <p className={styles.muted}>{t('common.loading')}</p>;
   const {
@@ -299,10 +295,8 @@ const NewCategoryForm = ({
   const [editingCode, setEditingCode] = useState(false);
   const { code, setCode } = useCodeDraft(label);
   const [kind, setKind] = useState<Kind>('manual');
-  const [draft, setDraft] = useState<CategoryRule | null>(null);
-  const rule: CategoryRule = draft ?? {
-    entity_type_id: types.find(type => type.can_be_categorized)?.id ?? ''
-  };
+  const [changed, setDraft] = useState<RuleDraft | null>(null);
+  const draft = changed ?? newRuleDraft(types.find(type => type.can_be_categorized)?.id ?? '');
   const smart = kind === 'smart';
   // Counts the copies, as the rule editor starts over with the values of each
   const [copies, setCopies] = useState(0);
@@ -328,9 +322,8 @@ const NewCategoryForm = ({
       label,
       parent_id: newParent,
       sort_order: categories.filter(item => item.parent_id === newParent).length,
-      rule: smart ? cleanRule(rule) : null,
-      pinned_ids: smart ? exceptionIds(exceptions, 'pin') : [],
-      excluded_ids: smart ? exceptionIds(exceptions, 'exclude') : []
+      rule: smart ? ruleOf(draft) : null,
+      ...exceptionsOf(smart ? exceptions : [])
     });
   }, onCreated);
 
@@ -466,14 +459,24 @@ const NewCategoryForm = ({
                 <section aria-label={t('categories.rulesHeading')} className={styles.rules}>
                   <CopyListFilters
                     onCopy={copied => {
-                      setDraft(copied);
+                      setDraft(draftOf(copied));
                       setCopies(copies + 1);
                     }}
                   />
-                  <RuleEditor key={copies} rule={rule} onChange={setDraft} showPreview={false} />
+                  <RuleEditor
+                    key={copies}
+                    draft={draft}
+                    exceptions={exceptionsOf(exceptions)}
+                    onChange={setDraft}
+                    showPreview={false}
+                  />
                 </section>
                 {canExcept && (
-                  <CategoryExceptions exceptions={exceptions} onChange={setExceptions} />
+                  <CategoryExceptions
+                    exceptions={exceptions}
+                    appliesTo={draft.appliesTo}
+                    onChange={setExceptions}
+                  />
                 )}
               </>
             ) : (
@@ -488,7 +491,7 @@ const NewCategoryForm = ({
 
           <section aria-label={t('categories.matchingProducts')} className={styles.preview}>
             {smart ? (
-              rule.entity_type_id !== '' && <Matches rule={rule} exceptions={exceptions} />
+              draft.entityTypeId !== '' && <Matches draft={draft} exceptions={exceptions} />
             ) : (
               <div className={styles.empty}>
                 <span className={styles.number}>0</span>
@@ -509,7 +512,7 @@ const NewCategoryForm = ({
               save.isPending ||
               label.trim() === '' ||
               code === '' ||
-              (smart && rule.entity_type_id === '')
+              (smart && draft.entityTypeId === '')
             }
           >
             {smart ? t('categories.createSmart') : t('common.create')}

@@ -7,6 +7,7 @@ export const notifications: Translation<typeof en.notifications> = {
   noNotifications: 'Inga aviseringar.',
   notifications: 'Aviseringar',
   showTheDocuments: 'Visa dokumenten',
+  showTheAssets: 'Visa resurserna',
   showInTheAssetLibrary: 'Visa i resursbiblioteket',
   showInChanges: 'Visa i Ändringar',
   showTheChanges: 'Visa ändringarna',

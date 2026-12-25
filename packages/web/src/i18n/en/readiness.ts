@@ -45,6 +45,11 @@ export const readiness = {
   documentMissingDetail: 'The record is held back from the channel until a document is linked.',
   documentExpiredDetail: 'The last day of use was {{date}}. Link a valid document to release it.',
   documentExpiringDetail: 'The last day of use is {{date}}. Link a new document before then.',
+  assetsMissing: '{{role}}: {{found}} of {{required}} required',
+  assetMissingDetail:
+    'The record is held back from the channel until enough assets in the role are linked.',
+  assetExpiredDetail: 'The last day of use was {{date}}. Link a valid asset to release it.',
+  assetExpiringDetail: 'The last day of use is {{date}}. Link a new asset before then.',
   sourceDocuments: 'Documents',
   archivedComponent: 'Holds {{title}}, which is archived',
   archivedComponentUntitled: 'an archived record',

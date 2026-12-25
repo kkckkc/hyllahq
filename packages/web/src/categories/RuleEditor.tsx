@@ -1,233 +1,64 @@
-import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
-import { Field, FieldLabel } from '@hyllahq/components/Field';
-import { Input } from '@hyllahq/components/Input';
-import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
+import { Button } from '@hyllahq/components/Button';
+import { PlusIcon } from '@hyllahq/components/icons';
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuTrigger
+} from '@hyllahq/components/Menu';
 import { useQuery } from '@tanstack/react-query';
-import { attributesQuery } from '../attributes/attributeQueries';
-import { facetAttributesOf, Options, Range } from '../catalog/FacetPanel';
-import { withAttributeFilter } from '../catalog/facetFilters';
+import { useId, useRef } from 'react';
+import { flushSync } from 'react-dom';
+import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
+import { facetAttributesOf } from '../catalog/FacetPanel';
 import { catalogsQuery } from '../catalogs/catalogQueries';
+import { channelsQuery } from '../channels/channelQueries';
 import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
+import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { criteriaWords } from '../criteria/criteriaWords';
-import { useCriteriaNames } from '../criteria/useCriteriaNames';
-import { cleanRule } from './cleanRule';
-import { rulePreviewQuery } from './categoryQueries';
-import { RuleQualityCriteria } from './RuleQualityCriteria';
-import styles from './CategoryTreesPage.module.css';
+import {
+  canAdd,
+  canMatchAll,
+  finishedRows,
+  MAX_RULE_ROWS,
+  mergeCriteria,
+  nextKey,
+  type RowKind,
+  type RuleDraft,
+  withCriteria,
+  withEntityType,
+  withoutRow,
+  withRow
+} from './ruleDraft';
+import styles from './RuleEditor.module.css';
+import type { RuleExceptions } from './categoryQueries';
+import { RuleRow, rowLabel } from './RuleRow';
+import { useRulePreview } from './useRulePreview';
 
-/** The values an attribute must hold, for the attributes of the record type. */
-const AttributeCriteria = ({
-  rule,
-  onChange
-}: {
-  rule: CategoryRule;
-  onChange: (change: Partial<CategoryRule>) => void;
-}) => {
-  const workspace = useWorkspaceId();
-  const types = useQuery(entityTypesQuery(workspace)).data ?? [];
-  const families = useQuery({
-    ...familiesQuery(workspace, rule.entity_type_id),
-    enabled: rule.entity_type_id !== ''
-  }).data;
-  const attributes = useQuery(attributesQuery(workspace)).data ?? [];
-  const type = types.find(candidate => candidate.id === rule.entity_type_id);
-  if (!type || !families) return null;
-  const candidates = facetAttributesOf(attributes, type, families, rule.family_ids);
-  const filters = rule.attribute_filters ?? [];
-  const chosen = filters.flatMap(filter => {
-    const attribute = attributes.find(candidate => candidate.id === filter.attribute_id);
-    return attribute ? [{ filter, attribute }] : [];
-  });
-  const facet = {
-    entityTypeId: rule.entity_type_id,
-    filter: (({ entity_type_id: _, ...rest }) => rest)(cleanRule(rule))
-  };
-  const replace = (attributeId: string, next: Parameters<typeof withAttributeFilter>[2]) =>
-    onChange({ attribute_filters: withAttributeFilter(filters, attributeId, next) });
-  const remove = (attributeId: string) =>
-    onChange({ attribute_filters: filters.filter(one => one.attribute_id !== attributeId) });
-  const unused = candidates.filter(
-    candidate => !filters.some(filter => filter.attribute_id === candidate.id)
-  );
-
-  return (
-    <Field>
-      <FieldLabel>{t('categories.ruleAttributes')}</FieldLabel>
-      {chosen.map(({ filter, attribute }) => (
-        <div key={attribute.id}>
-          <label className={styles.inline}>
-            <strong>{attribute.label}</strong>
-            <button
-              type="button"
-              aria-label={t('categories.ruleRemoveAttribute', { attribute: attribute.label })}
-              onClick={() => remove(attribute.id)}
-            >
-              ×
-            </button>
-          </label>
-          {candidates.find(candidate => candidate.id === attribute.id) &&
-          findAttributeType(attribute.type)?.filter === 'range' ? (
-            <Range
-              attribute={attribute}
-              min={filter.min}
-              max={filter.max}
-              onChange={range => replace(attribute.id, range)}
-            />
-          ) : (
-            <Options
-              {...facet}
-              attribute={attribute}
-              chosen={filter.values ?? []}
-              onChange={values => replace(attribute.id, { values })}
-            />
-          )}
-        </div>
-      ))}
-      {unused.length > 0 && (
-        <select
-          className={styles.select}
-          value=""
-          onChange={event => {
-            const attribute = candidates.find(candidate => candidate.id === event.target.value);
-            if (!attribute) return;
-            // A criterion without values yet is kept until they are given, as a placeholder
-            onChange({
-              attribute_filters: [
-                ...filters,
-                findAttributeType(attribute.type)?.filter === 'range'
-                  ? { attribute_id: attribute.id, min: '' }
-                  : { attribute_id: attribute.id, values: [] }
-              ] as CategoryRule['attribute_filters']
-            });
-          }}
-        >
-          <option value="">{t('categories.ruleAddAttribute')}</option>
-          {unused.map(candidate => (
-            <option key={candidate.id} value={candidate.id}>
-              {candidate.label}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
-  );
-};
-
-/** How many of the matches are listed below the criteria. */
+/** How many of the matches are listed below the rules. */
 const SHOWN_MATCHES = 10;
 
-/** The criteria of a smart category, with them in words, how many records match, and some. */
-export const RuleEditor = ({
-  rule,
-  onChange,
-  showPreview = true
-}: {
-  rule: CategoryRule;
-  onChange: (rule: CategoryRule) => void;
-  /** Whether the words and matches are shown below the criteria, rather than where the caller shows them */
-  showPreview?: boolean;
-}) => {
-  const workspace = useWorkspaceId();
-  const types = useQuery(entityTypesQuery(workspace)).data ?? [];
-  const families = useQuery(familiesQuery(workspace, rule.entity_type_id)).data ?? [];
-  const catalogs = useQuery(catalogsQuery(workspace)).data ?? [];
-  const cleaned = cleanRule(rule);
-  const preview = useQuery({
-    ...rulePreviewQuery(workspace, cleaned),
-    enabled: showPreview && cleaned.entity_type_id !== ''
-  });
-  const set = (change: Partial<CategoryRule>) => onChange({ ...rule, ...change });
-
+/** The rule in words, how many records match, and some of them. */
+const Preview = ({
+  preview,
+  words
+}: Pick<ReturnType<typeof useRulePreview>, 'preview' | 'words'>) => {
   const shown = preview.data?.sample.slice(0, SHOWN_MATCHES) ?? [];
-  const words = criteriaWords(cleaned, useCriteriaNames(cleaned));
-
   return (
     <>
-      <Field>
-        <FieldLabel>{t('categories.ruleRecordType')}</FieldLabel>
-        <select
-          className={styles.select}
-          value={rule.entity_type_id}
-          onChange={event => set({ entity_type_id: event.target.value, family_ids: undefined })}
-        >
-          {types
-            // A type that can no longer be categorised still shows in the rule that holds it
-            .filter(type => type.can_be_categorized || type.id === rule.entity_type_id)
-            .map(type => (
-              <option key={type.id} value={type.id}>
-                {type.label}
-              </option>
-            ))}
-        </select>
-      </Field>
-      <Field>
-        <FieldLabel>{t('common.status')}</FieldLabel>
-        <select
-          className={styles.select}
-          value={rule.status ?? ''}
-          onChange={event =>
-            set({ status: (event.target.value || undefined) as CategoryRule['status'] })
-          }
-        >
-          <option value="">{t('categories.ruleAny')}</option>
-          <option value="draft">{t('categories.ruleStatusDraft')}</option>
-          <option value="active">{t('categories.ruleStatusActive')}</option>
-          <option value="archived">{t('categories.ruleStatusArchived')}</option>
-        </select>
-      </Field>
-      {families.length > 1 && (
-        <Field>
-          <FieldLabel>{t('categories.ruleFamiliesLabel')}</FieldLabel>
-          {families.map(family => (
-            <label key={family.id} className={styles.inline}>
-              <input
-                type="checkbox"
-                checked={rule.family_ids?.includes(family.id) ?? false}
-                onChange={event => {
-                  const rest = (rule.family_ids ?? []).filter(id => id !== family.id);
-                  set({ family_ids: event.target.checked ? [...rest, family.id] : rest });
-                }}
-              />
-              {family.label}
-            </label>
-          ))}
-        </Field>
-      )}
-      {catalogs.length > 0 && (
-        <Field>
-          <FieldLabel>{t('common.catalog')}</FieldLabel>
-          <select
-            className={styles.select}
-            value={rule.catalog ?? ''}
-            onChange={event => set({ catalog: event.target.value || undefined })}
-          >
-            <option value="">{t('categories.ruleAny')}</option>
-            {catalogs.map(catalog => (
-              <option key={catalog.code} value={catalog.code}>
-                {catalog.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-      )}
-      <Field>
-        <FieldLabel>{t('categories.ruleTextLabel')}</FieldLabel>
-        <Input value={rule.q ?? ''} onChange={event => set({ q: event.target.value })} />
-      </Field>
-      <AttributeCriteria rule={rule} onChange={set} />
-      <RuleQualityCriteria rule={rule} onChange={set} />
-      {showPreview && <p className={styles.muted}>{words.join(' · ')}</p>}
-      {showPreview && preview.data && (
+      <p className={styles.muted}>{words.join(' · ')}</p>
+      {preview.data && (
         <p className={styles.muted} role="status">
           {t('categories.ruleMatches', { count: preview.data.total })}
         </p>
       )}
-      {showPreview && preview.data && shown.length > 0 && (
+      {preview.data && shown.length > 0 && (
         <>
           <p className={styles.muted}>{t('categories.ruleMatchesSample')}</p>
-          <ul className={styles.children}>
+          <ul className={styles.sample}>
             {shown.map(item => (
               <li key={item.id}>
                 {item.title ?? item.id} <span className={styles.muted}>{item.family_label}</span>
@@ -236,14 +67,206 @@ export const RuleEditor = ({
           </ul>
           {preview.data.total > shown.length && (
             <p className={styles.muted}>
-              {t('categories.ruleMoreMatches', {
-                count: preview.data.total - shown.length
-              })}
+              {t('categories.ruleMoreMatches', { count: preview.data.total - shown.length })}
             </p>
           )}
         </>
       )}
-      {showPreview && preview.error && <p role="alert">{String(preview.error)}</p>}
+      {preview.error && <p role="alert">{errorMessage(preview.error)}</p>}
+    </>
+  );
+};
+
+/** The rule of a smart category: what it includes, a row per rule, and a menu to add one. */
+export const RuleEditor = ({
+  draft,
+  exceptions,
+  onChange,
+  showPreview = true
+}: {
+  draft: RuleDraft;
+  /** The exceptions that a preview shown by the caller counts, so that both ask for the same */
+  exceptions?: RuleExceptions;
+  onChange: (draft: RuleDraft) => void;
+  /** Whether the words and matches are shown below the rules, rather than where the caller shows them */
+  showPreview?: boolean;
+}) => {
+  const workspace = useWorkspaceId();
+  const hintId = useId();
+  const list = useRef<HTMLDivElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const added = useRef<number | null>(null);
+  const types = useQuery(entityTypesQuery(workspace)).data ?? [];
+  const families =
+    useQuery({
+      ...familiesQuery(workspace, draft.entityTypeId),
+      enabled: draft.entityTypeId !== ''
+    }).data ?? [];
+  const attributes = useQuery(attributesQuery(workspace)).data ?? [];
+  const catalogs = useQuery(catalogsQuery(workspace)).data ?? [];
+  const channels = useQuery(channelsQuery(workspace)).data ?? [];
+  const locales = useQuery(localesQuery(workspace)).data ?? [];
+  const { preview, words, counts } = useRulePreview(draft, exceptions);
+
+  const type = types.find(candidate => candidate.id === draft.entityTypeId);
+  const variants = draft.appliesTo === 'variants';
+  const all = draft.match === 'all';
+  const finished = finishedRows(draft);
+  // The families asked for only narrow the attributes when every rule must match
+  const familyIds = all ? finished.flatMap(one => one.criterion.family_ids ?? []) : [];
+  const offered = (type ? facetAttributesOf(attributes, type, families, familyIds) : []).filter(
+    attribute => canAdd(draft, 'attribute', attribute.id)
+  );
+  const available: Partial<Record<RowKind, boolean>> = {
+    families: families.length > 1,
+    catalog: catalogs.length > 0,
+    channel: channels.length > 0,
+    completeness: channels.length > 0,
+    outdated: locales.length > 0,
+    signal: channels.length > 0
+  };
+  const offer = <K extends RowKind>(...kinds: K[]) =>
+    kinds.filter(kind => (available[kind] ?? true) && canAdd(draft, kind));
+  const product = offer('status', 'families', 'catalog', 'text', 'channel');
+  const readiness = offer('completeness', 'outdated', 'signal');
+
+  const add = (kind: RowKind, attributeId?: string) => {
+    added.current = nextKey(draft);
+    onChange(withRow(draft, kind, attributeId));
+  };
+  /** Where focus goes when the menu closes: into the row it added, or back to its button. */
+  const focusAfterMenu = () => {
+    const key = added.current;
+    added.current = null;
+    const row = list.current?.querySelector<HTMLElement>(`[data-row="${key}"]`);
+    return (
+      row?.querySelector<HTMLElement>('[data-controls] :is(select, input, button)') ?? row ?? true
+    );
+  };
+
+  return (
+    <>
+      <div className={styles.sentence}>
+        <span>{t('categories.ruleInclude')}</span>
+        <select
+          aria-label={t('categories.ruleRecordType')}
+          value={draft.entityTypeId}
+          onChange={event => onChange(withEntityType(draft, event.target.value))}
+        >
+          {types
+            // A type that can no longer be categorised still shows in the rule that holds it
+            .filter(one => one.can_be_categorized || one.id === draft.entityTypeId)
+            .map(one => (
+              <option key={one.id} value={one.id}>
+                {one.label}
+              </option>
+            ))}
+        </select>
+        <select
+          aria-label={t('categories.ruleLevel')}
+          value={draft.appliesTo}
+          onChange={event =>
+            onChange({ ...draft, appliesTo: event.target.value as RuleDraft['appliesTo'] })
+          }
+        >
+          <option value="records">{t('categories.ruleLevelRecords')}</option>
+          <option value="variants">{t('categories.ruleLevelVariants')}</option>
+        </select>
+        <span>{t('categories.ruleThatMatch')}</span>
+        <select
+          aria-label={t('categories.ruleMatch')}
+          aria-describedby={canMatchAll(draft) ? undefined : hintId}
+          value={draft.match}
+          onChange={event =>
+            onChange({ ...draft, match: event.target.value as RuleDraft['match'] })
+          }
+        >
+          <option value="all" disabled={!canMatchAll(draft)}>
+            {t('categories.ruleMatchAll')}
+          </option>
+          <option value="any">{t('categories.ruleMatchAny')}</option>
+        </select>
+        <span>{t('categories.ruleOfThese')}</span>
+      </div>
+      {variants && <p className={styles.muted}>{t('categories.ruleVariantsHint')}</p>}
+      {!canMatchAll(draft) && (
+        <p id={hintId} className={styles.muted}>
+          {t('categories.ruleOnlyAny')}
+        </p>
+      )}
+
+      <div ref={list} className={styles.rows}>
+        {draft.rows.map((row, index) => {
+          const count = counts.get(row.key);
+          const others = finished.filter(one => one.row.key !== row.key);
+          return (
+            <RuleRow
+              key={row.key}
+              row={row}
+              number={index + 1}
+              count={count === undefined ? undefined : t('categories.ruleAlone', { count })}
+              entityTypeId={draft.entityTypeId}
+              families={families}
+              attribute={attributes.find(attribute => attribute.id === row.attributeId)}
+              // Values are found on records, which need not match what is asked of their variants
+              facetFilter={all && !variants ? mergeCriteria(others.map(one => one.criterion)) : {}}
+              countValues={!variants}
+              onChange={change => onChange(withCriteria(draft, row.key, change))}
+              onRemove={() => {
+                // At the most rows the button is disabled until this one is gone
+                flushSync(() => onChange(withoutRow(draft, row.key)));
+                addButton.current?.focus();
+              }}
+            />
+          );
+        })}
+        {draft.rows.length === 0 && <p className={styles.muted}>{t('categories.ruleNone')}</p>}
+      </div>
+
+      <Menu>
+        <MenuTrigger
+          ref={addButton}
+          render={<Button type="button" variant="outline" tone="neutral" size="sm" />}
+          className={styles.add}
+          disabled={draft.rows.length >= MAX_RULE_ROWS}
+        >
+          <PlusIcon />
+          {t('categories.ruleAdd')}
+        </MenuTrigger>
+        <MenuContent finalFocus={focusAfterMenu}>
+          {product.length > 0 && (
+            <MenuGroup>
+              <MenuGroupLabel>{t('categories.ruleGroupProduct')}</MenuGroupLabel>
+              {product.map(kind => (
+                <MenuItem key={kind} onClick={() => add(kind)}>
+                  {rowLabel(kind)}
+                </MenuItem>
+              ))}
+            </MenuGroup>
+          )}
+          {offered.length > 0 && (
+            <MenuGroup>
+              <MenuGroupLabel>{t('categories.ruleGroupAttributes')}</MenuGroupLabel>
+              {offered.map(attribute => (
+                <MenuItem key={attribute.id} onClick={() => add('attribute', attribute.id)}>
+                  {attribute.label}
+                </MenuItem>
+              ))}
+            </MenuGroup>
+          )}
+          {readiness.length > 0 && (
+            <MenuGroup>
+              <MenuGroupLabel>{t('categories.ruleGroupReadiness')}</MenuGroupLabel>
+              {readiness.map(kind => (
+                <MenuItem key={kind} onClick={() => add(kind)}>
+                  {rowLabel(kind)}
+                </MenuItem>
+              ))}
+            </MenuGroup>
+          )}
+        </MenuContent>
+      </Menu>
+      {showPreview && <Preview preview={preview} words={words} />}
     </>
   );
 };

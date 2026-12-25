@@ -1,3 +1,4 @@
+import type { AssetKind } from '@hyllahq/api-types/assetsContract';
 import type { RecurringReason } from '@hyllahq/api-types/recurringContract';
 import type { SignalKind } from '@hyllahq/api-types/signalsContract';
 import type { MessageKey, Translator } from '../../i18n/translator';
@@ -40,6 +41,15 @@ export type NotificationParams =
   | { type: 'view.changed'; view: string; added: number; removed: number; total: number }
   | { type: 'asset.rights_expiring'; asset: string; expires: string; days: number }
   | { type: 'asset.rights_expired'; asset: string; expires: string }
+  | {
+      type: 'asset.missing';
+      record: string;
+      channel: string;
+      role: string;
+      asset_kind: AssetKind;
+      found: number;
+      required: number;
+    }
   | { type: 'document.missing'; record: string; channel: string; role: string }
   | {
       type: 'document.expiring';
@@ -210,6 +220,22 @@ export const notificationText = (
         title: t('notification.rightsExpired', { asset: params.asset }),
         body: t('notification.rightsExpiredBody', { date: format.date(params.expires) })
       };
+    case 'asset.missing': {
+      const counts = { found: params.found, count: params.required };
+      return {
+        title: t('notification.assetMissing', {
+          record: params.record,
+          role: params.role,
+          channel: params.channel
+        }),
+        body:
+          params.asset_kind === 'image'
+            ? t('notification.assetMissingImages', counts)
+            : params.asset_kind === 'video'
+              ? t('notification.assetMissingVideos', counts)
+              : t('notification.assetMissingDocuments', counts)
+      };
+    }
     case 'document.missing':
       return {
         title: t('notification.documentMissing', {

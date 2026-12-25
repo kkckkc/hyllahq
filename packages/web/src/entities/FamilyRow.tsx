@@ -5,7 +5,7 @@ import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
-import type { DocumentRequirement, Requirement } from '@hyllahq/api-types/requirementsContract';
+import type { AssetRequirement, Requirement } from '@hyllahq/api-types/requirementsContract';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import type { MigrationReport } from '@hyllahq/api-types/variantDefinitionsContract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,11 +17,12 @@ import { PageHeader } from '../routes/PageHeader';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { AddAttributesDialog } from './AddAttributesDialog';
-import { DocumentRequirementsEditor } from './DocumentRequirementsEditor';
-import { documentsChanged, effectiveGroupIds, hasRequirement, toggleId } from './entityTypeDraft';
+import { AssetRequirementsEditor } from './AssetRequirementsEditor';
+import { assetRequirementsChanged } from './assetRequirementsDraft';
+import { effectiveGroupIds, hasRequirement, inOrder, sameOrder, toggleId } from './entityTypeDraft';
 import {
   effectiveFamilyQuery,
-  familyDocumentsQuery,
+  familyAssetRequirementsQuery,
   familyRequirementsQuery,
   variantDefinitionsQuery
 } from './entityTypeQueries';
@@ -68,14 +69,14 @@ export const FamilyRow = ({
   const [groupDraft, setGroupDraft] = useState<string[] | null>(null);
   const [hiddenDraft, setHiddenDraft] = useState<string[] | null>(null);
   const [requirementDraft, setRequirementDraft] = useState<Requirement[] | null>(null);
-  const [documentDraft, setDocumentDraft] = useState<DocumentRequirement[] | null>(null);
+  const [assetDraft, setAssetDraft] = useState<AssetRequirement[] | null>(null);
   const [levelDraft, setLevelDraft] = useState<Levels | null>(null);
   const [adding, setAdding] = useState(false);
   const [report, setReport] = useState<MigrationReport | null>(null);
 
   const effective = useQuery(effectiveFamilyQuery(workspace, family.id));
   const own = useQuery(familyRequirementsQuery(workspace, family.id));
-  const ownDocuments = useQuery(familyDocumentsQuery(workspace, family.id));
+  const ownAssets = useQuery(familyAssetRequirementsQuery(workspace, family.id));
   const definitions = useQuery(variantDefinitionsQuery(workspace, family.id));
   const definition = definitions.data?.[0];
 
@@ -83,19 +84,19 @@ export const FamilyRow = ({
   const ownGroupIds = groupDraft ?? family.group_ids;
   const groupIds = effectiveGroupIds(entityType.base_group_ids, ownGroupIds);
   const requirements = requirementDraft ?? own.data ?? [];
-  const documents = documentDraft ?? ownDocuments.data ?? [];
+  const requiredAssets = assetDraft ?? ownAssets.data ?? [];
   const savedLevels: Levels = definition?.levels ?? [];
   const levels = levelDraft ?? savedLevels;
 
   const labelChanged = label.trim() !== '' && label !== family.label;
-  const groupsChanged =
-    groupDraft !== null && [...groupDraft].sort().join() !== [...family.group_ids].sort().join();
+  const groupsChanged = !sameOrder(ownGroupIds, family.group_ids);
+  // Another order of the same groups leaves the attributes as they are
+  const regrouped = !sameOrder([...ownGroupIds].sort(), [...family.group_ids].sort());
   const inGroups = (attribute: Attribute) => attribute.group_ids.some(id => groupIds.includes(id));
   // Taking a group away also forgets what was hidden of it, as the server does
   const hiddenIds = (hiddenDraft ?? family.hidden_attribute_ids).filter(
     hiddenId =>
-      !groupsChanged ||
-      attributes.some(attribute => attribute.id === hiddenId && inGroups(attribute))
+      !regrouped || attributes.some(attribute => attribute.id === hiddenId && inGroups(attribute))
   );
   const hiddenChanged =
     hiddenDraft !== null &&
@@ -113,13 +114,13 @@ export const FamilyRow = ({
     (requirementDraft.length !== savedRequirements.length ||
       requirementDraft.some(requirement => !hasRequirement(savedRequirements, requirement)));
   const levelsChanged = levelDraft !== null && !sameLevels(levelDraft, savedLevels);
-  const documentsDirty = documentsChanged(documentDraft, ownDocuments.data ?? []);
+  const assetsDirty = assetRequirementsChanged(assetDraft, ownAssets.data ?? []);
   const dirty =
     labelChanged ||
     groupsChanged ||
     hiddenChanged ||
     requirementsChanged ||
-    documentsDirty ||
+    assetsDirty ||
     levelsChanged;
   const inherited = (effective.data?.requirements ?? []).filter(r => r.inherited);
   // What uses an attribute has to be known before it can be hidden
@@ -152,7 +153,7 @@ export const FamilyRow = ({
     setGroupDraft(null);
     setHiddenDraft(null);
     setRequirementDraft(null);
-    setDocumentDraft(null);
+    setAssetDraft(null);
     setLevelDraft(null);
   };
 
@@ -181,11 +182,11 @@ export const FamilyRow = ({
         });
       }
       if (hiddenChanged && hiddenIds.length > stillHidden.length) await hide(hiddenIds);
-      if (documentsDirty) {
-        await api.requirements.setDocumentsForFamily({
+      if (assetsDirty) {
+        await api.requirements.setAssetsForFamily({
           workspace,
           id: family.id,
-          requirements: documents
+          requirements: requiredAssets
         });
       }
       if (!levelsChanged) return null;
@@ -223,7 +224,7 @@ export const FamilyRow = ({
         setGroupDraft(null);
         setHiddenDraft(null);
         setRequirementDraft(null);
-        setDocumentDraft(null);
+        setAssetDraft(null);
         setReport(preview);
       } else {
         discard();
@@ -338,7 +339,7 @@ export const FamilyRow = ({
         {editable && <p className={styles.muted}>{t('entities.hideFamilyAttributesHint')}</p>}
         <RequirementsEditor
           attributes={familyAttributes}
-          groups={groups.filter(group => groupIds.includes(group.id))}
+          groups={inOrder(groups, groupIds)}
           channels={channels}
           value={requirements}
           inherited={inherited}
@@ -406,14 +407,17 @@ export const FamilyRow = ({
           onChange={setRequirementDraft}
         />
       </section>
-      <section aria-label={t('entities.requiredDocuments')} className={styles.section}>
-        <DocumentRequirementsEditor
+      <section aria-label={t('entities.requiredAssets')} className={styles.section}>
+        <AssetRequirementsEditor
           assetRoles={entityType.asset_roles}
           channels={channels}
-          value={documents}
-          inherited={(effective.data?.document_requirements ?? []).filter(r => r.inherited)}
-          editable={canEdit && entityType.plugin === null}
-          onChange={setDocumentDraft}
+          value={requiredAssets}
+          inherited={(effective.data?.asset_requirements ?? []).flatMap(
+            ({ channel, role_code, kind, inherited: base }) =>
+              base === null ? [] : [{ channel, role_code, kind, ...base }]
+          )}
+          editable={editable && effective.data !== undefined && ownAssets.data !== undefined}
+          onChange={setAssetDraft}
         />
       </section>
       {editable && (

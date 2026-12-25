@@ -1,9 +1,13 @@
+import type { AssetRequirementKey } from '../requirements/db/requirementsDatabase';
 import { describe, expect, it } from 'vitest';
 import {
   effectiveAttributeIds,
   effectiveRequirements,
   validateRequirements,
-  withoutInherited
+  withoutInherited,
+  effectiveAssetRequirements,
+  validateAssetRequirements,
+  withoutInheritedAssets
 } from './familyRules';
 
 describe('effectiveAttributeIds', () => {
@@ -90,5 +94,61 @@ describe('validateRequirements', () => {
         new Set(['web'])
       )
     ).toEqual([]);
+  });
+});
+
+const gallery: AssetRequirementKey = {
+  channel: 'web',
+  role_code: 'gallery',
+  kind: 'image',
+  min_count: 2,
+  blocking: false
+};
+
+describe('effectiveAssetRequirements', () => {
+  it('takes the stricter of type and family, with what the type asks for', () => {
+    expect(
+      effectiveAssetRequirements(
+        [gallery],
+        [
+          { ...gallery, min_count: 1, blocking: true },
+          { ...gallery, kind: 'video' }
+        ]
+      )
+    ).toEqual([
+      { ...gallery, blocking: true, inherited: { min_count: 2, blocking: false } },
+      { ...gallery, kind: 'video', inherited: null }
+    ]);
+  });
+});
+
+describe('withoutInheritedAssets', () => {
+  it('keeps only what goes beyond the type, as strict as the type', () => {
+    expect(withoutInheritedAssets([gallery], [{ ...gallery, min_count: 1 }])).toEqual([]);
+    expect(
+      withoutInheritedAssets([gallery], [{ ...gallery, min_count: 1, blocking: true }])
+    ).toEqual([{ ...gallery, blocking: true }]);
+    expect(withoutInheritedAssets([], [gallery])).toEqual([gallery]);
+  });
+});
+
+describe('validateAssetRequirements', () => {
+  const channels = new Set(['web']);
+  const check = (requirements: AssetRequirementKey[], single = false) =>
+    validateAssetRequirements(requirements, channels, [
+      { code: 'gallery', kinds: ['image'], single }
+    ]);
+
+  it('accepts a kind the role takes', () => expect(check([gallery])).toEqual([]));
+
+  it('reports unknown channels, kinds the role does not take, and repeats', () => {
+    expect(check([{ ...gallery, channel: 'nope' }])).toHaveLength(1);
+    expect(check([{ ...gallery, kind: 'video' }])).toHaveLength(1);
+    expect(check([gallery, { ...gallery, min_count: 1 }])).toHaveLength(1);
+  });
+
+  it('refuses more than one where the role holds one', () => {
+    expect(check([gallery], true)).toHaveLength(1);
+    expect(check([{ ...gallery, min_count: 1 }], true)).toEqual([]);
   });
 });

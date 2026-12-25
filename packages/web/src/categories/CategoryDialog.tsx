@@ -14,7 +14,6 @@ import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
-import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -22,9 +21,9 @@ import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { NewCategoryDialog } from './NewCategoryDialog';
+import { draftOf, newRuleDraft, type RuleDraft, ruleOf } from './ruleDraft';
 import { RuleEditor } from './RuleEditor';
 import { useSave } from './useCategorySave';
-import { cleanRule } from './cleanRule';
 import { flattenTree, subtreeIds } from './categoryTreeDraft';
 import styles from './CategoryTreesPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -207,10 +206,10 @@ const ChangeCategoryDialog = ({
   const defines = mode === 'criteria' || (mode === undefined && !category);
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
   const [smart, setSmart] = useState(category?.rule != null);
-  const [draft, setDraft] = useState<CategoryRule | null>(category?.rule ?? null);
-  const rule: CategoryRule = draft ?? {
-    entity_type_id: types.find(type => type.can_be_categorized)?.id ?? ''
-  };
+  const [changed, setDraft] = useState<RuleDraft | null>(
+    category?.rule ? draftOf(category.rule) : null
+  );
+  const draft = changed ?? newRuleDraft(types.find(type => type.can_be_categorized)?.id ?? '');
   const [label, setLabel] = useState(category?.label ?? '');
   const [parent, setParent] = useState(category?.parent_id ?? parentId ?? '');
   const { code, setCode, locked } = useCodeDraft(label, category?.code);
@@ -228,7 +227,7 @@ const ChangeCategoryDialog = ({
         label,
         parent_id: newParent,
         sort_order: categories.filter(item => item.parent_id === newParent).length,
-        rule: smart ? cleanRule(rule) : null
+        rule: smart ? ruleOf(draft) : null
       });
       return;
     }
@@ -236,7 +235,7 @@ const ChangeCategoryDialog = ({
       await api.categories.update({
         workspace,
         id: category.id,
-        rule: smart ? cleanRule(rule) : null
+        rule: smart ? ruleOf(draft) : null
       });
     }
     if (renames && label !== category.label) {
@@ -310,7 +309,7 @@ const ChangeCategoryDialog = ({
                   />
                   {t('categories.smartByCriteria')}
                 </label>
-                {smart && <RuleEditor rule={rule} onChange={setDraft} />}
+                {smart && <RuleEditor draft={draft} onChange={setDraft} />}
               </>
             )}
             <FormError error={error} />
@@ -320,7 +319,7 @@ const ChangeCategoryDialog = ({
             disabled={
               (renames && label.trim() === '') ||
               (!category && code === '') ||
-              (smart && defines && rule.entity_type_id === '')
+              (smart && defines && draft.entityTypeId === '')
             }
             submitLabel={category ? t('common.save') : t('common.create')}
             onClose={onClose}

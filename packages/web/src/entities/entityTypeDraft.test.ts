@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  documentsChanged,
   effectiveGroupIds,
   groupAttributes,
   hasRequirement,
-  toggleDocument,
+  inOrder,
+  moveId,
+  sameOrder,
   toggleId,
   toggleRequirement
 } from './entityTypeDraft';
@@ -21,6 +22,26 @@ describe('effectiveGroupIds', () => {
   it('puts base groups first and drops duplicates', () => {
     expect(effectiveGroupIds(['a', 'b'], ['c', 'a'])).toEqual(['a', 'b', 'c']);
     expect(effectiveGroupIds([], [])).toEqual([]);
+  });
+});
+
+describe('the order of groups', () => {
+  it('moves an id to a place in the list', () => {
+    expect(moveId(['a', 'b', 'c'], 'a', 2)).toEqual(['b', 'c', 'a']);
+    expect(moveId(['a', 'b', 'c'], 'c', 0)).toEqual(['c', 'a', 'b']);
+    expect(moveId(['a', 'b', 'c'], 'b', 1)).toEqual(['a', 'b', 'c']);
+    expect(moveId(['a'], 'x', 0)).toEqual(['a']);
+  });
+
+  it('tells another order from the same one', () => {
+    expect(sameOrder(['a', 'b'], ['a', 'b'])).toBe(true);
+    expect(sameOrder(['a', 'b'], ['b', 'a'])).toBe(false);
+    expect(sameOrder(['a'], ['a', 'b'])).toBe(false);
+  });
+
+  it('picks items in the order of the ids, without unknown ones', () => {
+    const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(inOrder(items, ['c', 'gone', 'a'])).toEqual([{ id: 'c' }, { id: 'a' }]);
   });
 });
 
@@ -66,23 +87,5 @@ describe('groupAttributes', () => {
 
   it('leaves out empty groups', () => {
     expect(groupAttributes([], groups)).toEqual([]);
-  });
-});
-
-describe('required documents', () => {
-  const certificate = { channel: 'web', role_code: 'certificate' };
-  const report = { channel: 'web', role_code: 'test_report' };
-
-  it('toggles a document on and off', () => {
-    expect(toggleDocument([], certificate)).toEqual([certificate]);
-    expect(toggleDocument([certificate, report], certificate)).toEqual([report]);
-  });
-
-  it('is only changed by a draft that differs from what is saved', () => {
-    expect(documentsChanged(null, [certificate])).toBe(false);
-    expect(documentsChanged([certificate], [certificate])).toBe(false);
-    expect(documentsChanged([report, certificate], [certificate, report])).toBe(false);
-    expect(documentsChanged([certificate], [report])).toBe(true);
-    expect(documentsChanged([], [certificate])).toBe(true);
   });
 });

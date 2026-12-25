@@ -40,7 +40,7 @@ export const fixesOf = (
   if (VALUE_CODES.has(issue.code)) {
     return issue.attribute_id === null ? [] : [content(issue.attribute_id)];
   }
-  if (issue.code === 'asset_rule' || issue.code === 'alt_text' || issue.code === 'document') {
+  if (issue.code === 'asset_rule' || issue.code === 'alt_text' || issue.code === 'asset') {
     return [{ kind: 'assets', entityId }];
   }
   if (issue.code === 'category') return [{ kind: 'categories', entityId }];

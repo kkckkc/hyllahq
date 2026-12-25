@@ -1,0 +1,76 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  max-width: 28rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm, 0.1875rem);
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.375rem 0.25rem 0.625rem;
+}
+
+.item[draggable="true"] {
+  cursor: grab;
+}
+
+.item + .item {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.item[data-dragged] {
+  opacity: 0.5;
+}
+
+/* A line where the group lands */
+.item[data-drop]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  border-top: 2px solid var(--color-primary-bg);
+  pointer-events: none;
+}
+
+.item[data-drop="before"]::after {
+  top: -2px;
+}
+
+.item[data-drop="after"]::after {
+  bottom: -2px;
+}
+
+.position {
+  min-width: 1rem;
+  color: var(--color-foreground-muted);
+  font-size: 0.71875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-foreground);
+  font-size: 0.8125rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.125rem;
+}
+
+/* Hidden from sight but read out; display: none would silence it */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

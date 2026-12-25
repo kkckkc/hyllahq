@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
+import { assetKindSchema } from './assetsContract';
 
 export const READINESS_STATUSES = ['ready', 'warning', 'blocked'] as const;
 export const readinessStatusSchema = z.enum(READINESS_STATUSES);
@@ -10,8 +11,8 @@ export type ReadinessStatus = z.infer<typeof readinessStatusSchema>;
  * What an issue is about. required: a value the channel requires is missing; fallback: it is
  * missing in the locale but a fallback locale supplies it; invalid: a value breaks a rule;
  * rule_warning: a value breaks a rule that only warns; asset_rule: the assets do not meet a rule
- * of the channel; alt_text: an image lacks alt text; document: a required document is missing,
- * expired or expires soon; rejected: the channel refused the record; archived_component: a bundle
+ * of the channel; alt_text: an image lacks alt text; asset: required assets are missing, expired or
+ * expire soon; rejected: the channel refused the record; archived_component: a bundle
  * or kit holds an archived record; category: the channel requires a category and the record has none.
  */
 export const READINESS_ISSUE_CODES = [
@@ -21,7 +22,7 @@ export const READINESS_ISSUE_CODES = [
   'rule_warning',
   'asset_rule',
   'alt_text',
-  'document',
+  'asset',
   'rejected',
   'archived_component',
   'category'
@@ -41,9 +42,9 @@ export const rejectionSchema = z.object({
 });
 export type Rejection = z.infer<typeof rejectionSchema>;
 
-export const DOCUMENT_STATUSES = ['missing', 'expired', 'expiring'] as const;
-export const documentStatusSchema = z.enum(DOCUMENT_STATUSES);
-export type DocumentStatus = z.infer<typeof documentStatusSchema>;
+export const ASSET_REQUIREMENT_STATUSES = ['missing', 'expired', 'expiring'] as const;
+export const assetRequirementStatusSchema = z.enum(ASSET_REQUIREMENT_STATUSES);
+export type AssetRequirementStatus = z.infer<typeof assetRequirementStatusSchema>;
 
 export const readinessIssueSchema = z.object({
   severity: z.enum(['blocking', 'warning']).describe('A blocking issue keeps the record back'),
@@ -63,14 +64,25 @@ export const readinessIssueSchema = z.object({
     .describe('What is wrong, for invalid, rule_warning, asset_rule and rejected'),
   asset_link_id: z.string().nullable().describe('For alt_text: the image link'),
   asset_rule_id: z.string().nullable().describe('For asset_rule: the rule of the channel'),
-  document_role: z.string().nullable().describe('For document: the asset role that is required'),
-  document_status: documentStatusSchema
+  asset_role: z.string().nullable().describe('For asset: the asset role that is required'),
+  asset_kind: assetKindSchema
     .nullable()
-    .describe('For document: missing, expired (blocking) or expiring within 30 days (warning)'),
-  document_expires: z
+    .describe('For asset: the kind that is required in the role'),
+  asset_status: assetRequirementStatusSchema
+    .nullable()
+    .describe('For asset: missing, expired (blocking) or expiring within 30 days (warning)'),
+  asset_expires: z
     .string()
     .nullable()
-    .describe('For document: the last day of use of the document, YYYY-MM-DD, when it has one'),
+    .describe(
+      'For asset, when expired or expiring: the day, YYYY-MM-DD, after which too few are left'
+    ),
+  asset_required: z.number().int().nullable().describe('For asset: how many are needed'),
+  asset_found: z
+    .number()
+    .int()
+    .nullable()
+    .describe('For asset: how many the channel can be sent now'),
   rejection: rejectionSchema.nullable(),
   component_id: z
     .string()
@@ -134,7 +146,7 @@ export const readinessContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/readiness',
         description:
-          'For each channel: what blocks the record or warns about it, per locale and per record the channel is sent at its syndication level, the record and the variants below it. Covers required values (with locale fallbacks), rules on values, alt text and rules on assets, and rejections the channel reported. Only values the caller can read are reported'
+          'For each channel: what blocks the record or warns about it, per locale and per record the channel is sent at its syndication level, the record and the variants below it. Covers required values (with locale fallbacks), rules on values, alt text, rules on assets, required assets, and rejections the channel reported. Only values the caller can read are reported'
       })
       .input(entityParams)
       .output(z.object({ channels: z.array(channelReadinessSchema) })),
