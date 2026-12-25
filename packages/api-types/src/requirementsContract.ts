@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
+import { assetKindSchema } from './assetsContract';
 import { z } from 'zod';
 
 export const requirementSchema = z.object({
@@ -7,9 +8,23 @@ export const requirementSchema = z.object({
   attribute_id: z.string()
 });
 
-export const documentRequirementSchema = z.object({
+const strictnessSchema = z.object({
+  min_count: z
+    .number()
+    .int()
+    .min(1)
+    .max(1000)
+    .describe('How many different assets are needed; 1 for a role that holds one asset'),
+  blocking: z
+    .boolean()
+    .describe('Whether an unmet requirement blocks readiness; false to count only towards quality')
+});
+
+export const assetRequirementSchema = z.object({
   channel: z.string().describe('Channel code the requirement applies to'),
-  role_code: z.string().describe('The asset role of the document, such as certificate')
+  role_code: z.string().describe('The asset role, such as gallery or certificate'),
+  kind: assetKindSchema.describe('The kind of asset needed in the role'),
+  ...strictnessSchema.shape
 });
 
 const effectiveRequirementSchema = requirementSchema.extend({
@@ -18,10 +33,10 @@ const effectiveRequirementSchema = requirementSchema.extend({
     .describe('True when the entity type requires it, so the family cannot loosen it')
 });
 
-const effectiveDocumentRequirementSchema = documentRequirementSchema.extend({
-  inherited: z
-    .boolean()
-    .describe('True when the entity type requires it, so the family cannot loosen it')
+const effectiveAssetRequirementSchema = assetRequirementSchema.extend({
+  inherited: strictnessSchema
+    .nullable()
+    .describe('What the entity type requires, which the family cannot loosen; null when nothing')
 });
 
 const effectiveFamilySchema = z.object({
@@ -30,9 +45,9 @@ const effectiveFamilySchema = z.object({
     .array(z.string())
     .describe('Attributes of the base groups and the family groups, de-duplicated'),
   requirements: z.array(effectiveRequirementSchema),
-  document_requirements: z
-    .array(effectiveDocumentRequirementSchema)
-    .describe('Documents a record of the family needs, as an asset role per channel')
+  asset_requirements: z
+    .array(effectiveAssetRequirementSchema)
+    .describe('Assets a record of the family needs, by asset role and kind per channel')
 });
 
 const workspaceParam = z.object({ workspace: z.string() });
@@ -82,52 +97,53 @@ export const requirementsContract = {
         })
       )
       .output(z.array(requirementSchema)),
-    listDocumentsForEntityType: oc
+    listAssetsForEntityType: oc
       .meta(access({ capability: 'workspace.view' }))
       .route({
         method: 'GET',
-        path: '/workspaces/{workspace}/entity-types/{id}/document-requirements',
+        path: '/workspaces/{workspace}/entity-types/{id}/asset-requirements',
         description:
-          'The documents (an asset role per channel) a record of the type must have linked, valid and not expired, to be ready for the channel'
+          'The assets a record of the type needs for each channel, by asset role and kind. Those that are linked or inherited count when the channel can be sent them, so not when their rights have expired'
       })
       .input(workspaceParam.extend({ id: z.string() }))
-      .output(z.array(documentRequirementSchema)),
-    setDocumentsForEntityType: oc
+      .output(z.array(assetRequirementSchema)),
+    setAssetsForEntityType: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'PUT',
-        path: '/workspaces/{workspace}/entity-types/{id}/document-requirements'
+        path: '/workspaces/{workspace}/entity-types/{id}/asset-requirements'
       })
       .input(
         workspaceParam.extend({
           id: z.string(),
-          requirements: z.array(documentRequirementSchema)
+          requirements: z.array(assetRequirementSchema)
         })
       )
-      .output(z.array(documentRequirementSchema)),
-    listDocumentsForFamily: oc
+      .output(z.array(assetRequirementSchema)),
+    listAssetsForFamily: oc
       .meta(access({ capability: 'workspace.view' }))
       .route({
         method: 'GET',
-        path: '/workspaces/{workspace}/families/{id}/document-requirements',
-        description: 'The documents the family requires itself, not those of its entity type'
+        path: '/workspaces/{workspace}/families/{id}/asset-requirements',
+        description: 'The assets the family requires itself, not those of its entity type'
       })
       .input(workspaceParam.extend({ id: z.string() }))
-      .output(z.array(documentRequirementSchema)),
-    setDocumentsForFamily: oc
+      .output(z.array(assetRequirementSchema)),
+    setAssetsForFamily: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'PUT',
-        path: '/workspaces/{workspace}/families/{id}/document-requirements',
-        description: 'What the entity type already requires is inherited and not stored again'
+        path: '/workspaces/{workspace}/families/{id}/asset-requirements',
+        description:
+          'What the entity type already requires is inherited and not stored again; a family can ask for more assets or make a requirement blocking, but not loosen it'
       })
       .input(
         workspaceParam.extend({
           id: z.string(),
-          requirements: z.array(documentRequirementSchema)
+          requirements: z.array(assetRequirementSchema)
         })
       )
-      .output(z.array(documentRequirementSchema)),
+      .output(z.array(assetRequirementSchema)),
     effective: oc
       .meta(access({ capability: 'workspace.view' }))
       .route({
@@ -140,6 +156,8 @@ export const requirementsContract = {
 };
 
 export type Requirement = z.infer<typeof requirementSchema>;
-export type DocumentRequirement = z.infer<typeof documentRequirementSchema>;
+export type AssetRequirement = z.infer<typeof assetRequirementSchema>;
+export type AssetRequirementStrictness = z.infer<typeof strictnessSchema>;
+export type EffectiveAssetRequirement = z.infer<typeof effectiveAssetRequirementSchema>;
 export type EffectiveRequirement = z.infer<typeof effectiveRequirementSchema>;
 export type EffectiveFamily = z.infer<typeof effectiveFamilySchema>;

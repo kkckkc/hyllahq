@@ -1,3 +1,5 @@
+import type { AssetKind } from '@hyllahq/api-types/assetsContract';
+
 export type RequirementOwnerKind = 'entity_type' | 'family';
 
 export type RequirementDb = {
@@ -8,16 +10,23 @@ export type RequirementDb = {
   attribute_id: string;
 };
 
-export type DocumentRequirementDb = {
+export type AssetRequirementDb = {
   workspace_id: string;
   owner_kind: RequirementOwnerKind;
   owner_id: string;
   channel: string;
   role_code: string;
+  kind: AssetKind;
+  min_count: number;
+  /** Whether an unmet requirement blocks readiness; otherwise it only counts towards quality. */
+  blocking: boolean;
 };
 
-/** The channel and asset role of a required document; the owner is given separately. */
-export type DocumentRequirementKey = Pick<DocumentRequirementDb, 'channel' | 'role_code'>;
+/** What is required for a channel; the owner is given separately. */
+export type AssetRequirementKey = Omit<
+  AssetRequirementDb,
+  'workspace_id' | 'owner_kind' | 'owner_id'
+>;
 
 /** The attribute and channel of a requirement; the owner is given separately. */
 export type RequirementKey = Pick<RequirementDb, 'channel' | 'attribute_id'>;
@@ -41,17 +50,17 @@ export type RequirementsDatabase = {
     ownerKind: RequirementOwnerKind,
     ownerId: string
   ): Promise<void>;
-  /** Every required document of the workspace, so callers can combine type and family rows. */
-  listDocumentRequirements(workspaceId: string): Promise<DocumentRequirementDb[]>;
-  /** Replaces the required documents of one owner. Unknown channels or roles throw `foreign`. */
-  setDocumentRequirements(
+  /** Every asset requirement of the workspace, so callers can combine type and family rows. */
+  listAssetRequirements(workspaceId: string): Promise<AssetRequirementDb[]>;
+  /** Replaces the asset requirements of one owner. Unknown channels or roles throw `foreign`. */
+  setAssetRequirements(
     workspaceId: string,
     ownerKind: RequirementOwnerKind,
     ownerId: string,
-    requirements: DocumentRequirementKey[]
+    requirements: AssetRequirementKey[]
   ): Promise<void>;
-  /** Removes the required documents of an owner that is being deleted. */
-  deleteDocumentRequirements(
+  /** Removes the asset requirements of an owner that is being deleted. */
+  deleteAssetRequirements(
     workspaceId: string,
     ownerKind: RequirementOwnerKind,
     ownerId: string

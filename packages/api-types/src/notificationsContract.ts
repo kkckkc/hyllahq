@@ -5,6 +5,7 @@ import { access } from './accessMeta';
 export const NOTIFICATION_KINDS = [
   'asset.rights_expiring',
   'asset.rights_expired',
+  'asset.missing',
   'document.missing',
   'document.expiring',
   'document.expired',
@@ -62,6 +63,7 @@ const KIND_EVENTS: Record<NotificationKind, NotificationEvent> = {
   'view.changed': 'view_changes',
   'asset.rights_expiring': 'asset_rights',
   'asset.rights_expired': 'asset_rights',
+  'asset.missing': 'asset_rights',
   'document.missing': 'asset_rights',
   'document.expiring': 'asset_rights',
   'document.expired': 'asset_rights',

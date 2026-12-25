@@ -3,7 +3,10 @@ import { isDeepStrictEqual } from 'node:util';
 import type { DatabaseAdapter } from '../../db/database';
 import { type AuditContext, recordAudit, snapshot } from '../audit/auditService';
 import type { AssetRoleDb } from '../assets/db/assetLinksDatabase';
+import type { AssetRequirementKey } from '../requirements/db/requirementsDatabase';
 import type { EntityTypeDb } from './db/entitiesDatabase';
+
+const NOUNS = { image: 'an image', video: 'a video', document: 'a document' };
 
 /** The asset roles records of a type accept, each with only the kinds they accept in it. */
 export const rolesOfType = async (db: DatabaseAdapter, workspaceId: string, typeId: string) => {
@@ -38,59 +41,64 @@ export const typeRolesProblem = (
   return null;
 };
 
-const documentRolesOf = (roles: readonly AssetRoleDb[], allowed: TypeAssetRoles) =>
-  new Set(
-    narrowRoles(roles, allowed).flatMap(role => (role.kinds.includes('document') ? role.code : []))
-  );
-
 /**
- * Stops requiring documents in roles that a type has stopped taking them in, on the type and its
- * families, as no new link could meet the requirement. Returns what was dropped, for the user.
+ * Stops requiring assets that a type does not take in the role, on the type and its families, as no
+ * new link could meet the requirement, and requires one where the role holds one. `roles` are those
+ * the type accepts from now on. Returns what was changed, for the user.
  */
-export const dropUnmetDocuments = async (
+export const dropUnmetRequirements = async (
   tx: DatabaseAdapter,
-  before: EntityTypeDb,
-  after: TypeAssetRoles
+  type: Pick<EntityTypeDb, 'workspace_id' | 'id' | 'label'>,
+  roles: readonly AssetRoleDb[]
 ): Promise<string[]> => {
-  const workspace = before.workspace_id;
-  const roles = await tx.assetLinks.listRoles(workspace);
-  const taken = documentRolesOf(roles, after);
-  const lost = new Set(
-    [...documentRolesOf(roles, before.asset_roles)].filter(code => !taken.has(code))
+  const workspace = type.workspace_id;
+  const requirements = await tx.requirements.listAssetRequirements(workspace);
+  if (requirements.length === 0) return [];
+  const accepted = new Map(roles.map(role => [role.code, role]));
+  const labels = new Map(
+    (await tx.assetLinks.listRoles(workspace)).map(role => [role.code, role.label])
   );
-  if (lost.size === 0) return [];
-  const requirements = await tx.requirements.listDocumentRequirements(workspace);
   const owners = [
-    { kind: 'entity_type' as const, id: before.id, label: before.label },
-    ...(await tx.entities.listFamilies(workspace, before.id)).map(family => ({
+    { kind: 'entity_type' as const, id: type.id, label: type.label },
+    ...(await tx.entities.listFamilies(workspace, type.id)).map(family => ({
       kind: 'family' as const,
       id: family.id,
       label: family.label
     }))
   ];
-  const warnings: string[] = [];
+  const warnings = new Set<string>();
   for (const owner of owners) {
-    const own = requirements.filter(r => r.owner_kind === owner.kind && r.owner_id === owner.id);
-    const kept = own.filter(r => !lost.has(r.role_code));
-    if (kept.length === own.length) continue;
-    await tx.requirements.setDocumentRequirements(
-      workspace,
-      owner.kind,
-      owner.id,
-      kept.map(({ channel, role_code }) => ({ channel, role_code }))
-    );
-    for (const code of new Set(own.map(r => r.role_code).filter(role => lost.has(role)))) {
-      const label = roles.find(role => role.code === code)?.label ?? code;
-      warnings.push(`'${owner.label}' no longer requires a document in the role '${label}'`);
+    let changed = false;
+    const kept: AssetRequirementKey[] = [];
+    for (const requirement of requirements) {
+      if (requirement.owner_kind !== owner.kind || requirement.owner_id !== owner.id) continue;
+      const { channel, role_code, kind, min_count, blocking } = requirement;
+      const role = accepted.get(role_code);
+      const label = labels.get(role_code) ?? role_code;
+      if (!role?.kinds.includes(kind)) {
+        changed = true;
+        warnings.add(`'${owner.label}' no longer requires ${NOUNS[kind]} in the role '${label}'`);
+        continue;
+      }
+      const lowered = role.single && min_count > 1;
+      if (lowered) {
+        changed = true;
+        warnings.add(`'${owner.label}' now requires one asset in the role '${label}'`);
+      }
+      kept.push({ channel, role_code, kind, min_count: lowered ? 1 : min_count, blocking });
+    }
+    if (changed) {
+      await tx.requirements.setAssetRequirements(workspace, owner.kind, owner.id, kept);
     }
   }
-  return warnings;
+  return [...warnings];
 };
 
 /**
  * Takes a role, or the kinds it no longer takes, out of the types that name it. A type that is
- * left without a kind for the role no longer accepts the role. Run it in the transaction that
- * changes the role.
+ * left without a kind for the role no longer accepts the role. What types and families required of it
+ * and can no longer get is dropped too; returns whether anything was. Run it in the transaction that
+ * changes the role, after the change.
  */
 export const pruneTypeRoles = async (
   tx: DatabaseAdapter,
@@ -98,6 +106,8 @@ export const pruneTypeRoles = async (
   workspace: string,
   role: Pick<AssetRoleDb, 'code' | 'kinds'>
 ) => {
+  const roles = await tx.assetLinks.listRoles(workspace);
+  let dropped = false;
   for (const type of await tx.entities.listEntityTypes(workspace)) {
     const asset_roles = type.asset_roles.flatMap(entry => {
       if (entry.role !== role.code) return [entry];
@@ -105,6 +115,8 @@ export const pruneTypeRoles = async (
       const kinds = entry.kinds.filter(kind => role.kinds.includes(kind));
       return kinds.length === 0 ? [] : [{ ...entry, kinds }];
     });
+    const warnings = await dropUnmetRequirements(tx, type, narrowRoles(roles, asset_roles));
+    if (warnings.length > 0) dropped = true;
     if (isDeepStrictEqual(asset_roles, type.asset_roles)) continue;
     await tx.entities.updateEntityType({
       id: type.id,
@@ -123,4 +135,5 @@ export const pruneTypeRoles = async (
       }
     ]);
   }
+  return dropped;
 };

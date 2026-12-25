@@ -664,6 +664,55 @@ describe('copying the model between workspaces', () => {
     expect(await hiddenIn('target')).toEqual(['model']);
   });
 
+  it('carries required assets, and leaves them alone when older documents omit them', async () => {
+    await post('target', '/channels', { code: 'web', label: 'Web' });
+    const type = await post('target', '/entity-types', {
+      code: 'brand',
+      label: 'Brand',
+      asset_roles: [{ role: 'gallery', kinds: null }]
+    });
+    const family = await post('target', `/entity-types/${type.id}/families`, {
+      code: 'small',
+      label: 'Small'
+    });
+    const gallery = {
+      channel: 'web',
+      role_code: 'gallery',
+      kind: 'image',
+      min_count: 1,
+      blocking: false
+    } as const;
+    const tightened = { ...gallery, min_count: 3 };
+    await send('PUT', `/workspaces/target/entity-types/${type.id}/asset-requirements`, {
+      requirements: [gallery]
+    });
+    await send('PUT', `/workspaces/target/families/${family.id}/asset-requirements`, {
+      requirements: [tightened]
+    });
+    const document = await exportOf('target');
+    const requiredIn = async (workspace: string) => {
+      const { entity_types, families } = await exportOf(workspace);
+      return [
+        entity_types!.find(({ code }) => code === 'brand')?.asset_requirements,
+        families!.find(({ code }) => code === 'small')?.asset_requirements
+      ];
+    };
+    expect(await requiredIn('target')).toEqual([[gallery], [tightened]]);
+
+    expect(await apply('default', document)).toMatchObject({ applied: true, problems: [] });
+    expect(await requiredIn('default')).toEqual([[gallery], [tightened]]);
+
+    const brand = document.entity_types!.find(({ code }) => code === 'brand')!;
+    const small = document.families!.find(({ code }) => code === 'small')!;
+    delete brand.asset_requirements;
+    delete small.asset_requirements;
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    small.asset_requirements = [];
+    expect(await apply('target', document)).toMatchObject({ applied: true, problems: [] });
+    expect(await requiredIn('target')).toEqual([[gallery], []]);
+  });
+
   it('updates whether translations need approval, and keeps it when older documents omit it', async () => {
     await post('target', '/locales', { code: 'sv-SE', label: 'Swedish' });
     const document = await exportOf('target');

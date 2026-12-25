@@ -28,6 +28,7 @@ import {
   type PlannedChange,
   reconcile
 } from './diffModel';
+import type { AssetRequirementKey } from '../requirements/db/requirementsDatabase';
 import { criterionItems, exportModel } from './exportModel';
 import { createModelApi, type ModelApi } from './modelApi';
 
@@ -734,6 +735,33 @@ const planSteps = ({
     const id = await createLookup(db, workspace).familyId(item.entity_type, item.code);
     const requirements = await requirementsOf(db, id, item.requirements);
     if (requirements) await api.requirements.setForFamily({ workspace, id, requirements });
+  });
+
+  // After the asset roles that each type accepts; a family's are told apart from its type's
+  const assetRequirementsOf = async (
+    db: DatabaseAdapter,
+    owner: string,
+    wanted: ModelItem<'families'>['asset_requirements']
+  ) => {
+    if (wanted === undefined) return null;
+    const key = (r: AssetRequirementKey) =>
+      JSON.stringify([r.channel, r.role_code, r.kind, r.min_count, r.blocking]);
+    const stored = (await db.requirements.listAssetRequirements(workspace)).filter(
+      r => r.owner_id === owner
+    );
+    return isDeepStrictEqual(new Set(stored.map(key)), new Set(wanted.map(key))) ? null : wanted;
+  };
+  upserts('entity_types', async ({ db, api }, item) => {
+    if (item.plugin !== null) return;
+    const id = await createLookup(db, workspace).typeId(item.code);
+    const requirements = await assetRequirementsOf(db, id, item.asset_requirements);
+    if (requirements)
+      await api.requirements.setAssetsForEntityType({ workspace, id, requirements });
+  });
+  upserts('families', async ({ db, api }, item) => {
+    const id = await createLookup(db, workspace).familyId(item.entity_type, item.code);
+    const requirements = await assetRequirementsOf(db, id, item.asset_requirements);
+    if (requirements) await api.requirements.setAssetsForFamily({ workspace, id, requirements });
   });
 
   upserts('relation_types', async ({ db, api }, item) => {

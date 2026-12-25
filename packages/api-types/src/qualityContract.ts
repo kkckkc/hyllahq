@@ -52,6 +52,7 @@ const criterionSchemaWith = <Extra extends z.ZodRawShape>(extra: Extra) => {
     z.object({ ...base, kind: z.literal('completeness'), config: emptyConfig }),
     z.object({ ...base, kind: z.literal('text_length'), config: textLengthConfigSchema }),
     z.object({ ...base, kind: z.literal('image_count'), config: imageCountConfigSchema }),
+    z.object({ ...base, kind: z.literal('asset_requirements'), config: emptyConfig }),
     z.object({ ...base, kind: z.literal('spelling'), config: spellingConfigSchema }),
     z.object({ ...base, kind: z.literal('rule_warnings'), config: emptyConfig }),
     z.object({ ...base, kind: z.literal('translations_current'), config: emptyConfig })

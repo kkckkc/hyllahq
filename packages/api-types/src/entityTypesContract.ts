@@ -4,7 +4,7 @@ import { typeAssetRolesSchema } from './allowedAssetRoles';
 import { entityTypeIconSchema } from './entityTypeIcons';
 import { identifierTypeSchema, primaryIdentifierSchema } from './identifierTypes';
 import { criterionInputSchema } from './qualityContract';
-import { documentRequirementSchema, requirementSchema } from './requirementsContract';
+import { assetRequirementSchema, requirementSchema } from './requirementsContract';
 import { z } from 'zod';
 
 const simpleCode = '[a-z][a-z0-9_]*';
@@ -157,7 +157,7 @@ export const entityTypeDraftsContract = {
             })
           ]),
           requirements: z.array(requirementSchema).optional(),
-          document_requirements: z.array(documentRequirementSchema).optional(),
+          asset_requirements: z.array(assetRequirementSchema).optional(),
           hidden_attribute_ids: z.array(z.string()).optional(),
           title_attribute_id: z.string().nullable().optional(),
           primary_identifier: primaryIdentifierSchema.nullable().optional(),

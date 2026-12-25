@@ -1,7 +1,7 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
-  DocumentRequirementDb,
-  DocumentRequirementKey,
+  AssetRequirementDb,
+  AssetRequirementKey,
   RequirementDb,
   RequirementKey,
   RequirementOwnerKind,
@@ -42,36 +42,41 @@ export class PostgresRequirementsDatabase
     `.catch(normalizePostgresError);
   }
 
-  async listDocumentRequirements(workspaceId: string) {
-    return await this.sql<DocumentRequirementDb[]>`
-      SELECT * FROM document_requirement WHERE workspace_id = ${workspaceId}
-      ORDER BY owner_kind, owner_id, channel, role_code
+  async listAssetRequirements(workspaceId: string) {
+    return await this.sql<AssetRequirementDb[]>`
+      SELECT * FROM asset_requirement WHERE workspace_id = ${workspaceId}
+      ORDER BY owner_kind, owner_id, channel, role_code, kind
     `.catch(normalizePostgresError);
   }
 
-  async setDocumentRequirements(
+  async setAssetRequirements(
     workspaceId: string,
     ownerKind: RequirementOwnerKind,
     ownerId: string,
-    requirements: DocumentRequirementKey[]
+    requirements: AssetRequirementKey[]
   ) {
-    await this.deleteDocumentRequirements(workspaceId, ownerKind, ownerId);
-    for (const { channel, role_code } of requirements) {
+    await this.deleteAssetRequirements(workspaceId, ownerKind, ownerId);
+    for (const { channel, role_code, kind, min_count, blocking } of requirements) {
       await this.sql`
-        INSERT INTO document_requirement (workspace_id, owner_kind, owner_id, channel, role_code)
-        VALUES (${workspaceId}, ${ownerKind}, ${ownerId}, ${channel}, ${role_code})
+        INSERT INTO asset_requirement (
+          workspace_id, owner_kind, owner_id, channel, role_code, kind, min_count, blocking
+        )
+        VALUES (
+          ${workspaceId}, ${ownerKind}, ${ownerId}, ${channel}, ${role_code}, ${kind},
+          ${min_count}, ${blocking}
+        )
         ON CONFLICT DO NOTHING
       `.catch(normalizePostgresError);
     }
   }
 
-  async deleteDocumentRequirements(
+  async deleteAssetRequirements(
     workspaceId: string,
     ownerKind: RequirementOwnerKind,
     ownerId: string
   ) {
     await this.sql`
-      DELETE FROM document_requirement
+      DELETE FROM asset_requirement
       WHERE workspace_id = ${workspaceId} AND owner_kind = ${ownerKind} AND owner_id = ${ownerId}
     `.catch(normalizePostgresError);
   }

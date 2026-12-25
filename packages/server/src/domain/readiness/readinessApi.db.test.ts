@@ -1,3 +1,4 @@
+import type { AssetKind } from '@hyllahq/api-types/assetsContract';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
@@ -388,16 +389,21 @@ describe('readiness API', () => {
   });
 });
 
-describe('required documents', () => {
+describe('required assets', () => {
   const day = (offset: number) =>
     new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
-  const document = async (expires_at: string | null, link = true, entity = model) => {
+  const document = async (
+    expires_at: string | null,
+    link = true,
+    entity = model,
+    { kind = 'document', role = 'certificate' }: { kind?: AssetKind; role?: string } = {}
+  ) => {
     const assetId = randomUUID();
     await db.assets.createAsset({
       id: assetId,
       workspace_id: 'default',
-      kind: 'document',
+      kind,
       name: 'ce.pdf',
       content_type: 'application/pdf',
       size: 1,
@@ -428,7 +434,7 @@ describe('required documents', () => {
         id: randomUUID(),
         entity_id: entity,
         asset_id: assetId,
-        role_code: 'certificate',
+        role_code: role,
         sort_order: 0,
         created_by: null,
         created_at: now
@@ -442,9 +448,17 @@ describe('required documents', () => {
   const require = async () => {
     const response = await call(
       'PUT',
-      `${base}/entity-types/${await typeOf()}/document-requirements`,
+      `${base}/entity-types/${await typeOf()}/asset-requirements`,
       {
-        requirements: [{ channel: 'web', role_code: 'certificate' }]
+        requirements: [
+          {
+            channel: 'web',
+            role_code: 'certificate',
+            kind: 'document',
+            min_count: 1,
+            blocking: true
+          }
+        ]
       }
     );
     expect(response.status).toBe(200);
@@ -457,9 +471,12 @@ describe('required documents', () => {
     expect(missing.issues).toEqual([
       expect.objectContaining({
         severity: 'blocking',
-        code: 'document',
-        document_role: 'certificate',
-        document_status: 'missing',
+        code: 'asset',
+        asset_role: 'certificate',
+        asset_kind: 'document',
+        asset_required: 1,
+        asset_found: 0,
+        asset_status: 'missing',
         entity_ids: expect.arrayContaining([size, other])
       })
     ]);
@@ -478,8 +495,8 @@ describe('required documents', () => {
     expect(expired).toEqual([
       expect.objectContaining({
         severity: 'blocking',
-        document_status: 'expired',
-        document_expires: day(-3)
+        asset_status: 'expired',
+        asset_expires: day(-3)
       })
     ]);
 
@@ -489,8 +506,8 @@ describe('required documents', () => {
     expect(expiring.issues).toEqual([
       expect.objectContaining({
         severity: 'warning',
-        document_status: 'expiring',
-        document_expires: day(10)
+        asset_status: 'expiring',
+        asset_expires: day(10)
       })
     ]);
 
@@ -501,34 +518,109 @@ describe('required documents', () => {
   it('lets a family add to what its type requires and lists both as effective', async () => {
     await require();
     const familyId = (await db.entities.getEntity('default', model))!.family_id;
-    const response = await call('PUT', `${base}/families/${familyId}/document-requirements`, {
+    const response = await call('PUT', `${base}/families/${familyId}/asset-requirements`, {
       requirements: [
-        { channel: 'web', role_code: 'certificate' },
-        { channel: 'web', role_code: 'test_report' }
+        {
+          channel: 'web',
+          role_code: 'certificate',
+          kind: 'document',
+          min_count: 1,
+          blocking: true
+        },
+        { channel: 'web', role_code: 'test_report', kind: 'document', min_count: 1, blocking: true }
       ]
     });
     // What the type requires is inherited, so the family keeps only the addition
-    expect(await response.json()).toEqual([{ channel: 'web', role_code: 'test_report' }]);
+    expect(await response.json()).toEqual([
+      { channel: 'web', role_code: 'test_report', kind: 'document', min_count: 1, blocking: true }
+    ]);
 
     const effective = (await (
       await call('GET', `${base}/families/${familyId}/effective`)
     ).json()) as {
-      document_requirements: { role_code: string; inherited: boolean }[];
+      asset_requirements: { role_code: string; inherited: unknown }[];
     };
-    expect(effective.document_requirements).toEqual([
-      expect.objectContaining({ role_code: 'certificate', inherited: true }),
-      expect.objectContaining({ role_code: 'test_report', inherited: false })
+    expect(effective.asset_requirements).toEqual([
+      expect.objectContaining({
+        role_code: 'certificate',
+        inherited: { min_count: 1, blocking: true }
+      }),
+      expect.objectContaining({ role_code: 'test_report', inherited: null })
     ]);
   });
 
   it('refuses a role that does not take documents', async () => {
     const response = await call(
       'PUT',
-      `${base}/entity-types/${await typeOf()}/document-requirements`,
+      `${base}/entity-types/${await typeOf()}/asset-requirements`,
       {
-        requirements: [{ channel: 'web', role_code: 'main' }]
+        requirements: [
+          { channel: 'web', role_code: 'main', kind: 'document', min_count: 1, blocking: true }
+        ]
       }
     );
     expect(response.status).toBe(400);
+  });
+
+  const requireAssets = async (requirements: Record<string, unknown>[]) =>
+    call('PUT', `${base}/entity-types/${await typeOf()}/asset-requirements`, {
+      requirements: requirements.map(one => ({
+        channel: 'web',
+        min_count: 1,
+        blocking: true,
+        ...one
+      }))
+    });
+
+  it('blocks a record without enough images or videos', async () => {
+    const required = [
+      { role_code: 'gallery', kind: 'image', min_count: 2 },
+      { role_code: 'product_video', kind: 'video' }
+    ];
+    expect((await requireAssets(required)).status).toBe(200);
+    await document(null, true, model, { kind: 'image', role: 'gallery' });
+    const blocked = await readiness(model);
+    expect(blocked.status).toBe('blocked');
+    expect(blocked.issues.filter(issue => issue['code'] === 'asset')).toEqual([
+      expect.objectContaining({
+        severity: 'blocking',
+        asset_role: 'gallery',
+        asset_kind: 'image',
+        asset_required: 2,
+        asset_found: 1
+      }),
+      expect.objectContaining({ asset_role: 'product_video', asset_kind: 'video', asset_found: 0 })
+    ]);
+
+    await document(null, true, model, { kind: 'image', role: 'gallery' });
+    await document(null, true, model, { kind: 'video', role: 'product_video' });
+    expect((await readiness(model)).issues.filter(issue => issue['code'] === 'asset')).toEqual([]);
+  });
+
+  it('says nothing of a requirement that only counts towards quality', async () => {
+    await requireAssets([{ role_code: 'gallery', kind: 'image', blocking: false }]);
+    expect(await readiness(model)).toMatchObject({ status: 'ready', issues: [] });
+  });
+
+  it('refuses more than one asset in a role that holds one', async () => {
+    const response = await requireAssets([{ role_code: 'main', kind: 'image', min_count: 2 }]);
+    expect(response.status).toBe(400);
+  });
+
+  it('stores what a family tightens and drops what it would loosen', async () => {
+    await requireAssets([{ role_code: 'gallery', kind: 'image', min_count: 2 }]);
+    const familyId = (await db.entities.getEntity('default', model))!.family_id;
+    const set = async (min_count: number, blocking: boolean) =>
+      (
+        await call('PUT', `${base}/families/${familyId}/asset-requirements`, {
+          requirements: [
+            { channel: 'web', role_code: 'gallery', kind: 'image', min_count, blocking }
+          ]
+        })
+      ).json();
+    expect(await set(1, false)).toEqual([]);
+    expect(await set(3, false)).toEqual([
+      { channel: 'web', role_code: 'gallery', kind: 'image', min_count: 3, blocking: true }
+    ]);
   });
 });

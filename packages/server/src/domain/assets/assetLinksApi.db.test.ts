@@ -1553,8 +1553,10 @@ describe('asset roles of the entity type', () => {
 
   it('stops requiring documents in roles that are no longer accepted', async () => {
     await create(`${base}/channels`, { code: 'web', label: 'Web' });
-    const path = `${typePath}/${typeId}/document-requirements`;
-    const required = [{ channel: 'web', role_code: 'certificate' }];
+    const path = `${typePath}/${typeId}/asset-requirements`;
+    const required = [
+      { channel: 'web', role_code: 'certificate', kind: 'document', min_count: 1, blocking: true }
+    ];
     const set = await call('PUT', path, { requirements: required });
     expect(set.status, await set.clone().text()).toBe(200);
 
@@ -1562,6 +1564,25 @@ describe('asset roles of the entity type', () => {
     expect(warnings).toEqual([expect.stringContaining('Certificate')]);
     expect(await (await call('GET', path)).json()).toEqual([]);
     expect((await call('PUT', path, { requirements: required })).status).toBe(400);
+  });
+
+  it('follows a role that stops taking a kind or comes to hold one asset', async () => {
+    await create(`${base}/channels`, { code: 'web', label: 'Web' });
+    const path = `${typePath}/${typeId}/asset-requirements`;
+    const required = ['document', 'image'].map(kind => ({
+      channel: 'web',
+      role_code: 'size_chart',
+      kind,
+      min_count: 2,
+      blocking: true
+    }));
+    expect((await call('PUT', path, { requirements: required })).status).toBe(200);
+
+    const change = (body: unknown) => call('PATCH', `${base}/asset-roles/size_chart`, body);
+    expect((await change({ kinds: ['image'] })).status).toBe(200);
+    expect(await (await call('GET', path)).json()).toEqual([required[1]]);
+    expect((await change({ single: true })).status).toBe(200);
+    expect(await (await call('GET', path)).json()).toEqual([{ ...required[1], min_count: 1 }]);
   });
 });
 

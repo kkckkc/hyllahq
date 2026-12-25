@@ -1,3 +1,4 @@
+import { assetIssueTitle } from './assetIssueTitle';
 import { formatStoredValue } from '../attributeTypes/formatStoredValue';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
@@ -265,14 +266,8 @@ const Issues = ({
           ? t('readiness.altText', { locale: issue.locale ?? '' })
           : t('readiness.altTextOf', { name, locale: issue.locale ?? '' });
       }
-      case 'document': {
-        const role = roleLabel(issue.document_role);
-        return issue.document_status === 'missing'
-          ? t('readiness.documentMissing', { role })
-          : issue.document_status === 'expired'
-            ? t('readiness.documentExpired', { role })
-            : t('readiness.documentExpiring', { role });
-      }
+      case 'asset':
+        return assetIssueTitle(issue, roleLabel(issue.asset_role));
       case 'rejected':
         return issue.rejection?.field
           ? t('readiness.rejectedField', { field: issue.rejection.field })
@@ -293,12 +288,22 @@ const Issues = ({
     if (issue.code === 'fallback') {
       return t('readiness.fallbackDetail', { locale: issue.fallback_locale ?? '' });
     }
-    if (issue.code === 'document') {
-      if (issue.document_expires === null) return t('readiness.documentMissingDetail');
-      const date = format().date(issue.document_expires);
-      return issue.document_status === 'expired'
-        ? t('readiness.documentExpiredDetail', { date })
-        : t('readiness.documentExpiringDetail', { date });
+    if (issue.code === 'asset') {
+      const isDocument = issue.asset_kind === 'document';
+      if (issue.asset_expires === null) {
+        return isDocument && issue.asset_required === 1
+          ? t('readiness.documentMissingDetail')
+          : t('readiness.assetMissingDetail');
+      }
+      const date = format().date(issue.asset_expires);
+      if (issue.asset_status === 'expired') {
+        return isDocument
+          ? t('readiness.documentExpiredDetail', { date })
+          : t('readiness.assetExpiredDetail', { date });
+      }
+      return isDocument
+        ? t('readiness.documentExpiringDetail', { date })
+        : t('readiness.assetExpiringDetail', { date });
     }
     if (issue.code === 'rejected' && issue.rejection) {
       const reported = t('readiness.reportedAt', {
@@ -322,10 +327,10 @@ const Issues = ({
   const sourceText = (issue: ReadinessIssue) =>
     issue.code === 'rejected'
       ? t('readiness.sourceFeed')
-      : issue.code === 'asset_rule' || issue.code === 'alt_text'
-        ? t('readiness.sourceAssets')
-        : issue.code === 'document'
-          ? t('readiness.sourceDocuments')
+      : issue.code === 'asset' && issue.asset_kind === 'document'
+        ? t('readiness.sourceDocuments')
+        : issue.code === 'asset_rule' || issue.code === 'alt_text' || issue.code === 'asset'
+          ? t('readiness.sourceAssets')
           : issue.code === 'archived_component'
             ? t('readiness.sourceBundle')
             : issue.code === 'invalid' || issue.code === 'rule_warning'
@@ -413,8 +418,9 @@ const Issues = ({
                 issue.message,
                 issue.asset_link_id,
                 issue.asset_rule_id,
-                issue.document_role,
-                issue.document_expires,
+                issue.asset_role,
+                issue.asset_kind,
+                issue.asset_expires,
                 issue.component_id,
                 issue.rejection?.id
               ])}

@@ -206,7 +206,7 @@
     - @id:hh.model.requirements
       Administrators can require attributes per channel on an entity type or family; a family can tighten but not
       loosen the requirements of its type. A type cannot require an attribute that one of its families hides. They can
-      also require documents (see @id:hh.assets.compliance-documents).
+      also require images, videos and documents (see @id:hh.assets.requirements).
 
     - @id:hh.model.validation-rules
       Administrators can restrict attribute values: text length, regular expressions and built-in formats (GTIN,
@@ -242,7 +242,7 @@
     - @id:hh.model.copy-between-workspaces
       Administrators can export a workspace's data model and settings to a file and import it into another
       workspace, to try a change in a test workspace and move it to production. The file holds attributes, groups,
-      entity types and families with their hidden and required attributes, variant levels, locales
+      entity types and families with their hidden and required attributes and required assets, variant levels, locales
       with whether their translations need approval, catalogs, channels, category trees, relation types, asset roles, quality criteria, ignored words,
       import sources and custom roles; records, members and secrets are not included. Before anything is applied, a
       preview shows what is added, changed and only in the target, what cannot be done and which stored values would
@@ -320,7 +320,8 @@
       type accepts no assets until roles are chosen, and a role added later is accepted only once it is chosen; a
       plugin's type starts with every role the workspace has, and administrators can change its accepted roles.
       Assets that were linked before a type stopped accepting them stay in use, are marked on the Assets tab and are
-      listed on the entity type for review. A document is no longer required in a role that the type stops accepting.
+      listed on the entity type for review. Assets are no longer required of a
+      kind that the type stops accepting in the role.
 
     - @id:hh.model.category-trees
       Administrators can maintain category trees (a master taxonomy and channel-specific trees) for navigation and
@@ -546,8 +547,8 @@
     Content quality is measured beyond completeness.
     - @id:hh.quality.criteria
       Administrators define per entity type what records are scored on, with a weight and optionally for one
-      channel: completeness, text length, number of images, spelling, no rule warnings and up-to-date
-      translations.
+      channel: completeness, text length, number of images, required assets (the share that is met), spelling, no
+      rule warnings and up-to-date translations.
     - @id:hh.quality.score
       Every record gets a score from 0 to 100% per channel and locale, updated in the background. The record page
       shows it with the criteria that lower it.
@@ -932,16 +933,29 @@
         A daily background job tells users with edit rights in their inbox about assets whose rights expire within 30
         days and about those that expired in the past week, once for each asset and expiry date.
 
+    - @id:hh.assets.requirements
+      Administrators can require assets per channel on an entity type or a family: at least a number of images, videos
+      or documents in an asset role that takes them. The Assets tab of the entity type and the page of the family show
+      them in one grid, role by channel. A family can tighten but not loosen the requirements of its type.
+      - @id:hh.assets.requirements.met
+        Different assets in the role count, the record's own or inherited, that are delivered to the channel and whose
+        rights have not expired.
+      - @id:hh.assets.requirements.enforcement
+        Each requirement either blocks the record in the channel's readiness, and so keeps it out of releases, or only
+        counts towards the "Required assets" quality criterion, which scores the share of all requirements that are met.
+        The Readiness tab names the role with how many are linked and needed, and links to the record's assets.
+      - @id:hh.assets.requirements.notifications
+        The daily background job tells users with edit rights on a record in their inbox when it lacks assets that a
+        blocking requirement asks for, once for each record, channel, role and kind.
+
     - @id:hh.assets.compliance-documents
       Records can be required to carry the documents they need as evidence, such as certificates and test reports.
       - @id:hh.assets.compliance-documents.requirements
-        Administrators can require, per channel, a document in an asset role that takes documents, on an entity type
-        or a family; a family can tighten but not loosen the requirements of its type. A record meets a requirement
-        with a linked document in the role, its own or inherited, whose rights have not expired.
+        Documents are required as other assets are (see @id:hh.assets.requirements). One counts until its last day of
+        use, the date it is valid until.
       - @id:hh.assets.compliance-documents.readiness
-        A missing or expired required document blocks the record in the channel's readiness, and so keeps it out of
-        releases, while a document that expires within 30 days only warns. The Readiness tab names the document and
-        links to the record's assets.
+        A missing or expired document that blocks keeps the record back from the channel, while one that expires within
+        30 days only warns.
       - @id:hh.assets.compliance-documents.notifications
         The daily background job tells users with edit rights on a record in their inbox when a required document is
         missing, expires within 30 days or expired in the past week, once for each record, channel, role and expiry
@@ -1375,7 +1389,7 @@
       A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every
       record the channel is sent at its syndication level: required values that are missing (a value a fallback locale
       supplies only warns), a required category that is missing, values that break a rule, missing alt text, asset rules that are not met, required
-      documents that are missing or expired, components of a bundle or kit (a relation of an acyclic type) that are
+      images, videos and documents that are missing or expired, components of a bundle or kit (a relation of an acyclic type) that are
       archived, and rejections the channel reported. The archive dialog warns about the bundles and kits that hold the
       record. Issues shared by several variants are listed once, each links to where it is fixed, and a
       colour × size grid or list shows which variants are ready. A preview shows what the channel receives of a chosen
@@ -1384,7 +1398,7 @@
         The record list can be limited to the records that are ready for a channel and locale, or to those that are
         not, and saved views keep the filter. A record counts with the variants the channel is sent, whatever its
         status, and one outside the channel's catalog is in neither. Readiness is kept up to date in the background
-        when values, rules, assets, documents, categories, components or rejections change or a document expires, so
+        when values, rules, assets, documents, categories, components or rejections change or an asset expires, so
         the list can be a moment behind.
 
     - @id:hh.integration.channel-rejections
