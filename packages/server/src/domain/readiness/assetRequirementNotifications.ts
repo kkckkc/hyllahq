@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { addDays, dateOf } from '@hyllahq/api-types/assetRights';
+import type { AssetKind } from '@hyllahq/api-types/assetsContract';
 import { authorizeSomewhere } from '@hyllahq/api-types/permissions';
+import type { AssetRequirementKey } from '../requirements/db/requirementsDatabase';
 import type { DatabaseAdapter } from '../../db/database';
 import { english } from '../../i18n/translator';
 import { loadChannelDelivery } from '../assets/channelAssetService';
@@ -9,7 +11,7 @@ import { notify } from '../notifications/notify';
 import { readTitles } from '../variants/variantTree';
 import { toAccess } from '../workspace/access';
 import { rightOnRecord, valueReachesOf } from '../workspace/recordAccess';
-import { documentStatus, requiredDocumentRoles } from './documentRequirements';
+import { type AssetEntry, assetEntriesOf, assetStatus, requiredAssets } from './assetRequirements';
 
 /** How long after the end of a document people are still told that it expired. */
 const EXPIRED_NOTICE_DAYS = 7;
@@ -23,21 +25,40 @@ type Finding = {
   channelLabel: string;
   role: string;
   roleLabel: string;
-  kind: 'document.missing' | 'document.expiring' | 'document.expired';
+  assetKind: AssetKind;
+  kind: 'asset.missing' | 'document.missing' | 'document.expiring' | 'document.expired';
   expires: string | null;
+  found: number;
+  required: number;
 };
 
 /**
- * Tells the people who can edit a record when a document its families require for a channel is
- * missing, expires within the warning period, or expired in the past week. Only the root records
+ * What to tell of a requirement, if anything. Documents have kinds of their own, except when some
+ * but too few are linked. An image or video that expires soon is told of by `notifyAssetRights`.
+ */
+const findingKind = (
+  { kind, min_count }: AssetRequirementKey,
+  { status, found }: ReturnType<typeof assetStatus>
+): Finding['kind'] | null => {
+  if (status === 'ok') return null;
+  if (kind !== 'document') return status === 'expiring' ? null : 'asset.missing';
+  return status === 'missing' && min_count > 1 && found > 0
+    ? 'asset.missing'
+    : `document.${status}`;
+};
+
+/**
+ * Tells the people who can edit a record when assets its family requires for a channel are
+ * missing, when a document expires within the warning period, and when one expired in the past week.
+ * Requirements that only count towards quality are left out. Only the root records
  * that are active and in the catalog of the channel are looked at, and a user is told once of each
  * record, channel, role and expiry date, so running it again adds nothing.
  */
-export const notifyDocumentRequirements = async (db: DatabaseAdapter, now = new Date()) => {
+export const notifyAssetRequirements = async (db: DatabaseAdapter, now = new Date()) => {
   const today = dateOf(now);
   let created = 0;
   for (const workspace of await db.workspaces.listWorkspaces()) {
-    const requirements = await db.requirements.listDocumentRequirements(workspace.id);
+    const requirements = await db.requirements.listAssetRequirements(workspace.id);
     if (requirements.length === 0) continue;
     const channels = await db.locales.listChannels(workspace.id);
     const roles = new Map(
@@ -47,11 +68,13 @@ export const notifyDocumentRequirements = async (db: DatabaseAdapter, now = new 
     const findings: Finding[] = [];
     for (const family of await db.entities.listFamilies(workspace.id)) {
       const needed = channels.flatMap(channel =>
-        requiredDocumentRoles(
+        requiredAssets(
           requirements,
           { entity_type_id: family.entity_type_id, family_id: family.id },
           channel.code
-        ).map(role => ({ channel, role }))
+        )
+          .filter(requirement => requirement.blocking)
+          .map(requirement => ({ channel, requirement }))
       );
       if (needed.length === 0) continue;
       const records = (
@@ -61,43 +84,47 @@ export const notifyDocumentRequirements = async (db: DatabaseAdapter, now = new 
         const catalogs = (
           await db.catalogs.listEffectiveForEntities(workspace.id, [record.id])
         ).map(catalog => catalog.catalog_code);
-        const deliveries = new Map<string, Awaited<ReturnType<typeof loadChannelDelivery>>>();
-        for (const { channel, role } of needed) {
+        const deliveries = new Map<string, AssetEntry[]>();
+        for (const { channel, requirement } of needed) {
           if (channel.catalog_code !== null && !catalogs.includes(channel.catalog_code)) continue;
           if (!deliveries.has(channel.code)) {
             deliveries.set(
               channel.code,
-              await loadChannelDelivery(
-                db,
-                workspace.id,
-                record.id,
-                channel.code,
-                channel.locale_codes.toSorted()[0] ?? '',
-                'all',
-                today
+              assetEntriesOf(
+                (
+                  await loadChannelDelivery(
+                    db,
+                    workspace.id,
+                    record.id,
+                    channel.code,
+                    channel.locale_codes.toSorted()[0] ?? '',
+                    'all',
+                    today
+                  )
+                ).entries
               )
             );
           }
-          const entries = deliveries.get(channel.code)!.entries.map(entry => ({
-            role_code: entry.link.role_code,
-            kind: entry.asset.kind,
-            expires_at: entry.asset.expires_at,
-            expired: entry.reason === 'rights_expired',
-            held_back: entry.reason !== null && entry.reason !== 'rights_expired'
-          }));
-          const { status, expires } = documentStatus(entries, role, today);
-          if (status === 'ok') continue;
-          if (status === 'expired' && (expires ?? '') < addDays(today, -EXPIRED_NOTICE_DAYS)) {
+          const result = assetStatus(deliveries.get(channel.code)!, requirement, today);
+          const kind = findingKind(requirement, result);
+          if (kind === null) continue;
+          if (
+            result.status === 'expired' &&
+            (result.expires ?? '') < addDays(today, -EXPIRED_NOTICE_DAYS)
+          ) {
             continue;
           }
           findings.push({
             entityId: record.id,
             channel: channel.code,
             channelLabel: channel.label,
-            role,
-            roleLabel: roles.get(role) ?? role,
-            kind: `document.${status}`,
-            expires
+            role: requirement.role_code,
+            roleLabel: roles.get(requirement.role_code) ?? requirement.role_code,
+            assetKind: requirement.kind,
+            kind,
+            expires: kind === 'asset.missing' ? null : result.expires,
+            found: result.found,
+            required: requirement.min_count
           });
         }
       }
@@ -128,16 +155,24 @@ export const notifyDocumentRequirements = async (db: DatabaseAdapter, now = new 
           finding.entityId;
         const base = { record, channel: finding.channelLabel, role: finding.roleLabel };
         const params: NotificationParams =
-          finding.kind === 'document.missing'
-            ? { type: finding.kind, ...base }
-            : finding.kind === 'document.expiring'
-              ? {
-                  type: finding.kind,
-                  ...base,
-                  expires: finding.expires!,
-                  days: Math.max(0, daysBetween(today, finding.expires!))
-                }
-              : { type: finding.kind, ...base, expires: finding.expires! };
+          finding.kind === 'asset.missing'
+            ? {
+                type: finding.kind,
+                ...base,
+                asset_kind: finding.assetKind,
+                found: finding.found,
+                required: finding.required
+              }
+            : finding.kind === 'document.missing'
+              ? { type: finding.kind, ...base }
+              : finding.kind === 'document.expiring'
+                ? {
+                    type: finding.kind,
+                    ...base,
+                    expires: finding.expires!,
+                    days: Math.max(0, daysBetween(today, finding.expires!))
+                  }
+                : { type: finding.kind, ...base, expires: finding.expires! };
         const saved = await notify(db, {
           id: randomUUID(),
           workspace_id: workspace.id,
@@ -151,7 +186,7 @@ export const notifyDocumentRequirements = async (db: DatabaseAdapter, now = new 
           entity_id: finding.entityId,
           ...notificationText(params, english),
           params,
-          dedupe_key: `${finding.kind}:${finding.entityId}:${finding.channel}:${finding.role}:${finding.expires ?? ''}`,
+          dedupe_key: `${finding.kind}:${finding.entityId}:${finding.channel}:${finding.role}:${finding.kind === 'asset.missing' ? finding.assetKind : (finding.expires ?? '')}`,
           read_at: null,
           created_at: now
         });

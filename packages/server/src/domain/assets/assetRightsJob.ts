@@ -1,5 +1,7 @@
 import { markReadinessStale } from '../readiness/markStale';
-import { notifyDocumentRequirements } from '../readiness/documentNotifications';
+import { markQualityStale } from '../quality/markStale';
+import { notifyAssetRequirements } from '../readiness/assetRequirementNotifications';
+import { subtree } from '../values/valueService';
 import { notify as deliver } from '../notifications/notify';
 import { english } from '../../i18n/translator';
 import { type NotificationParams, notificationText } from '../notifications/notificationParams';
@@ -112,6 +114,12 @@ export const markExpiredAssets = async (db: DatabaseAdapter, now = new Date()) =
       }
     }
     await markReadinessStale(db, workspace.id, { entityIds: [...entityIds] });
+    // Quality is scored per record, and those below inherit the asset
+    const scored = new Set<string>();
+    for (const id of entityIds) {
+      for (const below of await subtree(db, workspace.id, id)) scored.add(below);
+    }
+    if (scored.size > 0) await markQualityStale(db, workspace.id, { entityIds: [...scored] });
     marked += entityIds.size;
   }
   return marked;
@@ -124,6 +132,6 @@ export const createAssetRightsJob = (db: DatabaseAdapter): AnyJobDefinition => (
     // First, so that people who are told of it find the record listed as not ready
     marked: await markExpiredAssets(db),
     notified: await notifyAssetRights(db),
-    documents: await notifyDocumentRequirements(db)
+    requirements: await notifyAssetRequirements(db)
   })
 });

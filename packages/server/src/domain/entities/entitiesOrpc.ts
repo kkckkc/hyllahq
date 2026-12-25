@@ -1,6 +1,7 @@
 import { markBeforeDelete, markReadinessStale } from '../readiness/markStale';
 import { refreshAllCompleteness, refreshCompleteness } from '../completeness/completenessService';
 import { randomUUID } from 'node:crypto';
+import { narrowRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import { authorize } from '@hyllahq/api-types/permissions';
 import {
   BUILT_IN_FACETS,
@@ -55,7 +56,7 @@ import { mergeEntities, previewMerge } from '../merges/mergeService';
 import { visibleMerge } from '../merges/mergedRecords';
 import { asksUnreadableLocale, catalogReach, reachedSearch } from './searchReach';
 import { readMainImages } from './mainImages';
-import { dropUnmetDocuments, typeRolesProblem } from './typeAssetRoles';
+import { dropUnmetRequirements, typeRolesProblem } from './typeAssetRoles';
 import { createEntityTypeWithDefaultFamily, hasOtherGroups } from './entityTypeService';
 import { requireNotFromPlugin, requireTypeNotFromPlugin } from './pluginTypes';
 import { primaryIdentifierOf, requireUsableIdentifier } from './primaryIdentifier';
@@ -457,7 +458,11 @@ const router = base.router({
         }
         if (asset_roles !== undefined) {
           await requireAssetRoles(tx, workspace, asset_roles);
-          const dropped = await dropUnmetDocuments(tx, current, asset_roles);
+          const dropped = await dropUnmetRequirements(
+            tx,
+            current,
+            narrowRoles(await tx.assetLinks.listRoles(workspace), asset_roles)
+          );
           if (dropped.length > 0) await refreshAllCompleteness(tx, workspace);
           warnings.push(...dropped);
         }
@@ -836,7 +841,7 @@ const router = base.router({
             groupIdsByOwner(await tx.entities.listFamilyGroups(input.workspace)).get(input.id) ??
             [];
           await tx.requirements.deleteRequirements(input.workspace, 'family', input.id);
-          await tx.requirements.deleteDocumentRequirements(input.workspace, 'family', input.id);
+          await tx.requirements.deleteAssetRequirements(input.workspace, 'family', input.id);
           const unusedGroups = await settleLocalItems(tx, input.workspace, input.id);
           await tx.entities.deleteFamily(input.workspace, input.id);
           const removedGroups = [];

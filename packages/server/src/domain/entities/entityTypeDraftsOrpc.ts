@@ -44,10 +44,10 @@ const router = base.router({
         if (input.requirements !== undefined) {
           await requirements.setForEntityType({ ...type, requirements: input.requirements });
         }
-        if (input.document_requirements !== undefined) {
-          await requirements.setDocumentsForEntityType({
+        if (input.asset_requirements !== undefined) {
+          await requirements.setAssetsForEntityType({
             ...type,
-            requirements: input.document_requirements
+            requirements: input.asset_requirements
           });
         }
         const identifiers = { workspace, entity_type_id: id };

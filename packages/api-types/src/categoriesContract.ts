@@ -2,7 +2,7 @@ import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
 import { entitySchema, entitySearchFilterSchema, identifierSchema } from './entitiesContract';
-
+import { splitCriteria } from './categoryRuleParts';
 import { taxonomySourceSchema } from './taxonomiesContract';
 
 const codeSchema = z
@@ -36,11 +36,17 @@ const categoryTreeSchema = z.object({
   created_at: z.string()
 });
 
+/** The most criteria of which any must match. */
+export const MAX_ANY_CRITERIA = 20;
+
+/** Enough for every attribute filter of a rule and the other criteria next to them. */
+const MAX_PREVIEW_CONDITIONS = 40;
+
 /**
- * What a smart category holds: the record list filters, without categories or readiness, which can
- * depend on a category, so no cycles.
+ * What a smart category can ask: the record list filters, without categories or readiness, which
+ * can depend on a category, so no cycles.
  */
-export const categoryRuleSchema = entitySearchFilterSchema
+const categoryCriteriaSchema = entitySearchFilterSchema
   .omit({
     category_ids: true,
     uncategorized_tree: true,
@@ -49,7 +55,6 @@ export const categoryRuleSchema = entitySearchFilterSchema
     readiness_locale: true
   })
   .extend({
-    entity_type_id: z.string().describe('The record type the criteria are about'),
     completeness_max: z
       .number()
       .int()
@@ -58,10 +63,51 @@ export const categoryRuleSchema = entitySearchFilterSchema
       .optional()
       .describe('99 keeps only incomplete records, as in a saved view')
   })
+  .strict();
+
+export type CategoryCriteria = z.infer<typeof categoryCriteriaSchema>;
+
+/** What a smart category holds. */
+export const categoryRuleSchema = categoryCriteriaSchema
+  .extend({
+    entity_type_id: z.string().describe('The record type the criteria are about'),
+    applies_to: z
+      .enum(['records', 'variants'])
+      .optional()
+      .describe(
+        'What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit'
+      ),
+    any_of: z
+      .array(
+        categoryCriteriaSchema.refine(criteria => splitCriteria(criteria).length === 1, {
+          message: 'Give one criterion in each entry'
+        })
+      )
+      .min(1)
+      .max(MAX_ANY_CRITERIA)
+      .optional()
+      .describe('Matches what matches any of these, each one criterion; not with other criteria')
+  })
   .strict()
+  .refine(
+    ({ entity_type_id: _, applies_to: __, any_of, ...criteria }) =>
+      any_of === undefined || splitCriteria(criteria).length === 0,
+    { message: 'Give either criteria that must all match or `any_of`' }
+  )
   .describe('Search criteria in the shape of the record list filters and saved views');
 
 export type CategoryRule = z.infer<typeof categoryRuleSchema>;
+
+/** The most records that can be pinned, or excluded, along with creating a category. */
+export const MAX_CATEGORY_EXCEPTIONS = 100;
+
+const exceptionIds = z.array(z.string()).max(MAX_CATEGORY_EXCEPTIONS).default([]);
+const exceptionsShape = {
+  pinned_ids: exceptionIds.describe('Records in the smart category whatever its criteria say'),
+  excluded_ids: exceptionIds.describe(
+    'Records kept out of the smart category whatever its criteria say'
+  )
+};
 
 export const categorySchema = z.object({
   id: z.string(),
@@ -280,7 +326,9 @@ export const categoriesContract = {
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/category-trees/{tree}/categories',
-        successStatus: 201
+        successStatus: 201,
+        description:
+          'A smart category can be created with records pinned in it or excluded from it, which takes the right to edit those records'
       })
       .input(
         treeParams.extend({
@@ -288,7 +336,8 @@ export const categoriesContract = {
           label,
           parent_id: z.string().nullable().default(null),
           sort_order: z.number().int().default(0),
-          rule: categoryRuleSchema.nullable().default(null)
+          rule: categoryRuleSchema.nullable().default(null),
+          ...exceptionsShape
         })
       )
       .output(categorySchema),
@@ -356,10 +405,31 @@ export const categoriesContract = {
         path: '/workspaces/{workspace}/category-rule-preview',
         description: 'How many records the criteria match now, by status, and some of them'
       })
-      .input(workspaceParam.extend({ rule: categoryRuleSchema }))
+      .input(
+        workspaceParam.extend({
+          rule: categoryRuleSchema,
+          ...exceptionsShape,
+          conditions: z
+            .array(categoryCriteriaSchema)
+            .max(MAX_PREVIEW_CONDITIONS)
+            .default([])
+            .describe('Criteria to count the matches of one by one, for the type of the rule')
+        })
+      )
       .output(
         z.object({
-          total: z.number().int(),
+          total: z.number().int().describe('The matches of the criteria, without the exceptions'),
+          pinned_extra: z
+            .number()
+            .int()
+            .describe('How many of the pinned records do not match the criteria'),
+          excluded_matches: z
+            .number()
+            .int()
+            .describe('How many of the excluded records match the criteria'),
+          condition_counts: z
+            .array(z.number().int())
+            .describe('How many records each of `conditions` matches alone, in the same order'),
           status_counts: z
             .object({
               draft: z.number().int(),

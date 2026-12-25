@@ -1,7 +1,7 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
-  DocumentRequirementDb,
-  DocumentRequirementKey,
+  AssetRequirementDb,
+  AssetRequirementKey,
   RequirementDb,
   RequirementKey,
   RequirementOwnerKind,
@@ -43,39 +43,39 @@ export class SqliteRequirementsDatabase extends SqliteDatabaseBase implements Re
     ]);
   }
 
-  async listDocumentRequirements(workspaceId: string) {
-    return this.all<DocumentRequirementDb>(
-      `SELECT * FROM document_requirement WHERE workspace_id = ?
-       ORDER BY owner_kind, owner_id, channel, role_code`,
+  async listAssetRequirements(workspaceId: string) {
+    return this.all<AssetRequirementDb>(
+      `SELECT * FROM asset_requirement WHERE workspace_id = ?
+       ORDER BY owner_kind, owner_id, channel, role_code, kind`,
       [workspaceId],
-      row => row as DocumentRequirementDb
+      row => ({ ...(row as AssetRequirementDb), blocking: Boolean(row['blocking']) })
     );
   }
 
-  async setDocumentRequirements(
+  async setAssetRequirements(
     workspaceId: string,
     ownerKind: RequirementOwnerKind,
     ownerId: string,
-    requirements: DocumentRequirementKey[]
+    requirements: AssetRequirementKey[]
   ) {
-    await this.deleteDocumentRequirements(workspaceId, ownerKind, ownerId);
-    for (const { channel, role_code } of requirements) {
+    await this.deleteAssetRequirements(workspaceId, ownerKind, ownerId);
+    for (const { channel, role_code, kind, min_count, blocking } of requirements) {
       this.run(
-        `INSERT OR IGNORE INTO document_requirement
-           (workspace_id, owner_kind, owner_id, channel, role_code)
-         VALUES (?, ?, ?, ?, ?)`,
-        [workspaceId, ownerKind, ownerId, channel, role_code]
+        `INSERT OR IGNORE INTO asset_requirement
+           (workspace_id, owner_kind, owner_id, channel, role_code, kind, min_count, blocking)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [workspaceId, ownerKind, ownerId, channel, role_code, kind, min_count, blocking ? 1 : 0]
       );
     }
   }
 
-  async deleteDocumentRequirements(
+  async deleteAssetRequirements(
     workspaceId: string,
     ownerKind: RequirementOwnerKind,
     ownerId: string
   ) {
     this.run(
-      'DELETE FROM document_requirement WHERE workspace_id = ? AND owner_kind = ? AND owner_id = ?',
+      'DELETE FROM asset_requirement WHERE workspace_id = ? AND owner_kind = ? AND owner_id = ?',
       [workspaceId, ownerKind, ownerId]
     );
   }

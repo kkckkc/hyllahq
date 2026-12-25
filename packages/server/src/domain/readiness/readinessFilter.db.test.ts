@@ -295,8 +295,10 @@ describe('the readiness filter', () => {
 
   it('follows required documents, also when one expires without a write', async () => {
     const today = dateOf(now);
-    await json('PUT', `${base}/entity-types/${typeId}/document-requirements`, {
-      requirements: [{ channel: 'web', role_code: 'certificate' }]
+    await json('PUT', `${base}/entity-types/${typeId}/asset-requirements`, {
+      requirements: [
+        { channel: 'web', role_code: 'certificate', kind: 'document', min_count: 1, blocking: true }
+      ]
     });
     expect(await stateOf(product)).toBe('not_ready');
     const assetId = randomUUID();

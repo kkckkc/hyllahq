@@ -48,6 +48,12 @@ export const readiness: Translation<typeof en.readiness> = {
   documentExpiredDetail:
     'Sista användningsdag var {{date}}. Länka ett giltigt dokument för att släppa den.',
   documentExpiringDetail: 'Sista användningsdag är {{date}}. Länka ett nytt dokument före dess.',
+  assetsMissing: '{{role}}: {{found}} av {{required}} obligatoriska',
+  assetMissingDetail:
+    'Posten hålls tillbaka från kanalen tills tillräckligt många resurser i rollen är länkade.',
+  assetExpiredDetail:
+    'Sista användningsdag var {{date}}. Länka en giltig resurs för att släppa den.',
+  assetExpiringDetail: 'Sista användningsdag är {{date}}. Länka en ny resurs före dess.',
   sourceDocuments: 'Dokument',
   archivedComponent: 'Innehåller {{title}}, som är arkiverad',
   archivedComponentUntitled: 'en arkiverad post',

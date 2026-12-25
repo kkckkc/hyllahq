@@ -395,16 +395,21 @@ const router = base.router({
         await validateRole(tx, input.workspace, updated);
         await validateRoleChange(tx, input.workspace, existing, updated);
         await tx.assetLinks.updateRole(updated);
-        if (existing.kinds.some(kind => !updated.kinds.includes(kind))) {
-          await pruneTypeRoles(
+        const dropped =
+          (existing.kinds.some(kind => !updated.kinds.includes(kind)) ||
+            (updated.single && !existing.single)) &&
+          (await pruneTypeRoles(
             tx,
             auditContextOf(context.event, input.workspace),
             input.workspace,
             updated
-          );
-        }
+          ));
         // Which inherited links are effective depends on `single`
-        if (updated.single !== existing.single || updated.alt_required !== existing.alt_required) {
+        if (
+          dropped ||
+          updated.single !== existing.single ||
+          updated.alt_required !== existing.alt_required
+        ) {
           await refreshAllCompleteness(tx, input.workspace);
         }
         return toRole(updated);
@@ -415,6 +420,9 @@ const router = base.router({
       await requireRole(context.db, input.workspace, input.role);
       try {
         await writing(context, input.workspace, async tx => {
+          const required = (await tx.requirements.listAssetRequirements(input.workspace)).some(
+            requirement => requirement.role_code === input.role
+          );
           await tx.assetLinks.deleteRole(input.workspace, input.role);
           await pruneTypeRoles(
             tx,
@@ -423,6 +431,8 @@ const router = base.router({
             // Gone, so it takes nothing
             { code: input.role, kinds: [] }
           );
+          // What was required in the role went with it
+          if (required) await refreshAllCompleteness(tx, input.workspace);
         });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'foreign') {

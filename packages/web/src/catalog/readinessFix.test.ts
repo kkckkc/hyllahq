@@ -26,8 +26,8 @@ describe('fixesOf', () => {
     ]);
   });
 
-  it('opens the assets for a missing or expired document', () => {
-    expect(fixesOf({ ...issue, code: 'document', attribute_id: null }, 'web', 'model')).toEqual([
+  it('opens the assets for missing or expired assets', () => {
+    expect(fixesOf({ ...issue, code: 'asset', attribute_id: null }, 'web', 'model')).toEqual([
       { kind: 'assets', entityId: 'variant' }
     ]);
   });

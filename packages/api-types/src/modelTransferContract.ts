@@ -15,6 +15,7 @@ import { typeAssetRolesSchema } from './allowedAssetRoles';
 import { entityTypeIconSchema } from './entityTypeIcons';
 import { identifierTypeCodeSchema, identifierTypeSchema } from './identifierTypes';
 import { criterionKinds } from './quality';
+import { assetRequirementSchema } from './requirementsContract';
 import { ruleCurrencySchema, ruleModes } from './rulesContract';
 import { attributeColumnSchema, linkColumnSchema, matchSchema } from './transfersContract';
 
@@ -35,6 +36,11 @@ const modelScopeSchema = z.discriminatedUnion('kind', [
 ]);
 
 const requirementSchema = z.object({ channel: code, attribute: code });
+/** Assets are required by role, which has a code of its own. */
+const assetRequirementsSchema = z
+  .array(assetRequirementSchema)
+  .optional()
+  .describe('Left as they are when left out');
 const config = z.record(z.string(), z.unknown());
 
 export const modelSectionSchemas = {
@@ -98,7 +104,8 @@ export const modelSectionSchemas = {
     hidden_attributes: codes
       .optional()
       .describe('Attributes records of the type do not have; left as they are when left out'),
-    requirements: z.array(requirementSchema)
+    requirements: z.array(requirementSchema),
+    asset_requirements: assetRequirementsSchema
   }),
   families: z.object({
     entity_type: code,
@@ -109,7 +116,8 @@ export const modelSectionSchemas = {
     hidden_attributes: codes
       .optional()
       .describe('Attributes records of the family do not have; left as they are when left out'),
-    requirements: z.array(requirementSchema)
+    requirements: z.array(requirementSchema),
+    asset_requirements: assetRequirementsSchema
   }),
   variant_definitions: z.object({
     entity_type: code,

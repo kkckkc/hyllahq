@@ -1,3 +1,9 @@
+import type { AssetKind } from '@hyllahq/api-types/assetsContract';
+import type {
+  AssetRequirementStrictness,
+  EffectiveAssetRequirement
+} from '@hyllahq/api-types/requirementsContract';
+import type { AssetRequirementKey } from '../requirements/db/requirementsDatabase';
 export type MembershipLike = { attribute_id: string; group_id: string };
 export type RequirementLike = { channel: string; attribute_id: string };
 
@@ -79,54 +85,93 @@ export const validateRequirements = (
   return [...new Set(problems)];
 };
 
-export type DocumentRequirementLike = { channel: string; role_code: string };
+const assetKeyOf = (r: AssetRequirementKey) => `${r.channel}\u0000${r.role_code}\u0000${r.kind}`;
 
-const documentKeyOf = (r: DocumentRequirementLike) => `${r.channel}\u0000${r.role_code}`;
+/** What satisfies both of two requirements for the same assets. */
+const stricterOf = (
+  a: AssetRequirementStrictness,
+  b: AssetRequirementStrictness
+): AssetRequirementStrictness => ({
+  min_count: Math.max(a.min_count, b.min_count),
+  blocking: a.blocking || b.blocking
+});
 
-/** As `effectiveRequirements`, for the documents a family needs: the union of type and family. */
-export const effectiveDocumentRequirements = (
-  typeReqs: DocumentRequirementLike[],
-  familyReqs: DocumentRequirementLike[]
-) => {
-  const result = new Map<string, DocumentRequirementLike & { inherited: boolean }>();
-  for (const r of typeReqs) {
-    result.set(documentKeyOf(r), { channel: r.channel, role_code: r.role_code, inherited: true });
+/**
+ * As `effectiveRequirements`, for the assets a family needs: the union of type and family, and the
+ * stricter of the two where both require the same. `inherited` is what the type asks for.
+ */
+export const effectiveAssetRequirements = (
+  typeReqs: readonly AssetRequirementKey[],
+  familyReqs: readonly AssetRequirementKey[]
+): EffectiveAssetRequirement[] => {
+  const result = new Map<string, EffectiveAssetRequirement>();
+  for (const { channel, role_code, kind, min_count, blocking } of typeReqs) {
+    const inherited = { min_count, blocking };
+    result.set(assetKeyOf({ channel, role_code, kind, ...inherited }), {
+      channel,
+      role_code,
+      kind,
+      ...inherited,
+      inherited
+    });
   }
-  for (const r of familyReqs) {
-    if (!result.has(documentKeyOf(r))) {
-      result.set(documentKeyOf(r), {
-        channel: r.channel,
-        role_code: r.role_code,
-        inherited: false
-      });
-    }
+  for (const own of familyReqs) {
+    const { channel, role_code, kind, min_count, blocking } = own;
+    const inherited = result.get(assetKeyOf(own))?.inherited ?? null;
+    result.set(assetKeyOf(own), {
+      channel,
+      role_code,
+      kind,
+      ...stricterOf({ min_count, blocking }, inherited ?? { min_count, blocking }),
+      inherited
+    });
   }
   return [...result.values()].sort(
-    (a, b) => a.channel.localeCompare(b.channel) || a.role_code.localeCompare(b.role_code)
+    (a, b) =>
+      a.channel.localeCompare(b.channel) ||
+      a.role_code.localeCompare(b.role_code) ||
+      a.kind.localeCompare(b.kind)
   );
 };
 
-/** The documents a family may require itself: those the type already requires are dropped. */
-export const withoutInheritedDocuments = (
-  typeReqs: DocumentRequirementLike[],
-  familyReqs: DocumentRequirementLike[]
-) => {
-  const inherited = new Set(typeReqs.map(documentKeyOf));
-  return familyReqs.filter(r => !inherited.has(documentKeyOf(r)));
+/** What a family requires itself: only what goes beyond its type, made at least as strict. */
+export const withoutInheritedAssets = (
+  typeReqs: readonly AssetRequirementKey[],
+  familyReqs: readonly AssetRequirementKey[]
+): AssetRequirementKey[] => {
+  const inherited = new Map(typeReqs.map(r => [assetKeyOf(r), r]));
+  return familyReqs.flatMap(own => {
+    const base = inherited.get(assetKeyOf(own));
+    if (base === undefined) return [own];
+    const merged = { ...own, ...stricterOf(own, base) };
+    return merged.min_count === base.min_count && merged.blocking === base.blocking ? [] : [merged];
+  });
 };
 
-/** Problems with documents an owner wants to require: the channel and a document role must exist. */
-export const validateDocumentRequirements = (
-  requirements: DocumentRequirementLike[],
-  channelCodes: Set<string>,
-  documentRoles: Set<string>
+/** Problems with assets an owner wants to require; `roles` are those its type accepts. */
+export const validateAssetRequirements = (
+  requirements: readonly AssetRequirementKey[],
+  channelCodes: ReadonlySet<string>,
+  roles: readonly { code: string; kinds: AssetKind[]; single: boolean }[]
 ) => {
   const problems: string[] = [];
+  const seen = new Set<string>();
   for (const r of requirements) {
     if (!channelCodes.has(r.channel)) problems.push(`Channel '${r.channel}' not found`);
-    if (!documentRoles.has(r.role_code)) {
-      problems.push(`Role '${r.role_code}' does not exist or does not take documents on this type`);
+    const role = roles.find(one => one.code === r.role_code);
+    if (!role?.kinds.includes(r.kind)) {
+      problems.push(
+        `Role '${r.role_code}' does not exist or does not take assets of kind '${r.kind}' on this type`
+      );
+    } else if (role.single && r.min_count > 1) {
+      problems.push(`Role '${r.role_code}' holds one asset, so no more can be required`);
     }
+    if (seen.has(assetKeyOf(r))) {
+      problems.push(
+        `Assets of kind '${r.kind}' in role '${r.role_code}' are required more than once for channel '${r.channel}'`
+      );
+    }
+    seen.add(assetKeyOf(r));
   }
   return [...new Set(problems)];
 };

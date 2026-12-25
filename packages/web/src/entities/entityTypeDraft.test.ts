@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  documentsChanged,
   effectiveGroupIds,
   groupAttributes,
   hasRequirement,
   inOrder,
   moveId,
   sameOrder,
-  toggleDocument,
   toggleId,
   toggleRequirement
 } from './entityTypeDraft';
@@ -89,23 +87,5 @@ describe('groupAttributes', () => {
 
   it('leaves out empty groups', () => {
     expect(groupAttributes([], groups)).toEqual([]);
-  });
-});
-
-describe('required documents', () => {
-  const certificate = { channel: 'web', role_code: 'certificate' };
-  const report = { channel: 'web', role_code: 'test_report' };
-
-  it('toggles a document on and off', () => {
-    expect(toggleDocument([], certificate)).toEqual([certificate]);
-    expect(toggleDocument([certificate, report], certificate)).toEqual([report]);
-  });
-
-  it('is only changed by a draft that differs from what is saved', () => {
-    expect(documentsChanged(null, [certificate])).toBe(false);
-    expect(documentsChanged([certificate], [certificate])).toBe(false);
-    expect(documentsChanged([report, certificate], [certificate, report])).toBe(false);
-    expect(documentsChanged([certificate], [report])).toBe(true);
-    expect(documentsChanged([], [certificate])).toBe(true);
   });
 });

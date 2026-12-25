@@ -78,6 +78,9 @@ const sortedBy = <T>(values: readonly T[], key: (value: T) => string) =>
   values.toSorted((a, b) => compare(key(a), key(b)));
 const requirementKey = (r: { channel: string; attribute: string }) => `${r.channel}/${r.attribute}`;
 
+const assetRequirementKey = (r: { channel: string; role_code: string; kind: string }) =>
+  `${r.channel}/${r.role_code}/${r.kind}`;
+
 /** Puts what is a set into one order, so that only real differences show. */
 const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S> } = {
   attributes: item => {
@@ -100,12 +103,18 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
       identifier_types: sortedBy(item.identifier_types, type => type.code)
     }),
     ...(item.hidden_attributes && { hidden_attributes: sorted(item.hidden_attributes) }),
-    requirements: sortedBy(item.requirements, requirementKey)
+    requirements: sortedBy(item.requirements, requirementKey),
+    ...(item.asset_requirements && {
+      asset_requirements: sortedBy(item.asset_requirements, assetRequirementKey)
+    })
   }),
   families: item => ({
     ...item,
     ...(item.hidden_attributes && { hidden_attributes: sorted(item.hidden_attributes) }),
-    requirements: sortedBy(item.requirements, requirementKey)
+    requirements: sortedBy(item.requirements, requirementKey),
+    ...(item.asset_requirements && {
+      asset_requirements: sortedBy(item.asset_requirements, assetRequirementKey)
+    })
   }),
   navigation_mappings: item => ({ ...item, targets: sorted(item.targets) }),
   channels: item => ({
@@ -314,6 +323,24 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
     ...theirs,
     ...(mine ?? []).filter(r => local.channels.has(r.channel) || local.attributes.has(r.attribute))
   ];
+  /** Documents exported before assets could be required leave the target's alone. */
+  const localAssetRequirements = (
+    mine: ModelItem<'families'>['asset_requirements'],
+    theirs: ModelItem<'families'>['asset_requirements']
+  ) => {
+    const asset_requirements =
+      theirs === undefined
+        ? mine
+        : [
+            ...theirs,
+            ...(mine ?? []).filter(
+              r =>
+                (local.channels.has(r.channel) || local.assetRoles.has(r.role_code)) &&
+                !theirs.some(other => assetRequirementKey(other) === assetRequirementKey(r))
+            )
+          ];
+    return asset_requirements === undefined ? {} : { asset_requirements };
+  };
   const withLocal = (theirs: string[], mine: string[] | undefined, only: Set<string>) => [
     ...theirs,
     ...(mine ?? []).filter(code => only.has(code))
@@ -363,7 +390,8 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           identifier_types,
           ...identified,
           ...named,
-          requirements: localRequirements(mine?.requirements, type.requirements)
+          requirements: localRequirements(mine?.requirements, type.requirements),
+          ...localAssetRequirements(mine?.asset_requirements, type.asset_requirements)
         }
       ];
     });
@@ -386,7 +414,8 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           ...family,
           groups: withLocal(family.groups, mine?.groups, local.groups),
           ...(hidden_attributes === undefined ? {} : { hidden_attributes }),
-          requirements: localRequirements(mine?.requirements, family.requirements)
+          requirements: localRequirements(mine?.requirements, family.requirements),
+          ...localAssetRequirements(mine?.asset_requirements, family.asset_requirements)
         }
       ];
     });

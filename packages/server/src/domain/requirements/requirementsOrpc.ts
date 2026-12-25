@@ -1,3 +1,4 @@
+import { markQualityStale } from '../quality/markStale';
 import { markReadinessStale } from '../readiness/markStale';
 import { refreshAllCompleteness } from '../completeness/completenessService';
 import { requirementsContract } from '@hyllahq/api-types/requirementsContract';
@@ -15,16 +16,16 @@ import {
   requireShownInFamilies
 } from '../entities/attributeSets';
 import {
-  effectiveDocumentRequirements,
+  effectiveAssetRequirements,
   effectiveRequirements,
-  validateDocumentRequirements,
+  validateAssetRequirements,
   validateRequirements,
   withoutInherited,
-  withoutInheritedDocuments
+  withoutInheritedAssets
 } from '../entities/familyRules';
 import { requireNotFromPlugin, requireTypeNotFromPlugin } from '../entities/pluginTypes';
 import { rolesOfType } from '../entities/typeAssetRoles';
-import type { DocumentRequirementKey, RequirementKey } from './db/requirementsDatabase';
+import type { AssetRequirementKey, RequirementKey } from './db/requirementsDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -33,23 +34,25 @@ const base = implement(requirementsContract).$context<Context>().use(enforceAcce
 const keysOf = (rows: { channel: string; attribute_id: string }[]): RequirementKey[] =>
   rows.map(({ channel, attribute_id }) => ({ channel, attribute_id }));
 
-const documentKeysOf = (rows: DocumentRequirementKey[]): DocumentRequirementKey[] =>
-  rows.map(({ channel, role_code }) => ({ channel, role_code }));
+const assetKeysOf = (rows: AssetRequirementKey[]): AssetRequirementKey[] =>
+  rows.map(({ channel, role_code, kind, min_count, blocking }) => ({
+    channel,
+    role_code,
+    kind,
+    min_count,
+    blocking
+  }));
 
-/** Refuses a channel or role that does not exist, or a role the type does not take documents in. */
-const checkDocumentRequirements = async (
+/** Refuses a channel that does not exist, or assets that the type does not take in the role. */
+const checkAssetRequirements = async (
   db: DatabaseAdapter,
   workspace: string,
   typeId: string,
-  requirements: DocumentRequirementKey[]
+  requirements: AssetRequirementKey[]
 ) => {
   const channels = new Set((await db.locales.listChannels(workspace)).map(c => c.code));
-  const roles = new Set(
-    (await rolesOfType(db, workspace, typeId))
-      .filter(role => role.kinds.includes('document'))
-      .map(role => role.code)
-  );
-  const problems = validateDocumentRequirements(requirements, channels, roles);
+  const roles = await rolesOfType(db, workspace, typeId);
+  const problems = validateAssetRequirements(requirements, channels, roles);
   if (problems.length > 0) throw new ORPCError('BAD_REQUEST', { message: problems.join('; ') });
 };
 
@@ -174,22 +177,22 @@ const router = base.router({
       return keysOf(own);
     }),
 
-    listDocumentsForEntityType: base.requirements.listDocumentsForEntityType.handler(
+    listAssetsForEntityType: base.requirements.listAssetsForEntityType.handler(
       async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
         found(
           await context.db.entities.getEntityType(input.workspace, input.id),
           'Entity type not found'
         );
-        return documentKeysOf(
-          (await context.db.requirements.listDocumentRequirements(input.workspace)).filter(
+        return assetKeysOf(
+          (await context.db.requirements.listAssetRequirements(input.workspace)).filter(
             r => r.owner_kind === 'entity_type' && r.owner_id === input.id
           )
         );
       }
     ),
 
-    setDocumentsForEntityType: base.requirements.setDocumentsForEntityType.handler(
+    setAssetsForEntityType: base.requirements.setAssetsForEntityType.handler(
       async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
         const type = found(
@@ -197,58 +200,58 @@ const router = base.router({
           'Entity type not found'
         );
         requireNotFromPlugin(type);
-        await checkDocumentRequirements(context.db, input.workspace, type.id, input.requirements);
+        await checkAssetRequirements(context.db, input.workspace, type.id, input.requirements);
         await context.db.core.transaction(async tx => {
-          await tx.requirements.setDocumentRequirements(
+          await tx.requirements.setAssetRequirements(
             input.workspace,
             'entity_type',
             type.id,
-            documentKeysOf(input.requirements)
+            assetKeysOf(input.requirements)
           );
           await markReadinessStale(tx, input.workspace);
+          await markQualityStale(tx, input.workspace);
         });
-        return documentKeysOf(input.requirements);
+        return assetKeysOf(input.requirements);
       }
     ),
 
-    listDocumentsForFamily: base.requirements.listDocumentsForFamily.handler(
+    listAssetsForFamily: base.requirements.listAssetsForFamily.handler(
       async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
         found(await context.db.entities.getFamily(input.workspace, input.id), 'Family not found');
-        return documentKeysOf(
-          (await context.db.requirements.listDocumentRequirements(input.workspace)).filter(
+        return assetKeysOf(
+          (await context.db.requirements.listAssetRequirements(input.workspace)).filter(
             r => r.owner_kind === 'family' && r.owner_id === input.id
           )
         );
       }
     ),
 
-    setDocumentsForFamily: base.requirements.setDocumentsForFamily.handler(
-      async ({ input, context }) => {
-        await requireWorkspace(context.db, input.workspace);
-        const family = found(
-          await context.db.entities.getFamily(input.workspace, input.id),
-          'Family not found'
+    setAssetsForFamily: base.requirements.setAssetsForFamily.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const family = found(
+        await context.db.entities.getFamily(input.workspace, input.id),
+        'Family not found'
+      );
+      await requireTypeNotFromPlugin(context.db, input.workspace, family.entity_type_id);
+      const all = await context.db.requirements.listAssetRequirements(input.workspace);
+      const own = withoutInheritedAssets(
+        all.filter(r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id),
+        input.requirements
+      );
+      await checkAssetRequirements(context.db, input.workspace, family.entity_type_id, own);
+      await context.db.core.transaction(async tx => {
+        await tx.requirements.setAssetRequirements(
+          input.workspace,
+          'family',
+          family.id,
+          assetKeysOf(own)
         );
-        await requireTypeNotFromPlugin(context.db, input.workspace, family.entity_type_id);
-        const all = await context.db.requirements.listDocumentRequirements(input.workspace);
-        const own = withoutInheritedDocuments(
-          all.filter(r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id),
-          input.requirements
-        );
-        await checkDocumentRequirements(context.db, input.workspace, family.entity_type_id, own);
-        await context.db.core.transaction(async tx => {
-          await tx.requirements.setDocumentRequirements(
-            input.workspace,
-            'family',
-            family.id,
-            documentKeysOf(own)
-          );
-          await markReadinessStale(tx, input.workspace);
-        });
-        return documentKeysOf(own);
-      }
-    ),
+        await markReadinessStale(tx, input.workspace);
+        await markQualityStale(tx, input.workspace);
+      });
+      return assetKeysOf(own);
+    }),
 
     effective: base.requirements.effective.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
@@ -264,17 +267,17 @@ const router = base.router({
         all.filter(r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id),
         all.filter(r => r.owner_kind === 'family' && r.owner_id === family.id)
       ).filter(r => inSet.has(r.attribute_id)); // groups can shrink after requirements were set
-      const documents = await context.db.requirements.listDocumentRequirements(input.workspace);
+      const assets = await context.db.requirements.listAssetRequirements(input.workspace);
       return {
         family_id: family.id,
         group_ids: groupIdsOf(model, family.entity_type_id, family.id),
         attribute_ids: attributeIds,
         requirements,
-        document_requirements: effectiveDocumentRequirements(
-          documents.filter(
+        asset_requirements: effectiveAssetRequirements(
+          assets.filter(
             r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id
           ),
-          documents.filter(r => r.owner_kind === 'family' && r.owner_id === family.id)
+          assets.filter(r => r.owner_kind === 'family' && r.owner_id === family.id)
         )
       };
     })

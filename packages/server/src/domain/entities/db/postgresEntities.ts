@@ -22,6 +22,7 @@ import type {
   QuickSearchRow
 } from './entitiesDatabase';
 import {
+  alternativeOf,
   likePattern,
   mapPrimaryIdentifier,
   numericBound,
@@ -585,7 +586,35 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           AND o.attribute_id = s.attribute_id AND (${betterLocale} OR ${betterScope}))`;
   }
 
-  /** That the record `e`, or a variant below it, holds a matching value. */
+  /**
+   * The ids of the records that show one of the values `held` gives, as rows of `id`, `attribute_id`,
+   * `locale`, `catalog` and `channel`: those that hold it, and the variants below them down to one with a
+   * value of its own that is read instead, as `resolveValue` does.
+   */
+  private inheriting(
+    workspaceId: string,
+    held: ReturnType<typeof this.sql>,
+    { locale, channel }: Pick<EntityMatchFilter, 'locale' | 'channel'>
+  ) {
+    return this.sql`(WITH RECURSIVE h(id, attribute_id, locale, catalog, channel) AS (
+        ${held}
+        UNION SELECT c.id, h.attribute_id, h.locale, h.catalog, h.channel
+          FROM h JOIN entity c ON c.parent_id = h.id
+          WHERE c.workspace_id = ${workspaceId} AND NOT EXISTS (SELECT 1 FROM search_value o
+            WHERE o.workspace_id = ${workspaceId} AND o.entity_id = c.id
+              AND o.attribute_id = h.attribute_id
+              AND o.locale IN (${locale === undefined ? this.sql`h.locale` : this.sql`${locale}`}, '')
+              AND ${
+                channel === undefined
+                  ? this.sql`o.channel IN (h.channel, '') AND o.catalog IN (h.catalog, '')`
+                  : this.sql`o.channel IN (${channel}, '') AND o.catalog IN (COALESCE(
+                      (SELECT ch.catalog_code FROM channel ch
+                        WHERE ch.workspace_id = ${workspaceId} AND ch.code = ${channel}), ''), '')`
+              }))
+      SELECT id FROM h)`;
+  }
+
+  /** That the record `e`, or a variant below it, holds a matching value; a variant can inherit it. */
   private attributeCondition(
     workspaceId: string,
     filter: EntityMatchFilter,
@@ -593,7 +622,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   ) {
     const atLeast = min === undefined ? null : numericBound(min);
     const atMost = max === undefined ? null : numericBound(max);
-    return this.sql`e.id IN (SELECT s.root_id FROM search_value s
+    const matching = this.sql`FROM search_value s
       WHERE s.workspace_id = ${workspaceId} AND s.attribute_id = ${attribute_id}
         ${values === undefined ? this.sql`` : this.sql`AND s.value_key = ANY(${[...values]}::text[])`}
         ${
@@ -612,8 +641,17 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         }
         ${this.scopeCondition(workspaceId, filter)}
         ${this.membershipCondition(filter, this.sql`s.workspace_id`, this.sql`s.entity_id`)}
-        ${this.reachFilter(filter, this.sql`s`, this.sql`s.entity_id`)})
-      AND ${this.inFamily(attribute_id)}`;
+        ${this.reachFilter(filter, this.sql`s`, this.sql`s.entity_id`)}`;
+    const ids =
+      filter.level === 'variant'
+        ? this.inheriting(
+            workspaceId,
+            this
+              .sql`SELECT s.entity_id, s.attribute_id, s.locale, s.catalog, s.channel ${matching}`,
+            filter
+          )
+        : this.sql`(SELECT s.root_id ${matching})`;
+    return this.sql`e.id IN ${ids} AND ${this.inFamily(attribute_id)}`;
   }
 
   /**
@@ -622,15 +660,23 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
    * worked out once for the search, not once for each record.
    */
   private outdatedCondition(workspaceId: string, filter: EntityMatchFilter, locale: string) {
-    return this.sql`AND e.id IN (SELECT o.root_id FROM outdated_translation o
+    const outdated = this.sql`FROM outdated_translation o
       WHERE o.workspace_id = ${workspaceId} AND o.locale = ${locale}
         ${this.membershipCondition(filter, this.sql`o.workspace_id`, this.sql`o.entity_id`)}
-        ${this.reachFilter(filter, this.sql`o`, this.sql`o.entity_id`)})`;
+        ${this.reachFilter(filter, this.sql`o`, this.sql`o.entity_id`)}`;
+    return filter.level === 'variant'
+      ? this.sql`AND e.id IN ${this.inheriting(
+          workspaceId,
+          this.sql`SELECT o.entity_id, o.attribute_id, o.locale, o.catalog, o.channel ${outdated}`,
+          {}
+        )}`
+      : this.sql`AND e.id IN (SELECT o.root_id ${outdated})`;
   }
 
   /**
    * The latest value of the signal of each record and variant below it, as rows of `root_id`,
-   * `value_number` and `value_text`, for the roots of the entity type.
+   * `value_number` and `value_text`, for the roots of the entity type. A variant that is matched
+   * itself has only its own signals.
    */
   private signalRows(
     workspaceId: string,
@@ -645,12 +691,18 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         : signal.reach !== undefined
           ? this.sql`AND s.locale = ANY (${['', ...signal.reach]}::text[])`
           : none;
-    return this.sql`(WITH RECURSIVE tree(root_id, id) AS (
-        SELECT id, id FROM entity
+    const tree =
+      filter.level === 'variant'
+        ? this.sql`SELECT id, id FROM entity
+          WHERE workspace_id = ${workspaceId} AND entity_type_id = ${entityTypeId}
+            AND parent_id IS NOT NULL`
+        : this.sql`SELECT id, id FROM entity
           WHERE workspace_id = ${workspaceId} AND entity_type_id = ${entityTypeId}
             AND parent_id IS NULL
         UNION ALL SELECT t.root_id, c.id FROM tree t JOIN entity c ON c.parent_id = t.id
-          WHERE c.workspace_id = ${workspaceId})
+          WHERE c.workspace_id = ${workspaceId}`;
+    return this.sql`(WITH RECURSIVE tree(root_id, id) AS (
+        ${tree})
       SELECT t.root_id AS root_id, s.value_number AS value_number, s.value_text AS value_text
       FROM tree t JOIN channel_signal s ON s.workspace_id = ${workspaceId}
         AND s.entity_id = t.id AND s.channel_code = ${signal.channel} AND s.kind = ${signal.kind}
@@ -661,9 +713,22 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           AND d.channel_code = s.channel_code AND d.locale = s.locale AND d.kind = s.kind))`;
   }
 
-  /** The conditions of a search over root entities, aliased `e`. */
+  /** What the search finds one of `any_of` by, with the type, level and reach of the search. */
+  private anyOf(workspaceId: string, filter: EntityMatchFilter): ReturnType<typeof this.sql> {
+    if (filter.any_of === undefined) return this.sql``;
+    const branches = filter.any_of.reduce(
+      (all, one) =>
+        this
+          .sql`${all} OR (${this.searchConditions(workspaceId, alternativeOf(filter, one)).where})`,
+      this.sql`FALSE`
+    );
+    return this.sql`AND (${branches})`;
+  }
+
+  /** The conditions of a search over root entities, or those of the asked level, aliased `e`. */
   private searchConditions(workspaceId: string, asked: EntityMatchFilter) {
     const filter = asked;
+    const variants = filter.level === 'variant';
     // The records listed are roots, so a title is in the catalogs of the entity that holds it
     const titled = this.reachFilter(
       withoutImpliedReach(filter),
@@ -686,7 +751,13 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     const where = this.sql`
       e.workspace_id = ${workspaceId}
       AND e.entity_type_id = ${filter.entity_type_id}
-      AND e.parent_id IS NULL
+      ${
+        variants
+          ? this.sql`AND e.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM entity below
+        WHERE below.workspace_id = e.workspace_id AND below.parent_id = e.id)`
+          : this.sql`AND e.parent_id IS NULL`
+      }
+      ${this.anyOf(workspaceId, filter)}
       ${filter.status === undefined ? this.sql`` : this.sql`AND e.status = ${filter.status}`}
       ${
         filter.ids === undefined ? this.sql`` : this.sql`AND e.id = ANY(${[...filter.ids]}::text[])`
@@ -754,7 +825,12 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       ${
         filter.identifier_system === undefined
           ? this.sql``
-          : this.sql`AND e.id IN (WITH RECURSIVE holder(id, parent_id) AS (
+          : variants
+            ? this.sql`AND e.id IN (SELECT en.id FROM external_identifier xi
+            JOIN entity en ON en.workspace_id = xi.workspace_id AND en.id = xi.entity_id
+            WHERE xi.workspace_id = ${workspaceId} AND xi.system = ${filter.identifier_system}
+            ${this.membershipCondition(filter, this.sql`en.workspace_id`, this.sql`en.id`)})`
+            : this.sql`AND e.id IN (WITH RECURSIVE holder(id, parent_id) AS (
           SELECT en.id, en.parent_id FROM external_identifier xi
             JOIN entity en ON en.workspace_id = xi.workspace_id AND en.id = xi.entity_id
             WHERE xi.workspace_id = ${workspaceId} AND xi.system = ${filter.identifier_system}
@@ -774,10 +850,22 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         e.id ILIKE ${pattern}
         OR EXISTS (SELECT 1 FROM external_identifier x
           WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id AND x.id ILIKE ${pattern})
-        OR e.id IN (SELECT s.entity_id FROM search_value s
+        OR e.id IN ${
+          variants
+            ? this.inheriting(
+                workspaceId,
+                this
+                  .sql`SELECT s.entity_id, s.attribute_id, s.locale, s.catalog, s.channel FROM search_value s
+          WHERE s.workspace_id = ${workspaceId}
+            AND s.text ILIKE ${pattern} AND ${this.notHidden(this.sql`s`)}
+            ${this.reachFilter(filter, this.sql`s`, this.sql`s.entity_id`)}`,
+                {}
+              )
+            : this.sql`(SELECT s.entity_id FROM search_value s
           WHERE s.workspace_id = ${workspaceId} AND s.entity_id = s.root_id
             AND s.text ILIKE ${pattern} AND ${this.notHidden(this.sql`s`)}
-            ${this.reachFilter(filter, this.sql`s`, this.sql`s.entity_id`)})
+            ${this.reachFilter(filter, this.sql`s`, this.sql`s.entity_id`)})`
+        }
       )`
       }
       ${

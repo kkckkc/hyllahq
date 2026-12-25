@@ -34,7 +34,7 @@ export const loadCompletenessContext = async (db: DatabaseAdapter, workspaceId: 
   const [
     attributeSets,
     requirements,
-    documentRequirements,
+    assetRequirements,
     attributes,
     channels,
     locales,
@@ -43,7 +43,7 @@ export const loadCompletenessContext = async (db: DatabaseAdapter, workspaceId: 
   ] = await Promise.all([
     loadAttributeSetModel(db, workspaceId),
     db.requirements.listRequirements(workspaceId),
-    db.requirements.listDocumentRequirements(workspaceId),
+    db.requirements.listAssetRequirements(workspaceId),
     db.attributes.listAttributes(workspaceId, false),
     db.locales.listChannels(workspaceId),
     db.locales.listLocales(workspaceId),
@@ -53,7 +53,7 @@ export const loadCompletenessContext = async (db: DatabaseAdapter, workspaceId: 
   return {
     ...attributeSets,
     requirements,
-    documentRequirements,
+    assetRequirements,
     attributes: new Map(attributes.map(attribute => [attribute.id, attribute])),
     channels,
     enabled: new Set(locales.filter(locale => locale.enabled).map(locale => locale.code)),

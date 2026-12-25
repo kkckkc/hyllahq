@@ -4,6 +4,7 @@ export const notifications = {
   noNotifications: 'No notifications.',
   notifications: 'Notifications',
   showTheDocuments: 'Show the documents',
+  showTheAssets: 'Show the assets',
   showInTheAssetLibrary: 'Show in the asset library',
   showInChanges: 'Show in Changes',
   showTheChanges: 'Show the changes',

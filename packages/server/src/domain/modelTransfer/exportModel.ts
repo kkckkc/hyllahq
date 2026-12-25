@@ -9,7 +9,7 @@ import {
 import type { DatabaseAdapter } from '../../db/database';
 import type { ScopeDb } from '../attributes/db/attributesDatabase';
 import type { FamilyDb, GroupLinkDb } from '../entities/db/entitiesDatabase';
-import type { RequirementDb } from '../requirements/db/requirementsDatabase';
+import type { AssetRequirementDb, RequirementDb } from '../requirements/db/requirementsDatabase';
 import { canonicalize, itemKeys } from './diffModel';
 
 const byId = <T extends { id: string }>(rows: readonly T[]) =>
@@ -99,6 +99,7 @@ export const exportModel = async (
   const families: FamilyDb[] = await db.entities.listFamilies(workspace);
   const familyGroups = groupedByOwner(await db.entities.listFamilyGroups(workspace));
   const requirements = await db.requirements.listRequirements(workspace);
+  const assetRequirements = await db.requirements.listAssetRequirements(workspace);
   const definitions = await db.variants.listDefinitions(workspace);
   const trees = await db.categories.listTrees(workspace);
   const channels = await db.locales.listChannels(workspace);
@@ -143,6 +144,17 @@ export const exportModel = async (
     requirements
       .filter(row => row.owner_kind === kind && row.owner_id === owner)
       .map(row => ({ channel: row.channel, attribute: attributeCode(row.attribute_id) }));
+
+  const assetRequirementsOf = (kind: AssetRequirementDb['owner_kind'], owner: string) =>
+    assetRequirements
+      .filter(row => row.owner_kind === kind && row.owner_id === owner)
+      .map(({ channel, role_code, kind, min_count, blocking }) => ({
+        channel,
+        role_code,
+        kind,
+        min_count,
+        blocking
+      }));
 
   const categories: ModelItem<'categories'>[] = [];
   const categoryById = new Map<string, CategoryDb>();
@@ -303,7 +315,8 @@ export const exportModel = async (
       hidden_attributes: (hiddenAttributes.get(type.id) ?? []).map(row =>
         attributeCode(row.attribute_id)
       ),
-      requirements: requirementsOf('entity_type', type.id)
+      requirements: requirementsOf('entity_type', type.id),
+      asset_requirements: assetRequirementsOf('entity_type', type.id)
     })),
     families: families.map(family => ({
       entity_type: typeCode(family.entity_type_id),
@@ -314,7 +327,8 @@ export const exportModel = async (
       hidden_attributes: (familyHidden.get(family.id) ?? []).map(row =>
         attributeCode(row.attribute_id)
       ),
-      requirements: requirementsOf('family', family.id)
+      requirements: requirementsOf('family', family.id),
+      asset_requirements: assetRequirementsOf('family', family.id)
     })),
     variant_definitions: definitions.map(definition => ({
       entity_type: familyRef(definition.family_id).entity_type,

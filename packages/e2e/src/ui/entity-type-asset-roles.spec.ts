@@ -65,3 +65,60 @@ test('limits the asset roles of an entity type and lists the links that no longe
   await review.getByRole('link').click();
   await expect(page.getByRole('alert')).toContainText('no longer take this in the role');
 });
+
+test('requires images per channel on an entity type, which a family can tighten', async ({
+  page
+}) => {
+  const base = '/api/workspaces/default';
+  const post = async (path: string, data: Record<string, unknown>) => {
+    const response = await page.request.post(`${base}/${path}`, { data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return (await response.json()) as { id: string };
+  };
+  await post('channels', { code: 'e2e_assets', label: 'E2E assets' });
+  const type = await post('entity-types', {
+    code: 'e2e_required_assets',
+    label: 'E2E required assets',
+    asset_roles: [
+      { role: 'gallery', kinds: null },
+      { role: 'size_chart', kinds: null }
+    ]
+  });
+  const record = await post('entities', { entity_type_id: type.id });
+
+  await page.goto(`/default/entity-types/${type.id}`);
+  await page.getByRole('tab', { name: 'Assets' }).click();
+  const required = page.getByRole('region', { name: 'Required assets' });
+  // A role that takes several kinds is listed once for each
+  await expect(required.getByRole('row', { name: /^Size chart: / })).toHaveCount(2);
+  await required.getByRole('checkbox', { name: 'Gallery is required in E2E assets' }).click();
+  await required.getByRole('button', { name: /^Gallery is required in E2E assets: Min 1/ }).click();
+  const settings = page.getByRole('dialog', { name: 'Gallery · E2E assets' });
+  await settings.getByRole('textbox', { name: 'At least' }).fill('2');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Save entity type' }).click();
+  await expect(page.getByRole('button', { name: 'Discard' })).toBeHidden();
+  await expect(
+    required.getByRole('button', { name: 'Gallery is required in E2E assets: Min 2, Blocks' })
+  ).toBeVisible();
+
+  const families = (await (
+    await page.request.get(`${base}/entity-types/${type.id}/families`)
+  ).json()) as { id: string }[];
+  await page.goto(`/default/entity-types/${type.id}/families/${families[0]!.id}`);
+  await expect(
+    required.getByRole('checkbox', { name: 'Gallery is required in E2E assets' })
+  ).toBeDisabled();
+  await required.getByRole('button', { name: /^Gallery is required in E2E assets: Min 2/ }).click();
+  await expect(settings.getByRole('switch')).toBeDisabled();
+  await settings.getByRole('textbox', { name: 'At least' }).fill('3');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Save family' }).click();
+  await expect(page.getByRole('button', { name: 'Discard' })).toBeHidden();
+
+  await page.goto(`/default/catalog/${type.id}/${record.id}?tab=readiness`);
+  await page.getByText('E2E assets').first().click();
+  await expect(page.getByText('Gallery: 0 of 3 required')).toBeVisible();
+});

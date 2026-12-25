@@ -45,6 +45,8 @@ export const quality: Translation<typeof en.quality> = {
   hintCompleteness: 'Andelen av värdena som kanalen kräver som är ifyllda.',
   hintTextLength: 'En text måste vara tillräckligt lång, men inte för lång.',
   hintImageCount: 'Posten måste leverera tillräckligt många bilder till kanalen.',
+  hintAssetRequirements:
+    'Andelen av de resurser som posten måste ha i kanalen som den har. De anges på entitetstypens flik för resurser.',
   hintSpelling: 'Andelen texter utan stavfel, på respektive språk.',
   hintRuleWarnings: 'Andelen värden som inte bryter mot någon valideringsregel.',
   hintTranslationsCurrent: 'Andelen översättningar vars källtext inte ändrats sedan dess.',
