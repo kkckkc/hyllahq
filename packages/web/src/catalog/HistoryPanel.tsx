@@ -64,11 +64,14 @@ const RESTORABLE_FIELDS = ['status', 'family_id'];
 export const HistoryPanel = ({
   entityTypeId,
   entityId,
+  groupOrder,
   canEdit,
   openVersion
 }: {
   entityTypeId: string;
   entityId: string;
+  /** The ids of the groups of the record's family, in the order they are shown */
+  groupOrder: readonly string[];
   canEdit: boolean;
   openVersion?: number | undefined;
 }) => {
@@ -269,6 +272,7 @@ export const HistoryPanel = ({
           sequence={openVersion}
           names={names}
           attributes={attributes.data ?? []}
+          groupOrder={groupOrder}
           whoOf={whoOf}
           canRestore={mayRestore}
           onRestore={() => setRestoring({ sequence: openVersion })}

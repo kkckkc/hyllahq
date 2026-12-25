@@ -27,14 +27,17 @@ type Section = { key: string; title: string; items: HistoryStateItem[] };
 const valueSections = (
   values: HistoryStateItem[],
   attributes: Attribute[],
-  groups: Parameters<typeof groupAttributes>[2]
+  groups: Parameters<typeof groupAttributes>[2],
+  groupOrder: readonly string[]
 ): Section[] => {
   const byAttribute = Map.groupBy(values, item => attributeIdOf(item.target_key));
-  const sections = groupAttributes([...byAttribute.keys()], attributes, groups).map(section => ({
-    key: `values:${section.id}`,
-    title: section.label,
-    items: section.attributes.flatMap(attribute => byAttribute.get(attribute.id) ?? [])
-  }));
+  const sections = groupAttributes([...byAttribute.keys()], attributes, groups, groupOrder).map(
+    section => ({
+      key: `values:${section.id}`,
+      title: section.label,
+      items: section.attributes.flatMap(attribute => byAttribute.get(attribute.id) ?? [])
+    })
+  );
   const active = new Set(attributes.filter(item => !item.archived).map(item => item.id));
   const retired = values.filter(item => !active.has(attributeIdOf(item.target_key)));
   return [
@@ -49,6 +52,7 @@ export const VersionView = ({
   sequence,
   names,
   attributes,
+  groupOrder,
   whoOf,
   canRestore,
   onRestore,
@@ -58,6 +62,8 @@ export const VersionView = ({
   sequence: number;
   names: Names;
   attributes: Attribute[];
+  /** The ids of the groups of the record's family, in the order they are shown */
+  groupOrder: readonly string[];
   whoOf: (version: HistoryVersion) => string;
   canRestore: boolean;
   onRestore: () => void;
@@ -86,7 +92,7 @@ export const VersionView = ({
   const sections = HISTORY_GROUPS.flatMap((group): Section[] => {
     const held = items.filter(item => group.kinds.includes(item.kind));
     return group.key === 'values'
-      ? valueSections(held, attributes, groups.data ?? [])
+      ? valueSections(held, attributes, groups.data ?? [], groupOrder)
       : [{ key: group.key, title: group.title(), items: held }];
   }).filter(section => section.items.length > 0);
 

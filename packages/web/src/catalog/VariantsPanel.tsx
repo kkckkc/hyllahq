@@ -41,6 +41,7 @@ export const VariantsPanel = ({
   tree,
   definition,
   attributes,
+  groupOrder,
   canEdit,
   locale,
   scope
@@ -50,6 +51,8 @@ export const VariantsPanel = ({
   tree: EntityTree;
   definition: VariantDefinition;
   attributes: Attribute[];
+  /** The ids of the groups of the record's family, in the order they are shown */
+  groupOrder: readonly string[];
   canEdit: boolean;
   locale: string;
   scope: ContentScope;
@@ -413,6 +416,7 @@ export const VariantsPanel = ({
         locale={locale}
         scope={scope}
         attributes={attributes}
+        groupOrder={groupOrder}
         items={items}
         levelName={levelName}
         canEdit={canEdit}
@@ -452,6 +456,7 @@ const Inspector = ({
   locale,
   scope,
   attributes,
+  groupOrder,
   items,
   levelName,
   canEdit,
@@ -467,6 +472,7 @@ const Inspector = ({
   locale: string;
   scope: ContentScope;
   attributes: readonly Attribute[];
+  groupOrder: readonly string[];
   items: readonly EntityTreeItem[];
   levelName: (level: number) => string;
   canEdit: boolean;
@@ -501,7 +507,12 @@ const Inspector = ({
   };
   const groups = useQuery(attributeGroupsQuery(workspace));
   const byAttribute = new Map((values.data ?? []).map(value => [value.attribute_id, value]));
-  const sections = groupAttributes([...byAttribute.keys()], [...attributes], groups.data ?? []);
+  const sections = groupAttributes(
+    [...byAttribute.keys()],
+    [...attributes],
+    groups.data ?? [],
+    groupOrder
+  );
 
   return (
     <aside aria-label={t('catalog.selectedVariant')} className={styles.inspector}>
