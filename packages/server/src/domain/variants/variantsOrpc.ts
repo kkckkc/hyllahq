@@ -10,6 +10,7 @@ import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
+import { requireFamilyNotFromPlugin } from '../entities/pluginTypes';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { VariantDefinitionDb } from './db/variantsDatabase';
 import { applyMigration, previewMigration } from './variantMigration';
@@ -28,6 +29,13 @@ const toDefinition = ({ workspace_id, ...definition }: VariantDefinitionDb): Var
 
 const loadDefinition = async (db: DatabaseAdapter, workspace: string, id: string) =>
   found(await db.variants.getDefinition(workspace, id), 'Variant definition not found');
+
+/** One that is about to change, so not of a plugin's entity type. */
+const loadEditable = async (db: DatabaseAdapter, workspace: string, id: string) => {
+  const definition = await loadDefinition(db, workspace, id);
+  await requireFamilyNotFromPlugin(db, workspace, definition.family_id);
+  return definition;
+};
 
 const inUse = async (db: DatabaseAdapter, definition: VariantDefinitionDb) =>
   (
@@ -52,6 +60,7 @@ const router = base.router({
 
     create: definitions.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
+      await requireFamilyNotFromPlugin(context.db, input.workspace, input.family_id);
       const now = new Date();
       const created: VariantDefinitionDb = {
         id: randomUUID(),
@@ -85,7 +94,7 @@ const router = base.router({
     }),
 
     update: definitions.update.handler(async ({ input, context }) => {
-      const current = await loadDefinition(context.db, input.workspace, input.id);
+      const current = await loadEditable(context.db, input.workspace, input.id);
       if (input.levels !== undefined && (await inUse(context.db, current))) {
         throw new ORPCError('CONFLICT', {
           message: 'Entities use the definition; preview and apply a migration instead'
@@ -119,7 +128,7 @@ const router = base.router({
     }),
 
     delete: definitions.delete.handler(async ({ input, context }) => {
-      const current = await loadDefinition(context.db, input.workspace, input.id);
+      const current = await loadEditable(context.db, input.workspace, input.id);
       try {
         await context.db.core.transaction(async tx => {
           await tx.variants.deleteDefinition(input.workspace, input.id);
@@ -158,7 +167,7 @@ const router = base.router({
       orVariantError(
         applyMigration(
           context.db,
-          await loadDefinition(context.db, input.workspace, input.id),
+          await loadEditable(context.db, input.workspace, input.id),
           input.levels,
           { discardMisplacedValues: input.discard_misplaced_values },
           context.event.context.user.id

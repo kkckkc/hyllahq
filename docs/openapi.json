@@ -31891,7 +31891,7 @@
                         "kinds"
                       ]
                     },
-                    "description": "Also editable on plugin types. Links in a role or kind that is no longer accepted are kept and listed by `disallowed-asset-links`. Documents required in a role that no longer takes them stop being required, which `warnings` tells"
+                    "description": "Links in a role or kind that is no longer accepted are kept and listed by `disallowed-asset-links`. Documents required in a role that no longer takes them stop being required, which `warnings` tells"
                   },
                   "can_be_categorized": {
                     "type": "boolean",
@@ -32178,7 +32178,7 @@
     "/workspaces/{workspace}/entity-types/{id}/primary-identifier": {
       "put": {
         "operationId": "entityTypes.setPrimaryIdentifier",
-        "description": "Chooses what identifies the records of the type, also for the entity types of plugins\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Chooses what identifies the records of the type\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -32840,7 +32840,7 @@
     "/workspaces/{workspace}/entity-types/{id}/title-attribute": {
       "put": {
         "operationId": "entityTypes.setTitleAttribute",
-        "description": "Chooses the attribute that names the records of the type, also for the entity types of plugins\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Chooses the attribute that names the records of the type\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -33226,7 +33226,7 @@
       },
       "post": {
         "operationId": "identifierTypes.create",
-        "description": "Also for the entity types of plugins\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Access: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -34301,7 +34301,7 @@
                                     "kinds"
                                   ]
                                 },
-                                "description": "Also editable on plugin types. Links in a role or kind that is no longer accepted are kept and listed by `disallowed-asset-links`. Documents required in a role that no longer takes them stop being required, which `warnings` tells"
+                                "description": "Links in a role or kind that is no longer accepted are kept and listed by `disallowed-asset-links`. Documents required in a role that no longer takes them stop being required, which `warnings` tells"
                               },
                               "can_be_categorized": {
                                 "type": "boolean",

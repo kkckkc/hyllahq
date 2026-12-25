@@ -111,24 +111,20 @@ it('rolls back creation when a setting fails and lets the corrected draft create
   expect(await db.entities.getDefaultFamily('default', saved.id)).not.toBeNull();
 });
 
-it('changes a plugin type’s asset roles while protecting its plugin-owned settings', async () => {
+it('refuses every change to the type of a plugin', async () => {
   const registry = createEntityTypeRegistry();
   registry.register('extension', { code: 'item', label: 'Extension item' });
   await registry.sync(db);
   const installed = await db.entities.getEntityTypeByCode('default', 'extension.item');
   const id = installed!.id;
   await addAssetRole();
-  const asset_roles = [...installed!.asset_roles, role];
-  const save = (settings: unknown) =>
-    call('POST', savePath, { target: { kind: 'update', id, settings } });
-  const rejected = await save({ asset_roles, label: 'Workspace name' });
-  expect(rejected.status).toBe(403);
-  expect((await db.entities.getEntityType('default', id))?.asset_roles).toEqual(
-    installed!.asset_roles
-  );
-  const updated = await save({ asset_roles });
-  expect(updated.status, await updated.clone().text()).toBe(200);
-  expect(await updated.json()).toMatchObject({ label: installed!.label, asset_roles });
-  await registry.sync(db);
-  expect((await db.entities.getEntityType('default', id))?.asset_roles).toEqual(asset_roles);
+  const save = (draft: object) =>
+    call('POST', savePath, { target: { kind: 'update', id }, ...draft });
+  const refused = [
+    await save({ target: { kind: 'update', id, settings: { asset_roles: [role] } } }),
+    await save({ identifier_types: { create: [identifier], update: [], remove: [] } }),
+    await save({ title_attribute_id: null })
+  ];
+  expect(refused.map(response => response.status)).toEqual([403, 403, 403]);
+  expect(await db.entities.getEntityType('default', id)).toEqual(installed);
 });

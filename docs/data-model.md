@@ -228,7 +228,8 @@ Implementation (#84), in `005_entities.*.sql`:
   family group cannot be deleted.
 - Plugins declare entity types, attribute groups and attributes in their manifest, and the server
   creates the missing ones at startup (see [plugins](plugins.md)). What a
-  plugin added cannot be edited through the API.
+  plugin added cannot be edited through the API, including everything set on its entity types and their
+  families.
 - A variant omits `family_id` to share its parent's family.
 - Changing the family is allowed. Values for attributes outside the new family stay as dormant
   candidates and are not deleted, so the change can be undone. Base attribute values stay

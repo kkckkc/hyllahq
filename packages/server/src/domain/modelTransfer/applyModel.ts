@@ -443,7 +443,7 @@ const planSteps = ({
 
   // Before the import sources, which can only create records with identifiers their type takes
   upserts('entity_types', async ({ db, api }, item) => {
-    if (item.identifier_types === undefined) return;
+    if (item.plugin !== null || item.identifier_types === undefined) return;
     const entity_type_id = await createLookup(db, workspace).typeId(item.code);
     const stored = await db.entities.listIdentifierTypes(workspace, entity_type_id);
     const wanted = new Set(item.identifier_types.map(({ code }) => code));

@@ -106,22 +106,47 @@ describe('additiveModel', () => {
     expect(document.entity_types?.[0]?.base_groups).toEqual(['basic', 'extra']);
   });
 
-  it('adds identifier types, also to the type of a plugin, and keeps those here', () => {
+  it('adds identifier types and keeps those here', () => {
     const erp = { code: 'erp', label: 'ERP', format: 'text' as const };
     const gtin = { code: 'gtin', label: 'GTIN', format: 'gtin' as const };
-    const withTypes = (identifier_types: (typeof erp | typeof gtin)[], plugin: string | null) =>
+    const withTypes = (identifier_types: (typeof erp | typeof gtin)[]) =>
       model({
         ...published,
-        entity_types: [{ ...type('product', ['basic', 'extra']), plugin, identifier_types }]
+        entity_types: [{ ...type('product', ['basic', 'extra']), identifier_types }]
       });
-    for (const plugin of [null, 'dpp']) {
-      const mine = withTypes([{ ...erp, label: 'Local' }], plugin);
-      const theirs = withTypes([erp, gtin], plugin);
-      expect(additiveModel(mine, theirs, null).document.entity_types![0]!.identifier_types).toEqual(
-        [{ ...erp, label: 'Local' }, gtin]
-      );
-      expect(additiveModel(mine, theirs, theirs).changed).toBe(false);
-    }
+    const mine = withTypes([{ ...erp, label: 'Local' }]);
+    const theirs = withTypes([erp, gtin]);
+    expect(additiveModel(mine, theirs, null).document.entity_types![0]!.identifier_types).toEqual([
+      { ...erp, label: 'Local' },
+      gtin
+    ]);
+    expect(additiveModel(mine, theirs, theirs).changed).toBe(false);
+  });
+
+  it('adds nothing to the type of a plugin, its families or their variants', () => {
+    const ofPlugin = { ...type('product', ['basic']), plugin: 'dpp' };
+    const mine = model({ ...published, entity_types: [ofPlugin] });
+    const theirs = model({
+      ...published,
+      entity_types: [
+        {
+          ...ofPlugin,
+          base_groups: ['basic', 'extra'],
+          identifier_types: [{ code: 'erp', label: 'ERP', format: 'text' }]
+        }
+      ],
+      families: [family('product', 'default', ['extra']), family('product', 'small')],
+      variant_definitions: [
+        {
+          entity_type: 'product',
+          family: 'default',
+          code: 'colours',
+          label: 'Colours',
+          levels: [{ axes: ['colour'], attributes: [] }]
+        }
+      ]
+    });
+    expect(additiveModel(mine, theirs, null).changed).toBe(false);
   });
 
   it('takes the primary identifier of a new type only when the attribute here can identify records', () => {

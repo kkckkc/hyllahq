@@ -22,6 +22,7 @@ import {
   withoutInherited,
   withoutInheritedDocuments
 } from '../entities/familyRules';
+import { requireNotFromPlugin, requireTypeNotFromPlugin } from '../entities/pluginTypes';
 import { rolesOfType } from '../entities/typeAssetRoles';
 import type { DocumentRequirementKey, RequirementKey } from './db/requirementsDatabase';
 
@@ -110,11 +111,7 @@ const router = base.router({
         await context.db.entities.getEntityType(input.workspace, input.id),
         'Entity type not found'
       );
-      if (type.plugin !== null) {
-        throw new ORPCError('FORBIDDEN', {
-          message: `The entity type belongs to plugin '${type.plugin}' and cannot be changed`
-        });
-      }
+      requireNotFromPlugin(type);
       await checkRequirements(
         context.db,
         input.workspace,
@@ -156,6 +153,7 @@ const router = base.router({
         await context.db.entities.getFamily(input.workspace, input.id),
         'Family not found'
       );
+      await requireTypeNotFromPlugin(context.db, input.workspace, family.entity_type_id);
       const all = await context.db.requirements.listRequirements(input.workspace);
       const typeReqs = all.filter(
         r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id
@@ -198,11 +196,7 @@ const router = base.router({
           await context.db.entities.getEntityType(input.workspace, input.id),
           'Entity type not found'
         );
-        if (type.plugin !== null) {
-          throw new ORPCError('FORBIDDEN', {
-            message: `The entity type belongs to plugin '${type.plugin}' and cannot be changed`
-          });
-        }
+        requireNotFromPlugin(type);
         await checkDocumentRequirements(context.db, input.workspace, type.id, input.requirements);
         await context.db.core.transaction(async tx => {
           await tx.requirements.setDocumentRequirements(
@@ -236,6 +230,7 @@ const router = base.router({
           await context.db.entities.getFamily(input.workspace, input.id),
           'Family not found'
         );
+        await requireTypeNotFromPlugin(context.db, input.workspace, family.entity_type_id);
         const all = await context.db.requirements.listDocumentRequirements(input.workspace);
         const own = withoutInheritedDocuments(
           all.filter(r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id),

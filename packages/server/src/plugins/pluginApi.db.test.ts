@@ -8,7 +8,7 @@ import { createTestDatabase } from '../db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '../db/database';
 import { createAdminUser } from '../domain/auth/createAdminUser';
 import { fixturePlugin } from './fixturePlugin';
-import { installPlugins } from './serverPlugin';
+import { installPlugins, type ServerPlugin } from './serverPlugin';
 import { syncAllWorkspaces } from './syncPlugins';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -131,6 +131,115 @@ describe('what a plugin adds', () => {
       })
     ];
     expect(refused.map(response => response.status)).toEqual(refused.map(() => 400));
+  });
+
+  it('has entity types that are fully read-only, and keep what was set before', async () => {
+    const [type] = await json<(Item & { default_family_id: string })[]>(
+      call('GET', `${base}/entity-types`)
+    );
+    const id = type!.id;
+    const owned = await attribute('dpp.footprint');
+    const criterion = { kind: 'image_count', channel: null, weight: 1, config: { min: 1 } };
+    const now = new Date();
+    await db.entities.createIdentifierType({
+      workspace_id: 'default',
+      entity_type_id: id,
+      code: 'erp',
+      label: 'ERP',
+      format: 'text'
+    });
+    await db.entities.setPrimaryIdentifier('default', id, { kind: 'identifier_type', code: 'erp' });
+    await db.entities.setTitleAttribute('default', id, owned.id);
+    await db.quality.createCriterion({
+      id: 'criterion',
+      workspace_id: 'default',
+      entity_type_id: id,
+      kind: 'image_count',
+      channel: '',
+      weight: 1,
+      config: { min: 1 },
+      created_at: now
+    });
+    await db.variants.createDefinition({
+      id: 'variants',
+      workspace_id: 'default',
+      family_id: type!.default_family_id,
+      code: 'v',
+      label: 'V',
+      levels: [{ axes: [owned.id], attributes: [] }],
+      created_at: now,
+      updated_at: now
+    });
+    const settings = async () => ({
+      type: await json(call('GET', `${base}/entity-types/${id}`)),
+      criteria: await db.quality.listCriteria('default', id),
+      variants: await db.variants.listDefinitions('default')
+    });
+    const before = await settings();
+
+    const typePath = `${base}/entity-types/${id}`;
+    const family = `${base}/families/${type!.default_family_id}`;
+    const levels = [{ axes: [owned.id], attributes: [] }];
+    const changes: [string, string, unknown?][] = [
+      ['PATCH', typePath, { label: 'Mine' }],
+      ['PATCH', typePath, { asset_roles: [] }],
+      ['PUT', `${typePath}/primary-identifier`, { primary_identifier: null }],
+      ['PUT', `${typePath}/title-attribute`, { title_attribute_id: null }],
+      ['PUT', `${typePath}/hidden-attributes`, { hidden_attribute_ids: [] }],
+      ['POST', `${typePath}/identifier-types`, { code: 'gln', label: 'GLN', format: 'text' }],
+      ['PATCH', `${typePath}/identifier-types/erp`, { label: 'Mine' }],
+      ['DELETE', `${typePath}/identifier-types/erp`],
+      ['PUT', `${typePath}/requirements`, { requirements: [] }],
+      ['PUT', `${typePath}/document-requirements`, { requirements: [] }],
+      ['POST', `${typePath}/quality-criteria`, { criterion }],
+      ['PUT', `${base}/quality-criteria/criterion`, { criterion }],
+      ['DELETE', `${base}/quality-criteria/criterion`],
+      ['POST', `${typePath}/families`, { code: 'f', label: 'F' }],
+      ['PATCH', family, { label: 'Mine' }],
+      ['DELETE', family],
+      ['PUT', `${family}/hidden-attributes`, { hidden_attribute_ids: [] }],
+      ['PUT', `${family}/requirements`, { requirements: [] }],
+      ['PUT', `${family}/document-requirements`, { requirements: [] }],
+      ['POST', `${family}/variant-definitions`, { code: 'w', label: 'W', levels }],
+      ['PATCH', `${base}/variant-definitions/variants`, { label: 'Mine' }],
+      ['POST', `${base}/variant-definitions/variants/apply-migration`, { levels }],
+      ['DELETE', `${base}/variant-definitions/variants`]
+    ];
+    const statuses = [];
+    for (const [method, path, body] of changes) {
+      statuses.push([method, path, (await call(method, path, body)).status]);
+    }
+    expect(statuses).toEqual(changes.map(([method, path]) => [method, path, 403]));
+
+    await syncAllWorkspaces(db, [fixturePlugin]);
+    expect(await settings()).toEqual(before);
+  });
+
+  it('follows changed groups and types, and logs the change once', async () => {
+    const changed: ServerPlugin = {
+      ...fixturePlugin,
+      attributeGroups: [{ code: 'climate', label: 'Climate' }],
+      attributes: [{ ...fixturePlugin.attributes![0]!, groups: ['climate'] }],
+      entityTypes: [{ code: 'certificate', label: 'Certificates', baseGroups: ['dpp.climate'] }]
+    };
+    const typeEvents = async () =>
+      (
+        await json<{ items: { target_kind: string; action: string }[] }>(
+          call('GET', `${base}/audit`)
+        )
+      ).items.filter(item => item.target_kind === 'entity_type' && item.action === 'update');
+
+    await syncAllWorkspaces(db, [changed]);
+    await syncAllWorkspaces(db, [changed]);
+
+    const climate = (await group('dpp.climate')).id;
+    // Also out of the group that the plugin no longer declares, which stays
+    expect((await attribute('dpp.footprint')).group_ids).toEqual([climate]);
+    expect(await group('dpp.passport')).toBeDefined();
+    expect(await json(call('GET', `${base}/entity-types`))).toMatchObject([
+      { label: 'Certificates', base_group_ids: [climate] }
+    ]);
+    expect(await typeEvents()).toHaveLength(1);
   });
 
   it('can be put in a group of an admin, which a restart keeps', async () => {

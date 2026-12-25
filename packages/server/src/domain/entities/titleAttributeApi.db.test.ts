@@ -9,6 +9,7 @@ import { loadServerConfig } from '../../config';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '../../db/database';
 import { createAdminUser } from '../auth/createAdminUser';
+import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
@@ -292,5 +293,19 @@ describe('title attribute', () => {
 
     await choose(null);
     await send('PATCH', path, { archived: true });
+  });
+
+  it('cannot be set on the type of a plugin, and an earlier one does not hold the attribute', async () => {
+    const { entityType } = await createEntityTypeWithDefaultFamily(db, {
+      workspaceId: 'default',
+      code: 'demo.thing',
+      label: 'Thing',
+      plugin: 'demo',
+      baseGroupIds: [groups.open],
+      assetRoles: []
+    });
+    expect((await setTitle(sku, entityType.id)).status).toBe(403);
+    await db.entities.setTitleAttribute('default', entityType.id, sku);
+    await send('PATCH', `${base}/attributes/${sku}`, { archived: true });
   });
 });

@@ -125,7 +125,7 @@ const syncAttribute = async (
   groups: ReadonlyMap<string, AttributeGroupDb>
 ) => {
   const code = `${plugin}.${declared.code}`;
-  const groupIds = (declared.groups ?? []).map(local => {
+  const groupIds = declared.groups.map(local => {
     const group = groups.get(local);
     if (!group) throw new Error(`Attribute '${code}' needs unknown attribute group '${local}'`);
     return group.id;
@@ -176,8 +176,13 @@ const syncAttribute = async (
 
   if (!ownedBy(existing, plugin)) throw new Error(`Attribute '${code}' belongs to another owner`);
   const next = await changedAttribute(tx, workspaceId, declared, existing, config);
-  // Admins may put a plugin's attribute in their own groups, which are kept
-  const own = new Set([...groups.values()].map(group => group.id));
+  // Admins may put a plugin's attribute in their own groups, which are kept. The plugin's include
+  // those it no longer declares.
+  const own = new Set(
+    (await tx.attributes.listGroups(workspaceId))
+      .filter(group => ownedBy(group, plugin))
+      .map(group => group.id)
+  );
   const after = [...before.filter(id => !own.has(id)), ...groupIds];
   const moved = !isDeepStrictEqual(new Set(before), new Set(after));
   if (!moved && isDeepStrictEqual(next, existing)) return;

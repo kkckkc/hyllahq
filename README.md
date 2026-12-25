@@ -666,24 +666,24 @@ its families includes, and a default family that is created with it. An entity b
 and one family, and may have a parent of the same type for variants; its system fields (id, type,
 family, parent, status, timestamps) are columns. Administrators manage types and families under
 `/api/workspaces/{workspace}/entity-types` and `.../families`, or in the web app, and entities under
-`.../entities`. Plugins add types with a namespaced code (`<plugin>.<code>`); see
+`.../entities`. Plugins add types with a namespaced code (`<plugin>.<code>`), which only the plugin can change; see
 [docs/plugins.md](docs/plugins.md).
 
 An entity type lists its identifier types: the external identifiers its records can have, each with a
 code (the `system` of the identifiers), a label and a format (any text, digits only, or a GTIN).
 Identifiers of any other type are refused, by hand, in the API and in imports, so a type without
-identifier types takes none. They are managed under `.../entity-types/{id}/identifier-types`, also for
-the types of plugins, and one can be removed only while no record uses it. The demo products have
+identifier types takes none. They are managed under `.../entity-types/{id}/identifier-types`,
+and one can be removed only while no record uses it. The demo products have
 `erp`, `gtin` and `supplier`.
 
 An entity type can also have a primary identifier, which people see instead of the id of a record in the
 record list, on the record page and in quick search. It is an identifier type, or a text attribute that
 refuses duplicates (`unique`), has no locales or channels and applies to the whole type. It is set with
-`PUT .../entity-types/{id}/primary-identifier`, also for the types of plugins. The demo products use `erp`.
+`PUT .../entity-types/{id}/primary-identifier`. The demo products use `erp`.
 
 The title of a record is its first text value, key attributes first. An entity type can name a title attribute,
 whose value then comes before the others: a text attribute that applies to the whole type, with or without
-locales and channels. It is set with `PUT .../entity-types/{id}/title-attribute`, also for the types of plugins.
+locales and channels. It is set with `PUT .../entity-types/{id}/title-attribute`.
 
 The order of `base_group_ids` is the order in which records of the type show the groups. The groups a family adds
 come after them, in the order of its `group_ids`; `GET .../families/{id}/effective` lists them all in `group_ids`.

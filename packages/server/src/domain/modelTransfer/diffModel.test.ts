@@ -170,4 +170,47 @@ describe('reconcile', () => {
     ]);
     expect(reconcile(current, incoming, true).document.channels![0]!.locales).toEqual(['en']);
   });
+
+  it('keeps the types of plugins, and what is set on them, as they are here', () => {
+    const model = (label: string, code: string) =>
+      document({
+        entity_types: [
+          {
+            code: 'dpp.battery',
+            label,
+            icon: null,
+            sort_order: 0,
+            plugin: 'dpp',
+            asset_roles: [],
+            base_groups: [],
+            identifier_types: [{ code, label: code, format: 'text' }],
+            requirements: []
+          }
+        ],
+        variant_definitions: [
+          {
+            entity_type: 'dpp.battery',
+            family: 'default',
+            code,
+            label,
+            levels: [{ axes: ['a'], attributes: [] }]
+          }
+        ],
+        quality_criteria: [
+          {
+            entity_type: 'dpp.battery',
+            kind: 'text_length',
+            channel: null,
+            weight: 1,
+            config: { attribute: code, min: 1 }
+          }
+        ]
+      });
+    const current = model('Here', 'mine');
+    for (const remove of [false, true]) {
+      const result = reconcile(current, model('There', 'theirs'), remove);
+      expect(result.problems).toEqual([]);
+      expect(summary(current, result.document)).toEqual([]);
+    }
+  });
 });

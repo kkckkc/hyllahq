@@ -1,7 +1,9 @@
+import { isDeepStrictEqual } from 'node:util';
 import { entityTypeCodeSchema } from '@hyllahq/api-types/entityTypesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { recordAudit, snapshot } from '../audit/auditService';
-import { createEntityTypeWithDefaultFamily } from './entityTypeService';
+import { markReadinessStale } from '../readiness/markStale';
+import { createEntityTypeWithDefaultFamily, hasOtherGroups } from './entityTypeService';
 
 export type PluginEntityType = {
   /** The code without the plugin prefix. */
@@ -48,7 +50,7 @@ export const createEntityTypeRegistry = () => {
 
   /**
    * Makes the database match the registry: missing types are created with a default family, and
-   * labels follow the plugin. Safe to run on every start.
+   * existing ones follow the plugin. Safe to run on every start.
    */
   const sync = async (db: DatabaseAdapter, workspaceId = 'default') =>
     db.core.transaction(async tx => {
@@ -100,15 +102,38 @@ export const createEntityTypeRegistry = () => {
         } else if (existing.plugin !== entityType.plugin) {
           throw new Error(`Entity type '${entityType.fullCode}' belongs to another owner`);
         } else {
+          const before = (await tx.entities.listEntityTypeGroups(workspaceId))
+            .filter(link => link.owner_id === existing.id)
+            .map(link => link.group_id);
+          const after = [...new Set(baseGroupIds)];
+          const updated = {
+            ...existing,
+            label: entityType.label,
+            // Never switched off here, as records may be placed already
+            can_be_categorized: existing.can_be_categorized || entityType.canBeCategorized
+          };
+          if (isDeepStrictEqual(before, after) && isDeepStrictEqual(updated, existing)) continue;
+          updated.updated_at = new Date();
           await tx.entities.updateEntityType({
             id: existing.id,
             workspace_id: workspaceId,
-            label: entityType.label,
-            // Never switched off here, as records may be placed already
-            can_be_categorized: entityType.canBeCategorized || undefined,
-            updated_at: new Date()
+            label: updated.label,
+            can_be_categorized: updated.can_be_categorized,
+            updated_at: updated.updated_at
           });
-          await tx.entities.setEntityTypeGroups(workspaceId, existing.id, baseGroupIds);
+          await tx.entities.setEntityTypeGroups(workspaceId, existing.id, after);
+          // Which attributes a record has decides what is required of it and sent
+          if (hasOtherGroups(before, after)) await markReadinessStale(tx, workspaceId);
+          await recordAudit(tx, { workspaceId }, [
+            {
+              kind: 'entity_type',
+              targetId: existing.id,
+              label: entityType.fullCode,
+              action: 'update',
+              old: snapshot(existing, { base_group_ids: before }),
+              new: snapshot(updated, { base_group_ids: after })
+            }
+          ]);
         }
       }
     });

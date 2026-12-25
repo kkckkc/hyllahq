@@ -323,7 +323,7 @@
       (images, video, documents) in each. Variants follow their type. Other links are refused on the record, in bulk
       linking, imports, proposals and received publications, and the Assets tab offers only the accepted roles. A new
       type accepts no assets until roles are chosen, and a role added later is accepted only once it is chosen; a
-      plugin's type starts with every role the workspace has, and administrators can change its accepted roles.
+      plugin's type accepts the roles the workspace had when it was added, which cannot be changed.
       Assets that were linked before a type stopped accepting them stay in use, are marked on the Assets tab and are
       listed on the entity type for review. A document is no longer required in a role that the type stops accepting.
 
@@ -1558,8 +1558,10 @@
   - @id:hh.extensibility
     Plugins can extend the data model.
     - @id:hh.extensibility.plugin-types @status:partial
-      Plugins built into the server can add entity types, attributes and groups under a namespaced code. The plugin
-      owns the settings it declares.
+      Plugins built into the server can add entity types, attributes and groups under a namespaced code. Only the
+      plugin can change them: its entity types are read-only for users, with their identifier types, title attribute,
+      asset roles and quality criteria. Users can use the plugin's groups in families of their own types and put its
+      attributes in their own groups.
     - @id:hh.extensibility.plugin-sandboxed-connectors @status:partial
       A workspace administrator can upload a pull or push connector as a JavaScript bundle, pin an immutable version, approve the
       hosts it may request and give it a credential, then run it, disable it or remove it without rebuilding HyllaHQ.

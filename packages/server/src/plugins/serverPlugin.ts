@@ -26,8 +26,8 @@ export type PluginAttribute = {
   /** A core type, or the full code of a plugin's type, such as `dpp.gtin` */
   type: AttributeType;
   config: Record<string, unknown>;
-  /** Codes of the plugin's own groups */
-  groups?: string[];
+  /** Codes of the plugin's own groups, at least one */
+  groups: string[];
   localizable?: boolean;
   scopable?: boolean;
   overridable?: boolean;
@@ -87,6 +87,24 @@ const checkCodes = (plugin: ServerPlugin) => {
   }
 };
 
+/** Every attribute is in a group of the plugin, so that its types and families can use it. */
+const checkAttributeGroups = (plugin: ServerPlugin) => {
+  const declared = new Set((plugin.attributeGroups ?? []).map(group => group.code));
+  for (const { code, groups } of plugin.attributes ?? []) {
+    const full = `${plugin.code}.${code}`;
+    // Plugins may be plain JavaScript, which can leave the groups out
+    if (!groups?.length) {
+      throw new Error(`Attribute '${full}' must be in an attribute group of the plugin`);
+    }
+    const unknown = groups.find(group => !declared.has(group));
+    if (unknown !== undefined) {
+      throw new Error(
+        `Attribute '${full}' names the attribute group '${unknown}', which the plugin does not declare`
+      );
+    }
+  }
+};
+
 const readConfig = (plugin: ServerPlugin, raw: unknown) => {
   if (!plugin.configSchema) {
     if (raw !== undefined) throw new Error(`Plugin '${plugin.code}' takes no configuration`);
@@ -117,6 +135,7 @@ export const installPlugins = (
       throw new Error(`Plugin '${plugin.code}' is already installed`);
     }
     checkCodes(plugin);
+    checkAttributeGroups(plugin);
     const settings = readConfig(plugin, config[plugin.code]);
     for (const { definition, server } of plugin.attributeTypes ?? []) {
       const code = registerAttributeType(plugin.code, definition);

@@ -105,15 +105,18 @@ export const additiveModel = (
   const attributes = codesWith(current.attributes, newAttributes);
   const types = codesWith(current.entity_types, newTypes);
 
+  const typesHere = keyed(current, 'entity_types');
+  /** Families and variants of a plugin's type cannot change here, just like the type. */
+  const isOfPlugin = (typeCode: string) => (typesHere.get(typeCode)?.plugin ?? null) !== null;
+
   const familyKey = itemKeys.families;
   const newFamilies = missingFrom(
     current.families ?? [],
     published.families ?? [],
     before.families ?? [],
     familyKey
-  ).filter(family => types.has(family.entity_type));
+  ).filter(family => types.has(family.entity_type) && !isOfPlugin(family.entity_type));
   const families = new Set([...(current.families ?? []), ...newFamilies].map(familyKey));
-  const typesHere = keyed(current, 'entity_types');
   const familiesHere = keyed(current, 'families');
   /** Whether the type or family of a variant definition hides an attribute here. */
   const isHiddenHere = (
@@ -130,6 +133,7 @@ export const additiveModel = (
     itemKeys.variant_definitions
   ).filter(
     item =>
+      !isOfPlugin(item.entity_type) &&
       families.has(`${item.entity_type}/${item.family}`) &&
       item.levels.every(level =>
         level.axes.every(code => attributes.has(code) && !isHiddenHere(item, code))
@@ -236,7 +240,7 @@ export const additiveModel = (
     entity_types: [
       ...(current.entity_types ?? []).map(mine => {
         const published = theirs.types.get(mine.code);
-        if (published === undefined) return mine;
+        if (published === undefined || mine.plugin !== null) return mine;
         const newIdentifierTypes = missingFrom(
           mine.identifier_types ?? [],
           published.identifier_types ?? [],
@@ -250,7 +254,6 @@ export const additiveModel = (
                 ...mine,
                 identifier_types: [...(mine.identifier_types ?? []), ...newIdentifierTypes]
               };
-        if (mine.plugin !== null) return extended;
         return {
           ...extended,
           asset_roles: withRoles(
@@ -275,7 +278,7 @@ export const additiveModel = (
       ...(current.families ?? []).map(mine => {
         const key = familyKey(mine);
         const published = theirs.families.get(key);
-        if (published === undefined) return mine;
+        if (published === undefined || isOfPlugin(mine.entity_type)) return mine;
         return {
           ...mine,
           groups: withGroups(mine.groups, published.groups, earlier.families.get(key)?.groups)

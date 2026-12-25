@@ -134,7 +134,7 @@ const updateTypeSchema = z.object({
   asset_roles: typeAssetRolesSchema
     .optional()
     .describe(
-      'Also editable on plugin types. Links in a role or kind that is no longer accepted are kept ' +
+      'Links in a role or kind that is no longer accepted are kept ' +
         'and listed by `disallowed-asset-links`. Documents required in a role that no longer ' +
         'takes them stop being required, which `warnings` tells'
     ),
@@ -229,8 +229,7 @@ export const entityTypesContract = {
       .route({
         method: 'PUT',
         path: '/workspaces/{workspace}/entity-types/{id}/primary-identifier',
-        description:
-          'Chooses what identifies the records of the type, also for the entity types of plugins'
+        description: 'Chooses what identifies the records of the type'
       })
       .input(
         idParams.extend({
@@ -264,8 +263,7 @@ export const entityTypesContract = {
       .route({
         method: 'PUT',
         path: '/workspaces/{workspace}/entity-types/{id}/title-attribute',
-        description:
-          'Chooses the attribute that names the records of the type, also for the entity types of plugins'
+        description: 'Chooses the attribute that names the records of the type'
       })
       .input(
         idParams.extend({
@@ -303,7 +301,6 @@ export const entityTypesContract = {
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/entity-types/{entity_type_id}/identifier-types',
-        description: 'Also for the entity types of plugins',
         successStatus: 201
       })
       .input(workspaceParam.extend({ entity_type_id: z.string(), ...identifierTypeSchema.shape }))

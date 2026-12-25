@@ -325,6 +325,11 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
   if (result.entity_types) {
     result.entity_types = result.entity_types.flatMap(type => {
       const mine = existing.types.get(type.code);
+      if (mine && mine.plugin !== null) return [mine];
+      if (type.plugin !== null) {
+        needsPlugin('entity_types', type.code);
+        return [];
+      }
       // Documents exported before identifier types were added leave the target's alone
       const identifier_types = type.identifier_types ?? mine?.identifier_types ?? [];
       const primary_identifier =
@@ -339,14 +344,6 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           ? mine?.hidden_attributes
           : withLocal(type.hidden_attributes, mine?.hidden_attributes, local.attributes);
       const hiding = hidden_attributes === undefined ? {} : { hidden_attributes };
-      // They are the workspace's own, also on the type of a plugin
-      if (mine && mine.plugin !== null) {
-        return [{ ...mine, identifier_types, ...identified, ...named }];
-      }
-      if (type.plugin !== null) {
-        needsPlugin('entity_types', type.code);
-        return [];
-      }
       return [
         {
           ...type,
@@ -393,6 +390,23 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
         }
       ];
     });
+  }
+  /** What is set on the types of plugins cannot change, so it stays as it is here. */
+  const keepOfPluginTypes = <T extends { entity_type: string }>(
+    mine: T[] | undefined,
+    theirs: T[]
+  ) => [
+    ...theirs.filter(item => !pluginTypes.has(item.entity_type)),
+    ...(mine ?? []).filter(item => pluginTypes.has(item.entity_type))
+  ];
+  if (result.variant_definitions) {
+    result.variant_definitions = keepOfPluginTypes(
+      current.variant_definitions,
+      result.variant_definitions
+    );
+  }
+  if (result.quality_criteria) {
+    result.quality_criteria = keepOfPluginTypes(current.quality_criteria, result.quality_criteria);
   }
 
   if (result.channels) {

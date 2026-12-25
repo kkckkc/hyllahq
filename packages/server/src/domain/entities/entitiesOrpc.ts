@@ -56,7 +56,8 @@ import { visibleMerge } from '../merges/mergedRecords';
 import { asksUnreadableLocale, catalogReach, reachedSearch } from './searchReach';
 import { readMainImages } from './mainImages';
 import { dropUnmetDocuments, typeRolesProblem } from './typeAssetRoles';
-import { createEntityTypeWithDefaultFamily } from './entityTypeService';
+import { createEntityTypeWithDefaultFamily, hasOtherGroups } from './entityTypeService';
+import { requireNotFromPlugin, requireTypeNotFromPlugin } from './pluginTypes';
 import { primaryIdentifierOf, requireUsableIdentifier } from './primaryIdentifier';
 import { requireUsableTitle, titleAttributeOf } from './titleAttribute';
 
@@ -75,10 +76,6 @@ const groupIdsByOwner = (links: GroupLinkDb[]) => {
   }
   return map;
 };
-
-/** Whether the groups are others than before; another order of the same ones is no such change. */
-const hasOtherGroups = (before: string[], after: string[]) =>
-  new Set(before).symmetricDifference(new Set(after)).size > 0;
 
 const toIdentifierType = ({ code, label, format }: IdentifierTypeDb): IdentifierType => ({
   code,
@@ -273,7 +270,7 @@ const excerpt = (text: string, q: string) => {
 const auditContext = (context: Context, workspaceId: string) =>
   auditContextOf(context.event, workspaceId);
 
-/** Changes the identifier types of an entity type, a plugin's too, and logs what came of it. */
+/** Changes the identifier types of an entity type and logs what came of it. */
 const changeIdentifierTypes = async <T>(
   context: Context,
   { workspace, entity_type_id }: { workspace: string; entity_type_id: string },
@@ -284,6 +281,7 @@ const changeIdentifierTypes = async <T>(
       await tx.entities.getEntityType(workspace, entity_type_id),
       'Entity type not found'
     );
+    requireNotFromPlugin(entityType);
     const types = async () =>
       (await tx.entities.listIdentifierTypes(workspace, entity_type_id)).map(toIdentifierType);
     const before = await types();
@@ -439,7 +437,7 @@ const router = base.router({
     }),
 
     update: entityTypes.update.handler(async ({ input, context }) => {
-      const { workspace, id, asset_roles, ...settings } = input;
+      const { workspace, id, asset_roles } = input;
       return context.db.core.transaction(async tx => {
         // Take the workspace write lock before reading the current roles.
         const audit = auditContext(context, workspace);
@@ -448,14 +446,7 @@ const router = base.router({
           await tx.entities.getEntityType(workspace, id),
           'Entity type not found'
         );
-        if (
-          current.plugin !== null &&
-          (asset_roles === undefined || Object.values(settings).some(value => value !== undefined))
-        ) {
-          throw new ORPCError('FORBIDDEN', {
-            message: `The entity type belongs to plugin '${current.plugin}' and cannot be changed`
-          });
-        }
+        requireNotFromPlugin(current);
         let warnings: string[] = [];
         if (input.base_group_ids !== undefined) {
           await requireGroups(tx, workspace, input.base_group_ids);
@@ -536,6 +527,7 @@ const router = base.router({
           await tx.entities.getEntityType(workspace, id),
           'Entity type not found'
         );
+        requireNotFromPlugin(entityType);
         const before = await primaryIdentifierOf(tx, workspace, id);
         if (primary_identifier !== null) {
           await requireUsableIdentifier(tx, workspace, id, primary_identifier);
@@ -565,11 +557,7 @@ const router = base.router({
           await tx.entities.getEntityType(workspace, id),
           'Entity type not found'
         );
-        if (entityType.plugin !== null) {
-          throw new ORPCError('FORBIDDEN', {
-            message: `The entity type belongs to plugin '${entityType.plugin}' and cannot be changed`
-          });
-        }
+        requireNotFromPlugin(entityType);
         await saveHiddenAttributes(
           tx,
           { ...audit, changeSet },
@@ -587,6 +575,7 @@ const router = base.router({
           await tx.entities.getEntityType(workspace, id),
           'Entity type not found'
         );
+        requireNotFromPlugin(entityType);
         const before = await titleAttributeOf(tx, workspace, id);
         if (title_attribute_id !== null) {
           await requireUsableTitle(tx, workspace, id, title_attribute_id);
@@ -711,11 +700,7 @@ const router = base.router({
         await context.db.entities.getEntityType(input.workspace, input.entity_type_id),
         'Entity type not found'
       );
-      if (entityType.plugin !== null) {
-        throw new ORPCError('FORBIDDEN', {
-          message: `The entity type belongs to plugin '${entityType.plugin}' and cannot be changed`
-        });
-      }
+      requireNotFromPlugin(entityType);
       await requireGroups(context.db, input.workspace, input.group_ids);
       const warnings = await checkGroupScopes(context.db, input.workspace, input.group_ids, {
         entity_type_id: entityType.id,
@@ -763,6 +748,7 @@ const router = base.router({
         await context.db.entities.getFamily(input.workspace, input.id),
         'Family not found'
       );
+      await requireTypeNotFromPlugin(context.db, input.workspace, current.entity_type_id);
       let warnings: string[] = [];
       if (input.group_ids !== undefined) {
         await requireGroups(context.db, input.workspace, input.group_ids);
@@ -822,11 +808,7 @@ const router = base.router({
           await tx.entities.getEntityType(workspace, family.entity_type_id),
           'Entity type not found'
         );
-        if (entityType.plugin !== null) {
-          throw new ORPCError('FORBIDDEN', {
-            message: `The entity type belongs to plugin '${entityType.plugin}' and cannot be changed`
-          });
-        }
+        requireNotFromPlugin(entityType);
         await saveHiddenAttributes(
           tx,
           { ...audit, changeSet },
@@ -842,6 +824,7 @@ const router = base.router({
         await context.db.entities.getFamily(input.workspace, input.id),
         'Family not found'
       );
+      await requireTypeNotFromPlugin(context.db, input.workspace, current.entity_type_id);
       if (current.is_default) {
         throw new ORPCError('BAD_REQUEST', {
           message: 'The default family cannot be deleted'

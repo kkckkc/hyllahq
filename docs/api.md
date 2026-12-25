@@ -207,8 +207,8 @@ record's level of the variant tree, and the records below it inherit it.
 The entity type says which roles its records accept, as `asset_roles`: a list such as
 `[{ "role": "gallery", "kinds": null }, { "role": "size_chart", "kinds": ["document"] }]`; `kinds: null`
 is every kind the role takes. A role added later is accepted once it is listed. **A type created without
-`asset_roles` accepts no assets** until they are set with `PATCH …/entity-types/{id}`. An asset-role
-patch also works on plugin types. Linking in a role or with a kind of asset that the type does not accept
+`asset_roles` accepts no assets** until they are set with `PATCH …/entity-types/{id}`. The types
+of plugins cannot be changed. Linking in a role or with a kind of asset that the type does not accept
 is refused (400). Links from before a type stopped accepting them are kept, have `allowed: false` and
 are listed by `GET …/entity-types/{id}/disallowed-asset-links`.
 

@@ -49,7 +49,8 @@ export const entities = {
   custom: 'Custom',
   newFamily: 'New family',
   saveEntityType: 'Save entity type',
-  thisTypeComesFromThe: 'This type is provided by the {{plugin}} plugin.',
+  thisTypeComesFromThe:
+    'This type is provided by the {{plugin}} plugin, so only the plugin can change it.',
   requiredInEveryFamilyPer: 'Required in every family, per channel',
   everyFamilyIncludesTheAttributes:
     'Every family includes the attributes of these groups, and the requirements set here apply to all of them.',

@@ -44,16 +44,20 @@ export const titleAttributeProblem = async (
   current: AttributeDb,
   next: AttributeDb
 ) => {
-  const broken = (await db.entities.listTitleAttributes(workspace)).find(
+  const broken = (await db.entities.listTitleAttributes(workspace)).filter(
     ({ entity_type_id, attribute_id }) =>
       attribute_id === current.id &&
       // One a plugin already made unusable can still be changed
       names(current, entity_type_id) &&
       !names(next, entity_type_id)
   );
-  if (!broken) return null;
-  const entityType = await db.entities.getEntityType(workspace, broken.entity_type_id);
-  return `The attribute is the title attribute of the entity type '${entityType?.code}', so it must stay a text that is not archived and applies to the type`;
+  for (const { entity_type_id } of broken) {
+    const entityType = await db.entities.getEntityType(workspace, entity_type_id);
+    // Nobody can choose another one for the type of a plugin, so it does not hold the attribute
+    if (entityType === null || entityType.plugin !== null) continue;
+    return `The attribute is the title attribute of the entity type '${entityType.code}', so it must stay a text that is not archived and applies to the type`;
+  }
+  return null;
 };
 
 export const requireStaysTitle = async (
