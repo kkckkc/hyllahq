@@ -221,6 +221,11 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
         AND ha.entity_type_id = he.entity_type_id
       WHERE he.workspace_id = v.workspace_id AND he.id = v.entity_id
         AND ha.attribute_id = v.attribute_id)
+         AND NOT EXISTS (SELECT 1 FROM entity he
+      JOIN family_hidden_attribute fh ON fh.workspace_id = he.workspace_id
+        AND fh.family_id = he.family_id
+      WHERE he.workspace_id = v.workspace_id AND he.id = v.entity_id
+        AND fh.attribute_id = v.attribute_id)
         AND EXISTS (SELECT 1 FROM value_change c
           JOIN change_set s ON s.id = c.change_set_id AND s.workspace_id = v.workspace_id
           WHERE c.entity_id IN ${this.sql([...chain])} AND c.attribute_id = v.attribute_id

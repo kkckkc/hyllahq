@@ -65,12 +65,10 @@ const attributesOfNewRecords = (
     groups.map(group => ({ attribute_id: code, group_id: group }))
   );
   return new Set(
-    effectiveAttributeIds(
-      type.base_groups,
-      family?.groups ?? [],
-      memberships,
-      type.hidden_attributes ?? []
-    )
+    effectiveAttributeIds(type.base_groups, family?.groups ?? [], memberships, [
+      ...(type.hidden_attributes ?? []),
+      ...(family?.hidden_attributes ?? [])
+    ])
   );
 };
 

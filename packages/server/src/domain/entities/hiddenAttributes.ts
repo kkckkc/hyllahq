@@ -8,17 +8,29 @@ import { markReadinessStale } from '../readiness/markStale';
 import { applyRulePayloadSchema } from '../rules/rulesJob';
 import { unitsOfRule } from '../rules/ruleUnits';
 import { rebuildAttributeProjections } from '../values/valueService';
-import { hiddenAttributeIdsOf } from './attributeSets';
-import type { EntityTypeDb } from './db/entitiesDatabase';
+import { familyHiddenAttributeIdsOf, hiddenAttributeIdsOf } from './attributeSets';
+import type { EntityTypeDb, FamilyDb } from './db/entitiesDatabase';
 import { primaryIdentifierOf } from './primaryIdentifier';
 import { titleAttributeOf } from './titleAttribute';
 
-/** The attributes in the base groups of an entity type, hidden ones too. */
-const baseAttributeIds = async (db: DatabaseAdapter, workspace: string, entityTypeId: string) => {
+/** What hides attributes: an entity type for all its records, or one of its families. */
+export type HidingOwner = { entityType: EntityTypeDb; family?: FamilyDb };
+
+const hiddenBy = (db: DatabaseAdapter, { entityType, family }: HidingOwner) =>
+  family
+    ? familyHiddenAttributeIdsOf(db, entityType.workspace_id, family.id)
+    : hiddenAttributeIdsOf(db, entityType.workspace_id, entityType.id);
+
+/** The attributes in the base groups, and in those of the family if it is one, hidden ones too. */
+const groupedAttributeIds = async (db: DatabaseAdapter, { entityType, family }: HidingOwner) => {
+  const workspace = entityType.workspace_id;
+  const typeLinks = await db.entities.listEntityTypeGroups(workspace);
+  const familyLinks = family ? await db.entities.listFamilyGroups(workspace) : [];
   const groups = new Set(
-    (await db.entities.listEntityTypeGroups(workspace))
-      .filter(link => link.owner_id === entityTypeId)
-      .map(link => link.group_id)
+    [
+      ...typeLinks.filter(link => link.owner_id === entityType.id),
+      ...familyLinks.filter(link => link.owner_id === family?.id)
+    ].map(link => link.group_id)
   );
   return new Set(
     (await db.attributes.listMemberships(workspace))
@@ -30,10 +42,10 @@ const baseAttributeIds = async (db: DatabaseAdapter, workspace: string, entityTy
 /** What still needs the attributes, as a reason for each why it cannot be hidden. */
 const usesOf = async (
   db: DatabaseAdapter,
-  workspace: string,
-  entityType: EntityTypeDb,
+  { entityType, family }: HidingOwner,
   attributeIds: ReadonlySet<string>
 ) => {
+  const workspace = entityType.workspace_id;
   const names = new Map(
     (await db.attributes.listAttributes(workspace, true)).map(({ id, code }) => [id, code])
   );
@@ -50,7 +62,9 @@ const usesOf = async (
   if (primary?.kind === 'attribute') refuse(primary.attribute_id, 'it is the primary identifier');
 
   const families = new Map(
-    (await db.entities.listFamilies(workspace, entityType.id)).map(({ id, label }) => [id, label])
+    (family ? [family] : await db.entities.listFamilies(workspace, entityType.id)).map(
+      ({ id, label }) => [id, label]
+    )
   );
   for (const { owner_kind, owner_id, attribute_id } of await db.requirements.listRequirements(
     workspace
@@ -70,16 +84,18 @@ const usesOf = async (
   return [...problems];
 };
 
-/** Has the rules of the type that write or read one of the attributes run on its records again. */
+/** Has the rules for the records concerned that write or read one of the attributes run on its records again. */
 const rerunRules = async (
   tx: DatabaseAdapter,
   { workspaceId, actor }: AuditContext,
-  entityTypeId: string,
+  { entityType, family }: HidingOwner,
   attributeIds: ReadonlySet<string>
 ) => {
   const attributes = await tx.attributes.listAttributes(workspaceId, true);
   for (const rule of await tx.rules.listRules(workspaceId)) {
-    if (!rule.enabled || rule.entity_type_id !== entityTypeId) continue;
+    if (!rule.enabled || rule.entity_type_id !== entityType.id) continue;
+    const { family_ids } = rule.definition;
+    if (family && family_ids.length > 0 && !family_ids.includes(family.id)) continue;
     const concerned = unitsOfRule(rule, attributes).some(({ target, inputs }) =>
       [target, ...inputs].some(({ attributeId }) => attributeIds.has(attributeId))
     );
@@ -96,72 +112,76 @@ const rerunRules = async (
 const store = async (
   tx: DatabaseAdapter,
   audit: AuditContext,
-  entityType: EntityTypeDb,
+  owner: HidingOwner,
   before: readonly string[],
   after: readonly string[]
 ) => {
+  const { entityType, family } = owner;
   const workspace = entityType.workspace_id;
   const changed = new Set(before).symmetricDifference(new Set(after));
   if (changed.size === 0) return;
-  await tx.entities.setHiddenAttributes(workspace, entityType.id, after);
+  if (family) await tx.entities.setFamilyHiddenAttributes(workspace, family.id, after);
+  else await tx.entities.setHiddenAttributes(workspace, entityType.id, after);
   // The stored values became dormant, or active again
-  await rebuildAttributeProjections(tx, workspace, [...changed], entityType.id);
-  await rerunRules(tx, audit, entityType.id, changed);
+  await rebuildAttributeProjections(tx, workspace, [...changed], {
+    entityTypeId: entityType.id,
+    ...(family && { familyId: family.id })
+  });
+  await rerunRules(tx, audit, owner, changed);
   await markQualityStale(tx, workspace);
   await markReadinessStale(tx, workspace);
+  const target = family ?? entityType;
   await recordAudit(tx, audit, [
     {
-      kind: 'entity_type',
-      targetId: entityType.id,
-      label: entityType.code,
+      kind: family ? 'family' : 'entity_type',
+      targetId: target.id,
+      label: target.code,
       action: 'update',
-      old: snapshot(entityType, { hidden_attribute_ids: before }),
-      new: snapshot(entityType, { hidden_attribute_ids: after })
+      old: snapshot(target, { hidden_attribute_ids: before }),
+      new: snapshot(target, { hidden_attribute_ids: after })
     }
   ]);
 };
 
 /**
- * Replaces the hidden attributes of an entity type. Refuses to hide one that is still in use, or
- * that is not in a base group of the type. Run in a transaction.
+ * Replaces the hidden attributes of an entity type or family. Refuses to hide one that is still in
+ * use, or that is not in one of its groups. Run in a transaction.
  */
 export const saveHiddenAttributes = async (
   tx: DatabaseAdapter,
   audit: AuditContext,
-  entityType: EntityTypeDb,
+  owner: HidingOwner,
   attributeIds: readonly string[]
 ) => {
-  const workspace = entityType.workspace_id;
-  const before = await hiddenAttributeIdsOf(tx, workspace, entityType.id);
+  const before = await hiddenBy(tx, owner);
   const after = [...new Set(attributeIds)].sort();
   const added = new Set(after).difference(new Set(before));
   if (added.size > 0) {
-    if (!added.isSubsetOf(await baseAttributeIds(tx, workspace, entityType.id))) {
+    if (!added.isSubsetOf(await groupedAttributeIds(tx, owner))) {
       throw new ORPCError('BAD_REQUEST', {
-        message: 'Only attributes in the attribute groups of the entity type can be hidden'
+        message: `Only attributes in the attribute groups of the ${owner.family ? 'family' : 'entity type'} can be hidden`
       });
     }
-    const problems = await usesOf(tx, workspace, entityType, added);
+    const problems = await usesOf(tx, owner, added);
     if (problems.length > 0) throw new ORPCError('CONFLICT', { message: problems.join('; ') });
   }
-  await store(tx, audit, entityType, before, after);
+  await store(tx, audit, owner, before, after);
 };
 
-/** Forgets the hidden attributes that the base groups, once changed, no longer have. */
+/** Forgets the hidden attributes that the groups, once changed, no longer have. */
 export const pruneHiddenAttributes = async (
   tx: DatabaseAdapter,
   audit: AuditContext,
-  entityType: EntityTypeDb
+  owner: HidingOwner
 ) => {
-  const workspace = entityType.workspace_id;
-  const before = await hiddenAttributeIdsOf(tx, workspace, entityType.id);
+  const before = await hiddenBy(tx, owner);
   if (before.length === 0) return;
-  const base = await baseAttributeIds(tx, workspace, entityType.id);
+  const grouped = await groupedAttributeIds(tx, owner);
   await store(
     tx,
     audit,
-    entityType,
+    owner,
     before,
-    before.filter(id => base.has(id))
+    before.filter(id => grouped.has(id))
   );
 };

@@ -3,7 +3,7 @@ export type RequirementLike = { channel: string; attribute_id: string };
 
 /**
  * The attributes of a family: its base groups plus its own groups, de-duplicated, since an
- * attribute can be in several groups. Those the entity type hides are left out, whichever group
+ * attribute can be in several groups. Hidden ones are left out, whichever group
  * they come from. The order follows the group order, then membership order.
  */
 export const effectiveAttributeIds = (

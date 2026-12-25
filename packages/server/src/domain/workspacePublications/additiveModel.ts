@@ -113,10 +113,16 @@ export const additiveModel = (
     familyKey
   ).filter(family => types.has(family.entity_type));
   const families = new Set([...(current.families ?? []), ...newFamilies].map(familyKey));
-  /** The attributes a type hides here, which nothing published may use. */
-  const hiddenHere = new Map(
-    (current.entity_types ?? []).map(type => [type.code, new Set(type.hidden_attributes)])
-  );
+  const typesHere = keyed(current, 'entity_types');
+  const familiesHere = keyed(current, 'families');
+  /** Whether the type or family of a variant definition hides an attribute here. */
+  const isHiddenHere = (
+    { entity_type, family }: ModelItem<'variant_definitions'>,
+    code: string
+  ): boolean =>
+    [typesHere.get(entity_type), familiesHere.get(`${entity_type}/${family}`)].some(owner =>
+      owner?.hidden_attributes?.includes(code)
+    );
   const newDefinitions = missingFrom(
     current.variant_definitions ?? [],
     published.variant_definitions ?? [],
@@ -126,9 +132,7 @@ export const additiveModel = (
     item =>
       families.has(`${item.entity_type}/${item.family}`) &&
       item.levels.every(level =>
-        level.axes.every(
-          code => attributes.has(code) && !hiddenHere.get(item.entity_type)?.has(code)
-        )
+        level.axes.every(code => attributes.has(code) && !isHiddenHere(item, code))
       )
   );
 
@@ -285,9 +289,7 @@ export const additiveModel = (
         ...item,
         levels: item.levels.map(level => ({
           ...level,
-          attributes: known(level.attributes, attributes).filter(
-            code => !hiddenHere.get(item.entity_type)?.has(code)
-          )
+          attributes: known(level.attributes, attributes).filter(code => !isHiddenHere(item, code))
         }))
       }))
     ]
@@ -305,7 +307,6 @@ export const additiveModel = (
   const attributesHere = keyed(document, 'attributes');
   const newTypeCodes = new Set(newTypes.map(codeOf));
   const attributesBefore = keyed(current, 'attributes');
-  const typesBefore = keyed(current, 'entity_types');
   const inGroups = (
     attribute: ModelItem<'attributes'> | undefined,
     codes: readonly string[]
@@ -317,12 +318,12 @@ export const additiveModel = (
   const withHidden = (type: ModelItem<'entity_types'>): ModelItem<'entity_types'> => {
     if (type.plugin !== null) return type;
     const groupsBefore = [
-      ...(typesBefore.get(type.code)?.base_groups ?? []),
+      ...(typesHere.get(type.code)?.base_groups ?? []),
       ...(current.families ?? [])
         .filter(family => family.entity_type === type.code)
         .flatMap(family => family.groups)
     ];
-    const mine = typesBefore.get(type.code)?.hidden_attributes ?? [];
+    const mine = typesHere.get(type.code)?.hidden_attributes ?? [];
     const gained = (theirs.types.get(type.code)?.hidden_attributes ?? []).filter(
       code =>
         !mine.includes(code) &&
@@ -355,6 +356,32 @@ export const additiveModel = (
         : {}),
       ...(title && !usable(title, canBeTitleAttribute) ? { title_attribute: null } : {})
     };
+  });
+  const typesAfter = keyed(document, 'entity_types');
+  /** The same for a family, which also hides nothing that its type needs in every family here. */
+  document.families = document.families?.map(family => {
+    const type = typesAfter.get(family.entity_type);
+    const incoming = theirs.families.get(familyKey(family))?.hidden_attributes;
+    if (!type || type.plugin !== null || !incoming) return family;
+    const before = familiesHere.get(familyKey(family));
+    const mine = before?.hidden_attributes ?? [];
+    const groupsBefore = before
+      ? [...(typesHere.get(type.code)?.base_groups ?? []), ...before.groups]
+      : [];
+    const needed = [
+      type.title_attribute,
+      type.primary_identifier?.kind === 'attribute' ? type.primary_identifier.attribute : null,
+      ...type.requirements.map(({ attribute }) => attribute)
+    ];
+    const gained = incoming.filter(
+      code =>
+        !mine.includes(code) &&
+        !needed.includes(code) &&
+        !inGroups(attributesBefore.get(code), groupsBefore) &&
+        inGroups(attributesHere.get(code), [...type.base_groups, ...family.groups])
+    );
+    if (before && gained.length === 0) return family;
+    return { ...family, hidden_attributes: [...mine, ...gained] };
   });
 
   const newRelationTypes = missingFrom(

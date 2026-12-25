@@ -2,6 +2,7 @@ import { t } from '../i18n/i18n';
 import type { Attribute, AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract';
 import { Button } from '@hyllahq/components/Button';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
 import type { DocumentRequirement, Requirement } from '@hyllahq/api-types/requirementsContract';
@@ -17,7 +18,7 @@ import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { AddAttributesDialog } from './AddAttributesDialog';
 import { DocumentRequirementsEditor } from './DocumentRequirementsEditor';
-import { documentsChanged, effectiveGroupIds, hasRequirement } from './entityTypeDraft';
+import { documentsChanged, effectiveGroupIds, hasRequirement, toggleId } from './entityTypeDraft';
 import {
   effectiveFamilyQuery,
   familyDocumentsQuery,
@@ -65,6 +66,7 @@ export const FamilyRow = ({
   // Everything is edited as a draft, and written when the family is saved
   const [labelDraft, setLabelDraft] = useState<string | null>(null);
   const [groupDraft, setGroupDraft] = useState<string[] | null>(null);
+  const [hiddenDraft, setHiddenDraft] = useState<string[] | null>(null);
   const [requirementDraft, setRequirementDraft] = useState<Requirement[] | null>(null);
   const [documentDraft, setDocumentDraft] = useState<DocumentRequirement[] | null>(null);
   const [levelDraft, setLevelDraft] = useState<Levels | null>(null);
@@ -85,16 +87,26 @@ export const FamilyRow = ({
   const savedLevels: Levels = definition?.levels ?? [];
   const levels = levelDraft ?? savedLevels;
 
+  const labelChanged = label.trim() !== '' && label !== family.label;
+  const groupsChanged =
+    groupDraft !== null && [...groupDraft].sort().join() !== [...family.group_ids].sort().join();
+  const inGroups = (attribute: Attribute) => attribute.group_ids.some(id => groupIds.includes(id));
+  // Taking a group away also forgets what was hidden of it, as the server does
+  const hiddenIds = (hiddenDraft ?? family.hidden_attribute_ids).filter(
+    hiddenId =>
+      !groupsChanged ||
+      attributes.some(attribute => attribute.id === hiddenId && inGroups(attribute))
+  );
+  const hiddenChanged =
+    hiddenDraft !== null &&
+    [...hiddenIds].sort().join() !== [...family.hidden_attribute_ids].sort().join();
   const familyAttributes = attributes.filter(
     attribute =>
       !attribute.archived &&
       !entityType.hidden_attribute_ids.includes(attribute.id) &&
-      attribute.group_ids.some(id => groupIds.includes(id))
+      // One hidden before it left the groups stays listed, so that it can be shown again
+      (inGroups(attribute) || hiddenIds.includes(attribute.id))
   );
-
-  const labelChanged = label.trim() !== '' && label !== family.label;
-  const groupsChanged =
-    groupDraft !== null && [...groupDraft].sort().join() !== [...family.group_ids].sort().join();
   const savedRequirements = own.data ?? [];
   const requirementsChanged =
     requirementDraft !== null &&
@@ -103,7 +115,31 @@ export const FamilyRow = ({
   const levelsChanged = levelDraft !== null && !sameLevels(levelDraft, savedLevels);
   const documentsDirty = documentsChanged(documentDraft, ownDocuments.data ?? []);
   const dirty =
-    labelChanged || groupsChanged || requirementsChanged || documentsDirty || levelsChanged;
+    labelChanged ||
+    groupsChanged ||
+    hiddenChanged ||
+    requirementsChanged ||
+    documentsDirty ||
+    levelsChanged;
+  const inherited = (effective.data?.requirements ?? []).filter(r => r.inherited);
+  // What uses an attribute has to be known before it can be hidden
+  const usesLoaded = Boolean(effective.data && own.data && definitions.data);
+
+  /** Why the attribute cannot be hidden in this draft. */
+  const usedAs = (attribute: Attribute) => {
+    if (attribute.id === entityType.title_attribute_id) return t('entities.titleAttribute');
+    const primary = entityType.primary_identifier;
+    if (primary?.kind === 'attribute' && primary.attribute_id === attribute.id) {
+      return t('entities.primaryIdentifier');
+    }
+    if ([...inherited, ...requirements].some(r => r.attribute_id === attribute.id)) {
+      return t('entities.required');
+    }
+    // The saved levels count too, as changed levels are saved last and can wait for a migration
+    return levelOf(savedLevels, attribute.id) > 0 || levelOf(levels, attribute.id) > 0
+      ? t('entities.variantLevels')
+      : null;
+  };
 
   const refresh = () =>
     Promise.all([
@@ -114,6 +150,7 @@ export const FamilyRow = ({
   const discard = () => {
     setLabelDraft(null);
     setGroupDraft(null);
+    setHiddenDraft(null);
     setRequirementDraft(null);
     setDocumentDraft(null);
     setLevelDraft(null);
@@ -129,6 +166,13 @@ export const FamilyRow = ({
           ...(groupsChanged && { group_ids: ownGroupIds })
         });
       }
+      const hide = (hidden_attribute_ids: string[]) =>
+        api.families.setHiddenAttributes({ workspace, id: family.id, hidden_attribute_ids });
+      const stillHidden = family.hidden_attribute_ids.filter(id => hiddenIds.includes(id));
+      // Shown before something can use them, and hidden once nothing does any more
+      if (hiddenChanged && stillHidden.length < family.hidden_attribute_ids.length) {
+        await hide(stillHidden);
+      }
       if (requirementsChanged) {
         await api.requirements.setForFamily({
           workspace,
@@ -136,6 +180,7 @@ export const FamilyRow = ({
           requirements
         });
       }
+      if (hiddenChanged && hiddenIds.length > stillHidden.length) await hide(hiddenIds);
       if (documentsDirty) {
         await api.requirements.setDocumentsForFamily({
           workspace,
@@ -169,11 +214,14 @@ export const FamilyRow = ({
       return null;
     },
     onSuccess: async preview => {
-      await refresh();
+      // Nearly every page shows attributes
+      if (hiddenChanged) await queryClient.invalidateQueries();
+      else await refresh();
       if (preview) {
         // The rest is saved; the levels wait for the migration to be applied
         setLabelDraft(null);
         setGroupDraft(null);
+        setHiddenDraft(null);
         setRequirementDraft(null);
         setDocumentDraft(null);
         setReport(preview);
@@ -281,20 +329,40 @@ export const FamilyRow = ({
       <section aria-label={t('entities.variantLevels')} className={styles.section}>
         <VariantLevels
           levels={levels}
-          attributes={familyAttributes}
+          attributes={familyAttributes.filter(({ id }) => !hiddenIds.includes(id))}
           editable={editable}
           onChange={setLevelDraft}
         />
       </section>
       <section aria-label={t('entities.attributesAndRequirements')} className={styles.section}>
+        {editable && <p className={styles.muted}>{t('entities.hideFamilyAttributesHint')}</p>}
         <RequirementsEditor
           attributes={familyAttributes}
           groups={groups.filter(group => groupIds.includes(group.id))}
           channels={channels}
           value={requirements}
-          inherited={(effective.data?.requirements ?? []).filter(r => r.inherited)}
+          inherited={inherited}
+          disabledIds={hiddenIds}
           editable={canEdit && entityType.plugin === null}
           extraColumns={[
+            {
+              header: t('entities.shown'),
+              render: attribute => {
+                const hidden = hiddenIds.includes(attribute.id);
+                const use = hidden ? null : usedAs(attribute);
+                return (
+                  <span className={styles.shown}>
+                    <Checkbox
+                      aria-label={t('entities.isShown', { attribute: attribute.label })}
+                      checked={!hidden}
+                      disabled={!editable || save.isPending || !usesLoaded || use !== null}
+                      onCheckedChange={() => setHiddenDraft(toggleId(hiddenIds, attribute.id))}
+                    />
+                    {use !== null && <span className={styles.muted}>{use}</span>}
+                  </span>
+                );
+              }
+            },
             {
               header: 'Type',
               render: attribute => <span className={levelStyles.typeColumn}>{attribute.type}</span>
@@ -314,6 +382,7 @@ export const FamilyRow = ({
                       label: levelName(level)
                     }))}
                     value={String(levelOf(levels, attribute.id))}
+                    disabled={hiddenIds.includes(attribute.id)}
                     onValueChange={value =>
                       setLevelDraft(setAttributeLevel(levels, attribute.id, Number(value)))
                     }

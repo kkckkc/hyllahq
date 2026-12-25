@@ -299,6 +299,42 @@ describe('additiveModel', () => {
     ]);
   });
 
+  it('hides in families what upstream does, unless the type here needs it', () => {
+    const hiding = (code: string, ...hidden_attributes: string[]) => ({
+      ...family('product', code),
+      hidden_attributes
+    });
+    const hidden = (current: ReturnType<typeof model>, incoming: ReturnType<typeof model>) =>
+      Object.fromEntries(
+        additiveModel(current, incoming, null).document.families!.map(item => [
+          item.code,
+          item.hidden_attributes ?? []
+        ])
+      );
+    const incoming = {
+      ...published,
+      attributes: [...published.attributes!, attribute('weight', ['extra'])],
+      families: [hiding('default', 'name', 'weight'), hiding('small', 'name', 'colour')]
+    };
+    expect(hidden(empty, incoming)).toEqual({
+      default: ['name', 'weight'],
+      small: ['name', 'colour']
+    });
+    // The default family has the name already, so records here may use it
+    expect(hidden(published, incoming)).toEqual({ default: ['weight'], small: ['name', 'colour'] });
+    const needing = {
+      ...published,
+      entity_types: [
+        {
+          ...type('product', ['basic', 'extra']),
+          title_attribute: 'name',
+          requirements: [{ channel: 'web', attribute: 'colour' }]
+        }
+      ]
+    };
+    expect(hidden(needing, incoming)).toEqual({ default: ['weight'], small: [] });
+  });
+
   it('does not add variant levels along an attribute that is hidden here', () => {
     const definition = {
       entity_type: 'product',
@@ -318,5 +354,13 @@ describe('additiveModel', () => {
     expect(added('name')).toEqual([
       { ...definition, levels: [{ axes: ['colour'], attributes: [] }] }
     ]);
+    const inFamily = {
+      ...published,
+      families: [{ ...family('product', 'default'), hidden_attributes: ['colour'] }]
+    };
+    expect(
+      additiveModel(inFamily, { ...published, variant_definitions: [definition] }, null).document
+        .variant_definitions
+    ).toEqual([]);
   });
 });

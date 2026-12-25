@@ -143,7 +143,7 @@ export const keyOf = (workspaceId: string, address: ValueAddress): CandidateKey 
 
 /**
  * The attributes the family of an entity allows: its base groups and the groups of the family,
- * without those its type hides. Values for other attributes stay stored but are dormant, which is
+ * without those it or its type hides. Values for other attributes stay stored but are dormant, which is
  * how a family change or hiding an attribute keeps them.
  */
 export const familyAttributeIds = async (
@@ -324,23 +324,30 @@ export const rebuildProjection = async (
 
 /**
  * Rebuilds the projection of every entity that holds or inherits a value of one of the attributes,
- * or only of those of an entity type.
+ * or only of those of an entity type or family.
  */
 export const rebuildAttributeProjections = async (
   db: DatabaseAdapter,
   workspaceId: string,
   attributeIds: readonly string[],
-  entityTypeId?: string
+  only: { entityTypeId?: string; familyId?: string } = {}
 ) => {
   const ids = new Set<string>();
   for (const attributeId of attributeIds) {
     for (const holder of await db.values.listAttributeEntityIds(workspaceId, attributeId)) {
       if (ids.has(holder)) continue;
-      if (entityTypeId !== undefined) {
+      if (only.entityTypeId !== undefined) {
         const entity = await db.entities.getEntity(workspaceId, holder);
-        if (entity?.entity_type_id !== entityTypeId) continue;
+        if (entity?.entity_type_id !== only.entityTypeId) continue;
       }
-      for (const id of await subtree(db, workspaceId, holder)) ids.add(id);
+      for (const id of await subtree(db, workspaceId, holder)) {
+        // A variant can have another family than the record it inherits from
+        if (only.familyId !== undefined) {
+          const entity = await db.entities.getEntity(workspaceId, id);
+          if (entity?.family_id !== only.familyId) continue;
+        }
+        ids.add(id);
+      }
     }
   }
   for (const id of ids) await rebuildProjection(db, workspaceId, id);

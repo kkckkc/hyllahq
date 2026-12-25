@@ -92,6 +92,10 @@ export const exportModel = async (
     await db.entities.listHiddenAttributes(workspace),
     row => row.entity_type_id
   );
+  const familyHidden = Map.groupBy(
+    await db.entities.listFamilyHiddenAttributes(workspace),
+    row => row.family_id
+  );
   const families: FamilyDb[] = await db.entities.listFamilies(workspace);
   const familyGroups = groupedByOwner(await db.entities.listFamilyGroups(workspace));
   const requirements = await db.requirements.listRequirements(workspace);
@@ -307,6 +311,9 @@ export const exportModel = async (
       label: family.label,
       sort_order: family.sort_order,
       groups: (familyGroups.get(family.id) ?? []).map(groupCode),
+      hidden_attributes: (familyHidden.get(family.id) ?? []).map(row =>
+        attributeCode(row.attribute_id)
+      ),
       requirements: requirementsOf('family', family.id)
     })),
     variant_definitions: definitions.map(definition => ({

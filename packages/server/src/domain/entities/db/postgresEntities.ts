@@ -15,6 +15,7 @@ import type {
   IdentifierTypeDb,
   NewEntityTypeDb,
   PrimaryIdentifierRow,
+  FamilyHiddenAttributeDb,
   HiddenAttributeDb,
   TitleAttributeDb,
   QuickSearchFilter,
@@ -323,12 +324,39 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
 
   async deleteFamily(workspaceId: string, id: string) {
     await this.sql`
+      DELETE FROM family_hidden_attribute WHERE workspace_id = ${workspaceId} AND family_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
       DELETE FROM family_group WHERE workspace_id = ${workspaceId} AND family_id = ${id}
     `.catch(normalizePostgresError);
     const result = await this.sql`
       DELETE FROM family WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
     return result.count === 1;
+  }
+
+  async listFamilyHiddenAttributes(workspaceId: string) {
+    return await this.sql<FamilyHiddenAttributeDb[]>`
+      SELECT family_id, attribute_id FROM family_hidden_attribute
+      WHERE workspace_id = ${workspaceId} ORDER BY family_id, attribute_id
+    `.catch(normalizePostgresError);
+  }
+
+  async setFamilyHiddenAttributes(
+    workspaceId: string,
+    familyId: string,
+    attributeIds: readonly string[]
+  ) {
+    await this.sql`
+      DELETE FROM family_hidden_attribute
+      WHERE workspace_id = ${workspaceId} AND family_id = ${familyId}
+    `.catch(normalizePostgresError);
+    for (const attributeId of new Set(attributeIds)) {
+      await this.sql`
+        INSERT INTO family_hidden_attribute (workspace_id, family_id, attribute_id)
+        VALUES (${workspaceId}, ${familyId}, ${attributeId})
+      `.catch(normalizePostgresError);
+    }
   }
 
   async listFamilyGroups(workspaceId: string) {
@@ -501,16 +529,24 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           WHERE tg.workspace_id = e.workspace_id AND tg.entity_type_id = e.entity_type_id)))
       AND NOT EXISTS (SELECT 1 FROM entity_type_hidden_attribute ha
         WHERE ha.workspace_id = e.workspace_id AND ha.entity_type_id = e.entity_type_id
-          AND ha.attribute_id = ${attributeId})`;
+          AND ha.attribute_id = ${attributeId})
+      AND NOT EXISTS (SELECT 1 FROM family_hidden_attribute fh
+        WHERE fh.workspace_id = e.workspace_id AND fh.family_id = e.family_id
+          AND fh.attribute_id = ${attributeId})`;
   }
 
-  /** That the entity type of the row's record does not hide the attribute of the row. */
+  /** That neither the entity type nor the family of the row's record hides the attribute of the row. */
   private notHidden(row: ReturnType<typeof this.sql>) {
     return this.sql`NOT EXISTS (SELECT 1 FROM entity he
       JOIN entity_type_hidden_attribute ha ON ha.workspace_id = he.workspace_id
         AND ha.entity_type_id = he.entity_type_id
       WHERE he.workspace_id = ${row}.workspace_id AND he.id = ${row}.entity_id
-        AND ha.attribute_id = ${row}.attribute_id)`;
+        AND ha.attribute_id = ${row}.attribute_id)
+      AND NOT EXISTS (SELECT 1 FROM entity he
+      JOIN family_hidden_attribute fh ON fh.workspace_id = he.workspace_id
+        AND fh.family_id = he.family_id
+      WHERE he.workspace_id = ${row}.workspace_id AND he.id = ${row}.entity_id
+        AND fh.attribute_id = ${row}.attribute_id)`;
   }
 
   /**

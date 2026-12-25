@@ -178,6 +178,13 @@
       again. An attribute cannot be hidden while the type or one of its families requires it, while it is the
       title attribute or primary identifier, or while variant levels use it. Not available for the types of plugins.
 
+    - @id:hh.model.families.hidden-attributes
+      Administrators can hide single attributes for one family, on the family page, whether they come from the groups
+      of the entity type or of the family. Records of the family then do not have them, as when the entity type hides
+      them, while records of other families keep them. Values are kept and return when the attribute is shown again. An
+      attribute cannot be hidden while the type or the family requires it, while it is the title attribute or primary
+      identifier of the type, or while variant levels of the family use it. Not available for the types of plugins.
+
     - @id:hh.model.entity-types.categorized
       Administrators can choose whether the records of an entity type can be placed in categories. A new type cannot
       until it is switched on. Records of other types are refused in every category tree, whether on the record, in
@@ -198,8 +205,8 @@
 
     - @id:hh.model.requirements
       Administrators can require attributes per channel on an entity type or family; a family can tighten but not
-      loosen the requirements of its type. They can also require documents (see
-      @id:hh.assets.compliance-documents).
+      loosen the requirements of its type. A type cannot require an attribute that one of its families hides. They can
+      also require documents (see @id:hh.assets.compliance-documents).
 
     - @id:hh.model.validation-rules
       Administrators can restrict attribute values: text length, regular expressions and built-in formats (GTIN,
@@ -235,7 +242,7 @@
     - @id:hh.model.copy-between-workspaces
       Administrators can export a workspace's data model and settings to a file and import it into another
       workspace, to try a change in a test workspace and move it to production. The file holds attributes, groups,
-      entity types with their hidden attributes, families with their required attributes, variant levels, locales
+      entity types and families with their hidden and required attributes, variant levels, locales
       with whether their translations need approval, catalogs, channels, category trees, relation types, asset roles, quality criteria, ignored words,
       import sources and custom roles; records, members and secrets are not included. Before anything is applied, a
       preview shows what is added, changed and only in the target, what cannot be done and which stored values would

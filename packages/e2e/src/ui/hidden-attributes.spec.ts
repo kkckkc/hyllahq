@@ -57,3 +57,53 @@ test('hides an attribute of a group for an entity type and shows it again', asyn
   await openRecord();
   await expect(page.getByText('Hiding gone').first()).toBeVisible();
 });
+
+test('hides an attribute for one family and shows it again', async ({ page }) => {
+  const unique = Date.now();
+  const group = await post(page, 'attribute-groups', { code: `fam_${unique}`, label: 'Hiding' });
+  for (const code of ['kept', 'gone']) {
+    await post(page, 'attributes', {
+      code: `fam_${code}_${unique}`,
+      label: `Family ${code}`,
+      type: 'text',
+      config: {},
+      group_ids: [group.id]
+    });
+  }
+  const type = await post(page, 'entity-types', {
+    code: `fam_${unique}`,
+    label: 'Family item',
+    base_group_ids: [group.id]
+  });
+  const family = await post(page, `entity-types/${type.id}/families`, {
+    code: 'small',
+    label: 'Small'
+  });
+  const record = await post(page, 'entities', { entity_type_id: type.id, family_id: family.id });
+  const sibling = await post(page, 'entities', { entity_type_id: type.id });
+
+  const shown = page.getByRole('checkbox', { name: 'Family gone is shown' });
+  const toggle = async () => {
+    await page.goto(`/default/entity-types/${type.id}/families/${family.id}`);
+    await shown.click();
+    const saved = page.waitForResponse(response => response.url().endsWith('/hidden-attributes'));
+    await page.getByRole('button', { name: 'Save family' }).click();
+    expect((await saved).ok()).toBe(true);
+  };
+  const openRecord = async (id: string) => {
+    await page.goto(`/default/catalog/${type.id}/${id}`);
+    await expect(page.getByText('Family kept').first()).toBeVisible();
+  };
+
+  await toggle();
+  await expect(shown).not.toBeChecked();
+  await openRecord(record.id);
+  await expect(page.getByText('Family gone')).toHaveCount(0);
+  await openRecord(sibling.id);
+  await expect(page.getByText('Family gone').first()).toBeVisible();
+
+  await toggle();
+  await expect(shown).toBeChecked();
+  await openRecord(record.id);
+  await expect(page.getByText('Family gone').first()).toBeVisible();
+});

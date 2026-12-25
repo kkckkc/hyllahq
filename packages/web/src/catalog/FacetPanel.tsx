@@ -48,27 +48,36 @@ const filterOfType = (attribute: Attribute) => findAttributeType(attribute.type)
 export const isFacetAttribute = (attribute: Attribute) => filterOfType(attribute) !== undefined;
 
 /**
- * The attributes shown as facets: only active, filterable attributes belonging to a group that
- * the entity type or any of its families (or the selected family) uses, unless the type hides them.
+ * The attributes shown as facets: only active, filterable attributes that at least one family of
+ * the entity type (or one of the selected families) has, so in a group of the type or family and
+ * hidden by neither.
  */
 export const facetAttributesOf = (
   attributes: readonly Attribute[],
   entityType: Pick<EntityType, 'id' | 'base_group_ids' | 'hidden_attribute_ids'>,
-  families: readonly Pick<Family, 'id' | 'group_ids'>[],
+  families: readonly Pick<Family, 'id' | 'group_ids' | 'hidden_attribute_ids'>[],
   familyIds: readonly string[] = []
 ) => {
   const selected = families.filter(family => familyIds.includes(family.id));
-  const groupIds = new Set([
-    ...entityType.base_group_ids,
-    ...(selected.length > 0 ? selected : families).flatMap(family => family.group_ids)
-  ]);
+  const concerned = selected.length > 0 ? selected : families;
+  const inSome = (attribute: Attribute, groupIds: readonly string[]) =>
+    attribute.group_ids.some(id => groupIds.includes(id));
+  const has = (attribute: Attribute) =>
+    // Until the families are known, the base groups decide
+    concerned.length === 0
+      ? inSome(attribute, entityType.base_group_ids)
+      : concerned.some(
+          family =>
+            !family.hidden_attribute_ids.includes(attribute.id) &&
+            inSome(attribute, [...entityType.base_group_ids, ...family.group_ids])
+        );
   return attributes.filter(
     attribute =>
       !attribute.archived &&
       !entityType.hidden_attribute_ids.includes(attribute.id) &&
       isFacetAttribute(attribute) &&
       (attribute.scope.kind !== 'entity_type' || attribute.scope.id === entityType.id) &&
-      attribute.group_ids.some(id => groupIds.has(id))
+      has(attribute)
   );
 };
 

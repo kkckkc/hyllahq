@@ -79,6 +79,8 @@ export const entities: Translation<typeof en.entities> = {
   required: 'Obligatoriskt',
   hideAttributesHint:
     'Avmarkera Visas för ett attribut som poster av typen inte ska ha. Värden som redan finns sparas och kommer tillbaka när attributet visas igen.',
+  hideFamilyAttributesHint:
+    'Avmarkera Visas för ett attribut som poster i familjen inte ska ha. Värden som redan finns sparas och kommer tillbaka när attributet visas igen.',
   isRequiredIn: '{{attribute}} är obligatoriskt i {{channel}}',
   level1: 'Nivå 1',
   sharedContent: 'Gemensamt innehåll',

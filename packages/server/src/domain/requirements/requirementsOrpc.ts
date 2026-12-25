@@ -8,7 +8,11 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
-import { attributeIdsOf, loadAttributeSetModel } from '../entities/attributeSets';
+import {
+  attributeIdsOf,
+  loadAttributeSetModel,
+  requireShownInFamilies
+} from '../entities/attributeSets';
 import {
   effectiveDocumentRequirements,
   effectiveRequirements,
@@ -116,6 +120,12 @@ const router = base.router({
         input.requirements,
         await loadAttributeSet(context.db, input.workspace, null, type.id),
         { entity_type_id: type.id, family_id: null }
+      );
+      await requireShownInFamilies(
+        context.db,
+        input.workspace,
+        type.id,
+        input.requirements.map(requirement => requirement.attribute_id)
       );
       await context.db.core.transaction(async tx => {
         await tx.requirements.setRequirements(
