@@ -204,6 +204,55 @@ test('creates a smart category in a dialog that shows what it would hold', async
   await expect(records).toBeHidden();
 
   await dialog.getByRole('button', { name: 'Create smart category' }).click();
-  await expect(dialog).toBeHidden();
+
+  const created = page.getByRole('dialog', { name: 'Category created' });
+  await expect(created).toContainText(label);
+  await expect(created.getByText(/records? in it right now/)).toBeVisible();
+  await expect(created.getByRole('button', { name: 'Open category' })).toBeFocused();
+  await created.getByRole('button', { name: 'Open category' }).click();
+  await expect(page.getByRole('heading', { name: label, level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('navigation', { name: 'Categories' }).getByText(label)).toBeVisible();
+});
+
+test('creates one category after another, and a child that it opens', async ({ page }) => {
+  const unique = Date.now();
+  const tree = `created_${unique}`;
+  const response = await page.request.post('/api/workspaces/default/category-trees', {
+    data: { code: tree, label: tree, kind: 'channel' }
+  });
+  await expect(response).toBeOK();
+  await page.goto(`/default/category-trees/${tree}`);
+  await page.getByRole('button', { name: 'New category' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New category' });
+  const created = page.getByRole('dialog', { name: 'Category created' });
+  const name = dialog.getByLabel('Name', { exact: true });
+  const sidebar = page.getByRole('navigation', { name: 'Categories' });
+
+  // The rules are cleared as well
+  await name.fill('First');
+  await dialog.getByRole('radio', { name: /Smart/ }).click();
+  await dialog.getByRole('button', { name: 'Create smart category' }).click();
+  await created.getByRole('button', { name: 'Create another' }).click();
+  await expect(name).toHaveValue('');
+  await expect(name).toBeFocused();
+  await expect(dialog.getByRole('radio', { name: /Manual/ })).toBeChecked();
+
+  await name.fill('Second');
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(created.getByText('A manual category is empty')).toBeVisible();
+  await created.getByRole('button', { name: 'Close' }).click();
+  await expect(created).toBeHidden();
+  await expect(sidebar.getByText('First')).toBeVisible();
+  await sidebar.getByText('Second').click();
+  await expect(page.getByRole('heading', { name: 'Second', level: 1 })).toBeVisible();
+
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Add child' }).click();
+  await name.fill('Child');
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(created).toContainText('Second › Child');
+  await created.getByRole('button', { name: 'Open category' }).click();
+  await expect(page.getByRole('heading', { name: 'Child', level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeHidden();
 });
