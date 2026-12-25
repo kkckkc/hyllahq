@@ -335,10 +335,13 @@ export const Options = ({
   attribute,
   chosen,
   onChange,
+  counted = true,
   ...facet
 }: FacetProps & {
   attribute: Attribute;
   chosen: readonly string[];
+  /** Whether each value shows how many records have it */
+  counted?: boolean;
   onChange: (values: string[]) => void;
 }) => {
   const counts = useFacet(facet, attribute.id);
@@ -368,7 +371,7 @@ export const Options = ({
             onClick={() => onChange(value === undefined ? [] : [value])}
           >
             {label}
-            {value !== undefined && (
+            {counted && value !== undefined && (
               <span className={styles.count}> {format().number(countOf(counts.data, value))}</span>
             )}
           </button>
@@ -385,7 +388,7 @@ export const Options = ({
         <div
           key={value}
           className={styles.value}
-          data-empty={count === 0 && !chosen.includes(value)}
+          data-empty={counted && count === 0 && !chosen.includes(value)}
         >
           <Checkbox
             size="sm"
@@ -399,7 +402,7 @@ export const Options = ({
           >
             {label ?? facetLabel(attribute, value)}
           </Checkbox>
-          <span className={styles.count}>{format().number(count)}</span>
+          {counted && <span className={styles.count}>{format().number(count)}</span>}
         </div>
       ))}
       {values.length > SHORT_LIST && (

@@ -104,6 +104,14 @@ export type ValueReachFilter = {
 
 export type EntityMatchFilter = {
   entity_type_id: string;
+  /**
+   * What is matched: records at the top of their tree, also when left out, or `variant` for those
+   * at the lowest level, by what they hold or inherit. Categories and facets of attributes are
+   * only about roots.
+   */
+  level?: 'root' | 'variant';
+  /** Only entities that match at least one of these, each held to the same reach. */
+  any_of?: readonly EntityCriteria[];
   /** Only these records. */
   ids?: readonly string[];
   /** Matches the id, external identifiers and active text values, ignoring case. */
@@ -160,6 +168,25 @@ export type EntityMatchFilter = {
    */
   value_reach?: readonly ValueReachFilter[];
 };
+
+/** What is asked of an entity, besides its type and level and what the user may see. */
+export type EntityCriteria = Omit<
+  EntityMatchFilter,
+  'entity_type_id' | 'level' | 'any_of' | 'in_catalogs' | 'signal_reach' | 'value_reach'
+>;
+
+/** One of the `any_of` as a search of its own: of the same entities, held to the same reach. */
+export const alternativeOf = (
+  { entity_type_id, level, in_catalogs, signal_reach, value_reach }: EntityMatchFilter,
+  criteria: EntityCriteria
+): EntityMatchFilter => ({
+  ...criteria,
+  entity_type_id,
+  level,
+  in_catalogs,
+  signal_reach,
+  value_reach
+});
 
 export type EntitySearchFilter = EntityMatchFilter & {
   limit: number;
@@ -364,7 +391,7 @@ export type EntitiesDatabase = {
     afterId: string | null,
     limit: number
   ): Promise<string[]>;
-  /** Pages through the root entities of one type, in creation order; `total` ignores paging. */
+  /** Pages through the root entities of one type, or those of the asked level, in creation order; `total` ignores paging. */
   searchEntities(
     workspaceId: string,
     filter: EntitySearchFilter
@@ -384,7 +411,7 @@ export type EntitiesDatabase = {
     filter: Required<Pick<EntityMatchFilter, 'category_ids'>> &
       Pick<EntityMatchFilter, 'in_catalogs'>
   ): Promise<number>;
-  /** The ids of every root entity the search matches, in id order. */
+  /** The ids of every root entity, or those of the asked level, the search matches, in id order. */
   searchEntityIds(workspaceId: string, filter: EntityMatchFilter): Promise<string[]>;
   /**
    * Counts the matching root entities per value of each facet: `status`, `family`, `category`

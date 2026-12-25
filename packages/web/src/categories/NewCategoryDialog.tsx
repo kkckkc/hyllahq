@@ -1,4 +1,4 @@
-import type { Category, CategoryRule } from '@hyllahq/api-types/categoriesContract';
+import type { Category } from '@hyllahq/api-types/categoriesContract';
 import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import {
   Dialog,
@@ -22,28 +22,24 @@ import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { shownIdentifier } from '../catalog/shownIdentifier';
 import { statusLabel } from '../catalog/statusLabel';
-import { criteriaWords } from '../criteria/criteriaWords';
-import { useCriteriaNames } from '../criteria/useCriteriaNames';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useCodeDraft } from '../lib/CodeField';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { cleanRule } from './cleanRule';
 import { ancestorIds, flattenTree } from './categoryTreeDraft';
-import { categoryMembersQuery, categoryTreesQuery, rulePreviewQuery } from './categoryQueries';
+import { categoryMembersQuery, categoryTreesQuery } from './categoryQueries';
 import styles from './NewCategoryDialog.module.css';
+import { newRuleDraft, type RuleDraft, ruleOf } from './ruleDraft';
 import { RuleEditor } from './RuleEditor';
 import { useSave } from './useCategorySave';
+import { useRulePreview } from './useRulePreview';
 
 type Kind = 'manual' | 'smart';
 
 /** What is found of the records the criteria match now: how many, by status, and some of them. */
-const Matches = ({ rule }: { rule: CategoryRule }) => {
-  const workspace = useWorkspaceId();
-  const cleaned = cleanRule(rule);
-  const preview = useQuery(rulePreviewQuery(workspace, cleaned));
-  const words = criteriaWords(cleaned, useCriteriaNames(cleaned));
+const Matches = ({ draft }: { draft: RuleDraft }) => {
+  const { preview, words } = useRulePreview(draft);
   if (preview.error) return <p role="alert">{errorMessage(preview.error)}</p>;
   if (!preview.data) return <p className={styles.muted}>{t('common.loading')}</p>;
   const { total, status_counts: counts, sample } = preview.data;
@@ -218,10 +214,8 @@ const NewCategoryForm = ({
   const [editingCode, setEditingCode] = useState(false);
   const { code, setCode } = useCodeDraft(label);
   const [kind, setKind] = useState<Kind>('manual');
-  const [draft, setDraft] = useState<CategoryRule | null>(null);
-  const rule: CategoryRule = draft ?? {
-    entity_type_id: types.find(type => type.can_be_categorized)?.id ?? ''
-  };
+  const [changed, setDraft] = useState<RuleDraft | null>(null);
+  const draft = changed ?? newRuleDraft(types.find(type => type.can_be_categorized)?.id ?? '');
   const smart = kind === 'smart';
 
   const parentOptions = flattenTree(categories);
@@ -241,7 +235,7 @@ const NewCategoryForm = ({
       label,
       parent_id: newParent,
       sort_order: categories.filter(item => item.parent_id === newParent).length,
-      rule: smart ? cleanRule(rule) : null
+      rule: smart ? ruleOf(draft) : null
     });
   }, onCreated);
 
@@ -374,7 +368,7 @@ const NewCategoryForm = ({
 
             {smart ? (
               <section aria-label={t('categories.rulesHeading')} className={styles.rules}>
-                <RuleEditor rule={rule} onChange={setDraft} showPreview={false} />
+                <RuleEditor draft={draft} onChange={setDraft} showPreview={false} />
               </section>
             ) : (
               <p className={styles.hint}>{t('categories.manualAfterCreate')}</p>
@@ -388,7 +382,7 @@ const NewCategoryForm = ({
 
           <section aria-label={t('categories.matchingProducts')} className={styles.preview}>
             {smart ? (
-              rule.entity_type_id !== '' && <Matches rule={rule} />
+              draft.entityTypeId !== '' && <Matches draft={draft} />
             ) : (
               <div className={styles.empty}>
                 <span className={styles.number}>0</span>
@@ -409,7 +403,7 @@ const NewCategoryForm = ({
               save.isPending ||
               label.trim() === '' ||
               code === '' ||
-              (smart && rule.entity_type_id === '')
+              (smart && draft.entityTypeId === '')
             }
           >
             {smart ? t('categories.createSmart') : t('common.create')}

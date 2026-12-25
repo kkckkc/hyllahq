@@ -42530,6 +42530,168 @@
                                   "entity_type_id": {
                                     "type": "string",
                                     "description": "The record type the criteria are about"
+                                  },
+                                  "applies_to": {
+                                    "enum": [
+                                      "records",
+                                      "variants"
+                                    ],
+                                    "type": "string",
+                                    "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                                  },
+                                  "any_of": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 20,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "q": {
+                                          "type": "string",
+                                          "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                        },
+                                        "status": {
+                                          "enum": [
+                                            "draft",
+                                            "active",
+                                            "archived"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "family_ids": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "type": "string"
+                                          },
+                                          "description": "Only records in any of these families"
+                                        },
+                                        "catalog": {
+                                          "type": "string",
+                                          "description": "Only records in this catalog"
+                                        },
+                                        "identifier_system": {
+                                          "type": "string",
+                                          "description": "Only records that, or whose variants, have an external identifier in this system"
+                                        },
+                                        "channel": {
+                                          "type": "string",
+                                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                        },
+                                        "locale": {
+                                          "type": "string",
+                                          "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                        },
+                                        "attribute_filters": {
+                                          "type": "array",
+                                          "maxItems": 20,
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "attribute_id": {
+                                                "type": "string"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "maxItems": 100,
+                                                "items": {
+                                                  "type": "string"
+                                                },
+                                                "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                              },
+                                              "min": {
+                                                "type": "string",
+                                                "description": "At least this: a number, a measurement in its base unit, or a date"
+                                              },
+                                              "max": {
+                                                "type": "string",
+                                                "description": "At most this, as `min`"
+                                              }
+                                            },
+                                            "required": [
+                                              "attribute_id"
+                                            ]
+                                          },
+                                          "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                        },
+                                        "outdated_locale": {
+                                          "type": "string",
+                                          "description": "Only records with a translation into this locale that is outdated"
+                                        },
+                                        "completeness_channel": {
+                                          "type": "string",
+                                          "description": "The channel whose completeness filters and scores the records"
+                                        },
+                                        "completeness_locale": {
+                                          "type": "string",
+                                          "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                        },
+                                        "completeness_max": {
+                                          "type": "integer",
+                                          "minimum": 99,
+                                          "maximum": 99,
+                                          "description": "99 keeps only incomplete records, as in a saved view"
+                                        },
+                                        "completeness_min": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 100,
+                                          "description": "Only records whose completeness is at least this percentage"
+                                        },
+                                        "signal_channel": {
+                                          "type": "string",
+                                          "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                        },
+                                        "signal_kind": {
+                                          "enum": [
+                                            "listing_status",
+                                            "rating",
+                                            "review_count",
+                                            "search_rank",
+                                            "return_rate",
+                                            "content_score"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "signal_locale": {
+                                          "type": "string",
+                                          "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                        },
+                                        "signal_statuses": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "enum": [
+                                              "live",
+                                              "inactive",
+                                              "suppressed",
+                                              "missing"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "description": "For `listing_status`: any of these"
+                                        },
+                                        "signal_min": {
+                                          "type": "number",
+                                          "description": "At least this latest value"
+                                        },
+                                        "signal_max": {
+                                          "type": "number",
+                                          "description": "At most this latest value"
+                                        },
+                                        "signal_sort": {
+                                          "enum": [
+                                            "asc",
+                                            "desc"
+                                          ],
+                                          "type": "string",
+                                          "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                        }
+                                      },
+                                      "additionalProperties": false
+                                    },
+                                    "description": "Matches what matches any of these, each one criterion; not with other criteria"
                                   }
                                 },
                                 "required": [
@@ -42776,6 +42938,168 @@
                                   "entity_type_id": {
                                     "type": "string",
                                     "description": "The record type the criteria are about"
+                                  },
+                                  "applies_to": {
+                                    "enum": [
+                                      "records",
+                                      "variants"
+                                    ],
+                                    "type": "string",
+                                    "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                                  },
+                                  "any_of": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 20,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "q": {
+                                          "type": "string",
+                                          "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                        },
+                                        "status": {
+                                          "enum": [
+                                            "draft",
+                                            "active",
+                                            "archived"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "family_ids": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "type": "string"
+                                          },
+                                          "description": "Only records in any of these families"
+                                        },
+                                        "catalog": {
+                                          "type": "string",
+                                          "description": "Only records in this catalog"
+                                        },
+                                        "identifier_system": {
+                                          "type": "string",
+                                          "description": "Only records that, or whose variants, have an external identifier in this system"
+                                        },
+                                        "channel": {
+                                          "type": "string",
+                                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                        },
+                                        "locale": {
+                                          "type": "string",
+                                          "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                        },
+                                        "attribute_filters": {
+                                          "type": "array",
+                                          "maxItems": 20,
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "attribute_id": {
+                                                "type": "string"
+                                              },
+                                              "values": {
+                                                "type": "array",
+                                                "minItems": 1,
+                                                "maxItems": 100,
+                                                "items": {
+                                                  "type": "string"
+                                                },
+                                                "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                              },
+                                              "min": {
+                                                "type": "string",
+                                                "description": "At least this: a number, a measurement in its base unit, or a date"
+                                              },
+                                              "max": {
+                                                "type": "string",
+                                                "description": "At most this, as `min`"
+                                              }
+                                            },
+                                            "required": [
+                                              "attribute_id"
+                                            ]
+                                          },
+                                          "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                        },
+                                        "outdated_locale": {
+                                          "type": "string",
+                                          "description": "Only records with a translation into this locale that is outdated"
+                                        },
+                                        "completeness_channel": {
+                                          "type": "string",
+                                          "description": "The channel whose completeness filters and scores the records"
+                                        },
+                                        "completeness_locale": {
+                                          "type": "string",
+                                          "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                        },
+                                        "completeness_max": {
+                                          "type": "integer",
+                                          "minimum": 99,
+                                          "maximum": 99,
+                                          "description": "99 keeps only incomplete records, as in a saved view"
+                                        },
+                                        "completeness_min": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 100,
+                                          "description": "Only records whose completeness is at least this percentage"
+                                        },
+                                        "signal_channel": {
+                                          "type": "string",
+                                          "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                        },
+                                        "signal_kind": {
+                                          "enum": [
+                                            "listing_status",
+                                            "rating",
+                                            "review_count",
+                                            "search_rank",
+                                            "return_rate",
+                                            "content_score"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "signal_locale": {
+                                          "type": "string",
+                                          "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                        },
+                                        "signal_statuses": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "enum": [
+                                              "live",
+                                              "inactive",
+                                              "suppressed",
+                                              "missing"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          "description": "For `listing_status`: any of these"
+                                        },
+                                        "signal_min": {
+                                          "type": "number",
+                                          "description": "At least this latest value"
+                                        },
+                                        "signal_max": {
+                                          "type": "number",
+                                          "description": "At most this latest value"
+                                        },
+                                        "signal_sort": {
+                                          "enum": [
+                                            "asc",
+                                            "desc"
+                                          ],
+                                          "type": "string",
+                                          "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                        }
+                                      },
+                                      "additionalProperties": false
+                                    },
+                                    "description": "Matches what matches any of these, each one criterion; not with other criteria"
                                   }
                                 },
                                 "required": [
@@ -84748,6 +85072,168 @@
                               "entity_type_id": {
                                 "type": "string",
                                 "description": "The record type the criteria are about"
+                              },
+                              "applies_to": {
+                                "enum": [
+                                  "records",
+                                  "variants"
+                                ],
+                                "type": "string",
+                                "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                              },
+                              "any_of": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "q": {
+                                      "type": "string",
+                                      "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                    },
+                                    "status": {
+                                      "enum": [
+                                        "draft",
+                                        "active",
+                                        "archived"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "family_ids": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "Only records in any of these families"
+                                    },
+                                    "catalog": {
+                                      "type": "string",
+                                      "description": "Only records in this catalog"
+                                    },
+                                    "identifier_system": {
+                                      "type": "string",
+                                      "description": "Only records that, or whose variants, have an external identifier in this system"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                    },
+                                    "attribute_filters": {
+                                      "type": "array",
+                                      "maxItems": 20,
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute_id": {
+                                            "type": "string"
+                                          },
+                                          "values": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "maxItems": 100,
+                                            "items": {
+                                              "type": "string"
+                                            },
+                                            "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                          },
+                                          "min": {
+                                            "type": "string",
+                                            "description": "At least this: a number, a measurement in its base unit, or a date"
+                                          },
+                                          "max": {
+                                            "type": "string",
+                                            "description": "At most this, as `min`"
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute_id"
+                                        ]
+                                      },
+                                      "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                    },
+                                    "outdated_locale": {
+                                      "type": "string",
+                                      "description": "Only records with a translation into this locale that is outdated"
+                                    },
+                                    "completeness_channel": {
+                                      "type": "string",
+                                      "description": "The channel whose completeness filters and scores the records"
+                                    },
+                                    "completeness_locale": {
+                                      "type": "string",
+                                      "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                    },
+                                    "completeness_max": {
+                                      "type": "integer",
+                                      "minimum": 99,
+                                      "maximum": 99,
+                                      "description": "99 keeps only incomplete records, as in a saved view"
+                                    },
+                                    "completeness_min": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100,
+                                      "description": "Only records whose completeness is at least this percentage"
+                                    },
+                                    "signal_channel": {
+                                      "type": "string",
+                                      "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                    },
+                                    "signal_kind": {
+                                      "enum": [
+                                        "listing_status",
+                                        "rating",
+                                        "review_count",
+                                        "search_rank",
+                                        "return_rate",
+                                        "content_score"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "signal_locale": {
+                                      "type": "string",
+                                      "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                    },
+                                    "signal_statuses": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "enum": [
+                                          "live",
+                                          "inactive",
+                                          "suppressed",
+                                          "missing"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      "description": "For `listing_status`: any of these"
+                                    },
+                                    "signal_min": {
+                                      "type": "number",
+                                      "description": "At least this latest value"
+                                    },
+                                    "signal_max": {
+                                      "type": "number",
+                                      "description": "At most this latest value"
+                                    },
+                                    "signal_sort": {
+                                      "enum": [
+                                        "asc",
+                                        "desc"
+                                      ],
+                                      "type": "string",
+                                      "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                },
+                                "description": "Matches what matches any of these, each one criterion; not with other criteria"
                               }
                             },
                             "required": [
@@ -84993,6 +85479,168 @@
                           "entity_type_id": {
                             "type": "string",
                             "description": "The record type the criteria are about"
+                          },
+                          "applies_to": {
+                            "enum": [
+                              "records",
+                              "variants"
+                            ],
+                            "type": "string",
+                            "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                          },
+                          "any_of": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 20,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "q": {
+                                  "type": "string",
+                                  "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                },
+                                "status": {
+                                  "enum": [
+                                    "draft",
+                                    "active",
+                                    "archived"
+                                  ],
+                                  "type": "string"
+                                },
+                                "family_ids": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "Only records in any of these families"
+                                },
+                                "catalog": {
+                                  "type": "string",
+                                  "description": "Only records in this catalog"
+                                },
+                                "identifier_system": {
+                                  "type": "string",
+                                  "description": "Only records that, or whose variants, have an external identifier in this system"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                },
+                                "attribute_filters": {
+                                  "type": "array",
+                                  "maxItems": 20,
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "attribute_id": {
+                                        "type": "string"
+                                      },
+                                      "values": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 100,
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                      },
+                                      "min": {
+                                        "type": "string",
+                                        "description": "At least this: a number, a measurement in its base unit, or a date"
+                                      },
+                                      "max": {
+                                        "type": "string",
+                                        "description": "At most this, as `min`"
+                                      }
+                                    },
+                                    "required": [
+                                      "attribute_id"
+                                    ]
+                                  },
+                                  "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                },
+                                "outdated_locale": {
+                                  "type": "string",
+                                  "description": "Only records with a translation into this locale that is outdated"
+                                },
+                                "completeness_channel": {
+                                  "type": "string",
+                                  "description": "The channel whose completeness filters and scores the records"
+                                },
+                                "completeness_locale": {
+                                  "type": "string",
+                                  "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                },
+                                "completeness_max": {
+                                  "type": "integer",
+                                  "minimum": 99,
+                                  "maximum": 99,
+                                  "description": "99 keeps only incomplete records, as in a saved view"
+                                },
+                                "completeness_min": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100,
+                                  "description": "Only records whose completeness is at least this percentage"
+                                },
+                                "signal_channel": {
+                                  "type": "string",
+                                  "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                },
+                                "signal_kind": {
+                                  "enum": [
+                                    "listing_status",
+                                    "rating",
+                                    "review_count",
+                                    "search_rank",
+                                    "return_rate",
+                                    "content_score"
+                                  ],
+                                  "type": "string"
+                                },
+                                "signal_locale": {
+                                  "type": "string",
+                                  "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                },
+                                "signal_statuses": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "enum": [
+                                      "live",
+                                      "inactive",
+                                      "suppressed",
+                                      "missing"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "description": "For `listing_status`: any of these"
+                                },
+                                "signal_min": {
+                                  "type": "number",
+                                  "description": "At least this latest value"
+                                },
+                                "signal_max": {
+                                  "type": "number",
+                                  "description": "At most this latest value"
+                                },
+                                "signal_sort": {
+                                  "enum": [
+                                    "asc",
+                                    "desc"
+                                  ],
+                                  "type": "string",
+                                  "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            "description": "Matches what matches any of these, each one criterion; not with other criteria"
                           }
                         },
                         "required": [
@@ -85222,6 +85870,168 @@
                             "entity_type_id": {
                               "type": "string",
                               "description": "The record type the criteria are about"
+                            },
+                            "applies_to": {
+                              "enum": [
+                                "records",
+                                "variants"
+                              ],
+                              "type": "string",
+                              "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                            },
+                            "any_of": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 20,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "q": {
+                                    "type": "string",
+                                    "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                  },
+                                  "status": {
+                                    "enum": [
+                                      "draft",
+                                      "active",
+                                      "archived"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "family_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "Only records in any of these families"
+                                  },
+                                  "catalog": {
+                                    "type": "string",
+                                    "description": "Only records in this catalog"
+                                  },
+                                  "identifier_system": {
+                                    "type": "string",
+                                    "description": "Only records that, or whose variants, have an external identifier in this system"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                  },
+                                  "attribute_filters": {
+                                    "type": "array",
+                                    "maxItems": 20,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute_id": {
+                                          "type": "string"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "maxItems": 100,
+                                          "items": {
+                                            "type": "string"
+                                          },
+                                          "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                        },
+                                        "min": {
+                                          "type": "string",
+                                          "description": "At least this: a number, a measurement in its base unit, or a date"
+                                        },
+                                        "max": {
+                                          "type": "string",
+                                          "description": "At most this, as `min`"
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute_id"
+                                      ]
+                                    },
+                                    "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                  },
+                                  "outdated_locale": {
+                                    "type": "string",
+                                    "description": "Only records with a translation into this locale that is outdated"
+                                  },
+                                  "completeness_channel": {
+                                    "type": "string",
+                                    "description": "The channel whose completeness filters and scores the records"
+                                  },
+                                  "completeness_locale": {
+                                    "type": "string",
+                                    "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                  },
+                                  "completeness_max": {
+                                    "type": "integer",
+                                    "minimum": 99,
+                                    "maximum": 99,
+                                    "description": "99 keeps only incomplete records, as in a saved view"
+                                  },
+                                  "completeness_min": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100,
+                                    "description": "Only records whose completeness is at least this percentage"
+                                  },
+                                  "signal_channel": {
+                                    "type": "string",
+                                    "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                  },
+                                  "signal_kind": {
+                                    "enum": [
+                                      "listing_status",
+                                      "rating",
+                                      "review_count",
+                                      "search_rank",
+                                      "return_rate",
+                                      "content_score"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "signal_locale": {
+                                    "type": "string",
+                                    "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                  },
+                                  "signal_statuses": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "live",
+                                        "inactive",
+                                        "suppressed",
+                                        "missing"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "description": "For `listing_status`: any of these"
+                                  },
+                                  "signal_min": {
+                                    "type": "number",
+                                    "description": "At least this latest value"
+                                  },
+                                  "signal_max": {
+                                    "type": "number",
+                                    "description": "At most this latest value"
+                                  },
+                                  "signal_sort": {
+                                    "enum": [
+                                      "asc",
+                                      "desc"
+                                    ],
+                                    "type": "string",
+                                    "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              "description": "Matches what matches any of these, each one criterion; not with other criteria"
                             }
                           },
                           "required": [
@@ -85501,6 +86311,168 @@
                               "entity_type_id": {
                                 "type": "string",
                                 "description": "The record type the criteria are about"
+                              },
+                              "applies_to": {
+                                "enum": [
+                                  "records",
+                                  "variants"
+                                ],
+                                "type": "string",
+                                "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                              },
+                              "any_of": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "q": {
+                                      "type": "string",
+                                      "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                    },
+                                    "status": {
+                                      "enum": [
+                                        "draft",
+                                        "active",
+                                        "archived"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "family_ids": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "Only records in any of these families"
+                                    },
+                                    "catalog": {
+                                      "type": "string",
+                                      "description": "Only records in this catalog"
+                                    },
+                                    "identifier_system": {
+                                      "type": "string",
+                                      "description": "Only records that, or whose variants, have an external identifier in this system"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                    },
+                                    "attribute_filters": {
+                                      "type": "array",
+                                      "maxItems": 20,
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute_id": {
+                                            "type": "string"
+                                          },
+                                          "values": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "maxItems": 100,
+                                            "items": {
+                                              "type": "string"
+                                            },
+                                            "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                          },
+                                          "min": {
+                                            "type": "string",
+                                            "description": "At least this: a number, a measurement in its base unit, or a date"
+                                          },
+                                          "max": {
+                                            "type": "string",
+                                            "description": "At most this, as `min`"
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute_id"
+                                        ]
+                                      },
+                                      "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                    },
+                                    "outdated_locale": {
+                                      "type": "string",
+                                      "description": "Only records with a translation into this locale that is outdated"
+                                    },
+                                    "completeness_channel": {
+                                      "type": "string",
+                                      "description": "The channel whose completeness filters and scores the records"
+                                    },
+                                    "completeness_locale": {
+                                      "type": "string",
+                                      "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                    },
+                                    "completeness_max": {
+                                      "type": "integer",
+                                      "minimum": 99,
+                                      "maximum": 99,
+                                      "description": "99 keeps only incomplete records, as in a saved view"
+                                    },
+                                    "completeness_min": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100,
+                                      "description": "Only records whose completeness is at least this percentage"
+                                    },
+                                    "signal_channel": {
+                                      "type": "string",
+                                      "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                    },
+                                    "signal_kind": {
+                                      "enum": [
+                                        "listing_status",
+                                        "rating",
+                                        "review_count",
+                                        "search_rank",
+                                        "return_rate",
+                                        "content_score"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "signal_locale": {
+                                      "type": "string",
+                                      "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                    },
+                                    "signal_statuses": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "enum": [
+                                          "live",
+                                          "inactive",
+                                          "suppressed",
+                                          "missing"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      "description": "For `listing_status`: any of these"
+                                    },
+                                    "signal_min": {
+                                      "type": "number",
+                                      "description": "At least this latest value"
+                                    },
+                                    "signal_max": {
+                                      "type": "number",
+                                      "description": "At most this latest value"
+                                    },
+                                    "signal_sort": {
+                                      "enum": [
+                                        "asc",
+                                        "desc"
+                                      ],
+                                      "type": "string",
+                                      "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                },
+                                "description": "Matches what matches any of these, each one criterion; not with other criteria"
                               }
                             },
                             "required": [
@@ -85863,6 +86835,168 @@
                             "entity_type_id": {
                               "type": "string",
                               "description": "The record type the criteria are about"
+                            },
+                            "applies_to": {
+                              "enum": [
+                                "records",
+                                "variants"
+                              ],
+                              "type": "string",
+                              "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                            },
+                            "any_of": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 20,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "q": {
+                                    "type": "string",
+                                    "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                  },
+                                  "status": {
+                                    "enum": [
+                                      "draft",
+                                      "active",
+                                      "archived"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "family_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "Only records in any of these families"
+                                  },
+                                  "catalog": {
+                                    "type": "string",
+                                    "description": "Only records in this catalog"
+                                  },
+                                  "identifier_system": {
+                                    "type": "string",
+                                    "description": "Only records that, or whose variants, have an external identifier in this system"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                  },
+                                  "attribute_filters": {
+                                    "type": "array",
+                                    "maxItems": 20,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute_id": {
+                                          "type": "string"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "maxItems": 100,
+                                          "items": {
+                                            "type": "string"
+                                          },
+                                          "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                        },
+                                        "min": {
+                                          "type": "string",
+                                          "description": "At least this: a number, a measurement in its base unit, or a date"
+                                        },
+                                        "max": {
+                                          "type": "string",
+                                          "description": "At most this, as `min`"
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute_id"
+                                      ]
+                                    },
+                                    "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                  },
+                                  "outdated_locale": {
+                                    "type": "string",
+                                    "description": "Only records with a translation into this locale that is outdated"
+                                  },
+                                  "completeness_channel": {
+                                    "type": "string",
+                                    "description": "The channel whose completeness filters and scores the records"
+                                  },
+                                  "completeness_locale": {
+                                    "type": "string",
+                                    "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                  },
+                                  "completeness_max": {
+                                    "type": "integer",
+                                    "minimum": 99,
+                                    "maximum": 99,
+                                    "description": "99 keeps only incomplete records, as in a saved view"
+                                  },
+                                  "completeness_min": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100,
+                                    "description": "Only records whose completeness is at least this percentage"
+                                  },
+                                  "signal_channel": {
+                                    "type": "string",
+                                    "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                  },
+                                  "signal_kind": {
+                                    "enum": [
+                                      "listing_status",
+                                      "rating",
+                                      "review_count",
+                                      "search_rank",
+                                      "return_rate",
+                                      "content_score"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "signal_locale": {
+                                    "type": "string",
+                                    "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                  },
+                                  "signal_statuses": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "live",
+                                        "inactive",
+                                        "suppressed",
+                                        "missing"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "description": "For `listing_status`: any of these"
+                                  },
+                                  "signal_min": {
+                                    "type": "number",
+                                    "description": "At least this latest value"
+                                  },
+                                  "signal_max": {
+                                    "type": "number",
+                                    "description": "At most this latest value"
+                                  },
+                                  "signal_sort": {
+                                    "enum": [
+                                      "asc",
+                                      "desc"
+                                    ],
+                                    "type": "string",
+                                    "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              "description": "Matches what matches any of these, each one criterion; not with other criteria"
                             }
                           },
                           "required": [
@@ -86105,6 +87239,168 @@
                           "entity_type_id": {
                             "type": "string",
                             "description": "The record type the criteria are about"
+                          },
+                          "applies_to": {
+                            "enum": [
+                              "records",
+                              "variants"
+                            ],
+                            "type": "string",
+                            "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                          },
+                          "any_of": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 20,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "q": {
+                                  "type": "string",
+                                  "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                },
+                                "status": {
+                                  "enum": [
+                                    "draft",
+                                    "active",
+                                    "archived"
+                                  ],
+                                  "type": "string"
+                                },
+                                "family_ids": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "Only records in any of these families"
+                                },
+                                "catalog": {
+                                  "type": "string",
+                                  "description": "Only records in this catalog"
+                                },
+                                "identifier_system": {
+                                  "type": "string",
+                                  "description": "Only records that, or whose variants, have an external identifier in this system"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                },
+                                "attribute_filters": {
+                                  "type": "array",
+                                  "maxItems": 20,
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "attribute_id": {
+                                        "type": "string"
+                                      },
+                                      "values": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 100,
+                                        "items": {
+                                          "type": "string"
+                                        },
+                                        "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                      },
+                                      "min": {
+                                        "type": "string",
+                                        "description": "At least this: a number, a measurement in its base unit, or a date"
+                                      },
+                                      "max": {
+                                        "type": "string",
+                                        "description": "At most this, as `min`"
+                                      }
+                                    },
+                                    "required": [
+                                      "attribute_id"
+                                    ]
+                                  },
+                                  "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                },
+                                "outdated_locale": {
+                                  "type": "string",
+                                  "description": "Only records with a translation into this locale that is outdated"
+                                },
+                                "completeness_channel": {
+                                  "type": "string",
+                                  "description": "The channel whose completeness filters and scores the records"
+                                },
+                                "completeness_locale": {
+                                  "type": "string",
+                                  "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                },
+                                "completeness_max": {
+                                  "type": "integer",
+                                  "minimum": 99,
+                                  "maximum": 99,
+                                  "description": "99 keeps only incomplete records, as in a saved view"
+                                },
+                                "completeness_min": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100,
+                                  "description": "Only records whose completeness is at least this percentage"
+                                },
+                                "signal_channel": {
+                                  "type": "string",
+                                  "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                },
+                                "signal_kind": {
+                                  "enum": [
+                                    "listing_status",
+                                    "rating",
+                                    "review_count",
+                                    "search_rank",
+                                    "return_rate",
+                                    "content_score"
+                                  ],
+                                  "type": "string"
+                                },
+                                "signal_locale": {
+                                  "type": "string",
+                                  "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                },
+                                "signal_statuses": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "items": {
+                                    "enum": [
+                                      "live",
+                                      "inactive",
+                                      "suppressed",
+                                      "missing"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "description": "For `listing_status`: any of these"
+                                },
+                                "signal_min": {
+                                  "type": "number",
+                                  "description": "At least this latest value"
+                                },
+                                "signal_max": {
+                                  "type": "number",
+                                  "description": "At most this latest value"
+                                },
+                                "signal_sort": {
+                                  "enum": [
+                                    "asc",
+                                    "desc"
+                                  ],
+                                  "type": "string",
+                                  "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            "description": "Matches what matches any of these, each one criterion; not with other criteria"
                           }
                         },
                         "required": [
@@ -86330,6 +87626,168 @@
                             "entity_type_id": {
                               "type": "string",
                               "description": "The record type the criteria are about"
+                            },
+                            "applies_to": {
+                              "enum": [
+                                "records",
+                                "variants"
+                              ],
+                              "type": "string",
+                              "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                            },
+                            "any_of": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 20,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "q": {
+                                    "type": "string",
+                                    "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                  },
+                                  "status": {
+                                    "enum": [
+                                      "draft",
+                                      "active",
+                                      "archived"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "family_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "Only records in any of these families"
+                                  },
+                                  "catalog": {
+                                    "type": "string",
+                                    "description": "Only records in this catalog"
+                                  },
+                                  "identifier_system": {
+                                    "type": "string",
+                                    "description": "Only records that, or whose variants, have an external identifier in this system"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                  },
+                                  "attribute_filters": {
+                                    "type": "array",
+                                    "maxItems": 20,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute_id": {
+                                          "type": "string"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "maxItems": 100,
+                                          "items": {
+                                            "type": "string"
+                                          },
+                                          "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                        },
+                                        "min": {
+                                          "type": "string",
+                                          "description": "At least this: a number, a measurement in its base unit, or a date"
+                                        },
+                                        "max": {
+                                          "type": "string",
+                                          "description": "At most this, as `min`"
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute_id"
+                                      ]
+                                    },
+                                    "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                  },
+                                  "outdated_locale": {
+                                    "type": "string",
+                                    "description": "Only records with a translation into this locale that is outdated"
+                                  },
+                                  "completeness_channel": {
+                                    "type": "string",
+                                    "description": "The channel whose completeness filters and scores the records"
+                                  },
+                                  "completeness_locale": {
+                                    "type": "string",
+                                    "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                  },
+                                  "completeness_max": {
+                                    "type": "integer",
+                                    "minimum": 99,
+                                    "maximum": 99,
+                                    "description": "99 keeps only incomplete records, as in a saved view"
+                                  },
+                                  "completeness_min": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100,
+                                    "description": "Only records whose completeness is at least this percentage"
+                                  },
+                                  "signal_channel": {
+                                    "type": "string",
+                                    "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                  },
+                                  "signal_kind": {
+                                    "enum": [
+                                      "listing_status",
+                                      "rating",
+                                      "review_count",
+                                      "search_rank",
+                                      "return_rate",
+                                      "content_score"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "signal_locale": {
+                                    "type": "string",
+                                    "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                  },
+                                  "signal_statuses": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "live",
+                                        "inactive",
+                                        "suppressed",
+                                        "missing"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "description": "For `listing_status`: any of these"
+                                  },
+                                  "signal_min": {
+                                    "type": "number",
+                                    "description": "At least this latest value"
+                                  },
+                                  "signal_max": {
+                                    "type": "number",
+                                    "description": "At most this latest value"
+                                  },
+                                  "signal_sort": {
+                                    "enum": [
+                                      "asc",
+                                      "desc"
+                                    ],
+                                    "type": "string",
+                                    "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              "description": "Matches what matches any of these, each one criterion; not with other criteria"
                             }
                           },
                           "required": [
@@ -86668,6 +88126,168 @@
                               "entity_type_id": {
                                 "type": "string",
                                 "description": "The record type the criteria are about"
+                              },
+                              "applies_to": {
+                                "enum": [
+                                  "records",
+                                  "variants"
+                                ],
+                                "type": "string",
+                                "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                              },
+                              "any_of": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "q": {
+                                      "type": "string",
+                                      "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                    },
+                                    "status": {
+                                      "enum": [
+                                        "draft",
+                                        "active",
+                                        "archived"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "family_ids": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "Only records in any of these families"
+                                    },
+                                    "catalog": {
+                                      "type": "string",
+                                      "description": "Only records in this catalog"
+                                    },
+                                    "identifier_system": {
+                                      "type": "string",
+                                      "description": "Only records that, or whose variants, have an external identifier in this system"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                    },
+                                    "attribute_filters": {
+                                      "type": "array",
+                                      "maxItems": 20,
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute_id": {
+                                            "type": "string"
+                                          },
+                                          "values": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "maxItems": 100,
+                                            "items": {
+                                              "type": "string"
+                                            },
+                                            "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                          },
+                                          "min": {
+                                            "type": "string",
+                                            "description": "At least this: a number, a measurement in its base unit, or a date"
+                                          },
+                                          "max": {
+                                            "type": "string",
+                                            "description": "At most this, as `min`"
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute_id"
+                                        ]
+                                      },
+                                      "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                    },
+                                    "outdated_locale": {
+                                      "type": "string",
+                                      "description": "Only records with a translation into this locale that is outdated"
+                                    },
+                                    "completeness_channel": {
+                                      "type": "string",
+                                      "description": "The channel whose completeness filters and scores the records"
+                                    },
+                                    "completeness_locale": {
+                                      "type": "string",
+                                      "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                    },
+                                    "completeness_max": {
+                                      "type": "integer",
+                                      "minimum": 99,
+                                      "maximum": 99,
+                                      "description": "99 keeps only incomplete records, as in a saved view"
+                                    },
+                                    "completeness_min": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100,
+                                      "description": "Only records whose completeness is at least this percentage"
+                                    },
+                                    "signal_channel": {
+                                      "type": "string",
+                                      "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                    },
+                                    "signal_kind": {
+                                      "enum": [
+                                        "listing_status",
+                                        "rating",
+                                        "review_count",
+                                        "search_rank",
+                                        "return_rate",
+                                        "content_score"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "signal_locale": {
+                                      "type": "string",
+                                      "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                    },
+                                    "signal_statuses": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "enum": [
+                                          "live",
+                                          "inactive",
+                                          "suppressed",
+                                          "missing"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      "description": "For `listing_status`: any of these"
+                                    },
+                                    "signal_min": {
+                                      "type": "number",
+                                      "description": "At least this latest value"
+                                    },
+                                    "signal_max": {
+                                      "type": "number",
+                                      "description": "At most this latest value"
+                                    },
+                                    "signal_sort": {
+                                      "enum": [
+                                        "asc",
+                                        "desc"
+                                      ],
+                                      "type": "string",
+                                      "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                },
+                                "description": "Matches what matches any of these, each one criterion; not with other criteria"
                               }
                             },
                             "required": [
@@ -86983,6 +88603,168 @@
                             "entity_type_id": {
                               "type": "string",
                               "description": "The record type the criteria are about"
+                            },
+                            "applies_to": {
+                              "enum": [
+                                "records",
+                                "variants"
+                              ],
+                              "type": "string",
+                              "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                            },
+                            "any_of": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 20,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "q": {
+                                    "type": "string",
+                                    "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                  },
+                                  "status": {
+                                    "enum": [
+                                      "draft",
+                                      "active",
+                                      "archived"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "family_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "Only records in any of these families"
+                                  },
+                                  "catalog": {
+                                    "type": "string",
+                                    "description": "Only records in this catalog"
+                                  },
+                                  "identifier_system": {
+                                    "type": "string",
+                                    "description": "Only records that, or whose variants, have an external identifier in this system"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                  },
+                                  "attribute_filters": {
+                                    "type": "array",
+                                    "maxItems": 20,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute_id": {
+                                          "type": "string"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "maxItems": 100,
+                                          "items": {
+                                            "type": "string"
+                                          },
+                                          "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                        },
+                                        "min": {
+                                          "type": "string",
+                                          "description": "At least this: a number, a measurement in its base unit, or a date"
+                                        },
+                                        "max": {
+                                          "type": "string",
+                                          "description": "At most this, as `min`"
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute_id"
+                                      ]
+                                    },
+                                    "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                  },
+                                  "outdated_locale": {
+                                    "type": "string",
+                                    "description": "Only records with a translation into this locale that is outdated"
+                                  },
+                                  "completeness_channel": {
+                                    "type": "string",
+                                    "description": "The channel whose completeness filters and scores the records"
+                                  },
+                                  "completeness_locale": {
+                                    "type": "string",
+                                    "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                  },
+                                  "completeness_max": {
+                                    "type": "integer",
+                                    "minimum": 99,
+                                    "maximum": 99,
+                                    "description": "99 keeps only incomplete records, as in a saved view"
+                                  },
+                                  "completeness_min": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100,
+                                    "description": "Only records whose completeness is at least this percentage"
+                                  },
+                                  "signal_channel": {
+                                    "type": "string",
+                                    "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                  },
+                                  "signal_kind": {
+                                    "enum": [
+                                      "listing_status",
+                                      "rating",
+                                      "review_count",
+                                      "search_rank",
+                                      "return_rate",
+                                      "content_score"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "signal_locale": {
+                                    "type": "string",
+                                    "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                  },
+                                  "signal_statuses": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "live",
+                                        "inactive",
+                                        "suppressed",
+                                        "missing"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "description": "For `listing_status`: any of these"
+                                  },
+                                  "signal_min": {
+                                    "type": "number",
+                                    "description": "At least this latest value"
+                                  },
+                                  "signal_max": {
+                                    "type": "number",
+                                    "description": "At most this latest value"
+                                  },
+                                  "signal_sort": {
+                                    "enum": [
+                                      "asc",
+                                      "desc"
+                                    ],
+                                    "type": "string",
+                                    "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              "description": "Matches what matches any of these, each one criterion; not with other criteria"
                             }
                           },
                           "required": [
@@ -87287,6 +89069,168 @@
                       "entity_type_id": {
                         "type": "string",
                         "description": "The record type the criteria are about"
+                      },
+                      "applies_to": {
+                        "enum": [
+                          "records",
+                          "variants"
+                        ],
+                        "type": "string",
+                        "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                      },
+                      "any_of": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "q": {
+                              "type": "string",
+                              "description": "Matches id, external identifiers and text values; at least 3 characters"
+                            },
+                            "status": {
+                              "enum": [
+                                "draft",
+                                "active",
+                                "archived"
+                              ],
+                              "type": "string"
+                            },
+                            "family_ids": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Only records in any of these families"
+                            },
+                            "catalog": {
+                              "type": "string",
+                              "description": "Only records in this catalog"
+                            },
+                            "identifier_system": {
+                              "type": "string",
+                              "description": "Only records that, or whose variants, have an external identifier in this system"
+                            },
+                            "channel": {
+                              "type": "string",
+                              "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                            },
+                            "locale": {
+                              "type": "string",
+                              "description": "The locale `attribute_filters` match localised values in; any when left out"
+                            },
+                            "attribute_filters": {
+                              "type": "array",
+                              "maxItems": 20,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "values": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 100,
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                  },
+                                  "min": {
+                                    "type": "string",
+                                    "description": "At least this: a number, a measurement in its base unit, or a date"
+                                  },
+                                  "max": {
+                                    "type": "string",
+                                    "description": "At most this, as `min`"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ]
+                              },
+                              "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                            },
+                            "outdated_locale": {
+                              "type": "string",
+                              "description": "Only records with a translation into this locale that is outdated"
+                            },
+                            "completeness_channel": {
+                              "type": "string",
+                              "description": "The channel whose completeness filters and scores the records"
+                            },
+                            "completeness_locale": {
+                              "type": "string",
+                              "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                            },
+                            "completeness_max": {
+                              "type": "integer",
+                              "minimum": 99,
+                              "maximum": 99,
+                              "description": "99 keeps only incomplete records, as in a saved view"
+                            },
+                            "completeness_min": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100,
+                              "description": "Only records whose completeness is at least this percentage"
+                            },
+                            "signal_channel": {
+                              "type": "string",
+                              "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                            },
+                            "signal_kind": {
+                              "enum": [
+                                "listing_status",
+                                "rating",
+                                "review_count",
+                                "search_rank",
+                                "return_rate",
+                                "content_score"
+                              ],
+                              "type": "string"
+                            },
+                            "signal_locale": {
+                              "type": "string",
+                              "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                            },
+                            "signal_statuses": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "enum": [
+                                  "live",
+                                  "inactive",
+                                  "suppressed",
+                                  "missing"
+                                ],
+                                "type": "string"
+                              },
+                              "description": "For `listing_status`: any of these"
+                            },
+                            "signal_min": {
+                              "type": "number",
+                              "description": "At least this latest value"
+                            },
+                            "signal_max": {
+                              "type": "number",
+                              "description": "At most this latest value"
+                            },
+                            "signal_sort": {
+                              "enum": [
+                                "asc",
+                                "desc"
+                              ],
+                              "type": "string",
+                              "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "description": "Matches what matches any of these, each one criterion; not with other criteria"
                       }
                     },
                     "required": [
@@ -87294,6 +89238,160 @@
                     ],
                     "additionalProperties": false,
                     "description": "Search criteria in the shape of the record list filters and saved views"
+                  },
+                  "conditions": {
+                    "type": "array",
+                    "maxItems": 40,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "q": {
+                          "type": "string",
+                          "description": "Matches id, external identifiers and text values; at least 3 characters"
+                        },
+                        "status": {
+                          "enum": [
+                            "draft",
+                            "active",
+                            "archived"
+                          ],
+                          "type": "string"
+                        },
+                        "family_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only records in any of these families"
+                        },
+                        "catalog": {
+                          "type": "string",
+                          "description": "Only records in this catalog"
+                        },
+                        "identifier_system": {
+                          "type": "string",
+                          "description": "Only records that, or whose variants, have an external identifier in this system"
+                        },
+                        "channel": {
+                          "type": "string",
+                          "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                        },
+                        "locale": {
+                          "type": "string",
+                          "description": "The locale `attribute_filters` match localised values in; any when left out"
+                        },
+                        "attribute_filters": {
+                          "type": "array",
+                          "maxItems": 20,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "attribute_id": {
+                                "type": "string"
+                              },
+                              "values": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 100,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                              },
+                              "min": {
+                                "type": "string",
+                                "description": "At least this: a number, a measurement in its base unit, or a date"
+                              },
+                              "max": {
+                                "type": "string",
+                                "description": "At most this, as `min`"
+                              }
+                            },
+                            "required": [
+                              "attribute_id"
+                            ]
+                          },
+                          "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                        },
+                        "outdated_locale": {
+                          "type": "string",
+                          "description": "Only records with a translation into this locale that is outdated"
+                        },
+                        "completeness_channel": {
+                          "type": "string",
+                          "description": "The channel whose completeness filters and scores the records"
+                        },
+                        "completeness_locale": {
+                          "type": "string",
+                          "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                        },
+                        "completeness_max": {
+                          "type": "integer",
+                          "minimum": 99,
+                          "maximum": 99,
+                          "description": "99 keeps only incomplete records, as in a saved view"
+                        },
+                        "completeness_min": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "Only records whose completeness is at least this percentage"
+                        },
+                        "signal_channel": {
+                          "type": "string",
+                          "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                        },
+                        "signal_kind": {
+                          "enum": [
+                            "listing_status",
+                            "rating",
+                            "review_count",
+                            "search_rank",
+                            "return_rate",
+                            "content_score"
+                          ],
+                          "type": "string"
+                        },
+                        "signal_locale": {
+                          "type": "string",
+                          "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                        },
+                        "signal_statuses": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "enum": [
+                              "live",
+                              "inactive",
+                              "suppressed",
+                              "missing"
+                            ],
+                            "type": "string"
+                          },
+                          "description": "For `listing_status`: any of these"
+                        },
+                        "signal_min": {
+                          "type": "number",
+                          "description": "At least this latest value"
+                        },
+                        "signal_max": {
+                          "type": "number",
+                          "description": "At most this latest value"
+                        },
+                        "signal_sort": {
+                          "enum": [
+                            "asc",
+                            "desc"
+                          ],
+                          "type": "string",
+                          "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "default": [],
+                    "description": "Criteria to count the matches of one by one, for the type of the rule"
                   }
                 },
                 "required": [
@@ -87315,6 +89413,15 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "condition_counts": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "description": "How many records each of `conditions` matches alone, in the same order"
                     },
                     "status_counts": {
                       "type": "object",
@@ -87380,6 +89487,7 @@
                   },
                   "required": [
                     "total",
+                    "condition_counts",
                     "status_counts",
                     "sample"
                   ]
@@ -88064,6 +90172,168 @@
                               "entity_type_id": {
                                 "type": "string",
                                 "description": "The record type the criteria are about"
+                              },
+                              "applies_to": {
+                                "enum": [
+                                  "records",
+                                  "variants"
+                                ],
+                                "type": "string",
+                                "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                              },
+                              "any_of": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "q": {
+                                      "type": "string",
+                                      "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                    },
+                                    "status": {
+                                      "enum": [
+                                        "draft",
+                                        "active",
+                                        "archived"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "family_ids": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "Only records in any of these families"
+                                    },
+                                    "catalog": {
+                                      "type": "string",
+                                      "description": "Only records in this catalog"
+                                    },
+                                    "identifier_system": {
+                                      "type": "string",
+                                      "description": "Only records that, or whose variants, have an external identifier in this system"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                    },
+                                    "attribute_filters": {
+                                      "type": "array",
+                                      "maxItems": 20,
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute_id": {
+                                            "type": "string"
+                                          },
+                                          "values": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "maxItems": 100,
+                                            "items": {
+                                              "type": "string"
+                                            },
+                                            "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                          },
+                                          "min": {
+                                            "type": "string",
+                                            "description": "At least this: a number, a measurement in its base unit, or a date"
+                                          },
+                                          "max": {
+                                            "type": "string",
+                                            "description": "At most this, as `min`"
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute_id"
+                                        ]
+                                      },
+                                      "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                    },
+                                    "outdated_locale": {
+                                      "type": "string",
+                                      "description": "Only records with a translation into this locale that is outdated"
+                                    },
+                                    "completeness_channel": {
+                                      "type": "string",
+                                      "description": "The channel whose completeness filters and scores the records"
+                                    },
+                                    "completeness_locale": {
+                                      "type": "string",
+                                      "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                    },
+                                    "completeness_max": {
+                                      "type": "integer",
+                                      "minimum": 99,
+                                      "maximum": 99,
+                                      "description": "99 keeps only incomplete records, as in a saved view"
+                                    },
+                                    "completeness_min": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100,
+                                      "description": "Only records whose completeness is at least this percentage"
+                                    },
+                                    "signal_channel": {
+                                      "type": "string",
+                                      "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                    },
+                                    "signal_kind": {
+                                      "enum": [
+                                        "listing_status",
+                                        "rating",
+                                        "review_count",
+                                        "search_rank",
+                                        "return_rate",
+                                        "content_score"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "signal_locale": {
+                                      "type": "string",
+                                      "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                    },
+                                    "signal_statuses": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "enum": [
+                                          "live",
+                                          "inactive",
+                                          "suppressed",
+                                          "missing"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      "description": "For `listing_status`: any of these"
+                                    },
+                                    "signal_min": {
+                                      "type": "number",
+                                      "description": "At least this latest value"
+                                    },
+                                    "signal_max": {
+                                      "type": "number",
+                                      "description": "At most this latest value"
+                                    },
+                                    "signal_sort": {
+                                      "enum": [
+                                        "asc",
+                                        "desc"
+                                      ],
+                                      "type": "string",
+                                      "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                },
+                                "description": "Matches what matches any of these, each one criterion; not with other criteria"
                               }
                             },
                             "required": [
@@ -88358,6 +90628,168 @@
                             "entity_type_id": {
                               "type": "string",
                               "description": "The record type the criteria are about"
+                            },
+                            "applies_to": {
+                              "enum": [
+                                "records",
+                                "variants"
+                              ],
+                              "type": "string",
+                              "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                            },
+                            "any_of": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 20,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "q": {
+                                    "type": "string",
+                                    "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                  },
+                                  "status": {
+                                    "enum": [
+                                      "draft",
+                                      "active",
+                                      "archived"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "family_ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "Only records in any of these families"
+                                  },
+                                  "catalog": {
+                                    "type": "string",
+                                    "description": "Only records in this catalog"
+                                  },
+                                  "identifier_system": {
+                                    "type": "string",
+                                    "description": "Only records that, or whose variants, have an external identifier in this system"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                  },
+                                  "attribute_filters": {
+                                    "type": "array",
+                                    "maxItems": 20,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute_id": {
+                                          "type": "string"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "maxItems": 100,
+                                          "items": {
+                                            "type": "string"
+                                          },
+                                          "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                        },
+                                        "min": {
+                                          "type": "string",
+                                          "description": "At least this: a number, a measurement in its base unit, or a date"
+                                        },
+                                        "max": {
+                                          "type": "string",
+                                          "description": "At most this, as `min`"
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute_id"
+                                      ]
+                                    },
+                                    "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                  },
+                                  "outdated_locale": {
+                                    "type": "string",
+                                    "description": "Only records with a translation into this locale that is outdated"
+                                  },
+                                  "completeness_channel": {
+                                    "type": "string",
+                                    "description": "The channel whose completeness filters and scores the records"
+                                  },
+                                  "completeness_locale": {
+                                    "type": "string",
+                                    "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                  },
+                                  "completeness_max": {
+                                    "type": "integer",
+                                    "minimum": 99,
+                                    "maximum": 99,
+                                    "description": "99 keeps only incomplete records, as in a saved view"
+                                  },
+                                  "completeness_min": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100,
+                                    "description": "Only records whose completeness is at least this percentage"
+                                  },
+                                  "signal_channel": {
+                                    "type": "string",
+                                    "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                  },
+                                  "signal_kind": {
+                                    "enum": [
+                                      "listing_status",
+                                      "rating",
+                                      "review_count",
+                                      "search_rank",
+                                      "return_rate",
+                                      "content_score"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "signal_locale": {
+                                    "type": "string",
+                                    "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                  },
+                                  "signal_statuses": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "enum": [
+                                        "live",
+                                        "inactive",
+                                        "suppressed",
+                                        "missing"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "description": "For `listing_status`: any of these"
+                                  },
+                                  "signal_min": {
+                                    "type": "number",
+                                    "description": "At least this latest value"
+                                  },
+                                  "signal_max": {
+                                    "type": "number",
+                                    "description": "At most this latest value"
+                                  },
+                                  "signal_sort": {
+                                    "enum": [
+                                      "asc",
+                                      "desc"
+                                    ],
+                                    "type": "string",
+                                    "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              "description": "Matches what matches any of these, each one criterion; not with other criteria"
                             }
                           },
                           "required": [
@@ -88627,6 +91059,168 @@
                               "entity_type_id": {
                                 "type": "string",
                                 "description": "The record type the criteria are about"
+                              },
+                              "applies_to": {
+                                "enum": [
+                                  "records",
+                                  "variants"
+                                ],
+                                "type": "string",
+                                "description": "What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit"
+                              },
+                              "any_of": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "q": {
+                                      "type": "string",
+                                      "description": "Matches id, external identifiers and text values; at least 3 characters"
+                                    },
+                                    "status": {
+                                      "enum": [
+                                        "draft",
+                                        "active",
+                                        "archived"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "family_ids": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "description": "Only records in any of these families"
+                                    },
+                                    "catalog": {
+                                      "type": "string",
+                                      "description": "Only records in this catalog"
+                                    },
+                                    "identifier_system": {
+                                      "type": "string",
+                                      "description": "Only records that, or whose variants, have an external identifier in this system"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the values it shows, those of its catalog included"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "description": "The locale `attribute_filters` match localised values in; any when left out"
+                                    },
+                                    "attribute_filters": {
+                                      "type": "array",
+                                      "maxItems": 20,
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute_id": {
+                                            "type": "string"
+                                          },
+                                          "values": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "maxItems": 100,
+                                            "items": {
+                                              "type": "string"
+                                            },
+                                            "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                          },
+                                          "min": {
+                                            "type": "string",
+                                            "description": "At least this: a number, a measurement in its base unit, or a date"
+                                          },
+                                          "max": {
+                                            "type": "string",
+                                            "description": "At most this, as `min`"
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute_id"
+                                        ]
+                                      },
+                                      "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                                    },
+                                    "outdated_locale": {
+                                      "type": "string",
+                                      "description": "Only records with a translation into this locale that is outdated"
+                                    },
+                                    "completeness_channel": {
+                                      "type": "string",
+                                      "description": "The channel whose completeness filters and scores the records"
+                                    },
+                                    "completeness_locale": {
+                                      "type": "string",
+                                      "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                                    },
+                                    "completeness_max": {
+                                      "type": "integer",
+                                      "minimum": 99,
+                                      "maximum": 99,
+                                      "description": "99 keeps only incomplete records, as in a saved view"
+                                    },
+                                    "completeness_min": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100,
+                                      "description": "Only records whose completeness is at least this percentage"
+                                    },
+                                    "signal_channel": {
+                                      "type": "string",
+                                      "description": "With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it"
+                                    },
+                                    "signal_kind": {
+                                      "enum": [
+                                        "listing_status",
+                                        "rating",
+                                        "review_count",
+                                        "search_rank",
+                                        "return_rate",
+                                        "content_score"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "signal_locale": {
+                                      "type": "string",
+                                      "description": "The signal's locale, '' for one about the whole channel; any when left out"
+                                    },
+                                    "signal_statuses": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "items": {
+                                        "enum": [
+                                          "live",
+                                          "inactive",
+                                          "suppressed",
+                                          "missing"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      "description": "For `listing_status`: any of these"
+                                    },
+                                    "signal_min": {
+                                      "type": "number",
+                                      "description": "At least this latest value"
+                                    },
+                                    "signal_max": {
+                                      "type": "number",
+                                      "description": "At most this latest value"
+                                    },
+                                    "signal_sort": {
+                                      "enum": [
+                                        "asc",
+                                        "desc"
+                                      ],
+                                      "type": "string",
+                                      "description": "Orders the records by their worst latest signal value, the lowest or the highest first"
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                },
+                                "description": "Matches what matches any of these, each one criterion; not with other criteria"
                               }
                             },
                             "required": [

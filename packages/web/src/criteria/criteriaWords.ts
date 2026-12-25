@@ -6,7 +6,13 @@ import { signalChipLabel } from '../catalog/signalFormat';
 import { t } from '../i18n/i18n';
 
 /** What a search of the records of one type is narrowed to. */
-export type Criteria = EntitySearchFilterInput & { entity_type_id: string };
+export type Criteria = EntitySearchFilterInput & {
+  entity_type_id: string;
+  /** The rule of a smart category can be about the variants instead */
+  applies_to?: 'records' | 'variants';
+  /** Of which at least one must match */
+  any_of?: readonly EntitySearchFilterInput[];
+};
 
 /** How the ids and codes in criteria read. */
 export type CriteriaNames = {
@@ -32,7 +38,6 @@ const STATUS_LABELS: Record<string, () => string> = {
 
 /** What is said below; anything the search learns later is counted until it has words. */
 const SAID = new Set([
-  'entity_type_id',
   'q',
   'status',
   'family_ids',
@@ -58,11 +63,28 @@ const SAID = new Set([
   'signal_min',
   'signal_max',
   'signal_sort'
-] satisfies (keyof typeof entitySearchFilterShape | 'entity_type_id')[] as string[]);
+] satisfies (keyof typeof entitySearchFilterShape)[] as string[]);
 
 /** The criteria as the phrases a person reads, the record type first. Call when shown. */
-export const criteriaWords = (criteria: Criteria, names: CriteriaNames) => {
-  const phrases = [t('categories.ruleType', { type: names.entityType(criteria.entity_type_id) })];
+export const criteriaWords = (
+  { entity_type_id, applies_to, any_of, ...criteria }: Criteria,
+  names: CriteriaNames
+) => {
+  const type = names.entityType(entity_type_id);
+  const anyOf = (any_of ?? []).map(one => phrasesOf(one, names).join(', '));
+  return [
+    applies_to === 'variants'
+      ? t('categories.ruleTypeVariants', { type })
+      : t('categories.ruleType', { type }),
+    ...phrasesOf(criteria, names),
+    ...(anyOf.length < 2
+      ? anyOf
+      : [t('categories.ruleAnyOf', { criteria: anyOf.join(` ${t('categories.ruleOr')} `) })])
+  ];
+};
+
+const phrasesOf = (criteria: EntitySearchFilterInput, names: CriteriaNames) => {
+  const phrases: string[] = [];
   if (criteria.status) {
     phrases.push(
       t('categories.ruleStatus', {

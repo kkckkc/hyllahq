@@ -22,6 +22,7 @@ import type {
   QuickSearchRow
 } from './entitiesDatabase';
 import {
+  alternativeOf,
   likePattern,
   mapPrimaryIdentifier,
   MIN_INDEXED_QUERY,
@@ -693,7 +694,42 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     return { sql: parts.map(part => `AND ${part}`).join(' '), params };
   }
 
-  /** That the record `e`, or a variant below it, holds a matching value. */
+  /**
+   * The ids of the records that show one of the values `held` gives, as rows of `id`, `attribute_id`,
+   * `locale`, `catalog` and `channel`: those that hold it, and the variants below them down to one with a
+   * value of its own that is read instead, as `resolveValue` does.
+   */
+  private inheriting(
+    workspaceId: string,
+    held: { sql: string; params: readonly unknown[] },
+    { locale, channel }: Pick<EntityMatchFilter, 'locale' | 'channel'>
+  ) {
+    const locales = locale === undefined ? 'h.locale' : '?';
+    const channels =
+      channel === undefined
+        ? `o.channel IN (h.channel, '') AND o.catalog IN (h.catalog, '')`
+        : `o.channel IN (?, '') AND o.catalog IN (COALESCE(
+            (SELECT ch.catalog_code FROM channel ch WHERE ch.workspace_id = ? AND ch.code = ?), ''), '')`;
+    return {
+      sql: `(WITH RECURSIVE h(id, attribute_id, locale, catalog, channel) AS (
+          ${held.sql}
+          UNION SELECT c.id, h.attribute_id, h.locale, h.catalog, h.channel
+            FROM h JOIN entity c ON c.parent_id = h.id
+            WHERE c.workspace_id = ? AND NOT EXISTS (SELECT 1 FROM search_value o
+              WHERE o.workspace_id = ? AND o.entity_id = c.id AND o.attribute_id = h.attribute_id
+                AND o.locale IN (${locales}, '') AND ${channels}))
+        SELECT id FROM h)`,
+      params: [
+        ...held.params,
+        workspaceId,
+        workspaceId,
+        ...(locale === undefined ? [] : [locale]),
+        ...(channel === undefined ? [] : [channel, workspaceId, channel])
+      ]
+    };
+  }
+
+  /** That the record `e`, or a variant below it, holds a matching value; a variant can inherit it. */
   private attributeCondition(
     workspaceId: string,
     filter: EntityMatchFilter,
@@ -718,6 +754,21 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     const membership = this.membershipCondition(filter, 's.workspace_id', 's.entity_id');
     const reach = this.reachCondition(filter, 's', 's.entity_id');
     const family = this.inFamily(attribute_id);
+    if (filter.level === 'variant') {
+      const showing = this.inheriting(
+        workspaceId,
+        {
+          sql: `SELECT s.entity_id, s.attribute_id, s.locale, s.catalog, s.channel FROM search_value s
+            WHERE ${parts.join(' AND ')} ${scope.sql} ${membership.sql} ${reach.sql}`,
+          params: [...params, ...scope.params, ...membership.params, ...reach.params]
+        },
+        filter
+      );
+      return {
+        sql: `e.id IN ${showing.sql} AND ${family.sql}`,
+        params: [...showing.params, ...family.params]
+      };
+    }
     return {
       sql: `e.id IN (SELECT s.root_id FROM search_value s
         WHERE ${parts.join(' AND ')} ${scope.sql} ${membership.sql} ${reach.sql}) AND ${family.sql}`,
@@ -733,6 +784,19 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   private outdatedCondition(workspaceId: string, filter: EntityMatchFilter, locale: string) {
     const reach = this.reachCondition(filter, 'o', 'o.entity_id');
     const membership = this.membershipCondition(filter, 'o.workspace_id', 'o.entity_id');
+    if (filter.level === 'variant') {
+      const showing = this.inheriting(
+        workspaceId,
+        {
+          sql: `SELECT o.entity_id, o.attribute_id, o.locale, o.catalog, o.channel
+            FROM outdated_translation o
+            WHERE o.workspace_id = ? AND o.locale = ? ${membership.sql} ${reach.sql}`,
+          params: [workspaceId, locale, ...membership.params, ...reach.params]
+        },
+        {}
+      );
+      return { sql: `e.id IN ${showing.sql}`, params: showing.params };
+    }
     return {
       sql: `e.id IN (SELECT o.root_id FROM outdated_translation o
         WHERE o.workspace_id = ? AND o.locale = ? ${membership.sql} ${reach.sql})`,
@@ -742,7 +806,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
 
   /**
    * The latest value of the signal of each record and variant below it, as rows of `root_id`,
-   * `value_number` and `value_text`, for the roots of the entity type.
+   * `value_number` and `value_text`, for the roots of the entity type. A variant that is matched
+   * itself has only its own signals.
    */
   private signalRows(
     workspaceId: string,
@@ -750,14 +815,22 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     signal: SignalSearch,
     filter: EntityMatchFilter
   ) {
+    const itself = filter.level === 'variant';
     const params: unknown[] = [
       workspaceId,
       entityTypeId,
-      workspaceId,
+      ...(itself ? [] : [workspaceId]),
       workspaceId,
       signal.channel,
       signal.kind
     ];
+    const tree = itself
+      ? `SELECT id, id FROM entity
+            WHERE workspace_id = ? AND entity_type_id = ? AND parent_id IS NOT NULL`
+      : `SELECT id, id FROM entity
+            WHERE workspace_id = ? AND entity_type_id = ? AND parent_id IS NULL
+          UNION ALL SELECT t.root_id, c.id FROM tree t JOIN entity c ON c.parent_id = t.id
+            WHERE c.workspace_id = ?`;
     let locale = '';
     if (signal.locale !== undefined) {
       locale = 'AND s.locale = ?';
@@ -770,10 +843,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     params.push(...membership.params);
     return {
       sql: `(WITH RECURSIVE tree(root_id, id) AS (
-          SELECT id, id FROM entity
-            WHERE workspace_id = ? AND entity_type_id = ? AND parent_id IS NULL
-          UNION ALL SELECT t.root_id, c.id FROM tree t JOIN entity c ON c.parent_id = t.id
-            WHERE c.workspace_id = ?)
+          ${tree})
         SELECT t.root_id AS root_id, s.value_number AS value_number, s.value_text AS value_text
         FROM tree t JOIN channel_signal s ON s.workspace_id = ? AND s.entity_id = t.id
           AND s.channel_code = ? AND s.kind = ? ${locale} ${membership.sql}
@@ -784,13 +854,28 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     };
   }
 
-  /** The conditions of a search over root entities, aliased `e`. */
+  /** The conditions of a search over root entities, or those of the asked level, aliased `e`. */
   private searchConditions(workspaceId: string, asked: EntityMatchFilter) {
     const filter = asked;
     // The records listed are roots, so a title is in the catalogs of the entity that holds it
     const titled = this.reachCondition(withoutImpliedReach(filter), 'v', 'v.entity_id');
-    const conditions = ['e.workspace_id = ?', 'e.entity_type_id = ?', 'e.parent_id IS NULL'];
+    const variants = filter.level === 'variant';
+    const conditions = [
+      'e.workspace_id = ?',
+      'e.entity_type_id = ?',
+      variants
+        ? `e.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM entity below
+            WHERE below.workspace_id = e.workspace_id AND below.parent_id = e.id)`
+        : 'e.parent_id IS NULL'
+    ];
     const params: unknown[] = [workspaceId, filter.entity_type_id];
+    if (filter.any_of !== undefined) {
+      const branches = filter.any_of.map(one =>
+        this.searchConditions(workspaceId, alternativeOf(filter, one))
+      );
+      conditions.push(`(${['1 = 0', ...branches.map(one => `(${one.where})`)].join(' OR ')})`);
+      params.push(...branches.flatMap(one => one.params));
+    }
     if (filter.status !== undefined) {
       conditions.push('e.status = ?');
       params.push(filter.status);
@@ -865,14 +950,20 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     }
     if (filter.identifier_system !== undefined) {
       const membership = this.membershipCondition(filter, 'en.workspace_id', 'en.id');
-      conditions.push(`e.id IN (WITH RECURSIVE holder(id, parent_id) AS (
-          SELECT en.id, en.parent_id FROM external_identifier xi
+      const holders = `FROM external_identifier xi
             JOIN entity en ON en.workspace_id = xi.workspace_id AND en.id = xi.entity_id
-            WHERE xi.workspace_id = ? AND xi.system = ? ${membership.sql}
+            WHERE xi.workspace_id = ? AND xi.system = ? ${membership.sql}`;
+      if (variants) {
+        conditions.push(`e.id IN (SELECT en.id ${holders})`);
+        params.push(workspaceId, filter.identifier_system, ...membership.params);
+      } else {
+        conditions.push(`e.id IN (WITH RECURSIVE holder(id, parent_id) AS (
+          SELECT en.id, en.parent_id ${holders}
           UNION SELECT p.id, p.parent_id FROM entity p JOIN holder ON p.id = holder.parent_id
             WHERE p.workspace_id = ?)
         SELECT id FROM holder WHERE parent_id IS NULL)`);
-      params.push(workspaceId, filter.identifier_system, ...membership.params, workspaceId);
+        params.push(workspaceId, filter.identifier_system, ...membership.params, workspaceId);
+      }
     }
     for (const attributeFilter of filter.attribute_filters ?? []) {
       const condition = this.attributeCondition(workspaceId, filter, attributeFilter);
@@ -881,7 +972,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     }
     if (filter.q !== undefined && filter.q !== '') {
       const pattern = likePattern(filter.q);
-      // Only the record's own values, so the root id is also the id of the entity that holds it
+      // Only a root's own values, so the root id is also the id of the entity that holds it
       const reach = this.reachCondition(filter, 's', 's.entity_id');
       const indexed = [...filter.q].length >= MIN_INDEXED_QUERY;
       // CROSS JOIN reads the text index first; SQLite would otherwise walk every row
@@ -889,21 +980,34 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         ? `search_text CROSS JOIN search_value s ON s.id = search_text.rowid
            WHERE search_text MATCH ?`
         : "search_value s WHERE s.text LIKE ? ESCAPE '\\'";
-      conditions.push(`(
-        e.id LIKE ? ESCAPE '\\'
-        OR EXISTS (SELECT 1 FROM external_identifier x
-          WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id AND x.id LIKE ? ESCAPE '\\')
-        OR e.id IN (SELECT s.entity_id FROM ${matching}
-          AND s.workspace_id = ? AND s.entity_id = s.root_id AND ${this.notHidden('s')} ${reach.sql})
-      )`);
-      params.push(
-        pattern,
-        pattern,
+      const matchParams = [
         // The whole query as one phrase, so that nothing in it is read as search syntax
         indexed ? `"${filter.q.replaceAll('"', '""')}"` : pattern,
         workspaceId,
         ...reach.params
-      );
+      ];
+      const texts = variants
+        ? this.inheriting(
+            workspaceId,
+            {
+              sql: `SELECT s.entity_id, s.attribute_id, s.locale, s.catalog, s.channel FROM ${matching}
+                AND s.workspace_id = ? AND ${this.notHidden('s')} ${reach.sql}`,
+              params: matchParams
+            },
+            {}
+          )
+        : {
+            sql: `(SELECT s.entity_id FROM ${matching}
+          AND s.workspace_id = ? AND s.entity_id = s.root_id AND ${this.notHidden('s')} ${reach.sql})`,
+            params: matchParams
+          };
+      conditions.push(`(
+        e.id LIKE ? ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM external_identifier x
+          WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id AND x.id LIKE ? ESCAPE '\\')
+        OR e.id IN ${texts.sql}
+      )`);
+      params.push(pattern, pattern, ...texts.params);
     }
     // No row means nothing is required for the channel and locale, so the record is complete
     const scored =
