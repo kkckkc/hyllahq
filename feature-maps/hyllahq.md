@@ -318,6 +318,9 @@
     - @id:hh.model.category-trees
       Administrators can maintain category trees (a master taxonomy and channel-specific trees) for navigation and
       classification.
+      - @id:hh.model.category-trees.create
+        After creating a category, the dialog confirms it with its path and, for a smart one, how many records it holds
+        right now. From there users can open the new category or create another.
       - @id:hh.model.category-trees.search
         Users can find a category by name, or by its external id in an imported taxonomy, in the sidebar. The tree
         narrows to the matches and the categories above them, and choosing one opens it with its path expanded.

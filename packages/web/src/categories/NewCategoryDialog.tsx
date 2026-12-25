@@ -10,11 +10,12 @@ import {
   DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
-import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
+import { DialogCancel, DialogConfirm, DialogSecondary } from '@hyllahq/components/DialogButtons';
 import { CloseIcon } from '@hyllahq/components/icons';
 import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useId, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -25,7 +26,7 @@ import { useCodeDraft } from '../lib/CodeField';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { cleanRule } from './cleanRule';
 import { ancestorIds, flattenTree } from './categoryTreeDraft';
-import { categoryTreesQuery, rulePreviewQuery } from './categoryQueries';
+import { categoryMembersQuery, categoryTreesQuery, rulePreviewQuery } from './categoryQueries';
 import styles from './NewCategoryDialog.module.css';
 import { RuleEditor } from './RuleEditor';
 import { useSave } from './useCategorySave';
@@ -67,18 +68,110 @@ const Matches = ({ rule }: { rule: CategoryRule }) => {
   );
 };
 
-/** Creates a category, as manual or smart, with the records a smart one would hold beside it. */
-export const NewCategoryDialog = ({
-  treeCode,
-  parentId,
+/** How many records a smart category holds, read as its page does. */
+const Holds = ({ category }: { category: Category }) => {
+  const workspace = useWorkspaceId();
+  const members = useQuery(categoryMembersQuery(workspace, category.id, 'included', 1));
+  if (members.error) return <p role="alert">{errorMessage(members.error)}</p>;
+  if (!members.data) return <p className={styles.muted}>{t('common.loading')}</p>;
+  const { total } = members.data;
+  return (
+    <div className={styles.count}>
+      <span className={styles.number}>{format().number(total)}</span>
+      <span role="status">{t('categories.holdsNow', { count: total })}</span>
+    </div>
+  );
+};
+
+/** Says that the category is created, and leads on to it or to creating another. */
+const CategoryCreated = ({
+  category,
   categories,
+  onCreateAnother,
   onClose
 }: {
+  category: Category;
+  categories: Category[];
+  onCreateAnother: () => void;
+  onClose: () => void;
+}) => {
+  const workspace = useWorkspaceId();
+  const navigate = useNavigate();
+  const byId = new Map(categories.map(item => [item.id, item]));
+  const above = category.parent_id
+    ? [category.parent_id, ...ancestorIds(categories, category.parent_id)].reverse()
+    : [];
+  const path = [...above.flatMap(id => byId.get(id)?.label ?? []), category.label].join(' › ');
+
+  const open = () => {
+    // The page of a category stays mounted when another one opens, and would keep the dialog
+    onClose();
+    void navigate({
+      to: '/$workspace/category-trees/$treeCode/$categoryId',
+      params: { workspace, treeCode: category.tree_code, categoryId: category.id }
+    });
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{t('categories.categoryCreated')}</DialogTitle>
+        <DialogDescription>{path}</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        {category.rule === null ? (
+          <p className={styles.muted}>{t('categories.manualEmpty')}</p>
+        ) : (
+          <Holds category={category} />
+        )}
+      </DialogBody>
+      <DialogActions>
+        <DialogCancel onClick={onClose}>{t('common.close')}</DialogCancel>
+        <DialogSecondary onClick={onCreateAnother}>{t('categories.createAnother')}</DialogSecondary>
+        <DialogConfirm autoFocus onClick={open}>
+          {t('categories.openCategory')}
+        </DialogConfirm>
+      </DialogActions>
+    </>
+  );
+};
+
+type NewCategoryProps = {
   treeCode: string;
   parentId: string | null;
   categories: Category[];
   onClose: () => void;
-}) => {
+};
+
+/** Creates a category, and then shows it. */
+export const NewCategoryDialog = (props: NewCategoryProps) => {
+  const [created, setCreated] = useState<Category | null>(null);
+  return (
+    <Dialog open onOpenChange={open => !open && props.onClose()}>
+      <DialogContent className={created ? undefined : styles.dialog}>
+        {created ? (
+          <CategoryCreated
+            category={created}
+            categories={props.categories}
+            onCreateAnother={() => setCreated(null)}
+            onClose={props.onClose}
+          />
+        ) : (
+          <NewCategoryForm {...props} onCreated={setCreated} />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+/** A category, as manual or smart, with the records a smart one would hold beside it. */
+const NewCategoryForm = ({
+  treeCode,
+  parentId,
+  categories,
+  onClose,
+  onCreated
+}: NewCategoryProps & { onCreated: (category: Category) => void }) => {
   const workspace = useWorkspaceId();
   const nameId = useId();
   const parentField = useId();
@@ -103,9 +196,9 @@ export const NewCategoryDialog = ({
     label.trim() === '' ? t('categories.newCategory') : label.trim()
   ].join(' › ');
 
-  const { save, error } = useSave(async () => {
+  const { save, error } = useSave(() => {
     const newParent = parent === '' ? null : parent;
-    await api.categories.create({
+    return api.categories.create({
       workspace,
       tree: treeCode,
       code,
@@ -114,7 +207,7 @@ export const NewCategoryDialog = ({
       sort_order: categories.filter(item => item.parent_id === newParent).length,
       rule: smart ? cleanRule(rule) : null
     });
-  }, onClose);
+  }, onCreated);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -127,167 +220,166 @@ export const NewCategoryDialog = ({
   ];
 
   return (
-    <Dialog open onOpenChange={open => !open && onClose()}>
-      <DialogContent className={styles.dialog}>
-        <DialogHeader>
-          <div className={styles.head}>
-            <div>
-              <DialogTitle>{t('categories.newCategory')}</DialogTitle>
-              <DialogDescription>
-                {t('categories.newCategoryIn', {
-                  tree: trees.find(tree => tree.code === treeCode)?.label ?? treeCode
-                })}
-              </DialogDescription>
-            </div>
-            <DialogClose
-              render={
-                <Button variant="ghost" tone="neutral" size="sm" aria-label={t('common.close')} />
-              }
-            >
-              <CloseIcon />
-            </DialogClose>
+    <>
+      <DialogHeader>
+        <div className={styles.head}>
+          <div>
+            <DialogTitle>{t('categories.newCategory')}</DialogTitle>
+            <DialogDescription>
+              {t('categories.newCategoryIn', {
+                tree: trees.find(tree => tree.code === treeCode)?.label ?? treeCode
+              })}
+            </DialogDescription>
           </div>
-        </DialogHeader>
-        <DialogForm onSubmit={submit}>
-          <DialogBody className={styles.split}>
-            <div className={styles.setup}>
-              <div className={styles.basics}>
-                <div className={styles.field}>
-                  <label htmlFor={nameId} className={styles.label}>
-                    {t('common.name')}
-                  </label>
-                  <Input
-                    id={nameId}
-                    required
-                    value={label}
-                    placeholder={t('categories.namePlaceholder')}
-                    onChange={event => setLabel(event.target.value)}
-                  />
-                </div>
-                <div className={styles.field}>
-                  <label htmlFor={parentField} className={styles.label}>
-                    {t('categories.parent')}
-                  </label>
-                  <select
-                    id={parentField}
-                    className={styles.select}
-                    value={parent}
-                    onChange={event => setParent(event.target.value)}
-                  >
-                    <option value="">{t('categories.topLevel')}</option>
-                    {parentOptions.map(({ category: option, depth }) => (
-                      <option key={option.id} value={option.id}>
-                        {'  '.repeat(depth)}
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div className={styles.identity}>
-                <div className={styles.codeLine}>
-                  <span className={styles.muted}>{t('common.code')}</span>
-                  {editingCode ? (
-                    <Input
-                      required
-                      className={styles.codeInput}
-                      aria-label={t('common.code')}
-                      pattern="[a-z][a-z0-9_]*"
-                      maxLength={64}
-                      value={code}
-                      onChange={event => setCode(event.target.value)}
-                    />
-                  ) : (
-                    <>
-                      <span className={styles.mono}>{code}</span>
-                      <button
-                        type="button"
-                        className={styles.link}
-                        onClick={() => setEditingCode(true)}
-                      >
-                        {t('common.edit')}
-                      </button>
-                    </>
-                  )}
-                  <span className={styles.muted}>· {t('categories.codeUsedBy')}</span>
-                </div>
-                <div className={styles.muted}>
-                  {t('categories.pathLabel')}: <span className={styles.path}>{path}</span>
-                </div>
-              </div>
-
+          <DialogClose
+            render={
+              <Button variant="ghost" tone="neutral" size="sm" aria-label={t('common.close')} />
+            }
+          >
+            <CloseIcon />
+          </DialogClose>
+        </div>
+      </DialogHeader>
+      <DialogForm onSubmit={submit}>
+        <DialogBody className={styles.split}>
+          <div className={styles.setup}>
+            <div className={styles.basics}>
               <div className={styles.field}>
-                <span className={styles.label}>{t('categories.howProductsGetIn')}</span>
-                <div
-                  role="radiogroup"
-                  aria-label={t('categories.categoryType')}
-                  className={styles.kinds}
-                >
-                  {kinds.map(option => (
-                    // biome-ignore lint/a11y/useSemanticElements: a card with a title and text takes the place of a radio button
-                    <button
-                      key={option.kind}
-                      type="button"
-                      role="radio"
-                      aria-checked={kind === option.kind}
-                      className={styles.kind}
-                      onClick={() => setKind(option.kind)}
-                    >
-                      <span className={styles.dot} aria-hidden="true" />
-                      <span className={styles.kindText}>
-                        <span className={styles.kindTitle}>{option.title}</span>
-                        <span className={styles.muted}>{option.text}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                <label htmlFor={nameId} className={styles.label}>
+                  {t('common.name')}
+                </label>
+                <Input
+                  id={nameId}
+                  autoFocus
+                  required
+                  value={label}
+                  placeholder={t('categories.namePlaceholder')}
+                  onChange={event => setLabel(event.target.value)}
+                />
               </div>
-
-              {smart ? (
-                <section aria-label={t('categories.rulesHeading')} className={styles.rules}>
-                  <RuleEditor rule={rule} onChange={setDraft} showPreview={false} />
-                </section>
-              ) : (
-                <p className={styles.hint}>{t('categories.manualAfterCreate')}</p>
-              )}
-              {error !== null && (
-                <p className={dialogStyles.error} role="alert">
-                  {errorMessage(error)}
-                </p>
-              )}
+              <div className={styles.field}>
+                <label htmlFor={parentField} className={styles.label}>
+                  {t('categories.parent')}
+                </label>
+                <select
+                  id={parentField}
+                  className={styles.select}
+                  value={parent}
+                  onChange={event => setParent(event.target.value)}
+                >
+                  <option value="">{t('categories.topLevel')}</option>
+                  {parentOptions.map(({ category: option, depth }) => (
+                    <option key={option.id} value={option.id}>
+                      {'  '.repeat(depth)}
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className={styles.identity}>
+              <div className={styles.codeLine}>
+                <span className={styles.muted}>{t('common.code')}</span>
+                {editingCode ? (
+                  <Input
+                    required
+                    className={styles.codeInput}
+                    aria-label={t('common.code')}
+                    pattern="[a-z][a-z0-9_]*"
+                    maxLength={64}
+                    value={code}
+                    onChange={event => setCode(event.target.value)}
+                  />
+                ) : (
+                  <>
+                    <span className={styles.mono}>{code}</span>
+                    <button
+                      type="button"
+                      className={styles.link}
+                      onClick={() => setEditingCode(true)}
+                    >
+                      {t('common.edit')}
+                    </button>
+                  </>
+                )}
+                <span className={styles.muted}>· {t('categories.codeUsedBy')}</span>
+              </div>
+              <div className={styles.muted}>
+                {t('categories.pathLabel')}: <span className={styles.path}>{path}</span>
+              </div>
             </div>
 
-            <section aria-label={t('categories.matchingProducts')} className={styles.preview}>
-              {smart ? (
-                rule.entity_type_id !== '' && <Matches rule={rule} />
-              ) : (
-                <div className={styles.empty}>
-                  <span className={styles.number}>0</span>
-                  <span>{t('categories.manualStartCount')}</span>
-                  <span className={styles.muted}>{t('categories.manualEmpty')}</span>
-                </div>
-              )}
-            </section>
-          </DialogBody>
-          <DialogActions>
-            <span className={`${styles.muted} ${styles.footNote}`}>
-              {smart ? t('categories.rulesChangeLater') : ''}
-            </span>
-            <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
-            <DialogConfirm
-              type="submit"
-              disabled={
-                save.isPending ||
-                label.trim() === '' ||
-                code === '' ||
-                (smart && rule.entity_type_id === '')
-              }
-            >
-              {smart ? t('categories.createSmart') : t('common.create')}
-            </DialogConfirm>
-          </DialogActions>
-        </DialogForm>
-      </DialogContent>
-    </Dialog>
+            <div className={styles.field}>
+              <span className={styles.label}>{t('categories.howProductsGetIn')}</span>
+              <div
+                role="radiogroup"
+                aria-label={t('categories.categoryType')}
+                className={styles.kinds}
+              >
+                {kinds.map(option => (
+                  // biome-ignore lint/a11y/useSemanticElements: a card with a title and text takes the place of a radio button
+                  <button
+                    key={option.kind}
+                    type="button"
+                    role="radio"
+                    aria-checked={kind === option.kind}
+                    className={styles.kind}
+                    onClick={() => setKind(option.kind)}
+                  >
+                    <span className={styles.dot} aria-hidden="true" />
+                    <span className={styles.kindText}>
+                      <span className={styles.kindTitle}>{option.title}</span>
+                      <span className={styles.muted}>{option.text}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {smart ? (
+              <section aria-label={t('categories.rulesHeading')} className={styles.rules}>
+                <RuleEditor rule={rule} onChange={setDraft} showPreview={false} />
+              </section>
+            ) : (
+              <p className={styles.hint}>{t('categories.manualAfterCreate')}</p>
+            )}
+            {error !== null && (
+              <p className={dialogStyles.error} role="alert">
+                {errorMessage(error)}
+              </p>
+            )}
+          </div>
+
+          <section aria-label={t('categories.matchingProducts')} className={styles.preview}>
+            {smart ? (
+              rule.entity_type_id !== '' && <Matches rule={rule} />
+            ) : (
+              <div className={styles.empty}>
+                <span className={styles.number}>0</span>
+                <span>{t('categories.manualStartCount')}</span>
+                <span className={styles.muted}>{t('categories.manualEmpty')}</span>
+              </div>
+            )}
+          </section>
+        </DialogBody>
+        <DialogActions>
+          <span className={`${styles.muted} ${styles.footNote}`}>
+            {smart ? t('categories.rulesChangeLater') : ''}
+          </span>
+          <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
+          <DialogConfirm
+            type="submit"
+            disabled={
+              save.isPending ||
+              label.trim() === '' ||
+              code === '' ||
+              (smart && rule.entity_type_id === '')
+            }
+          >
+            {smart ? t('categories.createSmart') : t('common.create')}
+          </DialogConfirm>
+        </DialogActions>
+      </DialogForm>
+    </>
   );
 };
