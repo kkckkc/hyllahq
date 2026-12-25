@@ -18,7 +18,14 @@ import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { AddAttributesDialog } from './AddAttributesDialog';
 import { DocumentRequirementsEditor } from './DocumentRequirementsEditor';
-import { documentsChanged, effectiveGroupIds, hasRequirement, toggleId } from './entityTypeDraft';
+import {
+  documentsChanged,
+  effectiveGroupIds,
+  hasRequirement,
+  inOrder,
+  sameOrder,
+  toggleId
+} from './entityTypeDraft';
 import {
   effectiveFamilyQuery,
   familyDocumentsQuery,
@@ -88,14 +95,14 @@ export const FamilyRow = ({
   const levels = levelDraft ?? savedLevels;
 
   const labelChanged = label.trim() !== '' && label !== family.label;
-  const groupsChanged =
-    groupDraft !== null && [...groupDraft].sort().join() !== [...family.group_ids].sort().join();
+  const groupsChanged = !sameOrder(ownGroupIds, family.group_ids);
+  // Another order of the same groups leaves the attributes as they are
+  const regrouped = !sameOrder([...ownGroupIds].sort(), [...family.group_ids].sort());
   const inGroups = (attribute: Attribute) => attribute.group_ids.some(id => groupIds.includes(id));
   // Taking a group away also forgets what was hidden of it, as the server does
   const hiddenIds = (hiddenDraft ?? family.hidden_attribute_ids).filter(
     hiddenId =>
-      !groupsChanged ||
-      attributes.some(attribute => attribute.id === hiddenId && inGroups(attribute))
+      !regrouped || attributes.some(attribute => attribute.id === hiddenId && inGroups(attribute))
   );
   const hiddenChanged =
     hiddenDraft !== null &&
@@ -338,7 +345,7 @@ export const FamilyRow = ({
         {editable && <p className={styles.muted}>{t('entities.hideFamilyAttributesHint')}</p>}
         <RequirementsEditor
           attributes={familyAttributes}
-          groups={groups.filter(group => groupIds.includes(group.id))}
+          groups={inOrder(groups, groupIds)}
           channels={channels}
           value={requirements}
           inherited={inherited}

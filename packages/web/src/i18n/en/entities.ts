@@ -1,5 +1,11 @@
 export const entities = {
   selectAttributeGroups: 'Select attribute groups',
+  groupOrder: 'Order of groups',
+  groupOrderHint:
+    'Records show the groups in this order, followed by those that their family adds.',
+  moveGroupUp: 'Move {{group}} up',
+  moveGroupDown: 'Move {{group}} down',
+  groupMoved: '{{group}} moved to position {{position}} of {{total}}',
   recordDisplay: 'Record display',
   tabGeneral: 'General',
   createEntityType: 'Create entity type',

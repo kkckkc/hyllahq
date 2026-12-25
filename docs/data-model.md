@@ -161,7 +161,8 @@ A **family** answers what kind of thing an entity is and what that means for its
 1. selects the attribute set, as base groups of the type plus its own groups
 2. sets requirements per channel, which drive completeness
 3. holds variant definitions (#4)
-4. overrides presentation (group order, tabs), and later which roles may edit which groups
+4. adds its groups after those of the type, and later overrides presentation (tabs) and which roles
+   may edit which groups
 5. is the anchor for mapping channel exports and supplier imports
 
 Rules:
@@ -194,6 +195,10 @@ family deletes nothing; values for attributes outside the new family are hidden 
 and the projection until the family changes back, or listed with `include_dormant=true` and
 `dormant: true`. Values of base attributes go dormant only when the entity type or family hides the
 attribute.
+
+Group order (#628): `sort_order` in `entity_type_group` and `family_group` is the order in which records
+show the groups, base groups first. It is written from the order of `base_group_ids` and `group_ids`.
+`attribute_group.sort_order` is the order of the workspace, used where no entity type is concerned.
 
 Hidden attributes (#629), in `entity_type_hidden_attribute`: an entity type can leave out attributes
 of its base groups. They are left out of the attribute set of every family of the type, whichever

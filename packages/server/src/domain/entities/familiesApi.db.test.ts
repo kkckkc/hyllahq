@@ -124,6 +124,29 @@ describe('effective attributes', () => {
     const fallback = await call('GET', `${base}/families/${type.default_family_id}/effective`);
     expect(fallback.body['attribute_ids']).toEqual([name.id]);
   });
+
+  it('lists the groups in the order of the type, then those of the family', async () => {
+    const [a, b, c] = [await group('a'), await group('b'), await group('c')];
+    const type = await create('/entity-types', {
+      code: 'product',
+      label: 'Product',
+      base_group_ids: [a.id, b.id]
+    });
+    const family = await create(`/entity-types/${type.id}/families`, {
+      code: 'apparel',
+      label: 'Apparel',
+      group_ids: [c.id, a.id]
+    });
+    const groupsOf = async () =>
+      (await call('GET', `${base}/families/${family.id}/effective`)).body['group_ids'];
+    expect(await groupsOf()).toEqual([a.id, b.id, c.id]);
+
+    const reordered = await call('PATCH', `${base}/entity-types/${type.id}`, {
+      base_group_ids: [b.id, a.id]
+    });
+    expect(reordered.body['base_group_ids']).toEqual([b.id, a.id]);
+    expect(await groupsOf()).toEqual([b.id, a.id, c.id]);
+  });
 });
 
 describe('requirements', () => {

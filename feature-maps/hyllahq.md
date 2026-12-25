@@ -171,6 +171,11 @@
       of catalog icons. The entity type editor saves changes across its tabs together. If a change fails, the
       draft stays open for correction.
 
+    - @id:hh.model.entity-types.group-order
+      Administrators can order the attribute groups of an entity type by dragging them or with buttons. Its records
+      show the groups in that order, followed by the ones their family adds. The order can also be set through the API
+      and is copied with the model. The types of plugins keep the order of the plugin.
+
     - @id:hh.model.entity-types.hidden-attributes
       Administrators can hide single attributes of the groups of an entity type, so that its records, in every
       family, do not have them: not on the record page, in the record list, in filters and search, in completeness
@@ -645,8 +650,8 @@
       created.
 
     - @id:hh.catalog.detail
-      Users can view and edit a record's values by attribute group for a chosen locale, as shared values or for one of
-      the record's catalogs or a channel; invalid values are reported on the attribute concerned. The channel and locale
+      Users can view and edit a record's values by attribute group, in the order its entity type gives the groups, for
+      a chosen locale, as shared values or for one of the record's catalogs or a channel; invalid values are reported on the attribute concerned. The channel and locale
       are picked in the bar at the top and are remembered per browser, so the record list and every record open with
       the last ones picked. Saving, proposing and discarding changes sit in a bar at the bottom.
 

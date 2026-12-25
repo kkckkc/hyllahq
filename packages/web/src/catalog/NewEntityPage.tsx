@@ -112,7 +112,12 @@ export const NewEntityPage = ({
 
   const sections = useMemo(
     () =>
-      groupAttributes(family.data?.attribute_ids ?? [], attributes.data ?? [], groups.data ?? []),
+      groupAttributes(
+        family.data?.attribute_ids ?? [],
+        attributes.data ?? [],
+        groups.data ?? [],
+        family.data?.group_ids ?? []
+      ),
     [family.data, attributes.data, groups.data]
   );
 
