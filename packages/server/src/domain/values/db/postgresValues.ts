@@ -216,6 +216,11 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
       LEFT JOIN channel ch ON ch.workspace_id = v.workspace_id AND ch.code = v.channel
       WHERE v.workspace_id = ${workspaceId} AND v.entity_id = ${entityId} AND v.state = 'active'
         AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM entity he
+      JOIN entity_type_hidden_attribute ha ON ha.workspace_id = he.workspace_id
+        AND ha.entity_type_id = he.entity_type_id
+      WHERE he.workspace_id = v.workspace_id AND he.id = v.entity_id
+        AND ha.attribute_id = v.attribute_id)
         AND EXISTS (SELECT 1 FROM value_change c
           JOIN change_set s ON s.id = c.change_set_id AND s.workspace_id = v.workspace_id
           WHERE c.entity_id IN ${this.sql([...chain])} AND c.attribute_id = v.attribute_id

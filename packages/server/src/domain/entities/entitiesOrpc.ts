@@ -24,6 +24,8 @@ import { recordAudit, snapshot } from '../audit/auditService';
 import { openChangeSet } from '../history/historyService';
 import { createRecord, requireEditableCatalogs } from './createEntity';
 import { requireFamilyChange, saveEntityUpdate } from './changeFamily';
+import { hiddenAttributeIdsOf } from './attributeSets';
+import { pruneHiddenAttributes, saveHiddenAttributes } from './hiddenAttributes';
 import { recordEntityEvent } from './entityAudit';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
@@ -83,6 +85,7 @@ const toIdentifierType = ({ code, label, format }: IdentifierTypeDb): Identifier
 const toEntityType = (
   { workspace_id, ...entityType }: EntityTypeDb,
   baseGroupIds: string[],
+  hiddenAttributeIds: string[],
   defaultFamilyId: string,
   identifierTypes: IdentifierType[],
   primaryIdentifier: PrimaryIdentifier | null,
@@ -92,6 +95,7 @@ const toEntityType = (
   ...entityType,
   workspace: workspace_id,
   base_group_ids: baseGroupIds,
+  hidden_attribute_ids: hiddenAttributeIds,
   default_family_id: defaultFamilyId,
   identifier_types: identifierTypes,
   primary_identifier: primaryIdentifier,
@@ -138,9 +142,10 @@ export const toEntity = ({ workspace_id, ...entity }: EntityDb): Entity => ({
 });
 
 const loadEntityType = async (db: DatabaseAdapter, workspace: string, entityType: EntityTypeDb) => {
-  const [groups, defaultFamily, identifierTypes, primaryIdentifier, titleAttributeId] =
+  const [groups, hidden, defaultFamily, identifierTypes, primaryIdentifier, titleAttributeId] =
     await Promise.all([
       db.entities.listEntityTypeGroups(workspace),
+      hiddenAttributeIdsOf(db, workspace, entityType.id),
       db.entities.getDefaultFamily(workspace, entityType.id),
       db.entities.listIdentifierTypes(workspace, entityType.id),
       primaryIdentifierOf(db, workspace, entityType.id),
@@ -149,6 +154,7 @@ const loadEntityType = async (db: DatabaseAdapter, workspace: string, entityType
   return toEntityType(
     entityType,
     groupIdsByOwner(groups).get(entityType.id) ?? [],
+    hidden,
     found(defaultFamily, 'Default family not found').id,
     identifierTypes.map(toIdentifierType),
     primaryIdentifier,
@@ -285,16 +291,25 @@ const router = base.router({
   entityTypes: {
     list: entityTypes.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      const [list, groups, allFamilies, identifierTypes, primaryIdentifiers, titleAttributes] =
-        await Promise.all([
-          context.db.entities.listEntityTypes(input.workspace),
-          context.db.entities.listEntityTypeGroups(input.workspace),
-          context.db.entities.listFamilies(input.workspace),
-          context.db.entities.listIdentifierTypes(input.workspace),
-          context.db.entities.listPrimaryIdentifiers(input.workspace),
-          context.db.entities.listTitleAttributes(input.workspace)
-        ]);
+      const [
+        list,
+        groups,
+        hidden,
+        allFamilies,
+        identifierTypes,
+        primaryIdentifiers,
+        titleAttributes
+      ] = await Promise.all([
+        context.db.entities.listEntityTypes(input.workspace),
+        context.db.entities.listEntityTypeGroups(input.workspace),
+        context.db.entities.listHiddenAttributes(input.workspace),
+        context.db.entities.listFamilies(input.workspace),
+        context.db.entities.listIdentifierTypes(input.workspace),
+        context.db.entities.listPrimaryIdentifiers(input.workspace),
+        context.db.entities.listTitleAttributes(input.workspace)
+      ]);
       const groupIds = groupIdsByOwner(groups);
+      const hiddenByOwner = Map.groupBy(hidden, row => row.entity_type_id);
       const typesByOwner = Map.groupBy(identifierTypes, type => type.entity_type_id);
       const primaryByOwner = new Map(
         primaryIdentifiers.map(({ entity_type_id, identifier }) => [entity_type_id, identifier])
@@ -309,6 +324,7 @@ const router = base.router({
         toEntityType(
           entityType,
           groupIds.get(entityType.id) ?? [],
+          (hiddenByOwner.get(entityType.id) ?? []).map(row => row.attribute_id),
           defaults.get(entityType.id) ?? '',
           (typesByOwner.get(entityType.id) ?? []).map(toIdentifierType),
           primaryByOwner.get(entityType.id) ?? null,
@@ -394,6 +410,7 @@ const router = base.router({
       return toEntityType(
         entityType,
         [...new Set(input.base_group_ids)],
+        [],
         family.id,
         input.identifier_types,
         null,
@@ -466,6 +483,9 @@ const router = base.router({
           await tx.entities.getEntityType(input.workspace, current.id),
           'Entity type not found'
         );
+        if (input.base_group_ids !== undefined) {
+          await pruneHiddenAttributes(tx, { ...audit, changeSet }, updated);
+        }
         await recordAudit(tx, { ...audit, changeSet }, [
           {
             kind: 'entity_type',
@@ -503,6 +523,26 @@ const router = base.router({
             new: snapshot(entityType, { primary_identifier })
           }
         ]);
+        return loadEntityType(tx, workspace, entityType);
+      });
+    }),
+
+    setHiddenAttributes: entityTypes.setHiddenAttributes.handler(async ({ input, context }) => {
+      const { workspace, id, hidden_attribute_ids } = input;
+      return context.db.core.transaction(async tx => {
+        // Opened first, as it takes the write lock under which nothing starts to use an attribute
+        const audit = auditContext(context, workspace);
+        const changeSet = await openChangeSet(tx, audit);
+        const entityType = found(
+          await tx.entities.getEntityType(workspace, id),
+          'Entity type not found'
+        );
+        if (entityType.plugin !== null) {
+          throw new ORPCError('FORBIDDEN', {
+            message: `The entity type belongs to plugin '${entityType.plugin}' and cannot be changed`
+          });
+        }
+        await saveHiddenAttributes(tx, { ...audit, changeSet }, entityType, hidden_attribute_ids);
         return loadEntityType(tx, workspace, entityType);
       });
     }),
@@ -843,7 +883,10 @@ const router = base.router({
       }
       // Attributes out of reach are left out of matching, titles and the key columns
       const attributeReach = await viewableAttributesAnywhere(db, access, workspace);
-      const everyAttribute = await db.attributes.listAttributes(workspace, true);
+      const hidden = new Set(await hiddenAttributeIdsOf(db, workspace, filter.entity_type_id));
+      const everyAttribute = (await db.attributes.listAttributes(workspace, true)).filter(
+        attribute => !hidden.has(attribute.id)
+      );
       const reached = await reachedSearch(db, access, workspace, filter);
       const { items, total } = await db.entities.searchEntities(workspace, reached);
       const [identifiers, primary, chosenTitleId] = await Promise.all([

@@ -188,7 +188,7 @@ const syncAttribute = async (
   if (moved) {
     await tx.attributes.setAttributeGroups(workspaceId, existing.id, after);
     // A membership change can make stored values dormant or active again
-    await rebuildAttributeProjections(tx, workspaceId, existing.id);
+    await rebuildAttributeProjections(tx, workspaceId, [existing.id]);
   }
   await recordAudit(tx, { workspaceId }, [
     {

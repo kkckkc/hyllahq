@@ -34,6 +34,12 @@ const entityTypeSchema = z.object({
   icon: entityTypeIconSchema.nullable().describe('Navigation icon; null uses the default icon'),
   plugin: z.string().nullable().describe('The plugin that owns the type; null for your own types'),
   base_group_ids: z.array(z.string()).describe('Groups every family of the type includes'),
+  hidden_attribute_ids: z
+    .array(z.string())
+    .describe(
+      'Attributes that records of the type do not have, although they are in a group of the type ' +
+        'or of one of its families'
+    ),
   default_family_id: z.string(),
   asset_roles: typeAssetRolesSchema.describe(
     'The asset roles records of the type accept; an empty list accepts none'
@@ -146,6 +152,7 @@ export const entityTypeDraftsContract = {
           ]),
           requirements: z.array(requirementSchema).optional(),
           document_requirements: z.array(documentRequirementSchema).optional(),
+          hidden_attribute_ids: z.array(z.string()).optional(),
           title_attribute_id: z.string().nullable().optional(),
           primary_identifier: primaryIdentifierSchema.nullable().optional(),
           identifier_types: z
@@ -214,6 +221,25 @@ export const entityTypesContract = {
           primary_identifier: primaryIdentifierSchema
             .nullable()
             .describe('Use null to show the id of the records')
+        })
+      )
+      .output(entityTypeSchema),
+    setHiddenAttributes: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/entity-types/{id}/hidden-attributes',
+        description:
+          'Replaces the attributes that records of the type do not have. Their stored values are ' +
+          'kept as dormant values and return when the attribute is shown again. Refused for an ' +
+          'attribute that is required by the type or one of its families, names or identifies its ' +
+          'records, or is used in variant levels'
+      })
+      .input(
+        idParams.extend({
+          hidden_attribute_ids: z
+            .array(z.string())
+            .describe('Attributes in the base groups of the type, or that are hidden already')
         })
       )
       .output(entityTypeSchema),

@@ -99,6 +99,7 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
     ...(item.identifier_types && {
       identifier_types: sortedBy(item.identifier_types, type => type.code)
     }),
+    ...(item.hidden_attributes && { hidden_attributes: sorted(item.hidden_attributes) }),
     requirements: sortedBy(item.requirements, requirementKey)
   }),
   families: item => ({ ...item, requirements: sortedBy(item.requirements, requirementKey) }),
@@ -328,6 +329,12 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
       const title_attribute =
         type.title_attribute === undefined ? mine?.title_attribute : type.title_attribute;
       const named = title_attribute === undefined ? {} : { title_attribute };
+      // So do those from before attributes could be hidden
+      const hidden_attributes =
+        type.hidden_attributes === undefined
+          ? mine?.hidden_attributes
+          : withLocal(type.hidden_attributes, mine?.hidden_attributes, local.attributes);
+      const hiding = hidden_attributes === undefined ? {} : { hidden_attributes };
       // They are the workspace's own, also on the type of a plugin
       if (mine && mine.plugin !== null) {
         return [{ ...mine, identifier_types, ...identified, ...named }];
@@ -351,6 +358,7 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
                 ],
           can_be_categorized: type.can_be_categorized ?? mine?.can_be_categorized ?? false,
           base_groups: withLocal(type.base_groups, mine?.base_groups, local.groups),
+          ...hiding,
           identifier_types,
           ...identified,
           ...named,

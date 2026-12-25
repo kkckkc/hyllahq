@@ -15,6 +15,7 @@ import type {
   IdentifierTypeDb,
   NewEntityTypeDb,
   PrimaryIdentifierRow,
+  HiddenAttributeDb,
   TitleAttributeDb,
   QuickSearchFilter,
   QuickSearchRow
@@ -307,6 +308,33 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     );
   }
 
+  async listHiddenAttributes(workspaceId: string) {
+    return this.all(
+      `SELECT entity_type_id, attribute_id FROM entity_type_hidden_attribute
+       WHERE workspace_id = ? ORDER BY entity_type_id, attribute_id`,
+      [workspaceId],
+      row => row as HiddenAttributeDb
+    );
+  }
+
+  async setHiddenAttributes(
+    workspaceId: string,
+    entityTypeId: string,
+    attributeIds: readonly string[]
+  ) {
+    this.run(
+      'DELETE FROM entity_type_hidden_attribute WHERE workspace_id = ? AND entity_type_id = ?',
+      [workspaceId, entityTypeId]
+    );
+    for (const attributeId of new Set(attributeIds)) {
+      this.run(
+        `INSERT INTO entity_type_hidden_attribute (workspace_id, entity_type_id, attribute_id)
+         VALUES (?, ?, ?)`,
+        [workspaceId, entityTypeId, attributeId]
+      );
+    }
+  }
+
   async listFamilies(workspaceId: string, entityTypeId?: string) {
     return this.all(
       `SELECT * FROM family WHERE workspace_id = ? ${entityTypeId === undefined ? '' : 'AND entity_type_id = ?'}
@@ -557,7 +585,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
    * are dormant and match nothing.
    */
   private inFamily(attributeId: string) {
-    return { sql: this.familyHas('?'), params: [attributeId] };
+    return { sql: this.familyHas('?'), params: [attributeId, attributeId] };
   }
 
   private familyHas(attribute: '?' | 'p.attribute_id') {
@@ -566,7 +594,19 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
           m.group_id IN (SELECT fg.group_id FROM family_group fg
             WHERE fg.workspace_id = e.workspace_id AND fg.family_id = e.family_id)
           OR m.group_id IN (SELECT tg.group_id FROM entity_type_group tg
-            WHERE tg.workspace_id = e.workspace_id AND tg.entity_type_id = e.entity_type_id)))`;
+            WHERE tg.workspace_id = e.workspace_id AND tg.entity_type_id = e.entity_type_id)))
+      AND NOT EXISTS (SELECT 1 FROM entity_type_hidden_attribute ha
+        WHERE ha.workspace_id = e.workspace_id AND ha.entity_type_id = e.entity_type_id
+          AND ha.attribute_id = ${attribute})`;
+  }
+
+  /** That the entity type of the row's record does not hide the attribute of the row. */
+  private notHidden(alias: 's' | 'v') {
+    return `NOT EXISTS (SELECT 1 FROM entity he
+      JOIN entity_type_hidden_attribute ha ON ha.workspace_id = he.workspace_id
+        AND ha.entity_type_id = he.entity_type_id
+      WHERE he.workspace_id = ${alias}.workspace_id AND he.id = ${alias}.entity_id
+        AND ha.attribute_id = ${alias}.attribute_id)`;
   }
 
   /**
@@ -814,7 +854,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         OR EXISTS (SELECT 1 FROM external_identifier x
           WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id AND x.id LIKE ? ESCAPE '\\')
         OR e.id IN (SELECT s.entity_id FROM ${matching}
-          AND s.workspace_id = ? AND s.entity_id = s.root_id ${reach.sql})
+          AND s.workspace_id = ? AND s.entity_id = s.root_id AND ${this.notHidden('s')} ${reach.sql})
       )`);
       params.push(
         pattern,
@@ -999,6 +1039,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
        LEFT JOIN entity_type_title_attribute ta ON ta.workspace_id = en.workspace_id
          AND ta.entity_type_id = en.entity_type_id AND ta.attribute_id = v.attribute_id
        WHERE v.workspace_id = ? AND v.state = 'active' AND json_type(v.value) = 'text'
+         AND ${this.notHidden('v')}
          AND v.entity_id IN (SELECT value FROM json_each(?))
          ${reach.sql}
        ORDER BY (ta.attribute_id IS NOT NULL) ASC, a.key_attribute ASC, a.sort_order DESC, a.code DESC,
@@ -1039,7 +1080,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
          SELECT * FROM (SELECT s.entity_id, 'value', s.attribute_id, s.locale, s.text
            FROM search_text CROSS JOIN search_value s ON s.id = search_text.rowid
            JOIN attribute t ON t.workspace_id = s.workspace_id AND t.id = s.attribute_id
-           WHERE search_text MATCH ? AND s.workspace_id = ? AND t.archived = 0 ${reach.sql}
+           WHERE search_text MATCH ? AND s.workspace_id = ? AND t.archived = 0
+             AND ${this.notHidden('s')} ${reach.sql}
            LIMIT ?)
          UNION ALL
          SELECT x.entity_id, 'identifier', x.system, '', x.id FROM external_identifier x

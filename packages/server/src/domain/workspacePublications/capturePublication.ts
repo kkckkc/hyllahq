@@ -6,7 +6,7 @@ import { MODEL_READS, withCachedReads } from '../../db/cachedReads';
 import type { DatabaseAdapter } from '../../db/database';
 import { policiesByAttribute } from '../attributes/attributePolicy';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
-import { effectiveAttributeIds } from '../entities/familyRules';
+import { attributeIdsOf, loadAttributeSetModel } from '../entities/attributeSets';
 import { exportModel } from '../modelTransfer/exportModel';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { resolveValue } from '../values/resolveValue';
@@ -129,22 +129,12 @@ export const capturePublication = async (
     ])
   );
   const policies = await policiesByAttribute(db, workspace);
-  const typeLinks = await db.entities.listEntityTypeGroups(workspace);
-  const familyLinks = await db.entities.listFamilyGroups(workspace);
-  const memberships = await db.attributes.listMemberships(workspace);
+  const attributeSets = await loadAttributeSetModel(db, workspace);
   const familyAttributes = new Map<string, Set<string>>();
   const attributesOf = (entity: EntityDb) => {
     let ids = familyAttributes.get(entity.family_id);
     if (ids === undefined) {
-      const groupsOf = (links: typeof typeLinks, id: string) =>
-        links.filter(link => link.owner_id === id).map(link => link.group_id);
-      ids = new Set(
-        effectiveAttributeIds(
-          groupsOf(typeLinks, entity.entity_type_id),
-          groupsOf(familyLinks, entity.family_id),
-          memberships
-        )
-      );
+      ids = new Set(attributeIdsOf(attributeSets, entity.entity_type_id, entity.family_id));
       familyAttributes.set(entity.family_id, ids);
     }
     return ids;

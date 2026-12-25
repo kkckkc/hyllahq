@@ -26,6 +26,7 @@ export const RequirementsEditor = ({
   value,
   inherited = [],
   editable,
+  disabledIds = [],
   extraColumns = [],
   onChange
 }: {
@@ -36,6 +37,8 @@ export const RequirementsEditor = ({
   value: Requirement[];
   inherited?: Requirement[];
   editable: boolean;
+  /** Attributes that cannot be required, such as hidden ones; they are shown muted */
+  disabledIds?: readonly string[];
   /** Columns between the attribute and the channels */
   extraColumns?: {
     header: string;
@@ -43,7 +46,7 @@ export const RequirementsEditor = ({
   }[];
   onChange: (requirements: Requirement[]) => void;
 }) => {
-  if (channels.length === 0)
+  if (channels.length === 0 && extraColumns.length === 0)
     return <span className={styles.muted}>{t('entities.noChannelsYet')}</span>;
   if (attributes.length === 0)
     return <span className={styles.muted}>{t('common.noAttributesYet')}</span>;
@@ -79,7 +82,9 @@ export const RequirementsEditor = ({
           ...members.map(attribute => (
             <TableRow key={attribute.id} className={styles.plainRow}>
               <TableCell>
-                <span className={styles.name}>
+                <span
+                  className={`${styles.name} ${disabledIds.includes(attribute.id) ? styles.muted : ''}`}
+                >
                   {attribute.label}
                   <span className={styles.code}>{attribute.code}</span>
                 </span>
@@ -101,7 +106,7 @@ export const RequirementsEditor = ({
                         channel: channel.label
                       })}
                       checked={locked || hasRequirement(value, key)}
-                      disabled={locked || !editable}
+                      disabled={locked || !editable || disabledIds.includes(attribute.id)}
                       onCheckedChange={() => onChange(toggleRequirement(value, key))}
                     />
                   </TableCell>

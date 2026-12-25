@@ -276,4 +276,47 @@ describe('additiveModel', () => {
     expect(mismatched).toEqual(['name']);
     expect(find(document.attributes, 'name')?.type).toBe('number');
   });
+
+  it('hides what upstream hides of the attributes a type gains, and leaves the others', () => {
+    const hiding = (hidden_attributes: string[], base = published) => ({
+      ...base,
+      entity_types: [{ ...type('product', ['basic', 'extra']), hidden_attributes }]
+    });
+    const hidden = (result: { document: ReturnType<typeof model> }) =>
+      find(result.document.entity_types, 'product')?.hidden_attributes ?? [];
+    expect(hidden(additiveModel(empty, hiding(['name']), null))).toEqual(['name']);
+    // Records here may use it already, or it was shown here on purpose
+    expect(hidden(additiveModel(published, hiding(['name']), null))).toEqual([]);
+    expect(hidden(additiveModel(hiding(['name']), hiding([]), null))).toEqual(['name']);
+
+    const wider = {
+      ...published,
+      attributes: [...published.attributes!, attribute('weight', ['extra'])]
+    };
+    expect(hidden(additiveModel(hiding(['name']), hiding(['weight'], wider), null))).toEqual([
+      'name',
+      'weight'
+    ]);
+  });
+
+  it('does not add variant levels along an attribute that is hidden here', () => {
+    const definition = {
+      entity_type: 'product',
+      family: 'default',
+      code: 'colours',
+      label: 'Colours',
+      levels: [{ axes: ['colour'], attributes: ['name'] }]
+    };
+    const mine = (code: string) => ({
+      ...published,
+      entity_types: [{ ...type('product', ['basic', 'extra']), hidden_attributes: [code] }]
+    });
+    const added = (code: string) =>
+      additiveModel(mine(code), { ...published, variant_definitions: [definition] }, null).document
+        .variant_definitions;
+    expect(added('colour')).toEqual([]);
+    expect(added('name')).toEqual([
+      { ...definition, levels: [{ axes: ['colour'], attributes: [] }] }
+    ]);
+  });
 });

@@ -15,6 +15,7 @@ import type {
   IdentifierTypeDb,
   NewEntityTypeDb,
   PrimaryIdentifierRow,
+  HiddenAttributeDb,
   TitleAttributeDb,
   QuickSearchFilter,
   QuickSearchRow
@@ -249,6 +250,30 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     `.catch(normalizePostgresError);
   }
 
+  async listHiddenAttributes(workspaceId: string) {
+    return await this.sql<HiddenAttributeDb[]>`
+      SELECT entity_type_id, attribute_id FROM entity_type_hidden_attribute
+      WHERE workspace_id = ${workspaceId} ORDER BY entity_type_id, attribute_id
+    `.catch(normalizePostgresError);
+  }
+
+  async setHiddenAttributes(
+    workspaceId: string,
+    entityTypeId: string,
+    attributeIds: readonly string[]
+  ) {
+    await this.sql`
+      DELETE FROM entity_type_hidden_attribute
+      WHERE workspace_id = ${workspaceId} AND entity_type_id = ${entityTypeId}
+    `.catch(normalizePostgresError);
+    for (const attributeId of new Set(attributeIds)) {
+      await this.sql`
+        INSERT INTO entity_type_hidden_attribute (workspace_id, entity_type_id, attribute_id)
+        VALUES (${workspaceId}, ${entityTypeId}, ${attributeId})
+      `.catch(normalizePostgresError);
+    }
+  }
+
   async listFamilies(workspaceId: string, entityTypeId?: string) {
     return await this.sql<FamilyDb[]>`
       SELECT * FROM family
@@ -473,7 +498,19 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         m.group_id IN (SELECT fg.group_id FROM family_group fg
           WHERE fg.workspace_id = e.workspace_id AND fg.family_id = e.family_id)
         OR m.group_id IN (SELECT tg.group_id FROM entity_type_group tg
-          WHERE tg.workspace_id = e.workspace_id AND tg.entity_type_id = e.entity_type_id)))`;
+          WHERE tg.workspace_id = e.workspace_id AND tg.entity_type_id = e.entity_type_id)))
+      AND NOT EXISTS (SELECT 1 FROM entity_type_hidden_attribute ha
+        WHERE ha.workspace_id = e.workspace_id AND ha.entity_type_id = e.entity_type_id
+          AND ha.attribute_id = ${attributeId})`;
+  }
+
+  /** That the entity type of the row's record does not hide the attribute of the row. */
+  private notHidden(row: ReturnType<typeof this.sql>) {
+    return this.sql`NOT EXISTS (SELECT 1 FROM entity he
+      JOIN entity_type_hidden_attribute ha ON ha.workspace_id = he.workspace_id
+        AND ha.entity_type_id = he.entity_type_id
+      WHERE he.workspace_id = ${row}.workspace_id AND he.id = ${row}.entity_id
+        AND ha.attribute_id = ${row}.attribute_id)`;
   }
 
   /**
@@ -703,7 +740,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id AND x.id ILIKE ${pattern})
         OR e.id IN (SELECT s.entity_id FROM search_value s
           WHERE s.workspace_id = ${workspaceId} AND s.entity_id = s.root_id
-            AND s.text ILIKE ${pattern}
+            AND s.text ILIKE ${pattern} AND ${this.notHidden(this.sql`s`)}
             ${this.reachFilter(filter, this.sql`s`, this.sql`s.entity_id`)})
       )`
       }
@@ -847,7 +884,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       LEFT JOIN entity_type_title_attribute ta ON ta.workspace_id = en.workspace_id
         AND ta.entity_type_id = en.entity_type_id AND ta.attribute_id = v.attribute_id
       WHERE v.workspace_id = ${workspaceId} AND v.state = 'active'
-        AND jsonb_typeof(v.value) = 'string'
+        AND jsonb_typeof(v.value) = 'string' AND ${this.notHidden(this.sql`v`)}
         AND v.entity_id IN ${this.sql([...ids])}
         ${reach}
       ORDER BY v.entity_id, (ta.attribute_id IS NOT NULL) DESC, a.key_attribute DESC,
@@ -899,6 +936,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         (SELECT s.entity_id, 'value', s.attribute_id, s.locale, s.text FROM search_value s
           JOIN attribute t ON t.workspace_id = s.workspace_id AND t.id = s.attribute_id
           WHERE s.workspace_id = ${workspaceId} AND s.text ILIKE ${pattern} AND NOT t.archived
+            AND ${this.notHidden(this.sql`s`)}
             ${this.reachFilter(filter, this.sql`s`, this.sql`s.entity_id`)}
           LIMIT ${QUICK_SEARCH_CANDIDATES})
         UNION ALL

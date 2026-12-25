@@ -685,6 +685,11 @@ The title of a record is its first text value, key attributes first. An entity t
 whose value then comes before the others: a text attribute that applies to the whole type, with or without
 locales and channels. It is set with `PUT .../entity-types/{id}/title-attribute`, also for the types of plugins.
 
+An entity type can hide attributes of its groups with `PUT .../entity-types/{id}/hidden-attributes`. Its records
+do not have them, in any family; stored values are kept as dormant values and return when the attribute is shown
+again. An attribute that is required, names or identifies the records, or is used in variant levels cannot be
+hidden, and neither can those of the types of plugins.
+
 ### Requirements, scope and dormant values
 
 Requirements say which attributes are required per channel. They are set on an entity type or a
@@ -693,8 +698,8 @@ tighten but not loosen. `.../families/{id}/effective` returns the attribute set 
 requirements. Attributes and groups have a scope (global, entity type, family or plugin): entity
 type scope is enforced, family scope warns, and local items are hidden from lists unless
 `include_local=true` is passed (search finds them) and can be promoted or demoted. Values can only
-be written for attributes of the entity's family; after a family change the others stay stored as
-dormant values. See `docs/data-model.md`.
+be written for attributes of the entity's family; after a family change, or when
+an attribute is hidden, the others stay stored as dormant values. See `docs/data-model.md`.
 
 ### Variants
 

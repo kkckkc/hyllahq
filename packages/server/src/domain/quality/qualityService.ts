@@ -14,7 +14,7 @@ import {
   scoreEntity
 } from '../completeness/completenessService';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
-import { effectiveAttributeIds } from '../entities/familyRules';
+import { attributeIdsOf } from '../entities/attributeSets';
 import { brokenRules } from '../validation/valueIssues';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { isOutdated } from '../values/valueService';
@@ -72,16 +72,6 @@ const share = (items: { attributeId: string; passed: boolean }[]): Verdict =>
         ]
       };
 
-const attributeSet = (context: CompletenessContext, entity: EntityDb) => {
-  const own = (links: { owner_id: string; group_id: string }[], id: string) =>
-    links.filter(link => link.owner_id === id).map(link => link.group_id);
-  return effectiveAttributeIds(
-    own(context.typeLinks, entity.entity_type_id),
-    own(context.familyLinks, entity.family_id),
-    context.memberships
-  );
-};
-
 const proseOf = (attribute: AttributeDb, value: unknown) =>
   findAttributeType(attribute.type)?.prose?.(value, attribute.config) ?? null;
 
@@ -107,7 +97,7 @@ export const evaluateEntity = async (
   if (criteria.length === 0) return { rows: [], unavailable: null };
 
   const { attributes, channels, enabled } = context.completeness;
-  const inSet = attributeSet(context.completeness, entity)
+  const inSet = attributeIdsOf(context.completeness, entity.entity_type_id, entity.family_id)
     .map(id => attributes.get(id))
     .filter(attribute => attribute !== undefined);
   const chain = await chainOf(db, workspaceId, entity);

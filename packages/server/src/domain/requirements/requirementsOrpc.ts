@@ -8,8 +8,8 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
+import { attributeIdsOf, loadAttributeSetModel } from '../entities/attributeSets';
 import {
-  effectiveAttributeIds,
   effectiveDocumentRequirements,
   effectiveRequirements,
   validateDocumentRequirements,
@@ -23,9 +23,6 @@ import type { DocumentRequirementKey, RequirementKey } from './db/requirementsDa
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(requirementsContract).$context<Context>().use(enforceAccess);
-
-const groupsOf = (links: { owner_id: string; group_id: string }[], ownerId: string) =>
-  links.filter(l => l.owner_id === ownerId).map(l => l.group_id);
 
 const keysOf = (rows: { channel: string; attribute_id: string }[]): RequirementKey[] =>
   rows.map(({ channel, attribute_id }) => ({ channel, attribute_id }));
@@ -57,16 +54,7 @@ export const loadAttributeSet = async (
   familyId: string | null,
   typeId: string
 ) => {
-  const [typeLinks, familyLinks, memberships] = await Promise.all([
-    db.entities.listEntityTypeGroups(workspace),
-    db.entities.listFamilyGroups(workspace),
-    db.attributes.listMemberships(workspace)
-  ]);
-  return effectiveAttributeIds(
-    groupsOf(typeLinks, typeId),
-    familyId === null ? [] : groupsOf(familyLinks, familyId),
-    memberships
-  );
+  return attributeIdsOf(await loadAttributeSetModel(db, workspace), typeId, familyId);
 };
 
 /** Validates and returns warnings; entity type scoped attributes of another type are refused. */

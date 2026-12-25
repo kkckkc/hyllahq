@@ -2,6 +2,7 @@ import type { Access } from '@hyllahq/api-types/permissions';
 import { compareForTitle } from '@hyllahq/api-types/titleAttribute';
 import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
 import { ORPCError } from '@orpc/server';
+import { attributeIdsOf, loadAttributeSetModel } from '../entities/attributeSets';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ValueReach } from '../workspace/recordAccess';
 import { DatabaseError } from '../../db/databaseError';
@@ -72,20 +73,12 @@ export const validateLevels = async (
   const family = await db.entities.getFamily(workspaceId, familyId);
   if (!family) throw new VariantError('Family not found', 'not_found');
 
-  const [attributes, memberships, typeGroups, familyGroups] = await Promise.all([
+  const [attributes, attributeSets] = await Promise.all([
     db.attributes.listAttributes(workspaceId, true),
-    db.attributes.listMemberships(workspaceId),
-    db.entities.listEntityTypeGroups(workspaceId),
-    db.entities.listFamilyGroups(workspaceId)
+    loadAttributeSetModel(db, workspaceId)
   ]);
   const byId = new Map(attributes.map(attribute => [attribute.id, attribute]));
-  const groups = new Set([
-    ...typeGroups.filter(link => link.owner_id === family.entity_type_id).map(l => l.group_id),
-    ...familyGroups.filter(link => link.owner_id === family.id).map(l => l.group_id)
-  ]);
-  const inFamily = new Set(
-    memberships.filter(m => groups.has(m.group_id)).map(m => m.attribute_id)
-  );
+  const inFamily = new Set(attributeIdsOf(attributeSets, family.entity_type_id, family.id));
 
   const seen = new Set<string>();
   for (const [index, level] of levels.entries()) {

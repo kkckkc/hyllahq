@@ -71,6 +71,11 @@ export const entities = {
   documentRole: 'Document',
   noDocumentRolesYet: 'No asset role takes documents yet.',
   documentRequiredIn: '{{role}} is required in {{channel}}',
+  shown: 'Shown',
+  isShown: '{{attribute}} is shown',
+  required: 'Required',
+  hideAttributesHint:
+    'Clear Shown for an attribute that records of this type should not have. Values they already have are kept, and return when the attribute is shown again.',
   isRequiredIn: '{{attribute}} is required in {{channel}}',
   level1: 'Level 1',
   sharedContent: 'Shared content',

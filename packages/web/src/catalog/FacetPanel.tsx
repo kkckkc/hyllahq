@@ -49,11 +49,11 @@ export const isFacetAttribute = (attribute: Attribute) => filterOfType(attribute
 
 /**
  * The attributes shown as facets: only active, filterable attributes belonging to a group that
- * the entity type or any of its families (or the selected family) uses.
+ * the entity type or any of its families (or the selected family) uses, unless the type hides them.
  */
 export const facetAttributesOf = (
   attributes: readonly Attribute[],
-  entityType: Pick<EntityType, 'id' | 'base_group_ids'>,
+  entityType: Pick<EntityType, 'id' | 'base_group_ids' | 'hidden_attribute_ids'>,
   families: readonly Pick<Family, 'id' | 'group_ids'>[],
   familyIds: readonly string[] = []
 ) => {
@@ -65,6 +65,7 @@ export const facetAttributesOf = (
   return attributes.filter(
     attribute =>
       !attribute.archived &&
+      !entityType.hidden_attribute_ids.includes(attribute.id) &&
       isFacetAttribute(attribute) &&
       (attribute.scope.kind !== 'entity_type' || attribute.scope.id === entityType.id) &&
       attribute.group_ids.some(id => groupIds.has(id))

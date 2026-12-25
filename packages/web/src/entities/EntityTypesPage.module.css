@@ -123,6 +123,12 @@
   color: var(--color-foreground-muted);
 }
 
+.shown {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .channelColumn {
   width: 1%;
   text-align: center;

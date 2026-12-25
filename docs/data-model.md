@@ -192,7 +192,12 @@ Requirements (#3), in `013_families_requirements.*.sql` and `server/src/domain/r
 Dormant values: `setValue` refuses an attribute outside the family of the entity. Changing the
 family deletes nothing; values for attributes outside the new family are hidden from `readValues`
 and the projection until the family changes back, or listed with `include_dormant=true` and
-`dormant: true`. Base attribute values never go dormant.
+`dormant: true`. Values of base attributes go dormant only when the entity type hides the attribute.
+
+Hidden attributes (#629), in `entity_type_hidden_attribute`: an entity type can leave out attributes
+of its base groups. They are left out of the attribute set of every family of the type, whichever
+group they come from, so their values are dormant until they are shown again. An attribute that is
+required, is the title attribute or primary identifier, or is in variant levels cannot be hidden.
 
 Deleting an entity (`deleteEntity`) removes its candidate and resolved values, external identifiers,
 category links and relations (either end) in one transaction. Change history is kept. It throws
@@ -214,8 +219,8 @@ Implementation (#84), in `005_entities.*.sql`:
   plugin added cannot be edited through the API.
 - A variant omits `family_id` to share its parent's family.
 - Changing the family is allowed. Values for attributes outside the new family stay as dormant
-  candidates and are not deleted, so the change can be undone. Base attribute values never go
-  dormant.
+  candidates and are not deleted, so the change can be undone. Base attribute values stay
+  active, unless the entity type hides the attribute.
 
 ## Values (#5, #10)
 

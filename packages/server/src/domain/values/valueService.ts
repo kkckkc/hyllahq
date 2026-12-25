@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { type AttributeDefinition, parseAttributeValue } from '../attributes/attributeValues';
 import type { DatabaseAdapter } from '../../db/database';
-import { effectiveAttributeIds } from '../entities/familyRules';
+import { attributeIdsOf, loadAttributeSetModel } from '../entities/attributeSets';
 import type {
   CandidateKey,
   CandidateState,
@@ -142,9 +142,9 @@ export const keyOf = (workspaceId: string, address: ValueAddress): CandidateKey 
 });
 
 /**
- * The attributes the family of an entity allows: its base groups and the groups of the family.
- * Values for other attributes stay stored but are dormant, which is how a family change keeps
- * them. Base attribute values never go dormant, since every family includes the base groups.
+ * The attributes the family of an entity allows: its base groups and the groups of the family,
+ * without those its type hides. Values for other attributes stay stored but are dormant, which is
+ * how a family change or hiding an attribute keeps them.
  */
 export const familyAttributeIds = async (
   db: DatabaseAdapter,
@@ -153,18 +153,11 @@ export const familyAttributeIds = async (
 ) => {
   const entity = await db.entities.getEntity(workspaceId, entityId);
   if (!entity) throw new ValueError('Entity not found');
-  const [typeLinks, familyLinks, memberships] = await Promise.all([
-    db.entities.listEntityTypeGroups(workspaceId),
-    db.entities.listFamilyGroups(workspaceId),
-    db.attributes.listMemberships(workspaceId)
-  ]);
-  const own = (links: { owner_id: string; group_id: string }[], id: string) =>
-    links.filter(l => l.owner_id === id).map(l => l.group_id);
   return new Set(
-    effectiveAttributeIds(
-      own(typeLinks, entity.entity_type_id),
-      own(familyLinks, entity.family_id),
-      memberships
+    attributeIdsOf(
+      await loadAttributeSetModel(db, workspaceId),
+      entity.entity_type_id,
+      entity.family_id
     )
   );
 };
@@ -329,16 +322,26 @@ export const rebuildProjection = async (
   return resolved;
 };
 
-/** Rebuilds the projection of every entity that holds or inherits a value of the attribute. */
+/**
+ * Rebuilds the projection of every entity that holds or inherits a value of one of the attributes,
+ * or only of those of an entity type.
+ */
 export const rebuildAttributeProjections = async (
   db: DatabaseAdapter,
   workspaceId: string,
-  attributeId: string
+  attributeIds: readonly string[],
+  entityTypeId?: string
 ) => {
   const ids = new Set<string>();
-  for (const holder of await db.values.listAttributeEntityIds(workspaceId, attributeId)) {
-    if (ids.has(holder)) continue;
-    for (const id of await subtree(db, workspaceId, holder)) ids.add(id);
+  for (const attributeId of attributeIds) {
+    for (const holder of await db.values.listAttributeEntityIds(workspaceId, attributeId)) {
+      if (ids.has(holder)) continue;
+      if (entityTypeId !== undefined) {
+        const entity = await db.entities.getEntity(workspaceId, holder);
+        if (entity?.entity_type_id !== entityTypeId) continue;
+      }
+      for (const id of await subtree(db, workspaceId, holder)) ids.add(id);
+    }
   }
   for (const id of ids) await rebuildProjection(db, workspaceId, id);
 };

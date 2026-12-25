@@ -108,7 +108,7 @@ const rebuildChangedPolicies = async (
     const now = effectivePolicy(attribute.sources, after.get(attribute.id) ?? []).sources;
     // Precedence decides what resolves, so what shows the attribute's values is rebuilt
     if (!isDeepStrictEqual(now, previous)) {
-      await rebuildAttributeProjections(db, workspace, attribute.id);
+      await rebuildAttributeProjections(db, workspace, [attribute.id]);
     }
   }
 };
@@ -490,7 +490,7 @@ const router = base.router({
         const after = await groupIdsOf(tx, input.workspace, input.id);
         if (!isDeepStrictEqual(new Set(before), new Set(after))) {
           // A membership change can make stored values dormant or active again.
-          await rebuildAttributeProjections(tx, input.workspace, input.id);
+          await rebuildAttributeProjections(tx, input.workspace, [input.id]);
         } else {
           await rebuildChangedPolicies(tx, input.workspace, policies);
         }
