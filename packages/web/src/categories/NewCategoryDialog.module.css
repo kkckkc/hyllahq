@@ -201,6 +201,13 @@ p.hint {
   background: var(--color-background-2);
 }
 
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+}
+
 .count {
   display: flex;
   align-items: baseline;

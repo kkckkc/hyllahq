@@ -2,11 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { criteriaWords } from '../criteria/criteriaWords';
 import { useCriteriaNames } from '../criteria/useCriteriaNames';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { rulePreviewQuery } from './categoryQueries';
+import { type RuleExceptions, rulePreviewQuery } from './categoryQueries';
 import { finishedRows, type RuleDraft, ruleOf } from './ruleDraft';
 
 /** What the rule matches now, the rule in words, and how many records each row matches alone. */
-export const useRulePreview = (draft: RuleDraft) => {
+export const useRulePreview = (draft: RuleDraft, exceptions?: RuleExceptions) => {
   const workspace = useWorkspaceId();
   const rule = ruleOf(draft);
   const rows = finishedRows(draft);
@@ -14,7 +14,8 @@ export const useRulePreview = (draft: RuleDraft) => {
     rulePreviewQuery(
       workspace,
       rule,
-      rows.map(one => one.criterion)
+      rows.map(one => one.criterion),
+      exceptions
     )
   );
   const words = criteriaWords(rule, useCriteriaNames(rule));

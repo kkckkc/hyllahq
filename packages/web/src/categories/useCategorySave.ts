@@ -10,8 +10,9 @@ export const useSave = <T>(mutationFn: () => Promise<T>, onDone: (result: T) => 
     onSuccess: async result => {
       await queryClient.invalidateQueries({ queryKey: ['categoryTrees'] });
       await queryClient.invalidateQueries({ queryKey: ['categories'] });
-      // Moving a category moves its records in the counts of those above it
-      await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
+      // Moving a category moves its records in the counts of those above it, and creating one can
+      // pin and exclude records, which show their categories and history
+      await queryClient.invalidateQueries({ queryKey: ['entities'] });
       onDone(result);
     },
     onError: setError
