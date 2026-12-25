@@ -1303,17 +1303,20 @@ describe('smart categories', () => {
       [{ role_id: 'viewer', catalogs: [], locales: ['en'], attribute_groups: [] }],
       now
     );
-    const preview = async (outdated_locale: string) =>
+    const preview = async (rule: object, conditions: object[] = []) =>
       (
         await call(
           'POST',
           `${base}/category-rule-preview`,
-          { rule: { entity_type_id: type!.id, outdated_locale } },
+          { rule: { entity_type_id: type!.id, ...rule }, conditions },
           member
         )
       ).status;
-    expect(await preview('en')).toBe(200);
-    expect(await preview('sv')).toBe(403);
+    const [en, sv] = [{ outdated_locale: 'en' }, { outdated_locale: 'sv' }];
+    expect(await preview(en, [en])).toBe(200);
+    expect(await preview(sv)).toBe(403);
+    expect(await preview({ any_of: [en, sv] })).toBe(403);
+    expect(await preview({}, [sv])).toBe(403);
   });
 
   it('refuses rules about categories or unknown types', async () => {
@@ -1599,6 +1602,81 @@ describe('smart categories', () => {
       total: 1,
       status_counts: { draft: 0, active: 1, archived: 0 },
       sample: [{ id: active, identifier: 'SP-1' }]
+    });
+  });
+
+  it('refuses criteria that mix all and any, and any of nothing or of several at once', async () => {
+    await createTree('master', 'master');
+    const [type] = await db.entities.listEntityTypes('default');
+    const about = { entity_type_id: type!.id };
+    for (const rule of [
+      { ...about, status: 'active', any_of: [{ status: 'draft' }] },
+      { ...about, any_of: [] },
+      { ...about, any_of: [{ status: 'draft', q: 'shoes' }] },
+      { ...about, any_of: [{ category_ids: ['x'] }] }
+    ]) {
+      expect((await smart('master', 'bad', rule)).status).toBe(400);
+    }
+  });
+
+  it('matches any of its criteria, and variants instead of the records above them', async () => {
+    await createTree('master', 'master');
+    const root = (await db.entities.getEntity('default', product))!;
+    const add = async (overrides: Partial<typeof root>) => {
+      const id = randomUUID();
+      await db.entities.createEntity({ ...root, id, ...overrides });
+      return id;
+    };
+    const active = await add({ status: 'active' });
+    const archived = await add({ status: 'archived' });
+    const variant = await add({ parent_id: product, status: 'active' });
+    const draftVariant = await add({ parent_id: product });
+    const about = { entity_type_id: root.entity_type_id };
+    const either = { any_of: [{ status: 'active' }, { status: 'archived' }] };
+    const create = async (code: string, rule: object) => {
+      const response = await smart('master', code, rule);
+      expect(response.status).toBe(201);
+      const category = (await response.json()) as { id: string; rule: unknown };
+      expect(category.rule).toEqual(rule);
+      return category.id;
+    };
+    const members = async (id: string, state = 'included') =>
+      (
+        (await (await call('GET', `${base}/categories/${id}/members?state=${state}`)).json()) as {
+          items: { entity: { id: string }; reason: string }[];
+        }
+      ).items
+        .map(item => `${item.entity.id} ${item.reason}`)
+        .toSorted();
+
+    const any = await create('any', { ...about, ...either });
+    expect(await members(any)).toEqual([`${active} rule`, `${archived} rule`].toSorted());
+
+    const variants = await create('variants', { ...about, applies_to: 'variants', ...either });
+    expect(await members(variants)).toEqual([`${variant} rule`]);
+    const place = (id: string) =>
+      call('POST', `${base}/entities/${id}/categories`, { category_id: variants });
+    // A record above the variants does not match the rule, so it is pinned
+    for (const id of [draftVariant, active]) expect((await place(id)).status).toBe(200);
+    expect(
+      (await call('DELETE', `${base}/entities/${variant}/categories/${variants}`)).status
+    ).toBe(200);
+    await reconcileWorkspace(db, 'default');
+    expect(await members(variants)).toEqual(
+      [`${draftVariant} pinned`, `${active} pinned`].toSorted()
+    );
+    expect(await members(variants, 'excluded')).toEqual([`${variant} excluded`]);
+
+    const response = await call('POST', `${base}/category-rule-preview`, {
+      rule: { ...about, applies_to: 'variants', ...either },
+      conditions: [{ status: 'draft' }, { status: 'archived' }, { status: 'active' }]
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      total: 1,
+      status_counts: { draft: 0, active: 1, archived: 0 },
+      condition_counts: [1, 0, 1],
+      sample: [{ id: variant }]
     });
   });
 

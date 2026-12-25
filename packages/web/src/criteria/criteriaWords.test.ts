@@ -25,6 +25,21 @@ describe('criteriaWords', () => {
     expect(words[2]).toContain('family a, family b');
   });
 
+  it('says when variants are meant, and that any of the criteria is enough', () => {
+    const any_of = [
+      { status: 'active' as const },
+      { locale: 'sv', attribute_filters: [{ attribute_id: 'a', values: ['red'] }] }
+    ];
+    const words = criteriaWords({ entity_type_id: 'p', applies_to: 'variants', any_of }, names);
+    expect(words).toHaveLength(2);
+    expect(words[0]).toMatch(/variants.*type p/i);
+    expect(words[1]).toMatch(/any of: status active or attribute a is red, .*locale sv/i);
+    // A single one reads like any other criterion
+    expect(criteriaWords({ entity_type_id: 'p', any_of: [any_of[0]!] }, names)).toEqual(
+      criteriaWords({ entity_type_id: 'p', status: 'active' }, names)
+    );
+  });
+
   it('names the other filters of the record list', () => {
     const words = criteriaWords(
       {

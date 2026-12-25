@@ -14,7 +14,7 @@ import type { Criteria, CriteriaNames } from './criteriaWords';
 /** How the ids and codes in the criteria read, once what they name is loaded. */
 export const useCriteriaNames = (criteria: Criteria): CriteriaNames => {
   const workspace = useWorkspaceId();
-  const { entity_type_id: entityTypeId, ...filter } = criteria;
+  const { entity_type_id: entityTypeId, applies_to, any_of = [], ...filter } = criteria;
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
   const families =
     useQuery({ ...familiesQuery(workspace, entityTypeId), enabled: entityTypeId !== '' }).data ??
@@ -32,11 +32,15 @@ export const useCriteriaNames = (criteria: Criteria): CriteriaNames => {
     queries: (criteria.category_ids ?? []).map(id => categoryQuery(workspace, id))
   }).flatMap(result => result.data ?? []);
   // The facet knows the titles of the records that a reference attribute refers to
-  const references = (criteria.attribute_filters ?? [])
+  const references = [criteria, ...any_of]
+    .flatMap(one => one.attribute_filters ?? [])
     .map(one => one.attribute_id)
     .filter(id => attributes.find(one => one.id === id)?.type === 'entity_reference');
   const titles = useQueries({
-    queries: references.map(id => entityFacetQuery(workspace, entityTypeId, filter, id))
+    // Facets are about records, which need not match what is asked of their variants
+    queries: references.map(id =>
+      entityFacetQuery(workspace, entityTypeId, applies_to === 'variants' ? {} : filter, id)
+    )
   });
   const attributeOf = (id: string) => attributes.find(attribute => attribute.id === id);
   const labelOf = (list: readonly { code: string; label: string }[]) => (code: string) =>

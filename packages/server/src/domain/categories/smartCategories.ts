@@ -13,13 +13,19 @@ export type MembershipContext = {
   changeSet?: ChangeSetHandle;
 };
 
+/** The search a rule stands for. */
+export const filterOfRule = ({ applies_to, ...criteria }: CategoryRule) => ({
+  ...criteria,
+  ...(applies_to === 'variants' ? { level: 'variant' as const } : {})
+});
+
 /**
  * The records a rule matches now, whoever asks: the membership of a category is the same for all.
  * None when the type has stopped being one that can be categorized since the rule was made.
  */
 export const ruleMatches = async (db: DatabaseAdapter, workspace: string, rule: CategoryRule) =>
   (await isCategorizable(db, workspace, rule.entity_type_id))
-    ? await db.entities.searchEntityIds(workspace, rule)
+    ? await db.entities.searchEntityIds(workspace, filterOfRule(rule))
     : [];
 
 /** Whether a rule matches one record now. */
@@ -30,7 +36,8 @@ export const matchesRule = async (
   entityId: string
 ) =>
   (await isCategorizable(db, workspace, rule.entity_type_id)) &&
-  (await db.entities.searchEntityIds(workspace, { ...rule, ids: [entityId] })).length > 0;
+  (await db.entities.searchEntityIds(workspace, { ...filterOfRule(rule), ids: [entityId] }))
+    .length > 0;
 
 /** Why a record is in a category. */
 export const reasonOf = (category: CategoryDb, override: OverrideKind | null): CategoryReason =>

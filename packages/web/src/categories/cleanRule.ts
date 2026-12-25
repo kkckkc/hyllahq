@@ -1,11 +1,11 @@
-import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
+import type { CategoryCriteria } from '@hyllahq/api-types/categoriesContract';
 import { isSearchable } from '@hyllahq/api-types/entitiesContract';
 
-const isGiven = (filter: NonNullable<CategoryRule['attribute_filters']>[number]) =>
+const isGiven = (filter: NonNullable<CategoryCriteria['attribute_filters']>[number]) =>
   (filter.values?.length ?? 0) > 0 || Boolean(filter.min) || Boolean(filter.max);
 
 /** Completeness narrows only by a limit, for a channel and a locale, which is '' when it has none. */
-const completenessOf = (rule: CategoryRule): Partial<CategoryRule> =>
+const completenessOf = (rule: CategoryCriteria): Partial<CategoryCriteria> =>
   rule.completeness_channel !== undefined &&
   rule.completeness_locale !== undefined &&
   (rule.completeness_min !== undefined || rule.completeness_max !== undefined)
@@ -18,7 +18,7 @@ const completenessOf = (rule: CategoryRule): Partial<CategoryRule> =>
       };
 
 /** A signal narrows only by what fits its kind; how it sorts says nothing about what matches. */
-const signalOf = (rule: CategoryRule): Partial<CategoryRule> => {
+const signalOf = (rule: CategoryCriteria): Partial<CategoryCriteria> => {
   const listing = rule.signal_kind === 'listing_status';
   const statuses = listing && rule.signal_statuses?.length ? rule.signal_statuses : undefined;
   const min = listing ? undefined : rule.signal_min;
@@ -39,7 +39,7 @@ const signalOf = (rule: CategoryRule): Partial<CategoryRule> => {
 };
 
 /** Drops what is left empty, so that a rule holds only what narrows it. */
-export const cleanRule = (rule: CategoryRule): CategoryRule => ({
+export const cleanRule = <C extends CategoryCriteria>(rule: C): C => ({
   ...rule,
   status: rule.status || undefined,
   family_ids: rule.family_ids?.length ? rule.family_ids : undefined,

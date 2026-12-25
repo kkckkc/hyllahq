@@ -444,6 +444,10 @@ for (const { driver, create, skip } of databases) {
           .toSorted();
       expect(await outdated()).toEqual([own, inherited].toSorted());
       expect(await outdated({ outdated_locale: 'de' })).toEqual([]);
+      // The lowest variants, also when it is one above them that has the translation
+      expect(await outdated({ level: 'variant' })).toEqual([deep]);
+      const child = await record(own);
+      expect(await outdated({ level: 'variant' })).toEqual([deep, child].toSorted());
 
       // A reader limited to a catalog sees only the translations of its records
       await db.catalogs.createCatalog({
@@ -455,6 +459,223 @@ for (const { driver, create, skip } of databases) {
       await db.catalogs.addToCatalog('default', inherited, 'shop', now);
       expect(await outdated({ value_reach: [{ catalogs: ['shop'] }] })).toEqual([inherited]);
       expect(await outdated({ value_reach: [{ locales: ['en'] }] })).toEqual([]);
+    });
+
+    it('matches any of several criteria, and variants by the values they show', async () => {
+      const { entityType, family } = await typeWithFamily();
+      const group = randomUUID();
+      await db.attributes.createGroup({
+        id: group,
+        workspace_id: 'default',
+        code: 'basics',
+        label: 'Basics',
+        sources: null,
+        scope_kind: 'global',
+        scope_id: null,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      await db.entities.setEntityTypeGroups('default', entityType.id, [group]);
+      const attribute = async (code: string) => {
+        const id = randomUUID();
+        await db.attributes.createAttribute({
+          id,
+          workspace_id: 'default',
+          code,
+          label: code,
+          description: '',
+          type: 'text',
+          config: {},
+          localizable: true,
+          scopable: true,
+          key_attribute: false,
+          overridable: true,
+          sources: null,
+          scope_kind: 'global',
+          scope_id: null,
+          archived: false,
+          sort_order: 0,
+          created_at: now,
+          updated_at: now
+        });
+        await db.attributes.setAttributeGroups('default', id, [group]);
+        return id;
+      };
+      const colour = await attribute('colour');
+      const names = new Map<string, string>();
+      const record = async (
+        name: string,
+        parent: { id: string; root: string } | null = null,
+        overrides: Partial<EntityDb> = {}
+      ) => {
+        const entity = newEntity(entityType.id, family.id, {
+          parent_id: parent?.id ?? null,
+          ...overrides
+        });
+        await db.entities.createEntity(entity);
+        names.set(entity.id, name);
+        return { id: entity.id, root: parent?.root ?? entity.id };
+      };
+      type Held = { value: string; locale?: string; channel?: string };
+      const hold = (at: { id: string; root: string }, ...values: Held[]) =>
+        db.values.replaceSearchValues(
+          'default',
+          at.id,
+          at.root,
+          values.map(({ value, locale = '', channel = '' }) => ({
+            attribute_id: colour,
+            locale,
+            catalog: '',
+            channel,
+            value_key: value,
+            text: value,
+            number: null
+          }))
+        );
+      const shirt = await record('shirt');
+      const slim = await record('slim', shirt);
+      const slimSmall = await record('slim small', slim, { status: 'active' });
+      const slimLarge = await record('slim large', slim);
+      const loose = await record('loose', shirt);
+      const alone = await record('alone', null, { status: 'active' });
+      await hold(shirt, { value: 'red' });
+      // Nearer values are read instead: for everyone, and for one locale or channel only
+      await hold(slimLarge, { value: 'blue' });
+      await hold(loose, { value: 'grey', locale: 'sv' }, { value: 'pink', channel: 'web' });
+      await hold(alone, { value: 'red' });
+
+      const find = async (filter: Partial<EntitySearchFilter>) => {
+        const asked = { entity_type_id: entityType.id, ...filter };
+        const { items, total } = await db.entities.searchEntities('default', {
+          ...asked,
+          limit: 50,
+          offset: 0
+        });
+        const found = items.map(item => item.entity.id).toSorted();
+        expect(await db.entities.searchEntityIds('default', asked)).toEqual(found);
+        expect(total).toBe(found.length);
+        return found.map(id => names.get(id)).toSorted();
+      };
+      const is = (...values: string[]) => ({
+        attribute_filters: [{ attribute_id: colour, values }]
+      });
+      const variant = { level: 'variant' as const };
+
+      // Only the lowest level, and never a record without variants
+      expect(await find(variant)).toEqual(['loose', 'slim large', 'slim small']);
+      expect(await find({ ...variant, ids: [slim.id, slimSmall.id] })).toEqual(['slim small']);
+      expect(await find({ ...variant, status: 'active' })).toEqual(['slim small']);
+
+      expect(await find(is('red'))).toEqual(['alone', 'shirt']);
+      expect(await find({ ...variant, ...is('red') })).toEqual(['loose', 'slim small']);
+      expect(await find({ ...variant, ...is('blue') })).toEqual(['slim large']);
+      expect(await find({ ...variant, ...is('red'), locale: 'en' })).toEqual([
+        'loose',
+        'slim small'
+      ]);
+      expect(await find({ ...variant, ...is('red'), locale: 'sv' })).toEqual(['slim small']);
+      expect(await find({ ...variant, q: 'red' })).toEqual(['loose', 'slim small']);
+      expect(await find({ ...variant, q: 'blue' })).toEqual(['slim large']);
+      expect(await find({ ...variant, q: slimLarge.id })).toEqual(['slim large']);
+      expect(await find({ q: 'blue' })).toEqual([]);
+
+      await db.locales.createChannel({
+        workspace_id: 'default',
+        code: 'web',
+        label: 'Web',
+        locale_codes: [],
+        catalog_code: null,
+        category_trees: [],
+        syndication_level: null,
+        currency_codes: [],
+        attribute_mappings: [],
+        templates: [],
+        created_at: now
+      });
+      expect(await find({ ...variant, ...is('red'), channel: 'web' })).toEqual(['slim small']);
+      expect(await find({ ...variant, ...is('pink'), channel: 'web' })).toEqual(['loose']);
+
+      // Identifiers, completeness and signals are the variant's own
+      await db.externalIdentifiers.add({
+        workspace_id: 'default',
+        system: 'erp',
+        id: 'LOOSE-1',
+        entity_id: loose.id,
+        created_at: now
+      });
+      expect(await find({ ...variant, identifier_system: 'erp' })).toEqual(['loose']);
+      expect(await find({ identifier_system: 'erp' })).toEqual(['shirt']);
+      for (const { id } of [shirt, slimSmall]) {
+        await db.completeness.replaceForEntity('default', id, [
+          { channel: 'web', locale: 'sv', required: 2, filled: 1, missing: [] }
+        ]);
+      }
+      const incomplete = {
+        completeness_channel: 'web',
+        completeness_locale: 'sv',
+        completeness_max: 99
+      };
+      expect(await find({ ...variant, ...incomplete })).toEqual(['slim small']);
+      const rated = (entity_id: string, value_number: number) => ({
+        workspace_id: 'default',
+        entity_id,
+        channel_code: 'web',
+        locale: '',
+        kind: 'rating' as const,
+        date: '2026-01-01',
+        value_number,
+        value_text: null,
+        received_at: now
+      });
+      await db.signals.upsertSignals([rated(shirt.id, 1), rated(slimSmall.id, 2)]);
+      const poor = { signal_channel: 'web', signal_kind: 'rating' as const, signal_max: 3 };
+      expect(await find({ ...variant, ...poor })).toEqual(['slim small']);
+      expect(await find(poor)).toEqual(['shirt']);
+
+      // Any of several, next to what must always match
+      expect(await find({ any_of: [{ status: 'active' }, poor] })).toEqual(['alone', 'shirt']);
+      expect(await find({ any_of: [{ status: 'active' }, poor], status: 'draft' })).toEqual([
+        'shirt'
+      ]);
+      expect(await find({ any_of: [{ status: 'archived' }] })).toEqual([]);
+      expect(await find({ ...variant, any_of: [is('blue'), { status: 'active' }] })).toEqual([
+        'slim large',
+        'slim small'
+      ]);
+      const counted = await db.entities.countFacets(
+        'default',
+        { entity_type_id: entityType.id, ...variant, any_of: [is('blue'), { status: 'active' }] },
+        ['status']
+      );
+      expect(counted['status']!.toSorted((a, b) => a.value.localeCompare(b.value))).toEqual([
+        { value: 'active', count: 1 },
+        { value: 'draft', count: 1 }
+      ]);
+
+      // What the user may see holds in each of them
+      const any = { any_of: [is('red'), is('blue')] };
+      expect(await find({ ...any, value_reach: [] })).toEqual([]);
+      expect(await find({ ...any, value_reach: [{ attributes: [colour] }] })).toEqual([
+        'alone',
+        'shirt'
+      ]);
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code: 'shop',
+        label: 'Shop',
+        created_at: now
+      });
+      await db.catalogs.addToCatalog('default', slim.id, 'shop', now);
+      expect(await find({ ...any, in_catalogs: ['shop'] })).toEqual(['shirt']);
+      expect(await find({ ...variant, ...any, in_catalogs: ['shop'] })).toEqual([
+        'slim large',
+        'slim small'
+      ]);
+      expect(await find({ ...variant, any_of: [{ catalog: 'shop' }, poor] })).toEqual([
+        'slim large',
+        'slim small'
+      ]);
     });
 
     it('round-trips entity types and families', async () => {
