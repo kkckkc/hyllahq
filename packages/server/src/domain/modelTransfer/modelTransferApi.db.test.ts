@@ -927,6 +927,33 @@ describe('copying the model between workspaces', () => {
     expect({ ...after, attributes: after.attributes!.filter(a => !a.archived) }).toEqual(model);
   });
 
+  it('takes over another order of the groups of a type', async () => {
+    const groups = [
+      await post('default', '/attribute-groups', { code: 'first', label: 'First' }),
+      await post('default', '/attribute-groups', { code: 'second', label: 'Second' })
+    ];
+    const type = await post('default', '/entity-types', {
+      code: 'item',
+      label: 'Item',
+      base_group_ids: groups.map(({ id }) => id)
+    });
+    await apply('target', await exportOf('default'));
+
+    await send('PATCH', `/workspaces/default/entity-types/${type.id}`, {
+      base_group_ids: groups.map(({ id }) => id).reverse()
+    });
+    const model = await exportOf('default');
+    expect((await preview('target', model)).changes).toMatchObject([
+      { section: 'entity_types', key: 'item', action: 'change' }
+    ]);
+    await apply('target', model);
+    const after = await exportOf('target');
+    expect(after.entity_types?.find(({ code }) => code === 'item')?.base_groups).toEqual([
+      'second',
+      'first'
+    ]);
+  });
+
   it('migrates variant levels that records use', async () => {
     const { type, family, colour, group } = await buildModel('default');
     const size = await post('default', '/attributes', {

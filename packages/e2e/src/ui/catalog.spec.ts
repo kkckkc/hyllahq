@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { createReadinessEvaluator } from '../../../server/src/domain/readiness/readinessEvaluator';
 import { e2eEnv } from '../support/env';
@@ -12,6 +12,30 @@ const evaluateReadiness = async () => {
   } finally {
     await db.core.close();
   }
+};
+
+const filtersPopup = (page: Page) => page.getByRole('dialog', { name: 'Filters', exact: true });
+const filtersSidebar = (page: Page) =>
+  page.getByRole('complementary', { name: 'Filters', exact: true });
+/** The button counts the filters that are set after its name. */
+const filtersButton = (page: Page) => page.getByRole('button', { name: /^Filters ?\d*$/ });
+
+const openFilters = async (page: Page) => {
+  const popup = filtersPopup(page);
+  // Opened again while it still closes, it would keep what was folded out
+  await expect(popup).toHaveCount(0);
+  await filtersButton(page).click();
+  await expect(popup).toBeVisible();
+  return popup;
+};
+
+const saveView = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Save view' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Save view' });
+  await dialog.getByRole('textbox').fill(name);
+  await dialog.getByRole('button', { name: /save|create/i }).click();
+  await expect(dialog).toHaveCount(0);
 };
 
 test.beforeEach(async ({ page }) => {
@@ -45,7 +69,7 @@ test('filters on status', async ({ page }) => {
 });
 
 test('narrows the list by facets and keeps them in a saved view', async ({ page }) => {
-  const filters = page.getByRole('region', { name: 'Filters' });
+  const filters = await openFilters(page);
   // Attributes are added to the panel from a list
   await filters.getByRole('button', { name: 'Customize filters' }).click();
   const customize = page.getByRole('region', { name: 'Customize filters' });
@@ -61,15 +85,9 @@ test('narrows the list by facets and keeps them in a saved view', async ({ page 
   // The other colours stay choosable
   await expect(filters.getByRole('checkbox', { name: 'Blue' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'More actions' }).click();
-  await page.getByRole('menuitem', { name: 'Save view' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('textbox').fill('Red things');
-  await dialog.getByRole('button', { name: /save|create/i }).click();
-  await page
-    .getByRole('region', { name: 'Filters' })
-    .getByRole('button', { name: 'Clear all' })
-    .click();
+  await saveView(page, 'Red things');
+  await openFilters(page);
+  await filters.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
   await page.getByRole('button', { name: /^Red things/ }).click();
   await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toHaveCount(0);
@@ -89,11 +107,14 @@ test('narrows the list to records that are not ready and keeps it in a view', as
   try {
     await evaluateReadiness();
 
-    const filters = page.getByRole('region', { name: 'Filters', exact: true });
+    const filters = await openFilters(page);
     await filters.getByRole('button', { name: 'Readiness' }).first().click();
     await expect(filters.getByText('Pick a channel above to filter on readiness')).toBeVisible();
     await page.getByRole('combobox', { name: 'Channel' }).click();
     await page.getByRole('option', { name: 'Web shop', exact: true }).click();
+    // Going to the header closed the popup
+    await openFilters(page);
+    await filters.getByRole('button', { name: 'Readiness' }).first().click();
     await filters.getByRole('button', { name: 'Ready', exact: true }).click();
     await expect(page).toHaveURL(/readiness=ready/);
     await expect(backpack).toHaveCount(0);
@@ -101,14 +122,11 @@ test('narrows the list to records that are not ready and keeps it in a view', as
     await expect(page).toHaveURL(/readiness=not_ready/);
     await expect(backpack).toBeVisible();
 
-    await page.getByRole('button', { name: 'More actions' }).click();
-    await page.getByRole('menuitem', { name: 'Save view' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('textbox').fill('To fix');
-    await dialog.getByRole('button', { name: /save|create/i }).click();
+    await saveView(page, 'To fix');
     await page.getByRole('button', { name: /^Remove filter Not ready: Web shop/ }).click();
     await expect(page).not.toHaveURL(/readiness=/);
-    await page.getByRole('button', { name: /^To fix/ }).click();
+    await openFilters(page);
+    await filters.getByRole('button', { name: /^To fix/ }).click();
     await expect(page).toHaveURL(/readiness=not_ready/);
     await expect(backpack).toBeVisible();
   } finally {
@@ -122,13 +140,65 @@ test('narrows the list to records that are not ready and keeps it in a view', as
   }
 });
 
-test('hides the filters into a button and shows them again', async ({ page }) => {
-  const filters = page.getByRole('region', { name: 'Filters' });
-  await expect(filters).toBeVisible();
-  await filters.getByRole('button', { name: 'Hide filters' }).click();
-  await expect(filters).toHaveCount(0);
-  await page.getByRole('button', { name: 'Filters' }).click();
-  await expect(filters).toBeVisible();
+test('opens the filters in a popup that can be docked as a sidebar', async ({ page }) => {
+  const popup = filtersPopup(page);
+  const sidebar = filtersSidebar(page);
+  await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
+  await expect(sidebar).toHaveCount(0);
+  await openFilters(page);
+  await popup.getByRole('button', { name: 'Dock filters as a sidebar' }).click();
+  await expect(sidebar).toBeVisible();
+  await expect(popup).toHaveCount(0);
+  await expect(filtersButton(page)).toHaveCount(0);
+  // The keyboard goes on from the button that takes the place of the one pressed
+  const hide = sidebar.getByRole('button', { name: 'Hide filters' });
+  await expect(hide).toBeFocused();
+
+  await page.reload();
+  await expect(sidebar).toBeVisible();
+  await expect(hide).not.toBeFocused();
+  await hide.click();
+  await expect(sidebar).toHaveCount(0);
+  await expect(filtersButton(page)).toBeFocused();
+  await openFilters(page);
+});
+
+test('applies what was typed in a filter when the popup closes', async ({ page }) => {
+  await page.getByRole('combobox', { name: 'Channel' }).click();
+  await page.getByRole('option', { name: 'Web shop', exact: true }).click();
+  const popup = await openFilters(page);
+  const atLeast = popup.getByRole('textbox', { name: /complete/i });
+  await atLeast.fill('10');
+  await page.keyboard.press('Escape');
+  await expect(popup).toHaveCount(0);
+  await expect(page).toHaveURL(/completenessMin=10/);
+
+  await openFilters(page);
+  await atLeast.fill('20');
+  await page.getByRole('heading', { name: 'Product', exact: true }).click();
+  await expect(popup).toHaveCount(0);
+  await expect(page).toHaveURL(/completenessMin=20/);
+});
+
+test('opens and renames a saved view from the popup', async ({ page }) => {
+  await page
+    .getByRole('tablist', { name: 'Status' })
+    .getByRole('tab', { name: /archived/i })
+    .click();
+  await expect(page).toHaveURL(/status=archived/);
+  await saveView(page, 'Popup view');
+  const popup = await openFilters(page);
+  await popup.getByRole('button', { name: 'Clear filters' }).click();
+  await popup.getByRole('button', { name: /^Popup view/ }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Rename or share' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rename or share' });
+  await dialog.getByRole('textbox').fill('Renamed view');
+  await dialog.getByRole('button', { name: /save/i }).click();
+  await expect(dialog).toHaveCount(0);
+  // The popup is still there under the dialog, and closes when a view is opened
+  await popup.getByRole('button', { name: /^Renamed view/ }).click();
+  await expect(popup).toHaveCount(0);
+  await expect(page).toHaveURL(/view=/);
 });
 
 test('only shows facets for attributes in use by the entity type families', async ({ page }) => {
@@ -136,7 +206,7 @@ test('only shows facets for attributes in use by the entity type families', asyn
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Brand', exact: true })
     .click();
-  const filters = page.getByRole('region', { name: 'Filters' });
+  const filters = await openFilters(page);
   await filters.getByRole('button', { name: 'Customize filters' }).click();
   const customize = page.getByRole('region', { name: 'Customize filters' });
   await expect(
@@ -152,7 +222,7 @@ test('only shows facets for attributes in use by the entity type families', asyn
 });
 
 test('remembers which filters are shown and resets them', async ({ page }) => {
-  const filters = page.getByRole('region', { name: 'Filters', exact: true });
+  const filters = await openFilters(page);
   const customize = page.getByRole('region', { name: 'Customize filters' });
   const category = filters
     .getByRole('region')
@@ -163,7 +233,7 @@ test('remembers which filters are shown and resets them', async ({ page }) => {
   await customize.getByRole('checkbox', { name: 'Category' }).click();
   await expect(customize.getByRole('checkbox', { name: 'Category' })).not.toBeChecked();
   await page.reload();
-  await expect(filters).toBeVisible();
+  await openFilters(page);
   await expect(category).toHaveCount(0);
 
   await filters.getByRole('button', { name: 'Customize filters' }).click();
@@ -176,7 +246,7 @@ test('remembers which filters are shown and resets them', async ({ page }) => {
 test('shows a hidden filter while it narrows the list, and clears it when hidden', async ({
   page
 }) => {
-  const filters = page.getByRole('region', { name: 'Filters', exact: true });
+  const filters = await openFilters(page);
   const family = filters.getByRole('region', { name: 'Family', exact: true });
   await family.locator('button[aria-pressed]').first().click();
   await expect(page).toHaveURL(/families=/);
@@ -188,19 +258,34 @@ test('shows a hidden filter while it narrows the list, and clears it when hidden
   await expect(family).toHaveCount(0);
   await expect(page).not.toHaveURL(/families=/);
   await page.goto(narrowed);
+  await openFilters(page);
   await expect(family).toBeVisible();
 });
 
-test('hides the filters of one record type only', async ({ page }) => {
+test('docks the filters of one record type only', async ({ page }) => {
   const navigation = page.getByRole('navigation', { name: 'Main' });
-  const filters = page.getByRole('region', { name: 'Filters', exact: true });
-  await filters.getByRole('button', { name: 'Hide filters' }).click();
-  await expect(filters).toHaveCount(0);
+  const sidebar = filtersSidebar(page);
+  const popup = await openFilters(page);
+  await popup.getByRole('button', { name: 'Dock filters as a sidebar' }).click();
+  await expect(sidebar).toBeVisible();
   await navigation.getByRole('link', { name: 'Brand', exact: true }).click();
-  await expect(filters).toBeVisible();
+  await expect(filtersButton(page)).toBeVisible();
+  await expect(sidebar).toHaveCount(0);
   await navigation.getByRole('link', { name: 'Product', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
-  await expect(filters).toHaveCount(0);
+  await expect(sidebar).toBeVisible();
+});
+
+test('docks the filters of the asset library', async ({ page }) => {
+  const sidebar = filtersSidebar(page);
+  await page.goto('/default/assets');
+  const popup = await openFilters(page);
+  await popup.getByRole('button', { name: 'Dock filters as a sidebar' }).click();
+  await expect(sidebar.getByRole('combobox', { name: 'Usage rights' })).toBeVisible();
+  await page.reload();
+  await expect(sidebar).toBeVisible();
+  await sidebar.getByRole('button', { name: 'Hide filters' }).click();
+  await expect(filtersButton(page)).toBeFocused();
+  await expect(sidebar).toHaveCount(0);
 });
 
 test('previews bulk find and replace with the channel chosen in the header', async ({ page }) => {

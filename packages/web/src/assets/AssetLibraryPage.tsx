@@ -13,7 +13,7 @@ import {
   ComboboxContent,
   ComboboxItem
 } from '@hyllahq/components/Combobox';
-import { CloseIcon, FilterIcon, MoreIcon, PlusIcon, SidebarIcon } from '@hyllahq/components/icons';
+import { CloseIcon, MoreIcon, PlusIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
 import {
   Menu,
@@ -22,7 +22,6 @@ import {
   MenuItem,
   MenuTrigger
 } from '@hyllahq/components/Menu';
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@hyllahq/components/Popover';
 import { SegmentedControl } from '@hyllahq/components/SegmentedControl';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useToast } from '@hyllahq/components/Toast';
@@ -32,6 +31,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCanSomewhere } from '../auth/workspaceAccess';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
+import { FiltersButton, FiltersSidebar, useDockableFilters } from '../lib/DockableFilters';
+import { readStored } from '../lib/stored';
 import { PageBar } from '../routes/PageBar';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -157,6 +158,9 @@ const SORTS: { value: AssetSort; label: string }[] = [
     }
   }
 ];
+
+/** The library starts with its filters in the popup. */
+const readDocked = (key: string) => readStored(key) === true;
 
 const Glyph = ({ size, children }: { size: number; children: ReactNode }) => (
   <svg
@@ -661,8 +665,7 @@ export const AssetLibraryPage = ({
   const suggestTags = useSuggestTagsMany();
   const [confirmingBulk, setConfirmingBulk] = useState(false);
   const [bulkLinking, setBulkLinking] = useState(false);
-  const [filtersDocked, setFiltersDocked] = useState(false);
-  const [filtersPopup, setFiltersPopup] = useState(false);
+  const filters = useDockableFilters(`hyllahq.assets.filtersDocked.${workspace}`, readDocked);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [progress, setProgress] = useState<{
     done: number;
@@ -772,7 +775,7 @@ export const AssetLibraryPage = ({
   const tagNames = (tags.data ?? []).map(tag => tag.tag);
 
   const filterFields = (
-    <>
+    <div className={styles.filterFields}>
       <fieldset className={styles.kinds}>
         <legend className={styles.visuallyHidden}>{t('assets.cleanUp')}</legend>
         <button
@@ -890,47 +893,22 @@ export const AssetLibraryPage = ({
           </SelectContent>
         </Select>
       </div>
-    </>
+    </div>
   );
 
   return (
     <div className={styles.page}>
       <PageBar
         start={
-          !filtersDocked && (
-            <Popover open={filtersPopup} onOpenChange={setFiltersPopup}>
-              <PopoverTrigger render={<Button variant="outline" tone="neutral" />}>
-                <FilterIcon />
-                {t('catalog.filters')}
-                {filterCount > 0 && <span className={styles.badge}>{filterCount}</span>}
-              </PopoverTrigger>
-              <PopoverContent size="lg" align="start" className={styles.popup}>
-                <div className={styles.popupHead}>
-                  <PopoverTitle>{t('catalog.filters')}</PopoverTitle>
-                  <button
-                    type="button"
-                    className={styles.clearFilters}
-                    disabled={!filtered}
-                    onClick={clearFilters}
-                  >
-                    {t('common.clearFilters')}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.dock}
-                    aria-label={t('assets.dockFilters')}
-                    title={t('assets.dockFilters')}
-                    onClick={() => {
-                      setFiltersPopup(false);
-                      setFiltersDocked(true);
-                    }}
-                  >
-                    <SidebarIcon />
-                  </button>
-                </div>
-                {filterFields}
-              </PopoverContent>
-            </Popover>
+          !filters.docked && (
+            <FiltersButton
+              filters={filters}
+              count={filterCount}
+              canClear={filtered}
+              onClear={clearFilters}
+            >
+              {filterFields}
+            </FiltersButton>
           )
         }
         search={
@@ -961,29 +939,15 @@ export const AssetLibraryPage = ({
         )}
       </PageBar>
       <div className={styles.columns}>
-        {filtersDocked && (
-          <aside aria-label={t('catalog.filters')} className={styles.side}>
-            <div className={styles.sideHead}>
-              <span className={styles.sideTitle}>{t('catalog.filters')}</span>
-              <button
-                type="button"
-                className={styles.clearFilters}
-                disabled={!filtered}
-                onClick={clearFilters}
-              >
-                {t('common.clearFilters')}
-              </button>
-              <button
-                type="button"
-                className={styles.hide}
-                aria-label={t('catalog.hideFilters')}
-                onClick={() => setFiltersDocked(false)}
-              >
-                <CloseIcon />
-              </button>
-            </div>
+        {filters.docked && (
+          <FiltersSidebar
+            filters={filters}
+            canClear={filtered}
+            onClear={clearFilters}
+            className={styles.side}
+          >
             {filterFields}
-          </aside>
+          </FiltersSidebar>
         )}
         <div className={styles.main}>
           <div className={styles.header}>

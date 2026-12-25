@@ -77,6 +77,10 @@ const groupIdsByOwner = (links: GroupLinkDb[]) => {
   return map;
 };
 
+/** Whether the groups are others than before; another order of the same ones is no such change. */
+const hasOtherGroups = (before: string[], after: string[]) =>
+  new Set(before).symmetricDifference(new Set(after)).size > 0;
+
 const toIdentifierType = ({ code, label, format }: IdentifierTypeDb): IdentifierType => ({
   code,
   label,
@@ -484,6 +488,8 @@ const router = base.router({
             current.id
           ) ?? [];
         const before = await typeGroups();
+        const regrouped =
+          input.base_group_ids !== undefined && hasOtherGroups(before, input.base_group_ids);
         await tx.entities.updateEntityType({
           id: current.id,
           workspace_id: input.workspace,
@@ -497,13 +503,13 @@ const router = base.router({
         if (input.base_group_ids !== undefined) {
           await tx.entities.setEntityTypeGroups(input.workspace, current.id, input.base_group_ids);
           // Which attributes a record has decides what is required of it and sent
-          await markReadinessStale(tx, input.workspace);
+          if (regrouped) await markReadinessStale(tx, input.workspace);
         }
         const updated = found(
           await tx.entities.getEntityType(input.workspace, current.id),
           'Entity type not found'
         );
-        if (input.base_group_ids !== undefined) {
+        if (regrouped) {
           await pruneHiddenAttributes(tx, { ...audit, changeSet }, { entityType: updated });
           for (const family of await tx.entities.listFamilies(workspace, updated.id)) {
             await pruneHiddenAttributes(
@@ -787,6 +793,8 @@ const router = base.router({
         await tx.entities.updateFamily(updated);
         if (input.group_ids !== undefined) {
           await tx.entities.setFamilyGroups(input.workspace, current.id, input.group_ids);
+        }
+        if (input.group_ids !== undefined && hasOtherGroups(before, input.group_ids)) {
           await markReadinessStale(tx, input.workspace);
           const entityType = found(
             await tx.entities.getEntityType(input.workspace, current.entity_type_id),

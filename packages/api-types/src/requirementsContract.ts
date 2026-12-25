@@ -41,6 +41,11 @@ const effectiveAssetRequirementSchema = assetRequirementSchema.extend({
 
 const effectiveFamilySchema = z.object({
   family_id: z.string(),
+  group_ids: z
+    .array(z.string())
+    .describe(
+      'The groups of the family in the order they are shown: the base groups, then its own, each once'
+    ),
   attribute_ids: z
     .array(z.string())
     .describe('Attributes of the base groups and the family groups, de-duplicated'),

@@ -308,6 +308,5 @@ export const assets = {
   roleNoLongerAcceptedAbove:
     'Records of this type no longer take this in the role. Move or unlink it on the record it is linked on.',
   typeAcceptsNoAssets: 'Records of this type take no assets until asset roles are chosen for it.',
-  openEntityType: 'Open the entity type',
-  dockFilters: 'Dock filters as a sidebar'
+  openEntityType: 'Open the entity type'
 };

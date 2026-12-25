@@ -7,7 +7,7 @@ import { runSqliteMigrations } from './migrate';
 const dir = join(import.meta.dirname, 'migrations');
 const at = '2026-01-01T00:00:00.000Z';
 
-describe('129_asset_requirements migration (SQLite)', () => {
+describe('130_asset_requirements migration (SQLite)', () => {
   let db: Database.Database;
 
   beforeEach(() => {
@@ -15,7 +15,7 @@ describe('129_asset_requirements migration (SQLite)', () => {
     db.pragma('foreign_keys = OFF');
     db.exec('CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
     const earlier = readdirSync(dir)
-      .filter(file => file.endsWith('.sqlite.sql') && file < '129')
+      .filter(file => file.endsWith('.sqlite.sql') && file < '130')
       .sort();
     for (const file of earlier) {
       db.exec(readFileSync(join(dir, file), 'utf8'));

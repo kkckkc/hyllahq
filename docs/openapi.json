@@ -30859,7 +30859,7 @@
                         "items": {
                           "type": "string"
                         },
-                        "description": "Groups every family of the type includes"
+                        "description": "Groups every family of the type includes, in the order records show them"
                       },
                       "hidden_attribute_ids": {
                         "type": "array",
@@ -31123,7 +31123,8 @@
                     "items": {
                       "type": "string"
                     },
-                    "default": []
+                    "default": [],
+                    "description": "Groups every family of the type includes, in the order records show them"
                   },
                   "asset_roles": {
                     "type": "array",
@@ -31296,7 +31297,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "Groups every family of the type includes"
+                      "description": "Groups every family of the type includes, in the order records show them"
                     },
                     "hidden_attribute_ids": {
                       "type": "array",
@@ -31586,7 +31587,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "Groups every family of the type includes"
+                      "description": "Groups every family of the type includes, in the order records show them"
                     },
                     "hidden_attribute_ids": {
                       "type": "array",
@@ -31852,7 +31853,8 @@
                     "type": "array",
                     "items": {
                       "type": "string"
-                    }
+                    },
+                    "description": "Groups every family of the type includes, in the order records show them"
                   },
                   "asset_roles": {
                     "type": "array",
@@ -31986,7 +31988,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "Groups every family of the type includes"
+                      "description": "Groups every family of the type includes, in the order records show them"
                     },
                     "hidden_attribute_ids": {
                       "type": "array",
@@ -32336,7 +32338,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "Groups every family of the type includes"
+                      "description": "Groups every family of the type includes, in the order records show them"
                     },
                     "hidden_attribute_ids": {
                       "type": "array",
@@ -32648,7 +32650,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "Groups every family of the type includes"
+                      "description": "Groups every family of the type includes, in the order records show them"
                     },
                     "hidden_attribute_ids": {
                       "type": "array",
@@ -32964,7 +32966,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "Groups every family of the type includes"
+                      "description": "Groups every family of the type includes, in the order records show them"
                     },
                     "hidden_attribute_ids": {
                       "type": "array",
@@ -33526,7 +33528,7 @@
                         "items": {
                           "type": "string"
                         },
-                        "description": "Groups added by the family, besides the base groups"
+                        "description": "Groups added by the family, shown after the base groups in this order"
                       },
                       "hidden_attribute_ids": {
                         "type": "array",
@@ -33666,7 +33668,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "Groups added by the family, besides the base groups"
+                      "description": "Groups added by the family, shown after the base groups in this order"
                     },
                     "hidden_attribute_ids": {
                       "type": "array",
@@ -33797,7 +33799,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "Groups added by the family, besides the base groups"
+                      "description": "Groups added by the family, shown after the base groups in this order"
                     },
                     "hidden_attribute_ids": {
                       "type": "array",
@@ -33964,7 +33966,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "Groups added by the family, besides the base groups"
+                      "description": "Groups added by the family, shown after the base groups in this order"
                     },
                     "hidden_attribute_ids": {
                       "type": "array",
@@ -34101,7 +34103,8 @@
                                 "items": {
                                   "type": "string"
                                 },
-                                "default": []
+                                "default": [],
+                                "description": "Groups every family of the type includes, in the order records show them"
                               },
                               "asset_roles": {
                                 "type": "array",
@@ -34260,7 +34263,8 @@
                                 "type": "array",
                                 "items": {
                                   "type": "string"
-                                }
+                                },
+                                "description": "Groups every family of the type includes, in the order records show them"
                               },
                               "asset_roles": {
                                 "type": "array",
@@ -35232,7 +35236,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "Groups every family of the type includes"
+                      "description": "Groups every family of the type includes, in the order records show them"
                     },
                     "hidden_attribute_ids": {
                       "type": "array",
@@ -90702,6 +90706,13 @@
                     "family_id": {
                       "type": "string"
                     },
+                    "group_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The groups of the family in the order they are shown: the base groups, then its own, each once"
+                    },
                     "attribute_ids": {
                       "type": "array",
                       "items": {
@@ -90807,6 +90818,7 @@
                   },
                   "required": [
                     "family_id",
+                    "group_ids",
                     "attribute_ids",
                     "requirements",
                     "asset_requirements"

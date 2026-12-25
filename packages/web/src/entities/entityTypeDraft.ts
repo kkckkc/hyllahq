@@ -7,6 +7,20 @@ export const effectiveGroupIds = (baseGroupIds: string[], familyGroupIds: string
   ...new Set([...baseGroupIds, ...familyGroupIds])
 ];
 
+/** The ids with one of them moved to a place in the list. */
+export const moveId = (ids: string[], id: string, toIndex: number) => {
+  if (!ids.includes(id)) return ids;
+  const rest = ids.filter(other => other !== id);
+  return [...rest.slice(0, toIndex), id, ...rest.slice(toIndex)];
+};
+
+export const sameOrder = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id, index) => id === b[index]);
+
+/** The items with these ids, in the order of the ids. */
+export const inOrder = <T extends { id: string }>(items: readonly T[], ids: readonly string[]) =>
+  ids.flatMap(id => items.find(item => item.id === id) ?? []);
+
 export type RequirementKey = { channel: string; attribute_id: string };
 
 const sameRequirement = (a: RequirementKey, b: RequirementKey) =>

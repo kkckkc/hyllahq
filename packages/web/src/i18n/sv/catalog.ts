@@ -522,6 +522,7 @@ export const catalog: Translation<typeof en.catalog> = {
   clear: 'Rensa',
   clearAll: 'Rensa alla',
   hideFilters: 'Dölj filter',
+  dockFilters: 'Docka filtren som sidopanel',
   noFiltersShown: 'Inga filter visas. Anpassa filter för att välja några.',
   customizeFilters: 'Anpassa filter',
   resetFilters: 'Återställ till standard',

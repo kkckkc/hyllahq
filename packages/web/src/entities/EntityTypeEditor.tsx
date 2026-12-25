@@ -31,7 +31,8 @@ import { EntityTypeIconField } from './EntityTypeIconField';
 import { AssetRequirementsEditor } from './AssetRequirementsEditor';
 import { assetRequirementsChanged } from './assetRequirementsDraft';
 import type { PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
-import { hasRequirement, toggleId } from './entityTypeDraft';
+import { hasRequirement, inOrder, sameOrder, toggleId } from './entityTypeDraft';
+import { GroupOrderList } from './GroupOrderList';
 import {
   identifierTypeChanges,
   identifierTypesChanged,
@@ -163,15 +164,16 @@ export const EntityTypeEditor = ({
   const labelChanged = label.trim() !== '' && label !== entityType.label;
   const canCreate = label.trim() !== '' && codeDraft.code !== '';
   const iconChanged = icon !== entityType.icon;
-  const groupsChanged =
-    groupDraft !== null &&
-    [...groupDraft].sort().join() !== [...entityType.base_group_ids].sort().join();
+  const typeGroups = inOrder(groups, groupIds);
+  const groupsChanged = !sameOrder(groupIds, entityType.base_group_ids);
+  // Another order of the same groups leaves the attributes as they are
+  const regrouped = !sameOrder([...groupIds].sort(), [...entityType.base_group_ids].sort());
   const inGroups = (attribute: Attribute) =>
     attribute.group_ids.some(groupId => groupIds.includes(groupId));
   // Taking a group away also forgets what was hidden of it, as the server does
   const hiddenIds = (hiddenDraft ?? entityType.hidden_attribute_ids).filter(
     hiddenId =>
-      !groupsChanged ||
+      !regrouped ||
       (attributes.data ?? []).some(attribute => attribute.id === hiddenId && inGroups(attribute))
   );
   const hiddenChanged =
@@ -453,13 +455,24 @@ export const EntityTypeEditor = ({
                 </Button>
               )}
             </div>
+            {typeGroups.length > 1 && (
+              <>
+                <h2 className={styles.sectionTitle}>{t('entities.groupOrder')}</h2>
+                <p className={styles.muted}>{t('entities.groupOrderHint')}</p>
+                <GroupOrderList
+                  groups={typeGroups}
+                  disabled={save.isPending}
+                  onChange={editable ? setGroupDraft : undefined}
+                />
+              </>
+            )}
             <RequirementsEditor
               attributes={(attributes.data ?? []).filter(
                 attribute =>
                   // One hidden before it left the groups stays listed, so that it can be shown again
                   !attribute.archived && (inGroups(attribute) || hiddenIds.includes(attribute.id))
               )}
-              groups={groups.filter(group => groupIds.includes(group.id))}
+              groups={typeGroups}
               channels={channels.data ?? []}
               value={requirements}
               editable={editable && canEditDraft && (isNew || saved.data !== undefined)}

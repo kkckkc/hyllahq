@@ -561,81 +561,21 @@
 }
 
 .side {
-  position: relative;
   display: flex;
   flex: 0 0 15rem;
   flex-direction: column;
-  gap: 0.875rem;
   box-sizing: border-box;
   min-width: 0;
   overflow-y: auto;
-  padding: 0.875rem 0.75rem;
   border-right: var(--border-width) solid var(--color-border-subtle);
   background: var(--color-surface);
 }
 
-.sideHead {
+.filterFields {
   display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding-inline-end: 1.5rem;
-}
-
-.sideTitle {
-  color: var(--color-foreground-strong);
-  font-weight: 600;
-}
-
-.clearFilters {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-primary-bg);
-  font: inherit;
-  font-size: 0.75rem;
-  cursor: pointer;
-
-  &:disabled {
-    color: var(--color-foreground-muted);
-    cursor: default;
-  }
-}
-
-.hide {
-  position: absolute;
-  top: 0.875rem;
-  right: 0.75rem;
-  display: inline-flex;
-  align-items: center;
-  height: 1.25rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-foreground-muted);
-  cursor: pointer;
-
-  & svg {
-    width: 0.875rem;
-    height: 0.875rem;
-  }
-
-  &:hover {
-    color: var(--color-foreground-strong);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 1px;
-  }
-}
-
-.badge {
-  margin-inline-start: 0.375rem;
-  padding: 0 0.375rem;
-  border-radius: 0.5rem;
-  background: var(--color-primary-bg);
-  color: var(--color-primary-fg);
-  font-size: 0.6875rem;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 0.25rem 1rem 1rem;
 }
 
 @media (width < 64rem) {
@@ -658,47 +598,4 @@
 
 .tagFilter {
   max-width: 100%;
-}
-
-/* The filters as a popup: long lists scroll within it */
-.popup {
-  gap: 0.875rem;
-  max-height: min(80vh, 40rem);
-  overflow-y: auto;
-}
-
-.popupHead {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-
-  & > :first-child {
-    margin: 0;
-  }
-}
-
-.dock {
-  display: inline-flex;
-  align-items: center;
-  height: 1.25rem;
-  margin-inline-start: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-foreground-muted);
-  cursor: pointer;
-
-  & svg {
-    width: 1rem;
-    height: 1rem;
-  }
-
-  &:hover {
-    color: var(--color-foreground-strong);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 1px;
-  }
 }

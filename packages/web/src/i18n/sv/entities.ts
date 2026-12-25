@@ -3,6 +3,12 @@ import type { Translation } from '../translation';
 
 export const entities: Translation<typeof en.entities> = {
   selectAttributeGroups: 'Välj attributgrupper',
+  groupOrder: 'Gruppernas ordning',
+  groupOrderHint:
+    'Poster visar grupperna i den här ordningen, följda av dem som familjen lägger till.',
+  moveGroupUp: 'Flytta upp {{group}}',
+  moveGroupDown: 'Flytta ned {{group}}',
+  groupMoved: '{{group}} flyttades till plats {{position}} av {{total}}',
   recordDisplay: 'Visning av poster',
   tabGeneral: 'Allmänt',
   createEntityType: 'Skapa entitetstyp',

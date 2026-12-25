@@ -11,6 +11,7 @@ import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
 import {
   attributeIdsOf,
+  groupIdsOf,
   loadAttributeSetModel,
   requireShownInFamilies
 } from '../entities/attributeSets';
@@ -263,12 +264,8 @@ const router = base.router({
         await context.db.entities.getFamily(input.workspace, input.id),
         'Family not found'
       );
-      const attributeIds = await loadAttributeSet(
-        context.db,
-        input.workspace,
-        family.id,
-        family.entity_type_id
-      );
+      const model = await loadAttributeSetModel(context.db, input.workspace);
+      const attributeIds = attributeIdsOf(model, family.entity_type_id, family.id);
       const inSet = new Set(attributeIds);
       const all = await context.db.requirements.listRequirements(input.workspace);
       const requirements = effectiveRequirements(
@@ -278,6 +275,7 @@ const router = base.router({
       const assets = await context.db.requirements.listAssetRequirements(input.workspace);
       return {
         family_id: family.id,
+        group_ids: groupIdsOf(model, family.entity_type_id, family.id),
         attribute_ids: attributeIds,
         requirements,
         asset_requirements: effectiveAssetRequirements(
