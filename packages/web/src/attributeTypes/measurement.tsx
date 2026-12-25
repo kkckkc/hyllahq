@@ -7,14 +7,13 @@ import {
   measurementFamilyNames,
   unitsInFamily
 } from '@hyllahq/api-types/measurementUnits';
-import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { NumberField } from '@hyllahq/components/NumberField';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
-import styles from '../attributes/AttributeDialog.module.css';
 import recordStyles from '../catalog/EntityDetailPage.module.css';
 import { isEmptyDraft, isRecord, numeric, severityOf, str } from './drafts';
 import { defineWidget, type InputProps, type SettingsProps } from './widget';
+import { SettingRow, SettingsGrid } from './SettingsGrid';
 
 type Config = Extract<Attribute, { type: 'measurement' }>['config'];
 
@@ -53,9 +52,8 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
 };
 
 const Settings = ({ draft, editing, change }: SettingsProps) => (
-  <div className={styles.row}>
-    <Field>
-      <FieldLabel>{t('attributeTypes.unitFamily')}</FieldLabel>
+  <SettingsGrid>
+    <SettingRow label={t('attributeTypes.unitFamily')}>
       <Select
         value={draft.family}
         items={measurementFamilyNames.map(value => ({
@@ -79,9 +77,8 @@ const Settings = ({ draft, editing, change }: SettingsProps) => (
           ))}
         </SelectContent>
       </Select>
-    </Field>
-    <Field>
-      <FieldLabel>{t('attributeTypes.defaultUnit')}</FieldLabel>
+    </SettingRow>
+    <SettingRow label={t('attributeTypes.defaultUnit')}>
       <Select value={draft.unit} onValueChange={unit => unit && change({ unit })}>
         <SelectTrigger />
         <SelectContent>
@@ -92,26 +89,23 @@ const Settings = ({ draft, editing, change }: SettingsProps) => (
           ))}
         </SelectContent>
       </Select>
-    </Field>
-    <NumberField
-      label={t('attributeTypes.minimum', { unit: draft.unit })}
-      value={draft.min}
-      onValueChange={min => change({ min })}
-    />
-    <NumberField
-      label={t('attributeTypes.maximum', { unit: draft.unit })}
-      value={draft.max}
-      onValueChange={max => change({ max })}
-    />
-    <NumberField
-      label={t('attributeTypes.decimalPlaces')}
-      min={0}
-      max={10}
-      step={1}
-      value={draft.measurementDecimals}
-      onValueChange={measurementDecimals => change({ measurementDecimals })}
-    />
-  </div>
+    </SettingRow>
+    <SettingRow label={t('attributeTypes.minimum', { unit: draft.unit })}>
+      <NumberField value={draft.min} onValueChange={min => change({ min })} />
+    </SettingRow>
+    <SettingRow label={t('attributeTypes.maximum', { unit: draft.unit })}>
+      <NumberField value={draft.max} onValueChange={max => change({ max })} />
+    </SettingRow>
+    <SettingRow label={t('attributeTypes.decimalPlaces')}>
+      <NumberField
+        min={0}
+        max={10}
+        step={1}
+        value={draft.measurementDecimals}
+        onValueChange={measurementDecimals => change({ measurementDecimals })}
+      />
+    </SettingRow>
+  </SettingsGrid>
 );
 
 export const measurementWidget = defineWidget<Config>({

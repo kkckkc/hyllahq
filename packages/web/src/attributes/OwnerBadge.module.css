@@ -1,0 +1,33 @@
+.badge {
+  --tone: oklch(0.6 0.02 260);
+
+  display: inline-block;
+  padding: 0.0625rem 0.5rem;
+  border: 1px solid color-mix(in oklch, var(--tone) 55%, var(--color-surface));
+  border-radius: var(--radius);
+  background: color-mix(in oklch, var(--tone) 14%, var(--color-surface));
+  color: color-mix(in oklch, var(--tone) 65%, var(--color-foreground-strong));
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
+.pim {
+  --tone: oklch(0.6 0.17 258);
+}
+
+.rule {
+  --tone: oklch(0.6 0.17 300);
+}
+
+.ai {
+  --tone: oklch(0.62 0.18 345);
+}
+
+.translation {
+  --tone: oklch(0.62 0.12 190);
+}
+
+.other {
+  --tone: oklch(0.68 0.14 75);
+}

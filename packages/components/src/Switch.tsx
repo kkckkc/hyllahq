@@ -6,9 +6,17 @@ import styles from './Switch.module.css';
 export type SwitchProps = StyledProps<ComponentProps<typeof BaseSwitch.Root>> & {
   size?: Size;
   children?: ReactNode;
+  /** Secondary text after the label, always dimmer than it */
+  description?: ReactNode;
 };
 
-export const Switch = ({ size = 'md', className, children, ...props }: SwitchProps) => {
+export const Switch = ({
+  size = 'md',
+  className,
+  children,
+  description,
+  ...props
+}: SwitchProps) => {
   const control = (
     <BaseSwitch.Root {...props} className={cx(styles.switch, className)} data-size={size}>
       <BaseSwitch.Thumb className={styles.thumb} />
@@ -18,7 +26,10 @@ export const Switch = ({ size = 'md', className, children, ...props }: SwitchPro
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: Base UI renders the input inside the label
     <label className={styles.label}>
-      {children}
+      <span className={styles.text}>
+        {children}
+        {description && <span className={styles.description}> {description}</span>}
+      </span>
       {control}
     </label>
   );

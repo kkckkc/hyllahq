@@ -68,6 +68,12 @@
 }
 
 .heading {
+  color: var(--color-foreground-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.fieldLabel {
   color: var(--color-foreground);
   font-size: 0.75rem;
 }
@@ -75,6 +81,7 @@
 .hint {
   color: var(--color-foreground-muted);
   font-size: 0.71875rem;
+  font-weight: 400;
 }
 
 .types {
@@ -108,6 +115,10 @@
 }
 
 .typeName {
+  color: var(--color-foreground);
+}
+
+.type[aria-checked="true"] .typeName {
   color: var(--color-foreground-strong);
 }
 
@@ -134,12 +145,6 @@
 .switches {
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
-}
-
-.switchRow {
-  display: flex;
-  align-items: center;
   gap: 0.625rem;
 }
 
