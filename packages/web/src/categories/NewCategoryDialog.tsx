@@ -1,4 +1,5 @@
 import type { Category, CategoryRule } from '@hyllahq/api-types/categoriesContract';
+import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import {
   Dialog,
   DialogActions,
@@ -18,6 +19,10 @@ import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useId, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
+import { shownIdentifier } from '../catalog/shownIdentifier';
+import { statusLabel } from '../catalog/statusLabel';
+import { criteriaWords } from '../criteria/criteriaWords';
+import { useCriteriaNames } from '../criteria/useCriteriaNames';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
@@ -32,13 +37,16 @@ import { useSave } from './useCategorySave';
 
 type Kind = 'manual' | 'smart';
 
-/** What is found of the records the criteria match now: how many, and some of them. */
+/** What is found of the records the criteria match now: how many, by status, and some of them. */
 const Matches = ({ rule }: { rule: CategoryRule }) => {
   const workspace = useWorkspaceId();
-  const preview = useQuery(rulePreviewQuery(workspace, cleanRule(rule)));
+  const cleaned = cleanRule(rule);
+  const preview = useQuery(rulePreviewQuery(workspace, cleaned));
+  const words = criteriaWords(cleaned, useCriteriaNames(cleaned));
   if (preview.error) return <p role="alert">{errorMessage(preview.error)}</p>;
   if (!preview.data) return <p className={styles.muted}>{t('common.loading')}</p>;
-  const { total, sample } = preview.data;
+  const { total, status_counts: counts, sample } = preview.data;
+  const statuses = entityStatuses.filter(status => counts[status] > 0);
   return (
     <>
       <div>
@@ -47,22 +55,50 @@ const Matches = ({ rule }: { rule: CategoryRule }) => {
           <span role="status">{t('categories.matchesNow', { count: total })}</span>
         </div>
       </div>
-      {sample.length > 0 && (
-        <ul className={styles.sample}>
-          {sample.map(item => (
-            <li key={item.id}>
-              <span className={styles.record}>{item.title ?? item.id}</span>
-              <span className={styles.muted}>{item.family_label}</span>
+      {statuses.length > 0 && (
+        <ul className={styles.statuses} aria-label={t('common.status')}>
+          {statuses.map(status => (
+            <li key={status} className={styles.status}>
+              <span className={styles.statusDot} data-status={status} aria-hidden="true" />
+              {statusLabel(status)} <strong>{format().number(counts[status])}</strong>
             </li>
           ))}
         </ul>
+      )}
+      <p className={styles.muted}>{t('categories.matchesOn', { criteria: words.join(' · ') })}</p>
+      {sample.length > 0 && (
+        <section
+          className={styles.sampleScroll}
+          aria-label={t('categories.matchingRecords')}
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: lets the keyboard scroll the list
+          tabIndex={0}
+        >
+          <ul className={styles.sample}>
+            {sample.map(item => {
+              const name = item.title ?? item.id;
+              const identifier = shownIdentifier(item, name);
+              return (
+                <li key={item.id}>
+                  <span className={styles.record}>{name}</span>
+                  <span className={styles.details}>
+                    {identifier !== name && <span className={styles.mono}>{identifier}</span>}
+                    <span className={styles.muted}>{item.family_label}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
       {total > sample.length && (
         <p className={styles.muted}>
           {t('categories.ruleMoreMatches', { count: total - sample.length })}
         </p>
       )}
-      <p className={`${styles.muted} ${styles.note}`}>{t('categories.membershipUpdates')}</p>
+      <div className={styles.notes}>
+        {counts.draft > 0 && <p>{t('categories.matchesDrafts', { count: counts.draft })}</p>}
+        <p className={styles.muted}>{t('categories.membershipUpdates')}</p>
+      </div>
     </>
   );
 };

@@ -133,6 +133,12 @@ export const categories = {
     'After creating, add products from the category page. You can turn it into a smart category later.',
   matchesNow_one: 'record matches now',
   matchesNow_other: 'records match now',
+  matchesOn: 'Matches on: {{criteria}}',
+  matchingRecords: 'Matching records',
+  matchesDrafts_one:
+    '{{count, num}} is a draft. It shows in the category straight away, but is left out of channel releases until it is active.',
+  matchesDrafts_other:
+    '{{count, num}} are drafts. They show in the category straight away, but are left out of channel releases until they are active.',
   membershipUpdates:
     'Membership updates on its own: a record joins as soon as it matches and leaves when it stops. To add one by hand, use the category page after creating.',
   manualStartCount: 'products to start with',

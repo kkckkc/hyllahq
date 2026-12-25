@@ -14,6 +14,7 @@ import { type Access, authorize, localesAnywhere, scopeOf } from '@hyllahq/api-t
 import { asksUnreadableLocale, catalogReach, reachedSearch } from '../entities/searchReach';
 import { mustPropose } from '../changePolicy/changePolicyService';
 import { createOrpcHandler } from '../../utils/orpcHandler';
+import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
 import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
@@ -23,6 +24,9 @@ import { placeAmong, wouldCreateCycle } from './categoryTree';
 import type { CategoryDb, CategoryTreeDb } from './db/categoriesDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+
+/** The most matches a preview of criteria lists. */
+const RULE_PREVIEW_SAMPLE = 50;
 
 const historyContext = (context: Context, workspaceId: string) =>
   auditContextOf(context.event, workspaceId);
@@ -590,16 +594,38 @@ const router = base.router({
       if (asksUnreadableLocale(access, input.rule)) {
         throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
       }
-      const { items, total } = await context.db.entities.searchEntities(input.workspace, {
-        ...(await reachedSearch(context.db, access, input.workspace, input.rule)),
-        limit: 10,
+      const { entities } = context.db;
+      const { status } = input.rule;
+      const reached = await reachedSearch(context.db, access, input.workspace, input.rule);
+      const { items, total } = await entities.searchEntities(input.workspace, {
+        ...reached,
+        limit: RULE_PREVIEW_SAMPLE,
         offset: 0
       });
+      const [facets, identifiers] = await Promise.all([
+        // The facet leaves out the status the criteria ask for, which every match then has
+        status === undefined
+          ? entities.countFacets(input.workspace, reached, ['status'])
+          : { status: [{ value: status, count: total }] },
+        entities.primaryIdentifiersOf(
+          input.workspace,
+          items.map(({ entity }) => entity.id),
+          reached
+        )
+      ]);
+      const countOf = (value: EntityStatus) =>
+        facets['status']?.find(one => one.value === value)?.count ?? 0;
       return {
         total,
+        status_counts: {
+          draft: countOf('draft'),
+          active: countOf('active'),
+          archived: countOf('archived')
+        },
         sample: items.map(({ entity, title, family_label }) => ({
           id: entity.id,
           title,
+          ...(identifiers.has(entity.id) ? { identifier: identifiers.get(entity.id) } : {}),
           family_label
         }))
       };

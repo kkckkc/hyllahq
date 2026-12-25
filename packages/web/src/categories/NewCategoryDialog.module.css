@@ -66,6 +66,7 @@ p.hint {
 
   .setup,
   .preview {
+    min-height: auto;
     overflow-y: visible;
   }
 
@@ -213,6 +214,57 @@ p.hint {
   font-variant-numeric: tabular-nums;
 }
 
+.statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.statusDot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--color-foreground-muted);
+
+  &[data-status="active"] {
+    background: oklch(0.7 0.14 145);
+  }
+
+  &[data-status="draft"] {
+    background: oklch(0.72 0.13 75);
+  }
+}
+
+/* Scrolls by itself, so that the counts and notes around it stay in view */
+.sampleScroll {
+  flex: 0 1 auto;
+  min-height: 10rem;
+  overflow-y: auto;
+}
+
+@media (width < 52rem) {
+  .sampleScroll {
+    flex: none;
+    min-height: 0;
+    overflow-y: visible;
+  }
+}
+
 .sample {
   display: flex;
   flex-direction: column;
@@ -232,11 +284,26 @@ p.hint {
   color: var(--color-foreground-strong);
 }
 
-.preview > .note {
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   margin-top: auto;
   padding-top: 0.625rem;
   border-top: var(--border-width) solid var(--color-border-subtle);
   font-size: 0.75rem;
+}
+
+.notes p {
+  margin: 0;
 }
 
 .empty {

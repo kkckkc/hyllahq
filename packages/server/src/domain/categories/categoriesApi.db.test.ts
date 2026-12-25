@@ -1523,6 +1523,85 @@ describe('smart categories', () => {
     });
   });
 
+  it('previews the matches by status and identifier, as far as the user may see them', async () => {
+    const entity = (await db.entities.getEntity('default', product))!;
+    const add = async (status: 'draft' | 'active' | 'archived') => {
+      const id = randomUUID();
+      await db.entities.createEntity({ ...entity, id, status });
+      return id;
+    };
+    const active = await add('active');
+    await add('active');
+    await add('archived');
+    type Preview = {
+      total: number;
+      status_counts: Record<string, number>;
+      sample: { id: string; identifier?: string }[];
+    };
+    const preview = async (rule: object = {}, cookie = admin) => {
+      const response = await call(
+        'POST',
+        `${base}/category-rule-preview`,
+        { rule: { entity_type_id: entity.entity_type_id, ...rule } },
+        cookie
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as Preview;
+    };
+
+    const plain = await preview();
+    expect(plain).toMatchObject({
+      total: 4,
+      status_counts: { draft: 1, active: 2, archived: 1 }
+    });
+    expect(plain.sample.every(item => !('identifier' in item))).toBe(true);
+    // Only the status asked for counts
+    expect(await preview({ status: 'active' })).toMatchObject({
+      total: 2,
+      status_counts: { draft: 0, active: 2, archived: 0 }
+    });
+
+    await db.entities.createIdentifierType({
+      workspace_id: 'default',
+      entity_type_id: entity.entity_type_id,
+      code: 'sku',
+      label: 'SKU',
+      format: 'text'
+    });
+    await db.entities.setPrimaryIdentifier('default', entity.entity_type_id, {
+      kind: 'identifier_type',
+      code: 'sku'
+    });
+    const identified = await call('POST', `${base}/entities/${active}/identifiers`, {
+      system: 'sku',
+      identifier: 'SP-1'
+    });
+    expect(identified.ok).toBe(true);
+    const { sample } = await preview();
+    expect(sample.find(item => item.id === active)?.identifier).toBe('SP-1');
+    expect(sample.find(item => item.id === product)).not.toHaveProperty('identifier');
+
+    await db.catalogs.createCatalog({
+      workspace_id: 'default',
+      code: 'sweden',
+      label: 'Sweden',
+      created_at: now
+    });
+    await db.catalogs.addToCatalog('default', active, 'sweden', now);
+    const user = (await db.auth.getUserByUsername('member'))!;
+    await db.workspaces.setMemberGrants(
+      'default',
+      user.id,
+      [{ role_id: 'viewer', catalogs: ['sweden'], locales: [], attribute_groups: [] }],
+      now
+    );
+    expect(await preview({}, member)).toMatchObject({
+      total: 1,
+      status_counts: { draft: 0, active: 1, archived: 0 },
+      sample: [{ id: active, identifier: 'SP-1' }]
+    });
+  });
+
   it('previews the matches and deletes together with its records', async () => {
     await createTree('master', 'master');
     const [type] = await db.entities.listEntityTypes('default');
@@ -1531,6 +1610,7 @@ describe('smart categories', () => {
     });
     expect(await preview.json()).toMatchObject({
       total: 1,
+      status_counts: { draft: 1, active: 0, archived: 0 },
       sample: [{ id: product, title: null }]
     });
     const category = (await (

@@ -136,6 +136,12 @@ export const categories: Translation<typeof en.categories> = {
     'Efter att den skapats lägger du till produkter från kategorisidan. Du kan göra den smart senare.',
   matchesNow_one: 'post matchar nu',
   matchesNow_other: 'poster matchar nu',
+  matchesOn: 'Matchar på: {{criteria}}',
+  matchingRecords: 'Matchande poster',
+  matchesDrafts_one:
+    '{{count, num}} är ett utkast. Det syns i kategorin direkt, men kommer inte med i kanalernas releaser förrän det är aktivt.',
+  matchesDrafts_other:
+    '{{count, num}} är utkast. De syns i kategorin direkt, men kommer inte med i kanalernas releaser förrän de är aktiva.',
   membershipUpdates:
     'Innehållet uppdateras av sig själv: en post kommer med så snart den matchar och försvinner när den slutar. Lägg till en för hand från kategorisidan efter att den skapats.',
   manualStartCount: 'produkter från början',

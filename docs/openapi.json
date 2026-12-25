@@ -86972,7 +86972,7 @@
     "/workspaces/{workspace}/category-rule-preview": {
       "post": {
         "operationId": "categories.previewRule",
-        "description": "How many records the criteria match now, and some of them\n\nAccess: `data.view` in the workspace.",
+        "description": "How many records the criteria match now, by status, and some of them\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -87167,6 +87167,32 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "status_counts": {
+                      "type": "object",
+                      "properties": {
+                        "draft": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "active": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "archived": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "draft",
+                        "active",
+                        "archived"
+                      ],
+                      "description": "How many of the matches have each status; together the total"
+                    },
                     "sample": {
                       "type": "array",
                       "items": {
@@ -87186,6 +87212,10 @@
                             ],
                             "description": "The title of the record; null when none"
                           },
+                          "identifier": {
+                            "type": "string",
+                            "description": "The primary identifier the entity type defines, as the record itself has it; left out when it has none"
+                          },
                           "family_label": {
                             "type": "string"
                           }
@@ -87201,6 +87231,7 @@
                   },
                   "required": [
                     "total",
+                    "status_counts",
                     "sample"
                   ]
                 }

@@ -115,6 +115,9 @@ const AttributeCriteria = ({
   );
 };
 
+/** How many of the matches are listed below the criteria. */
+const SHOWN_MATCHES = 10;
+
 /** The criteria of a smart category, with them in words, how many records match, and some. */
 export const RuleEditor = ({
   rule,
@@ -123,7 +126,7 @@ export const RuleEditor = ({
 }: {
   rule: CategoryRule;
   onChange: (rule: CategoryRule) => void;
-  /** Whether the matches are shown below the criteria, rather than where the caller shows them */
+  /** Whether the words and matches are shown below the criteria, rather than where the caller shows them */
   showPreview?: boolean;
 }) => {
   const workspace = useWorkspaceId();
@@ -134,6 +137,7 @@ export const RuleEditor = ({
   const preview = useQuery(rulePreviewQuery(workspace, cleaned));
   const set = (change: Partial<CategoryRule>) => onChange({ ...rule, ...change });
 
+  const shown = preview.data?.sample.slice(0, SHOWN_MATCHES) ?? [];
   const words = criteriaWords(cleaned, useCriteriaNames(cleaned));
 
   return (
@@ -211,26 +215,26 @@ export const RuleEditor = ({
       </Field>
       <AttributeCriteria rule={rule} onChange={set} />
       <RuleQualityCriteria rule={rule} onChange={set} />
-      <p className={styles.muted}>{words.join(' · ')}</p>
+      {showPreview && <p className={styles.muted}>{words.join(' · ')}</p>}
       {showPreview && preview.data && (
         <p className={styles.muted} role="status">
           {t('categories.ruleMatches', { count: preview.data.total })}
         </p>
       )}
-      {showPreview && preview.data && preview.data.sample.length > 0 && (
+      {showPreview && preview.data && shown.length > 0 && (
         <>
           <p className={styles.muted}>{t('categories.ruleMatchesSample')}</p>
           <ul className={styles.children}>
-            {preview.data.sample.map(item => (
+            {shown.map(item => (
               <li key={item.id}>
                 {item.title ?? item.id} <span className={styles.muted}>{item.family_label}</span>
               </li>
             ))}
           </ul>
-          {preview.data.total > preview.data.sample.length && (
+          {preview.data.total > shown.length && (
             <p className={styles.muted}>
               {t('categories.ruleMoreMatches', {
-                count: preview.data.total - preview.data.sample.length
+                count: preview.data.total - shown.length
               })}
             </p>
           )}
