@@ -10,8 +10,11 @@ import type { MigrationReport } from '@hyllahq/api-types/variantDefinitionsContr
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../lib/apiClient';
-import { EditableTitle } from './EditableTitle';
+import { Field, FieldLabel } from '@hyllahq/components/Field';
+import { Input } from '@hyllahq/components/Input';
 import { PageHeader } from '../routes/PageHeader';
+import dialogStyles from '../attributes/AttributeDialog.module.css';
+import { errorMessage } from '../attributes/attributeQueries';
 import { AddAttributesDialog } from './AddAttributesDialog';
 import { DocumentRequirementsEditor } from './DocumentRequirementsEditor';
 import { documentsChanged, effectiveGroupIds, hasRequirement } from './entityTypeDraft';
@@ -38,6 +41,7 @@ export const FamilyRow = ({
   attributes,
   channels,
   canEdit,
+  error,
   onError,
   onDeleted
 }: {
@@ -48,6 +52,8 @@ export const FamilyRow = ({
   attributes: Attribute[];
   channels: { code: string; label: string }[];
   canEdit: boolean;
+  /** The last failure, shown in the footer */
+  error?: unknown;
   onError: (error: unknown) => void;
   /** Called after the family has been deleted */
   onDeleted?: () => void;
@@ -210,14 +216,7 @@ export const FamilyRow = ({
     <div className={styles.family}>
       <PageHeader
         eyebrow={eyebrow}
-        title={
-          <EditableTitle
-            value={label}
-            label={t('entities.nameOf2', { family: family.code })}
-            editable={editable}
-            onChange={setLabelDraft}
-          />
-        }
+        title={label.trim() === '' ? family.label : label}
         subtitle={
           <>
             <code>{family.code}</code>
@@ -227,16 +226,8 @@ export const FamilyRow = ({
       >
         {editable && (
           <>
-            {dirty && (
-              <Button type="button" variant="ghost" tone="neutral" onClick={discard}>
-                {t('common.discard')}
-              </Button>
-            )}
             <Button type="button" variant="outline" tone="neutral" onClick={() => setAdding(true)}>
-              {t('entities.addAttributes')}
-            </Button>
-            <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-              {t('entities.saveFamily')}
+              {t('entities.selectAttributeGroups')}
             </Button>
             {!family.is_default && (
               <Menu>
@@ -274,6 +265,16 @@ export const FamilyRow = ({
           {warning}
         </p>
       ))}
+      <div className={styles.identity}>
+        <Field disabled={!editable || save.isPending}>
+          <FieldLabel>{t('common.name')}</FieldLabel>
+          <Input
+            value={label}
+            aria-label={t('common.name')}
+            onChange={event => setLabelDraft(event.target.value)}
+          />
+        </Field>
+      </div>
       <section aria-label={t('entities.variantLevels')} className={styles.section}>
         <VariantLevels
           levels={levels}
@@ -305,6 +306,10 @@ export const FamilyRow = ({
                   </span>
                 ) : (
                   <Select
+                    items={[0, ...levels.map((_, index) => index + 1)].map(level => ({
+                      value: String(level),
+                      label: levelName(level)
+                    }))}
                     value={String(levelOf(levels, attribute.id))}
                     onValueChange={value =>
                       setLevelDraft(setAttributeLevel(levels, attribute.id, Number(value)))
@@ -339,6 +344,25 @@ export const FamilyRow = ({
           onChange={setDocumentDraft}
         />
       </section>
+      {editable && (
+        <footer className={styles.footer}>
+          <div className={styles.footerSummary}>
+            {error ? (
+              <p className={dialogStyles.error} role="alert">
+                {errorMessage(error)}
+              </p>
+            ) : null}
+          </div>
+          {dirty && (
+            <Button type="button" variant="ghost" tone="neutral" onClick={discard}>
+              {t('common.discard')}
+            </Button>
+          )}
+          <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+            {t('entities.saveFamily')}
+          </Button>
+        </footer>
+      )}
       {adding && (
         <AddAttributesDialog
           groups={groups}

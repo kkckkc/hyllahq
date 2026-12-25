@@ -22,7 +22,7 @@ export const AddAttributesDialog = ({
   groups,
   value,
   lockedIds,
-  title = t('entities.addAttributes'),
+  title = t('entities.selectAttributeGroups'),
   description = t('entities.familyAttributesNote'),
   onApply,
   onClose
