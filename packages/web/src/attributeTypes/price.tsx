@@ -2,14 +2,13 @@ import { fromDecimalText, toDecimalText } from '../i18n/decimalText';
 import { format, t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Button } from '@hyllahq/components/Button';
-import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { NumberField } from '@hyllahq/components/NumberField';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
-import styles from '../attributes/AttributeDialog.module.css';
 import recordStyles from '../catalog/EntityDetailPage.module.css';
 import { isEmptyDraft, isRecord, severityOf, str } from './drafts';
 import { defineWidget, type InputProps, type SettingsProps } from './widget';
+import { SettingRow, SettingsGrid } from './SettingsGrid';
 
 type Config = Extract<Attribute, { type: 'price' }>['config'];
 
@@ -94,29 +93,24 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
 
 const Settings = ({ draft, change }: SettingsProps) => (
   <>
-    <Field>
-      <FieldLabel>{t('attributeTypes.acceptedCurrencies')}</FieldLabel>
-      <Input
-        placeholder={t('attributeTypes.eurSek')}
-        value={draft.currencies}
-        onChange={event => change({ currencies: event.target.value })}
-      />
-      <FieldDescription>{t('attributeTypes.leaveEmptyToAcceptAny')}</FieldDescription>
-    </Field>
-    <div className={styles.row}>
-      <NumberField
-        label={t('attributeTypes.lowestAmount')}
-        min={0}
-        value={draft.min}
-        onValueChange={min => change({ min })}
-      />
-      <NumberField
-        label={t('attributeTypes.highestAmount')}
-        min={0}
-        value={draft.max}
-        onValueChange={max => change({ max })}
-      />
-    </div>
+    <SettingsGrid>
+      <SettingRow
+        label={t('attributeTypes.acceptedCurrencies')}
+        description={t('attributeTypes.leaveEmptyToAcceptAny')}
+      >
+        <Input
+          placeholder={t('attributeTypes.eurSek')}
+          value={draft.currencies}
+          onChange={event => change({ currencies: event.target.value })}
+        />
+      </SettingRow>
+      <SettingRow label={t('attributeTypes.lowestAmount')}>
+        <NumberField min={0} value={draft.min} onValueChange={min => change({ min })} />
+      </SettingRow>
+      <SettingRow label={t('attributeTypes.highestAmount')}>
+        <NumberField min={0} value={draft.max} onValueChange={max => change({ max })} />
+      </SettingRow>
+    </SettingsGrid>
   </>
 );
 

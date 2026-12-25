@@ -53,7 +53,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: var(--number-field-height);
+    width: calc(var(--number-field-height) * 0.7);
     border: 0;
     padding: 0;
     background-color: color-mix(in oklab, var(--color-foreground) 5%, transparent);
@@ -64,6 +64,10 @@
     &:focus-visible {
       outline: 2px solid var(--color-focus-ring);
       outline-offset: -2px;
+    }
+
+    & + & {
+      border-inline-start: var(--border-width) solid var(--color-border);
     }
 
     &:hover:not([data-disabled]) {
@@ -80,12 +84,13 @@
     width: calc(var(--spacing) * 18);
     min-width: 0;
     border: 0;
-    border-inline: var(--border-width) solid var(--color-border);
+    border-inline-end: var(--border-width) solid var(--color-border);
     outline: 0;
     background-color: var(--color-control);
     color: inherit;
     font: inherit;
-    text-align: center;
+    padding-inline: calc(var(--spacing) * 2);
+    text-align: start;
     font-variant-numeric: tabular-nums;
     letter-spacing: var(--letter-spacing);
   }

@@ -61,4 +61,14 @@
     composes: choiceLabel from "./shared.module.css";
     justify-content: space-between;
   }
+
+  /* One flex item, so a hint after the label text stays beside it instead of floating in between */
+  .text {
+    min-width: 0;
+  }
+
+  .description {
+    color: var(--color-foreground-muted);
+    font-size: 0.9em;
+  }
 }

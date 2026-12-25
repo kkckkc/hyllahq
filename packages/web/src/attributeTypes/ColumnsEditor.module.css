@@ -1,0 +1,45 @@
+.columns {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+/* One bordered card per column, so it is clear which fields belong together */
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-background);
+}
+
+.main {
+  display: grid;
+  grid-template-columns: 11rem minmax(4rem, 0.7fr) minmax(5rem, 1fr) max-content max-content;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: var(--border-width) solid var(--color-border-subtle);
+}
+
+.extra > * {
+  flex: none;
+}
+
+/* Fields keep a width that suits what goes in them instead of stretching over the line */
+.unit {
+  width: 8rem;
+}
+
+.wide {
+  width: 16rem;
+}

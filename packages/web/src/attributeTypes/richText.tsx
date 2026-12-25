@@ -3,6 +3,7 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import styles from '../catalog/EntityDetailPage.module.css';
 import { severityOf, textDrafts, textGrid } from './drafts';
 import { LengthFields } from './LengthFields';
+import { SettingsGrid } from './SettingsGrid';
 import { defineWidget, type InputProps, type SettingsProps } from './widget';
 
 type Config = Extract<Attribute, { type: 'rich_text' }>['config'];
@@ -21,7 +22,9 @@ const ValueField = ({ attribute, draft, disabled, lang, onChange }: InputProps) 
   );
 
 const Settings = (props: SettingsProps) => (
-  <LengthFields {...props} maximumLabel={t('attributeTypes.maximumLengthVisibleCharacters')} />
+  <SettingsGrid>
+    <LengthFields {...props} maximumLabel={t('attributeTypes.maximumLengthVisibleCharacters')} />
+  </SettingsGrid>
 );
 
 export const richTextWidget = defineWidget<Config>({

@@ -12,6 +12,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { asList, isEmptyDraft } from './drafts';
 import styles from './entityReference.module.css';
 import { defineWidget, type InputProps, type SettingsProps } from './widget';
+import { SettingRow, SettingsGrid } from './SettingsGrid';
 
 type Config = Extract<Attribute, { type: 'entity_reference' }>['config'];
 
@@ -122,34 +123,48 @@ const Settings = ({ draft, editing, change }: SettingsProps) => {
   const workspace = useWorkspaceId();
   const { data: entityTypes = [] } = useQuery(entityTypesQuery(workspace));
   return (
-    <>
-      <fieldset>
-        <legend>{t('attributeTypes.allowedEntityTypes')}</legend>
-        {entityTypes.map(entityType => (
-          <label key={entityType.code} style={{ display: 'block' }}>
-            <input
-              type="checkbox"
-              checked={draft.entityTypes.includes(entityType.code)}
-              onChange={event =>
-                change({
-                  entityTypes: event.target.checked
-                    ? [...draft.entityTypes, entityType.code]
-                    : draft.entityTypes.filter(code => code !== entityType.code)
-                })
-              }
-            />{' '}
-            {entityType.label}
-          </label>
-        ))}
-      </fieldset>
-      <Switch
-        checked={draft.multiple}
-        disabled={editing}
-        onCheckedChange={multiple => change({ multiple })}
-      >
-        {t('attributeTypes.allowSeveralEntities')}
-      </Switch>
-    </>
+    <SettingsGrid>
+      <SettingRow label={t('attributeTypes.allowedEntityTypes')}>
+        <fieldset
+          aria-label={t('attributeTypes.allowedEntityTypes')}
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '0.25rem 1rem',
+            border: 0,
+            margin: 0,
+            padding: 0
+          }}
+        >
+          {entityTypes.map(entityType => (
+            <label
+              key={entityType.code}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}
+            >
+              <input
+                type="checkbox"
+                checked={draft.entityTypes.includes(entityType.code)}
+                onChange={event =>
+                  change({
+                    entityTypes: event.target.checked
+                      ? [...draft.entityTypes, entityType.code]
+                      : draft.entityTypes.filter(code => code !== entityType.code)
+                  })
+                }
+              />
+              {entityType.label}
+            </label>
+          ))}
+        </fieldset>
+      </SettingRow>
+      <SettingRow label={t('attributeTypes.allowSeveralEntities')}>
+        <Switch
+          checked={draft.multiple}
+          disabled={editing}
+          onCheckedChange={multiple => change({ multiple })}
+        />
+      </SettingRow>
+    </SettingsGrid>
   );
 };
 

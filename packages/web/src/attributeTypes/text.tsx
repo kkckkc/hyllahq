@@ -6,12 +6,11 @@ import {
   textFormatLabels,
   textFormats
 } from '@hyllahq/api-types/validation';
-import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
-import styles from '../attributes/AttributeDialog.module.css';
 import { severityOf, textDrafts, textGrid, uniqueOf } from './drafts';
 import { LengthFields } from './LengthFields';
+import { SettingRow, SettingsGrid } from './SettingsGrid';
 import { TextInput } from './TextInput';
 import { defineWidget, type InputProps, type SettingsProps } from './widget';
 
@@ -27,33 +26,8 @@ const ValueField = (props: InputProps) => (
 const Settings = (props: SettingsProps) => {
   const { draft, change } = props;
   return (
-    <>
-      <LengthFields {...props} />
-      <div className={styles.row}>
-        <Field>
-          <FieldLabel>{t('attributeTypes.patternOptional')}</FieldLabel>
-          <Input
-            value={draft.pattern}
-            placeholder="^[A-Z0-9-]+$"
-            onChange={event => change({ pattern: event.target.value })}
-          />
-          {draft.pattern !== '' && !isValidPattern(draft.pattern) ? (
-            <FieldDescription>{t('attributeTypes.notAValidRegularExpression')}</FieldDescription>
-          ) : (
-            <FieldDescription>{t('attributeTypes.theWholeValueMustMatch')}</FieldDescription>
-          )}
-        </Field>
-        <Field>
-          <FieldLabel>{t('attributeTypes.messageWhenItDoesNot')}</FieldLabel>
-          <Input
-            value={draft.patternMessage}
-            disabled={draft.pattern === ''}
-            onChange={event => change({ patternMessage: event.target.value })}
-          />
-        </Field>
-      </div>
-      <Field>
-        <FieldLabel>{t('common.format')}</FieldLabel>
+    <SettingsGrid>
+      <SettingRow label={t('common.format')}>
         <Select
           value={draft.format === '' ? 'none' : draft.format}
           items={[
@@ -79,9 +53,30 @@ const Settings = (props: SettingsProps) => {
             ))}
           </SelectContent>
         </Select>
-        <FieldDescription>{t('attributeTypes.builtInChecksIncludingThe')}</FieldDescription>
-      </Field>
-    </>
+      </SettingRow>
+      <LengthFields {...props} />
+      <SettingRow
+        label={t('attributeTypes.patternOptional')}
+        description={
+          draft.pattern !== '' && !isValidPattern(draft.pattern)
+            ? t('attributeTypes.notAValidRegularExpression')
+            : undefined
+        }
+      >
+        <Input
+          value={draft.pattern}
+          placeholder="^[A-Z0-9-]+$"
+          onChange={event => change({ pattern: event.target.value })}
+        />
+      </SettingRow>
+      <SettingRow label={t('attributeTypes.messageWhenItDoesNot')}>
+        <Input
+          value={draft.patternMessage}
+          disabled={draft.pattern === ''}
+          onChange={event => change({ patternMessage: event.target.value })}
+        />
+      </SettingRow>
+    </SettingsGrid>
   );
 };
 

@@ -17,7 +17,9 @@ import { useCan } from '../auth/workspaceAccess';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './AttributesPage.module.css';
 import { typeLabel } from '../i18n/labels';
+import { OwnerBadge } from './OwnerBadge';
 import { scopeLabel } from './scopeLabel';
+import { variesByLabel } from './variesByLabel';
 import { attributeGroupsQuery, attributesQuery, errorMessage } from './attributeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -38,7 +40,9 @@ const AttributeTable = ({
         <TableHead>{t('common.attribute')}</TableHead>
         <TableHead>{t('common.type')}</TableHead>
         <TableHead>{t('attributes.group')}</TableHead>
+        <TableHead>{t('attributes.variesBy')}</TableHead>
         <TableHead>{t('common.scope2')}</TableHead>
+        <TableHead>{t('attributes.owner')}</TableHead>
         <TableHead>{t('common.status')}</TableHead>
       </TableRow>
     </TableHeader>
@@ -74,9 +78,13 @@ const AttributeTable = ({
               ? attribute.group_ids.map(id => groupLabels.get(id) ?? '').join(', ')
               : '—'}
           </TableCell>
+          <TableCell className={styles.muted}>{variesByLabel(attribute)}</TableCell>
           <TableCell className={styles.muted}>{scopeLabel(attribute.scope)}</TableCell>
+          <TableCell>
+            <OwnerBadge sources={attribute.sources} />
+          </TableCell>
           <TableCell className={styles.muted}>
-            {attribute.archived ? t('attributes.archived') : ''}
+            {attribute.archived ? t('attributes.archived') : t('common.status_active')}
           </TableCell>
         </TableRow>
       ))}

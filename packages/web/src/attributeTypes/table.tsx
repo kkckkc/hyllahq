@@ -6,9 +6,9 @@ import { Input } from '@hyllahq/components/Input';
 import { NumberField } from '@hyllahq/components/NumberField';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { Switch } from '@hyllahq/components/Switch';
-import styles from '../attributes/AttributeDialog.module.css';
 import type { ColumnDraft } from '../attributes/attributeDraft';
 import recordStyles from '../catalog/EntityDetailPage.module.css';
+import columnStyles from './ColumnsEditor.module.css';
 import { isEmptyDraft, isRecord, numeric, severityOf, str } from './drafts';
 import { defineWidget, type InputProps, type SettingsProps } from './widget';
 
@@ -165,52 +165,74 @@ const ColumnsEditor = ({
     onChange(columns.map((column, i) => (i === index ? { ...column, ...change } : column)));
 
   return (
-    <div className={styles.options}>
+    <div className={columnStyles.columns}>
       {columns.map((column, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: columns have no stable id until saved
-        <div className={styles.option} key={index}>
-          <Input
-            aria-label={t('attributeTypes.columnCode')}
-            placeholder={t('attributeTypes.code')}
-            value={column.code}
-            readOnly={column.saved}
-            onChange={event => update(index, { code: event.target.value })}
-          />
-          <Input
-            aria-label={t('attributeTypes.columnLabel')}
-            placeholder={t('common.label')}
-            value={column.label}
-            onChange={event => update(index, { label: event.target.value })}
-          />
-          <select
-            aria-label={t('attributeTypes.columnKind')}
-            value={column.kind}
-            disabled={column.saved}
-            onChange={event => update(index, { kind: event.target.value as ColumnDraft['kind'] })}
-          >
-            {tableColumnKinds.map(kind => (
-              <option key={kind} value={kind}>
-                {kind}
-              </option>
-            ))}
-          </select>
-          <Switch
-            checked={column.required}
-            onCheckedChange={required => update(index, { required })}
-          >
-            {t('common.required')}
-          </Switch>
-          {column.kind === 'select' && (
+        <div className={columnStyles.column} key={index}>
+          <div className={columnStyles.main}>
+            <Select
+              value={column.kind}
+              items={tableColumnKinds.map(kind => ({ value: kind, label: kind }))}
+              disabled={column.saved}
+              onValueChange={kind => kind && update(index, { kind: kind as ColumnDraft['kind'] })}
+            >
+              <SelectTrigger aria-label={t('attributeTypes.columnKind')} />
+              <SelectContent>
+                {tableColumnKinds.map(kind => (
+                  <SelectItem key={kind} value={kind}>
+                    {kind}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Input
-              aria-label={t('attributeTypes.columnOptions')}
-              placeholder={t('attributeTypes.smallSmallLargeLarge')}
-              value={column.options}
-              onChange={event => update(index, { options: event.target.value })}
+              aria-label={t('attributeTypes.columnCode')}
+              placeholder={t('attributeTypes.code')}
+              value={column.code}
+              readOnly={column.saved}
+              onChange={event => update(index, { code: event.target.value })}
             />
+            <Input
+              aria-label={t('attributeTypes.columnLabel')}
+              placeholder={t('common.label')}
+              value={column.label}
+              onChange={event => update(index, { label: event.target.value })}
+            />
+            <Switch
+              checked={column.required}
+              onCheckedChange={required => update(index, { required })}
+            >
+              {t('common.required')}
+            </Switch>
+            {column.saved ? (
+              <span />
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                tone="neutral"
+                aria-label={t('attributeTypes.removeColumn')}
+                onClick={() => onChange(columns.filter((_, i) => i !== index))}
+              >
+                ×
+              </Button>
+            )}
+          </div>
+          {column.kind === 'select' && (
+            <div className={columnStyles.extra}>
+              <Input
+                className={columnStyles.wide}
+                aria-label={t('attributeTypes.columnOptions')}
+                placeholder={t('attributeTypes.smallSmallLargeLarge')}
+                value={column.options}
+                onChange={event => update(index, { options: event.target.value })}
+              />
+            </div>
           )}
           {(column.kind === 'decimal' || column.kind === 'integer') && (
-            <>
+            <div className={columnStyles.extra}>
               <Input
+                className={columnStyles.unit}
                 aria-label={t('attributeTypes.columnUnit')}
                 placeholder={t('attributeTypes.unitForExampleG')}
                 value={column.unit}
@@ -226,10 +248,10 @@ const ColumnsEditor = ({
                 value={column.max}
                 onValueChange={max => update(index, { max })}
               />
-            </>
+            </div>
           )}
           {column.kind === 'text' && (
-            <>
+            <div className={columnStyles.extra}>
               <NumberField
                 label={t('attributeTypes.maximumLength')}
                 min={1}
@@ -238,25 +260,13 @@ const ColumnsEditor = ({
                 onValueChange={maxLength => update(index, { maxLength })}
               />
               <Input
+                className={columnStyles.wide}
                 aria-label={t('attributeTypes.columnPattern')}
                 placeholder={t('attributeTypes.patternForExampleSml')}
                 value={column.pattern}
                 onChange={event => update(index, { pattern: event.target.value })}
               />
-            </>
-          )}
-          {column.saved ? (
-            <span />
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              tone="neutral"
-              aria-label={t('attributeTypes.removeColumn')}
-              onClick={() => onChange(columns.filter((_, i) => i !== index))}
-            >
-              ×
-            </Button>
+            </div>
           )}
         </div>
       ))}

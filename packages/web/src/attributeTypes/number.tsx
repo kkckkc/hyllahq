@@ -2,7 +2,7 @@ import { fromDecimalText, toDecimalText } from '../i18n/decimalText';
 import { format, t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { NumberField } from '@hyllahq/components/NumberField';
-import styles from '../attributes/AttributeDialog.module.css';
+import { SettingRow, SettingsGrid } from './SettingsGrid';
 import { numeric, severityOf, str, textDrafts, textGrid, uniqueOf } from './drafts';
 import { TextInput } from './TextInput';
 import { defineWidget, type InputProps, type SettingsProps } from './widget';
@@ -12,27 +12,23 @@ type Config = Extract<Attribute, { type: 'number' }>['config'];
 const ValueField = (props: InputProps) => <TextInput {...props} inputMode="decimal" />;
 
 const Settings = ({ draft, change }: SettingsProps) => (
-  <div className={styles.row}>
-    <NumberField
-      label={t('attributeTypes.decimalPlaces')}
-      min={0}
-      max={10}
-      step={1}
-      value={draft.decimals}
-      onValueChange={decimals => change({ decimals: decimals ?? 0 })}
-    />
-    <span />
-    <NumberField
-      label={t('common.minimum2')}
-      value={draft.min}
-      onValueChange={min => change({ min })}
-    />
-    <NumberField
-      label={t('attributeTypes.maximum2')}
-      value={draft.max}
-      onValueChange={max => change({ max })}
-    />
-  </div>
+  <SettingsGrid>
+    <SettingRow label={t('attributeTypes.decimalPlaces')}>
+      <NumberField
+        min={0}
+        max={10}
+        step={1}
+        value={draft.decimals}
+        onValueChange={decimals => change({ decimals: decimals ?? 0 })}
+      />
+    </SettingRow>
+    <SettingRow label={t('common.minimum2')}>
+      <NumberField value={draft.min} onValueChange={min => change({ min })} />
+    </SettingRow>
+    <SettingRow label={t('attributeTypes.maximum2')}>
+      <NumberField value={draft.max} onValueChange={max => change({ max })} />
+    </SettingRow>
+  </SettingsGrid>
 );
 
 export const numberWidget = defineWidget<Config>({

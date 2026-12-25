@@ -31,10 +31,10 @@ export const NumberField = ({ label, size = 'md', className, id, ...props }: Num
         </BaseNumberField.ScrubArea>
       )}
       <BaseNumberField.Group className={styles.group}>
+        <BaseNumberField.Input className={styles.input} />
         <BaseNumberField.Decrement className={styles.step}>
           <MinusIcon />
         </BaseNumberField.Decrement>
-        <BaseNumberField.Input className={styles.input} />
         <BaseNumberField.Increment className={styles.step}>
           <PlusIcon />
         </BaseNumberField.Increment>

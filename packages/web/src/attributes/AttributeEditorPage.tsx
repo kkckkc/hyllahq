@@ -194,7 +194,7 @@ const Editor = ({
         <section aria-label={t('attributes.definition')} className={styles.definition}>
           <div className={styles.identity}>
             <div className={styles.group} inert={fromPlugin}>
-              <span className={styles.heading}>{t('common.label')}</span>
+              <span className={styles.fieldLabel}>{t('common.label')}</span>
               <Input
                 aria-label={t('common.label')}
                 required
@@ -208,7 +208,7 @@ const Editor = ({
               />
             </div>
             <div className={styles.group} inert={fromPlugin}>
-              <span className={styles.heading}>{t('common.code')}</span>
+              <span className={styles.fieldLabel}>{t('common.code')}</span>
               <Input
                 aria-label={t('common.code')}
                 required
@@ -223,7 +223,7 @@ const Editor = ({
               />
             </div>
             <div className={styles.group}>
-              <span className={styles.heading}>{t('attributes.group')}</span>
+              <span className={styles.fieldLabel}>{t('attributes.group')}</span>
               <Select
                 value={draft.groupIds.find(id => !pluginGroupIds.has(id)) ?? NO_GROUP}
                 items={[
@@ -258,7 +258,7 @@ const Editor = ({
             </div>
           </div>
           <div className={styles.group} inert={fromPlugin}>
-            <span className={styles.heading}>
+            <span className={styles.fieldLabel}>
               {t('attributes.description')}{' '}
               <span className={styles.hint}>{t('attributes.optional')}</span>
             </span>
@@ -304,44 +304,40 @@ const Editor = ({
           <div className={styles.options} inert={fromPlugin}>
             <div className={styles.switches}>
               <span className={styles.heading}>{t('attributes.variesBy')}</span>
-              <div className={styles.switchRow}>
-                <Switch
-                  size="sm"
-                  checked={draft.localizable}
-                  onCheckedChange={localizable => change({ localizable })}
-                >
-                  {t('attributes.language')}{' '}
-                  <span className={styles.hint}>{t('attributes.oneValuePerLocaleWith')}</span>
-                </Switch>
-              </div>
-              <div className={styles.switchRow}>
-                <Switch
-                  size="sm"
-                  checked={draft.scopable}
-                  onCheckedChange={scopable => change({ scopable })}
-                >
-                  {t('attributes.variesByChannelAndCatalog')}{' '}
-                  <span className={styles.hint}>{t('attributes.eGAShorterGoogle')}</span>
-                </Switch>
-              </div>
+              <Switch
+                description={t('attributes.oneValuePerLocaleWith')}
+                size="sm"
+                checked={draft.localizable}
+                onCheckedChange={localizable => change({ localizable })}
+              >
+                {t('attributes.language')}
+              </Switch>
+              <Switch
+                description={t('attributes.eGAShorterGoogle')}
+                size="sm"
+                checked={draft.scopable}
+                onCheckedChange={scopable => change({ scopable })}
+              >
+                {t('attributes.variesByChannelAndCatalog')}
+              </Switch>
             </div>
             <div className={styles.switches}>
               <span className={styles.heading}>{t('attributes.behaviour')}</span>
               <Switch
+                description={t('attributes.aColumnInTheRecord')}
                 size="sm"
                 checked={draft.keyAttribute}
                 onCheckedChange={keyAttribute => change({ keyAttribute })}
               >
-                {t('attributes.keyAttribute')}{' '}
-                <span className={styles.hint}>{t('attributes.aColumnInTheRecord')}</span>
+                {t('attributes.keyAttribute')}
               </Switch>
               <Switch
+                description={t('attributes.aVariantCanSetIts')}
                 size="sm"
                 checked={draft.overridable}
                 onCheckedChange={overridable => change({ overridable })}
               >
-                {t('attributes.overridable')}{' '}
-                <span className={styles.hint}>{t('attributes.aVariantCanSetIts')}</span>
+                {t('attributes.overridable')}
               </Switch>
               {editing && (
                 <Switch
@@ -356,17 +352,14 @@ const Editor = ({
           </div>
 
           <div className={styles.group} inert={fromPlugin}>
-            <span className={styles.heading}>
-              {t('attributes.sources')}{' '}
-              <span className={styles.hint}>{t('attributes.whoMayWriteItHighest')}</span>
-            </span>
+            <span className={styles.heading}>{t('attributes.sources')}</span>
             <Switch
+              description={t('attributes.otherwiseItsGroupsOrThe')}
               size="sm"
               checked={draft.sources !== null}
               onCheckedChange={own => change({ sources: own ? [...policy.sources] : null })}
             >
-              {t('attributes.itsOwnPrecedence')}{' '}
-              <span className={styles.hint}>{t('attributes.otherwiseItsGroupsOrThe')}</span>
+              {t('attributes.itsOwnPrecedence')}
             </Switch>
             {draft.sources === null ? (
               <>
@@ -435,11 +428,7 @@ const Editor = ({
                 <p>{t('attributes.allStoredValuesAreKept')}</p>
               )}
             </div>
-          ) : groupLabel ? (
-            t('attributes.typeInGroup', { type: typeLabel(draft.type), group: groupLabel })
-          ) : (
-            typeLabel(draft.type)
-          )}
+          ) : null}
           {save.error && (
             <p className={styles.error} role="alert">
               {errorMessage(save.error)}
