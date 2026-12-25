@@ -84788,7 +84788,7 @@
       },
       "post": {
         "operationId": "categories.create",
-        "description": "Access: `schema.edit` in the workspace.",
+        "description": "A smart category can be created with records pinned in it or excluded from it, which takes the right to edit those records\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -85006,6 +85006,24 @@
                       }
                     ],
                     "default": null
+                  },
+                  "pinned_ids": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": [],
+                    "description": "Records in the smart category whatever its criteria say"
+                  },
+                  "excluded_ids": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": [],
+                    "description": "Records kept out of the smart category whatever its criteria say"
                   }
                 },
                 "required": [
@@ -87294,6 +87312,24 @@
                     ],
                     "additionalProperties": false,
                     "description": "Search criteria in the shape of the record list filters and saved views"
+                  },
+                  "pinned_ids": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": [],
+                    "description": "Records in the smart category whatever its criteria say"
+                  },
+                  "excluded_ids": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": [],
+                    "description": "Records kept out of the smart category whatever its criteria say"
                   }
                 },
                 "required": [
@@ -87314,7 +87350,20 @@
                     "total": {
                       "type": "integer",
                       "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "The matches of the criteria, without the exceptions"
+                    },
+                    "pinned_extra": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many of the pinned records do not match the criteria"
+                    },
+                    "excluded_matches": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many of the excluded records match the criteria"
                     },
                     "status_counts": {
                       "type": "object",
@@ -87380,6 +87429,8 @@
                   },
                   "required": [
                     "total",
+                    "pinned_extra",
+                    "excluded_matches",
                     "status_counts",
                     "sample"
                   ]

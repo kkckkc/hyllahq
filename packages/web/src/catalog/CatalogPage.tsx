@@ -66,6 +66,7 @@ import { selectedText } from './bulk/bulkText';
 import { selectionOf, useRecordSelection } from './bulk/recordSelection';
 import { formatSignal, kindLabel, signalChipLabel } from './signalFormat';
 import { NO_SIGNAL } from './signalSearch';
+import { rememberListFilter } from './lastListFilter';
 import { filterOf } from './searchFilter';
 import { shownIdentifier } from './shownIdentifier';
 import { attributesQuery } from '../attributes/attributeQueries';
@@ -221,6 +222,11 @@ export const CatalogPage = ({
       ? undefined
       : `${search.completenessChannel}|${search.completenessLocale ?? ''}`;
   const filter = filterOf(search);
+  // The filters of a new smart category can be copied from the list
+  useEffect(
+    () => rememberListFilter(workspace, { entityTypeId, filter: filterOf(search) }),
+    [workspace, entityTypeId, search]
+  );
   // A listing status has no number to show or sort by
   const signalKind =
     search.signalChannel !== undefined &&

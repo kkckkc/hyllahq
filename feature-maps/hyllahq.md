@@ -352,8 +352,13 @@
         Users who may edit a record can override the criteria of a smart category for it: adding a record that does
         not match pins it, and removing one that does excludes it. The category page lists its records with why each
         is there (by rule or pinned) and those excluded, which can be restored; a record's categories show the same.
+        Records found by name or SKU can also be always or never included while creating a smart category, and are so
+        from the start.
         Imports, approved proposals, accepted AI suggestions and received publications pin too. Overrides survive
         changes to the criteria, are in the history of the record, and go when the category is made manual.
+      - @id:hh.model.category-trees.copy-list-filters
+        When creating a smart category, users can copy the filters of the record list they last visited in the browser
+        tab into its rules. Category and readiness filters, which rules cannot use, are left out and said to be.
       - @id:hh.model.category-trees.counts
         Every category of the master taxonomy and the workspace's own trees shows how many records are in it or below
         it, counting a record with its variants once. An Uncategorised entry for each entity type that can be

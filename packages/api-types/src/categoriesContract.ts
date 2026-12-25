@@ -63,6 +63,17 @@ export const categoryRuleSchema = entitySearchFilterSchema
 
 export type CategoryRule = z.infer<typeof categoryRuleSchema>;
 
+/** The most records that can be pinned, or excluded, along with creating a category. */
+export const MAX_CATEGORY_EXCEPTIONS = 100;
+
+const exceptionIds = z.array(z.string()).max(MAX_CATEGORY_EXCEPTIONS).default([]);
+const exceptionsShape = {
+  pinned_ids: exceptionIds.describe('Records in the smart category whatever its criteria say'),
+  excluded_ids: exceptionIds.describe(
+    'Records kept out of the smart category whatever its criteria say'
+  )
+};
+
 export const categorySchema = z.object({
   id: z.string(),
   workspace: z.string(),
@@ -280,7 +291,9 @@ export const categoriesContract = {
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/category-trees/{tree}/categories',
-        successStatus: 201
+        successStatus: 201,
+        description:
+          'A smart category can be created with records pinned in it or excluded from it, which takes the right to edit those records'
       })
       .input(
         treeParams.extend({
@@ -288,7 +301,8 @@ export const categoriesContract = {
           label,
           parent_id: z.string().nullable().default(null),
           sort_order: z.number().int().default(0),
-          rule: categoryRuleSchema.nullable().default(null)
+          rule: categoryRuleSchema.nullable().default(null),
+          ...exceptionsShape
         })
       )
       .output(categorySchema),
@@ -356,10 +370,18 @@ export const categoriesContract = {
         path: '/workspaces/{workspace}/category-rule-preview',
         description: 'How many records the criteria match now, by status, and some of them'
       })
-      .input(workspaceParam.extend({ rule: categoryRuleSchema }))
+      .input(workspaceParam.extend({ rule: categoryRuleSchema, ...exceptionsShape }))
       .output(
         z.object({
-          total: z.number().int(),
+          total: z.number().int().describe('The matches of the criteria, without the exceptions'),
+          pinned_extra: z
+            .number()
+            .int()
+            .describe('How many of the pinned records do not match the criteria'),
+          excluded_matches: z
+            .number()
+            .int()
+            .describe('How many of the excluded records match the criteria'),
           status_counts: z
             .object({
               draft: z.number().int(),

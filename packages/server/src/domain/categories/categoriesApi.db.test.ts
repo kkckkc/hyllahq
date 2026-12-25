@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { CategoryEntity } from '@hyllahq/api-types/categoriesContract';
+import type { Capability } from '@hyllahq/api-types/permissions';
 import type {
   ChannelMapping,
   RankedReplacement,
@@ -1520,6 +1521,178 @@ describe('smart categories', () => {
       await add();
       expect((await call('DELETE', `${base}/categories/${id}`)).status).toBe(200);
       expect(await db.categories.listOverridesForEntity('default', product)).toEqual([]);
+    });
+  });
+
+  describe('created with exceptions', () => {
+    let typeId: string;
+    let matching: string;
+
+    beforeEach(async () => {
+      await createTree('master', 'master');
+      const entity = (await db.entities.getEntity('default', product))!;
+      typeId = entity.entity_type_id;
+      matching = randomUUID();
+      // The product is a draft, which the rule does not match
+      await db.entities.createEntity({ ...entity, id: matching, status: 'active' });
+    });
+
+    const rule = () => ({ entity_type_id: typeId, status: 'active' });
+    const create = (body: object, cookie = admin) =>
+      call(
+        'POST',
+        `${base}/category-trees/master/categories`,
+        { code: 'live', label: 'Live', rule: rule(), ...body },
+        cookie
+      );
+    const members = async (id: string, state: 'included' | 'excluded') =>
+      (
+        (await (await call('GET', `${base}/categories/${id}/members?state=${state}`)).json()) as {
+          items: { entity: { id: string }; reason: string }[];
+        }
+      ).items.map(({ entity, reason }) => [entity.id, reason]);
+    const grant = async (capabilities: Capability[]) => {
+      const roleId = randomUUID();
+      await db.workspaces.createRole({
+        id: roleId,
+        workspace_id: 'default',
+        label: roleId,
+        description: '',
+        is_system: false,
+        capabilities,
+        member_count: 0,
+        created_at: now
+      });
+      const user = (await db.auth.getUserByUsername('member'))!;
+      await db.workspaces.setMemberRoles('default', user.id, [roleId], now);
+      return user.id;
+    };
+
+    it('has them in place at once, and keeps them', async () => {
+      const response = await create({ pinned_ids: [product, product], excluded_ids: [matching] });
+      expect(response.status).toBe(201);
+      const { id } = (await response.json()) as { id: string };
+      const expectInPlace = async () => {
+        expect(await members(id, 'included')).toEqual([[product, 'pinned']]);
+        expect(await members(id, 'excluded')).toEqual([[matching, 'excluded']]);
+      };
+      await expectInPlace();
+      await reconcileWorkspace(db, 'default');
+      await expectInPlace();
+
+      const history = (await (await call('GET', `${base}/entities/${product}/history`)).json()) as {
+        items: { sequence: number }[];
+      };
+      const { changes } = (await (
+        await call('GET', `${base}/entities/${product}/history/${history.items[0]!.sequence}`)
+      ).json()) as { changes: unknown[] };
+      expect(changes).toEqual([
+        expect.objectContaining({ kind: 'category_override', target_key: id, old_value: null }),
+        expect.objectContaining({ kind: 'category', target_key: id, old_value: null })
+      ]);
+    });
+
+    it('keeps out a record that only later comes to match', async () => {
+      const response = await create({ excluded_ids: [product] });
+      const { id } = (await response.json()) as { id: string };
+      expect(await members(id, 'included')).toEqual([[matching, 'rule']]);
+      await db.entities.updateEntity({
+        ...(await db.entities.getEntity('default', product))!,
+        status: 'active'
+      });
+      await reconcileWorkspace(db, 'default');
+      expect(await members(id, 'included')).toEqual([[matching, 'rule']]);
+    });
+
+    it('refuses what cannot be an exception, and then creates nothing', async () => {
+      expect((await create({ rule: null, pinned_ids: [product] })).status).toBe(400);
+      expect((await create({ pinned_ids: [product], excluded_ids: [product] })).status).toBe(400);
+      expect((await create({ pinned_ids: [product, randomUUID()] })).status).toBe(404);
+
+      const other = randomUUID();
+      const familyId = randomUUID();
+      const type = (await db.entities.getEntityType('default', typeId))!;
+      const entity = (await db.entities.getEntity('default', product))!;
+      const [family] = await db.entities.listFamilies('default', typeId);
+      await db.entities.createEntityType({
+        ...type,
+        id: other,
+        code: 'brand',
+        can_be_categorized: false
+      });
+      await db.entities.createFamily({ ...family!, id: familyId, entity_type_id: other });
+      const brand = randomUUID();
+      await db.entities.createEntity({
+        ...entity,
+        id: brand,
+        entity_type_id: other,
+        family_id: familyId
+      });
+      expect((await create({ pinned_ids: [brand] })).status).toBe(409);
+      expect(await db.categories.listCategories('default', 'master')).toEqual([]);
+    });
+
+    it('takes the right to edit the records directly', async () => {
+      const userId = await grant(['workspace.view', 'data.view', 'schema.edit']);
+      expect((await create({ pinned_ids: [product] }, member)).status).toBe(403);
+      expect((await create({ excluded_ids: [matching] }, member)).status).toBe(403);
+      expect(await db.categories.listCategories('default', 'master')).toEqual([]);
+      expect((await create({ code: 'plain' }, member)).status).toBe(201);
+
+      await grant(['workspace.view', 'data.view', 'data.edit', 'schema.edit']);
+      expect((await create({ pinned_ids: [product] }, member)).status).toBe(201);
+      await db.changePolicy.setPolicy('default', {
+        role_ids: [],
+        user_ids: [userId],
+        attribute_group_ids: []
+      });
+      expect((await create({ code: 'more', pinned_ids: [product] }, member)).status).toBe(403);
+      expect(await db.categories.listCategories('default', 'master')).toHaveLength(2);
+    });
+
+    it('previews what the exceptions change, as far as the user may see', async () => {
+      const preview = async (body: object, cookie = admin) => {
+        const response = await call(
+          'POST',
+          `${base}/category-rule-preview`,
+          { rule: rule(), ...body },
+          cookie
+        );
+        expect(response.status).toBe(200);
+        return response.json();
+      };
+      expect(await preview({})).toMatchObject({ total: 1, pinned_extra: 0, excluded_matches: 0 });
+      const both = { pinned_ids: [product], excluded_ids: [matching] };
+      expect(await preview(both)).toMatchObject({
+        total: 1,
+        pinned_extra: 1,
+        excluded_matches: 1
+      });
+      // Exceptions that agree with the rule change nothing
+      expect(await preview({ pinned_ids: [matching], excluded_ids: [product] })).toMatchObject({
+        total: 1,
+        pinned_extra: 0,
+        excluded_matches: 0
+      });
+
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code: 'sweden',
+        label: 'Sweden',
+        created_at: now
+      });
+      const user = (await db.auth.getUserByUsername('member'))!;
+      await db.workspaces.setMemberGrants(
+        'default',
+        user.id,
+        [{ role_id: 'viewer', catalogs: ['sweden'], locales: [], attribute_groups: [] }],
+        now
+      );
+      expect(await preview(both, member)).toMatchObject({
+        total: 0,
+        pinned_extra: 0,
+        excluded_matches: 0
+      });
     });
   });
 

@@ -106,11 +106,18 @@ export const channelMappingsQuery = (workspace: string, id: string) =>
     staleTime: 0
   });
 
-/** How many records the criteria match now, and some of them. */
-export const rulePreviewQuery = (workspace: string, rule: CategoryRule) =>
+/** How many records the criteria match now, and some of them, and what exceptions change. */
+export const rulePreviewQuery = (
+  workspace: string,
+  rule: CategoryRule,
+  exceptions: { pinned_ids: string[]; excluded_ids: string[] } = {
+    pinned_ids: [],
+    excluded_ids: []
+  }
+) =>
   queryOptions({
-    queryKey: ['categories', 'rulePreview', workspace, rule],
-    queryFn: () => api.categories.previewRule({ workspace, rule }),
+    queryKey: ['categories', 'rulePreview', workspace, rule, exceptions],
+    queryFn: () => api.categories.previewRule({ workspace, rule, ...exceptions }),
     enabled: rule.entity_type_id !== ''
   });
 

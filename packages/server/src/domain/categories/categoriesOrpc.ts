@@ -9,17 +9,25 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
-import { isViewable, rootOf } from '../workspace/recordAccess';
-import { type Access, authorize, localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
+import { requireWritableEntity } from '../merges/mergedRecords';
+import { isViewable, requireRecordRight, rootOf, visibleTo } from '../workspace/recordAccess';
+import {
+  type Access,
+  authorize,
+  authorizeSomewhere,
+  localesAnywhere,
+  scopeOf
+} from '@hyllahq/api-types/permissions';
 import { asksUnreadableLocale, catalogReach, reachedSearch } from '../entities/searchReach';
-import { mustPropose } from '../changePolicy/changePolicyService';
+import { mustPropose, requireDirectWrite } from '../changePolicy/changePolicyService';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
 import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { categoryPaths } from './categoryPaths';
-import { reasonOf, reconcileCategory } from './smartCategories';
+import { placementRefusal } from './categorizable';
+import { changeOverride, reasonOf, reconcileCategory, settleMembership } from './smartCategories';
 import { placeAmong, wouldCreateCycle } from './categoryTree';
 import type { CategoryDb, CategoryTreeDb } from './db/categoriesDatabase';
 
@@ -138,6 +146,43 @@ const requireRule = async (db: DatabaseAdapter, workspace: string, rule: Categor
     throw new ORPCError('BAD_REQUEST', {
       message: 'Records of this type cannot be placed in categories'
     });
+  }
+};
+
+type Exceptions = { pinned_ids: string[]; excluded_ids: string[] };
+
+/**
+ * Holds the exceptions a category is created with to what pinning and excluding afterwards takes:
+ * the right to edit each record, directly, and records that can be categorized.
+ */
+const requireExceptions = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  rule: CategoryRule | null,
+  { pinned_ids, excluded_ids }: Exceptions
+) => {
+  const ids = new Set([...pinned_ids, ...excluded_ids]);
+  if (ids.size === 0) return;
+  if (rule === null) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Only a smart category can have records pinned or excluded'
+    });
+  }
+  if (excluded_ids.some(id => pinned_ids.includes(id))) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'A record cannot be both pinned and excluded'
+    });
+  }
+  if (!authorizeSomewhere(access, 'data.edit')) {
+    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to do this' });
+  }
+  requireDirectWrite(access);
+  for (const id of ids) {
+    await requireWritableEntity(db, access, workspace, id);
+    await requireRecordRight(db, access, workspace, id, 'data.edit', true);
+    const refusal = await placementRefusal(db, workspace, id);
+    if (refusal !== null) throw new ORPCError('CONFLICT', { message: refusal });
   }
 };
 
@@ -401,6 +446,17 @@ const router = base.router({
         }
       }
       if (input.rule !== null) await requireRule(context.db, input.workspace, input.rule);
+      await requireExceptions(
+        context.db,
+        context.event.context.access!,
+        input.workspace,
+        input.rule,
+        input
+      );
+      const exceptions = [
+        ...[...new Set(input.pinned_ids)].map(id => ({ id, kind: 'pin' as const })),
+        ...[...new Set(input.excluded_ids)].map(id => ({ id, kind: 'exclude' as const }))
+      ];
       const category: CategoryDb = {
         workspace_id: input.workspace,
         id: randomUUID(),
@@ -418,6 +474,14 @@ const router = base.router({
         context.db.core.transaction(async tx => {
           await tx.categories.createCategory(category);
           await auditCategory(tx, context, input.workspace, 'create', undefined, category);
+          if (exceptions.length > 0) {
+            const writer = historyContext(context, input.workspace);
+            const changeSet = await openChangeSet(tx, writer);
+            for (const { id, kind } of exceptions) {
+              await changeOverride(tx, { ...writer, changeSet }, id, category, kind);
+              await settleMembership(tx, { ...writer, changeSet }, id, category);
+            }
+          }
           await reconcileCategory(
             tx,
             input.workspace,
@@ -613,10 +677,26 @@ const router = base.router({
           reached
         )
       ]);
+      // Records the user may not see are not counted, as in the total
+      const matching = async (ids: string[]) =>
+        ids.length === 0 ? [] : entities.searchEntityIds(input.workspace, { ...reached, ids });
+      const pinnedIds = [...new Set(input.pinned_ids)];
+      const pinned =
+        pinnedIds.length === 0
+          ? []
+          : await visibleTo(
+              context.db,
+              access,
+              await entities.getEntities(input.workspace, pinnedIds)
+            );
+      const pinnedMatches = await matching(pinned.map(({ id }) => id));
+      const excludedMatches = await matching([...new Set(input.excluded_ids)]);
       const countOf = (value: EntityStatus) =>
         facets['status']?.find(one => one.value === value)?.count ?? 0;
       return {
         total,
+        pinned_extra: pinned.length - pinnedMatches.length,
+        excluded_matches: excludedMatches.length,
         status_counts: {
           draft: countOf('draft'),
           active: countOf('active'),

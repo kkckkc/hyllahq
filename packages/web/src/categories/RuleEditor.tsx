@@ -134,7 +134,10 @@ export const RuleEditor = ({
   const families = useQuery(familiesQuery(workspace, rule.entity_type_id)).data ?? [];
   const catalogs = useQuery(catalogsQuery(workspace)).data ?? [];
   const cleaned = cleanRule(rule);
-  const preview = useQuery(rulePreviewQuery(workspace, cleaned));
+  const preview = useQuery({
+    ...rulePreviewQuery(workspace, cleaned),
+    enabled: showPreview && cleaned.entity_type_id !== ''
+  });
   const set = (change: Partial<CategoryRule>) => onChange({ ...rule, ...change });
 
   const shown = preview.data?.sample.slice(0, SHOWN_MATCHES) ?? [];
