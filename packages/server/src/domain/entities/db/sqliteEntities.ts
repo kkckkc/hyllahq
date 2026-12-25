@@ -15,6 +15,7 @@ import type {
   IdentifierTypeDb,
   NewEntityTypeDb,
   PrimaryIdentifierRow,
+  FamilyHiddenAttributeDb,
   HiddenAttributeDb,
   TitleAttributeDb,
   QuickSearchFilter,
@@ -406,6 +407,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   }
 
   async deleteFamily(workspaceId: string, id: string) {
+    this.run('DELETE FROM family_hidden_attribute WHERE workspace_id = ? AND family_id = ?', [
+      workspaceId,
+      id
+    ]);
     this.run('DELETE FROM family_group WHERE workspace_id = ? AND family_id = ?', [
       workspaceId,
       id
@@ -415,6 +420,33 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       id
     ]);
     return result.changes === 1;
+  }
+
+  async listFamilyHiddenAttributes(workspaceId: string) {
+    return this.all(
+      `SELECT family_id, attribute_id FROM family_hidden_attribute
+       WHERE workspace_id = ? ORDER BY family_id, attribute_id`,
+      [workspaceId],
+      row => row as FamilyHiddenAttributeDb
+    );
+  }
+
+  async setFamilyHiddenAttributes(
+    workspaceId: string,
+    familyId: string,
+    attributeIds: readonly string[]
+  ) {
+    this.run('DELETE FROM family_hidden_attribute WHERE workspace_id = ? AND family_id = ?', [
+      workspaceId,
+      familyId
+    ]);
+    for (const attributeId of new Set(attributeIds)) {
+      this.run(
+        `INSERT INTO family_hidden_attribute (workspace_id, family_id, attribute_id)
+         VALUES (?, ?, ?)`,
+        [workspaceId, familyId, attributeId]
+      );
+    }
   }
 
   async listFamilyGroups(workspaceId: string) {
@@ -585,7 +617,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
    * are dormant and match nothing.
    */
   private inFamily(attributeId: string) {
-    return { sql: this.familyHas('?'), params: [attributeId, attributeId] };
+    return { sql: this.familyHas('?'), params: [attributeId, attributeId, attributeId] };
   }
 
   private familyHas(attribute: '?' | 'p.attribute_id') {
@@ -597,16 +629,24 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
             WHERE tg.workspace_id = e.workspace_id AND tg.entity_type_id = e.entity_type_id)))
       AND NOT EXISTS (SELECT 1 FROM entity_type_hidden_attribute ha
         WHERE ha.workspace_id = e.workspace_id AND ha.entity_type_id = e.entity_type_id
-          AND ha.attribute_id = ${attribute})`;
+          AND ha.attribute_id = ${attribute})
+      AND NOT EXISTS (SELECT 1 FROM family_hidden_attribute fh
+        WHERE fh.workspace_id = e.workspace_id AND fh.family_id = e.family_id
+          AND fh.attribute_id = ${attribute})`;
   }
 
-  /** That the entity type of the row's record does not hide the attribute of the row. */
+  /** That neither the entity type nor the family of the row's record hides the attribute of the row. */
   private notHidden(alias: 's' | 'v') {
     return `NOT EXISTS (SELECT 1 FROM entity he
       JOIN entity_type_hidden_attribute ha ON ha.workspace_id = he.workspace_id
         AND ha.entity_type_id = he.entity_type_id
       WHERE he.workspace_id = ${alias}.workspace_id AND he.id = ${alias}.entity_id
-        AND ha.attribute_id = ${alias}.attribute_id)`;
+        AND ha.attribute_id = ${alias}.attribute_id)
+      AND NOT EXISTS (SELECT 1 FROM entity he
+      JOIN family_hidden_attribute fh ON fh.workspace_id = he.workspace_id
+        AND fh.family_id = he.family_id
+      WHERE he.workspace_id = ${alias}.workspace_id AND he.id = ${alias}.entity_id
+        AND fh.attribute_id = ${alias}.attribute_id)`;
   }
 
   /**

@@ -22,7 +22,7 @@ export type ReadOptions = {
   locales?: readonly string[] | undefined;
 };
 
-/** The attributes each family allows: its type's base groups and its own groups, without what the type hides. */
+/** The attributes each family allows: its type's base groups and its own groups, without what either hides. */
 export const familyAttributes = async (db: DatabaseAdapter, workspace: string) => {
   const model = await loadAttributeSetModel(db, workspace);
   const byFamily = new Map<string, Set<string>>();

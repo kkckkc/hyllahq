@@ -24,7 +24,7 @@ import { recordAudit, snapshot } from '../audit/auditService';
 import { openChangeSet } from '../history/historyService';
 import { createRecord, requireEditableCatalogs } from './createEntity';
 import { requireFamilyChange, saveEntityUpdate } from './changeFamily';
-import { hiddenAttributeIdsOf } from './attributeSets';
+import { familyHiddenAttributeIdsOf, hiddenAttributeIdsOf } from './attributeSets';
 import { pruneHiddenAttributes, saveHiddenAttributes } from './hiddenAttributes';
 import { recordEntityEvent } from './entityAudit';
 import { enforceAccess } from '../../utils/access';
@@ -108,12 +108,14 @@ const toEntityType = (
 const toFamily = (
   { workspace_id, ...family }: FamilyDb,
   groupIds: string[],
+  hiddenAttributeIds: string[],
   warnings: string[] = []
 ): Family => ({
   ...family,
   ...(warnings.length > 0 ? { warnings } : {}),
   workspace: workspace_id,
   group_ids: groupIds,
+  hidden_attribute_ids: hiddenAttributeIds,
   created_at: family.created_at.toISOString(),
   updated_at: family.updated_at.toISOString()
 });
@@ -140,6 +142,19 @@ export const toEntity = ({ workspace_id, ...entity }: EntityDb): Entity => ({
   created_at: entity.created_at.toISOString(),
   updated_at: entity.updated_at.toISOString()
 });
+
+const loadFamily = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  family: FamilyDb,
+  warnings: string[] = []
+) =>
+  toFamily(
+    family,
+    groupIdsByOwner(await db.entities.listFamilyGroups(workspace)).get(family.id) ?? [],
+    await familyHiddenAttributeIdsOf(db, workspace, family.id),
+    warnings
+  );
 
 const loadEntityType = async (db: DatabaseAdapter, workspace: string, entityType: EntityTypeDb) => {
   const [groups, hidden, defaultFamily, identifierTypes, primaryIdentifier, titleAttributeId] =
@@ -484,7 +499,14 @@ const router = base.router({
           'Entity type not found'
         );
         if (input.base_group_ids !== undefined) {
-          await pruneHiddenAttributes(tx, { ...audit, changeSet }, updated);
+          await pruneHiddenAttributes(tx, { ...audit, changeSet }, { entityType: updated });
+          for (const family of await tx.entities.listFamilies(workspace, updated.id)) {
+            await pruneHiddenAttributes(
+              tx,
+              { ...audit, changeSet },
+              { entityType: updated, family }
+            );
+          }
         }
         await recordAudit(tx, { ...audit, changeSet }, [
           {
@@ -542,7 +564,12 @@ const router = base.router({
             message: `The entity type belongs to plugin '${entityType.plugin}' and cannot be changed`
           });
         }
-        await saveHiddenAttributes(tx, { ...audit, changeSet }, entityType, hidden_attribute_ids);
+        await saveHiddenAttributes(
+          tx,
+          { ...audit, changeSet },
+          { entityType },
+          hidden_attribute_ids
+        );
         return loadEntityType(tx, workspace, entityType);
       });
     }),
@@ -657,12 +684,20 @@ const router = base.router({
         await context.db.entities.getEntityType(input.workspace, input.entity_type_id),
         'Entity type not found'
       );
-      const [list, groups] = await Promise.all([
+      const [list, groups, hidden] = await Promise.all([
         context.db.entities.listFamilies(input.workspace, input.entity_type_id),
-        context.db.entities.listFamilyGroups(input.workspace)
+        context.db.entities.listFamilyGroups(input.workspace),
+        context.db.entities.listFamilyHiddenAttributes(input.workspace)
       ]);
       const groupIds = groupIdsByOwner(groups);
-      return list.map(family => toFamily(family, groupIds.get(family.id) ?? []));
+      const hiddenByFamily = Map.groupBy(hidden, row => row.family_id);
+      return list.map(family =>
+        toFamily(
+          family,
+          groupIds.get(family.id) ?? [],
+          (hiddenByFamily.get(family.id) ?? []).map(row => row.attribute_id)
+        )
+      );
     }),
 
     create: families.create.handler(async ({ input, context }) => {
@@ -714,7 +749,7 @@ const router = base.router({
         }),
         'Family'
       );
-      return toFamily(family, [...new Set(input.group_ids)], warnings);
+      return toFamily(family, [...new Set(input.group_ids)], [], warnings);
     }),
 
     update: families.update.handler(async ({ input, context }) => {
@@ -738,6 +773,8 @@ const router = base.router({
         updated_at: new Date()
       };
       await context.db.core.transaction(async tx => {
+        const audit = auditContext(context, input.workspace);
+        const changeSet = await openChangeSet(tx, audit);
         const familyGroups = async () =>
           groupIdsByOwner(await tx.entities.listFamilyGroups(input.workspace)).get(current.id) ??
           [];
@@ -746,8 +783,13 @@ const router = base.router({
         if (input.group_ids !== undefined) {
           await tx.entities.setFamilyGroups(input.workspace, current.id, input.group_ids);
           await markReadinessStale(tx, input.workspace);
+          const entityType = found(
+            await tx.entities.getEntityType(input.workspace, current.entity_type_id),
+            'Entity type not found'
+          );
+          await pruneHiddenAttributes(tx, { ...audit, changeSet }, { entityType, family: updated });
         }
-        await recordAudit(tx, auditContext(context, input.workspace), [
+        await recordAudit(tx, { ...audit, changeSet }, [
           {
             kind: 'family',
             targetId: current.id,
@@ -758,8 +800,33 @@ const router = base.router({
           }
         ]);
       });
-      const groups = await context.db.entities.listFamilyGroups(input.workspace);
-      return toFamily(updated, groupIdsByOwner(groups).get(current.id) ?? [], warnings);
+      return loadFamily(context.db, input.workspace, updated, warnings);
+    }),
+
+    setHiddenAttributes: families.setHiddenAttributes.handler(async ({ input, context }) => {
+      const { workspace, id, hidden_attribute_ids } = input;
+      return context.db.core.transaction(async tx => {
+        // Opened first, as it takes the write lock under which nothing starts to use an attribute
+        const audit = auditContext(context, workspace);
+        const changeSet = await openChangeSet(tx, audit);
+        const family = found(await tx.entities.getFamily(workspace, id), 'Family not found');
+        const entityType = found(
+          await tx.entities.getEntityType(workspace, family.entity_type_id),
+          'Entity type not found'
+        );
+        if (entityType.plugin !== null) {
+          throw new ORPCError('FORBIDDEN', {
+            message: `The entity type belongs to plugin '${entityType.plugin}' and cannot be changed`
+          });
+        }
+        await saveHiddenAttributes(
+          tx,
+          { ...audit, changeSet },
+          { entityType, family },
+          hidden_attribute_ids
+        );
+        return loadFamily(tx, workspace, family);
+      });
     }),
 
     delete: families.delete.handler(async ({ input, context }) => {

@@ -6,7 +6,12 @@ type Reads = { [A in keyof DatabaseAdapter]?: readonly (keyof DatabaseAdapter[A]
 /** The reads of the data model that writing a value asks for again and again. */
 export const MODEL_READS = {
   attributes: ['getAttribute', 'listAttributes', 'listGroups', 'listMemberships'],
-  entities: ['listEntityTypeGroups', 'listFamilyGroups', 'listHiddenAttributes'],
+  entities: [
+    'listEntityTypeGroups',
+    'listFamilyGroups',
+    'listHiddenAttributes',
+    'listFamilyHiddenAttributes'
+  ],
   locales: ['getLocale', 'getChannel', 'listLocales', 'listChannels'],
   assetDelivery: ['listChannelConfigs'],
   assetLinks: ['listRoles'],

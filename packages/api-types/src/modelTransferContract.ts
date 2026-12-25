@@ -106,6 +106,9 @@ export const modelSectionSchemas = {
     label,
     sort_order: sortOrder,
     groups: codes,
+    hidden_attributes: codes
+      .optional()
+      .describe('Attributes records of the family do not have; left as they are when left out'),
     requirements: z.array(requirementSchema)
   }),
   variant_definitions: z.object({

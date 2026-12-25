@@ -42,6 +42,9 @@ export type TitleAttributeDb = { entity_type_id: string; attribute_id: string };
 /** An attribute that the records of an entity type do not have, whichever group it is in. */
 export type HiddenAttributeDb = { entity_type_id: string; attribute_id: string };
 
+/** An attribute that the records of a family do not have, whichever group it is in. */
+export type FamilyHiddenAttributeDb = { family_id: string; attribute_id: string };
+
 export type FamilyDb = {
   id: string;
   workspace_id: string;
@@ -345,6 +348,13 @@ export type EntitiesDatabase = {
   deleteFamily(workspaceId: string, id: string): Promise<boolean>;
   listFamilyGroups(workspaceId: string): Promise<GroupLinkDb[]>;
   setFamilyGroups(workspaceId: string, familyId: string, groupIds: string[]): Promise<void>;
+  listFamilyHiddenAttributes(workspaceId: string): Promise<FamilyHiddenAttributeDb[]>;
+  /** Replaces the hidden attributes. Unknown attributes throw a `foreign` DatabaseError. */
+  setFamilyHiddenAttributes(
+    workspaceId: string,
+    familyId: string,
+    attributeIds: readonly string[]
+  ): Promise<void>;
 
   listEntities(workspaceId: string, filter: EntityFilter): Promise<EntityDb[]>;
   /** The ids of the entities the filter matches, in id order, after the given id. For paging. */

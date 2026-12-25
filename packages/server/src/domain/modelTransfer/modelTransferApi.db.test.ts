@@ -616,6 +616,54 @@ describe('copying the model between workspaces', () => {
     expect(await hiddenIn('target')).toEqual(['model']);
   });
 
+  it('carries hidden attributes of families, also when a requirement moves with them', async () => {
+    const group = await post('target', '/attribute-groups', { code: 'basic', label: 'Basic' });
+    const attribute = (code: string) =>
+      post('target', '/attributes', {
+        code,
+        label: code,
+        type: 'text',
+        config: {},
+        group_ids: [group.id]
+      });
+    const name = await attribute('name');
+    const other = await attribute('model');
+    await post('target', '/channels', { code: 'web', label: 'Web' });
+    const type = await post('target', '/entity-types', {
+      code: 'brand',
+      label: 'Brand',
+      base_group_ids: [group.id]
+    });
+    const family = await post('target', `/entity-types/${type.id}/families`, {
+      code: 'small',
+      label: 'Small'
+    });
+    await send('PUT', `/workspaces/target/families/${family.id}/hidden-attributes`, {
+      hidden_attribute_ids: [name.id]
+    });
+    await send('PUT', `/workspaces/target/entity-types/${type.id}/requirements`, {
+      requirements: [{ channel: 'web', attribute_id: other.id }]
+    });
+    const document = await exportOf('target');
+    const small = document.families!.find(({ code }) => code === 'small')!;
+    const brand = document.entity_types!.find(({ code }) => code === 'brand')!;
+    const hiddenIn = async (workspace: string) =>
+      (await exportOf(workspace)).families!.find(({ code }) => code === 'small')?.hidden_attributes;
+    expect(small.hidden_attributes).toEqual(['name']);
+
+    expect(await apply('default', document)).toMatchObject({ applied: true, problems: [] });
+    expect(await hiddenIn('default')).toEqual(['name']);
+
+    delete small.hidden_attributes;
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    small.hidden_attributes = ['model'];
+    expect((await preview('target', document)).problems).not.toEqual([]);
+    brand.requirements = [{ channel: 'web', attribute: 'name' }];
+    expect(await apply('target', document)).toMatchObject({ applied: true, problems: [] });
+    expect(await hiddenIn('target')).toEqual(['model']);
+  });
+
   it('updates whether translations need approval, and keeps it when older documents omit it', async () => {
     await post('target', '/locales', { code: 'sv-SE', label: 'Swedish' });
     const document = await exportOf('target');

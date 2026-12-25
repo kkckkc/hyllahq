@@ -1,4 +1,4 @@
-import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
+import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract';
 import { RULES_APPLY_JOB_TYPE } from '@hyllahq/api-types/rulesContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
@@ -52,8 +52,8 @@ const hide = (...hidden_attribute_ids: string[]) =>
   call('PUT', `/entity-types/${type.id}/hidden-attributes`, { hidden_attribute_ids });
 const hidden = async () =>
   (await send<EntityType>('GET', `/entity-types/${type.id}`)).hidden_attribute_ids;
-const setValue = (attributeId: string, value: string) =>
-  call('PUT', `/entities/${record}/values/${attributeId}/*/*/*`, { value });
+const setValue = (attributeId: string, value: string, entity = record) =>
+  call('PUT', `/entities/${entity}/values/${attributeId}/*/*/*`, { value });
 const refused = async (response: Response, status: number, message: string) => {
   const body = await response.text();
   expect(response.status, body).toBe(status);
@@ -105,43 +105,44 @@ beforeEach(async () => {
 
 afterEach(() => db.core.close());
 
-describe('hidden attributes', () => {
-  /** Where the value of the SKU shows up. */
-  const seen = async () => {
-    const search = (body: object) =>
-      db.entities.searchEntities('default', {
+/** Where a value of the SKU of a record shows up. */
+const seen = async (entity = record, value = 'zebra-1') => {
+  const search = async (body: object) =>
+    (
+      await db.entities.searchEntities('default', {
         entity_type_id: type.id,
         limit: 10,
         offset: 0,
         ...body
-      });
-    const values = await send<{ attribute_id: string }[]>(
-      'GET',
-      `/entities/${record}/values?locale=*&channel=*`
-    );
-    const resolved = await db.values.getResolved('default', record);
-    const facets = await db.entities.countFacets('default', { entity_type_id: type.id }, [sku]);
-    return {
-      read: values.some(value => value.attribute_id === sku),
-      projected: resolved?.[sku] !== undefined,
-      text: (await search({ q: 'zebra' })).total > 0,
-      filter:
-        (await search({ attribute_filters: [{ attribute_id: sku, values: ['zebra-1'] }] })).total >
-        0,
-      facet: (facets[sku] ?? []).length > 0,
-      quick:
-        (await db.entities.quickSearchEntities('default', { q: 'zebra', limit: 10 })).length > 0
-    };
+      })
+    ).items.some(item => item.entity.id === entity);
+  const values = await send<{ attribute_id: string }[]>(
+    'GET',
+    `/entities/${entity}/values?locale=*&channel=*`
+  );
+  const resolved = await db.values.getResolved('default', entity);
+  const facets = await db.entities.countFacets('default', { entity_type_id: type.id }, [sku]);
+  return {
+    read: values.some(({ attribute_id }) => attribute_id === sku),
+    projected: resolved?.[sku] !== undefined,
+    text: await search({ q: value }),
+    filter: await search({ attribute_filters: [{ attribute_id: sku, values: [value] }] }),
+    facet: JSON.stringify(facets[sku] ?? []).includes(value),
+    quick: (await db.entities.quickSearchEntities('default', { q: value, limit: 10 })).some(
+      ({ id }) => id === entity
+    )
   };
-  const everywhere = (value: boolean) => ({
-    read: value,
-    projected: value,
-    text: value,
-    filter: value,
-    facet: value,
-    quick: value
-  });
+};
+const everywhere = (value: boolean) => ({
+  read: value,
+  projected: value,
+  text: value,
+  filter: value,
+  facet: value,
+  quick: value
+});
 
+describe('hidden attributes', () => {
   it('leaves the values out until the attribute is shown again', async () => {
     expect(await seen()).toEqual(everywhere(true));
     expect((await hide(sku)).status).toBe(200);
@@ -290,5 +291,148 @@ describe('hidden attributes', () => {
     expect(await hidden()).toEqual([sku]);
     expect((await save({ ...requires(sku), hidden_attribute_ids: [name] })).status).toBe(200);
     expect(await hidden()).toEqual([name]);
+  });
+});
+
+describe('hidden attributes of a family', () => {
+  let family: string;
+  let sibling: string;
+
+  const hideIn = (id: string, ...hidden_attribute_ids: string[]) =>
+    call('PUT', `/families/${id}/hidden-attributes`, { hidden_attribute_ids });
+  const hiddenIn = async (id: string) =>
+    (await send<Family[]>('GET', `/entity-types/${type.id}/families`)).find(
+      candidate => candidate.id === id
+    )?.hidden_attribute_ids;
+
+  beforeEach(async () => {
+    family = type.default_family_id;
+    sibling = (
+      await send('POST', `/entity-types/${type.id}/families`, {
+        code: 'special',
+        label: 'Special',
+        group_ids: [other]
+      })
+    ).id;
+  });
+
+  it('leaves the values out in that family only, until the attribute is shown again', async () => {
+    const special = (
+      await send('POST', '/entities', { entity_type_id: type.id, family_id: sibling })
+    ).id;
+    expect((await setValue(sku, 'yak-1', special)).ok).toBe(true);
+    expect((await hideIn(family, sku)).status).toBe(200);
+    expect(await hiddenIn(family)).toEqual([sku]);
+    expect(await hiddenIn(sibling)).toEqual([]);
+    expect(await hidden()).toEqual([]);
+    expect(await seen()).toEqual(everywhere(false));
+    expect(await seen(special, 'yak-1')).toEqual(everywhere(true));
+    expect((await setValue(sku, 'zebra-2')).ok).toBe(false);
+
+    const attributesOf = async (id: string) =>
+      (await send<{ attribute_ids: string[] }>('GET', `/families/${id}/effective`)).attribute_ids;
+    expect(await attributesOf(family)).toEqual([name]);
+    expect(await attributesOf(sibling)).toContain(sku);
+
+    expect((await hideIn(family)).status).toBe(200);
+    expect(await seen()).toEqual(everywhere(true));
+  });
+
+  it('follows a record that changes family', async () => {
+    await hideIn(sibling, sku);
+    const move = (family_id: string) => send('PATCH', `/entities/${record}`, { family_id });
+    await move(sibling);
+    expect(await seen()).toEqual(everywhere(false));
+    await move(family);
+    expect(await seen()).toEqual(everywhere(true));
+  });
+
+  it('refuses one that is in use, and to use one that is hidden', async () => {
+    const typePath = `/entity-types/${type.id}`;
+    const title = (id: string | null) =>
+      call('PUT', `${typePath}/title-attribute`, { title_attribute_id: id });
+    const primary = (id: string | null) =>
+      call('PUT', `${typePath}/primary-identifier`, {
+        primary_identifier: id && { kind: 'attribute', attribute_id: id }
+      });
+    const uses: [string, () => Promise<Response>, () => Promise<Response>][] = [
+      ['title attribute', () => title(sku), () => title(null)],
+      ['primary identifier', () => primary(sku), () => primary(null)],
+      [
+        'entity type requires',
+        () => requireSku('entity-types', type.id),
+        () => requireSku('entity-types', type.id, false)
+      ],
+      [
+        "family 'Item' requires",
+        () => requireSku('families', family),
+        () => requireSku('families', family, false)
+      ]
+    ];
+    for (const [message, use, release] of uses) {
+      expect((await use()).ok, message).toBe(true);
+      await refused(await hideIn(family, sku), 409, message);
+      expect((await release()).ok, message).toBe(true);
+      expect((await hideIn(family, sku)).ok, message).toBe(true);
+      expect((await use()).status, message).toBe(400);
+      expect((await hideIn(family)).ok, message).toBe(true);
+    }
+
+    const levels = { code: 'sizes', label: 'Sizes', levels: [{ axes: [sku], attributes: [] }] };
+    await hideIn(family, sku);
+    expect((await call('POST', `/families/${family}/variant-definitions`, levels)).ok).toBe(false);
+    await hideIn(family);
+    await send('POST', `/families/${family}/variant-definitions`, levels);
+    await refused(await hideIn(family, sku), 409, "variant levels of the family 'Item'");
+    // What another family needs does not matter
+    expect((await requireSku('families', family)).ok).toBe(true);
+    expect((await hideIn(sibling, sku)).status).toBe(200);
+  });
+
+  it('takes attributes of its own and the base groups, and forgets them with the group', async () => {
+    const elsewhere = await attribute('elsewhere', { group_ids: [other] });
+    await refused(await hideIn(family, elsewhere), 400, 'attribute groups of the family');
+    expect((await hideIn(sibling, elsewhere, sku, name)).status).toBe(200);
+    await send('PATCH', `/families/${sibling}`, { group_ids: [] });
+    expect((await hiddenIn(sibling))?.sort()).toEqual([sku, name].sort());
+    await send('PATCH', `/entity-types/${type.id}`, { base_group_ids: [] });
+    expect(await hiddenIn(sibling)).toEqual([]);
+  });
+
+  it('is deleted with the family', async () => {
+    await hideIn(sibling, sku);
+    await send('DELETE', `/families/${sibling}`);
+    expect(await db.entities.listFamilyHiddenAttributes('default')).toEqual([]);
+  });
+
+  it('protects the types of plugins', async () => {
+    const registry = createEntityTypeRegistry();
+    registry.register('extension', { code: 'item', label: 'Extension', baseGroups: ['basic'] });
+    await registry.sync(db);
+    const plugin = await db.entities.getEntityTypeByCode('default', 'extension.item');
+    const own = await db.entities.getDefaultFamily('default', plugin!.id);
+    expect((await hideIn(own!.id, sku)).status).toBe(403);
+  });
+
+  it('runs again only the rules that concern the family', async () => {
+    const note = await attribute('note');
+    await send('POST', '/rules', {
+      entity_type_id: type.id,
+      code: 'note',
+      rule: {
+        name: 'Note',
+        enabled: true,
+        family_ids: [family],
+        target: { attribute_id: note, locales: ['*'], channels: ['*'] },
+        action: { kind: 'derive', template: '{sku}', mode: 'keep_in_sync' }
+      }
+    });
+    const runs = async () =>
+      (await db.jobs.listRuns({ jobType: RULES_APPLY_JOB_TYPE, limit: 10, offset: 0 })).total;
+    const before = await runs();
+    await hideIn(sibling, sku);
+    expect(await runs()).toBe(before);
+    await hideIn(family, sku);
+    expect(await runs()).toBe(before + 1);
   });
 });

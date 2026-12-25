@@ -14,7 +14,7 @@ import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import type { FileStorage } from '../../storage/fileStorage';
 import { deferRefreshes, type Refresh } from '../../utils/deferredRefresh';
-import { hiddenAttributeIdsOf } from '../entities/attributeSets';
+import { familyHiddenAttributeIdsOf, hiddenAttributeIdsOf } from '../entities/attributeSets';
 import { refreshAllCompleteness } from '../completeness/completenessService';
 import { markQualityStale } from '../quality/markStale';
 import { rebuildAllProjections } from '../values/valueService';
@@ -353,6 +353,18 @@ const planSteps = ({
     await api.entityTypes.setHiddenAttributes({
       workspace,
       id: await lookup.typeId(item.code),
+      hidden_attribute_ids: await lookup.attributeIds(kept)
+    });
+  });
+  const familiesBefore = keyed(current, 'families');
+  upserts('families', async ({ db, api }, item, key) => {
+    const before = familiesBefore.get(key)?.hidden_attributes ?? [];
+    const kept = before.filter(code => item.hidden_attributes?.includes(code) ?? true);
+    if (kept.length === before.length) return;
+    const lookup = createLookup(db, workspace);
+    await api.families.setHiddenAttributes({
+      workspace,
+      id: await lookup.familyId(item.entity_type, item.code),
       hidden_attribute_ids: await lookup.attributeIds(kept)
     });
   });
@@ -981,6 +993,15 @@ const planSteps = ({
     const stored = await hiddenAttributeIdsOf(db, workspace, id);
     if (isDeepStrictEqual(new Set(wanted), new Set(stored))) return;
     await api.entityTypes.setHiddenAttributes({ workspace, id, hidden_attribute_ids: wanted });
+  });
+  upserts('families', async ({ db, api }, item) => {
+    if (item.hidden_attributes === undefined) return;
+    const lookup = createLookup(db, workspace);
+    const id = await lookup.familyId(item.entity_type, item.code);
+    const wanted = await lookup.attributeIds(item.hidden_attributes);
+    const stored = await familyHiddenAttributeIdsOf(db, workspace, id);
+    if (isDeepStrictEqual(new Set(wanted), new Set(stored))) return;
+    await api.families.setHiddenAttributes({ workspace, id, hidden_attribute_ids: wanted });
   });
 
   return steps;

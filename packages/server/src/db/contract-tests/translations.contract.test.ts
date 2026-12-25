@@ -202,6 +202,9 @@ for (const { driver, create, skip } of databases) {
       expect(await ids({ attributeIds: [] })).toEqual([]);
       expect(await ids({ inCatalogs: [] })).toEqual([]);
       expect(await ids({ inCatalogs: ['retail'] })).toEqual([]);
+      // A family that hides the attribute has nothing to translate
+      await db.entities.setFamilyHiddenAttributes('default', familyId, [name]);
+      expect(await ids({})).toEqual([]);
     });
 
     it('puts translations a pending change request proposes in review', async () => {

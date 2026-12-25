@@ -62,6 +62,9 @@ export class PostgresTranslationsDatabase
           AND NOT EXISTS (SELECT 1 FROM entity_type_hidden_attribute ha
             WHERE ha.workspace_id = e.workspace_id AND ha.entity_type_id = e.entity_type_id
               AND ha.attribute_id = s.attribute_id)
+          AND NOT EXISTS (SELECT 1 FROM family_hidden_attribute fh
+            WHERE fh.workspace_id = e.workspace_id AND fh.family_id = e.family_id
+              AND fh.attribute_id = s.attribute_id)
           ${scope.entityTypeId === undefined ? sql`` : sql`AND e.entity_type_id = ${scope.entityTypeId}`}
           ${
             scope.inCatalogs === undefined

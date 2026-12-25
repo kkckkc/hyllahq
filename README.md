@@ -688,7 +688,9 @@ locales and channels. It is set with `PUT .../entity-types/{id}/title-attribute`
 An entity type can hide attributes of its groups with `PUT .../entity-types/{id}/hidden-attributes`. Its records
 do not have them, in any family; stored values are kept as dormant values and return when the attribute is shown
 again. An attribute that is required, names or identifies the records, or is used in variant levels cannot be
-hidden, and neither can those of the types of plugins.
+hidden, and neither can those of the types of plugins. A single family hides attributes in the same way with
+`PUT .../families/{id}/hidden-attributes`, of the base groups or its own. While it does, the type cannot
+require the attribute, or be named or identified by it.
 
 ### Requirements, scope and dormant values
 

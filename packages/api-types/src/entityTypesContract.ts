@@ -79,6 +79,12 @@ const familySchema = z.object({
   label: z.string(),
   is_default: z.boolean(),
   group_ids: z.array(z.string()).describe('Groups added by the family, besides the base groups'),
+  hidden_attribute_ids: z
+    .array(z.string())
+    .describe(
+      'Attributes that records of the family do not have, although they are in one of its groups or ' +
+        'the base groups. Those that the entity type hides are not listed'
+    ),
   warnings: z
     .array(z.string())
     .optional()
@@ -345,6 +351,28 @@ export const entityTypesContract = {
           label: label.optional(),
           group_ids: z.array(z.string()).optional(),
           sort_order: z.number().int().optional()
+        })
+      )
+      .output(familySchema),
+    setHiddenAttributes: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/families/{id}/hidden-attributes',
+        description:
+          'Replaces the attributes that records of the family do not have. Their stored values are ' +
+          'kept as dormant values and return when the attribute is shown again. Refused for an ' +
+          'attribute that is required by the family or its entity type, names or identifies the ' +
+          'records of the type, or is used in the variant levels of the family'
+      })
+      .input(
+        idParams.extend({
+          hidden_attribute_ids: z
+            .array(z.string())
+            .describe(
+              'Attributes in the groups of the family or the base groups of its type, or that are ' +
+                'hidden already'
+            )
         })
       )
       .output(familySchema),

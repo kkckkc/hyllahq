@@ -197,6 +197,18 @@ for (const { driver, create, skip } of databases) {
       ).toBe('foreign');
       await db.entities.setHiddenAttributes('default', entityType.id, []);
       expect(await db.entities.listHiddenAttributes('default')).toEqual([]);
+
+      const familyId = both.family_id;
+      await db.entities.setFamilyHiddenAttributes('default', familyId, [key, key]);
+      expect(await db.entities.listFamilyHiddenAttributes('default')).toEqual([
+        { family_id: familyId, attribute_id: key }
+      ]);
+      expect(await titles()).toEqual(['Plain', undefined, 'Key']);
+      expect(
+        await codeOf(db.entities.setFamilyHiddenAttributes('default', familyId, ['unknown']))
+      ).toBe('foreign');
+      await db.entities.setFamilyHiddenAttributes('default', familyId, []);
+      expect(await db.entities.listFamilyHiddenAttributes('default')).toEqual([]);
       await db.entities.setTitleAttribute('default', entityType.id, null);
       expect(await db.entities.listTitleAttributes('default')).toEqual([]);
       expect(await titles()).toEqual(automatic);

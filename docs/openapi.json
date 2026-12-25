@@ -33528,6 +33528,13 @@
                         },
                         "description": "Groups added by the family, besides the base groups"
                       },
+                      "hidden_attribute_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Attributes that records of the family do not have, although they are in one of its groups or the base groups. Those that the entity type hides are not listed"
+                      },
                       "warnings": {
                         "type": "array",
                         "items": {
@@ -33555,6 +33562,7 @@
                       "label",
                       "is_default",
                       "group_ids",
+                      "hidden_attribute_ids",
                       "sort_order",
                       "created_at",
                       "updated_at"
@@ -33660,6 +33668,13 @@
                       },
                       "description": "Groups added by the family, besides the base groups"
                     },
+                    "hidden_attribute_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Attributes that records of the family do not have, although they are in one of its groups or the base groups. Those that the entity type hides are not listed"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -33687,6 +33702,7 @@
                     "label",
                     "is_default",
                     "group_ids",
+                    "hidden_attribute_ids",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -33783,6 +33799,13 @@
                       },
                       "description": "Groups added by the family, besides the base groups"
                     },
+                    "hidden_attribute_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Attributes that records of the family do not have, although they are in one of its groups or the base groups. Those that the entity type hides are not listed"
+                    },
                     "warnings": {
                       "type": "array",
                       "items": {
@@ -33810,6 +33833,7 @@
                     "label",
                     "is_default",
                     "group_ids",
+                    "hidden_attribute_ids",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -33855,6 +33879,131 @@
                   },
                   "required": [
                     "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/families/{id}/hidden-attributes": {
+      "put": {
+        "operationId": "families.setHiddenAttributes",
+        "description": "Replaces the attributes that records of the family do not have. Their stored values are kept as dormant values and return when the attribute is shown again. Refused for an attribute that is required by the family or its entity type, names or identifies the records of the type, or is used in the variant levels of the family\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "hidden_attribute_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Attributes in the groups of the family or the base groups of its type, or that are hidden already"
+                  }
+                },
+                "required": [
+                  "hidden_attribute_ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "entity_type_id": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "is_default": {
+                      "type": "boolean"
+                    },
+                    "group_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Groups added by the family, besides the base groups"
+                    },
+                    "hidden_attribute_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Attributes that records of the family do not have, although they are in one of its groups or the base groups. Those that the entity type hides are not listed"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Soft guards, such as using a group that is local to another family"
+                    },
+                    "sort_order": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workspace",
+                    "entity_type_id",
+                    "code",
+                    "label",
+                    "is_default",
+                    "group_ids",
+                    "hidden_attribute_ids",
+                    "sort_order",
+                    "created_at",
+                    "updated_at"
                   ]
                 }
               }
@@ -131401,6 +131550,15 @@
                               "maxLength": 200
                             }
                           },
+                          "hidden_attributes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "description": "Attributes records of the family do not have; left as they are when left out"
+                          },
                           "requirements": {
                             "type": "array",
                             "items": {
@@ -133583,6 +133741,15 @@
                                 "minLength": 1,
                                 "maxLength": 200
                               }
+                            },
+                            "hidden_attributes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "description": "Attributes records of the family do not have; left as they are when left out"
                             },
                             "requirements": {
                               "type": "array",
@@ -135966,6 +136133,15 @@
                                 "minLength": 1,
                                 "maxLength": 200
                               }
+                            },
+                            "hidden_attributes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "description": "Attributes records of the family do not have; left as they are when left out"
                             },
                             "requirements": {
                               "type": "array",

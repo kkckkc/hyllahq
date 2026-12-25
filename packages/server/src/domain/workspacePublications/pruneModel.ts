@@ -133,7 +133,13 @@ export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDoc
       })),
     families: familyItems
       .filter(item => types.has(item.entity_type) && families.has(familyKey(item)))
-      .map(item => ({ ...item, requirements: [] })),
+      .map(item => ({
+        ...item,
+        ...(item.hidden_attributes && {
+          hidden_attributes: item.hidden_attributes.filter(code => attributes.has(code))
+        }),
+        requirements: []
+      })),
     variant_definitions: definitions.map(item => ({
       ...item,
       levels: item.levels.map(level => ({

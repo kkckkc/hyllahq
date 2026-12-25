@@ -102,7 +102,11 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
     ...(item.hidden_attributes && { hidden_attributes: sorted(item.hidden_attributes) }),
     requirements: sortedBy(item.requirements, requirementKey)
   }),
-  families: item => ({ ...item, requirements: sortedBy(item.requirements, requirementKey) }),
+  families: item => ({
+    ...item,
+    ...(item.hidden_attributes && { hidden_attributes: sorted(item.hidden_attributes) }),
+    requirements: sortedBy(item.requirements, requirementKey)
+  }),
   navigation_mappings: item => ({ ...item, targets: sorted(item.targets) }),
   channels: item => ({
     ...item,
@@ -376,10 +380,15 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
         needsPlugin('families', key);
         return [];
       }
+      const hidden_attributes =
+        family.hidden_attributes === undefined
+          ? mine?.hidden_attributes
+          : withLocal(family.hidden_attributes, mine?.hidden_attributes, local.attributes);
       return [
         {
           ...family,
           groups: withLocal(family.groups, mine?.groups, local.groups),
+          ...(hidden_attributes === undefined ? {} : { hidden_attributes }),
           requirements: localRequirements(mine?.requirements, family.requirements)
         }
       ];

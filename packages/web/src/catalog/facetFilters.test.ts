@@ -88,8 +88,8 @@ describe('facetAttributesOf', () => {
     hidden_attribute_ids: []
   };
   const families = [
-    { id: 'family-clothing', group_ids: ['group-apparel'] },
-    { id: 'family-furniture', group_ids: ['group-dimensions'] }
+    { id: 'family-clothing', group_ids: ['group-apparel'], hidden_attribute_ids: [] },
+    { id: 'family-furniture', group_ids: ['group-dimensions'], hidden_attribute_ids: [] }
   ];
 
   it('only includes filterable attributes belonging to groups in use by the entity type or its families', () => {
@@ -130,6 +130,23 @@ describe('facetAttributesOf', () => {
         a => a.id
       )
     ).toEqual(['launch_date', 'color', 'width']);
+  });
+
+  it('leaves out what every family concerned hides', () => {
+    const baseAttr = attribute('launch_date', 'date', ['group-base']);
+    const hiding = (...ids: string[]) =>
+      families.map(family =>
+        ids.includes(family.id) ? { ...family, hidden_attribute_ids: ['launch_date'] } : family
+      );
+    const one = hiding('family-clothing');
+    expect(facetAttributesOf([baseAttr], entityType, one)).toEqual([baseAttr]);
+    expect(facetAttributesOf([baseAttr], entityType, one, ['family-furniture'])).toEqual([
+      baseAttr
+    ]);
+    expect(facetAttributesOf([baseAttr], entityType, one, ['family-clothing'])).toEqual([]);
+    expect(
+      facetAttributesOf([baseAttr], entityType, hiding('family-clothing', 'family-furniture'))
+    ).toEqual([]);
   });
 
   it('ignores attributes scoped to another entity type', () => {
