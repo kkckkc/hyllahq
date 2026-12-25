@@ -19,6 +19,7 @@ export const assets: Translation<typeof en.assets> = {
   levelOf: 'Nivå för {{row}}',
   levelHeading: 'Nivå',
   images: 'Bilder',
+  videos: 'Videor',
   rightsAny: 'Rättigheter: alla',
   expiringSoon: 'Går snart ut',
   unknownRights: 'Okända rättigheter',
@@ -44,7 +45,8 @@ export const assets: Translation<typeof en.assets> = {
   addATag2: 'Lägg till en tagg…',
   couldNotRenameTheAsset: 'Kunde inte byta namn på resursen',
   fileName: 'Filnamn',
-  notLinkedToAnyRecord: 'Inte länkad till någon post.',
+  notLinkedToAnyRecord:
+    'Inte länkad till någon post. Säker att ta bort, eller länka den från postens flik Resurser.',
   variantLevel: 'Variantnivå {{level}}',
   andMoreOnRecordsYou: 'Och {{restricted}} till på poster som du inte kan se.',
   replacedTheFileOf: 'Bytte fil för {{asset}}',
@@ -62,7 +64,9 @@ export const assets: Translation<typeof en.assets> = {
   assetDetails: 'Om resursen',
   usageRights: 'Användningsrättigheter',
   tags: 'Taggar',
-  usedIn: 'Används i',
+  usedBy_one: 'Används av {{count, num}} post',
+  usedBy_other: 'Används av {{count, num}} poster',
+  usage: 'Användning',
   replacing: 'Byter…',
   download: 'Ladda ned',
   unlinkItFromEveryRecord: 'Ta bort länkarna från alla poster för att kunna radera den',
@@ -167,7 +171,6 @@ export const assets: Translation<typeof en.assets> = {
   showsTheDefaultOf: 'Visar bildens standardtext på {{from}}',
   defaultAltText: 'Standardtext (alt-text)',
   defaultAltTextIn: 'Standardtext (alt-text) på {{locale}}',
-  defaultAltTextHint: 'Används på alla poster som länkar bilden och saknar egen alt-text.',
   imageDefault: ' (bildens standardtext)',
   couldNotSaveTheUsage: 'Kunde inte spara användningsrättigheterna',
   licence: 'Licens',
@@ -258,11 +261,15 @@ export const assets: Translation<typeof en.assets> = {
   inheritedCount_other: '{{count, num}} ärvda',
   duration: 'Längd',
   uploadFailedStatus: 'Uppladdningen misslyckades ({{status}})',
-  bulkButton: 'Länka efter filnamn',
-  bulkTitle: 'Länka filer efter namn',
+  bulkButton: 'Massuppladdning och länkning',
+  bulkTitle: 'Massuppladdning och länkning',
   bulkDescription:
     'Döp filerna till <identifierare>_<roll>-<nummer>, till exempel SKU123_gallery-2.jpg. Roll och nummer är valfria. Inget laddas upp förrän du har sett vad varje fil matchar.',
   bulkFiles: 'Filer',
+  bulkChooseFiles: 'Välj filer',
+  bulkNoFilesChosen: 'Inga filer valda',
+  bulkFilesChosen_one: '{{count, num}} fil vald',
+  bulkFilesChosen_other: '{{count, num}} filer valda',
   bulkTooMany: 'Välj högst {{max, num}} filer åt gången',
   bulkSystem: 'Identifierarsystem',
   bulkSeparator: 'Avskiljare',
@@ -304,5 +311,6 @@ export const assets: Translation<typeof en.assets> = {
     'Poster av den här typen tar inte längre detta i rollen. Flytta resursen eller ta bort länken på posten där den är länkad.',
   typeAcceptsNoAssets:
     'Poster av den här typen tar inga resurser förrän resursroller har valts för den.',
-  openEntityType: 'Öppna entitetstypen'
+  openEntityType: 'Öppna entitetstypen',
+  dockFilters: 'Docka filtren som sidopanel'
 };

@@ -1,0 +1,36 @@
+@layer components {
+  .control {
+    display: flex;
+    align-self: flex-start;
+    gap: 0.25rem;
+    padding: 0.1875rem;
+    border: var(--border-width) solid var(--color-border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--color-background-2);
+  }
+
+  .option {
+    height: 1.625rem;
+    padding: 0 0.625rem;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-foreground);
+    font: inherit;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus-ring);
+      outline-offset: 1px;
+    }
+
+    &[aria-selected="true"] {
+      background: var(--color-border);
+      color: var(--color-foreground-strong);
+    }
+
+    &:hover:not([aria-selected="true"]) {
+      color: var(--color-foreground-strong);
+    }
+  }
+}

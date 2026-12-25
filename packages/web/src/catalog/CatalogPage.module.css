@@ -111,39 +111,10 @@
   gap: 0.5rem;
 }
 
-.tabs {
-  display: flex;
-  gap: 0.25rem;
-  padding: 0.1875rem;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-background-2);
-}
-
 .columnsButton {
   /* As tall as the status tabs: a tab, the padding around it and the border */
   height: calc(1.625rem + 2 * 0.1875rem + 2px);
   margin-inline-start: auto;
-}
-
-.tab {
-  height: 1.625rem;
-  padding: 0 0.625rem;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--color-foreground);
-  font: inherit;
-  cursor: pointer;
-
-  &[aria-selected="true"] {
-    background: var(--color-border);
-    color: var(--color-foreground-strong);
-  }
-
-  &:hover:not([aria-selected="true"]) {
-    color: var(--color-foreground-strong);
-  }
 }
 
 .chips {

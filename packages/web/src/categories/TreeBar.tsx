@@ -7,13 +7,13 @@ import { useState } from 'react';
 import { useCan } from '../auth/workspaceAccess';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { t } from '../i18n/i18n';
+import { PageBar } from '../routes/PageBar';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { CategoryDialog, CategoryTreeDialog } from './CategoryDialog';
 import { type CategorySearch, CategorySearchField } from './CategorySearch';
 import { categoriesQuery } from './categoryQueries';
 import { TaxonomyImportDialog } from './TaxonomyImportDialog';
 import { TaxonomyUpdateBanner } from './TaxonomyUpdateBanner';
-import styles from './TreeBar.module.css';
 
 /**
  * The bar above the category screen: switches between the category trees in a dropdown, creates
@@ -51,41 +51,36 @@ export const TreeBar = ({
   }));
 
   return (
-    <div className={styles.bar}>
-      <div className={styles.row}>
-        {current && (
-          <div className={styles.search}>
-            <CategorySearchField search={search} />
-          </div>
-        )}
-        {current && (
-          <Select value={current.code} items={items} onValueChange={code => code && open(code)}>
-            <SelectTrigger aria-label={t('common.categoryTree')} label={t('common.categoryTree')} />
-            <SelectContent>
-              {items.map(item => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        {canEdit && (
-          <>
-            {current && current.source === null && (
-              <Button onClick={() => setDialog('category')}>{t('categories.newCategory')}</Button>
-            )}
-            <Button variant="outline" tone="neutral" onClick={() => setDialog('create')}>
-              {t('categories.newTree')}
-            </Button>
-            <Button variant="outline" tone="neutral" onClick={() => setDialog('import')}>
-              {t('categories.import')}
-            </Button>
-          </>
-        )}
-      </div>
-      {/* Deciding takes the same access as editing the trees */}
-      {canEdit && <TaxonomyUpdateBanner trees={trees} />}
+    <PageBar
+      search={current && <CategorySearchField search={search} />}
+      // Deciding takes the same access as editing the trees
+      below={canEdit && <TaxonomyUpdateBanner trees={trees} />}
+    >
+      {current && (
+        <Select value={current.code} items={items} onValueChange={code => code && open(code)}>
+          <SelectTrigger aria-label={t('common.categoryTree')} label={t('common.categoryTree')} />
+          <SelectContent>
+            {items.map(item => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {canEdit && (
+        <>
+          {current && current.source === null && (
+            <Button onClick={() => setDialog('category')}>{t('categories.newCategory')}</Button>
+          )}
+          <Button variant="outline" tone="neutral" onClick={() => setDialog('create')}>
+            {t('categories.newTree')}
+          </Button>
+          <Button variant="outline" tone="neutral" onClick={() => setDialog('import')}>
+            {t('categories.import')}
+          </Button>
+        </>
+      )}
       {dialog === 'category' && current && (
         <CategoryDialog
           treeCode={current.code}
@@ -107,6 +102,6 @@ export const TreeBar = ({
           onCreated={open}
         />
       )}
-    </div>
+    </PageBar>
   );
 };

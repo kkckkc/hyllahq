@@ -16,6 +16,7 @@ export const assets = {
   levelOf: 'Level of {{row}}',
   levelHeading: 'Level',
   images: 'Images',
+  videos: 'Videos',
   rightsAny: 'Rights: any',
   expiringSoon: 'Expiring soon',
   unknownRights: 'Unknown rights',
@@ -41,7 +42,8 @@ export const assets = {
   addATag2: 'Add a tag…',
   couldNotRenameTheAsset: 'Could not rename the asset',
   fileName: 'File name',
-  notLinkedToAnyRecord: 'Not linked to any record.',
+  notLinkedToAnyRecord:
+    "Not linked to any record. Safe to delete, or link it from a record's Assets tab.",
   variantLevel: 'Variant level {{level}}',
   andMoreOnRecordsYou: 'And {{restricted}} more on records you cannot see.',
   replacedTheFileOf: 'Replaced the file of {{asset}}',
@@ -59,7 +61,9 @@ export const assets = {
   assetDetails: 'Asset details',
   usageRights: 'Usage rights',
   tags: 'Tags',
-  usedIn: 'Used in',
+  usedBy_one: 'Used by {{count, num}} record',
+  usedBy_other: 'Used by {{count, num}} records',
+  usage: 'Usage',
   replacing: 'Replacing…',
   download: 'Download',
   unlinkItFromEveryRecord: 'Unlink it from every record to delete it',
@@ -165,7 +169,6 @@ export const assets = {
   showsTheDefaultOf: 'Shows the default of the image in {{from}}',
   defaultAltText: 'Default alt text',
   defaultAltTextIn: 'Default alt text in {{locale}}',
-  defaultAltTextHint: 'Used on every record that links the image and has no alt text of its own.',
   imageDefault: ' (default of the image)',
   couldNotSaveTheUsage: 'Could not save the usage rights',
   licence: 'Licence',
@@ -256,11 +259,15 @@ export const assets = {
   inheritedCount_other: '{{count, num}} inherited',
   duration: 'Duration',
   uploadFailedStatus: 'Upload failed ({{status}})',
-  bulkButton: 'Link by file name',
-  bulkTitle: 'Link files by name',
+  bulkButton: 'Bulk upload and link',
+  bulkTitle: 'Bulk upload and link',
   bulkDescription:
     'Name files <identifier>_<role>-<number>, such as SKU123_gallery-2.jpg. The role and number are optional. Nothing is uploaded before you have seen what each file matches.',
   bulkFiles: 'Files',
+  bulkChooseFiles: 'Choose files',
+  bulkNoFilesChosen: 'No files chosen',
+  bulkFilesChosen_one: '{{count, num}} file chosen',
+  bulkFilesChosen_other: '{{count, num}} files chosen',
   bulkTooMany: 'Choose at most {{max, num}} files at a time',
   bulkSystem: 'Identifier system',
   bulkSeparator: 'Separator',
@@ -301,5 +308,6 @@ export const assets = {
   roleNoLongerAcceptedAbove:
     'Records of this type no longer take this in the role. Move or unlink it on the record it is linked on.',
   typeAcceptsNoAssets: 'Records of this type take no assets until asset roles are chosen for it.',
-  openEntityType: 'Open the entity type'
+  openEntityType: 'Open the entity type',
+  dockFilters: 'Dock filters as a sidebar'
 };
