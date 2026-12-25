@@ -52,14 +52,18 @@
 }
 
 .side {
-  /* The button that hides it sits in its corner */
-  position: relative;
   display: flex;
   flex: 0 0 15rem;
   flex-direction: column;
   /* Long names are cut off rather than widening it */
   min-width: 0;
   border-right: 1px solid var(--color-border-subtle);
+
+  @media (max-width: 48rem) {
+    flex: none;
+    border-right: none;
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
 }
 
 .page {
@@ -169,15 +173,6 @@
   align-items: center;
   justify-content: flex-end;
   gap: 0.75rem;
-}
-
-.badge {
-  margin-inline-start: 0.375rem;
-  padding: 0 0.375rem;
-  border-radius: 0.5rem;
-  background: var(--color-primary-bg);
-  color: var(--color-primary-fg);
-  font-size: 0.6875rem;
 }
 
 /* Completeness as a small bar with the percentage after it */

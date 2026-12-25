@@ -519,6 +519,7 @@ export const catalog = {
   clear: 'Clear',
   clearAll: 'Clear all',
   hideFilters: 'Hide filters',
+  dockFilters: 'Dock filters as a sidebar',
   noFiltersShown: 'No filters are shown. Customize filters to choose some.',
   customizeFilters: 'Customize filters',
   resetFilters: 'Reset to default',

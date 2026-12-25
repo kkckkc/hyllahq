@@ -1,50 +1,57 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   addedFacetsKey,
-  facetsOpenKey,
+  facetsDockedKey,
   hiddenFacetsKey,
-  readFacetsOpen,
+  readFacetsDocked,
   readIds,
-  SHARED_OPEN_KEY
+  SHARED_DOCKED_KEY
 } from './facetPreferences';
 
 const stubStorage = (stored: Record<string, string>) =>
   vi.stubGlobal('localStorage', { getItem: (key: string) => stored[key] ?? null });
 
-const product = facetsOpenKey('default', 'product');
-const brand = facetsOpenKey('default', 'brand');
+const product = facetsDockedKey('default', 'product');
+const brand = facetsDockedKey('default', 'brand');
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('whether the facet panel is shown', () => {
-  it('starts shown', () => {
+describe('whether the filters are docked', () => {
+  it('starts undocked', () => {
     stubStorage({});
-    expect(readFacetsOpen(product)).toBe(true);
+    expect(readFacetsDocked(product)).toBe(false);
   });
 
   it('is remembered per record type', () => {
-    stubStorage({ [product]: 'false' });
-    expect(readFacetsOpen(product)).toBe(false);
-    expect(readFacetsOpen(brand)).toBe(true);
+    stubStorage({ [product]: 'true' });
+    expect(readFacetsDocked(product)).toBe(true);
+    expect(readFacetsDocked(brand)).toBe(false);
+  });
+
+  it('keeps what was chosen when the filters were only a sidebar', () => {
+    stubStorage({ 'hyllahq.catalog.facetsOpen.default.product': 'true' });
+    expect(readFacetsDocked(product)).toBe(true);
   });
 
   it('falls back to what was once chosen for all record types', () => {
-    stubStorage({ [SHARED_OPEN_KEY]: 'false', [product]: 'true' });
-    expect(readFacetsOpen(product)).toBe(true);
-    expect(readFacetsOpen(brand)).toBe(false);
+    stubStorage({ [SHARED_DOCKED_KEY]: 'true', [product]: 'false' });
+    expect(readFacetsDocked(product)).toBe(false);
+    expect(readFacetsDocked(brand)).toBe(true);
+    stubStorage({ [SHARED_DOCKED_KEY]: 'false' });
+    expect(readFacetsDocked(brand)).toBe(false);
   });
 
-  it('is shown when storage is broken or off limits', () => {
+  it('is undocked when storage is broken or off limits', () => {
     stubStorage({ [product]: '{' });
-    expect(readFacetsOpen(product)).toBe(true);
+    expect(readFacetsDocked(product)).toBe(false);
     vi.stubGlobal('localStorage', {
       getItem: () => {
         throw new Error('denied');
       }
     });
-    expect(readFacetsOpen(product)).toBe(true);
+    expect(readFacetsDocked(product)).toBe(false);
   });
 });
 
