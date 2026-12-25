@@ -4,6 +4,7 @@ import type {
   AiAltProposalDb,
   AiClassificationDb,
   AiConfigDb,
+  AiDefaultAltProposalDb,
   AiProposalDb,
   AiTagProposalDb
 } from '../../domain/ai/db/aiDatabase';
@@ -321,6 +322,45 @@ for (const { driver, create, skip } of databases) {
       await db.ai.insertAltProposal(alt({ created_at: at(5) }));
       await db.assetLinks.deleteLink('default', linkId);
       expect(await db.ai.getAltProposal('default', swedish.id)).toBeNull();
+    });
+
+    it('keeps default alt text proposals, one open per asset, locale and provider', async () => {
+      const assetId = await asset();
+      const alt = (overrides: Partial<AiDefaultAltProposalDb> = {}): AiDefaultAltProposalDb => ({
+        id: randomUUID(),
+        workspace_id: 'default',
+        asset_id: assetId,
+        locale: 'en',
+        text: 'A red boot',
+        provider: 'llm',
+        model: 'model-1',
+        input: { prompt: 'Describe it' },
+        status: 'proposed',
+        requested_by: null,
+        created_at: at(1),
+        decided_by: null,
+        decided_at: null,
+        ...overrides
+      });
+      const english = alt();
+      const swedish = alt({ locale: 'sv-SE', created_at: at(2) });
+      await db.ai.insertDefaultAltProposal(english);
+      await db.ai.insertDefaultAltProposal(swedish);
+      await expect(db.ai.insertDefaultAltProposal(alt())).rejects.toMatchObject({ code: 'unique' });
+      expect(await db.ai.getDefaultAltProposal('default', english.id)).toEqual(english);
+      const open = async (id: string) =>
+        (await db.ai.listOpenDefaultAltProposals('default', id)).map(row => row.id);
+      expect(await open(assetId)).toEqual([swedish.id, english.id]);
+      expect(await open('other')).toEqual([]);
+      const close = (minute: number) =>
+        db.ai.closeDefaultAltProposal('default', english.id, 'rejected', null, at(minute));
+      expect(await close(3)).toBe(true);
+      expect(await close(4)).toBe(false);
+      expect(await open(assetId)).toEqual([swedish.id]);
+      // A decided proposal no longer blocks a new one
+      await db.ai.insertDefaultAltProposal(alt({ created_at: at(5) }));
+      await db.assets.deleteAsset('default', assetId);
+      expect(await db.ai.getDefaultAltProposal('default', swedish.id)).toBeNull();
     });
 
     it('takes one open proposal of a provider for a value', async () => {

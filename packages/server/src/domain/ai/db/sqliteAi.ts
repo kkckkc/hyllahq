@@ -8,6 +8,7 @@ import type {
   AiProposalKey,
   AiProposalQuery,
   AiAltProposalDb,
+  AiDefaultAltProposalDb,
   AiTagProposalDb,
   AiTagProposalQuery
 } from './aiDatabase';
@@ -37,6 +38,13 @@ const mapTagProposal = (row: Record<string, unknown>): AiTagProposalDb => ({
 
 const mapAltProposal = (row: Record<string, unknown>): AiAltProposalDb => ({
   ...(row as unknown as AiAltProposalDb),
+  input: JSON.parse(row['input'] as string),
+  created_at: new Date(row['created_at'] as string),
+  decided_at: row['decided_at'] === null ? null : new Date(row['decided_at'] as string)
+});
+
+const mapDefaultAltProposal = (row: Record<string, unknown>): AiDefaultAltProposalDb => ({
+  ...(row as unknown as AiDefaultAltProposalDb),
   input: JSON.parse(row['input'] as string),
   created_at: new Date(row['created_at'] as string),
   decided_at: row['decided_at'] === null ? null : new Date(row['decided_at'] as string)
@@ -367,6 +375,63 @@ export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
     return (
       this.run(
         `UPDATE ai_alt_proposal SET status = ?, decided_by = ?, decided_at = ?
+         WHERE workspace_id = ? AND id = ? AND status = 'proposed'`,
+        [status, decidedBy, at.toISOString(), workspaceId, id]
+      ).changes === 1
+    );
+  }
+
+  async insertDefaultAltProposal(proposal: AiDefaultAltProposalDb) {
+    this.run(
+      `INSERT INTO ai_default_alt_proposal (id, workspace_id, asset_id, locale, text, provider, model, input,
+         status, requested_by, created_at, decided_by, decided_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        proposal.id,
+        proposal.workspace_id,
+        proposal.asset_id,
+        proposal.locale,
+        proposal.text,
+        proposal.provider,
+        proposal.model,
+        JSON.stringify(proposal.input ?? null),
+        proposal.status,
+        proposal.requested_by,
+        proposal.created_at.toISOString(),
+        proposal.decided_by,
+        proposal.decided_at?.toISOString() ?? null
+      ]
+    );
+  }
+
+  async getDefaultAltProposal(workspaceId: string, id: string) {
+    return this.get(
+      'SELECT * FROM ai_default_alt_proposal WHERE workspace_id = ? AND id = ?',
+      [workspaceId, id],
+      mapDefaultAltProposal
+    );
+  }
+
+  async listOpenDefaultAltProposals(workspaceId: string, assetId: string) {
+    return this.all(
+      `SELECT * FROM ai_default_alt_proposal
+       WHERE workspace_id = ? AND status = 'proposed' AND asset_id = ?
+       ORDER BY created_at DESC, id DESC`,
+      [workspaceId, assetId],
+      mapDefaultAltProposal
+    );
+  }
+
+  async closeDefaultAltProposal(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiDefaultAltProposalDb['status'], 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ) {
+    return (
+      this.run(
+        `UPDATE ai_default_alt_proposal SET status = ?, decided_by = ?, decided_at = ?
          WHERE workspace_id = ? AND id = ? AND status = 'proposed'`,
         [status, decidedBy, at.toISOString(), workspaceId, id]
       ).changes === 1

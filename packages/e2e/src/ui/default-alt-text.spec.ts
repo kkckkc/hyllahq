@@ -38,7 +38,7 @@ test('a default alt text shows on every record linking the image, unless one has
   }
 
   await page.goto(`/default/assets?q=${name}`);
-  await page.getByRole('button', { name: new RegExp(name) }).click();
+  await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
   const field = page.getByLabel('Default alt text in en', { exact: true });
   await field.fill('A red square');
   const saved = page.waitForResponse(response => response.url().endsWith(`/assets/${id}/alt/en`));
@@ -77,4 +77,25 @@ test('a default alt text shows on every record linking the image, unless one has
   await expect(alt).toHaveValue('Stub alt text');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(alt).toHaveValue('Stub alt text');
+
+  // In the library a suggestion is for the image itself, and saved as soon as it is accepted
+  await page.goto(`/default/assets?q=${name}`);
+  await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  const suggest = page.getByRole('button', { name: `Suggest alt text in en for ${name}` });
+  const proposal = page.getByTestId('alt-proposal');
+  await suggest.click();
+  await expect(proposal).toContainText('Stub alt text');
+  await page
+    .getByRole('button', { name: `Reject the suggested alt text in en for ${name}` })
+    .click();
+  await expect(proposal).toBeHidden();
+  await expect(field).toHaveValue('A red square');
+  await suggest.click();
+  await page
+    .getByRole('button', { name: `Accept the suggested alt text in en for ${name}` })
+    .click();
+  await expect(field).toHaveValue('Stub alt text');
+  await page.reload();
+  await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await expect(field).toHaveValue('Stub alt text');
 });

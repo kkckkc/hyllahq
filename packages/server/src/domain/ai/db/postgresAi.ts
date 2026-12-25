@@ -8,6 +8,7 @@ import type {
   AiProposalKey,
   AiProposalQuery,
   AiAltProposalDb,
+  AiDefaultAltProposalDb,
   AiTagProposalDb,
   AiTagProposalQuery
 } from './aiDatabase';
@@ -261,6 +262,47 @@ export class PostgresAiDatabase extends PostgresDatabaseBase implements AiDataba
   ) {
     const result = await this.sql`
       UPDATE ai_alt_proposal SET status = ${status}, decided_by = ${decidedBy}, decided_at = ${at}
+      WHERE workspace_id = ${workspaceId} AND id = ${id} AND status = 'proposed'
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async insertDefaultAltProposal(proposal: AiDefaultAltProposalDb) {
+    await this.sql`
+      INSERT INTO ai_default_alt_proposal (id, workspace_id, asset_id, locale, text, provider, model, input,
+        status, requested_by, created_at, decided_by, decided_at)
+      VALUES (${proposal.id}, ${proposal.workspace_id}, ${proposal.asset_id}, ${proposal.locale},
+        ${proposal.text}, ${proposal.provider}, ${proposal.model}, ${this.json(proposal.input)},
+        ${proposal.status}, ${proposal.requested_by}, ${proposal.created_at},
+        ${proposal.decided_by}, ${proposal.decided_at})
+    `.catch(normalizePostgresError);
+  }
+
+  async getDefaultAltProposal(workspaceId: string, id: string) {
+    const rows = await this.sql<AiDefaultAltProposalDb[]>`
+      SELECT * FROM ai_default_alt_proposal WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async listOpenDefaultAltProposals(workspaceId: string, assetId: string) {
+    const rows = await this.sql<AiDefaultAltProposalDb[]>`
+      SELECT * FROM ai_default_alt_proposal
+      WHERE workspace_id = ${workspaceId} AND status = 'proposed' AND asset_id = ${assetId}
+      ORDER BY created_at DESC, id DESC
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async closeDefaultAltProposal(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiDefaultAltProposalDb['status'], 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ) {
+    const result = await this.sql`
+      UPDATE ai_default_alt_proposal SET status = ${status}, decided_by = ${decidedBy}, decided_at = ${at}
       WHERE workspace_id = ${workspaceId} AND id = ${id} AND status = 'proposed'
     `.catch(normalizePostgresError);
     return result.count === 1;

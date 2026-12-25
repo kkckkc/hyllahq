@@ -425,6 +425,9 @@ export const swapAssetFile = async (
     })) {
       await tx.ai.closeTagProposal(workspaceId, proposal.id, 'replaced', userId, new Date());
     }
+    for (const proposal of await tx.ai.listOpenDefaultAltProposals(workspaceId, id)) {
+      await tx.ai.closeDefaultAltProposal(workspaceId, proposal.id, 'replaced', userId, new Date());
+    }
     await enqueueRenditions(tx, workspaceId, id);
   }
   await enqueueThumbnail(tx, workspaceId, id, file);

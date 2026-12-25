@@ -8,12 +8,12 @@ export const MAX_ALT_LENGTH = 1000;
 export type AltRequest = {
   /** File name of the asset */
   name: string;
-  /** Name of the record the image is linked to */
-  record: string;
+  /** Name of the record the image is linked to; left out for the default alt text of the image */
+  record?: string;
   image: ModelImage;
   /** The locale the alt text is written in, such as `sv-SE`, and its name when it has one */
   locale: { code: string; name: string | null };
-  /** The alt text the link has in other locales, to keep what they say consistent */
+  /** The alt text the link or image has in other locales, to keep what they say consistent */
   existing: Record<string, string>;
 };
 
@@ -35,7 +35,7 @@ export const buildAltPrompt = (
   ].join('\n');
   const prompt = [
     `File name: ${JSON.stringify(name)}`,
-    `Record: ${JSON.stringify(record)}`,
+    ...(record === undefined ? [] : [`Record: ${JSON.stringify(record)}`]),
     ...(Object.keys(existing).length > 0
       ? [`Alt text in other locales: ${JSON.stringify(existing)}`]
       : [])

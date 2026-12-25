@@ -364,10 +364,20 @@ export const aiAltProposalSchema = z.object({
 });
 export type AiAltProposal = z.infer<typeof aiAltProposalSchema>;
 
+export const aiDefaultAltProposalSchema = aiAltProposalSchema.omit({ link: true }).extend({
+  asset_id: z.string().describe('The image the default alt text is proposed for')
+});
+export type AiDefaultAltProposal = z.infer<typeof aiDefaultAltProposalSchema>;
+
 const workspaceParam = z.object({ workspace: z.string() });
 const altLinkParams = workspaceParam.extend({
   id: z.string().describe('The record'),
   link: z.string(),
+  locale: z.string()
+});
+
+const defaultAltParams = workspaceParam.extend({
+  id: z.string().describe('The asset'),
   locale: z.string()
 });
 
@@ -649,6 +659,44 @@ export const aiContract = {
             .enum(['link', 'asset'])
             .default('link')
             .describe('What an accepted text is set on; ignored when rejecting')
+        })
+      )
+      .output(z.object({ ok: z.boolean() })),
+    suggestDefaultAlt: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/assets/{id}/alt/{locale}/ai',
+        description:
+          'Asks for the default alt text of an image in a locale, stored as a proposal to review. ' +
+          'Replaces the earlier open one of the image and locale. A grant limited to locales may ' +
+          'only ask for those'
+      })
+      .input(defaultAltParams)
+      .output(aiDefaultAltProposalSchema),
+    listDefaultAltProposals: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/assets/{id}/ai/alt-proposals',
+        description:
+          'The open proposals for the default alt text of an image, in the locales the caller may see'
+      })
+      .input(workspaceParam.extend({ id: z.string().describe('The asset') }))
+      .output(z.object({ items: z.array(aiDefaultAltProposalSchema) })),
+    reviewDefaultAltProposal: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/assets/{id}/alt/{locale}/ai/{proposal}',
+        description:
+          'Accepts or rejects a proposed default alt text. Accepting sets the default alt text of ' +
+          'the image in the locale. A grant limited to locales may only review those'
+      })
+      .input(
+        defaultAltParams.extend({
+          proposal: z.string(),
+          decision: z.enum(['accept', 'reject'])
         })
       )
       .output(z.object({ ok: z.boolean() })),
