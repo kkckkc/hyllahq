@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { canonicalize, reconcile } from '../modelTransfer/diffModel';
 import { additiveModel } from './additiveModel';
+import { parsePublicationModel } from './db/workspacePublicationsDatabase';
 import {
   assetRole,
   attribute,
@@ -35,6 +37,29 @@ const find = <T extends { code: string }>(items: T[] | undefined, code: string) 
   items?.find(item => item.code === code);
 
 describe('additiveModel', () => {
+  it('imports the captured roles of a legacy type that accepted every role', () => {
+    const stored = JSON.stringify({
+      ...published,
+      asset_roles: [assetRole('main'), assetRole('gallery')],
+      entity_types: [
+        { ...published.entity_types![0], asset_roles: null },
+        { ...type('brand'), asset_roles: [] },
+        { ...type('material'), asset_roles: [{ role: 'gallery', kinds: ['image'] }] }
+      ]
+    });
+    const legacy = parsePublicationModel(stored);
+    const { document } = additiveModel(empty, legacy, null);
+    const { document: reconciled } = reconcile(empty, canonicalize(document), false);
+    expect(find(reconciled.entity_types, 'product')?.asset_roles).toEqual([
+      { role: 'gallery', kinds: null },
+      { role: 'main', kinds: null }
+    ]);
+    expect(find(reconciled.entity_types, 'brand')?.asset_roles).toEqual([]);
+    expect(find(reconciled.entity_types, 'material')?.asset_roles).toEqual([
+      { role: 'gallery', kinds: ['image'] }
+    ]);
+  });
+
   it('adds everything to an empty workspace', () => {
     const { document, changed } = additiveModel(empty, published, null);
     expect(changed).toBe(true);

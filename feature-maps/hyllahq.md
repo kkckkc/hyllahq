@@ -168,7 +168,8 @@
     - @id:hh.model.entity-types
       Administrators can define entity types (such as product or brand) with base attribute groups, and families
       within each type that add their own groups. Each entity type can have a navigation icon chosen from a set
-      of catalog icons.
+      of catalog icons. The entity type editor saves changes across its tabs together. If a change fails, the
+      draft stays open for correction.
 
     - @id:hh.model.entity-types.categorized
       Administrators can choose whether the records of an entity type can be placed in categories. A new type cannot
@@ -303,7 +304,7 @@
       (images, video, documents) in each. Variants follow their type. Other links are refused on the record, in bulk
       linking, imports, proposals and received publications, and the Assets tab offers only the accepted roles. A new
       type accepts no assets until roles are chosen, and a role added later is accepted only once it is chosen; a
-      plugin's type starts with every role the workspace has.
+      plugin's type starts with every role the workspace has, and administrators can change its accepted roles.
       Assets that were linked before a type stopped accepting them stay in use, are marked on the Assets tab and are
       listed on the entity type for review. A document is no longer required in a role that the type stops accepting.
 
@@ -1528,8 +1529,8 @@
   - @id:hh.extensibility
     Plugins can extend the data model.
     - @id:hh.extensibility.plugin-types @status:partial
-      Plugins built into the server can add entity types, attributes and groups under a namespaced code, which only the
-      plugin changes.
+      Plugins built into the server can add entity types, attributes and groups under a namespaced code. The plugin
+      owns the settings it declares.
     - @id:hh.extensibility.plugin-sandboxed-connectors @status:partial
       A workspace administrator can upload a pull or push connector as a JavaScript bundle, pin an immutable version, approve the
       hosts it may request and give it a credential, then run it, disable it or remove it without rebuilding HyllaHQ.

@@ -2,12 +2,12 @@ import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
 
-const requirementSchema = z.object({
+export const requirementSchema = z.object({
   channel: z.string().describe('Channel code the requirement applies to'),
   attribute_id: z.string()
 });
 
-const documentRequirementSchema = z.object({
+export const documentRequirementSchema = z.object({
   channel: z.string().describe('Channel code the requirement applies to'),
   role_code: z.string().describe('The asset role of the document, such as certificate')
 });

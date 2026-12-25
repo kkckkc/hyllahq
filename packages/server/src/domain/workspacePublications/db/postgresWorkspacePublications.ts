@@ -1,8 +1,8 @@
-import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import {
   type NewVersionDb,
   parseMappings,
+  parsePublicationModel,
   type PublicationAssetDb,
   type PublicationItemDb,
   type PublicationVersionDb,
@@ -151,7 +151,7 @@ export class PostgresWorkspacePublicationsDatabase
       SELECT model FROM workspace_publication_version
       WHERE publication_id = ${publicationId} AND number = ${number}
     `.catch(normalizePostgresError);
-    return row?.model == null ? null : (JSON.parse(row.model) as ModelDocument);
+    return row?.model == null ? null : parsePublicationModel(row.model);
   }
 
   async getOffer(publicationId: string, number: number) {

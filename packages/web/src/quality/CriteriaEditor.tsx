@@ -31,12 +31,14 @@ export const CriteriaEditor = ({
   value,
   error,
   editable,
+  disabled,
   onChange
 }: {
   entityTypeId: string;
   value: readonly QualityCriterion[];
   error?: unknown;
   editable: boolean;
+  disabled: boolean;
   onChange: (criteria: QualityCriterion[]) => void;
 }) => {
   const workspace = useWorkspaceId();
@@ -68,6 +70,7 @@ export const CriteriaEditor = ({
             variant="outline"
             tone="neutral"
             size="sm"
+            disabled={disabled}
             onClick={() => setEditing(null)}
           >
             <PlusIcon />
@@ -108,6 +111,7 @@ export const CriteriaEditor = ({
                               variant="ghost"
                               tone="neutral"
                               size="sm"
+                              disabled={disabled}
                               aria-label={t('common.actionsFor', { label: description })}
                             />
                           }

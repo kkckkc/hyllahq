@@ -49,7 +49,9 @@ test('shows the chosen identifier instead of the id', async ({ page }) => {
   await expect(page.getByRole('option', { name: 'Article title (attribute)' })).toHaveCount(0);
   await page.getByRole('option', { name: 'Article number (attribute)' }).click();
   // Part of the draft until the entity type is saved
-  const saved = page.waitForResponse(response => response.url().endsWith('/primary-identifier'));
+  const saved = page.waitForResponse(response =>
+    response.url().endsWith('/entity-types/save-draft')
+  );
   await page.getByRole('button', { name: 'Save entity type' }).click();
   expect((await saved).ok()).toBe(true);
   await page.reload();

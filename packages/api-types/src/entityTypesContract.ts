@@ -3,6 +3,8 @@ import { access } from './accessMeta';
 import { typeAssetRolesSchema } from './allowedAssetRoles';
 import { entityTypeIconSchema } from './entityTypeIcons';
 import { identifierTypeSchema, primaryIdentifierSchema } from './identifierTypes';
+import { criterionInputSchema } from './qualityContract';
+import { documentRequirementSchema, requirementSchema } from './requirementsContract';
 import { z } from 'zod';
 
 const simpleCode = '[a-z][a-z0-9_]*';
@@ -88,6 +90,84 @@ const identifierTypeParams = workspaceParam.extend({
   code: identifierTypeSchema.shape.code
 });
 
+const createTypeSchema = z.object({
+  code: entityTypeCodeSchema,
+  label,
+  icon: entityTypeIconSchema.nullable().optional(),
+  base_group_ids: z.array(z.string()).default([]),
+  asset_roles: typeAssetRolesSchema
+    .default([])
+    .describe(
+      'The asset roles records of the type accept. A new type accepts none unless they are given'
+    ),
+  can_be_categorized: z.boolean().default(false),
+  identifier_types: z.array(identifierTypeSchema).max(100).default([]),
+  sort_order: z.number().int().optional()
+});
+
+const updateTypeSchema = z.object({
+  label: label.optional(),
+  icon: entityTypeIconSchema.nullable().optional().describe('Use null to reset the icon'),
+  base_group_ids: z.array(z.string()).optional(),
+  asset_roles: typeAssetRolesSchema
+    .optional()
+    .describe(
+      'Also editable on plugin types. Links in a role or kind that is no longer accepted are kept ' +
+        'and listed by `disallowed-asset-links`. Documents required in a role that no longer ' +
+        'takes them stop being required, which `warnings` tells'
+    ),
+  can_be_categorized: z
+    .boolean()
+    .optional()
+    .describe('Cannot be switched off while records of the type are placed in categories'),
+  sort_order: z.number().int().optional()
+});
+
+export const entityTypeDraftsContract = {
+  entityTypeDrafts: {
+    save: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entity-types/save-draft',
+        description:
+          'Creates or updates an entity type and its draft settings in one transaction. Identifier ' +
+          'types and quality criteria change only through the supplied operations'
+      })
+      .input(
+        workspaceParam.extend({
+          target: z.discriminatedUnion('kind', [
+            z.object({ kind: z.literal('create'), settings: createTypeSchema }),
+            z.object({
+              kind: z.literal('update'),
+              id: z.string(),
+              settings: updateTypeSchema.optional()
+            })
+          ]),
+          requirements: z.array(requirementSchema).optional(),
+          document_requirements: z.array(documentRequirementSchema).optional(),
+          title_attribute_id: z.string().nullable().optional(),
+          primary_identifier: primaryIdentifierSchema.nullable().optional(),
+          identifier_types: z
+            .object({
+              create: z.array(identifierTypeSchema),
+              update: z.array(identifierTypeSchema),
+              remove: z.array(identifierTypeSchema.shape.code)
+            })
+            .optional(),
+          quality_criteria: z
+            .object({
+              create: z.array(criterionInputSchema),
+              update: z.array(z.object({ id: z.string(), criterion: criterionInputSchema })),
+              remove: z.array(z.string())
+            })
+            .optional()
+        })
+      )
+      .output(entityTypeSchema)
+  }
+};
+
 /** Anyone signed in can read; changes require an administrator. */
 export const entityTypesContract = {
   entityTypes: {
@@ -111,22 +191,7 @@ export const entityTypesContract = {
         path: '/workspaces/{workspace}/entity-types',
         successStatus: 201
       })
-      .input(
-        workspaceParam.extend({
-          code: entityTypeCodeSchema,
-          label,
-          icon: entityTypeIconSchema.nullable().optional(),
-          base_group_ids: z.array(z.string()).default([]),
-          asset_roles: typeAssetRolesSchema
-            .default([])
-            .describe(
-              'The asset roles records of the type accept. A new type accepts none unless they are given'
-            ),
-          can_be_categorized: z.boolean().default(false),
-          identifier_types: z.array(identifierTypeSchema).max(100).default([]),
-          sort_order: z.number().int().optional()
-        })
-      )
+      .input(workspaceParam.extend(createTypeSchema.shape))
       .output(entityTypeSchema),
     update: oc
       .meta(access({ capability: 'schema.edit' }))
@@ -134,25 +199,7 @@ export const entityTypesContract = {
         method: 'PATCH',
         path: '/workspaces/{workspace}/entity-types/{id}'
       })
-      .input(
-        idParams.extend({
-          label: label.optional(),
-          icon: entityTypeIconSchema.nullable().optional().describe('Use null to reset the icon'),
-          base_group_ids: z.array(z.string()).optional(),
-          asset_roles: typeAssetRolesSchema
-            .optional()
-            .describe(
-              'Links there already in a role or kind that is no longer accepted are kept, and ' +
-                'listed by `disallowed-asset-links`. Documents required in a role that no longer ' +
-                'takes them stop being required, which `warnings` tells'
-            ),
-          can_be_categorized: z
-            .boolean()
-            .optional()
-            .describe('Cannot be switched off while records of the type are placed in categories'),
-          sort_order: z.number().int().optional()
-        })
-      )
+      .input(idParams.extend(updateTypeSchema.shape))
       .output(entityTypeSchema),
     setPrimaryIdentifier: oc
       .meta(access({ capability: 'schema.edit' }))

@@ -6,7 +6,6 @@ export const entities: Translation<typeof en.entities> = {
   recordDisplay: 'Visning av poster',
   tabGeneral: 'Allmänt',
   createEntityType: 'Skapa entitetstyp',
-  createdButNotAllSaved: 'Skapades, men allt sparades inte',
   newEntityType: 'Ny entitetstyp',
   icon: 'Ikon',
   iconNames: {
@@ -47,7 +46,7 @@ export const entities: Translation<typeof en.entities> = {
   custom: 'Egen',
   newFamily: 'Ny familj',
   saveEntityType: 'Spara entitetstypen',
-  thisTypeComesFromThe: 'Typen kommer från insticksmodulen {{plugin}} och kan inte ändras.',
+  thisTypeComesFromThe: 'Typen kommer från insticksmodulen {{plugin}}.',
   requiredInEveryFamilyPer: 'Obligatoriskt i alla familjer, per kanal',
   everyFamilyIncludesTheAttributes:
     'Alla familjer har attributen i de här grupperna, och kraven som anges här gäller för dem alla.',

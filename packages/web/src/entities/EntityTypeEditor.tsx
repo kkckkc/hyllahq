@@ -51,6 +51,8 @@ import { TitleAttributeField } from './TitleAttributeField';
 import { RequirementsEditor } from './RequirementsEditor';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
+type ListDraft<T> = { saved: readonly T[]; value: T[] };
+
 /** What a new entity type starts from, before it exists */
 const blankEntityType = (workspace: string): EntityType => ({
   id: '',
@@ -119,12 +121,11 @@ export const EntityTypeEditor = ({
   const [documentDraft, setDocumentDraft] = useState<DocumentRequirement[] | null>(null);
   const [assetRolesDraft, setAssetRolesDraft] = useState<TypeAssetRoles>();
   const [categorizedDraft, setCategorizedDraft] = useState<boolean>();
-  const [identifierTypesDraft, setIdentifierTypesDraft] = useState<IdentifierTypeRow[] | null>(
-    null
-  );
+  const [identifierTypesDraft, setIdentifierTypesDraft] =
+    useState<ListDraft<IdentifierTypeRow> | null>(null);
   const [titleDraft, setTitleDraft] = useState<string | null>();
   const [primaryDraft, setPrimaryDraft] = useState<PrimaryIdentifier | null>();
-  const [criteriaDraft, setCriteriaDraft] = useState<QualityCriterion[] | null>(null);
+  const [criteriaDraft, setCriteriaDraft] = useState<ListDraft<QualityCriterion> | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -145,11 +146,14 @@ export const EntityTypeEditor = ({
   );
 
   const savedIdentifierRows = savedIdentifierTypes.data ?? [];
-  const identifierTypes = identifierTypesDraft ?? savedIdentifierRows;
-  const identifierTypesDirty = identifierTypesChanged(savedIdentifierRows, identifierTypesDraft);
+  const identifierTypes = identifierTypesDraft?.value ?? savedIdentifierRows;
+  const identifierTypesDirty =
+    identifierTypesDraft !== null &&
+    identifierTypesChanged(identifierTypesDraft.saved, identifierTypesDraft.value);
   const savedCriteriaList = savedCriteria.data ?? [];
-  const criteria = criteriaDraft ?? savedCriteriaList;
-  const criteriaDirty = criteriaChanged(savedCriteriaList, criteriaDraft);
+  const criteria = criteriaDraft?.value ?? savedCriteriaList;
+  const criteriaDirty =
+    criteriaDraft !== null && criteriaChanged(criteriaDraft.saved, criteriaDraft.value);
   const titleAttributeId = titleDraft === undefined ? entityType.title_attribute_id : titleDraft;
   const titleChanged = titleAttributeId !== entityType.title_attribute_id;
   const primaryIdentifier =
@@ -174,13 +178,17 @@ export const EntityTypeEditor = ({
   );
   const canBeCategorized = categorizedDraft ?? entityType.can_be_categorized;
   const categorizedChanged = canBeCategorized !== entityType.can_be_categorized;
+  const settings = {
+    ...(labelChanged && { label }),
+    ...(iconChanged && { icon }),
+    ...(groupsChanged && { base_group_ids: groupIds }),
+    ...(assetRolesDirty && { asset_roles: acceptedRoles }),
+    ...(categorizedChanged && { can_be_categorized: canBeCategorized })
+  };
+  const settingsChanged = Object.keys(settings).length > 0;
   const dirty =
     isNew ||
-    categorizedChanged ||
-    assetRolesDirty ||
-    labelChanged ||
-    iconChanged ||
-    groupsChanged ||
+    settingsChanged ||
     requirementsChanged ||
     documentsDirty ||
     identifierTypesDirty ||
@@ -203,98 +211,51 @@ export const EntityTypeEditor = ({
     setError(null);
   };
 
-  /** Writes everything that is not part of creating the type, to the type with this id */
-  const saveDetails = async (id: string) => {
-    if (
-      !isNew &&
-      (labelChanged || iconChanged || groupsChanged || assetRolesDirty || categorizedChanged)
-    ) {
-      const updated = await api.entityTypes.update({
+  const save = useMutation({
+    mutationFn: () =>
+      api.entityTypeDrafts.save({
         workspace,
-        id,
-        ...(labelChanged && { label }),
-        ...(iconChanged && { icon }),
-        ...(groupsChanged && { base_group_ids: groupIds }),
-        ...(assetRolesDirty && { asset_roles: acceptedRoles }),
-        ...(categorizedChanged && { can_be_categorized: canBeCategorized })
-      });
-      if (updated.warnings) {
+        target: isNew
+          ? {
+              kind: 'create',
+              settings: {
+                code: codeDraft.code,
+                label,
+                icon,
+                base_group_ids: groupIds,
+                asset_roles: acceptedRoles,
+                can_be_categorized: canBeCategorized,
+                identifier_types: identifierTypes.map(({ usage_count: _, ...type }) => type)
+              }
+            }
+          : {
+              kind: 'update',
+              id: entityType.id,
+              ...(settingsChanged && { settings })
+            },
+        ...(requirementsChanged && { requirements }),
+        ...(documentsDirty && { document_requirements: documents }),
+        ...(titleChanged && { title_attribute_id: titleAttributeId }),
+        ...(primaryChanged && { primary_identifier: primaryIdentifier }),
+        ...(!isNew &&
+          identifierTypesDirty && {
+            identifier_types: identifierTypeChanges(
+              identifierTypesDraft.saved,
+              identifierTypesDraft.value
+            )
+          }),
+        ...(criteriaDirty && {
+          quality_criteria: criteriaChanges(criteriaDraft.saved, criteriaDraft.value)
+        })
+      }),
+    onMutate: () => setError(null),
+    onSuccess: async ({ id, warnings }) => {
+      if (warnings?.length) {
         toasts.add({
           title: t('entities.savedWithNotes'),
-          description: updated.warnings.join('. ')
+          description: warnings.join('. ')
         });
       }
-      await queryClient.invalidateQueries({ queryKey: entityTypesQuery(workspace).queryKey });
-    }
-    if (requirementsChanged) {
-      await api.requirements.setForEntityType({ workspace, id, requirements });
-    }
-    if (documentsDirty) {
-      await api.requirements.setDocumentsForEntityType({ workspace, id, requirements: documents });
-    }
-    // A new type is created with its identifier types
-    const changes = isNew
-      ? { create: [], update: [], remove: [] }
-      : identifierTypeChanges(savedIdentifierRows, identifierTypesDraft);
-    const input = { workspace, entity_type_id: id };
-    for (const type of changes.create) await api.identifierTypes.create({ ...input, ...type });
-    for (const type of changes.update) await api.identifierTypes.update({ ...input, ...type });
-    if (titleChanged) {
-      await api.entityTypes.setTitleAttribute({
-        workspace,
-        id,
-        title_attribute_id: titleAttributeId
-      });
-    }
-    // After the types it can name, and before the removal of one it names no more
-    if (primaryChanged) {
-      await api.entityTypes.setPrimaryIdentifier({
-        workspace,
-        id,
-        primary_identifier: primaryIdentifier
-      });
-    }
-    for (const code of changes.remove) await api.identifierTypes.delete({ ...input, code });
-    const criterionChanges = criteriaChanges(savedCriteriaList, criteriaDraft);
-    for (const criterion of criterionChanges.create) {
-      await api.quality.createCriterion({ workspace, entity_type_id: id, criterion });
-    }
-    for (const { id: criterionId, criterion } of criterionChanges.update) {
-      await api.quality.updateCriterion({ workspace, id: criterionId, criterion });
-    }
-    for (const criterionId of criterionChanges.remove) {
-      await api.quality.deleteCriterion({ workspace, id: criterionId });
-    }
-  };
-
-  const save = useMutation({
-    mutationFn: async () => {
-      if (!isNew) {
-        await saveDetails(entityType.id);
-        return entityType.id;
-      }
-      const created = await api.entityTypes.create({
-        workspace,
-        code: codeDraft.code,
-        label,
-        icon,
-        base_group_ids: groupIds,
-        asset_roles: acceptedRoles,
-        can_be_categorized: canBeCategorized,
-        identifier_types: identifierTypes.map(({ usage_count: _, ...type }) => type)
-      });
-      try {
-        await saveDetails(created.id);
-      } catch (failure) {
-        // The type exists by now, and its page is where to try again
-        toasts.add({
-          title: t('entities.createdButNotAllSaved'),
-          description: errorMessage(failure)
-        });
-      }
-      return created.id;
-    },
-    onSuccess: async id => {
       await Promise.all(
         ['families', 'requirements', 'entityAssets', 'disallowedLinks', 'completeness'].map(key =>
           queryClient.invalidateQueries({ queryKey: [key] })
@@ -320,7 +281,8 @@ export const EntityTypeEditor = ({
     onError: setError
   });
 
-  const failure = error ?? saved.error;
+  const canEditDraft = canEdit && !save.isPending;
+  const failure = error ?? saved.error ?? savedDocuments.error ?? assetRoles.error;
   return (
     <div className={styles.family}>
       <Tabs defaultValue="general" className={styles.tabs}>
@@ -339,7 +301,13 @@ export const EntityTypeEditor = ({
             }
           >
             {editable && !isNew && (
-              <Button type="button" variant="outline" tone="neutral" onClick={onNewFamily}>
+              <Button
+                type="button"
+                variant="outline"
+                tone="neutral"
+                disabled={save.isPending}
+                onClick={onNewFamily}
+              >
                 {t('entities.newFamily')}
               </Button>
             )}
@@ -374,7 +342,7 @@ export const EntityTypeEditor = ({
             {isNew && (
               <CodeField
                 code={codeDraft.code}
-                locked={codeDraft.locked}
+                locked={save.isPending}
                 onChange={codeDraft.setCode}
               />
             )}
@@ -421,8 +389,12 @@ export const EntityTypeEditor = ({
             value={identifierTypes}
             error={savedIdentifierTypes.error}
             editable={canEdit}
+            disabled={save.isPending || (!isNew && savedIdentifierTypes.data === undefined)}
             onChange={types => {
-              setIdentifierTypesDraft(types);
+              setIdentifierTypesDraft(draft => ({
+                saved: draft?.saved ?? savedIdentifierRows,
+                value: types
+              }));
               if (
                 primaryIdentifier?.kind === 'identifier_type' &&
                 !types.some(type => type.code === primaryIdentifier.code)
@@ -442,6 +414,7 @@ export const EntityTypeEditor = ({
                   variant="outline"
                   tone="neutral"
                   size="sm"
+                  disabled={save.isPending}
                   onClick={() => setAdding(true)}
                 >
                   {t('entities.selectAttributeGroups')}
@@ -456,7 +429,7 @@ export const EntityTypeEditor = ({
               groups={groups.filter(group => groupIds.includes(group.id))}
               channels={channels.data ?? []}
               value={requirements}
-              editable={editable}
+              editable={editable && canEditDraft && (isNew || saved.data !== undefined)}
               onChange={setRequirementDraft}
             />
           </section>
@@ -467,7 +440,7 @@ export const EntityTypeEditor = ({
             <AssetRolesEditor
               roles={assetRoles.data ?? []}
               value={acceptedRoles}
-              editable={editable && assetRoles.data !== undefined}
+              editable={canEditDraft && assetRoles.data !== undefined}
               onChange={setAssetRolesDraft}
             />
           </section>
@@ -480,7 +453,7 @@ export const EntityTypeEditor = ({
               assetRoles={acceptedRoles}
               channels={channels.data ?? []}
               value={documents}
-              editable={editable}
+              editable={editable && canEditDraft && (isNew || savedDocuments.data !== undefined)}
               onChange={setDocumentDraft}
             />
           </section>
@@ -491,7 +464,10 @@ export const EntityTypeEditor = ({
             value={criteria}
             error={savedCriteria.error}
             editable={canEdit}
-            onChange={setCriteriaDraft}
+            disabled={save.isPending || (!isNew && savedCriteria.data === undefined)}
+            onChange={value =>
+              setCriteriaDraft(draft => ({ saved: draft?.saved ?? savedCriteriaList, value }))
+            }
           />
         </TabsPanel>
       </Tabs>
@@ -505,7 +481,13 @@ export const EntityTypeEditor = ({
             )}
           </div>
           {dirty && !isNew && (
-            <Button type="button" variant="ghost" tone="neutral" onClick={discard}>
+            <Button
+              type="button"
+              variant="ghost"
+              tone="neutral"
+              disabled={save.isPending}
+              onClick={discard}
+            >
               {t('common.discard')}
             </Button>
           )}

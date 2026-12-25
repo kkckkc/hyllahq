@@ -10,6 +10,7 @@ import { createAiHandler } from './domain/ai/aiOrpc';
 import type { AiModel } from './domain/ai/aiModel';
 import { createAttributesHandler } from './domain/attributes/attributesOrpc';
 import { createEntitiesHandler } from './domain/entities/entitiesOrpc';
+import { createEntityTypeDraftsHandler } from './domain/entities/entityTypeDraftsOrpc';
 import { createAnomaliesHandler } from './domain/anomalies/anomaliesOrpc';
 import { createQualityHandler } from './domain/quality/qualityOrpc';
 import { createRecordsHandler } from './domain/records/recordsOrpc';
@@ -171,6 +172,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createServiceAccountsHandler(deps));
   app.use(createAttributesHandler(deps.db));
   app.use(createEntitiesHandler(deps.db));
+  app.use(createEntityTypeDraftsHandler(deps.db));
   app.use(createRecordsHandler(deps.db));
   app.use(createValuesHandler(deps.db));
   app.use(createChangeRequestsHandler(deps.db));

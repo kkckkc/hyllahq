@@ -77,3 +77,68 @@ test('creates an entity type together with its identifier types', async ({ page 
   await expect(page.getByRole('heading', { name: `Gadget ${unique}` })).toBeVisible();
   await expect(page.getByRole('row', { name: /barcode/ })).toBeVisible();
 });
+
+test('waits for the saved identifiers and quality criteria before letting an admin add to them', async ({
+  page
+}) => {
+  const unique = Date.now();
+  const created = await page.request.post('/api/workspaces/default/entity-types', {
+    data: {
+      code: `tracked_${unique}`,
+      label: 'Tracked item',
+      identifier_types: [{ code: 'existing', label: 'Existing identifier', format: 'text' }]
+    }
+  });
+  await expect(created).toBeOK();
+  const { id } = (await created.json()) as { id: string };
+  const criteriaPath = `/api/workspaces/default/entity-types/${id}/quality-criteria`;
+  const criterion = await page.request.post(criteriaPath, {
+    data: {
+      criterion: { kind: 'spelling', weight: 1, channel: null, config: { attribute_ids: [] } }
+    }
+  });
+  await expect(criterion).toBeOK();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route(
+    new RegExp(`/entity-types/${id}/(identifier-types|quality-criteria)$`),
+    async route => {
+      await promise;
+      await route.continue();
+    }
+  );
+  await page.goto(`/default/entity-types/${id}`);
+  const add = page.getByRole('button', { name: 'Add identifier type' });
+  const addCriterion = page.getByRole('button', { name: 'Add criterion' });
+  const tab = (name: string) => page.getByRole('tab', { name });
+  try {
+    await expect(add).toBeDisabled();
+    await tab('Quality').click();
+    await expect(addCriterion).toBeDisabled();
+  } finally {
+    resolve();
+  }
+  await addCriterion.click();
+  await page
+    .getByRole('dialog', { name: 'New criterion' })
+    .getByRole('button', { name: 'Add', exact: true })
+    .click();
+  await tab('General').click();
+  await add.click();
+  const dialog = page.getByRole('dialog', { name: 'New identifier type' });
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Barcode');
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  const save = page.getByRole('button', { name: 'Save entity type' });
+  const saved = page.waitForResponse(response =>
+    response.url().endsWith('/entity-types/save-draft')
+  );
+  await save.click();
+  expect((await saved).ok()).toBe(true);
+  await expect(save).toBeDisabled();
+  await page.reload();
+  await expect(page.getByRole('row', { name: /existing/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /barcode/ })).toBeVisible();
+  const response = await page.request.get(criteriaPath);
+  await expect(response).toBeOK();
+  const criteria = (await response.json()) as { kind: string }[];
+  expect(criteria.map(({ kind }) => kind).sort()).toEqual(['completeness', 'spelling']);
+});

@@ -26,12 +26,14 @@ export const IdentifierTypesEditor = ({
   value,
   error,
   editable,
+  disabled,
   onChange
 }: {
   entityTypeId: string;
   value: readonly IdentifierTypeRow[];
   error?: unknown;
   editable: boolean;
+  disabled: boolean;
   onChange: (types: IdentifierTypeRow[]) => void;
 }) => {
   const headingId = useId();
@@ -47,7 +49,13 @@ export const IdentifierTypesEditor = ({
           {t('entities.identifierTypes')}
         </h2>
         {editable && (
-          <Button variant="outline" tone="neutral" size="sm" onClick={() => setEditing(null)}>
+          <Button
+            variant="outline"
+            tone="neutral"
+            size="sm"
+            disabled={disabled}
+            onClick={() => setEditing(null)}
+          >
             <PlusIcon />
             {t('entities.addIdentifierType')}
           </Button>
@@ -104,6 +112,7 @@ export const IdentifierTypesEditor = ({
                             variant="ghost"
                             tone="neutral"
                             size="sm"
+                            disabled={disabled}
                             aria-label={t('common.actionsFor', { label: type.label })}
                           />
                         }

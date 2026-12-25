@@ -3,7 +3,6 @@ export const entities = {
   recordDisplay: 'Record display',
   tabGeneral: 'General',
   createEntityType: 'Create entity type',
-  createdButNotAllSaved: 'Created, but not everything was saved',
   newEntityType: 'New entity type',
   icon: 'Icon',
   iconNames: {
@@ -44,7 +43,7 @@ export const entities = {
   custom: 'Custom',
   newFamily: 'New family',
   saveEntityType: 'Save entity type',
-  thisTypeComesFromThe: 'This type comes from the {{plugin}} plugin and cannot be changed.',
+  thisTypeComesFromThe: 'This type is provided by the {{plugin}} plugin.',
   requiredInEveryFamilyPer: 'Required in every family, per channel',
   everyFamilyIncludesTheAttributes:
     'Every family includes the attributes of these groups, and the requirements set here apply to all of them.',

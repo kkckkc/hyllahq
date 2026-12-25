@@ -1,8 +1,8 @@
-import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import {
   type NewVersionDb,
   parseMappings,
+  parsePublicationModel,
   type PublicationAssetDb,
   type PublicationItemDb,
   type PublicationVersionDb,
@@ -180,7 +180,7 @@ export class SqliteWorkspacePublicationsDatabase
       'SELECT model FROM workspace_publication_version WHERE publication_id = ? AND number = ?',
       [publicationId, number]
     );
-    return row?.model == null ? null : (JSON.parse(row.model) as ModelDocument);
+    return row?.model == null ? null : parsePublicationModel(row.model);
   }
 
   async getOffer(publicationId: string, number: number) {
