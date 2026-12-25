@@ -25,6 +25,7 @@ import {
 } from '@hyllahq/components/icons';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@hyllahq/components/Menu';
 import { Input } from '@hyllahq/components/Input';
+import { SegmentedControl } from '@hyllahq/components/SegmentedControl';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import {
   Table,
@@ -724,54 +725,48 @@ export const CatalogPage = ({
             onSavingChange={setSavingView}
           />
           <div className={styles.filters}>
-            <div role="tablist" aria-label={t('common.status')} className={styles.tabs}>
-              {[ALL, ...entityStatuses].map(status => (
-                <button
-                  key={status}
-                  type="button"
-                  role="tab"
-                  aria-selected={(search.status ?? ALL) === status}
-                  className={styles.tab}
-                  onClick={() =>
-                    onSearchChange({
-                      ...search,
-                      status: status === ALL ? undefined : (status as EntityStatus),
-                      archive: undefined,
-                      page: undefined
-                    })
-                  }
-                >
-                  {status === ALL ? t('common.all') : statusLabel(status as EntityStatus)}
-                  {status !== ALL && statusCounts.data && (
-                    <span className={styles.muted}>
-                      {' '}
-                      {statusCounts.data.find(one => one.value === status)?.count ?? 0}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              label={t('common.status')}
+              value={search.status ?? ALL}
+              options={[ALL, ...entityStatuses].map(status => ({
+                value: status,
+                label: (
+                  <>
+                    {status === ALL ? t('common.all') : statusLabel(status as EntityStatus)}
+                    {status !== ALL && statusCounts.data && (
+                      <span className={styles.muted}>
+                        {' '}
+                        {statusCounts.data.find(one => one.value === status)?.count ?? 0}
+                      </span>
+                    )}
+                  </>
+                )
+              }))}
+              onValueChange={status =>
+                onSearchChange({
+                  ...search,
+                  status: status === ALL ? undefined : (status as EntityStatus),
+                  archive: undefined,
+                  page: undefined
+                })
+              }
+            />
             {search.status === 'archived' && (
-              <div role="tablist" aria-label={t('archive.filter')} className={styles.tabs}>
-                {archivedFilters.map(item => (
-                  <button
-                    key={item}
-                    type="button"
-                    role="tab"
-                    aria-selected={(search.archive ?? 'all') === item}
-                    className={styles.tab}
-                    onClick={() =>
-                      onSearchChange({
-                        ...search,
-                        archive: item === 'all' ? undefined : item,
-                        page: undefined
-                      })
-                    }
-                  >
-                    {t(`archive.filter_${item}`, { total: archiveInfo.data?.counts[item] ?? 0 })}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                label={t('archive.filter')}
+                value={search.archive ?? 'all'}
+                options={archivedFilters.map(item => ({
+                  value: item,
+                  label: t(`archive.filter_${item}`, { total: archiveInfo.data?.counts[item] ?? 0 })
+                }))}
+                onValueChange={item =>
+                  onSearchChange({
+                    ...search,
+                    archive: item === 'all' ? undefined : item,
+                    page: undefined
+                  })
+                }
+              />
             )}
             <ColumnChooser
               className={styles.columnsButton}

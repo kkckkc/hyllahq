@@ -1,18 +1,12 @@
 import { t } from '../i18n/i18n';
-import {
-  ASSET_LICENCES,
-  ASSET_SOURCES,
-  type Asset,
-  type AssetLicence,
-  type AssetSource
-} from '@hyllahq/api-types/assetsContract';
+import { ASSET_LICENCES, type Asset, type AssetLicence } from '@hyllahq/api-types/assetsContract';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useToast } from '@hyllahq/components/Toast';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { LICENCE_LABELS, rightsBadge, SOURCE_LABELS } from './assetFormat';
+import { LICENCE_LABELS, rightsBadge } from './assetFormat';
 import { useUpdateAsset } from './assetQueries';
 import styles from './AssetLibraryPage.module.css';
 
@@ -76,29 +70,12 @@ export const RightsPanel = ({ asset, canEdit }: { asset: Asset; canEdit: boolean
 
   return (
     <div className={styles.rights}>
-      {badge !== null && (
+      {/* Unknown rights are the usual case, and the licence below says so */}
+      {badge !== null && badge.status !== 'unknown' && (
         <span className={styles.badge} data-status={badge.status}>
           {badge.text}
         </span>
       )}
-      <div className={styles.rightsRow}>
-        <span className={styles.label}>{t('common.source')}</span>
-        <Select
-          items={ASSET_SOURCES.map(value => ({ value, label: SOURCE_LABELS[value] }))}
-          value={asset.source}
-          disabled={!canEdit}
-          onValueChange={value => save({ source: value as AssetSource })}
-        >
-          <SelectTrigger aria-label={t('common.source')} size="sm" />
-          <SelectContent>
-            {ASSET_SOURCES.map(value => (
-              <SelectItem key={value} value={value}>
-                {SOURCE_LABELS[value]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
       <div className={styles.rightsRow}>
         <span className={styles.label}>{t('assets.licence')}</span>
         <Select

@@ -5,9 +5,21 @@
   min-height: 0;
 }
 
+.columns {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .header {
   padding: 1.25rem 1.5rem 1rem;
-  border-bottom: var(--border-width) solid var(--color-border-subtle);
 }
 
 .filters {
@@ -17,11 +29,6 @@
   gap: 0.5rem 0.625rem;
   padding: 0.625rem 1.5rem;
   border-bottom: var(--border-width) solid var(--color-border-subtle);
-  background: var(--color-background-2);
-}
-
-.search {
-  flex: 0 1 15rem;
 }
 
 .kinds {
@@ -60,15 +67,6 @@
     outline: 2px solid var(--color-focus-ring);
     outline-offset: 1px;
   }
-}
-
-.tagFilter {
-  min-width: 12rem;
-  max-width: 24rem;
-}
-
-.spacer {
-  flex: 1;
 }
 
 /* The grid and the details scroll on their own, below the header and filters */
@@ -142,6 +140,8 @@
   }
 
   &[data-size="large"] {
+    /* In the details, a column that scrolls: with overflow hidden it would otherwise shrink to nothing */
+    flex: none;
     border-radius: var(--radius-lg);
   }
 
@@ -185,7 +185,7 @@
 
 .details {
   display: flex;
-  flex: 0 0 21rem;
+  flex: 0 0 24rem;
   flex-direction: column;
   gap: 0.875rem;
   box-sizing: border-box;
@@ -222,8 +222,29 @@
   overflow-wrap: anywhere;
 }
 
+/* Editable, but at rest it reads as the heading: a border and a background show on hover and focus */
 .nameInput {
-  font-weight: 500;
+  /* The field's padding is outside the text, which stays in line with the rest */
+  width: calc(100% + 1rem);
+  height: auto;
+  margin: 0 -0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-foreground-strong);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+
+  &:focus {
+    border-color: var(--color-border);
+    background: var(--color-surface);
+  }
+
+  &:hover:not(:focus) {
+    background: var(--color-background-2);
+  }
 }
 
 .facts {
@@ -270,19 +291,20 @@
 .tag {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.125rem 0.25rem 0.125rem 0.5rem;
+  gap: 0.125rem;
+  padding: 0 0.125rem 0 0.4375rem;
   border: var(--border-width) solid var(--color-border);
-  border-radius: 0.75rem;
+  border-radius: 0.625rem;
   background: var(--color-background-3);
+  font-size: 0.72rem;
 }
 
 .tagRemove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1rem;
+  height: 1rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -296,21 +318,32 @@
   }
 
   & svg {
-    width: 0.75rem;
-    height: 0.75rem;
+    width: 0.625rem;
+    height: 0.625rem;
   }
 }
 
-.tagInput {
+.tagAdd {
+  display: flex;
   flex: 1 1 8rem;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.375rem;
-  padding-top: 0.75rem;
+  padding-top: 0.625rem;
   border-top: var(--border-width) solid var(--color-border-subtle);
+
+  /* The same size as the buttons of a link on a record's Assets tab */
+  & [data-size] {
+    height: 1.75rem;
+    padding-inline: 0.6875rem;
+    font-size: 0.8125rem;
+  }
 }
 
 .visuallyHidden {
@@ -322,21 +355,64 @@
   white-space: nowrap;
 }
 
-.usage {
+.usedIn {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
-  max-height: 10rem;
+}
+
+.usedInTitle {
+  margin: 0;
+  color: var(--color-foreground-strong);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.usage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: 16rem;
   margin: 0;
   padding: 0;
   overflow-y: auto;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   list-style: none;
+}
 
-  & li {
-    display: flex;
-    flex-direction: column;
+/* A record per row: its title and level at the start, the role at the end */
+.usageLink {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--radius);
+  background: var(--color-background-2);
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--color-background-3);
   }
+}
+
+.usageText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.usageTitle {
+  overflow: hidden;
+  color: var(--color-foreground-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usageRole {
+  color: var(--color-foreground);
+  font-size: 0.6875rem;
 }
 
 .badge {
@@ -411,16 +487,207 @@
 
 .rights {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.375rem;
+  font-size: 0.8rem;
 }
 
-.rightsRow {
+/* The same columns as the facts above: the label at the start, the control after it */
+.rightsRow,
+.factRow {
   display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.625rem;
+
+  & > .label {
+    color: var(--color-foreground-muted);
+    font-size: 0.8rem;
+  }
+}
+
+/* Taller than a line, so the label stays level with the first line of it */
+.factRow {
+  align-items: start;
+
+  & > .label {
+    padding-top: 0.3125rem;
+  }
+}
+
+.altTexts {
+  display: grid;
+  gap: 0.375rem;
+  font-size: 0.8rem;
+}
+
+.altBadges {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
+}
+
+.altBadge {
+  padding: 0.0625rem 0.375rem;
+  border-radius: 0.25rem;
+  background: var(--color-background-3);
+  color: var(--color-foreground-muted);
+  font-size: 0.7rem;
+
+  &[data-has="true"] {
+    background: light-dark(oklch(0.93 0.05 145), oklch(0.28 0.04 145 / 0.5));
+    color: light-dark(oklch(0.4 0.1 145), oklch(0.84 0.1 145));
+  }
+
+  &[data-current="true"] {
+    outline: 1px solid var(--color-primary-bg);
+  }
 }
 
 .damProblem {
   margin: 0;
   color: var(--color-danger-text);
   font-size: 0.8rem;
+}
+
+.side {
+  position: relative;
+  display: flex;
+  flex: 0 0 15rem;
+  flex-direction: column;
+  gap: 0.875rem;
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 0.875rem 0.75rem;
+  border-right: var(--border-width) solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+
+.sideHead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding-inline-end: 1.5rem;
+}
+
+.sideTitle {
+  color: var(--color-foreground-strong);
+  font-weight: 600;
+}
+
+.clearFilters {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary-bg);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+
+  &:disabled {
+    color: var(--color-foreground-muted);
+    cursor: default;
+  }
+}
+
+.hide {
+  position: absolute;
+  top: 0.875rem;
+  right: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-foreground-muted);
+  cursor: pointer;
+
+  & svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  &:hover {
+    color: var(--color-foreground-strong);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+  }
+}
+
+.badge {
+  margin-inline-start: 0.375rem;
+  padding: 0 0.375rem;
+  border-radius: 0.5rem;
+  background: var(--color-primary-bg);
+  color: var(--color-primary-fg);
+  font-size: 0.6875rem;
+}
+
+@media (width < 64rem) {
+  .columns {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .main {
+    flex: none;
+  }
+
+  .side {
+    flex: none;
+    overflow-y: visible;
+    border-right: none;
+    border-bottom: var(--border-width) solid var(--color-border-subtle);
+  }
+}
+
+.tagFilter {
+  max-width: 100%;
+}
+
+/* The filters as a popup: long lists scroll within it */
+.popup {
+  gap: 0.875rem;
+  max-height: min(80vh, 40rem);
+  overflow-y: auto;
+}
+
+.popupHead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+
+  & > :first-child {
+    margin: 0;
+  }
+}
+
+.dock {
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-foreground-muted);
+  cursor: pointer;
+
+  & svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  &:hover {
+    color: var(--color-foreground-strong);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+  }
 }

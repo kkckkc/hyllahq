@@ -783,8 +783,9 @@
   - @id:hh.assets
     Each workspace has a library of images, videos and documents.
     - @id:hh.assets.library
-      Users can browse the asset library as thumbnails, filter it by kind (image, video, document) and tags, search
-      it by file name, and sort it by most recently added, largest or most used.
+      Users can browse the asset library as thumbnails, filter it by kind (image, video, document), search
+      it by file name, and sort it by most recently added, largest or most used. A Filters button opens a popup, which can be docked as a sidebar, with
+      the other filters: tags, missing alt text, usage rights, possible duplicates and unused assets.
 
     - @id:hh.assets.upload
       Users with edit rights can upload JPG, PNG, WebP, TIFF, MP4 and PDF files up to a configurable size. Each
@@ -795,7 +796,7 @@
       icon stays when no preview can be made.
 
     - @id:hh.assets.bulk-link
-      Users with edit rights can link many files at once by naming them `<identifier>_<role>-<number>`, with an
+      Bulk upload and link: users with edit rights can upload and link many files at once by naming them `<identifier>_<role>-<number>`, with an
       identifier from a chosen external system, a chosen separator and a default role for names without one. A preview
       shows the record and role each name matches, where roles can be chosen and files left out, before anything is
       uploaded. Only the roles that the type of each record accepts can be chosen. A file the library already has is

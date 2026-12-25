@@ -13,24 +13,37 @@ import {
   ComboboxContent,
   ComboboxItem
 } from '@hyllahq/components/Combobox';
-import { CloseIcon } from '@hyllahq/components/icons';
+import { CloseIcon, FilterIcon, MoreIcon, PlusIcon, SidebarIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuItem,
+  MenuTrigger
+} from '@hyllahq/components/Menu';
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@hyllahq/components/Popover';
+import { SegmentedControl } from '@hyllahq/components/SegmentedControl';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useToast } from '@hyllahq/components/Toast';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCanSomewhere } from '../auth/workspaceAccess';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
+import { PageBar } from '../routes/PageBar';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { assetFileUrl, assetThumbnailUrl } from './assetFiles';
+import { RightsPanel } from './RightsPanel';
+import { useAltLocales } from './altLocales';
+import { useFilePicker } from './useFilePicker';
 import { BulkLinkDialog } from './BulkLinkDialog';
 import { DefaultAltText } from './DefaultAltText';
 import { DamPickerDialog } from './DamPickerDialog';
 import { damsQuery } from './damQueries';
-import { AssetTagSuggestions } from '../ai/AssetTagSuggestions';
+import { AssetTagSuggestions, SuggestTagsButton } from '../ai/AssetTagSuggestions';
 import { aiStatusQuery, useSuggestTagsMany } from '../ai/aiQueries';
 import {
   assetFacts,
@@ -39,6 +52,7 @@ import {
   formatSize,
   normalizeTag,
   rightsBadge,
+  SOURCE_LABELS,
   typeLabel,
   usageText
 } from './assetFormat';
@@ -57,7 +71,6 @@ import {
 } from './assetQueries';
 import { localesQuery } from '../locales/localeQueries';
 import { assetRolesQuery, assetUsageQuery } from './entityAssetQueries';
-import { RightsPanel } from './RightsPanel';
 import styles from './AssetLibraryPage.module.css';
 
 const SEARCH_DELAY_MS = 300;
@@ -66,11 +79,11 @@ const SEARCH_DELAY_MS = 300;
 const ANY_LOCALE = '';
 
 /** The types the server takes, for the file picker. */
-export const ACCEPT = '.jpg,.jpeg,.png,.webp,.tif,.tiff,.mp4,.pdf';
+const ALL_KINDS = 'all';
 
-const KINDS: { value: AssetKind | undefined; label: string }[] = [
+const KINDS: { value: AssetKind | typeof ALL_KINDS; label: string }[] = [
   {
-    value: undefined,
+    value: ALL_KINDS,
     get label() {
       return t('common.all');
     }
@@ -84,7 +97,7 @@ const KINDS: { value: AssetKind | undefined; label: string }[] = [
   {
     value: 'video',
     get label() {
-      return t('common.video');
+      return t('assets.videos');
     }
   },
   {
@@ -196,6 +209,36 @@ export const Preview = ({ asset, size }: { asset: Asset; size: 'card' | 'large' 
   );
 };
 
+/** The formats a browser shows as they are; others (TIFF) go by their thumbnail. */
+const SHOWN_AS_IS = new Set(['image/jpeg', 'image/png', 'image/webp']);
+/** Larger originals would be slow to load for a preview; the thumbnail stands in. */
+const LARGEST_SHOWN_AS_IS = 15 * 1024 * 1024;
+
+/**
+ * The preview at the top of the details: the image itself where a browser can show it, so that it
+ * stays sharp at this size, and otherwise the thumbnail.
+ */
+const DetailsPreview = ({ asset }: { asset: Asset }) => {
+  const workspace = useWorkspaceId();
+  const [failed, setFailed] = useState(false);
+  const original =
+    asset.kind === 'image' &&
+    asset.dam === null &&
+    SHOWN_AS_IS.has(asset.content_type) &&
+    asset.size <= LARGEST_SHOWN_AS_IS;
+  if (!original || failed) return <Preview asset={asset} size="large" />;
+  return (
+    <span className={styles.preview} data-size="large" data-kind={asset.kind}>
+      <img
+        src={`${assetFileUrl(workspace, asset.id)}?v=${encodeURIComponent(asset.updated_at)}`}
+        alt=""
+        decoding="async"
+        onError={() => setFailed(true)}
+      />
+    </span>
+  );
+};
+
 const CardBadge = ({ asset }: { asset: Asset }) => {
   const badge = rightsBadge(asset);
   return (
@@ -284,26 +327,6 @@ const DuplicateNotice = ({ asset, canEdit }: { asset: Asset; canEdit: boolean })
   );
 };
 
-/** Picks files without showing an input of its own; `open` asks for them. */
-export const useFilePicker = (multiple: boolean, onPick: (files: File[]) => void) => {
-  const input = useRef<HTMLInputElement>(null);
-  const element = (
-    <input
-      ref={input}
-      type="file"
-      hidden
-      multiple={multiple}
-      accept={ACCEPT}
-      onChange={event => {
-        const files = [...(event.target.files ?? [])];
-        event.target.value = '';
-        if (files.length > 0) onPick(files);
-      }}
-    />
-  );
-  return { element, open: () => input.current?.click() };
-};
-
 const TagEditor = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
   const workspace = useWorkspaceId();
   const update = useUpdateAsset(workspace);
@@ -349,21 +372,23 @@ const TagEditor = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
         </span>
       ))}
       {canEdit && (
-        <Input
-          size="sm"
-          className={styles.tagInput}
-          aria-label={t('assets.addATag')}
-          placeholder={t('assets.addATag2')}
-          value={typed}
-          onChange={event => setTyped(event.target.value)}
-          onKeyDown={event => {
-            if (event.key === 'Enter' || event.key === ',') {
-              event.preventDefault();
-              add();
-            }
-          }}
-          onBlur={add}
-        />
+        <div className={styles.tagAdd}>
+          <Input
+            size="sm"
+            aria-label={t('assets.addATag')}
+            placeholder={t('assets.addATag2')}
+            value={typed}
+            onChange={event => setTyped(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter' || event.key === ',') {
+                event.preventDefault();
+                add();
+              }
+            }}
+            onBlur={add}
+          />
+          <SuggestTagsButton asset={asset} canEdit={canEdit} />
+        </div>
       )}
     </div>
   );
@@ -416,40 +441,50 @@ const UsedIn = ({ asset }: { asset: Asset }) => {
   const workspace = useWorkspaceId();
   const usage = useQuery(assetUsageQuery(workspace, asset.id));
   const roles = useQuery(assetRolesQuery(workspace));
-  if (asset.usage_count === 0)
-    return <p className={styles.muted}>{t('assets.notLinkedToAnyRecord')}</p>;
-  if (usage.error) return <p role="alert">{errorMessage(usage.error)}</p>;
+  const unused = asset.usage_count === 0;
   return (
-    <>
-      <ul className={styles.usage}>
-        {usage.data?.items.map(item => (
-          <li key={item.link_id}>
-            <Link
-              to="/$workspace/catalog/$entityTypeId/$entityId"
-              params={{
-                workspace,
-                entityTypeId: item.entity_type_id,
-                entityId: item.entity_id
-              }}
-              search={{ tab: 'assets' }}
-            >
-              {item.title}
-            </Link>
-            <span className={styles.muted}>
-              {item.level === 0
-                ? t('common.model')
-                : t('assets.variantLevel', { level: item.level })}{' '}
-              · {roles.data?.find(role => role.code === item.role)?.label ?? item.role}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {(usage.data?.restricted ?? 0) > 0 && (
-        <p className={styles.muted}>
-          {t('assets.andMoreOnRecordsYou', { restricted: usage.data?.restricted })}
-        </p>
+    <section className={styles.usedIn}>
+      <h3 className={styles.usedInTitle}>
+        {unused ? t('assets.usage') : t('assets.usedBy', { count: asset.usage_count })}
+      </h3>
+      {unused && <p className={styles.muted}>{t('assets.notLinkedToAnyRecord')}</p>}
+      {!unused && usage.error && <p role="alert">{errorMessage(usage.error)}</p>}
+      {!unused && (
+        <ul className={styles.usage}>
+          {usage.data?.items.map(item => (
+            <li key={item.link_id}>
+              <Link
+                to="/$workspace/catalog/$entityTypeId/$entityId"
+                params={{
+                  workspace,
+                  entityTypeId: item.entity_type_id,
+                  entityId: item.entity_id
+                }}
+                search={{ tab: 'assets' }}
+                className={styles.usageLink}
+              >
+                <span className={styles.usageText}>
+                  <span className={styles.usageTitle}>{item.title}</span>
+                  <span className={styles.muted}>
+                    {item.level === 0
+                      ? t('common.model')
+                      : t('assets.variantLevel', { level: item.level })}
+                  </span>
+                </span>
+                <span className={styles.usageRole}>
+                  {roles.data?.find(role => role.code === item.role)?.label ?? item.role}
+                </span>
+              </Link>
+            </li>
+          ))}
+          {(usage.data?.restricted ?? 0) > 0 && (
+            <li className={styles.muted}>
+              {t('assets.andMoreOnRecordsYou', { restricted: usage.data?.restricted })}
+            </li>
+          )}
+        </ul>
       )}
-    </>
+    </section>
   );
 };
 
@@ -490,6 +525,7 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
           [t('assets.lastSynced'), format().dateTime(asset.dam.synced_at)]
         ] as [string, string][])
       : []),
+    [t('common.source'), SOURCE_LABELS[asset.source]],
     [
       asset.dam ? t('assets.linked') : t('assets.sourceUploaded'),
       format().dateTime(asset.created_at)
@@ -502,7 +538,7 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
 
   return (
     <aside aria-label={t('assets.assetDetails')} className={styles.details}>
-      <Preview asset={asset} size="large" />
+      <DetailsPreview asset={asset} />
       {canEdit && !asset.dam ? (
         <NameField asset={asset} />
       ) : (
@@ -527,26 +563,22 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
           </div>
         ))}
       </dl>
-      <div className={styles.block}>
-        <span className={styles.label}>{t('assets.usageRights')}</span>
-        {/* The rights of a linked asset are kept in its DAM */}
-        <RightsPanel asset={asset} canEdit={canEdit && !asset.dam} />
-      </div>
+      {/* The rights of a linked asset are kept in its DAM */}
+      <RightsPanel asset={asset} canEdit={canEdit && !asset.dam} />
       {asset.kind === 'image' && (
-        <div className={styles.block}>
+        <div className={styles.factRow}>
           <span className={styles.label}>{t('assets.defaultAltText')}</span>
           <DefaultAltText asset={asset} canEdit={canEdit} />
         </div>
       )}
-      <div className={styles.block}>
+      <div className={styles.factRow}>
         <span className={styles.label}>{t('assets.tags')}</span>
-        <TagEditor asset={asset} canEdit={canEdit} />
-        <AssetTagSuggestions asset={asset} canEdit={canEdit} />
+        <div className={styles.block}>
+          <TagEditor asset={asset} canEdit={canEdit} />
+          <AssetTagSuggestions asset={asset} />
+        </div>
       </div>
-      <div className={styles.block}>
-        <span className={styles.label}>{t('assets.usedIn')}</span>
-        <UsedIn asset={asset} />
-      </div>
+      <UsedIn asset={asset} />
       <div className={styles.actions}>
         {canEdit && !asset.dam && (
           <Button
@@ -629,6 +661,8 @@ export const AssetLibraryPage = ({
   const suggestTags = useSuggestTagsMany();
   const [confirmingBulk, setConfirmingBulk] = useState(false);
   const [bulkLinking, setBulkLinking] = useState(false);
+  const [filtersDocked, setFiltersDocked] = useState(false);
+  const [filtersPopup, setFiltersPopup] = useState(false);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [progress, setProgress] = useState<{
     done: number;
@@ -679,6 +713,7 @@ export const AssetLibraryPage = ({
     }
   };
   const picker = useFilePicker(true, files => void uploadAll(files));
+  const altLocales = useAltLocales();
 
   const setFilter = (changes: Partial<AssetSearch>) =>
     onSearchChange({ ...search, ...changes, page: undefined });
@@ -694,6 +729,24 @@ export const AssetLibraryPage = ({
     search.rights !== undefined ||
     search.usage !== undefined ||
     search.duplicates !== undefined;
+  // The search is in the bar, the kind above the grid; the rest is in the sidebar
+  const filterCount = [
+    search.tags,
+    search.missingAlt,
+    search.rights,
+    search.usage,
+    search.duplicates
+  ].filter(value => value !== undefined).length;
+  const clearFilters = () =>
+    onSearchChange({
+      ...search,
+      tags: undefined,
+      missingAlt: undefined,
+      rights: undefined,
+      usage: undefined,
+      duplicates: undefined,
+      page: undefined
+    });
   const counts = assets.data?.counts;
   const canTag = (useQuery(aiStatusQuery(workspace)).data?.providers ?? []).some(
     provider => provider.extracts
@@ -718,95 +771,36 @@ export const AssetLibraryPage = ({
   const goTo = (next: number) => onSearchChange({ ...search, page: next <= 1 ? undefined : next });
   const tagNames = (tags.data ?? []).map(tag => tag.tag);
 
-  return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <PageHeader
-          eyebrow={t('assets.products')}
-          title={t('assets.assetLibrary')}
-          subtitle={
-            assets.data && !filtered
-              ? t('assets.assetsInLibrary', { count: total })
-              : t('assets.everyImageVideoAndDocument')
+  const filterFields = (
+    <>
+      <fieldset className={styles.kinds}>
+        <legend className={styles.visuallyHidden}>{t('assets.cleanUp')}</legend>
+        <button
+          type="button"
+          className={styles.kind}
+          aria-pressed={search.duplicates === 'possible'}
+          onClick={() =>
+            setFilter({
+              duplicates: search.duplicates === 'possible' ? undefined : 'possible'
+            })
           }
         >
-          {canEdit && (
-            <Button size="sm" variant="outline" onClick={() => setBulkLinking(true)}>
-              {t('assets.bulkButton')}
-            </Button>
-          )}
-          {canEdit && hasDam && (
-            <Button size="sm" variant="outline" onClick={() => setLinkingDam(true)}>
-              {t('assets.linkFromDam')}
-            </Button>
-          )}
-          {canEdit && (
-            <Button size="sm" disabled={progress !== null} onClick={picker.open}>
-              {progress === null
-                ? t('common.upload')
-                : t('assets.uploadingOf', {
-                    min: Math.min(progress.done + 1, progress.total),
-                    total: progress.total
-                  })}
-            </Button>
-          )}
-        </PageHeader>
-        {picker.element}
-        {bulkLinking && <BulkLinkDialog onClose={() => setBulkLinking(false)} />}
-        {linkingDam && (
-          <DamPickerDialog
-            onLinked={asset => setSelectedId(asset.id)}
-            onClose={() => setLinkingDam(false)}
-          />
-        )}
-      </div>
-      <div className={styles.filters}>
-        <Input
-          className={styles.search}
-          type="search"
-          aria-label={t('assets.searchAssets')}
-          placeholder={t('assets.fileName2')}
-          value={typed}
-          onChange={event => setTyped(event.target.value)}
-        />
-        <fieldset className={styles.kinds}>
-          <legend className={styles.visuallyHidden}>{t('common.kind')}</legend>
-          {KINDS.map(kind => (
-            <button
-              key={kind.label}
-              type="button"
-              className={styles.kind}
-              aria-pressed={search.kind === kind.value}
-              onClick={() => setFilter({ kind: kind.value })}
-            >
-              {kind.label}
-            </button>
-          ))}
-        </fieldset>
-        <fieldset className={styles.kinds}>
-          <legend className={styles.visuallyHidden}>{t('assets.cleanUp')}</legend>
-          <button
-            type="button"
-            className={styles.kind}
-            aria-pressed={search.duplicates === 'possible'}
-            onClick={() =>
-              setFilter({ duplicates: search.duplicates === 'possible' ? undefined : 'possible' })
-            }
-          >
-            {t('assets.possibleDuplicates')}
-            {counts ? ` (${counts.possible_duplicates})` : ''}
-          </button>
-          <button
-            type="button"
-            className={styles.kind}
-            aria-pressed={search.usage === 'unused'}
-            onClick={() => setFilter({ usage: search.usage === 'unused' ? undefined : 'unused' })}
-          >
-            {t('assets.unused')}
-            {counts ? ` (${counts.unused})` : ''}
-          </button>
-        </fieldset>
-        {altChoices.length > 1 && (
+          {t('assets.possibleDuplicates')}
+          {counts ? ` (${counts.possible_duplicates})` : ''}
+        </button>
+        <button
+          type="button"
+          className={styles.kind}
+          aria-pressed={search.usage === 'unused'}
+          onClick={() => setFilter({ usage: search.usage === 'unused' ? undefined : 'unused' })}
+        >
+          {t('assets.unused')}
+          {counts ? ` (${counts.unused})` : ''}
+        </button>
+      </fieldset>
+      {altChoices.length > 1 && (
+        <div className={styles.block}>
+          <span className={styles.label}>{t('assets.missingAltText')}</span>
           <Select
             items={altChoices}
             value={search.missingAlt ?? ANY_LOCALE}
@@ -825,7 +819,10 @@ export const AssetLibraryPage = ({
               ))}
             </SelectContent>
           </Select>
-        )}
+        </div>
+      )}
+      <div className={styles.block}>
+        <span className={styles.label}>{t('assets.usageRights')}</span>
         <Select
           items={RIGHTS_CHOICES}
           value={search.rights ?? ANY_RIGHTS}
@@ -844,7 +841,10 @@ export const AssetLibraryPage = ({
             ))}
           </SelectContent>
         </Select>
-        {tagNames.length > 0 && (
+      </div>
+      {tagNames.length > 0 && (
+        <div className={styles.block}>
+          <span className={styles.label}>{t('assets.tags')}</span>
           <Combobox
             items={tagNames}
             multiple
@@ -867,8 +867,10 @@ export const AssetLibraryPage = ({
               )}
             </ComboboxContent>
           </Combobox>
-        )}
-        <span className={styles.spacer} />
+        </div>
+      )}
+      <div className={styles.block}>
+        <span className={styles.label}>{t('assets.sort')}</span>
         <Select
           items={SORTS}
           value={search.sort ?? 'recent'}
@@ -888,124 +890,285 @@ export const AssetLibraryPage = ({
           </SelectContent>
         </Select>
       </div>
-      <div className={styles.body}>
-        <section aria-label={t('common.assets')} className={styles.list}>
-          {assets.error && <p role="alert">{errorMessage(assets.error)}</p>}
-          {assets.data && items.length === 0 && (
-            <p className={styles.empty}>
-              {filtered
-                ? t('assets.noAssetsMatchTheseFilters')
-                : canEdit
-                  ? t('assets.noAssetsYetUploadImages')
-                  : t('assets.noAssetsYet')}
-            </p>
-          )}
-          {selecting && items.length > 0 && (
-            <div className={styles.bulk}>
-              <Checkbox
-                checked={checkedHere.length === items.length}
-                indeterminate={checkedHere.length > 0 && checkedHere.length < items.length}
-                onCheckedChange={all => setChecked(all ? items.map(asset => asset.id) : [])}
+    </>
+  );
+
+  return (
+    <div className={styles.page}>
+      <PageBar
+        start={
+          !filtersDocked && (
+            <Popover open={filtersPopup} onOpenChange={setFiltersPopup}>
+              <PopoverTrigger render={<Button variant="outline" tone="neutral" />}>
+                <FilterIcon />
+                {t('catalog.filters')}
+                {filterCount > 0 && <span className={styles.badge}>{filterCount}</span>}
+              </PopoverTrigger>
+              <PopoverContent size="lg" align="start" className={styles.popup}>
+                <div className={styles.popupHead}>
+                  <PopoverTitle>{t('catalog.filters')}</PopoverTitle>
+                  <button
+                    type="button"
+                    className={styles.clearFilters}
+                    disabled={!filtered}
+                    onClick={clearFilters}
+                  >
+                    {t('common.clearFilters')}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.dock}
+                    aria-label={t('assets.dockFilters')}
+                    title={t('assets.dockFilters')}
+                    onClick={() => {
+                      setFiltersPopup(false);
+                      setFiltersDocked(true);
+                    }}
+                  >
+                    <SidebarIcon />
+                  </button>
+                </div>
+                {filterFields}
+              </PopoverContent>
+            </Popover>
+          )
+        }
+        search={
+          <Input
+            type="search"
+            aria-label={t('assets.searchAssets')}
+            placeholder={t('assets.fileName2')}
+            value={typed}
+            onChange={event => setTyped(event.target.value)}
+          />
+        }
+      >
+        {altLocales?.current && (
+          <Select
+            items={altLocales.locales.map(item => ({ value: item.code, label: item.label }))}
+            value={altLocales.current}
+            onValueChange={value => altLocales.pick(String(value))}
+          >
+            <SelectTrigger aria-label={t('common.locale')} label={t('common.locale')} />
+            <SelectContent>
+              {altLocales.locales.map(item => (
+                <SelectItem key={item.code} value={item.code}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </PageBar>
+      <div className={styles.columns}>
+        {filtersDocked && (
+          <aside aria-label={t('catalog.filters')} className={styles.side}>
+            <div className={styles.sideHead}>
+              <span className={styles.sideTitle}>{t('catalog.filters')}</span>
+              <button
+                type="button"
+                className={styles.clearFilters}
+                disabled={!filtered}
+                onClick={clearFilters}
               >
-                {t('common.selectAllOnThisPage')}
-              </Checkbox>
-              {canTag && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  tone="neutral"
-                  disabled={
-                    !checkedHere.some(asset => asset.kind === 'image') || suggestTags.isPending
-                  }
-                  onClick={() =>
-                    suggestTags.mutate(
-                      checkedHere.map(asset => asset.id),
-                      {
-                        onSuccess: run => {
-                          setChecked([]);
-                          toasts.add({ title: t('ai.taggingStarted', { name: run.name }) });
-                        },
-                        onError: error =>
-                          toasts.add({
-                            title: t('ai.couldNotSuggestTags'),
-                            description: errorMessage(error),
-                            type: 'danger'
-                          })
-                      }
-                    )
-                  }
-                >
-                  {t('ai.suggestTags')}
-                </Button>
-              )}
-              {deleting && (
-                <Button
-                  size="sm"
-                  tone="danger"
-                  disabled={checkedHere.length === 0}
-                  onClick={() => setConfirmingBulk(true)}
-                >
-                  {checkedHere.length === 0
-                    ? t('assets.deleteSelected')
-                    : t('assets.deleteSelected2', { count: checkedHere.length })}
-                </Button>
-              )}
+                {t('common.clearFilters')}
+              </button>
+              <button
+                type="button"
+                className={styles.hide}
+                aria-label={t('catalog.hideFilters')}
+                onClick={() => setFiltersDocked(false)}
+              >
+                <CloseIcon />
+              </button>
             </div>
-          )}
-          <div className={styles.grid}>
-            {items.map(asset => (
-              <div key={asset.id} className={styles.cardWrap}>
-                <button
-                  type="button"
-                  className={styles.card}
-                  aria-pressed={asset === selected}
-                  aria-label={`${asset.name}, ${assetFacts(asset)}`}
-                  onClick={() => setSelectedId(asset.id)}
-                >
-                  <Preview asset={asset} size="card" />
-                  <span className={styles.cardName}>{asset.name}</span>
-                  <span className={styles.cardFacts}>
-                    {assetFacts(asset)}
-                    {asset.usage_count > 0 && ` · ${usageText(asset.usage_count)}`}
-                  </span>
-                  <CardBadge asset={asset} />
-                </button>
-                {selecting && (
-                  <Checkbox
-                    className={styles.select}
-                    aria-label={t('assets.select', { asset: asset.name })}
-                    checked={checked.includes(asset.id)}
-                    onCheckedChange={() => toggleChecked(asset.id)}
-                  />
-                )}
-              </div>
-            ))}
+            {filterFields}
+          </aside>
+        )}
+        <div className={styles.main}>
+          <div className={styles.header}>
+            <PageHeader
+              eyebrow={t('assets.products')}
+              title={t('assets.assetLibrary')}
+              subtitle={
+                assets.data && !filtered
+                  ? t('assets.assetsInLibrary', { count: total })
+                  : t('assets.everyImageVideoAndDocument')
+              }
+            >
+              {canEdit && (
+                <Button disabled={progress !== null} onClick={picker.open}>
+                  <PlusIcon />
+                  {progress === null
+                    ? t('common.upload')
+                    : t('assets.uploadingOf', {
+                        min: Math.min(progress.done + 1, progress.total),
+                        total: progress.total
+                      })}
+                </Button>
+              )}
+              {canEdit && (
+                <Menu>
+                  <MenuTrigger
+                    render={
+                      <Button
+                        variant="outline"
+                        tone="neutral"
+                        aria-label={t('common.moreActions')}
+                      />
+                    }
+                  >
+                    <MoreIcon />
+                  </MenuTrigger>
+                  <MenuContent align="end">
+                    {selecting && items.length > 0 && (
+                      <MenuCheckboxItem
+                        checked={checkedHere.length === items.length}
+                        onCheckedChange={all => setChecked(all ? items.map(asset => asset.id) : [])}
+                      >
+                        {t('common.selectAllOnThisPage')}
+                      </MenuCheckboxItem>
+                    )}
+                    {selecting && canTag && items.length > 0 && (
+                      <MenuItem
+                        disabled={
+                          !checkedHere.some(asset => asset.kind === 'image') ||
+                          suggestTags.isPending
+                        }
+                        onClick={() =>
+                          suggestTags.mutate(
+                            checkedHere.map(asset => asset.id),
+                            {
+                              onSuccess: run => {
+                                setChecked([]);
+                                toasts.add({ title: t('ai.taggingStarted', { name: run.name }) });
+                              },
+                              onError: error =>
+                                toasts.add({
+                                  title: t('ai.couldNotSuggestTags'),
+                                  description: errorMessage(error),
+                                  type: 'danger'
+                                })
+                            }
+                          )
+                        }
+                      >
+                        {t('ai.suggestTags')}
+                      </MenuItem>
+                    )}
+                    <MenuItem onClick={() => setBulkLinking(true)}>
+                      {t('assets.bulkButton')}
+                    </MenuItem>
+                    {hasDam && (
+                      <MenuItem onClick={() => setLinkingDam(true)}>
+                        {t('assets.linkFromDam')}
+                      </MenuItem>
+                    )}
+                  </MenuContent>
+                </Menu>
+              )}
+            </PageHeader>
+            {picker.element}
+            {bulkLinking && <BulkLinkDialog onClose={() => setBulkLinking(false)} />}
+            {linkingDam && (
+              <DamPickerDialog
+                onLinked={asset => setSelectedId(asset.id)}
+                onClose={() => setLinkingDam(false)}
+              />
+            )}
           </div>
-          {total > ASSET_PAGE_SIZE && (
-            <div className={styles.pager}>
-              <span className={styles.muted}>{t('common.of', { first, last, total })}</span>
-              <Button
-                variant="ghost"
-                tone="neutral"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => goTo(page - 1)}
-              >
-                {t('common.previous')}
-              </Button>
-              <Button
-                variant="ghost"
-                tone="neutral"
-                size="sm"
-                disabled={last >= total}
-                onClick={() => goTo(page + 1)}
-              >
-                {t('common.next')}
-              </Button>
-            </div>
-          )}
-        </section>
-        {selected && <Details key={selected.id} asset={selected} canEdit={canEdit} />}
+          <div className={styles.filters}>
+            <SegmentedControl
+              label={t('common.kind')}
+              value={search.kind ?? ALL_KINDS}
+              options={KINDS}
+              onValueChange={kind => setFilter({ kind: kind === ALL_KINDS ? undefined : kind })}
+            />
+          </div>
+          <div className={styles.body}>
+            <section aria-label={t('common.assets')} className={styles.list}>
+              {assets.error && <p role="alert">{errorMessage(assets.error)}</p>}
+              {assets.data && items.length === 0 && (
+                <p className={styles.empty}>
+                  {filtered
+                    ? t('assets.noAssetsMatchTheseFilters')
+                    : canEdit
+                      ? t('assets.noAssetsYetUploadImages')
+                      : t('assets.noAssetsYet')}
+                </p>
+              )}
+              {selecting && deleting && items.length > 0 && (
+                <div className={styles.bulk}>
+                  {deleting && (
+                    <Button
+                      size="sm"
+                      tone="danger"
+                      disabled={checkedHere.length === 0}
+                      onClick={() => setConfirmingBulk(true)}
+                    >
+                      {checkedHere.length === 0
+                        ? t('assets.deleteSelected')
+                        : t('assets.deleteSelected2', { count: checkedHere.length })}
+                    </Button>
+                  )}
+                </div>
+              )}
+              <div className={styles.grid}>
+                {items.map(asset => (
+                  <div key={asset.id} className={styles.cardWrap}>
+                    <button
+                      type="button"
+                      className={styles.card}
+                      aria-pressed={asset === selected}
+                      aria-label={`${asset.name}, ${assetFacts(asset)}`}
+                      onClick={() => setSelectedId(asset.id)}
+                    >
+                      <Preview asset={asset} size="card" />
+                      <span className={styles.cardName}>{asset.name}</span>
+                      <span className={styles.cardFacts}>
+                        {assetFacts(asset)}
+                        {asset.usage_count > 0 && ` · ${usageText(asset.usage_count)}`}
+                      </span>
+                      <CardBadge asset={asset} />
+                    </button>
+                    {selecting && (
+                      <Checkbox
+                        className={styles.select}
+                        aria-label={t('assets.select', { asset: asset.name })}
+                        checked={checked.includes(asset.id)}
+                        onCheckedChange={() => toggleChecked(asset.id)}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+              {total > ASSET_PAGE_SIZE && (
+                <div className={styles.pager}>
+                  <span className={styles.muted}>{t('common.of', { first, last, total })}</span>
+                  <Button
+                    variant="ghost"
+                    tone="neutral"
+                    size="sm"
+                    disabled={page <= 1}
+                    onClick={() => goTo(page - 1)}
+                  >
+                    {t('common.previous')}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    tone="neutral"
+                    size="sm"
+                    disabled={last >= total}
+                    onClick={() => goTo(page + 1)}
+                  >
+                    {t('common.next')}
+                  </Button>
+                </div>
+              )}
+            </section>
+            {selected && <Details key={selected.id} asset={selected} canEdit={canEdit} />}
+          </div>
+        </div>
       </div>
       <ConfirmDialog
         open={confirmingBulk}

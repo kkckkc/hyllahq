@@ -23,17 +23,20 @@ test('links files to a record by their names, after a preview', async ({ page })
   expect(identified.ok()).toBe(true);
 
   await page.goto('/default/assets');
-  await page.getByRole('button', { name: 'Link by file name' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Bulk upload and link' }).click();
   const dialog = page.getByRole('dialog');
   const file = (name: string) => ({
     name,
     mimeType: 'application/pdf',
     buffer: Buffer.from(`%PDF-1.7 ${name}`)
   });
-  await dialog
-    .getByLabel('Files')
-    .setInputFiles([file('BULK-1_certificate.pdf'), file('NOPE_certificate.pdf')]);
-  await dialog.getByLabel('Identifier system').selectOption('bulk');
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Choose files' }).click();
+  await (await chooser).setFiles([file('BULK-1_certificate.pdf'), file('NOPE_certificate.pdf')]);
+  await expect(dialog).toContainText('2 files chosen');
+  await dialog.getByRole('combobox', { name: 'Identifier system' }).click();
+  await page.getByRole('option', { name: /\(bulk\)/ }).click();
   await dialog.getByRole('button', { name: 'Preview' }).click();
 
   await expect(dialog.getByRole('row', { name: /NOPE_certificate/ })).toContainText(

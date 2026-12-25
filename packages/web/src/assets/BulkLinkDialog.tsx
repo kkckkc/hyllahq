@@ -1,6 +1,7 @@
 import { narrowRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import { MAX_BULK_LINKS, MAX_MATCHED_FILES } from '@hyllahq/api-types/assetLinksContract';
 import type { Asset } from '@hyllahq/api-types/assetsContract';
+import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -13,13 +14,23 @@ import {
   DialogTitle
 } from '@hyllahq/components/Dialog';
 import { DialogCancel, DialogConfirm, DialogSecondary } from '@hyllahq/components/DialogButtons';
+import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@hyllahq/components/Table';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
-import { IdentifierSystemSelect } from '../entities/IdentifierSystemSelect';
+import { identifierTypesOf } from '../entities/IdentifierSystemSelect';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -27,7 +38,11 @@ import { uploadOrReuseAsset } from './assetFiles';
 import { type BulkProblem, type BulkRow, bulkProblems, linkOrder, takesRole } from './bulkLink';
 import { kindOfFile } from './entityAssetGroups';
 import { assetRolesQuery } from './entityAssetQueries';
+import { useFilePicker } from './useFilePicker';
 import styles from './BulkLinkDialog.module.css';
+
+/** Stands for no default role, which a select cannot hold as an empty value. */
+const NO_ROLE = 'none';
 
 const CONCURRENT_UPLOADS = 3;
 
@@ -89,6 +104,7 @@ export const BulkLinkDialog = ({ onClose }: { onClose: () => void }) => {
       entityTypes?.find(type => type.id === match.entity_type_id)?.asset_roles ?? null
     );
   const [files, setFiles] = useState<File[]>([]);
+  const picker = useFilePicker(true, setFiles);
   const [system, setSystem] = useState('');
   const [separator, setSeparator] = useState('_');
   const [defaultRole, setDefaultRole] = useState('');
@@ -195,6 +211,14 @@ export const BulkLinkDialog = ({ onClose }: { onClose: () => void }) => {
     setBusy(false);
   };
 
+  const systemChoices = identifierTypesOf(entityTypes ?? []).map(({ code, label }) => ({
+    value: code,
+    label: `${label} (${code})`
+  }));
+  const defaultRoleChoices = [
+    { value: NO_ROLE, label: t('assets.bulkNoDefaultRole') },
+    ...roles.map(role => ({ value: role.code, label: role.label }))
+  ];
   const canPreview = files.length > 0 && files.length <= MAX_MATCHED_FILES && system !== '';
 
   return (
@@ -208,73 +232,92 @@ export const BulkLinkDialog = ({ onClose }: { onClose: () => void }) => {
           <DialogBody>
             {rows === null ? (
               <div className={styles.fields}>
-                <label className={styles.field}>
-                  {t('assets.bulkFiles')}
-                  <input
-                    type="file"
-                    multiple
-                    accept=".jpg,.jpeg,.png,.webp,.tif,.tiff,.mp4,.pdf"
-                    onChange={event => setFiles([...(event.target.files ?? [])])}
-                  />
-                </label>
-                {files.length > MAX_MATCHED_FILES && (
-                  <p className={dialogStyles.error} role="alert">
-                    {t('assets.bulkTooMany', { max: MAX_MATCHED_FILES })}
-                  </p>
-                )}
-                <label className={styles.field} htmlFor="bulk-system">
-                  {t('assets.bulkSystem')}
-                  <IdentifierSystemSelect
-                    id="bulk-system"
-                    className={styles.select}
-                    value={system}
-                    onChange={setSystem}
-                  />
-                </label>
-                <label className={styles.field} htmlFor="bulk-separator">
-                  {t('assets.bulkSeparator')}
+                <Field>
+                  <FieldLabel>{t('assets.bulkFiles')}</FieldLabel>
+                  <div className={styles.files}>
+                    <Button variant="outline" tone="neutral" onClick={picker.open}>
+                      {t('assets.bulkChooseFiles')}
+                    </Button>
+                    <span className={styles.chosen}>
+                      {files.length === 0
+                        ? t('assets.bulkNoFilesChosen')
+                        : t('assets.bulkFilesChosen', { count: files.length })}
+                    </span>
+                    {picker.element}
+                  </div>
+                  {files.length > MAX_MATCHED_FILES && (
+                    <p className={dialogStyles.error} role="alert">
+                      {t('assets.bulkTooMany', { max: MAX_MATCHED_FILES })}
+                    </p>
+                  )}
+                </Field>
+                <Field>
+                  <FieldLabel>{t('assets.bulkSystem')}</FieldLabel>
+                  <Select
+                    items={systemChoices}
+                    value={system === '' ? null : system}
+                    onValueChange={value => setSystem(value === null ? '' : String(value))}
+                  >
+                    <SelectTrigger placeholder={t('transfers.choose')} />
+                    <SelectContent>
+                      {systemChoices.map(choice => (
+                        <SelectItem key={choice.value} value={choice.value}>
+                          {choice.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel>{t('assets.bulkSeparator')}</FieldLabel>
                   <Input
-                    id="bulk-separator"
                     value={separator}
                     maxLength={3}
                     onChange={event => setSeparator(event.target.value)}
                   />
-                </label>
-                <label className={styles.field}>
-                  {t('assets.bulkDefaultRole')}
-                  <select
-                    className={styles.select}
-                    value={defaultRole}
-                    onChange={event => setDefaultRole(event.target.value)}
+                </Field>
+                <Field>
+                  <FieldLabel>{t('assets.bulkDefaultRole')}</FieldLabel>
+                  <Select
+                    items={defaultRoleChoices}
+                    value={defaultRole === '' ? NO_ROLE : defaultRole}
+                    onValueChange={value =>
+                      setDefaultRole(value === NO_ROLE || value === null ? '' : String(value))
+                    }
                   >
-                    <option value="">{t('assets.bulkNoDefaultRole')}</option>
-                    {roles.map(role => (
-                      <option key={role.code} value={role.code}>
-                        {role.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <SelectTrigger />
+                    <SelectContent>
+                      {defaultRoleChoices.map(choice => (
+                        <SelectItem key={choice.value} value={choice.value}>
+                          {choice.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
               </div>
             ) : (
               <div className={styles.scroll}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th />
-                      <th>{t('assets.fileName')}</th>
-                      <th>{t('assets.bulkRecord')}</th>
-                      <th>{t('common.role')}</th>
-                      <th>{t('assets.bulkStatus')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table size="sm">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead />
+                      <TableHead>{t('assets.fileName')}</TableHead>
+                      <TableHead>{t('assets.bulkRecord')}</TableHead>
+                      <TableHead>{t('common.role')}</TableHead>
+                      <TableHead>{t('assets.bulkStatus')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {rows.map((row, index) => {
                       const locked = busy || isDone(row);
                       const problem = problems[index] ?? null;
+                      const choices = acceptedBy(row)
+                        .filter(role => row.kind && role.kinds.includes(row.kind))
+                        .map(role => ({ value: role.code, label: role.label }));
                       return (
-                        <tr key={row.id} data-state={row.state}>
-                          <td>
+                        <TableRow key={row.id} data-state={row.state}>
+                          <TableCell>
                             <Checkbox
                               aria-label={t('assets.bulkSelect', { file: row.file.name })}
                               checked={row.selected}
@@ -283,43 +326,50 @@ export const BulkLinkDialog = ({ onClose }: { onClose: () => void }) => {
                                 change(index, { selected: selected === true })
                               }
                             />
-                          </td>
-                          <td>{row.file.name}</td>
-                          <td>{row.match.title ?? row.match.identifier}</td>
-                          <td>
+                          </TableCell>
+                          <TableCell className={styles.name}>{row.file.name}</TableCell>
+                          <TableCell>{row.match.title ?? row.match.identifier}</TableCell>
+                          <TableCell>
                             {takesRole(row) && (
-                              <select
-                                className={styles.select}
-                                aria-label={t('assets.roleOf', { row: row.file.name })}
-                                value={row.role ?? ''}
+                              <Select
+                                items={choices}
+                                value={row.role}
                                 disabled={locked}
-                                onChange={event =>
+                                onValueChange={value =>
                                   change(index, {
-                                    role: event.target.value || null,
+                                    role: value === null ? null : String(value),
                                     selected: true,
                                     state: 'idle'
                                   })
                                 }
                               >
-                                <option value="">{t('transfers.choose')}</option>
-                                {acceptedBy(row)
-                                  .filter(role => row.kind && role.kinds.includes(row.kind))
-                                  .map(role => (
-                                    <option key={role.code} value={role.code}>
-                                      {role.label}
-                                    </option>
+                                <SelectTrigger
+                                  size="sm"
+                                  placeholder={t('transfers.choose')}
+                                  aria-label={t('assets.roleOf', { row: row.file.name })}
+                                />
+                                <SelectContent>
+                                  {choices.map(choice => (
+                                    <SelectItem key={choice.value} value={choice.value}>
+                                      {choice.label}
+                                    </SelectItem>
                                   ))}
-                              </select>
+                                </SelectContent>
+                              </Select>
                             )}
-                          </td>
-                          <td role={row.state === 'failed' ? 'alert' : undefined}>
+                          </TableCell>
+                          <TableCell
+                            className={styles.status}
+                            data-state={row.state}
+                            role={row.state === 'failed' ? 'alert' : undefined}
+                          >
                             {rowStatus(row, problem)}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
             {error && (
