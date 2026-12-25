@@ -4,7 +4,6 @@ import { defineConfig } from 'vite';
 const serverPort = process.env['SERVER_PORT'] ?? '3100';
 
 export default defineConfig({
-  cacheDir: process.env['VITE_CACHE'] ?? 'node_modules/.vite',
   plugins: [react()],
   server: {
     port: Number(process.env['PORT'] ?? 5180),
