@@ -1,5 +1,6 @@
 .page {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 0.875rem;
   padding: 1.25rem;
@@ -42,11 +43,53 @@
 }
 
 .family {
-  /* The designs set these screens in 13px, a step above the rest of the app */
-  --font-size: 0.8125rem;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* Stays at the bottom of the screen, across the width of the page */
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  margin: auto -1.25rem -1.25rem;
+  padding: 0.75rem 1.5rem;
+  border-top: var(--border-width) solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+
+.tabs {
+  gap: 1.25rem;
+}
+
+/* Spans the page, like the heading of a record */
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  margin: -1.25rem -1.25rem 0;
+  padding: 0.875rem 1.25rem 0;
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+}
+
+.tabList {
+  border: 0;
+}
+
+.tabPanel {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+}
+
+.footerSummary {
+  flex: 1 1 15rem;
 }
 
 .iconField {
@@ -112,6 +155,11 @@
   gap: 0.75rem;
 }
 
+/* The gap spaces them, so a paragraph needs no margin of its own */
+.section > p {
+  margin: 0;
+}
+
 .sectionTitle {
   margin: 0;
   color: var(--color-foreground-strong);
@@ -122,4 +170,81 @@
 .pager {
   display: flex;
   gap: 0.5rem;
+}
+
+/* A bordered card with a heading row and the table inside it, as the products of a category */
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+/* The card is the frame, so the table needs none of its own */
+.card :has(> table) {
+  border: 0;
+  border-radius: 0;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 0.875rem;
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.cardNote {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  color: var(--color-foreground-muted);
+}
+
+/* Opens something, but reads as a link, as the record names of a category */
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-foreground-strong);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.identity {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: 0.75rem 1.5rem;
+}
+
+/* An introduction on the left of a tab with its main action on the right */
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.panelHead p {
+  margin: 0;
 }

@@ -403,32 +403,35 @@ const router = base.router({
     }),
 
     update: entityTypes.update.handler(async ({ input, context }) => {
-      const current = found(
-        await context.db.entities.getEntityType(input.workspace, input.id),
-        'Entity type not found'
-      );
-      if (current.plugin !== null) {
-        throw new ORPCError('FORBIDDEN', {
-          message: `The entity type belongs to plugin '${current.plugin}' and cannot be changed`
-        });
-      }
-      let warnings: string[] = [];
-      if (input.base_group_ids !== undefined) {
-        await requireGroups(context.db, input.workspace, input.base_group_ids);
-        warnings = await checkGroupScopes(context.db, input.workspace, input.base_group_ids, {
-          entity_type_id: current.id,
-          family_id: null
-        });
-      }
-
-      await context.db.core.transaction(async tx => {
-        // Opened first, as it takes the write lock under which roles and links cannot change
-        const audit = auditContext(context, input.workspace);
+      const { workspace, id, asset_roles, ...settings } = input;
+      return context.db.core.transaction(async tx => {
+        // Take the workspace write lock before reading the current roles.
+        const audit = auditContext(context, workspace);
         const changeSet = await openChangeSet(tx, audit);
-        if (input.asset_roles !== undefined) {
-          await requireAssetRoles(tx, input.workspace, input.asset_roles);
-          const dropped = await dropUnmetDocuments(tx, current, input.asset_roles);
-          if (dropped.length > 0) await refreshAllCompleteness(tx, input.workspace);
+        const current = found(
+          await tx.entities.getEntityType(workspace, id),
+          'Entity type not found'
+        );
+        if (
+          current.plugin !== null &&
+          (asset_roles === undefined || Object.values(settings).some(value => value !== undefined))
+        ) {
+          throw new ORPCError('FORBIDDEN', {
+            message: `The entity type belongs to plugin '${current.plugin}' and cannot be changed`
+          });
+        }
+        let warnings: string[] = [];
+        if (input.base_group_ids !== undefined) {
+          await requireGroups(tx, workspace, input.base_group_ids);
+          warnings = await checkGroupScopes(tx, workspace, input.base_group_ids, {
+            entity_type_id: id,
+            family_id: null
+          });
+        }
+        if (asset_roles !== undefined) {
+          await requireAssetRoles(tx, workspace, asset_roles);
+          const dropped = await dropUnmetDocuments(tx, current, asset_roles);
+          if (dropped.length > 0) await refreshAllCompleteness(tx, workspace);
           warnings.push(...dropped);
         }
         if (input.can_be_categorized === false) {
@@ -473,16 +476,9 @@ const router = base.router({
             new: snapshot(updated, { base_group_ids: await typeGroups() })
           }
         ]);
+        const reloaded = await loadEntityType(tx, workspace, updated);
+        return warnings.length > 0 ? { ...reloaded, warnings } : reloaded;
       });
-      const reloaded = await loadEntityType(
-        context.db,
-        input.workspace,
-        found(
-          await context.db.entities.getEntityType(input.workspace, input.id),
-          'Entity type not found'
-        )
-      );
-      return warnings.length > 0 ? { ...reloaded, warnings } : reloaded;
     }),
 
     setPrimaryIdentifier: entityTypes.setPrimaryIdentifier.handler(async ({ input, context }) => {

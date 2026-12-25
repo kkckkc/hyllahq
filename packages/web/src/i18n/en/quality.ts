@@ -4,8 +4,6 @@ export const quality = {
     'Records of this type are scored from 0 to 100% on these, per channel and locale. A heavier criterion counts for more.',
   criterion: 'Criterion',
   weight: 'Weight',
-  change2: 'Change {{description}}',
-  remove2: 'Remove {{description}}',
   addCriterion: 'Add criterion',
   changeCriterion: 'Change criterion',
   newCriterion: 'New criterion',

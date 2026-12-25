@@ -27,7 +27,7 @@ export const typeRolesProblem = (
 ): string | null => {
   const byCode = new Map(roles.map(role => [role.code, role]));
   const seen = new Set<string>();
-  for (const { role: code, kinds } of allowed ?? []) {
+  for (const { role: code, kinds } of allowed) {
     const role = byCode.get(code);
     if (role === undefined) return `Asset role '${code}' not found`;
     if (seen.has(code)) return `Asset role '${code}' is listed more than once`;
@@ -99,7 +99,6 @@ export const pruneTypeRoles = async (
   role: Pick<AssetRoleDb, 'code' | 'kinds'>
 ) => {
   for (const type of await tx.entities.listEntityTypes(workspace)) {
-    if (type.asset_roles === null) continue;
     const asset_roles = type.asset_roles.flatMap(entry => {
       if (entry.role !== role.code) return [entry];
       if (entry.kinds === null) return role.kinds.length === 0 ? [] : [entry];

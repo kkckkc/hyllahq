@@ -17,6 +17,7 @@ import { createMemoryStorage } from '@hyllahq/server/storage/memoryStorage';
 import ExcelJS from 'exceljs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createJobServer } from './worker';
+import { everyDefaultAssetRole } from '@hyllahq/server/domain/assets/defaultAssetRoles';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32), IMPORT_MAX_FILE_BYTES: '20000' });
 const password = 'correct horse';
@@ -144,6 +145,7 @@ beforeEach(async () => {
   typeId = randomUUID();
   familyId = randomUUID();
   await db.entities.createEntityType({
+    asset_roles: everyDefaultAssetRole(),
     id: typeId,
     workspace_id: 'default',
     code: 'product',

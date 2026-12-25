@@ -11,6 +11,7 @@ import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import type { AssetDb } from '../assets/db/assetsDatabase';
 import { createAdminUser } from '../auth/createAdminUser';
 import { setValue } from '../values/valueService';
+import { everyDefaultAssetRole } from '../assets/defaultAssetRoles';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
@@ -200,7 +201,7 @@ beforeEach(async () => {
     code: 'product',
     label: 'Product',
     can_be_categorized: true,
-    asset_roles: null,
+    asset_roles: everyDefaultAssetRole(),
     base_group_ids: [groupId],
     identifier_types: [
       { code: 'erp', label: 'ERP', format: 'text' },

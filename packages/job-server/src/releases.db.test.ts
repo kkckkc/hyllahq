@@ -27,6 +27,7 @@ import { targetVersion } from '@hyllahq/server/domain/releases/publicationPlan';
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createJobServer } from './worker';
+import { everyDefaultAssetRole } from '@hyllahq/server/domain/assets/defaultAssetRoles';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32), AI_ENCRYPTION_KEY: 'k'.repeat(32) });
 const base = '/workspaces/default';
@@ -150,7 +151,7 @@ beforeEach(async () => {
   const type = await post<{ id: string; default_family_id: string }>(`${base}/entity-types`, {
     code: 'product',
     label: 'Product',
-    asset_roles: null,
+    asset_roles: everyDefaultAssetRole(),
     base_group_ids: [group.id]
   });
   typeId = type.id;

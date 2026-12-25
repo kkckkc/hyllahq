@@ -25,7 +25,7 @@ describe('seedDemoCategories', () => {
         label: 'Product',
         plugin: null,
         baseGroupIds: [],
-        assetRoles: null
+        assetRoles: []
       });
       const now = new Date();
       const products = [];

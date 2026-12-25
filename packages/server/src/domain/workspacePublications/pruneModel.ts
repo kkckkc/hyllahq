@@ -122,8 +122,10 @@ export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDoc
       .filter(item => types.has(item.code))
       .map(item => ({
         ...item,
-        // Only with the roles that are published along; null goes on accepting every role
-        asset_roles: item.asset_roles?.filter(({ role }) => roles.has(role)) ?? null,
+        // Only with the roles that are published along
+        ...(item.asset_roles && {
+          asset_roles: item.asset_roles.filter(({ role }) => roles.has(role))
+        }),
         requirements: []
       })),
     families: familyItems

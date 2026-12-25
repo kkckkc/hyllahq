@@ -166,7 +166,7 @@ export const additiveModel = (
     incoming: AssetRoles,
     old: ModelItem<'entity_types'> | undefined
   ): AssetRoles => {
-    // Nothing to add to a type that accepts every role, or when upstream names none in particular
+    // Nothing to add when upstream names no roles in particular
     if (!mine || !incoming || (old && !old.asset_roles)) return mine;
     return [
       ...mine,
@@ -255,7 +255,7 @@ export const additiveModel = (
       }),
       ...newTypes.map(item => ({
         ...item,
-        asset_roles: item.asset_roles ? fitting(item.asset_roles) : null,
+        ...(item.asset_roles && { asset_roles: fitting(item.asset_roles) }),
         base_groups: known(item.base_groups, groups)
       }))
     ],

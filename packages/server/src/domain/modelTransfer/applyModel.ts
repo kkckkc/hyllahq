@@ -663,7 +663,7 @@ const planSteps = ({
     }
   });
 
-  // After the asset roles they name. Plugin types accept every role
+  // After the asset roles they name. Plugin types keep the receiving workspace's assignments.
   upserts('entity_types', async ({ db, api }, item) => {
     if (item.plugin !== null || item.asset_roles === undefined) return;
     const mine = await createLookup(db, workspace).entityType(item.code);

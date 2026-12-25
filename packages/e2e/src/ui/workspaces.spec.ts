@@ -247,10 +247,11 @@ test('configures a workspace and resumes skipped setup steps', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Data model Skipped' })).toBeVisible();
   await page.getByRole('button', { name: 'Data model Skipped' }).click();
   await page.getByRole('button', { name: 'New entity type' }).click();
-  dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Name').fill('Spare part');
-  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Spare part');
+  await page.getByRole('button', { name: 'Create entity type', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Spare part' })).toBeVisible();
+  await page.goto(setupPath);
+  await page.getByRole('button', { name: 'Data model Skipped' }).click();
   await expect(page.getByRole('main').getByRole('link', { name: 'Spare part' })).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Data model Completed' })).toBeVisible();

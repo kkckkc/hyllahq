@@ -1,11 +1,30 @@
 import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
-import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
+import type { ModelDocument, ModelItem } from '@hyllahq/api-types/modelTransferContract';
 import type {
   PublicationSelection,
   PublicationStatus
 } from '@hyllahq/api-types/workspacePublicationsContract';
 import type { AssetDamLinkDb, AssetDb, AssetLocaleFileDb } from '../../assets/db/assetsDatabase';
 import type { JobRunStatus } from '../../jobs/db/jobsDatabase';
+
+type StoredType = Omit<ModelItem<'entity_types'>, 'asset_roles'> & {
+  asset_roles?: ModelItem<'entity_types'>['asset_roles'] | null;
+};
+
+/** Before role lists were explicit, null accepted every role included in the publication. */
+export const parsePublicationModel = (json: string): ModelDocument => {
+  const { entity_types, ...model } = JSON.parse(json) as Omit<ModelDocument, 'entity_types'> & {
+    entity_types?: StoredType[];
+  };
+  if (entity_types === undefined) return model;
+  const roles = (model.asset_roles ?? []).map(({ code }) => ({ role: code, kinds: null }));
+  return {
+    ...model,
+    entity_types: entity_types.map(({ asset_roles, ...type }) =>
+      asset_roles === undefined ? type : { ...type, asset_roles: asset_roles ?? roles }
+    )
+  };
+};
 
 export type WorkspacePublicationDb = {
   id: string;

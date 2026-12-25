@@ -18,6 +18,7 @@ import { ASSET_SCOPE, THUMBNAIL_SCOPE } from './assetService';
 import * as renderer from './assetThumbnail';
 import { createAssetThumbnailJob } from './assetThumbnailJob';
 import { assetThumbnailJob, type AssetThumbnailPayload } from './assetThumbnailQueue';
+import { everyDefaultAssetRole } from './defaultAssetRoles';
 
 const MAX_BYTES = 200_000;
 const config = loadServerConfig({
@@ -574,7 +575,7 @@ describe('asset files', () => {
   });
 
   /** A record to link assets on. */
-  const record = async (asset_roles: TypeAssetRoles = null) => {
+  const record = async (asset_roles: TypeAssetRoles = everyDefaultAssetRole()) => {
     const [entityTypeId, familyId, id] = [randomUUID(), randomUUID(), randomUUID()];
     const shared = { workspace_id: 'default', created_at: now, updated_at: now };
     const named = { code: 'linked', label: 'Linked', sort_order: 0 };

@@ -10,7 +10,7 @@ export type NewEntityType = {
   icon?: EntityTypeDb['icon'];
   plugin: string | null;
   baseGroupIds: string[];
-  /** Null accepts every asset role, an empty list none. */
+  /** The asset roles its records accept; an empty list none. */
   assetRoles: EntityTypeDb['asset_roles'];
   /** Whether its records can be placed in categories; they cannot unless it says so. */
   canBeCategorized?: boolean;

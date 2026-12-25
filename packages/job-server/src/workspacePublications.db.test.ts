@@ -21,6 +21,7 @@ import { bytesOf, type FileStorage, streamOf } from '@hyllahq/server/storage/fil
 import { createMemoryStorage } from '@hyllahq/server/storage/memoryStorage';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createJobServer } from './worker';
+import { everyDefaultAssetRole } from '@hyllahq/server/domain/assets/defaultAssetRoles';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const hq = '/workspaces/default';
@@ -182,7 +183,7 @@ const createDatabase = seededTestDatabase(async seeded => {
   const brandType = await post(`${hq}/entity-types`, {
     code: 'brand',
     label: 'Brand',
-    asset_roles: null,
+    asset_roles: everyDefaultAssetRole(),
     base_group_ids: [brandGroup.id]
   });
   ids['brandType'] = brandType.id;
@@ -196,7 +197,7 @@ const createDatabase = seededTestDatabase(async seeded => {
     code: 'product',
     label: 'Product',
     can_be_categorized: true,
-    asset_roles: null,
+    asset_roles: everyDefaultAssetRole(),
     base_group_ids: [ids['group']]
   });
   ids['product'] = type.id;
@@ -695,6 +696,9 @@ const addAssets = async () => {
     label: 'Booklet',
     kinds: ['document'],
     single: false
+  });
+  await call('PATCH', `${hq}/entity-types/${ids['product']}`, {
+    asset_roles: [...everyDefaultAssetRole(), { role: 'booklet', kinds: null }]
   });
   await link(hq, ids['shirt']!, ids['front']!, 'main');
   await link(hq, ids['shirt']!, ids['back']!, 'gallery');

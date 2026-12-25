@@ -35,7 +35,7 @@ type EntityTypeRow = Omit<EntityTypeDb, 'asset_roles'> & { asset_roles: string |
 
 const toEntityType = (row: EntityTypeRow): EntityTypeDb => ({
   ...row,
-  asset_roles: row.asset_roles === null ? null : JSON.parse(row.asset_roles)
+  asset_roles: JSON.parse(row.asset_roles ?? '[]')
 });
 
 export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements EntitiesDatabase {
@@ -72,7 +72,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     const row = {
       ...entityType,
       icon: entityType.icon ?? null,
-      asset_roles: entityType.asset_roles ? JSON.stringify(entityType.asset_roles) : null
+      asset_roles: JSON.stringify(entityType.asset_roles ?? [])
     };
     await this.sql`INSERT INTO entity_type ${this.sql(row)}`.catch(normalizePostgresError);
   }
@@ -83,7 +83,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         sort_order = COALESCE(${update.sort_order ?? null}, sort_order),
         icon = CASE WHEN ${update.icon !== undefined} THEN ${update.icon ?? null} ELSE icon END,
         asset_roles = CASE WHEN ${update.asset_roles !== undefined}
-          THEN ${update.asset_roles ? JSON.stringify(update.asset_roles) : null}
+          THEN ${update.asset_roles === undefined ? null : JSON.stringify(update.asset_roles)}
           ELSE asset_roles END,
         can_be_categorized = COALESCE(${update.can_be_categorized ?? null}, can_be_categorized),
         updated_at = ${update.updated_at}

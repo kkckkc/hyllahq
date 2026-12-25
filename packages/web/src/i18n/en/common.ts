@@ -106,6 +106,7 @@ export const common = {
   dataInOut: 'Data in & out',
   conflicts: 'Conflicts',
   actions: 'Actions',
+  actionsFor: 'Actions for {{label}}',
   dismiss: 'Dismiss',
   switchUserDev: 'Switch user (dev)',
   user: 'User',

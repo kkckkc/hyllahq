@@ -1178,7 +1178,7 @@ export const EntityDetailPage = ({
               <EntityAssetsPanel
                 entityId={entityId}
                 entityTypeId={entityTypeId}
-                typeAssetRoles={entityType?.asset_roles ?? null}
+                typeAssetRoles={entityType?.asset_roles ?? []}
                 treeItems={inTree ? treeItems : []}
                 attributes={attributes.data ?? []}
                 canEdit={canEdit}

@@ -18,52 +18,40 @@ import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
-import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
-import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { entityTypesQuery } from './entityTypeQueries';
 
 export const identifierFormatLabel = (format: IdentifierFormat) =>
   t(`entities.identifierFormats.${format}`);
 
-/** Adds an identifier type to an entity type, or changes the label and format of one. */
+/** Adds an identifier type to the draft of an entity type, or changes the label and format of one. */
 export const IdentifierTypeDialog = ({
-  entityTypeId,
   identifierType,
+  takenCodes,
+  onSubmit,
   onClose
 }: {
-  entityTypeId: string;
   /** Null to add one */
   identifierType: IdentifierType | null;
+  /** The codes the entity type has already */
+  takenCodes: readonly string[];
+  onSubmit: (identifierType: IdentifierType) => void;
   onClose: () => void;
 }) => {
-  const workspace = useWorkspaceId();
-  const queryClient = useQueryClient();
   const [label, setLabel] = useState(identifierType?.label ?? '');
   const [format, setFormat] = useState<IdentifierFormat>(identifierType?.format ?? 'text');
   const draft = useCodeDraft(label);
   const code = identifierType?.code ?? draft.code;
   const formats = identifierFormats.map(value => ({ value, label: identifierFormatLabel(value) }));
 
-  const save = useMutation({
-    mutationFn: () => {
-      const input = { workspace, entity_type_id: entityTypeId, code, label: label.trim(), format };
-      return identifierType ? api.identifierTypes.update(input) : api.identifierTypes.create(input);
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: entityTypesQuery(workspace).queryKey });
-      onClose();
-    }
-  });
+  const taken = !identifierType && takenCodes.includes(code);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    save.mutate();
+    onSubmit({ code, label: label.trim(), format });
+    onClose();
   };
 
   return (
@@ -108,9 +96,9 @@ export const IdentifierTypeDialog = ({
                 </SelectContent>
               </Select>
             </Field>
-            {save.error && (
+            {taken && (
               <p className={dialogStyles.error} role="alert">
-                {errorMessage(save.error)}
+                {t('entities.identifierTypeCodeTaken', { code })}
               </p>
             )}
           </DialogBody>
@@ -118,9 +106,9 @@ export const IdentifierTypeDialog = ({
             <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
             <DialogConfirm
               type="submit"
-              disabled={save.isPending || label.trim() === '' || !IDENTIFIER_TYPE_CODE.test(code)}
+              disabled={label.trim() === '' || !IDENTIFIER_TYPE_CODE.test(code) || taken}
             >
-              {save.isPending ? t('common.saving') : t('common.save')}
+              {identifierType ? t('common.change') : t('common.add')}
             </DialogConfirm>
           </DialogActions>
         </DialogForm>

@@ -421,12 +421,12 @@ describe('copying the model between workspaces', () => {
     expect((await preview('target', document)).changes).not.toContainEqual(
       expect.objectContaining({ section: 'entity_types' })
     );
-    // A type made from an older document accepts every role, as it did where it came from
+    // A type made from an older document accepts none
     document.entity_types![0]!.code = 'maker';
     document.families = [];
     expect((await apply('target', document)).applied).toBe(true);
     expect((await exportOf('target')).entity_types).toContainEqual(
-      expect.objectContaining({ code: 'maker', asset_roles: null })
+      expect.objectContaining({ code: 'maker', asset_roles: [] })
     );
   });
 

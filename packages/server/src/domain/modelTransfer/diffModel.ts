@@ -341,11 +341,11 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
           ...type,
           // Documents exported before icons were added leave the target's choice alone.
           icon: type.icon === undefined ? (mine?.icon ?? null) : type.icon,
-          // So do those from before asset roles were; a new type then accepts every role, as it did.
+          // So do those from before asset roles were; a new type then accepts none.
           asset_roles:
             type.asset_roles === undefined
-              ? (mine?.asset_roles ?? null)
-              : type.asset_roles && [
+              ? (mine?.asset_roles ?? [])
+              : [
                   ...type.asset_roles,
                   ...(mine?.asset_roles?.filter(({ role }) => local.assetRoles.has(role)) ?? [])
                 ],

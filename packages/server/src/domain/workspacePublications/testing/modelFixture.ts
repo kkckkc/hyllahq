@@ -54,7 +54,7 @@ export const type = (code: string, base_groups: string[] = []): ModelItem<'entit
   icon: null,
   sort_order: 0,
   plugin: null,
-  asset_roles: null,
+  asset_roles: [],
   base_groups,
   requirements: []
 });

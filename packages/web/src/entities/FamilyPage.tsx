@@ -49,7 +49,9 @@ export const FamilyPage = ({
 
   return (
     <div className={styles.page}>
-      {failure && <p role="alert">{errorMessage(failure)}</p>}
+      {(entityTypes.error ?? families.error) && (
+        <p role="alert">{errorMessage(entityTypes.error ?? families.error)}</p>
+      )}
       <FamilyRow
         eyebrow={t('entities.familyOf', { entityType: entityType.label })}
         key={family.id}
@@ -59,6 +61,7 @@ export const FamilyPage = ({
         attributes={attributes.data ?? []}
         channels={channels.data ?? []}
         canEdit={canEdit}
+        error={error}
         onError={setError}
         onDeleted={() =>
           navigate({

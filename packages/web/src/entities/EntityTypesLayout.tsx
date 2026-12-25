@@ -2,11 +2,10 @@ import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { PlusIcon } from '@hyllahq/components/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useCan } from '../auth/workspaceAccess';
 import { SecondaryChildren, SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
-import { EntityTypeDialog } from './EntityTypeDialog';
 import { EntityTypeIcon } from './EntityTypeIcon';
 import { entityTypesQuery, familiesQuery } from './entityTypeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -22,7 +21,6 @@ export const EntityTypesLayout = () => {
     enabled: entityTypeId !== undefined
   });
   const canEdit = useCan('schema.edit');
-  const [adding, setAdding] = useState(false);
 
   return (
     <SecondaryLayout
@@ -34,7 +32,7 @@ export const EntityTypesLayout = () => {
             tone="neutral"
             size="sm"
             aria-label={t('entities.newEntityType')}
-            onClick={() => setAdding(true)}
+            onClick={() => navigate({ to: '/$workspace/entity-types/new', params: { workspace } })}
           >
             <PlusIcon />
           </Button>
@@ -73,22 +71,6 @@ export const EntityTypesLayout = () => {
           )}
         </Fragment>
       ))}
-      {canEdit && (
-        <Link to="/$workspace/suggest-model" params={{ workspace }} className={secondaryLinkClass}>
-          {t('modelProposals.title')}…
-        </Link>
-      )}
-      {adding && (
-        <EntityTypeDialog
-          onCreated={entityType =>
-            navigate({
-              to: '/$workspace/entity-types/$entityTypeId',
-              params: { workspace, entityTypeId: entityType.id }
-            })
-          }
-          onClose={() => setAdding(false)}
-        />
-      )}
     </SecondaryLayout>
   );
 };

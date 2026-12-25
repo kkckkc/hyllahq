@@ -109,6 +109,7 @@ export const common: Translation<typeof en.common> = {
   dataInOut: 'Data in och ut',
   conflicts: 'Konflikter',
   actions: 'Åtgärder',
+  actionsFor: 'Åtgärder för {{label}}',
   dismiss: 'Stäng',
   switchUserDev: 'Byt användare (utveckling)',
   user: 'Användare',
