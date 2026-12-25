@@ -350,9 +350,9 @@
         channel range), attributes and readiness (completeness, outdated translations, channel signals), and either all
         or any of them must match. A category includes the product models of a record type, or its variants at the lowest
         level, which match by the values they hold or inherit. The dialog shows how many records each rule matches
-        alone, the rules in words, and how many records match now with a few of them listed. When creating a category it
-        also shows how many matches have each status, the identifier and family of each record listed, and a note when
-        some are drafts, which channel releases leave out. Records join and leave within a few minutes of a change.
+        alone, the rules in words, and how many records match now with a few of them listed. It also
+        shows how many matches have each status, the identifier and family of each record listed, and a note when some
+        are drafts, which channel releases leave out. Records join and leave within a few minutes of a change.
         Smart categories count in the tree, filters, channel mappings and exports like manual ones, and are marked "By
         rule" on a record. A rule cannot use categories. Changing the rule is audited. Imported taxonomies stay manual,
         and only records of types that can be categorised can be matched or pinned.

@@ -16,10 +16,12 @@ import { categoryText, pathText } from './categoryPath';
 export const CategoryPicker = ({
   tree,
   label,
+  autoFocus = false,
   onPick
 }: {
   tree: string;
   label: string;
+  autoFocus?: boolean;
   onPick: (category: CategoryWithPath) => void;
 }) => {
   const workspace = useWorkspaceId();
@@ -45,7 +47,7 @@ export const CategoryPicker = ({
       }}
       itemToStringLabel={category => pathText(category.path)}
     >
-      <ComboboxInput size="sm" aria-label={label} placeholder={label} />
+      <ComboboxInput size="sm" autoFocus={autoFocus} aria-label={label} placeholder={label} />
       <ComboboxContent emptyMessage={query === '' ? t('categories.typeToSearch') : undefined}>
         {(category: CategoryWithPath) => (
           <ComboboxItem key={category.id} value={category}>

@@ -1,0 +1,7 @@
+/* Below the description, whose padding already sets it apart */
+.error {
+  margin: 0;
+  padding: 0 calc(var(--spacing) * 5) calc(var(--spacing) * 4);
+  color: var(--color-danger-text);
+  overflow-wrap: anywhere;
+}

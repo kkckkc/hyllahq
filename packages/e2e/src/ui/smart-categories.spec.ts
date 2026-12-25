@@ -251,7 +251,9 @@ test('matches all or any of the rules, for product models or variants', async ({
   await edit.getByRole('button', { name: 'Remove rule 1: Status' }).click();
   await edit.getByLabel('How many rules must match').selectOption('all');
   await edit.getByLabel('What is included').selectOption('records');
-  await expect(edit.getByRole('status')).toHaveText(new RegExp(`^${active} records? match`));
+  const matching = edit.getByRole('region', { name: 'Matching products' });
+  await expect(matching.getByText(String(active), { exact: true }).first()).toBeVisible();
+  await expect(matching.getByRole('status')).toHaveText(/^records? match(es)? now$/);
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toBeHidden();
   await expect(products.getByRole('tab', { name: `In the category (${active})` })).toBeVisible();
@@ -357,6 +359,42 @@ test('creates one category after another, and a child that it opens', async ({ p
   await created.getByRole('button', { name: 'Open category' }).click();
   await expect(page.getByRole('heading', { name: 'Child', level: 1 })).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('changes a category in dialogs that open in their first field', async ({ page }) => {
+  const unique = Date.now();
+  const base = '/api/workspaces/default';
+  const tree = `dialogs_${unique}`;
+  const label = `Dialogs ${unique}`;
+  const post = async (path: string, data: unknown) => {
+    const response = await page.request.post(`${base}${path}`, { data });
+    await expect(response).toBeOK();
+    return (await response.json()) as { id: string };
+  };
+  await post('/category-trees', { code: tree, label: tree, kind: 'channel' });
+  const category = await post(`/category-trees/${tree}/categories`, { code: 'manual', label });
+  await page.goto(`/default/category-trees/${tree}/${category.id}`);
+
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  const rename = page.getByRole('dialog', { name: `Rename ${label}` });
+  await expect(rename.getByLabel('Name', { exact: true })).toBeFocused();
+  await expect(rename.getByText('The code cannot be changed.')).toBeVisible();
+  await rename.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(rename).toBeHidden();
+
+  // The rules and what they match come and go with the kind of the category
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Make smart' }).click();
+  const criteria = page.getByRole('dialog', { name: `Criteria of ${label}` });
+  const manual = criteria.getByRole('radio', { name: /Manual/ });
+  await expect(manual).toBeChecked();
+  await expect(manual).toBeFocused();
+  await expect(criteria.getByText(/^A manual category holds only/)).toBeVisible();
+  await criteria.getByRole('radio', { name: /Smart/ }).click();
+  await expect(criteria.getByRole('region', { name: 'Rules' })).toBeVisible();
+  await expect(criteria.getByText(/records? match(es)? now/)).toBeVisible();
+  await manual.click();
+  await expect(criteria.getByRole('region', { name: 'Rules' })).toBeHidden();
 });
 
 test('starts the rules from the record list, and sets exceptions up front', async ({ page }) => {

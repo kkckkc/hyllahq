@@ -5,23 +5,18 @@ import {
   DialogActions,
   DialogBody,
   DialogContent,
-  DialogDescription,
-  DialogForm,
-  DialogHeader,
-  DialogTitle
+  DialogForm
 } from '@hyllahq/components/Dialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
-import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
-import { CodeField, useCodeDraft } from '../lib/CodeField';
+import { useCodeDraft } from '../lib/CodeField';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import styles from './CategoryTreesPage.module.css';
+import styles from './CategoryDialog.module.css';
+import { CategoryDialogHeader, CodeLine, DialogField, FormError } from './CategoryDialogParts';
 
 /** Brand names, which are not translated. */
 const SOURCE_NAMES: Record<TaxonomySource, string> = {
@@ -108,78 +103,90 @@ export const TaxonomyImportDialog = ({
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {tree ? t('categories.importNewVersion') : t('categories.importTaxonomy')}
-          </DialogTitle>
-          <DialogDescription>{t('categories.importDescription')}</DialogDescription>
-        </DialogHeader>
+        <CategoryDialogHeader
+          title={tree ? t('categories.importNewVersion') : t('categories.importTaxonomy')}
+          description={t('categories.importDescription')}
+        />
         <DialogForm onSubmit={submit}>
-          <DialogBody>
+          <DialogBody className={styles.body}>
             {!tree && (
               <>
-                <Field>
-                  <FieldLabel>{t('categories.taxonomySource')}</FieldLabel>
-                  <select
-                    className={styles.select}
-                    value={source}
-                    onChange={event => {
-                      const next = event.target.value as TaxonomySource;
-                      setSource(next);
-                      setLabel(SOURCE_NAMES[next]);
-                    }}
-                  >
-                    {Object.entries(SOURCE_NAMES).map(([value, name]) => (
-                      <option key={value} value={value}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field>
-                  <FieldLabel>{t('common.name')}</FieldLabel>
-                  <Input required value={label} onChange={event => setLabel(event.target.value)} />
-                </Field>
-                <CodeField code={code} locked={locked} onChange={setCode} />
+                <DialogField label={t('categories.taxonomySource')}>
+                  {id => (
+                    <select
+                      id={id}
+                      // biome-ignore lint/a11y/noAutofocus: otherwise the close button of the dialog has the focus
+                      autoFocus
+                      className={styles.select}
+                      value={source}
+                      onChange={event => {
+                        const next = event.target.value as TaxonomySource;
+                        setSource(next);
+                        setLabel(SOURCE_NAMES[next]);
+                      }}
+                    >
+                      {Object.entries(SOURCE_NAMES).map(([value, name]) => (
+                        <option key={value} value={value}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </DialogField>
+                <DialogField label={t('common.name')}>
+                  {id => (
+                    <Input
+                      id={id}
+                      required
+                      value={label}
+                      onChange={event => setLabel(event.target.value)}
+                    />
+                  )}
+                </DialogField>
+                <CodeLine code={code} locked={locked} onChange={setCode} />
               </>
             )}
-            <Field>
-              <FieldLabel>{t(FILE_LABELS[source])}</FieldLabel>
-              <Input
-                type="file"
-                required={source !== 'google'}
-                accept={FILE_TYPES[source]}
-                onChange={event => setFile(event.target.files?.[0] ?? null)}
-              />
-            </Field>
-            {source === 'etim' && (
-              <Field>
-                <FieldLabel>{t('categories.etimLanguage')}</FieldLabel>
+            <DialogField label={t(FILE_LABELS[source])}>
+              {id => (
                 <Input
-                  required
-                  pattern="[a-z]{2}(-[A-Za-z]{2})?"
-                  value={language}
-                  onChange={event => setLanguage(event.target.value)}
+                  id={id}
+                  type="file"
+                  className={styles.file}
+                  autoFocus={tree !== null}
+                  required={source !== 'google'}
+                  accept={FILE_TYPES[source]}
+                  onChange={event => setFile(event.target.files?.[0] ?? null)}
                 />
-              </Field>
+              )}
+            </DialogField>
+            {source === 'etim' && (
+              <DialogField label={t('categories.etimLanguage')}>
+                {id => (
+                  <Input
+                    id={id}
+                    required
+                    pattern="[a-z]{2}(-[A-Za-z]{2})?"
+                    value={language}
+                    onChange={event => setLanguage(event.target.value)}
+                  />
+                )}
+              </DialogField>
             )}
-            <Field>
-              <FieldLabel>{t('categories.oldIdsAcceptedUntil')}</FieldLabel>
-              <Input
-                type="date"
-                value={retireOn}
-                onChange={event => setRetireOn(event.target.value)}
-              />
-            </Field>
-            {run.error && (
-              <p className={dialogStyles.error} role="alert">
-                {errorMessage(run.error)}
-              </p>
-            )}
+            <DialogField label={t('categories.oldIdsAcceptedUntil')}>
+              {id => (
+                <Input
+                  id={id}
+                  type="date"
+                  value={retireOn}
+                  onChange={event => setRetireOn(event.target.value)}
+                />
+              )}
+            </DialogField>
+            <FormError error={run.error} />
           </DialogBody>
           <DialogActions>
             <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
-            <DialogConfirm type="submit" disabled={run.isPending}>
+            <DialogConfirm type="submit" disabled={run.isPending || code === ''}>
               {run.isPending ? t('categories.importing') : t('categories.import')}
             </DialogConfirm>
           </DialogActions>

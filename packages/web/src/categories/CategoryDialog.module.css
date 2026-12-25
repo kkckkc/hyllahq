@@ -2,11 +2,27 @@
   --dialog-width: 67.5rem;
 }
 
+/* A single column, spaced as the panes of the wide dialogs */
+.body {
+  gap: 1rem;
+  padding: 1rem 1.125rem;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-text);
+}
+
 .head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.headText {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .muted {
@@ -102,6 +118,11 @@ p.hint {
   font: inherit;
 }
 
+/* Centres the button of the browser, which otherwise hangs from the top edge */
+.file {
+  padding-block: 0.25rem;
+}
+
 .identity {
   display: flex;
   flex-direction: column;
@@ -115,6 +136,7 @@ p.hint {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  font-size: 0.75rem;
 }
 
 .codeInput {

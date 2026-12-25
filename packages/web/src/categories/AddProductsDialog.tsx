@@ -6,10 +6,7 @@ import {
   DialogActions,
   DialogBody,
   DialogContent,
-  DialogDescription,
-  DialogForm,
-  DialogHeader,
-  DialogTitle
+  DialogForm
 } from '@hyllahq/components/Dialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { CloseIcon } from '@hyllahq/components/icons';
@@ -22,6 +19,8 @@ import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useQuickSearch } from '../search/quickSearchQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import dialogStyles from './CategoryDialog.module.css';
+import { CategoryDialogHeader } from './CategoryDialogParts';
 import styles from './CategoryProducts.module.css';
 
 type Failure = { id: string; title: string; message: string };
@@ -85,17 +84,17 @@ export const AddProductsDialog = ({
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('categories.addProductsTo', { category: category.label })}</DialogTitle>
-          <DialogDescription>
-            {t('categories.addProductsHint')}
-            {category.rule !== null && ` ${t('categories.addProductsPins')}`}
-          </DialogDescription>
-        </DialogHeader>
+        <CategoryDialogHeader
+          title={t('categories.addProductsTo', { category: category.label })}
+          description={`${t('categories.addProductsHint')}${
+            category.rule === null ? '' : ` ${t('categories.addProductsPins')}`
+          }`}
+        />
         <DialogForm onSubmit={submit}>
-          <DialogBody>
+          <DialogBody className={dialogStyles.body}>
             <Input
               type="search"
+              autoFocus
               autoComplete="off"
               spellCheck={false}
               aria-label={t('categories.findProducts')}
@@ -165,7 +164,7 @@ export const AddProductsDialog = ({
               </ul>
             )}
             {failures.length > 0 && (
-              <div role="alert">
+              <div role="alert" className={dialogStyles.error}>
                 {t('categories.productsNotAdded')}
                 <ul>
                   {failures.map(({ id, title, message }) => (

@@ -1,32 +1,31 @@
-import { t } from '../i18n/i18n';
 import type { Category, CategoryTree } from '@hyllahq/api-types/categoriesContract';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
   DialogActions,
   DialogBody,
   DialogContent,
-  DialogDescription,
-  DialogForm,
-  DialogHeader,
-  DialogTitle
+  DialogForm
 } from '@hyllahq/components/Dialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
-import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
-import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage } from '../attributes/attributeQueries';
+import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
-import { CodeField, useCodeDraft } from '../lib/CodeField';
-import { entityTypesQuery } from '../entities/entityTypeQueries';
-import { NewCategoryDialog } from './NewCategoryDialog';
-import { draftOf, newRuleDraft, type RuleDraft, ruleOf } from './ruleDraft';
-import { RuleEditor } from './RuleEditor';
-import { useSave } from './useCategorySave';
-import { flattenTree, subtreeIds } from './categoryTreeDraft';
-import styles from './CategoryTreesPage.module.css';
+import { useCodeDraft } from '../lib/CodeField';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { CategoryCriteriaDialog } from './CategoryCriteriaDialog';
+import styles from './CategoryDialog.module.css';
+import {
+  CategoryDialogHeader,
+  CodeLine,
+  DialogField,
+  FormError,
+  ParentField
+} from './CategoryDialogParts';
+import { flattenTree, subtreeIds } from './categoryTreeDraft';
+import { NewCategoryDialog } from './NewCategoryDialog';
+import { useSave } from './useCategorySave';
 
 const Footer = ({
   pending,
@@ -46,13 +45,6 @@ const Footer = ({
     </DialogConfirm>
   </DialogActions>
 );
-
-const FormError = ({ error }: { error: unknown }) =>
-  error !== null && (
-    <p className={dialogStyles.error} role="alert">
-      {errorMessage(error)}
-    </p>
-  );
 
 /** Creates a tree, or renames an existing one. */
 export const CategoryTreeDialog = ({
@@ -105,43 +97,47 @@ export const CategoryTreeDialog = ({
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{tree ? tree.label : t('categories.newCategoryTree')}</DialogTitle>
-          <DialogDescription>{t('categories.treesAreIndependentAProduct')}</DialogDescription>
-        </DialogHeader>
+        <CategoryDialogHeader
+          title={tree ? tree.label : t('categories.newCategoryTree')}
+          description={t('categories.treesAreIndependentAProduct')}
+        />
         <DialogForm onSubmit={submit}>
-          <DialogBody>
-            <Field>
-              <FieldLabel>{t('common.name')}</FieldLabel>
-              <Input required value={label} onChange={event => setLabel(event.target.value)} />
-            </Field>
-            <CodeField code={code} locked={locked} onChange={setCode} />
-            {!tree && !hasMaster && (
-              <label className={styles.inline}>
-                <input
-                  type="checkbox"
-                  checked={master}
-                  onChange={event => setMaster(event.target.checked)}
+          <DialogBody className={styles.body}>
+            <DialogField label={t('common.name')}>
+              {id => (
+                <Input
+                  id={id}
+                  autoFocus
+                  required
+                  value={label}
+                  onChange={event => setLabel(event.target.value)}
                 />
+              )}
+            </DialogField>
+            <CodeLine code={code} locked={locked} onChange={setCode} />
+            {!tree && !hasMaster && (
+              <Checkbox checked={master} onCheckedChange={checked => setMaster(checked === true)}>
                 {t('categories.thisIsTheMasterTaxonomy')}
-              </label>
+              </Checkbox>
             )}
             {showCatalog && (
-              <Field>
-                <FieldLabel>{t('common.catalog')}</FieldLabel>
-                <select
-                  className={styles.select}
-                  value={catalogCode}
-                  onChange={event => setCatalogCode(event.target.value)}
-                >
-                  <option value="">{t('categories.noneSharedByTheWhole')}</option>
-                  {catalogs.map(catalog => (
-                    <option key={catalog.code} value={catalog.code}>
-                      {catalog.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <DialogField label={t('common.catalog')}>
+                {id => (
+                  <select
+                    id={id}
+                    className={styles.select}
+                    value={catalogCode}
+                    onChange={event => setCatalogCode(event.target.value)}
+                  >
+                    <option value="">{t('categories.noneSharedByTheWhole')}</option>
+                    {catalogs.map(catalog => (
+                      <option key={catalog.code} value={catalog.code}>
+                        {catalog.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </DialogField>
             )}
             <FormError error={error} />
           </DialogBody>
@@ -157,37 +153,13 @@ export const CategoryTreeDialog = ({
   );
 };
 
-/** Creates a category under a parent, or renames or moves an existing one. */
-export const CategoryDialog = (props: CategoryDialogProps) =>
-  props.category ? (
-    <ChangeCategoryDialog {...props} />
-  ) : (
-    <NewCategoryDialog
-      treeCode={props.treeCode}
-      parentId={props.parentId}
-      categories={props.categories}
-      onClose={props.onClose}
-    />
-  );
-
-type CategoryDialogProps = {
-  treeCode: string;
-  /** Null to create a new category */
-  category: Category | null;
-  /** The parent of a new category */
-  parentId: string | null;
-  categories: Category[];
-  /** What an existing category is changed by; both when left out */
-  mode?: 'rename' | 'move' | 'criteria';
-  onClose: () => void;
-};
-
-const ChangeCategoryDialog = ({
+/** Creates a category under a parent, or changes an existing one. */
+export const CategoryDialog = ({
   treeCode,
   category,
   parentId,
   categories,
-  mode,
+  mode = 'rename',
   onClose
 }: {
   treeCode: string;
@@ -196,57 +168,39 @@ const ChangeCategoryDialog = ({
   /** The parent of a new category */
   parentId: string | null;
   categories: Category[];
-  /** What an existing category is changed by; both when left out */
+  /** What an existing category is changed by */
   mode?: 'rename' | 'move' | 'criteria';
   onClose: () => void;
 }) => {
+  if (!category) {
+    return (
+      <NewCategoryDialog
+        treeCode={treeCode}
+        parentId={parentId}
+        categories={categories}
+        onClose={onClose}
+      />
+    );
+  }
+  if (mode === 'criteria') return <CategoryCriteriaDialog category={category} onClose={onClose} />;
+  if (mode === 'move') {
+    return <MoveCategoryDialog category={category} categories={categories} onClose={onClose} />;
+  }
+  return <RenameCategoryDialog category={category} onClose={onClose} />;
+};
+
+const RenameCategoryDialog = ({
+  category,
+  onClose
+}: {
+  category: Category;
+  onClose: () => void;
+}) => {
   const workspace = useWorkspaceId();
-  const renames = mode === undefined || mode === 'rename';
-  const moves = mode === undefined || mode === 'move';
-  const defines = mode === 'criteria' || (mode === undefined && !category);
-  const types = useQuery(entityTypesQuery(workspace)).data ?? [];
-  const [smart, setSmart] = useState(category?.rule != null);
-  const [changed, setDraft] = useState<RuleDraft | null>(
-    category?.rule ? draftOf(category.rule) : null
-  );
-  const draft = changed ?? newRuleDraft(types.find(type => type.can_be_categorized)?.id ?? '');
-  const [label, setLabel] = useState(category?.label ?? '');
-  const [parent, setParent] = useState(category?.parent_id ?? parentId ?? '');
-  const { code, setCode, locked } = useCodeDraft(label, category?.code);
-
-  const blocked = category ? subtreeIds(categories, category.id) : new Set<string>();
-  const parentOptions = flattenTree(categories).filter(row => !blocked.has(row.category.id));
-
+  const [label, setLabel] = useState(category.label);
   const { save, error } = useSave(async () => {
-    const newParent = parent === '' ? null : parent;
-    if (!category) {
-      await api.categories.create({
-        workspace,
-        tree: treeCode,
-        code,
-        label,
-        parent_id: newParent,
-        sort_order: categories.filter(item => item.parent_id === newParent).length,
-        rule: smart ? ruleOf(draft) : null
-      });
-      return;
-    }
-    if (defines) {
-      await api.categories.update({
-        workspace,
-        id: category.id,
-        rule: smart ? ruleOf(draft) : null
-      });
-    }
-    if (renames && label !== category.label) {
+    if (label !== category.label) {
       await api.categories.update({ workspace, id: category.id, label });
-    }
-    if (moves && newParent !== category.parent_id) {
-      await api.categories.move({
-        workspace,
-        id: category.id,
-        parent_id: newParent
-      });
     }
   }, onClose);
 
@@ -258,70 +212,79 @@ const ChangeCategoryDialog = ({
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {!category
-              ? t('categories.newCategory')
-              : mode === 'rename'
-                ? t('categories.renameCategory', { category: category.label })
-                : mode === 'move'
-                  ? t('categories.moveCategory', { category: category.label })
-                  : mode === 'criteria'
-                    ? t('categories.criteriaOf', { category: category.label })
-                    : category.label}
-          </DialogTitle>
-          <DialogDescription>{t('categories.categoriesAreForNavigationMoving')}</DialogDescription>
-        </DialogHeader>
+        <CategoryDialogHeader
+          title={t('categories.renameCategory', { category: category.label })}
+          description={t('categories.categoriesAreForNavigationMoving')}
+        />
         <DialogForm onSubmit={submit}>
-          <DialogBody>
-            {renames && (
-              <Field>
-                <FieldLabel>{t('common.name')}</FieldLabel>
-                <Input required value={label} onChange={event => setLabel(event.target.value)} />
-              </Field>
-            )}
-            {renames && <CodeField code={code} locked={locked} onChange={setCode} />}
-            {moves && (
-              <Field>
-                <FieldLabel>{t('categories.parent')}</FieldLabel>
-                <select
-                  className={styles.select}
-                  value={parent}
-                  onChange={event => setParent(event.target.value)}
-                >
-                  <option value="">{t('categories.topLevel')}</option>
-                  {parentOptions.map(({ category: option, depth }) => (
-                    <option key={option.id} value={option.id}>
-                      {'  '.repeat(depth)}
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
-            {defines && (
-              <>
-                <label className={styles.inline}>
-                  <input
-                    type="checkbox"
-                    checked={smart}
-                    onChange={event => setSmart(event.target.checked)}
-                  />
-                  {t('categories.smartByCriteria')}
-                </label>
-                {smart && <RuleEditor draft={draft} onChange={setDraft} />}
-              </>
-            )}
+          <DialogBody className={styles.body}>
+            <DialogField label={t('common.name')}>
+              {id => (
+                <Input
+                  id={id}
+                  autoFocus
+                  required
+                  value={label}
+                  onChange={event => setLabel(event.target.value)}
+                />
+              )}
+            </DialogField>
+            <CodeLine code={category.code} locked />
             <FormError error={error} />
           </DialogBody>
           <Footer
             pending={save.isPending}
-            disabled={
-              (renames && label.trim() === '') ||
-              (!category && code === '') ||
-              (smart && defines && draft.entityTypeId === '')
-            }
-            submitLabel={category ? t('common.save') : t('common.create')}
+            disabled={label.trim() === ''}
+            submitLabel={t('common.save')}
+            onClose={onClose}
+          />
+        </DialogForm>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+const MoveCategoryDialog = ({
+  category,
+  categories,
+  onClose
+}: {
+  category: Category;
+  categories: Category[];
+  onClose: () => void;
+}) => {
+  const workspace = useWorkspaceId();
+  const [parent, setParent] = useState(category.parent_id ?? '');
+  const blocked = subtreeIds(categories, category.id);
+  const options = flattenTree(categories).filter(row => !blocked.has(row.category.id));
+  const { save, error } = useSave(async () => {
+    const parentId = parent === '' ? null : parent;
+    if (parentId !== category.parent_id) {
+      await api.categories.move({ workspace, id: category.id, parent_id: parentId });
+    }
+  }, onClose);
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    save.mutate();
+  };
+
+  return (
+    <Dialog open onOpenChange={open => !open && onClose()}>
+      <DialogContent>
+        <CategoryDialogHeader
+          title={t('categories.moveCategory', { category: category.label })}
+          description={t('categories.categoriesAreForNavigationMoving')}
+        />
+        <DialogForm onSubmit={submit}>
+          <DialogBody className={styles.body}>
+            <ParentField autoFocus value={parent} options={options} onChange={setParent} />
+            <FormError error={error} />
+          </DialogBody>
+          <Footer
+            pending={save.isPending}
+            disabled={false}
+            submitLabel={t('common.save')}
             onClose={onClose}
           />
         </DialogForm>
