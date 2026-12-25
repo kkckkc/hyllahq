@@ -6,7 +6,7 @@ import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract'
 import type { EntitySearchFilterInput, FacetValue } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, MoreIcon } from '@hyllahq/components/icons';
+import { ChevronLeftIcon, ChevronRightIcon, MoreIcon } from '@hyllahq/components/icons';
 import {
   Menu,
   MenuContent,
@@ -803,10 +803,7 @@ export const FacetPanel = ({
   scoring,
   channels,
   locales,
-  catalogs,
-  anyFilter,
-  onClearAll,
-  onHide
+  catalogs
 }: FacetProps & {
   /** Whether records of the type can be in categories, and so be narrowed by them */
   canBeCategorized: boolean;
@@ -820,9 +817,6 @@ export const FacetPanel = ({
   channels: readonly Pick<Channel, 'code' | 'label' | 'category_trees'>[];
   locales: readonly { code: string; label: string }[];
   catalogs: readonly { code: string; label: string }[];
-  anyFilter: boolean;
-  onClearAll: () => void;
-  onHide: () => void;
 }) => {
   const workspace = useWorkspaceId();
   const preferences = useFacetPreferences(workspace, entityTypeId);
@@ -1045,28 +1039,7 @@ export const FacetPanel = ({
     { title: t('catalog.facetsAttributes'), facets: own }
   ].filter(({ facets }) => facets.length > 0);
   return (
-    <section className={styles.panel} aria-label={t('catalog.filters')}>
-      <div className={styles.header}>
-        <div className={styles.title}>
-          <span className={styles.heading}>{t('catalog.filters')}</span>
-          <button
-            type="button"
-            className={`${styles.clear} ${styles.clearAll}`}
-            disabled={!anyFilter}
-            onClick={onClearAll}
-          >
-            {t('catalog.clearAll')}
-          </button>
-        </div>
-        <button
-          type="button"
-          className={styles.hide}
-          aria-label={t('catalog.hideFilters')}
-          onClick={onHide}
-        >
-          <CloseIcon />
-        </button>
-      </div>
+    <div className={styles.panel}>
       <div className={styles.scroll}>
         {sections.map(({ title, facets }) => (
           <div key={title}>
@@ -1087,6 +1060,6 @@ export const FacetPanel = ({
       >
         {t('catalog.customizeFilters')}
       </Button>
-    </section>
+    </div>
   );
 };

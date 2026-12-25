@@ -599,7 +599,7 @@
       return if the family includes the attribute again.
 
     - @id:hh.catalog.faceted-search
-      Beside the record list, users can narrow records by one or several families, catalog, one or several categories
+      From the record list, users can narrow records by one or several families, catalog, one or several categories
       (with the categories below them, one category tree at a time; a record matches any of those chosen), being in no category of a tree
       (opened from the category tree), completeness
       for a channel and locale, outdated translations, and attribute values:
@@ -607,8 +607,8 @@
       referenced record's title), and ranges for numbers, measurements and dates. Users
       choose which filters show, both the built-in ones and attributes, from a list, and can reset the choice
       to the default. A hidden filter still shows while it narrows the list.
-      The filter panel can be hidden into a Filters button that shows how many filters are set. The shown filters and
-      whether the panel is hidden are remembered per browser and record type. Values can be read in
+      A Filters button, which shows how many filters are set, opens them in a popup that can be docked as a sidebar.
+      The shown filters and whether they are docked are remembered per browser and record type. Values can be read in
       one locale and channel. A product matches when it or one of its variants does. Status, family, category and
       choice values show how many records have them, counted with every other filter applied. Filters are kept in
       the URL and in saved views.
@@ -621,7 +621,7 @@
 
     - @id:hh.catalog.saved-views
       Users can save the list's filters and columns as a named view, private or shared with everyone in the
-      workspace. Saved views are listed beside the records with how many each matches, and can be opened in the
+      workspace. Saved views are listed above the filters with how many each matches, and can be opened in the
       bulk edit grid. Only the maker changes a view; workspace administrators can also delete a shared one.
       Each user sees only the records they may read.
       - @id:hh.catalog.saved-views.watch
@@ -794,7 +794,7 @@
     - @id:hh.assets.library
       Users can browse the asset library as thumbnails, filter it by kind (image, video, document), search
       it by file name, and sort it by most recently added, largest or most used. A Filters button opens a popup, which can be docked as a sidebar, with
-      the other filters: tags, missing alt text, usage rights, possible duplicates and unused assets.
+      the other filters (docked or not is remembered per browser): tags, missing alt text, usage rights, possible duplicates and unused assets.
 
     - @id:hh.assets.upload
       Users with edit rights can upload JPG, PNG, WebP, TIFF, MP4 and PDF files up to a configurable size. Each

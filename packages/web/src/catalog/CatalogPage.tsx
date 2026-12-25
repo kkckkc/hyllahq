@@ -18,7 +18,6 @@ import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   ChevronDownIcon,
   CloseIcon,
-  FilterIcon,
   MoreIcon,
   PlusIcon,
   SearchIcon
@@ -42,6 +41,7 @@ import { api } from '../lib/apiClient';
 import { ArchiveDialog } from './ArchiveDialog';
 import { PolicyDialog } from './ArchivePolicyDialog';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
+import { FiltersButton, FiltersSidebar, useDockableFilters } from '../lib/DockableFilters';
 import { errorMessage } from '../attributes/attributeQueries';
 import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { useAccess, useCan, useCanSomewhere } from '../auth/workspaceAccess';
@@ -82,7 +82,7 @@ import {
 } from './FacetPanel';
 import { fromBaseAmount, withAttributeFilter } from './facetFilters';
 import { readContentContext, setContentContext } from './contentContextPreferences';
-import { useFacetsOpen } from './facetPreferences';
+import { facetsDockedKey, readFacetsDocked } from './facetPreferences';
 import { categoryTreesQuery } from '../categories/categoryQueries';
 import { PAGE_SIZE, entityFacetQuery, entitySearchQuery } from './entitySearchQueries';
 import { savedViewsQuery } from './views/savedViewQueries';
@@ -326,7 +326,7 @@ export const CatalogPage = ({
       api.entities.update({ workspace, id, status }),
     onSuccess: refreshRecords
   });
-  const [facetsOpen, setFacetsOpen] = useFacetsOpen(workspace, entityTypeId);
+  const filters = useDockableFilters(facetsDockedKey(workspace, entityTypeId), readFacetsDocked);
 
   const scoredIn = (channel: string, locale: string): Partial<CatalogSearch> =>
     scorings.some(option => option.value === `${channel}|${locale}`)
@@ -543,15 +543,52 @@ export const CatalogPage = ({
 
   const canSaveView = view === undefined || differsFromView(search, view);
 
+  const canClear = facetFilterCount > 0 || search.view !== undefined;
+  const filterPanels = (
+    <>
+      <SavedViewsPanel
+        entityTypeId={entityTypeId}
+        views={views.data ?? []}
+        current={search.view}
+        onOpen={opened => {
+          filters.setPopupOpen(false);
+          onSearchChange(viewSearch(opened));
+        }}
+        onDeleted={deleted => {
+          if (deleted.id === search.view) onSearchChange({ ...search, view: undefined });
+        }}
+      />
+      <FacetPanel
+        // Another record type has other facets, so what was open is forgotten
+        key={entityTypeId}
+        entityTypeId={entityTypeId}
+        canBeCategorized={entityType.can_be_categorized}
+        filter={listFilter}
+        search={search}
+        onSearchChange={onSearchChange}
+        families={families.data ?? []}
+        candidates={facetCandidates}
+        scorings={scorings}
+        scoring={scoring}
+        channels={channels.data ?? []}
+        locales={locales.data ?? []}
+        catalogs={catalogs.data ?? []}
+      />
+    </>
+  );
+
   return (
     <div className={styles.screen}>
       <div className={styles.bar}>
-        {!facetsOpen && (
-          <Button variant="outline" tone="neutral" onClick={() => setFacetsOpen(true)}>
-            <FilterIcon />
-            {t('catalog.filters')}
-            {facetFilterCount > 0 && <span className={styles.badge}>{facetFilterCount}</span>}
-          </Button>
+        {!filters.docked && (
+          <FiltersButton
+            filters={filters}
+            count={facetFilterCount}
+            canClear={canClear}
+            onClear={clearAll}
+          >
+            {filterPanels}
+          </FiltersButton>
         )}
         <div className={styles.searchField}>
           <span className={styles.searchIcon}>
@@ -632,37 +669,15 @@ export const CatalogPage = ({
         </div>
       </div>
       <div className={styles.columns}>
-        {facetsOpen && (
-          <div className={styles.side}>
-            <SavedViewsPanel
-              entityTypeId={entityTypeId}
-              views={views.data ?? []}
-              current={search.view}
-              onOpen={opened => onSearchChange(viewSearch(opened))}
-              onDeleted={deleted => {
-                if (deleted.id === search.view) onSearchChange({ ...search, view: undefined });
-              }}
-            />
-            <FacetPanel
-              // Another record type has other facets, so what was open is forgotten
-              key={entityTypeId}
-              entityTypeId={entityTypeId}
-              canBeCategorized={entityType.can_be_categorized}
-              filter={listFilter}
-              search={search}
-              onSearchChange={onSearchChange}
-              families={families.data ?? []}
-              candidates={facetCandidates}
-              scorings={scorings}
-              scoring={scoring}
-              channels={channels.data ?? []}
-              locales={locales.data ?? []}
-              catalogs={catalogs.data ?? []}
-              anyFilter={facetFilterCount > 0 || search.view !== undefined}
-              onClearAll={clearAll}
-              onHide={() => setFacetsOpen(false)}
-            />
-          </div>
+        {filters.docked && (
+          <FiltersSidebar
+            filters={filters}
+            canClear={canClear}
+            onClear={clearAll}
+            className={styles.side}
+          >
+            {filterPanels}
+          </FiltersSidebar>
         )}
         <div className={styles.page}>
           <PageHeader

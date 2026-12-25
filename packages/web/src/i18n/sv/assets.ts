@@ -311,6 +311,5 @@ export const assets: Translation<typeof en.assets> = {
     'Poster av den här typen tar inte längre detta i rollen. Flytta resursen eller ta bort länken på posten där den är länkad.',
   typeAcceptsNoAssets:
     'Poster av den här typen tar inga resurser förrän resursroller har valts för den.',
-  openEntityType: 'Öppna entitetstypen',
-  dockFilters: 'Docka filtren som sidopanel'
+  openEntityType: 'Öppna entitetstypen'
 };
