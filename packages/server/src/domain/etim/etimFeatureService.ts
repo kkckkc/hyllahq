@@ -11,6 +11,7 @@ import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import type { EtimClassFeatureDb } from './db/etimDatabase';
 import type { FamilyDb } from '../entities/db/entitiesDatabase';
 import { requireFamilyChange, saveEntityUpdate } from '../entities/changeFamily';
+import { requireNotFromPlugin } from '../entities/pluginTypes';
 
 type Option = { code: string; label: string; retired: boolean };
 type Part = 'value' | 'from' | 'to';
@@ -107,11 +108,7 @@ export const activateEtimClass = async (
   if (!category) throw new ORPCError('NOT_FOUND', { message: 'Class not found in the release' });
   const entityType = await tx.entities.getEntityType(workspace, input.entityTypeId);
   if (!entityType) throw new ORPCError('NOT_FOUND', { message: 'Entity type not found' });
-  if (entityType.plugin !== null) {
-    throw new ORPCError('FORBIDDEN', {
-      message: `The entity type belongs to plugin '${entityType.plugin}' and cannot be changed`
-    });
-  }
+  requireNotFromPlugin(entityType);
   const features = await tx.etim.getClassFeatures(workspace, input.treeCode, input.classCode);
   if (features.length === 0) {
     throw new ORPCError('BAD_REQUEST', { message: 'The class holds no features' });

@@ -311,7 +311,7 @@ export const EntityTypeEditor = ({
       : null;
   };
 
-  const canEditDraft = canEdit && !save.isPending;
+  const canEditDraft = editable && !save.isPending;
   const failure = error ?? saved.error ?? savedAssets.error ?? assetRoles.error;
   return (
     <div className={styles.family}>
@@ -391,7 +391,6 @@ export const EntityTypeEditor = ({
           >
             {t('entities.canBeCategorized')}
           </Switch>
-          {/* None of these is part of the type as a plugin gives it, so a plugin's type can have them too */}
           <section aria-labelledby={displayId} className={styles.section}>
             <h2 id={displayId} className={styles.sectionTitle}>
               {t('entities.recordDisplay')}
@@ -402,7 +401,7 @@ export const EntityTypeEditor = ({
                 value={titleAttributeId}
                 hiddenIds={hiddenIds}
                 disabled={save.isPending}
-                editable={canEdit}
+                editable={editable}
                 onChange={setTitleDraft}
               />
               <PrimaryIdentifierField
@@ -411,7 +410,7 @@ export const EntityTypeEditor = ({
                 hiddenIds={hiddenIds}
                 identifierTypes={identifierTypes}
                 disabled={save.isPending}
-                editable={canEdit}
+                editable={editable}
                 onChange={setPrimaryDraft}
               />
             </div>
@@ -420,7 +419,7 @@ export const EntityTypeEditor = ({
             entityTypeId={entityType.id}
             value={identifierTypes}
             error={savedIdentifierTypes.error}
-            editable={canEdit}
+            editable={editable}
             disabled={save.isPending || (!isNew && savedIdentifierTypes.data === undefined)}
             onChange={types => {
               setIdentifierTypesDraft(draft => ({
@@ -475,7 +474,7 @@ export const EntityTypeEditor = ({
               groups={typeGroups}
               channels={channels.data ?? []}
               value={requirements}
-              editable={editable && canEditDraft && (isNew || saved.data !== undefined)}
+              editable={canEditDraft && (isNew || saved.data !== undefined)}
               disabledIds={hiddenIds}
               extraColumns={[
                 {
@@ -489,10 +488,7 @@ export const EntityTypeEditor = ({
                           aria-label={t('entities.isShown', { attribute: attribute.label })}
                           checked={!hidden}
                           disabled={
-                            !editable ||
-                            !canEditDraft ||
-                            use !== null ||
-                            (!isNew && saved.data === undefined)
+                            !canEditDraft || use !== null || (!isNew && saved.data === undefined)
                           }
                           onCheckedChange={() => setHiddenDraft(toggleId(hiddenIds, attribute.id))}
                         />
@@ -525,7 +521,7 @@ export const EntityTypeEditor = ({
               assetRoles={acceptedRoles}
               channels={channels.data ?? []}
               value={requiredAssets}
-              editable={editable && canEditDraft && (isNew || savedAssets.data !== undefined)}
+              editable={canEditDraft && (isNew || savedAssets.data !== undefined)}
               onChange={setAssetDraft}
             />
           </section>
@@ -535,7 +531,7 @@ export const EntityTypeEditor = ({
             entityTypeId={entityType.id}
             value={criteria}
             error={savedCriteria.error}
-            editable={canEdit}
+            editable={editable}
             disabled={save.isPending || (!isNew && savedCriteria.data === undefined)}
             onChange={value =>
               setCriteriaDraft(draft => ({ saved: draft?.saved ?? savedCriteriaList, value }))
@@ -543,7 +539,7 @@ export const EntityTypeEditor = ({
           />
         </TabsPanel>
       </Tabs>
-      {canEdit && (
+      {editable && (
         <footer className={styles.footer}>
           <div className={styles.footerSummary}>
             {failure && (

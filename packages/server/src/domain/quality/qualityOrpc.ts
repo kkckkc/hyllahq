@@ -12,6 +12,7 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import { requireNotFromPlugin, requireTypeNotFromPlugin } from '../entities/pluginTypes';
 import { inheritedTitles } from '../entities/inheritedTitles';
 import { isViewable, viewableLocales, viewableValues } from '../workspace/recordAccess';
 import type { QualityCriterionDb, QualityFilter } from './db/qualityDatabase';
@@ -95,7 +96,7 @@ const router = base.router({
       const { db } = context;
       await requireWorkspace(db, input.workspace);
       const type = await db.entities.getEntityType(input.workspace, input.entity_type_id);
-      found(type, 'Entity type not found');
+      requireNotFromPlugin(found(type, 'Entity type not found'));
       await checkCriterion(db, input.workspace, input.criterion);
       const criterion: QualityCriterionDb = {
         id: randomUUID(),
@@ -121,6 +122,7 @@ const router = base.router({
         await db.quality.getCriterion(input.workspace, input.id),
         'Criterion not found'
       );
+      await requireTypeNotFromPlugin(db, input.workspace, current.entity_type_id);
       await checkCriterion(db, input.workspace, input.criterion);
       const criterion: QualityCriterionDb = {
         ...current,
@@ -143,6 +145,7 @@ const router = base.router({
         await db.quality.getCriterion(input.workspace, input.id),
         'Criterion not found'
       );
+      await requireTypeNotFromPlugin(db, input.workspace, current.entity_type_id);
       const type = current.entity_type_id;
       await db.core.transaction(async tx => {
         await tx.quality.deleteCriterion(input.workspace, input.id);

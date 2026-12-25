@@ -50,7 +50,7 @@ export const primaryIdentifierProblem = async (
   current: AttributeDb,
   next: AttributeDb
 ) => {
-  const broken = (await db.entities.listPrimaryIdentifiers(workspace)).find(
+  const broken = (await db.entities.listPrimaryIdentifiers(workspace)).filter(
     ({ entity_type_id, identifier }) =>
       identifier.kind === 'attribute' &&
       identifier.attribute_id === current.id &&
@@ -58,9 +58,13 @@ export const primaryIdentifierProblem = async (
       identifies(current, entity_type_id) &&
       !identifies(next, entity_type_id)
   );
-  if (!broken) return null;
-  const entityType = await db.entities.getEntityType(workspace, broken.entity_type_id);
-  return `The attribute is the primary identifier of the entity type '${entityType?.code}', so it must stay a unique text without locales or channels that applies to the type`;
+  for (const { entity_type_id } of broken) {
+    const entityType = await db.entities.getEntityType(workspace, entity_type_id);
+    // Nobody can choose another one for the type of a plugin, so it does not hold the attribute
+    if (entityType === null || entityType.plugin !== null) continue;
+    return `The attribute is the primary identifier of the entity type '${entityType.code}', so it must stay a unique text without locales or channels that applies to the type`;
+  }
+  return null;
 };
 
 export const requireStaysPrimary = async (

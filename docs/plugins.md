@@ -96,7 +96,7 @@ export const dppPlugin: ServerPlugin = {
       label: 'Footprint',
       type: 'dpp.carbon_footprint',
       config: { max_kg: 100 },
-      groups: ['passport'] // the plugin's own groups
+      groups: ['passport'] // the plugin's own groups, at least one
     }
   ],
   entityTypes: [{ code: 'certificate', label: 'Certificate', baseGroups: ['dpp.passport'] }]
@@ -109,15 +109,40 @@ ones follow the plugin. The changes are in the audit log. Starting fails when a 
 reinterpret stored values, such as another type for an attribute or a removed option. What a plugin
 no longer declares is left in place, as it may hold data.
 
+Every attribute must be in at least one group that the same plugin declares. The processes do not start
+with a plugin that has an attribute without a group, or in a group it does not declare.
+
 Only the plugin changes what it added. Admins can put a plugin's attribute in their own groups and
-use plugin groups in families, but they cannot edit, archive, migrate, move or delete the plugin's
-attributes and groups, or add attributes to its groups.
+use plugin groups in the families of their own types, but they cannot edit, archive, migrate, move or
+delete the plugin's attributes and groups, or add attributes to its groups.
+
+The entity types of a plugin are read-only, with their families, requirements, variant levels,
+identifier types, primary identifier, title attribute, accepted asset roles and quality criteria. An
+import or a received publication leaves them as they are too. This has two limits:
+
+- A plugin cannot declare identifier types, so the records of its types have no external identifiers and
+  connectors match them by id.
+- A type accepts the asset roles the workspace had when the type was created. Roles added later cannot be
+  used on its records.
+
+Settings that admins made before the types became read-only are kept and still work, but cannot be changed.
+
+### When a plugin changes
+
+| Change                                       | What happens at the next start                            |
+| -------------------------------------------- | --------------------------------------------------------- |
+| A label, description or setting              | Follows the plugin                                        |
+| The groups of an attribute or an entity type | Follow the plugin; admins' own groups keep the attribute  |
+| `canBeCategorized` switched off              | Stays on, as records may be placed already                |
+| Another attribute type, or a removed option  | The server does not start                                 |
+| An item that is no longer declared           | Stays, with its values, owned by the plugin and read-only |
 
 ## When a plugin is removed
 
 Attributes of a type that is no longer installed stay, and their values can be read and exported.
 Writing a value is refused, the web app shows it without an input, and the settings cannot change.
-The attributes and groups are still owned by the plugin, so they cannot be edited either.
+The entity types, attributes and groups are still owned by the plugin, so they cannot be edited either.
+Records of its types stay and can still be edited. Installing the plugin again takes them over.
 
 The values that rules, connectors and AI providers wrote stay as they are.
 

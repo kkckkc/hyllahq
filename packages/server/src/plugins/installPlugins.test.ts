@@ -6,6 +6,14 @@ import { installPlugins, pluginConfig, type ServerPlugin } from './serverPlugin'
 
 const rule = { label: 'R', inputs: [], target: 'x', derive: () => undefined };
 
+/** A plugin with one group, `g`, and an attribute in the groups given. */
+const withGroups = (groups: string[] | undefined) =>
+  ({
+    code: 'bad',
+    attributeGroups: [{ code: 'g', label: 'G' }],
+    attributes: [{ code: 'a', label: 'A', type: 'text', config: {}, groups }]
+  }) as ServerPlugin;
+
 describe('installPlugins', () => {
   it('gives items their full code and the settings of the plugin', () => {
     installPlugins(
@@ -49,6 +57,9 @@ describe('installPlugins', () => {
       },
       {}
     ],
+    ['an attribute without a group', withGroups(undefined), {}],
+    ['an attribute with an empty list of groups', withGroups([]), {}],
+    ['an attribute in a group it does not declare', withGroups(['g', 'other']), {}],
     [
       'a translation service declared twice',
       {

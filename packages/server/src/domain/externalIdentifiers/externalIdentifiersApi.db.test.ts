@@ -234,7 +234,7 @@ describe('identifier types API', () => {
     expect((await add(parent, 'gtin', '4006381333931')).status).toBe(200);
   });
 
-  it('can be set on the entity type of a plugin', async () => {
+  it('cannot be set on the entity type of a plugin', async () => {
     const id = randomUUID();
     await db.entities.createEntityType({
       id,
@@ -246,7 +246,7 @@ describe('identifier types API', () => {
       created_at: now,
       updated_at: now
     });
-    expect((await call('POST', types(id), gln)).status).toBe(201);
+    expect((await call('POST', types(id), gln)).status).toBe(403);
   });
 
   it('lets anyone read but only administrators change', async () => {

@@ -261,7 +261,7 @@ describe('primary identifier', () => {
     await send('DELETE', path);
   });
 
-  it('can be set on the type of a plugin, but not by a viewer', async () => {
+  it('cannot be set on the type of a plugin, nor by a viewer', async () => {
     const { entityType } = await createEntityTypeWithDefaultFamily(db, {
       workspaceId: 'default',
       code: 'demo.thing',
@@ -272,7 +272,14 @@ describe('primary identifier', () => {
     });
     expect(
       (await setIdentifier({ kind: 'attribute', attribute_id: sku }, entityType.id)).status
-    ).toBe(200);
+    ).toBe(403);
+
+    // One from when it could be set does not hold the attribute
+    await db.entities.setPrimaryIdentifier('default', entityType.id, {
+      kind: 'attribute',
+      attribute_id: sku
+    });
+    await send('PATCH', `${base}/attributes/${sku}`, { archived: true });
 
     const viewer = await userWith('viewer', {});
     const response = await call(

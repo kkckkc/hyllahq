@@ -19,6 +19,10 @@ export type NewEntityType = {
   sortOrder?: number;
 };
 
+/** Whether the groups are others than before; another order of the same ones is no such change. */
+export const hasOtherGroups = (before: string[], after: string[]) =>
+  new Set(before).symmetricDifference(new Set(after)).size > 0;
+
 /**
  * Every entity type has at least one family, so the default one is created together with the
  * type. Run in a transaction. A taken code throws a `unique` DatabaseError.
