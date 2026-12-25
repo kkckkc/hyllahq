@@ -132,6 +132,14 @@ locale and provider, and listed by `GET .../entities/{id}/ai/alt-proposals`. It 
 through the same path as an edit by hand, only when accepted with
 `POST .../alt/{locale}/ai/{proposal}`. Unlinking the image drops its proposals.
 
+The default alt text of an image (#622) belongs to the asset and not to a link, so its proposals are
+kept on their own in `ai_default_alt_proposal`, one open per asset, locale and provider.
+`POST .../assets/{id}/alt/{locale}/ai` asks for one, `GET .../assets/{id}/ai/alt-proposals` lists the
+open ones and `POST .../assets/{id}/alt/{locale}/ai/{proposal}` accepts or rejects one. They need the
+right to edit the locale on some record, as setting the default by hand does. The model is given the
+image, the file name and the default alt text in the other locales the caller may read, but no record.
+Replacing the asset's file drops the open ones, and a file replaced while the model works is refused.
+
 ## Classification
 
 Providers can also suggest the categories and the family of a record (#52). The built-in provider

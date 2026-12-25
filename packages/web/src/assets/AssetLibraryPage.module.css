@@ -520,6 +520,17 @@
   font-size: 0.8rem;
 }
 
+.altInputRow {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.altInput {
+  flex: 1;
+  min-width: 0;
+}
+
 .altBadges {
   display: flex;
   flex-wrap: wrap;

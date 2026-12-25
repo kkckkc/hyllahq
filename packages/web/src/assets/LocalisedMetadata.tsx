@@ -6,7 +6,6 @@ import { t } from '../i18n/i18n';
 import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { LocaleFilePurpose } from '@hyllahq/api-types/assetsContract';
 import { Button } from '@hyllahq/components/Button';
-import { SparkleIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
 import { useToast } from '@hyllahq/components/Toast';
 import { Tooltip } from '@hyllahq/components/Tooltip';
@@ -24,6 +23,7 @@ import { useStructuralEdits } from '../changes/structuralEdits';
 import { localesQuery } from '../locales/localeQueries';
 import { fallbackChainOf } from '../locales/localeDraft';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { AltProposal, SuggestAltButton } from './AltSuggestion';
 import { localeFileUrl } from './assetFiles';
 import { formatSize } from './assetFormat';
 import { LOCALISED_NOUN, missingLocalesOf } from './entityAssetGroups';
@@ -214,13 +214,12 @@ const AltRow = ({
           }}
         />
         {canSuggest && (
-          <Button
+          <SuggestAltButton
+            name={item.asset.name}
+            locale={locale}
             size="md"
-            tone="neutral"
-            disabled={suggest.isPending}
-            aria-label={t('assets.suggestAltTextFor', { locale, name: item.asset.name })}
-            title={t('ai.suggest')}
-            onClick={() =>
+            pending={suggest.isPending}
+            onSuggest={() =>
               suggest.mutate(
                 { link: item.id, locale },
                 {
@@ -233,35 +232,17 @@ const AltRow = ({
                 }
               )
             }
-          >
-            <SparkleIcon />
-          </Button>
+          />
         )}
       </div>
       {proposal && proposal.text !== own && (
-        <div className={styles.proposal} data-testid="alt-proposal">
-          <span className={styles.proposalText}>{proposal.text}</span>
-          {proposal.can_review && (
-            <div className={styles.proposalActions}>
-              {(['accept', 'reject'] as const).map(decision => (
-                <Button
-                  key={decision}
-                  size="sm"
-                  variant="ghost"
-                  tone={decision === 'reject' ? 'neutral' : undefined}
-                  disabled={review.isPending || setAlt.isPending}
-                  aria-label={t(
-                    decision === 'accept' ? 'assets.acceptAltTextFor' : 'assets.rejectAltTextFor',
-                    { locale, name: item.asset.name }
-                  )}
-                  onClick={() => decide(decision)}
-                >
-                  {t(decision === 'accept' ? 'ai.accept' : 'ai.reject')}
-                </Button>
-              ))}
-            </div>
-          )}
-        </div>
+        <AltProposal
+          name={item.asset.name}
+          locale={locale}
+          proposal={proposal}
+          pending={review.isPending || setAlt.isPending}
+          onDecide={decide}
+        />
       )}
       {own === '' && shown !== null && (
         <span className={styles.hint}>

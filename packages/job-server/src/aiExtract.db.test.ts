@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { AiAltProposal, AiProposal, AiTagProposal } from '../../api-types/src/aiContract';
+import type {
+  AiAltProposal,
+  AiDefaultAltProposal,
+  AiProposal,
+  AiTagProposal
+} from '../../api-types/src/aiContract';
 import { createApp } from '@hyllahq/server/app';
 import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
 import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
@@ -488,6 +493,37 @@ describe('tagging images', () => {
   });
 });
 
+/** The session cookie of a new user with a role, limited to the locales when there are any. */
+const signedIn = async (username: string, role: string, locales: string[]) => {
+  const user = await db.auth.createUser({
+    id: randomUUID(),
+    username,
+    email: null,
+    display_name: username,
+    auth_provider: 'local',
+    password_hash: await argon2PasswordHasher.hash(password),
+    is_active: true,
+    is_admin: false,
+    created_at: now,
+    updated_at: now
+  });
+  await db.workspaces.setMemberGrants(
+    'default',
+    user.id,
+    [{ role_id: role, catalogs: [], locales, attribute_groups: [] }],
+    now
+  );
+  const login = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  return login.headers
+    .getSetCookie()
+    .map(c => c.split(';')[0])
+    .join('; ');
+};
+
 describe('alt text for images', () => {
   const alt = (linkId: string, locale: string, who = cookie) =>
     app.request(`/api${base}/entities/${recordId}/assets/${linkId}/alt/${locale}/ai`, {
@@ -591,39 +627,131 @@ describe('alt text for images', () => {
   });
 
   it('is for those who may edit the locale', async () => {
-    const make = async (username: string, role: string, locales: string[]) => {
-      const user = await db.auth.createUser({
-        id: randomUUID(),
-        username,
-        email: null,
-        display_name: username,
-        auth_provider: 'local',
-        password_hash: await argon2PasswordHasher.hash(password),
-        is_active: true,
-        is_admin: false,
-        created_at: now,
-        updated_at: now
-      });
-      await db.workspaces.setMemberGrants(
-        'default',
-        user.id,
-        [{ role_id: role, catalogs: [], locales, attribute_groups: [] }],
-        now
-      );
-      const login = await app.request('/api/auth/login', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ username, password })
-      });
-      return login.headers
-        .getSetCookie()
-        .map(c => c.split(';')[0])
-        .join('; ');
-    };
-    const translator = await make('translator', 'editor', ['sv-SE']);
-    const viewer = await make('viewer', 'viewer', []);
+    const translator = await signedIn('translator', 'editor', ['sv-SE']);
+    const viewer = await signedIn('viewer', 'viewer', []);
     expect((await alt(linkId, 'en', translator)).status).toBe(403);
     expect((await alt(linkId, 'sv-SE', viewer)).status).toBe(403);
     expect((await alt(linkId, 'sv-SE', translator)).status).toBe(200);
+  });
+});
+
+describe('default alt text for images', () => {
+  let image: string;
+
+  beforeEach(async () => {
+    for (const [code, label] of [
+      ['en', 'English'],
+      ['sv-SE', 'Swedish'],
+      ['de', 'German']
+    ]) {
+      await json(call('POST', `${base}/locales`, { code, label }));
+    }
+    // Linked to no record
+    image = await upload('boot.png', 'image/png', await photo());
+  });
+
+  const suggest = (asset: string, locale: string, who = cookie) =>
+    app.request(`/api${base}/assets/${asset}/alt/${locale}/ai`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: who }
+    });
+  const suggested = (locale: string) => json<AiDefaultAltProposal>(suggest(image, locale));
+  const decide = (locale: string, proposal: string, decision: 'accept' | 'reject', asset = image) =>
+    call('POST', `${base}/assets/${asset}/alt/${locale}/ai/${proposal}`, { decision });
+  const open = async () =>
+    (
+      await json<{ items: AiDefaultAltProposal[] }>(
+        call('GET', `${base}/assets/${image}/ai/alt-proposals`)
+      )
+    ).items.map(item => item.id);
+  const setDefault = (locale: string, text: string) =>
+    json(call('PUT', `${base}/assets/${image}/alt/${locale}`, { text }));
+  const defaults = async () =>
+    (await json<{ default_alt: Record<string, string> }>(call('GET', `${base}/assets/${image}`)))
+      .default_alt;
+
+  it('proposes the text for an image no record links, and sets it when accepted', async () => {
+    const proposal = await suggested('sv-SE');
+    expect(proposal).toMatchObject({
+      asset_id: image,
+      locale: 'sv-SE',
+      text: 'A red leather boot',
+      status: 'proposed',
+      can_review: true
+    });
+    expect(asked.at(-1)!.system).toContain('Swedish (sv-SE)');
+    expect(asked.at(-1)!.images).toHaveLength(1);
+    expect(asked.at(-1)!.prompt).not.toContain('Record');
+    expect(await defaults()).toEqual({});
+    expect(await open()).toEqual([proposal.id]);
+
+    expect((await decide('sv-SE', proposal.id, 'accept')).status).toBe(200);
+    expect(await defaults()).toEqual({ 'sv-SE': 'A red leather boot' });
+    expect(await open()).toEqual([]);
+    expect((await decide('sv-SE', proposal.id, 'accept')).status).toBe(409);
+  });
+
+  it('leaves the text as it is when rejected', async () => {
+    await setDefault('en', 'Own');
+    const proposal = await suggested('en');
+    expect((await decide('en', proposal.id, 'reject')).status).toBe(200);
+    expect(await defaults()).toEqual({ en: 'Own' });
+    expect(await open()).toEqual([]);
+  });
+
+  it('replaces the open proposal when asked again, and drops it with the file', async () => {
+    const first = await suggested('en');
+    const second = await suggested('en');
+    expect(await open()).toEqual([second.id]);
+    expect((await decide('en', first.id, 'accept')).status).toBe(409);
+
+    const replaced = await app.request(`/api${base}/assets/${image}/file`, {
+      method: 'PUT',
+      headers: { 'content-type': 'image/png', cookie },
+      body: new Uint8Array(await photo())
+    });
+    expect(replaced.status, await replaced.clone().text()).toBe(200);
+    expect(await open()).toEqual([]);
+    expect((await decide('en', second.id, 'accept')).status).toBe(409);
+  });
+
+  it('refuses a document, an unknown locale and a proposal of another image or locale', async () => {
+    const sheet = await upload('sheet.pdf', 'application/pdf', testPdf(['x']));
+    expect((await suggest(sheet, 'en')).status).toBe(400);
+    expect((await suggest(image, 'xx')).status).toBe(404);
+    const proposal = await suggested('en');
+    expect((await decide('sv-SE', proposal.id, 'accept')).status).toBe(404);
+    expect((await decide('en', proposal.id, 'accept', sheet)).status).toBe(404);
+    expect(await open()).toEqual([proposal.id]);
+  });
+
+  it('is for those who may edit the locale, and tells the model only what they may read', async () => {
+    await setDefault('en', 'Own');
+    await setDefault('de', 'Eigener');
+    await suggested('sv-SE');
+    expect(asked.at(-1)!.prompt).toContain('"en":"Own"');
+    expect(asked.at(-1)!.prompt).toContain('"de":"Eigener"');
+
+    const english = await suggested('en');
+    const translator = await signedIn('translator', 'editor', ['sv-SE', 'de']);
+    const viewer = await signedIn('viewer', 'viewer', []);
+    expect((await suggest(image, 'en', translator)).status).toBe(403);
+    expect((await suggest(image, 'sv-SE', viewer)).status).toBe(403);
+    expect((await suggest(image, 'sv-SE', translator)).status).toBe(200);
+    expect(asked.at(-1)!.prompt).toContain('"de":"Eigener"');
+    expect(asked.at(-1)!.prompt).not.toContain('Own');
+
+    const as = (who: string, method: string, path: string, body?: unknown) =>
+      app.request(`/api${base}/assets/${image}/${path}`, {
+        method,
+        headers: { 'content-type': 'application/json', cookie: who },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+      });
+    const listed = await json<{ items: AiDefaultAltProposal[] }>(
+      as(translator, 'GET', 'ai/alt-proposals')
+    );
+    expect(listed.items.map(item => item.locale)).toEqual(['sv-SE']);
+    const refused = await as(translator, 'POST', `alt/en/ai/${english.id}`, { decision: 'accept' });
+    expect(refused.status).toBe(403);
   });
 });

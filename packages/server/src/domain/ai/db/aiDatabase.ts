@@ -139,6 +139,9 @@ export type AiAltProposalDb = {
   decided_at: Date | null;
 };
 
+/** A proposal for the default alt text of an image, which belongs to the asset and to no link. */
+export type AiDefaultAltProposalDb = Omit<AiAltProposalDb, 'link_id'> & { asset_id: string };
+
 export type AiDatabase = {
   getConfig(workspaceId: string): Promise<AiConfigDb | null>;
   saveConfig(config: AiConfigDb): Promise<void>;
@@ -195,6 +198,23 @@ export type AiDatabase = {
   listOpenAltProposals(workspaceId: string, linkIds: readonly string[]): Promise<AiAltProposalDb[]>;
   /** Decides an open proposal; false when it is no longer open. */
   closeAltProposal(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiProposalStatus, 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ): Promise<boolean>;
+
+  /** Throws a `unique` DatabaseError when the provider has an open one for the asset and locale. */
+  insertDefaultAltProposal(proposal: AiDefaultAltProposalDb): Promise<void>;
+  getDefaultAltProposal(workspaceId: string, id: string): Promise<AiDefaultAltProposalDb | null>;
+  /** The open proposals for the default alt text of the asset, newest first. */
+  listOpenDefaultAltProposals(
+    workspaceId: string,
+    assetId: string
+  ): Promise<AiDefaultAltProposalDb[]>;
+  /** Decides an open proposal; false when it is no longer open. */
+  closeDefaultAltProposal(
     workspaceId: string,
     id: string,
     status: Exclude<AiProposalStatus, 'proposed'>,

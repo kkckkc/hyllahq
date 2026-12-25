@@ -2,6 +2,7 @@ import {
   aiContract,
   type AiClassification,
   type AiAltProposal,
+  type AiDefaultAltProposal,
   type AiProposal,
   type AiTagProposal,
   AI_ANOMALY_CHECK_DEFAULT_RECORDS,
@@ -15,7 +16,7 @@ import {
   AI_MODEL_PROVIDERS,
   confidenceLevel
 } from '@hyllahq/api-types/aiContract';
-import { authorize, localesOf } from '@hyllahq/api-types/permissions';
+import { authorize, localesAnywhere, localesOf } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { AppDependencies } from '../../app';
 import type { AiConfig } from '../../config';
@@ -44,7 +45,13 @@ import { classifyPayloadSchema } from '../aiSuggestions/classifyJob';
 import { extractPayloadSchema } from '../aiSuggestions/extractJob';
 import { extractValues } from '../aiSuggestions/extractionService';
 import { tagPayloadSchema } from '../aiSuggestions/tagJob';
-import { askAlt, reviewAlt, storeAlt } from '../aiSuggestions/altService';
+import {
+  askAlt,
+  reviewAlt,
+  reviewDefaultAlt,
+  storeAlt,
+  storeDefaultAlt
+} from '../aiSuggestions/altService';
 import { askTags, reviewTag, storeTags } from '../aiSuggestions/tagService';
 import { shownValue } from '../aiSuggestions/suggestedValue';
 import { orSuggestionHttpError, suggestionHttpError } from '../aiSuggestions/suggestionErrors';
@@ -75,6 +82,7 @@ import { availableProviders, type AiDependencies, type AvailableProvider } from 
 import type {
   AiClassificationDb,
   AiAltProposalDb,
+  AiDefaultAltProposalDb,
   AiConfigDb,
   AiProposalDb,
   AiTagProposalDb
@@ -439,6 +447,50 @@ const toApiAltProposals = async (
     });
   }
   return result;
+};
+
+const toApiDefaultAltProposals = async (
+  context: Context,
+  rows: AiDefaultAltProposalDb[]
+): Promise<AiDefaultAltProposal[]> => {
+  const access = context.event.context.access!;
+  const viewable = localesAnywhere(access, 'data.view');
+  const editable = localesAnywhere(access, 'data.edit');
+  return Promise.all(
+    rows
+      .filter(row => isViewable(viewable, row.locale))
+      .map(async row => ({
+        id: row.id,
+        asset_id: row.asset_id,
+        locale: row.locale,
+        text: row.text,
+        provider: row.provider,
+        model: row.model,
+        input: row.input,
+        status: row.status,
+        can_review: row.status === 'proposed' && isViewable(editable, row.locale),
+        requested_by:
+          row.requested_by === null
+            ? null
+            : {
+                id: row.requested_by,
+                name:
+                  (await context.db.auth.getUser(row.requested_by))?.display_name ??
+                  row.requested_by
+              },
+        created_at: row.created_at.toISOString()
+      }))
+  );
+};
+
+/**
+ * Refuses a locale the caller may not edit default alt text in. The rule of these procedures names
+ * no record, so the locale is not checked before this.
+ */
+const requireEditableDefaultAlt = (context: Context, locale: string) => {
+  if (!isViewable(localesAnywhere(context.event.context.access!, 'data.edit'), locale)) {
+    throw new ORPCError('FORBIDDEN', { message: `You may not edit locale '${locale}'` });
+  }
 };
 
 /** The link of the record itself, which is the only one whose alt text it can change. */
@@ -1072,11 +1124,11 @@ const router = base.router({
       );
 
       const writer = { workspaceId: workspace, actor: event.context.user.id };
-      const proposal = await orSuggestionHttpError(
+      const answer = await orSuggestionHttpError(
         askAlt(
           writer,
           provider,
-          { link, asset, record: title, locale: { code, name: locale.label }, existing },
+          { asset, record: title, locale: { code, name: locale.label }, existing },
           {
             storage: context.storage,
             timeoutMs: context.config.timeoutMs,
@@ -1084,6 +1136,7 @@ const router = base.router({
           }
         )
       );
+      const proposal = { ...answer, link_id: link.id };
       await orSuggestionHttpError(db.core.transaction(tx => storeAlt(tx, writer, proposal)));
       const [item] = await toApiAltProposals(context, workspace, id, [proposal]);
       return item!;
@@ -1116,6 +1169,73 @@ const router = base.router({
           { link, locale, proposal },
           decision,
           target
+        )
+      );
+      return { ok: true };
+    }),
+
+    suggestDefaultAlt: ai.suggestDefaultAlt.handler(async ({ input, context }) => {
+      const { workspace, id, locale: code } = input;
+      await requireWorkspace(context.db, workspace);
+      requireEditableDefaultAlt(context, code);
+      const { db, event } = context;
+      const asset = found(await db.assets.getAsset(workspace, id), 'Asset not found');
+      if (asset.kind !== 'image') throw badRequest('Only an image has alt text');
+      const locale = found(await db.locales.getLocale(workspace, code), 'Locale not found');
+      if (!locale.enabled) throw badRequest(`Locale '${code}' is not enabled`);
+      const provider = await fileProvider(context, workspace);
+      if (!provider.describe) throw badRequest('The AI model cannot write alt text');
+
+      // What the model is told is limited to what the caller may read
+      const viewable = localesAnywhere(event.context.access!, 'data.view');
+      const existing = Object.fromEntries(
+        (await db.assets.listDefaultAlt(workspace, [id]))
+          .filter(alt => alt.locale !== code && isViewable(viewable, alt.locale))
+          .map(alt => [alt.locale, alt.text])
+      );
+      const writer = { workspaceId: workspace, actor: event.context.user.id };
+      const answer = await orSuggestionHttpError(
+        askAlt(
+          writer,
+          provider,
+          { asset, locale: { code, name: locale.label }, existing },
+          {
+            storage: context.storage,
+            timeoutMs: context.config.timeoutMs,
+            dam: { db, external: context.external }
+          }
+        )
+      );
+      const proposal = { ...answer, asset_id: id };
+      await orSuggestionHttpError(
+        db.core.transaction(tx => storeDefaultAlt(tx, writer, proposal, asset.file_key))
+      );
+      const [item] = await toApiDefaultAltProposals(context, [proposal]);
+      return item!;
+    }),
+
+    listDefaultAltProposals: ai.listDefaultAltProposals.handler(async ({ input, context }) => {
+      const { workspace, id } = input;
+      await requireWorkspace(context.db, workspace);
+      found(await context.db.assets.getAsset(workspace, id), 'Asset not found');
+      const rows = await context.db.ai.listOpenDefaultAltProposals(workspace, id);
+      return { items: await toApiDefaultAltProposals(context, rows) };
+    }),
+
+    reviewDefaultAltProposal: ai.reviewDefaultAltProposal.handler(async ({ input, context }) => {
+      const { workspace, id, locale, proposal, decision } = input;
+      await requireWorkspace(context.db, workspace);
+      requireEditableDefaultAlt(context, locale);
+      await orSuggestionHttpError(
+        reviewDefaultAlt(
+          context.db,
+          {
+            workspaceId: workspace,
+            actor: context.event.context.user.id,
+            token: tokenIdOf(context.event)
+          },
+          { asset: id, locale, proposal },
+          decision
         )
       );
       return { ok: true };

@@ -993,6 +993,11 @@
       in that locale, in the Assets tab. The suggestion is shown under the field; accepting it fills the
       alt text of the link as an edit saved with the record, like a typed one, and rejecting it discards it. The model is told only what the user may read, and the alt text of the other
       locales keeps the wording consistent.
+    - @id:hh.ai.image-default-alt-text
+      Users who may edit an image's default alt text in a locale can ask AI to write it in the asset library, for
+      the locale chosen at the top of the page, whether or not the image is linked to a record. The suggestion is
+      shown under the field; accepting it saves it as the default alt text and rejecting it discards it. The model
+      is told the default alt text of the other locales the user may read. Replacing the file drops open suggestions.
     - @id:hh.ai.content-generation
       Administrators configure a tone of voice and character limits for titles, descriptions and bullet points
       per channel, mapping them to localizable, channel-scoped attributes. Users can generate any of those

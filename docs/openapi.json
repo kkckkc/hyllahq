@@ -130254,6 +130254,330 @@
         }
       }
     },
+    "/workspaces/{workspace}/assets/{id}/alt/{locale}/ai": {
+      "post": {
+        "operationId": "ai.suggestDefaultAlt",
+        "description": "Asks for the default alt text of an image in a locale, stored as a proposal to review. Replaces the earlier open one of the image and locale. A grant limited to locales may only ask for those\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The asset"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "string"
+                    },
+                    "input": {
+                      "description": "What the model was given"
+                    },
+                    "status": {
+                      "enum": [
+                        "proposed",
+                        "accepted",
+                        "rejected",
+                        "replaced"
+                      ],
+                      "type": "string"
+                    },
+                    "can_review": {
+                      "type": "boolean",
+                      "description": "Whether the caller may accept or reject it"
+                    },
+                    "requested_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "asset_id": {
+                      "type": "string",
+                      "description": "The image the default alt text is proposed for"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "locale",
+                    "text",
+                    "provider",
+                    "model",
+                    "status",
+                    "can_review",
+                    "requested_by",
+                    "created_at",
+                    "asset_id"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/assets/{id}/ai/alt-proposals": {
+      "get": {
+        "operationId": "ai.listDefaultAltProposals",
+        "description": "The open proposals for the default alt text of an image, in the locales the caller may see\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The asset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "provider": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "input": {
+                            "description": "What the model was given"
+                          },
+                          "status": {
+                            "enum": [
+                              "proposed",
+                              "accepted",
+                              "rejected",
+                              "replaced"
+                            ],
+                            "type": "string"
+                          },
+                          "can_review": {
+                            "type": "boolean",
+                            "description": "Whether the caller may accept or reject it"
+                          },
+                          "requested_by": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "asset_id": {
+                            "type": "string",
+                            "description": "The image the default alt text is proposed for"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "locale",
+                          "text",
+                          "provider",
+                          "model",
+                          "status",
+                          "can_review",
+                          "requested_by",
+                          "created_at",
+                          "asset_id"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/assets/{id}/alt/{locale}/ai/{proposal}": {
+      "post": {
+        "operationId": "ai.reviewDefaultAltProposal",
+        "description": "Accepts or rejects a proposed default alt text. Accepting sets the default alt text of the image in the locale. A grant limited to locales may only review those\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The asset"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "proposal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/ai/tag-proposals/review": {
       "post": {
         "operationId": "ai.reviewTagProposals",

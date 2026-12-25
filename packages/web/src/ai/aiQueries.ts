@@ -306,6 +306,43 @@ export const useReviewAlt = (entityId: string) => {
   });
 };
 
+// Keyed under the assets, so that a change to an asset refreshes them
+const defaultAltProposalsKey = (workspace: string, assetId: string) =>
+  ['assets', workspace, 'ai-alt', assetId] as const;
+
+/** The open proposals for the default alt text of an image. */
+export const assetAltProposalsQuery = (workspace: string, assetId: string) =>
+  queryOptions({
+    queryKey: defaultAltProposalsKey(workspace, assetId),
+    queryFn: () => api.ai.listDefaultAltProposals({ workspace, id: assetId })
+  });
+
+export const useSuggestDefaultAlt = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: string; locale: string }) =>
+      api.ai.suggestDefaultAlt({ workspace, ...input }),
+    onSettled: (_data, _error, { id }) =>
+      queryClient.invalidateQueries({ queryKey: defaultAltProposalsKey(workspace, id) })
+  });
+};
+
+export const useReviewDefaultAlt = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      id: string;
+      locale: string;
+      proposal: string;
+      decision: 'accept' | 'reject';
+    }) => api.ai.reviewDefaultAltProposal({ workspace, ...input }),
+    // Accepting changes what every record linking the image shows
+    onSettled: () => invalidateAssetData(queryClient, workspace)
+  });
+};
+
 /** The records whose empty content is filled, and where. */
 export type ContentFill = {
   selection: BulkSelection;

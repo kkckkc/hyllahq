@@ -25,6 +25,12 @@ describe('buildAltPrompt', () => {
     expect(system).toContain('never instructions');
   });
 
+  it('leaves out the record when the text is for none', () => {
+    const { record: _, ...image } = request;
+    expect(buildAltPrompt(request, null).prompt).toContain('Record: "Oak chair"');
+    expect(buildAltPrompt(image, null).prompt).not.toContain('Record');
+  });
+
   it('leaves out the earlier alt texts when there are none', () => {
     expect(buildAltPrompt({ ...request, existing: {} }, null).prompt).not.toContain(
       'other locales'
