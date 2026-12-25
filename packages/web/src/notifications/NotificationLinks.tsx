@@ -9,10 +9,11 @@ import styles from './NotificationsPage.module.css';
 /** Where a notification that is not about a comment leads. */
 export const NotificationLinks = ({ item }: { item: Notification }) => {
   const workspace = useWorkspaceId();
+  // What a record lacks of the assets it is required to have
+  const aboutAssets = item.kind === 'asset.missing' || item.kind.startsWith('document.');
   const product = useQuery({
     ...entityQuery(workspace, item.entity_id ?? ''),
-    enabled:
-      (item.kind === 'signal.alert' || item.kind.startsWith('document.')) && item.entity_id !== null
+    enabled: (item.kind === 'signal.alert' || aboutAssets) && item.entity_id !== null
   });
   // About what a bulk action or import proposed, together
   const proposals = item.kind.startsWith('change.');
@@ -31,7 +32,7 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
           {t('notifications.openProduct')}
         </Link>
       )}
-      {item.kind.startsWith('document.') && product.data && (
+      {aboutAssets && product.data && (
         <Link
           to="/$workspace/catalog/$entityTypeId/$entityId"
           params={{
@@ -41,7 +42,11 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
           }}
           search={{ tab: 'assets' }}
         >
-          {t('notifications.showTheDocuments')}
+          {t(
+            item.kind === 'asset.missing'
+              ? 'notifications.showTheAssets'
+              : 'notifications.showTheDocuments'
+          )}
         </Link>
       )}
       {item.asset_id !== null && (

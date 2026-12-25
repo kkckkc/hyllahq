@@ -4,6 +4,7 @@ export const criterionKinds = [
   'completeness',
   'text_length',
   'image_count',
+  'asset_requirements',
   'spelling',
   'rule_warnings',
   'translations_current'
@@ -15,6 +16,7 @@ export const criterionKindLabels: Record<CriterionKind, string> = {
   completeness: 'Completeness',
   text_length: 'Text length',
   image_count: 'Number of images',
+  asset_requirements: 'Required assets',
   spelling: 'Spelling',
   rule_warnings: 'No rule warnings',
   translations_current: 'Translations up to date'

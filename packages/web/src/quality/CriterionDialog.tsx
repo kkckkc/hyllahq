@@ -39,6 +39,9 @@ const hints: Record<CriterionKind, string> = {
   get image_count() {
     return t('quality.hintImageCount');
   },
+  get asset_requirements() {
+    return t('quality.hintAssetRequirements');
+  },
   get spelling() {
     return t('quality.hintSpelling');
   },

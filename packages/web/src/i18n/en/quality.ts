@@ -42,6 +42,8 @@ export const quality = {
   hintCompleteness: 'The share of the values the channel requires that are filled.',
   hintTextLength: 'A text must be long enough, and not too long.',
   hintImageCount: 'The record must deliver enough images to the channel.',
+  hintAssetRequirements:
+    'The share of the assets the record needs in the channel that it has. They are set on the Assets tab of the entity type.',
   hintSpelling: 'The share of texts without spelling mistakes, in the language of each locale.',
   hintRuleWarnings: 'The share of values that break no validation rule.',
   hintTranslationsCurrent: 'The share of translations whose source has not changed since.',

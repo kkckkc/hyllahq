@@ -26,7 +26,7 @@ import {
   viewableValues
 } from '../workspace/recordAccess';
 import { archivedComponentFinder } from './archivedComponents';
-import { documentStatus, requiredDocumentRoles } from './documentRequirements';
+import { assetEntriesOf, assetStatus, requiredAssets } from './assetRequirements';
 import {
   appliesToLocale,
   issueOf,
@@ -278,13 +278,13 @@ export const readinessOf = async (
         }
       }
 
-      // Documents the channel needs of the record: certificates, test reports and the like
-      const roles = requiredDocumentRoles(
-        context.documentRequirements,
+      // Assets the channel needs of the record; the others only count towards quality
+      const required = requiredAssets(
+        context.assetRequirements,
         await entityOf(entityId),
         channel.code
-      );
-      if (roles.length > 0) {
+      ).filter(requirement => requirement.blocking);
+      if (required.length > 0) {
         const today = dateOf(new Date());
         const delivery = await loadChannelDelivery(
           db,
@@ -293,15 +293,9 @@ export const readinessOf = async (
           channel.code,
           locales[0] ?? ''
         );
-        const entries = delivery.entries.map(entry => ({
-          role_code: entry.link.role_code,
-          kind: entry.asset.kind,
-          expires_at: entry.asset.expires_at,
-          expired: entry.reason === 'rights_expired',
-          held_back: entry.reason !== null && entry.reason !== 'rights_expired'
-        }));
-        for (const role of roles) {
-          const { status, expires } = documentStatus(entries, role, today);
+        const entries = assetEntriesOf(delivery.entries);
+        for (const requirement of required) {
+          const { status, expires, found } = assetStatus(entries, requirement, today);
           if (status === 'ok') {
             passed += 1;
             continue;
@@ -310,11 +304,14 @@ export const readinessOf = async (
           issues.push(
             issueOf({
               severity: status === 'expiring' ? 'warning' : 'blocking',
-              code: 'document',
+              code: 'asset',
               entity_id: entityId,
-              document_role: role,
-              document_status: status,
-              document_expires: expires
+              asset_role: requirement.role_code,
+              asset_kind: requirement.kind,
+              asset_status: status,
+              asset_expires: expires,
+              asset_required: requirement.min_count,
+              asset_found: found
             })
           );
         }

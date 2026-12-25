@@ -34341,7 +34341,7 @@
                       ]
                     }
                   },
-                  "document_requirements": {
+                  "asset_requirements": {
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -34352,12 +34352,34 @@
                         },
                         "role_code": {
                           "type": "string",
-                          "description": "The asset role of the document, such as certificate"
+                          "description": "The asset role, such as gallery or certificate"
+                        },
+                        "kind": {
+                          "enum": [
+                            "image",
+                            "video",
+                            "document"
+                          ],
+                          "type": "string",
+                          "description": "The kind of asset needed in the role"
+                        },
+                        "min_count": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000,
+                          "description": "How many different assets are needed; 1 for a role that holds one asset"
+                        },
+                        "blocking": {
+                          "type": "boolean",
+                          "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
                         }
                       },
                       "required": [
                         "channel",
-                        "role_code"
+                        "role_code",
+                        "kind",
+                        "min_count",
+                        "blocking"
                       ]
                     }
                   },
@@ -34673,6 +34695,40 @@
                                   "description": "Null to judge every channel"
                                 },
                                 "kind": {
+                                  "const": "asset_requirements"
+                                },
+                                "config": {
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "weight",
+                                "channel",
+                                "kind",
+                                "config"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "weight": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100,
+                                  "description": "How much it counts against the others"
+                                },
+                                "channel": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Null to judge every channel"
+                                },
+                                "kind": {
                                   "const": "spelling"
                                 },
                                 "config": {
@@ -34912,6 +34968,40 @@
                                       "required": [
                                         "min"
                                       ]
+                                    }
+                                  },
+                                  "required": [
+                                    "weight",
+                                    "channel",
+                                    "kind",
+                                    "config"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "weight": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100,
+                                      "description": "How much it counts against the others"
+                                    },
+                                    "channel": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Null to judge every channel"
+                                    },
+                                    "kind": {
+                                      "const": "asset_requirements"
+                                    },
+                                    "config": {
+                                      "type": "object"
                                     }
                                   },
                                   "required": [
@@ -74187,7 +74277,7 @@
                                           "rule_warning",
                                           "asset_rule",
                                           "alt_text",
-                                          "document",
+                                          "asset",
                                           "rejected",
                                           "archived_component",
                                           "category"
@@ -74267,7 +74357,7 @@
                                         ],
                                         "description": "For asset_rule: the rule of the channel"
                                       },
-                                      "document_role": {
+                                      "asset_role": {
                                         "anyOf": [
                                           {
                                             "type": "string"
@@ -74276,9 +74366,25 @@
                                             "type": "null"
                                           }
                                         ],
-                                        "description": "For document: the asset role that is required"
+                                        "description": "For asset: the asset role that is required"
                                       },
-                                      "document_status": {
+                                      "asset_kind": {
+                                        "anyOf": [
+                                          {
+                                            "enum": [
+                                              "image",
+                                              "video",
+                                              "document"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "For asset: the kind that is required in the role"
+                                      },
+                                      "asset_status": {
                                         "anyOf": [
                                           {
                                             "enum": [
@@ -74292,9 +74398,9 @@
                                             "type": "null"
                                           }
                                         ],
-                                        "description": "For document: missing, expired (blocking) or expiring within 30 days (warning)"
+                                        "description": "For asset: missing, expired (blocking) or expiring within 30 days (warning)"
                                       },
-                                      "document_expires": {
+                                      "asset_expires": {
                                         "anyOf": [
                                           {
                                             "type": "string"
@@ -74303,7 +74409,33 @@
                                             "type": "null"
                                           }
                                         ],
-                                        "description": "For document: the last day of use of the document, YYYY-MM-DD, when it has one"
+                                        "description": "For asset, when expired or expiring: the day, YYYY-MM-DD, after which too few are left"
+                                      },
+                                      "asset_required": {
+                                        "anyOf": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "For asset: how many are needed"
+                                      },
+                                      "asset_found": {
+                                        "anyOf": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "For asset: how many the channel can be sent now"
                                       },
                                       "rejection": {
                                         "anyOf": [
@@ -74401,9 +74533,12 @@
                                       "message",
                                       "asset_link_id",
                                       "asset_rule_id",
-                                      "document_role",
-                                      "document_status",
-                                      "document_expires",
+                                      "asset_role",
+                                      "asset_kind",
+                                      "asset_status",
+                                      "asset_expires",
+                                      "asset_required",
+                                      "asset_found",
                                       "rejection",
                                       "component_id",
                                       "component_title"
@@ -90128,10 +90263,10 @@
         }
       }
     },
-    "/workspaces/{workspace}/entity-types/{id}/document-requirements": {
+    "/workspaces/{workspace}/entity-types/{id}/asset-requirements": {
       "get": {
-        "operationId": "requirements.listDocumentsForEntityType",
-        "description": "The documents (an asset role per channel) a record of the type must have linked, valid and not expired, to be ready for the channel\n\nAccess: `workspace.view` in the workspace.",
+        "operationId": "requirements.listAssetsForEntityType",
+        "description": "The assets a record of the type needs for each channel, by asset role and kind. Those that are linked or inherited count when the channel can be sent them, so not when their rights have expired\n\nAccess: `workspace.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -90166,12 +90301,34 @@
                       },
                       "role_code": {
                         "type": "string",
-                        "description": "The asset role of the document, such as certificate"
+                        "description": "The asset role, such as gallery or certificate"
+                      },
+                      "kind": {
+                        "enum": [
+                          "image",
+                          "video",
+                          "document"
+                        ],
+                        "type": "string",
+                        "description": "The kind of asset needed in the role"
+                      },
+                      "min_count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "description": "How many different assets are needed; 1 for a role that holds one asset"
+                      },
+                      "blocking": {
+                        "type": "boolean",
+                        "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
                       }
                     },
                     "required": [
                       "channel",
-                      "role_code"
+                      "role_code",
+                      "kind",
+                      "min_count",
+                      "blocking"
                     ]
                   }
                 }
@@ -90181,7 +90338,7 @@
         }
       },
       "put": {
-        "operationId": "requirements.setDocumentsForEntityType",
+        "operationId": "requirements.setAssetsForEntityType",
         "description": "Access: `schema.edit` in the workspace.",
         "parameters": [
           {
@@ -90219,12 +90376,34 @@
                         },
                         "role_code": {
                           "type": "string",
-                          "description": "The asset role of the document, such as certificate"
+                          "description": "The asset role, such as gallery or certificate"
+                        },
+                        "kind": {
+                          "enum": [
+                            "image",
+                            "video",
+                            "document"
+                          ],
+                          "type": "string",
+                          "description": "The kind of asset needed in the role"
+                        },
+                        "min_count": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000,
+                          "description": "How many different assets are needed; 1 for a role that holds one asset"
+                        },
+                        "blocking": {
+                          "type": "boolean",
+                          "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
                         }
                       },
                       "required": [
                         "channel",
-                        "role_code"
+                        "role_code",
+                        "kind",
+                        "min_count",
+                        "blocking"
                       ]
                     }
                   }
@@ -90252,12 +90431,34 @@
                       },
                       "role_code": {
                         "type": "string",
-                        "description": "The asset role of the document, such as certificate"
+                        "description": "The asset role, such as gallery or certificate"
+                      },
+                      "kind": {
+                        "enum": [
+                          "image",
+                          "video",
+                          "document"
+                        ],
+                        "type": "string",
+                        "description": "The kind of asset needed in the role"
+                      },
+                      "min_count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "description": "How many different assets are needed; 1 for a role that holds one asset"
+                      },
+                      "blocking": {
+                        "type": "boolean",
+                        "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
                       }
                     },
                     "required": [
                       "channel",
-                      "role_code"
+                      "role_code",
+                      "kind",
+                      "min_count",
+                      "blocking"
                     ]
                   }
                 }
@@ -90267,10 +90468,10 @@
         }
       }
     },
-    "/workspaces/{workspace}/families/{id}/document-requirements": {
+    "/workspaces/{workspace}/families/{id}/asset-requirements": {
       "get": {
-        "operationId": "requirements.listDocumentsForFamily",
-        "description": "The documents the family requires itself, not those of its entity type\n\nAccess: `workspace.view` in the workspace.",
+        "operationId": "requirements.listAssetsForFamily",
+        "description": "The assets the family requires itself, not those of its entity type\n\nAccess: `workspace.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -90305,12 +90506,34 @@
                       },
                       "role_code": {
                         "type": "string",
-                        "description": "The asset role of the document, such as certificate"
+                        "description": "The asset role, such as gallery or certificate"
+                      },
+                      "kind": {
+                        "enum": [
+                          "image",
+                          "video",
+                          "document"
+                        ],
+                        "type": "string",
+                        "description": "The kind of asset needed in the role"
+                      },
+                      "min_count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "description": "How many different assets are needed; 1 for a role that holds one asset"
+                      },
+                      "blocking": {
+                        "type": "boolean",
+                        "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
                       }
                     },
                     "required": [
                       "channel",
-                      "role_code"
+                      "role_code",
+                      "kind",
+                      "min_count",
+                      "blocking"
                     ]
                   }
                 }
@@ -90320,8 +90543,8 @@
         }
       },
       "put": {
-        "operationId": "requirements.setDocumentsForFamily",
-        "description": "What the entity type already requires is inherited and not stored again\n\nAccess: `schema.edit` in the workspace.",
+        "operationId": "requirements.setAssetsForFamily",
+        "description": "What the entity type already requires is inherited and not stored again; a family can ask for more assets or make a requirement blocking, but not loosen it\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -90358,12 +90581,34 @@
                         },
                         "role_code": {
                           "type": "string",
-                          "description": "The asset role of the document, such as certificate"
+                          "description": "The asset role, such as gallery or certificate"
+                        },
+                        "kind": {
+                          "enum": [
+                            "image",
+                            "video",
+                            "document"
+                          ],
+                          "type": "string",
+                          "description": "The kind of asset needed in the role"
+                        },
+                        "min_count": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000,
+                          "description": "How many different assets are needed; 1 for a role that holds one asset"
+                        },
+                        "blocking": {
+                          "type": "boolean",
+                          "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
                         }
                       },
                       "required": [
                         "channel",
-                        "role_code"
+                        "role_code",
+                        "kind",
+                        "min_count",
+                        "blocking"
                       ]
                     }
                   }
@@ -90391,12 +90636,34 @@
                       },
                       "role_code": {
                         "type": "string",
-                        "description": "The asset role of the document, such as certificate"
+                        "description": "The asset role, such as gallery or certificate"
+                      },
+                      "kind": {
+                        "enum": [
+                          "image",
+                          "video",
+                          "document"
+                        ],
+                        "type": "string",
+                        "description": "The kind of asset needed in the role"
+                      },
+                      "min_count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000,
+                        "description": "How many different assets are needed; 1 for a role that holds one asset"
+                      },
+                      "blocking": {
+                        "type": "boolean",
+                        "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
                       }
                     },
                     "required": [
                       "channel",
-                      "role_code"
+                      "role_code",
+                      "kind",
+                      "min_count",
+                      "blocking"
                     ]
                   }
                 }
@@ -90477,7 +90744,7 @@
                         ]
                       }
                     },
-                    "document_requirements": {
+                    "asset_requirements": {
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -90488,20 +90755,65 @@
                           },
                           "role_code": {
                             "type": "string",
-                            "description": "The asset role of the document, such as certificate"
+                            "description": "The asset role, such as gallery or certificate"
+                          },
+                          "kind": {
+                            "enum": [
+                              "image",
+                              "video",
+                              "document"
+                            ],
+                            "type": "string",
+                            "description": "The kind of asset needed in the role"
+                          },
+                          "min_count": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "How many different assets are needed; 1 for a role that holds one asset"
+                          },
+                          "blocking": {
+                            "type": "boolean",
+                            "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
                           },
                           "inherited": {
-                            "type": "boolean",
-                            "description": "True when the entity type requires it, so the family cannot loosen it"
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "min_count": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 1000,
+                                    "description": "How many different assets are needed; 1 for a role that holds one asset"
+                                  },
+                                  "blocking": {
+                                    "type": "boolean",
+                                    "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
+                                  }
+                                },
+                                "required": [
+                                  "min_count",
+                                  "blocking"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "What the entity type requires, which the family cannot loosen; null when nothing"
                           }
                         },
                         "required": [
                           "channel",
                           "role_code",
+                          "kind",
+                          "min_count",
+                          "blocking",
                           "inherited"
                         ]
                       },
-                      "description": "Documents a record of the family needs, as an asset role per channel"
+                      "description": "Assets a record of the family needs, by asset role and kind per channel"
                     }
                   },
                   "required": [
@@ -90509,7 +90821,7 @@
                     "group_ids",
                     "attribute_ids",
                     "requirements",
-                    "document_requirements"
+                    "asset_requirements"
                   ]
                 }
               }
@@ -93496,7 +93808,7 @@
     "/workspaces/{workspace}/entities/{id}/readiness": {
       "get": {
         "operationId": "readiness.get",
-        "description": "For each channel: what blocks the record or warns about it, per locale and per record the channel is sent at its syndication level, the record and the variants below it. Covers required values (with locale fallbacks), rules on values, alt text and rules on assets, and rejections the channel reported. Only values the caller can read are reported\n\nAccess: `data.view` in the workspace.",
+        "description": "For each channel: what blocks the record or warns about it, per locale and per record the channel is sent at its syndication level, the record and the variants below it. Covers required values (with locale fallbacks), rules on values, alt text, rules on assets, required assets, and rejections the channel reported. Only values the caller can read are reported\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -93617,7 +93929,7 @@
                                     "rule_warning",
                                     "asset_rule",
                                     "alt_text",
-                                    "document",
+                                    "asset",
                                     "rejected",
                                     "archived_component",
                                     "category"
@@ -93697,7 +94009,7 @@
                                   ],
                                   "description": "For asset_rule: the rule of the channel"
                                 },
-                                "document_role": {
+                                "asset_role": {
                                   "anyOf": [
                                     {
                                       "type": "string"
@@ -93706,9 +94018,25 @@
                                       "type": "null"
                                     }
                                   ],
-                                  "description": "For document: the asset role that is required"
+                                  "description": "For asset: the asset role that is required"
                                 },
-                                "document_status": {
+                                "asset_kind": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "image",
+                                        "video",
+                                        "document"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "For asset: the kind that is required in the role"
+                                },
+                                "asset_status": {
                                   "anyOf": [
                                     {
                                       "enum": [
@@ -93722,9 +94050,9 @@
                                       "type": "null"
                                     }
                                   ],
-                                  "description": "For document: missing, expired (blocking) or expiring within 30 days (warning)"
+                                  "description": "For asset: missing, expired (blocking) or expiring within 30 days (warning)"
                                 },
-                                "document_expires": {
+                                "asset_expires": {
                                   "anyOf": [
                                     {
                                       "type": "string"
@@ -93733,7 +94061,33 @@
                                       "type": "null"
                                     }
                                   ],
-                                  "description": "For document: the last day of use of the document, YYYY-MM-DD, when it has one"
+                                  "description": "For asset, when expired or expiring: the day, YYYY-MM-DD, after which too few are left"
+                                },
+                                "asset_required": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "For asset: how many are needed"
+                                },
+                                "asset_found": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "For asset: how many the channel can be sent now"
                                 },
                                 "rejection": {
                                   "anyOf": [
@@ -93831,9 +94185,12 @@
                                 "message",
                                 "asset_link_id",
                                 "asset_rule_id",
-                                "document_role",
-                                "document_status",
-                                "document_expires",
+                                "asset_role",
+                                "asset_kind",
+                                "asset_status",
+                                "asset_expires",
+                                "asset_required",
+                                "asset_found",
                                 "rejection",
                                 "component_id",
                                 "component_title"
@@ -98262,6 +98619,48 @@
                             "type": "string"
                           },
                           "kind": {
+                            "const": "asset_requirements"
+                          },
+                          "config": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "id",
+                          "entity_type_id",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "kind": {
                             "const": "spelling"
                           },
                           "config": {
@@ -98574,6 +98973,40 @@
                             "description": "Null to judge every channel"
                           },
                           "kind": {
+                            "const": "asset_requirements"
+                          },
+                          "config": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
                             "const": "spelling"
                           },
                           "config": {
@@ -98839,6 +99272,48 @@
                           "required": [
                             "min"
                           ]
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "asset_requirements"
+                        },
+                        "config": {
+                          "type": "object"
                         }
                       },
                       "required": [
@@ -99190,6 +99665,40 @@
                             "description": "Null to judge every channel"
                           },
                           "kind": {
+                            "const": "asset_requirements"
+                          },
+                          "config": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
                             "const": "spelling"
                           },
                           "config": {
@@ -99493,6 +100002,48 @@
                           "type": "string"
                         },
                         "kind": {
+                          "const": "asset_requirements"
+                        },
+                        "config": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
                           "const": "spelling"
                         },
                         "config": {
@@ -99730,6 +100281,7 @@
                                     "completeness",
                                     "text_length",
                                     "image_count",
+                                    "asset_requirements",
                                     "spelling",
                                     "rule_warnings",
                                     "translations_current"
@@ -121651,6 +122203,7 @@
                             "enum": [
                               "asset.rights_expiring",
                               "asset.rights_expired",
+                              "asset.missing",
                               "document.missing",
                               "document.expiring",
                               "document.expired",
@@ -131873,6 +132426,49 @@
                                 "attribute"
                               ]
                             }
+                          },
+                          "asset_requirements": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "channel": {
+                                  "type": "string",
+                                  "description": "Channel code the requirement applies to"
+                                },
+                                "role_code": {
+                                  "type": "string",
+                                  "description": "The asset role, such as gallery or certificate"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "image",
+                                    "video",
+                                    "document"
+                                  ],
+                                  "type": "string",
+                                  "description": "The kind of asset needed in the role"
+                                },
+                                "min_count": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 1000,
+                                  "description": "How many different assets are needed; 1 for a role that holds one asset"
+                                },
+                                "blocking": {
+                                  "type": "boolean",
+                                  "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
+                                }
+                              },
+                              "required": [
+                                "channel",
+                                "role_code",
+                                "kind",
+                                "min_count",
+                                "blocking"
+                              ]
+                            },
+                            "description": "Left as they are when left out"
                           }
                         },
                         "required": [
@@ -131947,6 +132543,49 @@
                                 "attribute"
                               ]
                             }
+                          },
+                          "asset_requirements": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "channel": {
+                                  "type": "string",
+                                  "description": "Channel code the requirement applies to"
+                                },
+                                "role_code": {
+                                  "type": "string",
+                                  "description": "The asset role, such as gallery or certificate"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "image",
+                                    "video",
+                                    "document"
+                                  ],
+                                  "type": "string",
+                                  "description": "The kind of asset needed in the role"
+                                },
+                                "min_count": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 1000,
+                                  "description": "How many different assets are needed; 1 for a role that holds one asset"
+                                },
+                                "blocking": {
+                                  "type": "boolean",
+                                  "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
+                                }
+                              },
+                              "required": [
+                                "channel",
+                                "role_code",
+                                "kind",
+                                "min_count",
+                                "blocking"
+                              ]
+                            },
+                            "description": "Left as they are when left out"
                           }
                         },
                         "required": [
@@ -132851,6 +133490,7 @@
                               "completeness",
                               "text_length",
                               "image_count",
+                              "asset_requirements",
                               "spelling",
                               "rule_warnings",
                               "translations_current"
@@ -134065,6 +134705,49 @@
                                   "attribute"
                                 ]
                               }
+                            },
+                            "asset_requirements": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "channel": {
+                                    "type": "string",
+                                    "description": "Channel code the requirement applies to"
+                                  },
+                                  "role_code": {
+                                    "type": "string",
+                                    "description": "The asset role, such as gallery or certificate"
+                                  },
+                                  "kind": {
+                                    "enum": [
+                                      "image",
+                                      "video",
+                                      "document"
+                                    ],
+                                    "type": "string",
+                                    "description": "The kind of asset needed in the role"
+                                  },
+                                  "min_count": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 1000,
+                                    "description": "How many different assets are needed; 1 for a role that holds one asset"
+                                  },
+                                  "blocking": {
+                                    "type": "boolean",
+                                    "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
+                                  }
+                                },
+                                "required": [
+                                  "channel",
+                                  "role_code",
+                                  "kind",
+                                  "min_count",
+                                  "blocking"
+                                ]
+                              },
+                              "description": "Left as they are when left out"
                             }
                           },
                           "required": [
@@ -134139,6 +134822,49 @@
                                   "attribute"
                                 ]
                               }
+                            },
+                            "asset_requirements": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "channel": {
+                                    "type": "string",
+                                    "description": "Channel code the requirement applies to"
+                                  },
+                                  "role_code": {
+                                    "type": "string",
+                                    "description": "The asset role, such as gallery or certificate"
+                                  },
+                                  "kind": {
+                                    "enum": [
+                                      "image",
+                                      "video",
+                                      "document"
+                                    ],
+                                    "type": "string",
+                                    "description": "The kind of asset needed in the role"
+                                  },
+                                  "min_count": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 1000,
+                                    "description": "How many different assets are needed; 1 for a role that holds one asset"
+                                  },
+                                  "blocking": {
+                                    "type": "boolean",
+                                    "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
+                                  }
+                                },
+                                "required": [
+                                  "channel",
+                                  "role_code",
+                                  "kind",
+                                  "min_count",
+                                  "blocking"
+                                ]
+                              },
+                              "description": "Left as they are when left out"
                             }
                           },
                           "required": [
@@ -135043,6 +135769,7 @@
                                 "completeness",
                                 "text_length",
                                 "image_count",
+                                "asset_requirements",
                                 "spelling",
                                 "rule_warnings",
                                 "translations_current"
@@ -136457,6 +137184,49 @@
                                   "attribute"
                                 ]
                               }
+                            },
+                            "asset_requirements": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "channel": {
+                                    "type": "string",
+                                    "description": "Channel code the requirement applies to"
+                                  },
+                                  "role_code": {
+                                    "type": "string",
+                                    "description": "The asset role, such as gallery or certificate"
+                                  },
+                                  "kind": {
+                                    "enum": [
+                                      "image",
+                                      "video",
+                                      "document"
+                                    ],
+                                    "type": "string",
+                                    "description": "The kind of asset needed in the role"
+                                  },
+                                  "min_count": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 1000,
+                                    "description": "How many different assets are needed; 1 for a role that holds one asset"
+                                  },
+                                  "blocking": {
+                                    "type": "boolean",
+                                    "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
+                                  }
+                                },
+                                "required": [
+                                  "channel",
+                                  "role_code",
+                                  "kind",
+                                  "min_count",
+                                  "blocking"
+                                ]
+                              },
+                              "description": "Left as they are when left out"
                             }
                           },
                           "required": [
@@ -136531,6 +137301,49 @@
                                   "attribute"
                                 ]
                               }
+                            },
+                            "asset_requirements": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "channel": {
+                                    "type": "string",
+                                    "description": "Channel code the requirement applies to"
+                                  },
+                                  "role_code": {
+                                    "type": "string",
+                                    "description": "The asset role, such as gallery or certificate"
+                                  },
+                                  "kind": {
+                                    "enum": [
+                                      "image",
+                                      "video",
+                                      "document"
+                                    ],
+                                    "type": "string",
+                                    "description": "The kind of asset needed in the role"
+                                  },
+                                  "min_count": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 1000,
+                                    "description": "How many different assets are needed; 1 for a role that holds one asset"
+                                  },
+                                  "blocking": {
+                                    "type": "boolean",
+                                    "description": "Whether an unmet requirement blocks readiness; false to count only towards quality"
+                                  }
+                                },
+                                "required": [
+                                  "channel",
+                                  "role_code",
+                                  "kind",
+                                  "min_count",
+                                  "blocking"
+                                ]
+                              },
+                              "description": "Left as they are when left out"
                             }
                           },
                           "required": [
@@ -137435,6 +138248,7 @@
                                 "completeness",
                                 "text_length",
                                 "image_count",
+                                "asset_requirements",
                                 "spelling",
                                 "rule_warnings",
                                 "translations_current"

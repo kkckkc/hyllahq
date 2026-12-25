@@ -106,44 +106,71 @@ for (const { driver, create, skip } of databases) {
       ).toBe('foreign');
     });
 
-    it('stores required documents per owner, channel and role', async () => {
+    it('stores required assets per owner, channel, role and kind', async () => {
       const [role] = await db.assetLinks.listRoles('default');
-      const key = { channel: 'web', role_code: role!.code };
-      await db.requirements.setDocumentRequirements('default', 'entity_type', typeId, [key]);
-      await db.requirements.setDocumentRequirements('default', 'family', 'f1', [key, key]);
-      expect(await db.requirements.listDocumentRequirements('default')).toHaveLength(2);
+      const key = {
+        channel: 'web',
+        role_code: role!.code,
+        kind: 'image',
+        min_count: 2,
+        blocking: false
+      } as const;
+      await db.requirements.setAssetRequirements('default', 'entity_type', typeId, [key]);
+      await db.requirements.setAssetRequirements('default', 'family', 'f1', [key, key]);
+      expect(await db.requirements.listAssetRequirements('default')).toHaveLength(2);
 
-      await db.requirements.setDocumentRequirements('default', 'family', 'f1', []);
-      expect(await db.requirements.listDocumentRequirements('default')).toEqual([
+      const video = { ...key, kind: 'video', min_count: 1, blocking: true } as const;
+      await db.requirements.setAssetRequirements('default', 'family', 'f1', [key, video]);
+      expect(await db.requirements.listAssetRequirements('default')).toContainEqual({
+        workspace_id: 'default',
+        owner_kind: 'family',
+        owner_id: 'f1',
+        ...video
+      });
+
+      await db.requirements.setAssetRequirements('default', 'family', 'f1', []);
+      expect(await db.requirements.listAssetRequirements('default')).toEqual([
         { workspace_id: 'default', owner_kind: 'entity_type', owner_id: typeId, ...key }
       ]);
 
       expect(
         await codeOf(
-          db.requirements.setDocumentRequirements('default', 'family', 'f1', [
-            { channel: 'nope', role_code: role!.code }
+          db.requirements.setAssetRequirements('default', 'family', 'f1', [
+            {
+              channel: 'nope',
+              role_code: role!.code,
+              kind: 'image',
+              min_count: 2,
+              blocking: false
+            } as const
           ])
         )
       ).toBe('foreign');
       expect(
         await codeOf(
-          db.requirements.setDocumentRequirements('default', 'family', 'f1', [
-            { channel: 'web', role_code: 'nope' }
+          db.requirements.setAssetRequirements('default', 'family', 'f1', [
+            { channel: 'web', role_code: 'nope', kind: 'image', min_count: 1, blocking: true }
           ])
         )
       ).toBe('foreign');
 
-      await db.requirements.deleteDocumentRequirements('default', 'entity_type', typeId);
-      expect(await db.requirements.listDocumentRequirements('default')).toEqual([]);
+      await db.requirements.deleteAssetRequirements('default', 'entity_type', typeId);
+      expect(await db.requirements.listAssetRequirements('default')).toEqual([]);
     });
 
-    it('removes a required document with its role', async () => {
+    it('removes a required asset with its role', async () => {
       const [role] = await db.assetLinks.listRoles('default');
-      await db.requirements.setDocumentRequirements('default', 'family', 'f1', [
-        { channel: 'web', role_code: role!.code }
+      await db.requirements.setAssetRequirements('default', 'family', 'f1', [
+        {
+          channel: 'web',
+          role_code: role!.code,
+          kind: 'image',
+          min_count: 2,
+          blocking: false
+        } as const
       ]);
       await db.assetLinks.deleteRole('default', role!.code);
-      expect(await db.requirements.listDocumentRequirements('default')).toEqual([]);
+      expect(await db.requirements.listAssetRequirements('default')).toEqual([]);
     });
 
     it('stores scope on attributes and groups', async () => {

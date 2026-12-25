@@ -1,10 +1,11 @@
+import type { AssetKind } from '@hyllahq/api-types/assetsContract';
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '../../db/database';
 import { createAdminUser } from '../auth/createAdminUser';
-import { notifyDocumentRequirements } from './documentNotifications';
+import { notifyAssetRequirements } from './assetRequirementNotifications';
 
 const now = new Date('2026-12-12T06:00:00Z');
 
@@ -12,6 +13,7 @@ let db: DatabaseAdapter;
 let editor: string;
 let viewer: string;
 let record: string;
+let typeId: string;
 
 const user = async (username: string, role: string) => {
   const created = await db.auth.createUser({
@@ -35,12 +37,15 @@ const user = async (username: string, role: string) => {
   return created.id;
 };
 
-const document = async (expires_at: string | null) => {
+const document = async (
+  expires_at: string | null,
+  { kind = 'document', role = 'certificate' }: { kind?: AssetKind; role?: string } = {}
+) => {
   const id = randomUUID();
   await db.assets.createAsset({
     id,
     workspace_id: 'default',
-    kind: 'document',
+    kind,
     name: 'ce.pdf',
     content_type: 'application/pdf',
     size: 1,
@@ -70,7 +75,7 @@ const document = async (expires_at: string | null) => {
     id: randomUUID(),
     entity_id: record,
     asset_id: id,
-    role_code: 'certificate',
+    role_code: role,
     sort_order: 0,
     created_by: null,
     created_at: now
@@ -104,7 +109,7 @@ beforeEach(async () => {
     templates: [],
     created_at: now
   });
-  const typeId = randomUUID();
+  typeId = randomUUID();
   const familyId = randomUUID();
   await db.entities.createEntityType({
     id: typeId,
@@ -140,27 +145,27 @@ beforeEach(async () => {
     created_at: now,
     updated_at: now
   });
-  await db.requirements.setDocumentRequirements('default', 'entity_type', typeId, [
-    { channel: 'web', role_code: 'certificate' }
+  await db.requirements.setAssetRequirements('default', 'entity_type', typeId, [
+    { channel: 'web', role_code: 'certificate', kind: 'document', min_count: 1, blocking: true }
   ]);
 });
 
-describe('notifyDocumentRequirements', () => {
+describe('notifyAssetRequirements', () => {
   it('tells editors, and only editors, that a required document is missing, once', async () => {
-    expect(await notifyDocumentRequirements(db, now)).toBe(1);
+    expect(await notifyAssetRequirements(db, now)).toBe(1);
     const [item] = await inbox(editor);
     expect(item).toMatchObject({ kind: 'document.missing', entity_id: record });
     expect(await inbox(viewer)).toEqual([]);
 
-    expect(await notifyDocumentRequirements(db, new Date('2026-12-13T06:00:00Z'))).toBe(0);
+    expect(await notifyAssetRequirements(db, new Date('2026-12-13T06:00:00Z'))).toBe(0);
   });
 
   it('tells of a document that expires soon, and again when it has expired', async () => {
     await document('2026-12-20');
-    await notifyDocumentRequirements(db, now);
+    await notifyAssetRequirements(db, now);
     expect((await inbox(editor)).map(item => item.kind)).toEqual(['document.expiring']);
 
-    await notifyDocumentRequirements(db, new Date('2026-12-21T06:00:00Z'));
+    await notifyAssetRequirements(db, new Date('2026-12-21T06:00:00Z'));
     expect((await inbox(editor)).map(item => item.kind).sort()).toEqual([
       'document.expired',
       'document.expiring'
@@ -169,12 +174,50 @@ describe('notifyDocumentRequirements', () => {
 
   it('says nothing when a valid document is there', async () => {
     await document('2027-06-01');
-    expect(await notifyDocumentRequirements(db, now)).toBe(0);
+    expect(await notifyAssetRequirements(db, now)).toBe(0);
   });
 
   it('only looks at active records', async () => {
     const entity = (await db.entities.getEntity('default', record))!;
     await db.entities.updateEntity({ ...entity, status: 'draft' });
-    expect(await notifyDocumentRequirements(db, now)).toBe(0);
+    expect(await notifyAssetRequirements(db, now)).toBe(0);
+  });
+
+  it('does not tell again of a document it told of before assets of any kind could be required', async () => {
+    await notifyAssetRequirements(db, now);
+    const [item] = await inbox(editor);
+    expect(item?.dedupe_key).toBe(`document.missing:${record}:web:certificate:`);
+  });
+
+  const requireImages = (blocking: boolean) =>
+    db.requirements.setAssetRequirements('default', 'entity_type', typeId, [
+      { channel: 'web', role_code: 'gallery', kind: 'image', min_count: 2, blocking }
+    ]);
+
+  it('tells of too few images, once', async () => {
+    await requireImages(true);
+    await document(null, { kind: 'image', role: 'gallery' });
+    expect(await notifyAssetRequirements(db, now)).toBe(1);
+    expect(await inbox(editor)).toMatchObject([
+      {
+        kind: 'asset.missing',
+        entity_id: record,
+        params: { asset_kind: 'image', found: 1, required: 2 }
+      }
+    ]);
+    expect(await notifyAssetRequirements(db, now)).toBe(0);
+  });
+
+  it('leaves an image that expires soon to the notifications of its rights', async () => {
+    await requireImages(true);
+    await document(null, { kind: 'image', role: 'gallery' });
+    await document('2026-12-20', { kind: 'image', role: 'gallery' });
+    expect(await notifyAssetRequirements(db, now)).toBe(0);
+    expect(await notifyAssetRequirements(db, new Date('2026-12-21T06:00:00Z'))).toBe(1);
+  });
+
+  it('says nothing of what only counts towards quality', async () => {
+    await requireImages(false);
+    expect(await notifyAssetRequirements(db, now)).toBe(0);
   });
 });

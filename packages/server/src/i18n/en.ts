@@ -105,6 +105,19 @@ export const en = {
     rightsExpired: 'Rights to {{asset}} expired',
     rightsExpiredBody:
       'The last day of use was {{date}}. The asset is held back from channel delivery.',
+    assetMissing: '{{record}} has too few assets in {{role}} for {{channel}}',
+    assetMissingImages_one:
+      '{{found, num}} of {{count, num}} required image can be sent. The record is held back from the channel until it is linked.',
+    assetMissingImages_other:
+      '{{found, num}} of {{count, num}} required images can be sent. The record is held back from the channel until there are enough.',
+    assetMissingVideos_one:
+      '{{found, num}} of {{count, num}} required video can be sent. The record is held back from the channel until it is linked.',
+    assetMissingVideos_other:
+      '{{found, num}} of {{count, num}} required videos can be sent. The record is held back from the channel until there are enough.',
+    assetMissingDocuments_one:
+      '{{found, num}} of {{count, num}} required document can be sent. The record is held back from the channel until it is linked.',
+    assetMissingDocuments_other:
+      '{{found, num}} of {{count, num}} required documents can be sent. The record is held back from the channel until there are enough.',
     documentMissing: '{{record}} has no {{role}} for {{channel}}',
     documentMissingBody: 'The record is held back from the channel until the document is linked.',
     documentExpiresToday: 'The {{role}} of {{record}} expires today',

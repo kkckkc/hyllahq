@@ -365,6 +365,63 @@ describe('quality API', () => {
     expect(await cell('en')).toMatchObject({ score: 50 });
   });
 
+  it('scores the share of the required assets, also those that do not block', async () => {
+    await json('PATCH', `${base}/entity-types/${typeId}`, {
+      asset_roles: [
+        { role: 'gallery', kinds: null },
+        { role: 'certificate', kinds: null }
+      ]
+    });
+    await addCriterion({ kind: 'asset_requirements' });
+    await score();
+    expect(await cell('en')).toMatchObject({ score: null });
+
+    const image = { channel: 'web', role_code: 'gallery', kind: 'image', min_count: 1 };
+    const certificate = { ...image, role_code: 'certificate', kind: 'document', blocking: true };
+    await json('PUT', `${base}/entity-types/${typeId}/asset-requirements`, {
+      requirements: [{ ...image, blocking: false }, certificate]
+    });
+    await score();
+    expect(await cell('en')).toMatchObject({ score: 0 });
+
+    const assetId = randomUUID();
+    const at = new Date();
+    await db.assets.createAsset({
+      id: assetId,
+      workspace_id: 'default',
+      kind: 'image',
+      name: 'chair.jpg',
+      content_type: 'image/jpeg',
+      size: 1,
+      sha256: 'a'.repeat(64),
+      file_key: randomUUID(),
+      width: 1,
+      height: 1,
+      duration_ms: null,
+      has_thumbnail: false,
+      tags: [],
+      source: 'uploaded',
+      licence: 'owned',
+      licence_holder: null,
+      licence_note: null,
+      expires_at: null,
+      phash: null,
+      duplicate_of: null,
+      duplicate_kind: null,
+      duplicate_dismissed: false,
+      created_by: null,
+      updated_by: null,
+      created_at: at,
+      updated_at: at
+    });
+    await json('POST', `${base}/entities/${product}/assets`, {
+      asset_id: assetId,
+      role: 'gallery'
+    });
+    await score();
+    expect(await cell('en')).toMatchObject({ score: 50 });
+  });
+
   it('keeps words that are ignored out of the findings', async () => {
     await addSpelling();
     await put(name, 'en', 'Hylla shelf');
