@@ -86,7 +86,10 @@ export const FamilyRow = ({
   const levels = levelDraft ?? savedLevels;
 
   const familyAttributes = attributes.filter(
-    attribute => !attribute.archived && attribute.group_ids.some(id => groupIds.includes(id))
+    attribute =>
+      !attribute.archived &&
+      !entityType.hidden_attribute_ids.includes(attribute.id) &&
+      attribute.group_ids.some(id => groupIds.includes(id))
   );
 
   const labelChanged = label.trim() !== '' && label !== family.label;

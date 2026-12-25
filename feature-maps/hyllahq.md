@@ -171,6 +171,13 @@
       of catalog icons. The entity type editor saves changes across its tabs together. If a change fails, the
       draft stays open for correction.
 
+    - @id:hh.model.entity-types.hidden-attributes
+      Administrators can hide single attributes of the groups of an entity type, so that its records, in every
+      family, do not have them: not on the record page, in the record list, in filters and search, in completeness
+      and quality, or in exports. Values that records already have are kept and return when the attribute is shown
+      again. An attribute cannot be hidden while the type or one of its families requires it, while it is the
+      title attribute or primary identifier, or while variant levels use it. Not available for the types of plugins.
+
     - @id:hh.model.entity-types.categorized
       Administrators can choose whether the records of an entity type can be placed in categories. A new type cannot
       until it is switched on. Records of other types are refused in every category tree, whether on the record, in
@@ -228,8 +235,8 @@
     - @id:hh.model.copy-between-workspaces
       Administrators can export a workspace's data model and settings to a file and import it into another
       workspace, to try a change in a test workspace and move it to production. The file holds attributes, groups,
-      entity types, families with their required attributes, variant levels, locales with whether their translations
-      need approval, catalogs, channels, category trees, relation types, asset roles, quality criteria, ignored words,
+      entity types with their hidden attributes, families with their required attributes, variant levels, locales
+      with whether their translations need approval, catalogs, channels, category trees, relation types, asset roles, quality criteria, ignored words,
       import sources and custom roles; records, members and secrets are not included. Before anything is applied, a
       preview shows what is added, changed and only in the target, what cannot be done and which stored values would
       be lost. Removing what is only in the target is opt-in, losing values has to be confirmed, and the import is

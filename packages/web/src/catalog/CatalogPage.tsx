@@ -394,6 +394,7 @@ export const CatalogPage = ({
   const columnChoices = (attributes.data ?? []).filter(
     attribute =>
       !attribute.archived &&
+      !entityType.hidden_attribute_ids.includes(attribute.id) &&
       listColumnTypes.includes(attribute.type) &&
       (attribute.scope.kind !== 'entity_type' || attribute.scope.id === entityTypeId)
   );

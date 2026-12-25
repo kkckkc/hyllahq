@@ -30861,6 +30861,13 @@
                         },
                         "description": "Groups every family of the type includes"
                       },
+                      "hidden_attribute_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Attributes that records of the type do not have, although they are in a group of the type or of one of its families"
+                      },
                       "default_family_id": {
                         "type": "string"
                       },
@@ -31021,6 +31028,7 @@
                       "icon",
                       "plugin",
                       "base_group_ids",
+                      "hidden_attribute_ids",
                       "default_family_id",
                       "asset_roles",
                       "can_be_categorized",
@@ -31290,6 +31298,13 @@
                       },
                       "description": "Groups every family of the type includes"
                     },
+                    "hidden_attribute_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Attributes that records of the type do not have, although they are in a group of the type or of one of its families"
+                    },
                     "default_family_id": {
                       "type": "string"
                     },
@@ -31450,6 +31465,7 @@
                     "icon",
                     "plugin",
                     "base_group_ids",
+                    "hidden_attribute_ids",
                     "default_family_id",
                     "asset_roles",
                     "can_be_categorized",
@@ -31572,6 +31588,13 @@
                       },
                       "description": "Groups every family of the type includes"
                     },
+                    "hidden_attribute_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Attributes that records of the type do not have, although they are in a group of the type or of one of its families"
+                    },
                     "default_family_id": {
                       "type": "string"
                     },
@@ -31732,6 +31755,7 @@
                     "icon",
                     "plugin",
                     "base_group_ids",
+                    "hidden_attribute_ids",
                     "default_family_id",
                     "asset_roles",
                     "can_be_categorized",
@@ -31964,6 +31988,13 @@
                       },
                       "description": "Groups every family of the type includes"
                     },
+                    "hidden_attribute_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Attributes that records of the type do not have, although they are in a group of the type or of one of its families"
+                    },
                     "default_family_id": {
                       "type": "string"
                     },
@@ -32124,6 +32155,7 @@
                     "icon",
                     "plugin",
                     "base_group_ids",
+                    "hidden_attribute_ids",
                     "default_family_id",
                     "asset_roles",
                     "can_be_categorized",
@@ -32306,6 +32338,13 @@
                       },
                       "description": "Groups every family of the type includes"
                     },
+                    "hidden_attribute_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Attributes that records of the type do not have, although they are in a group of the type or of one of its families"
+                    },
                     "default_family_id": {
                       "type": "string"
                     },
@@ -32466,6 +32505,319 @@
                     "icon",
                     "plugin",
                     "base_group_ids",
+                    "hidden_attribute_ids",
+                    "default_family_id",
+                    "asset_roles",
+                    "can_be_categorized",
+                    "identifier_types",
+                    "primary_identifier",
+                    "title_attribute_id",
+                    "sort_order",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entity-types/{id}/hidden-attributes": {
+      "put": {
+        "operationId": "entityTypes.setHiddenAttributes",
+        "description": "Replaces the attributes that records of the type do not have. Their stored values are kept as dormant values and return when the attribute is shown again. Refused for an attribute that is required by the type or one of its families, names or identifies its records, or is used in variant levels\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "hidden_attribute_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Attributes in the base groups of the type, or that are hidden already"
+                  }
+                },
+                "required": [
+                  "hidden_attribute_ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 130,
+                      "pattern": "^([a-z][a-z0-9_]*\\.)?[a-z][a-z0-9_]*$"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "box",
+                            "tag",
+                            "layers",
+                            "barcode",
+                            "basket",
+                            "bag",
+                            "cart",
+                            "warehouse",
+                            "truck",
+                            "clipboard",
+                            "grid",
+                            "folder",
+                            "file",
+                            "book",
+                            "image",
+                            "palette",
+                            "shirt",
+                            "shoe",
+                            "watch",
+                            "laptop",
+                            "phone",
+                            "wrench",
+                            "chair",
+                            "lamp",
+                            "plant",
+                            "leaf",
+                            "bottle",
+                            "flask",
+                            "gem",
+                            "ruler"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Navigation icon; null uses the default icon"
+                    },
+                    "plugin": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The plugin that owns the type; null for your own types"
+                    },
+                    "base_group_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Groups every family of the type includes"
+                    },
+                    "hidden_attribute_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Attributes that records of the type do not have, although they are in a group of the type or of one of its families"
+                    },
+                    "default_family_id": {
+                      "type": "string"
+                    },
+                    "asset_roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "description": "The code of the asset role"
+                          },
+                          "kinds": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "enum": [
+                                    "image",
+                                    "video",
+                                    "document"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The kinds of asset accepted in the role; null for every kind the role takes"
+                          }
+                        },
+                        "required": [
+                          "role",
+                          "kinds"
+                        ]
+                      },
+                      "description": "The asset roles records of the type accept; an empty list accepts none"
+                    },
+                    "can_be_categorized": {
+                      "type": "boolean",
+                      "description": "Whether records of the type can be placed in categories; only such types are counted in the category trees"
+                    },
+                    "identifier_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_-]{1,64}$",
+                            "description": "The system the identifiers belong to, e.g. erp or gtin"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "format": {
+                            "enum": [
+                              "text",
+                              "digits",
+                              "gtin"
+                            ],
+                            "type": "string",
+                            "description": "What an identifier must look like: any text, digits only, or a GTIN"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label",
+                          "format"
+                        ]
+                      },
+                      "description": "The external identifiers records of the type can have; no others are accepted"
+                    },
+                    "primary_identifier": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "attribute"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "A unique text attribute without locales or channels that applies to the type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "identifier_type"
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_-]{1,64}$",
+                                  "description": "An identifier type of the entity type"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "code"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What is shown to identify records of the type; null shows their id"
+                    },
+                    "title_attribute_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The text attribute that names records of the type. Records without a value for it, and all records when it is null, are named by their first text value, key attributes first"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Soft guards, such as using a group that is local to another family"
+                    },
+                    "sort_order": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workspace",
+                    "code",
+                    "label",
+                    "icon",
+                    "plugin",
+                    "base_group_ids",
+                    "hidden_attribute_ids",
                     "default_family_id",
                     "asset_roles",
                     "can_be_categorized",
@@ -32614,6 +32966,13 @@
                       },
                       "description": "Groups every family of the type includes"
                     },
+                    "hidden_attribute_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Attributes that records of the type do not have, although they are in a group of the type or of one of its families"
+                    },
                     "default_family_id": {
                       "type": "string"
                     },
@@ -32774,6 +33133,7 @@
                     "icon",
                     "plugin",
                     "base_group_ids",
+                    "hidden_attribute_ids",
                     "default_family_id",
                     "asset_roles",
                     "can_be_categorized",
@@ -33848,6 +34208,12 @@
                       ]
                     }
                   },
+                  "hidden_attribute_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "title_attribute_id": {
                     "anyOf": [
                       {
@@ -34629,6 +34995,13 @@
                       },
                       "description": "Groups every family of the type includes"
                     },
+                    "hidden_attribute_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Attributes that records of the type do not have, although they are in a group of the type or of one of its families"
+                    },
                     "default_family_id": {
                       "type": "string"
                     },
@@ -34789,6 +35162,7 @@
                     "icon",
                     "plugin",
                     "base_group_ids",
+                    "hidden_attribute_ids",
                     "default_family_id",
                     "asset_roles",
                     "can_be_categorized",
@@ -130953,6 +131327,15 @@
                             ],
                             "description": "The attribute that names the records of the type; left as it is when left out"
                           },
+                          "hidden_attributes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "description": "Attributes records of the type do not have; left as they are when left out"
+                          },
                           "requirements": {
                             "type": "array",
                             "items": {
@@ -133126,6 +133509,15 @@
                                 }
                               ],
                               "description": "The attribute that names the records of the type; left as it is when left out"
+                            },
+                            "hidden_attributes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "description": "Attributes records of the type do not have; left as they are when left out"
                             },
                             "requirements": {
                               "type": "array",
@@ -135500,6 +135892,15 @@
                                 }
                               ],
                               "description": "The attribute that names the records of the type; left as it is when left out"
+                            },
+                            "hidden_attributes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "description": "Attributes records of the type do not have; left as they are when left out"
                             },
                             "requirements": {
                               "type": "array",

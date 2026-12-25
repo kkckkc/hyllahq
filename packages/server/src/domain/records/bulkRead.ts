@@ -10,7 +10,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { policiesByAttribute } from '../attributes/attributePolicy';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { toEntity } from '../entities/entitiesOrpc';
-import { effectiveAttributeIds } from '../entities/familyRules';
+import { attributeIdsOf, loadAttributeSetModel } from '../entities/attributeSets';
 import { ownValues } from '../values/ownValues';
 import { toApi } from '../values/valuesOrpc';
 import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
@@ -22,26 +22,14 @@ export type ReadOptions = {
   locales?: readonly string[] | undefined;
 };
 
-/** The attributes each family allows: its type's base groups and its own groups. */
+/** The attributes each family allows: its type's base groups and its own groups, without what the type hides. */
 export const familyAttributes = async (db: DatabaseAdapter, workspace: string) => {
-  const [typeLinks, familyLinks, memberships] = await Promise.all([
-    db.entities.listEntityTypeGroups(workspace),
-    db.entities.listFamilyGroups(workspace),
-    db.attributes.listMemberships(workspace)
-  ]);
-  const groupsOf = (links: { owner_id: string; group_id: string }[], id: string) =>
-    links.filter(link => link.owner_id === id).map(link => link.group_id);
+  const model = await loadAttributeSetModel(db, workspace);
   const byFamily = new Map<string, Set<string>>();
   return (entity: EntityDb) => {
     let allowed = byFamily.get(entity.family_id);
     if (allowed === undefined) {
-      allowed = new Set(
-        effectiveAttributeIds(
-          groupsOf(typeLinks, entity.entity_type_id),
-          groupsOf(familyLinks, entity.family_id),
-          memberships
-        )
-      );
+      allowed = new Set(attributeIdsOf(model, entity.entity_type_id, entity.family_id));
       byFamily.set(entity.family_id, allowed);
     }
     return allowed;

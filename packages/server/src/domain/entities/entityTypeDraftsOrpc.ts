@@ -32,6 +32,15 @@ const router = base.router({
             : entityTypes.update({ workspace, id: target.id, ...target.settings }));
         const { id } = saved;
         const type = { workspace, id };
+        const hidden = input.hidden_attribute_ids;
+        // Shown before something can use them, and hidden once nothing does any more
+        if (hidden !== undefined) {
+          const { hidden_attribute_ids: before } = await entityTypes.get(type);
+          const kept = before.filter(attributeId => hidden.includes(attributeId));
+          if (kept.length < before.length) {
+            await entityTypes.setHiddenAttributes({ ...type, hidden_attribute_ids: kept });
+          }
+        }
         if (input.requirements !== undefined) {
           await requirements.setForEntityType({ ...type, requirements: input.requirements });
         }
@@ -60,6 +69,9 @@ const router = base.router({
             ...type,
             primary_identifier: input.primary_identifier
           });
+        }
+        if (hidden !== undefined) {
+          await entityTypes.setHiddenAttributes({ ...type, hidden_attribute_ids: hidden });
         }
         for (const code of input.identifier_types?.remove ?? []) {
           await identifierTypes.delete({ ...identifiers, code });

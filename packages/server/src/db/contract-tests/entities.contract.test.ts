@@ -183,6 +183,20 @@ for (const { driver, create, skip } of databases) {
       expect(await codeOf(db.entities.setTitleAttribute('default', entityType.id, 'unknown'))).toBe(
         'foreign'
       );
+
+      // A hidden attribute names no records of its type, but still those of another
+      await db.entities.setHiddenAttributes('default', entityType.id, [plain, plain]);
+      expect(await db.entities.listHiddenAttributes('default')).toEqual([
+        { entity_type_id: entityType.id, attribute_id: plain }
+      ]);
+      expect(await titles()).toEqual(automatic);
+      await db.entities.setHiddenAttributes('default', entityType.id, [key]);
+      expect(await titles()).toEqual(['Plain', undefined, 'Key']);
+      expect(
+        await codeOf(db.entities.setHiddenAttributes('default', entityType.id, ['unknown']))
+      ).toBe('foreign');
+      await db.entities.setHiddenAttributes('default', entityType.id, []);
+      expect(await db.entities.listHiddenAttributes('default')).toEqual([]);
       await db.entities.setTitleAttribute('default', entityType.id, null);
       expect(await db.entities.listTitleAttributes('default')).toEqual([]);
       expect(await titles()).toEqual(automatic);

@@ -74,6 +74,11 @@ export const entities: Translation<typeof en.entities> = {
   documentRole: 'Dokument',
   noDocumentRolesYet: 'Ingen tillgångsroll tar dokument ännu.',
   documentRequiredIn: '{{role}} är obligatoriskt i {{channel}}',
+  shown: 'Visas',
+  isShown: '{{attribute}} visas',
+  required: 'Obligatoriskt',
+  hideAttributesHint:
+    'Avmarkera Visas för ett attribut som poster av typen inte ska ha. Värden som redan finns sparas och kommer tillbaka när attributet visas igen.',
   isRequiredIn: '{{attribute}} är obligatoriskt i {{channel}}',
   level1: 'Nivå 1',
   sharedContent: 'Gemensamt innehåll',

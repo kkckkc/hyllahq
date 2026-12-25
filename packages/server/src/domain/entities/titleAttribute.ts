@@ -2,6 +2,7 @@ import { canBeTitleAttribute } from '@hyllahq/api-types/titleAttribute';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
+import { requireNotHidden } from './attributeSets';
 import { appliesToType } from './entityListValues';
 
 /** The title attribute chosen for an entity type, or null when titles are picked automatically. */
@@ -33,6 +34,7 @@ export const requireUsableTitle = async (
         'The title attribute must be a text attribute that is not archived and applies to the whole entity type'
     });
   }
+  await requireNotHidden(tx, workspace, entityTypeId, attributeId);
 };
 
 /** Why an attribute that names the records of an entity type cannot change like this. */

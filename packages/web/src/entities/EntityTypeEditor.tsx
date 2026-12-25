@@ -1,12 +1,13 @@
 import { t } from '../i18n/i18n';
 import type { QualityCriterion } from '@hyllahq/api-types/qualityContract';
 import { narrowRoles, type TypeAssetRoles } from '@hyllahq/api-types/allowedAssetRoles';
-import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
+import type { Attribute, AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
 import type { DocumentRequirement, Requirement } from '@hyllahq/api-types/requirementsContract';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Switch } from '@hyllahq/components/Switch';
 import { Button } from '@hyllahq/components/Button';
 import { Tab, Tabs, TabsList, TabsPanel } from '@hyllahq/components/Tabs';
@@ -29,7 +30,7 @@ import { DisallowedAssetLinks } from './DisallowedAssetLinks';
 import { EntityTypeIconField } from './EntityTypeIconField';
 import { DocumentRequirementsEditor } from './DocumentRequirementsEditor';
 import type { PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
-import { documentsChanged, hasRequirement } from './entityTypeDraft';
+import { documentsChanged, hasRequirement, toggleId } from './entityTypeDraft';
 import {
   identifierTypeChanges,
   identifierTypesChanged,
@@ -62,6 +63,7 @@ const blankEntityType = (workspace: string): EntityType => ({
   icon: null,
   plugin: null,
   base_group_ids: [],
+  hidden_attribute_ids: [],
   default_family_id: '',
   asset_roles: [],
   can_be_categorized: false,
@@ -117,6 +119,7 @@ export const EntityTypeEditor = ({
   const [labelDraft, setLabelDraft] = useState<string | null>(null);
   const [iconDraft, setIconDraft] = useState<EntityTypeIconId | null>();
   const [groupDraft, setGroupDraft] = useState<string[] | null>(null);
+  const [hiddenDraft, setHiddenDraft] = useState<string[] | null>(null);
   const [requirementDraft, setRequirementDraft] = useState<Requirement[] | null>(null);
   const [documentDraft, setDocumentDraft] = useState<DocumentRequirement[] | null>(null);
   const [assetRolesDraft, setAssetRolesDraft] = useState<TypeAssetRoles>();
@@ -166,6 +169,17 @@ export const EntityTypeEditor = ({
   const groupsChanged =
     groupDraft !== null &&
     [...groupDraft].sort().join() !== [...entityType.base_group_ids].sort().join();
+  const inGroups = (attribute: Attribute) =>
+    attribute.group_ids.some(groupId => groupIds.includes(groupId));
+  // Taking a group away also forgets what was hidden of it, as the server does
+  const hiddenIds = (hiddenDraft ?? entityType.hidden_attribute_ids).filter(
+    hiddenId =>
+      !groupsChanged ||
+      (attributes.data ?? []).some(attribute => attribute.id === hiddenId && inGroups(attribute))
+  );
+  const hiddenChanged =
+    hiddenDraft !== null &&
+    [...hiddenIds].sort().join() !== [...entityType.hidden_attribute_ids].sort().join();
   const requirementsChanged =
     requirementDraft !== null &&
     (requirementDraft.length !== savedRequirements.length ||
@@ -189,6 +203,7 @@ export const EntityTypeEditor = ({
   const dirty =
     isNew ||
     settingsChanged ||
+    hiddenChanged ||
     requirementsChanged ||
     documentsDirty ||
     identifierTypesDirty ||
@@ -200,6 +215,7 @@ export const EntityTypeEditor = ({
     setLabelDraft(null);
     setIconDraft(undefined);
     setGroupDraft(null);
+    setHiddenDraft(null);
     setRequirementDraft(null);
     setDocumentDraft(null);
     setIdentifierTypesDraft(null);
@@ -235,6 +251,7 @@ export const EntityTypeEditor = ({
             },
         ...(requirementsChanged && { requirements }),
         ...(documentsDirty && { document_requirements: documents }),
+        ...(hiddenChanged && { hidden_attribute_ids: hiddenIds }),
         ...(titleChanged && { title_attribute_id: titleAttributeId }),
         ...(primaryChanged && { primary_identifier: primaryIdentifier }),
         ...(!isNew &&
@@ -261,8 +278,8 @@ export const EntityTypeEditor = ({
           queryClient.invalidateQueries({ queryKey: [key] })
         )
       );
-      // Nearly every page shows titles
-      if (titleChanged) await queryClient.invalidateQueries();
+      // Nearly every page shows titles or attributes
+      if (titleChanged || hiddenChanged || groupsChanged) await queryClient.invalidateQueries();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['quality', workspace] }),
         queryClient.invalidateQueries({ queryKey: entityTypesQuery(workspace).queryKey }),
@@ -280,6 +297,20 @@ export const EntityTypeEditor = ({
     },
     onError: setError
   });
+
+  /** Why the attribute cannot be hidden in this draft; the server also asks the families. */
+  const usedAs = (attribute: Attribute) => {
+    if (attribute.id === titleAttributeId) return t('entities.titleAttribute');
+    if (
+      primaryIdentifier?.kind === 'attribute' &&
+      primaryIdentifier.attribute_id === attribute.id
+    ) {
+      return t('entities.primaryIdentifier');
+    }
+    return requirements.some(({ attribute_id }) => attribute_id === attribute.id)
+      ? t('entities.required')
+      : null;
+  };
 
   const canEditDraft = canEdit && !save.isPending;
   const failure = error ?? saved.error ?? savedDocuments.error ?? assetRoles.error;
@@ -370,6 +401,7 @@ export const EntityTypeEditor = ({
               <TitleAttributeField
                 entityType={entityType}
                 value={titleAttributeId}
+                hiddenIds={hiddenIds}
                 disabled={save.isPending}
                 editable={canEdit}
                 onChange={setTitleDraft}
@@ -377,6 +409,7 @@ export const EntityTypeEditor = ({
               <PrimaryIdentifierField
                 entityType={entityType}
                 value={primaryIdentifier}
+                hiddenIds={hiddenIds}
                 identifierTypes={identifierTypes}
                 disabled={save.isPending}
                 editable={canEdit}
@@ -407,7 +440,9 @@ export const EntityTypeEditor = ({
         <TabsPanel value="attributes" className={styles.tabPanel}>
           <section aria-label={t('entities.requiredInEveryFamilyPer')} className={styles.section}>
             <div className={styles.panelHead}>
-              <p className={styles.muted}>{t('entities.everyFamilyIncludesTheAttributes')}</p>
+              <p className={styles.muted}>
+                {t('entities.everyFamilyIncludesTheAttributes')} {t('entities.hideAttributesHint')}
+              </p>
               {editable && (
                 <Button
                   type="button"
@@ -424,12 +459,39 @@ export const EntityTypeEditor = ({
             <RequirementsEditor
               attributes={(attributes.data ?? []).filter(
                 attribute =>
-                  !attribute.archived && attribute.group_ids.some(id => groupIds.includes(id))
+                  // One hidden before it left the groups stays listed, so that it can be shown again
+                  !attribute.archived && (inGroups(attribute) || hiddenIds.includes(attribute.id))
               )}
               groups={groups.filter(group => groupIds.includes(group.id))}
               channels={channels.data ?? []}
               value={requirements}
               editable={editable && canEditDraft && (isNew || saved.data !== undefined)}
+              disabledIds={hiddenIds}
+              extraColumns={[
+                {
+                  header: t('entities.shown'),
+                  render: attribute => {
+                    const hidden = hiddenIds.includes(attribute.id);
+                    const use = hidden ? null : usedAs(attribute);
+                    return (
+                      <span className={styles.shown}>
+                        <Checkbox
+                          aria-label={t('entities.isShown', { attribute: attribute.label })}
+                          checked={!hidden}
+                          disabled={
+                            !editable ||
+                            !canEditDraft ||
+                            use !== null ||
+                            (!isNew && saved.data === undefined)
+                          }
+                          onCheckedChange={() => setHiddenDraft(toggleId(hiddenIds, attribute.id))}
+                        />
+                        {use !== null && <span className={styles.muted}>{use}</span>}
+                      </span>
+                    );
+                  }
+                }
+              ]}
               onChange={setRequirementDraft}
             />
           </section>

@@ -14,6 +14,7 @@ import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import type { FileStorage } from '../../storage/fileStorage';
 import { deferRefreshes, type Refresh } from '../../utils/deferredRefresh';
+import { hiddenAttributeIdsOf } from '../entities/attributeSets';
 import { refreshAllCompleteness } from '../completeness/completenessService';
 import { markQualityStale } from '../quality/markStale';
 import { rebuildAllProjections } from '../values/valueService';
@@ -342,6 +343,18 @@ const planSteps = ({
     if (!typesBefore.get(key)?.title_attribute || !titleChanges(item, key)) return;
     const id = await createLookup(db, workspace).typeId(item.code);
     await api.entityTypes.setTitleAttribute({ workspace, id, title_attribute_id: null });
+  });
+  // Shown before anything can use them again; see the end for what is hidden
+  upserts('entity_types', async ({ db, api }, item, key) => {
+    const before = typesBefore.get(key)?.hidden_attributes ?? [];
+    const kept = before.filter(code => item.hidden_attributes?.includes(code) ?? true);
+    if (item.plugin !== null || kept.length === before.length) return;
+    const lookup = createLookup(db, workspace);
+    await api.entityTypes.setHiddenAttributes({
+      workspace,
+      id: await lookup.typeId(item.code),
+      hidden_attribute_ids: await lookup.attributeIds(kept)
+    });
   });
   upserts('attributes', async ({ db, api, lose }, item) => {
     const lookup = createLookup(db, workspace);
@@ -957,6 +970,17 @@ const planSteps = ({
   );
   removals('catalogs', async ({ api }, item) => {
     await api.catalogs.delete({ workspace, catalog: item.code });
+  });
+
+  // Last, once nothing requires or uses them any more, also not a family that is removed
+  upserts('entity_types', async ({ db, api }, item) => {
+    if (item.plugin !== null || item.hidden_attributes === undefined) return;
+    const lookup = createLookup(db, workspace);
+    const id = await lookup.typeId(item.code);
+    const wanted = await lookup.attributeIds(item.hidden_attributes);
+    const stored = await hiddenAttributeIdsOf(db, workspace, id);
+    if (isDeepStrictEqual(new Set(wanted), new Set(stored))) return;
+    await api.entityTypes.setHiddenAttributes({ workspace, id, hidden_attribute_ids: wanted });
   });
 
   return steps;

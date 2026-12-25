@@ -59,6 +59,9 @@ export class PostgresTranslationsDatabase
         JOIN attribute a ON a.workspace_id = ${workspaceId} AND a.id = s.attribute_id
         WHERE e.status <> 'archived' AND NOT a.archived AND a.localizable
           AND a.type IN ('text', 'rich_text')
+          AND NOT EXISTS (SELECT 1 FROM entity_type_hidden_attribute ha
+            WHERE ha.workspace_id = e.workspace_id AND ha.entity_type_id = e.entity_type_id
+              AND ha.attribute_id = s.attribute_id)
           ${scope.entityTypeId === undefined ? sql`` : sql`AND e.entity_type_id = ${scope.entityTypeId}`}
           ${
             scope.inCatalogs === undefined

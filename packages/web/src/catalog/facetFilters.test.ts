@@ -82,7 +82,11 @@ describe('facetAttributesOf', () => {
       ...overrides
     }) as unknown as Attribute;
 
-  const entityType = { id: 'type-product', base_group_ids: ['group-base'] };
+  const entityType = {
+    id: 'type-product',
+    base_group_ids: ['group-base'],
+    hidden_attribute_ids: []
+  };
   const families = [
     { id: 'family-clothing', group_ids: ['group-apparel'] },
     { id: 'family-furniture', group_ids: ['group-dimensions'] }
@@ -103,6 +107,13 @@ describe('facetAttributesOf', () => {
     );
 
     expect(result.map(a => a.id)).toEqual(['launch_date', 'color', 'width']);
+    expect(
+      facetAttributesOf(
+        [baseAttr, apparelAttr],
+        { ...entityType, hidden_attribute_ids: ['color'] },
+        families
+      )
+    ).toEqual([baseAttr]);
   });
 
   it('narrows to the groups of the selected families when familyIds are given', () => {

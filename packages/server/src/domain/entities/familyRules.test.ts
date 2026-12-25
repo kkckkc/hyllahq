@@ -16,7 +16,7 @@ describe('effectiveAttributeIds', () => {
   ];
 
   it('combines base and family groups and de-duplicates shared attributes', () => {
-    expect(effectiveAttributeIds(['base'], ['seo', 'care'], memberships)).toEqual([
+    expect(effectiveAttributeIds(['base'], ['seo', 'care'], memberships, [])).toEqual([
       'name',
       'title',
       'wash'
@@ -24,7 +24,11 @@ describe('effectiveAttributeIds', () => {
   });
 
   it('always includes the base groups', () => {
-    expect(effectiveAttributeIds(['base'], [], memberships)).toEqual(['name']);
+    expect(effectiveAttributeIds(['base'], [], memberships, [])).toEqual(['name']);
+  });
+
+  it('leaves out hidden attributes, whichever group they come from', () => {
+    expect(effectiveAttributeIds(['base'], ['seo'], memberships, ['name'])).toEqual(['title']);
   });
 });
 

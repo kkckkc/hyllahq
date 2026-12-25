@@ -283,6 +283,11 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
        LEFT JOIN channel ch ON ch.workspace_id = v.workspace_id AND ch.code = v.channel
        WHERE v.workspace_id = ? AND v.entity_id = ? AND v.state = 'active'
          AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM entity he
+      JOIN entity_type_hidden_attribute ha ON ha.workspace_id = he.workspace_id
+        AND ha.entity_type_id = he.entity_type_id
+      WHERE he.workspace_id = v.workspace_id AND he.id = v.entity_id
+        AND ha.attribute_id = v.attribute_id)
          AND EXISTS (SELECT 1 FROM value_change c CROSS JOIN change_set s
            WHERE c.entity_id IN (SELECT value FROM json_each(?))
              AND c.attribute_id = v.attribute_id AND c.locale = v.source_locale

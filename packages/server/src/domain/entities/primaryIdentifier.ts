@@ -2,6 +2,7 @@ import { canBePrimaryIdentifier, type PrimaryIdentifier } from '@hyllahq/api-typ
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
+import { requireNotHidden } from './attributeSets';
 import { appliesToType } from './entityListValues';
 
 /** The primary identifier of an entity type, or null when its records are shown by id. */
@@ -39,6 +40,7 @@ export const requireUsableIdentifier = async (
         'The primary identifier must be a text attribute that refuses duplicate values, has no locales or channels and applies to the whole entity type'
     });
   }
+  await requireNotHidden(tx, workspace, entityTypeId, identifier.attribute_id);
 };
 
 /** Why an attribute that identifies the records of an entity type cannot change like this. */

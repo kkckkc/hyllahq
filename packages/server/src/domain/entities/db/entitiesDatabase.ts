@@ -39,6 +39,9 @@ export type PrimaryIdentifierDb = { entity_type_id: string; identifier: PrimaryI
 /** The attribute that names the records of an entity type; types without a choice have none. */
 export type TitleAttributeDb = { entity_type_id: string; attribute_id: string };
 
+/** An attribute that the records of an entity type do not have, whichever group it is in. */
+export type HiddenAttributeDb = { entity_type_id: string; attribute_id: string };
+
 export type FamilyDb = {
   id: string;
   workspace_id: string;
@@ -319,6 +322,14 @@ export type EntitiesDatabase = {
     workspaceId: string,
     entityTypeId: string,
     attributeId: string | null
+  ): Promise<void>;
+
+  listHiddenAttributes(workspaceId: string): Promise<HiddenAttributeDb[]>;
+  /** Replaces the hidden attributes. Unknown attributes throw a `foreign` DatabaseError. */
+  setHiddenAttributes(
+    workspaceId: string,
+    entityTypeId: string,
+    attributeIds: readonly string[]
   ): Promise<void>;
 
   listFamilies(workspaceId: string, entityTypeId?: string): Promise<FamilyDb[]>;

@@ -126,6 +126,9 @@ export const pruneModel = (document: ModelDocument, needs: ModelNeeds): ModelDoc
         ...(item.asset_roles && {
           asset_roles: item.asset_roles.filter(({ role }) => roles.has(role))
         }),
+        ...(item.hidden_attributes && {
+          hidden_attributes: item.hidden_attributes.filter(code => attributes.has(code))
+        }),
         requirements: []
       })),
     families: familyItems

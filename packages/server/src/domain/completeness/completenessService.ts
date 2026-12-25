@@ -3,7 +3,8 @@ import { isDeferred } from '../../utils/deferredRefresh';
 import type { DatabaseAdapter } from '../../db/database';
 import { loadChannelDelivery } from '../assets/channelAssetService';
 import { resolveAssets } from '../assets/resolveAssets';
-import { effectiveAttributeIds, effectiveRequirements } from '../entities/familyRules';
+import { attributeIdsOf, loadAttributeSetModel } from '../entities/attributeSets';
+import { effectiveRequirements } from '../entities/familyRules';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { markQualityStale } from '../quality/markStale';
 import { markReadinessStale } from '../readiness/markStale';
@@ -31,9 +32,7 @@ export type CompletenessContext = Awaited<ReturnType<typeof loadCompletenessCont
 
 export const loadCompletenessContext = async (db: DatabaseAdapter, workspaceId: string) => {
   const [
-    typeLinks,
-    familyLinks,
-    memberships,
+    attributeSets,
     requirements,
     documentRequirements,
     attributes,
@@ -42,9 +41,7 @@ export const loadCompletenessContext = async (db: DatabaseAdapter, workspaceId: 
     roles,
     assetConfigs
   ] = await Promise.all([
-    db.entities.listEntityTypeGroups(workspaceId),
-    db.entities.listFamilyGroups(workspaceId),
-    db.attributes.listMemberships(workspaceId),
+    loadAttributeSetModel(db, workspaceId),
     db.requirements.listRequirements(workspaceId),
     db.requirements.listDocumentRequirements(workspaceId),
     db.attributes.listAttributes(workspaceId, false),
@@ -54,9 +51,7 @@ export const loadCompletenessContext = async (db: DatabaseAdapter, workspaceId: 
     db.assetDelivery.listChannelConfigs(workspaceId)
   ]);
   return {
-    typeLinks,
-    familyLinks,
-    memberships,
+    ...attributeSets,
     requirements,
     documentRequirements,
     attributes: new Map(attributes.map(attribute => [attribute.id, attribute])),
@@ -87,15 +82,7 @@ export type RequiredCell = {
 
 /** The values an entity must have, by channel and locale, as its type and family require them. */
 export const requiredCells = (context: CompletenessContext, entity: EntityDb): RequiredCell[] => {
-  const own = (links: { owner_id: string; group_id: string }[], id: string) =>
-    links.filter(link => link.owner_id === id).map(link => link.group_id);
-  const inSet = new Set(
-    effectiveAttributeIds(
-      own(context.typeLinks, entity.entity_type_id),
-      own(context.familyLinks, entity.family_id),
-      context.memberships
-    )
-  );
+  const inSet = new Set(attributeIdsOf(context, entity.entity_type_id, entity.family_id));
   const requirements = effectiveRequirements(
     context.requirements.filter(
       r => r.owner_kind === 'entity_type' && r.owner_id === entity.entity_type_id

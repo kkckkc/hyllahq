@@ -113,6 +113,10 @@ export const additiveModel = (
     familyKey
   ).filter(family => types.has(family.entity_type));
   const families = new Set([...(current.families ?? []), ...newFamilies].map(familyKey));
+  /** The attributes a type hides here, which nothing published may use. */
+  const hiddenHere = new Map(
+    (current.entity_types ?? []).map(type => [type.code, new Set(type.hidden_attributes)])
+  );
   const newDefinitions = missingFrom(
     current.variant_definitions ?? [],
     published.variant_definitions ?? [],
@@ -121,7 +125,11 @@ export const additiveModel = (
   ).filter(
     item =>
       families.has(`${item.entity_type}/${item.family}`) &&
-      item.levels.every(level => level.axes.every(code => attributes.has(code)))
+      item.levels.every(level =>
+        level.axes.every(
+          code => attributes.has(code) && !hiddenHere.get(item.entity_type)?.has(code)
+        )
+      )
   );
 
   const scopeOf = (scope: ModelItem<'attributes'>['scope']) =>
@@ -277,7 +285,9 @@ export const additiveModel = (
         ...item,
         levels: item.levels.map(level => ({
           ...level,
-          attributes: known(level.attributes, attributes)
+          attributes: known(level.attributes, attributes).filter(
+            code => !hiddenHere.get(item.entity_type)?.has(code)
+          )
         }))
       }))
     ]
@@ -294,7 +304,38 @@ export const additiveModel = (
   // A new type is identified and named as published only when the attribute here can do so
   const attributesHere = keyed(document, 'attributes');
   const newTypeCodes = new Set(newTypes.map(codeOf));
-  document.entity_types = document.entity_types?.map(type => {
+  const attributesBefore = keyed(current, 'attributes');
+  const typesBefore = keyed(current, 'entity_types');
+  const inGroups = (
+    attribute: ModelItem<'attributes'> | undefined,
+    codes: readonly string[]
+  ): boolean => attribute?.groups.some(code => codes.includes(code)) ?? false;
+  /**
+   * What a type hides, with what upstream hides of the attributes it gains. One the type already
+   * had stays as it is here, as records may use it.
+   */
+  const withHidden = (type: ModelItem<'entity_types'>): ModelItem<'entity_types'> => {
+    if (type.plugin !== null) return type;
+    const groupsBefore = [
+      ...(typesBefore.get(type.code)?.base_groups ?? []),
+      ...(current.families ?? [])
+        .filter(family => family.entity_type === type.code)
+        .flatMap(family => family.groups)
+    ];
+    const mine = typesBefore.get(type.code)?.hidden_attributes ?? [];
+    const gained = (theirs.types.get(type.code)?.hidden_attributes ?? []).filter(
+      code =>
+        !mine.includes(code) &&
+        !inGroups(attributesBefore.get(code), groupsBefore) &&
+        inGroups(attributesHere.get(code), type.base_groups)
+    );
+    if (gained.length > 0) return { ...type, hidden_attributes: [...mine, ...gained] };
+    // A new type is as published, but for attributes that are not in its groups here
+    return newTypeCodes.has(type.code) && type.hidden_attributes
+      ? { ...type, hidden_attributes: [] }
+      : type;
+  };
+  document.entity_types = document.entity_types?.map(withHidden).map(type => {
     if (!newTypeCodes.has(type.code)) return type;
     const usable = (code: string, canBe: (attribute: ModelItem<'attributes'>) => boolean) => {
       const attribute = attributesHere.get(code);

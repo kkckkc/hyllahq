@@ -3,17 +3,20 @@ export type RequirementLike = { channel: string; attribute_id: string };
 
 /**
  * The attributes of a family: its base groups plus its own groups, de-duplicated, since an
- * attribute can be in several groups. The order follows the group order, then membership order.
+ * attribute can be in several groups. Those the entity type hides are left out, whichever group
+ * they come from. The order follows the group order, then membership order.
  */
 export const effectiveAttributeIds = (
   baseGroupIds: string[],
   familyGroupIds: string[],
-  memberships: MembershipLike[]
+  memberships: MembershipLike[],
+  hiddenIds: readonly string[]
 ) => {
+  const hidden = new Set(hiddenIds);
   const groups = new Set([...baseGroupIds, ...familyGroupIds]);
   const seen = new Set<string>();
   for (const { attribute_id, group_id } of memberships) {
-    if (groups.has(group_id)) seen.add(attribute_id);
+    if (groups.has(group_id) && !hidden.has(attribute_id)) seen.add(attribute_id);
   }
   return [...seen];
 };

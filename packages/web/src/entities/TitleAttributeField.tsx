@@ -16,6 +16,7 @@ const keyOf = (attributeId: string | null) =>
 export const TitleAttributeField = ({
   entityType,
   value,
+  hiddenIds,
   disabled,
   editable,
   onChange
@@ -23,6 +24,8 @@ export const TitleAttributeField = ({
   entityType: EntityType;
   /** The attribute chosen, or null for an automatic title */
   value: string | null;
+  /** The attributes the draft of the type hides */
+  hiddenIds: readonly string[];
   disabled: boolean;
   editable: boolean;
   onChange: (attributeId: string | null) => void;
@@ -38,6 +41,7 @@ export const TitleAttributeField = ({
         // A choice that a plugin made unusable stays visible
         chosen === attribute.id ||
         (canBeTitleAttribute(attribute) &&
+          !hiddenIds.includes(attribute.id) &&
           (attribute.scope.kind === 'global' ||
             attribute.scope.kind === 'plugin' ||
             (attribute.scope.kind === 'entity_type' && attribute.scope.id === entityType.id)))

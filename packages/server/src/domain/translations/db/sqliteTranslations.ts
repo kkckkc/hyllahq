@@ -76,7 +76,10 @@ const workTable = (workspaceId: string, scope: TranslationScope) => {
       JOIN entity e ON e.workspace_id = ? AND e.id = s.entity_id
       JOIN attribute a ON a.workspace_id = ? AND a.id = s.attribute_id
       WHERE e.status <> 'archived' AND a.archived = 0 AND a.localizable = 1
-        AND a.type IN ('text', 'rich_text')${conditions.map(condition => ` AND ${condition}`).join('')}
+        AND a.type IN ('text', 'rich_text')
+        AND NOT EXISTS (SELECT 1 FROM entity_type_hidden_attribute ha
+          WHERE ha.workspace_id = e.workspace_id AND ha.entity_type_id = e.entity_type_id
+            AND ha.attribute_id = s.attribute_id)${conditions.map(condition => ` AND ${condition}`).join('')}
     )`;
   const { locale, sourceLocale } = scope;
   return {

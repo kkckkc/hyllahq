@@ -26,6 +26,7 @@ export const PrimaryIdentifierField = ({
   entityType,
   value,
   identifierTypes,
+  hiddenIds,
   disabled,
   editable,
   onChange
@@ -34,6 +35,8 @@ export const PrimaryIdentifierField = ({
   value: PrimaryIdentifier | null;
   /** The identifier types of the draft, which can include some not saved yet */
   identifierTypes: readonly IdentifierType[];
+  /** The attributes the draft of the type hides */
+  hiddenIds: readonly string[];
   disabled: boolean;
   editable: boolean;
   onChange: (identifier: PrimaryIdentifier | null) => void;
@@ -50,6 +53,7 @@ export const PrimaryIdentifierField = ({
           // A choice that a plugin made unusable stays visible
           (chosen?.kind === 'attribute' && chosen.attribute_id === attribute.id) ||
           (canBePrimaryIdentifier(attribute) &&
+            !hiddenIds.includes(attribute.id) &&
             (attribute.scope.kind === 'global' ||
               attribute.scope.kind === 'plugin' ||
               (attribute.scope.kind === 'entity_type' && attribute.scope.id === entityType.id)))
