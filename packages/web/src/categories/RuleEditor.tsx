@@ -11,7 +11,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef } from 'react';
 import { flushSync } from 'react-dom';
-import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
+import { attributesQuery } from '../attributes/attributeQueries';
 import { facetAttributesOf } from '../catalog/FacetPanel';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../channels/channelQueries';
@@ -37,55 +37,13 @@ import styles from './RuleEditor.module.css';
 import { RuleRow, rowLabel } from './RuleRow';
 import { useRulePreview } from './useRulePreview';
 
-/** How many of the matches are listed below the rules. */
-const SHOWN_MATCHES = 10;
-
-/** The rule in words, how many records match, and some of them. */
-const Preview = ({
-  preview,
-  words
-}: Pick<ReturnType<typeof useRulePreview>, 'preview' | 'words'>) => {
-  const shown = preview.data?.sample.slice(0, SHOWN_MATCHES) ?? [];
-  return (
-    <>
-      <p className={styles.muted}>{words.join(' · ')}</p>
-      {preview.data && (
-        <p className={styles.muted} role="status">
-          {t('categories.ruleMatches', { count: preview.data.total })}
-        </p>
-      )}
-      {preview.data && shown.length > 0 && (
-        <>
-          <p className={styles.muted}>{t('categories.ruleMatchesSample')}</p>
-          <ul className={styles.sample}>
-            {shown.map(item => (
-              <li key={item.id}>
-                {item.title ?? item.id} <span className={styles.muted}>{item.family_label}</span>
-              </li>
-            ))}
-          </ul>
-          {preview.data.total > shown.length && (
-            <p className={styles.muted}>
-              {t('categories.ruleMoreMatches', { count: preview.data.total - shown.length })}
-            </p>
-          )}
-        </>
-      )}
-      {preview.error && <p role="alert">{errorMessage(preview.error)}</p>}
-    </>
-  );
-};
-
 /** The rule of a smart category: what it includes, a row per rule, and a menu to add one. */
 export const RuleEditor = ({
   draft,
-  onChange,
-  showPreview = true
+  onChange
 }: {
   draft: RuleDraft;
   onChange: (draft: RuleDraft) => void;
-  /** Whether the words and matches are shown below the rules, rather than where the caller shows them */
-  showPreview?: boolean;
 }) => {
   const workspace = useWorkspaceId();
   const hintId = useId();
@@ -102,7 +60,7 @@ export const RuleEditor = ({
   const catalogs = useQuery(catalogsQuery(workspace)).data ?? [];
   const channels = useQuery(channelsQuery(workspace)).data ?? [];
   const locales = useQuery(localesQuery(workspace)).data ?? [];
-  const { preview, words, counts } = useRulePreview(draft);
+  const { counts } = useRulePreview(draft);
 
   const type = types.find(candidate => candidate.id === draft.entityTypeId);
   const variants = draft.appliesTo === 'variants';
@@ -262,7 +220,6 @@ export const RuleEditor = ({
           )}
         </MenuContent>
       </Menu>
-      {showPreview && <Preview preview={preview} words={words} />}
     </>
   );
 };

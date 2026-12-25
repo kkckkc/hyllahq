@@ -50,7 +50,6 @@ export const categories = {
   ruleChoose: 'Choose…',
   ruleIdentifierLabel: 'Identifier',
   ruleUnknownAttribute: 'Unknown attribute',
-  ruleMatchesSample: 'For example:',
   ruleMoreMatches: 'and {{count, num}} more',
   ruleRecordType: 'Record type',
   ruleFamiliesLabel: 'Families',
@@ -63,7 +62,6 @@ export const categories = {
   ruleSignalWholeChannel: 'the whole channel',
   ruleMatches_one: '{{count}} record matches now',
   ruleMatches_other: '{{count}} records match now',
-  smartByCriteria: 'Smart category: its records follow search criteria',
   criteriaOf: 'Criteria of {{category}}',
   editCriteria: 'Edit criteria',
   makeSmart: 'Make smart',
@@ -162,6 +160,9 @@ export const categories = {
     '{{count, num}} are drafts. They show in the category straight away, but are left out of channel releases until they are active.',
   membershipUpdates:
     'Membership updates on its own: a record joins as soon as it matches and leaves when it stops. To add one by hand, use the category page after creating.',
+  membershipUpdatesExisting:
+    'Membership updates on its own: a record joins as soon as it matches and leaves when it stops. To add one by hand, use the category page.',
+  manualHolds: 'A manual category holds only the products you add to it.',
   manualStartCount: 'products to start with',
   manualEmpty: 'A manual category is empty until you add products to it.',
   rulesChangeLater: 'You can change the rules later. Records move in and out as soon as you save.',

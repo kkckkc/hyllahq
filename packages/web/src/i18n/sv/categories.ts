@@ -54,7 +54,6 @@ export const categories: Translation<typeof en.categories> = {
   ruleChoose: 'Välj…',
   ruleIdentifierLabel: 'Identifierare',
   ruleUnknownAttribute: 'Okänt attribut',
-  ruleMatchesSample: 'Till exempel:',
   ruleMoreMatches: 'och {{count, num}} till',
   ruleRecordType: 'Posttyp',
   ruleFamiliesLabel: 'Familjer',
@@ -67,7 +66,6 @@ export const categories: Translation<typeof en.categories> = {
   ruleSignalWholeChannel: 'hela kanalen',
   ruleMatches_one: '{{count}} post matchar just nu',
   ruleMatches_other: '{{count}} poster matchar just nu',
-  smartByCriteria: 'Smart kategori: dess poster följer sökkriterier',
   criteriaOf: 'Kriterier för {{category}}',
   editCriteria: 'Redigera kriterier',
   makeSmart: 'Gör smart',
@@ -166,6 +164,9 @@ export const categories: Translation<typeof en.categories> = {
     '{{count, num}} är utkast. De syns i kategorin direkt, men kommer inte med i kanalernas releaser förrän de är aktiva.',
   membershipUpdates:
     'Innehållet uppdateras av sig själv: en post kommer med så snart den matchar och försvinner när den slutar. Lägg till en för hand från kategorisidan efter att den skapats.',
+  membershipUpdatesExisting:
+    'Innehållet uppdateras av sig själv: en post kommer med så snart den matchar och försvinner när den slutar. Lägg till en för hand från kategorisidan.',
+  manualHolds: 'En manuell kategori innehåller bara de produkter du lägger till i den.',
   manualStartCount: 'produkter från början',
   manualEmpty: 'En manuell kategori är tom tills du lägger till produkter i den.',
   rulesChangeLater: 'Du kan ändra reglerna senare. Poster flyttas in och ut så snart du sparar.',

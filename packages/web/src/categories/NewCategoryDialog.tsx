@@ -1,10 +1,8 @@
 import type { Category } from '@hyllahq/api-types/categoriesContract';
-import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import {
   Dialog,
   DialogActions,
   DialogBody,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogForm,
@@ -12,16 +10,11 @@ import {
   DialogTitle
 } from '@hyllahq/components/Dialog';
 import { DialogCancel, DialogConfirm, DialogSecondary } from '@hyllahq/components/DialogButtons';
-import { CloseIcon } from '@hyllahq/components/icons';
-import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { type FormEvent, useId, useState } from 'react';
-import dialogStyles from '../attributes/AttributeDialog.module.css';
+import { type FormEvent, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
-import { shownIdentifier } from '../catalog/shownIdentifier';
-import { statusLabel } from '../catalog/statusLabel';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
@@ -29,76 +22,19 @@ import { useCodeDraft } from '../lib/CodeField';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ancestorIds, flattenTree } from './categoryTreeDraft';
 import { categoryMembersQuery, categoryTreesQuery } from './categoryQueries';
-import styles from './NewCategoryDialog.module.css';
+import styles from './CategoryDialog.module.css';
+import {
+  CategoryDialogHeader,
+  CodeLine,
+  DialogField,
+  FormError,
+  ParentField
+} from './CategoryDialogParts';
+import { type Kind, KindPicker } from './KindPicker';
 import { newRuleDraft, type RuleDraft, ruleOf } from './ruleDraft';
 import { RuleEditor } from './RuleEditor';
+import { RuleMatches } from './RuleMatches';
 import { useSave } from './useCategorySave';
-import { useRulePreview } from './useRulePreview';
-
-type Kind = 'manual' | 'smart';
-
-/** What is found of the records the criteria match now: how many, by status, and some of them. */
-const Matches = ({ draft }: { draft: RuleDraft }) => {
-  const { preview, words } = useRulePreview(draft);
-  if (preview.error) return <p role="alert">{errorMessage(preview.error)}</p>;
-  if (!preview.data) return <p className={styles.muted}>{t('common.loading')}</p>;
-  const { total, status_counts: counts, sample } = preview.data;
-  const statuses = entityStatuses.filter(status => counts[status] > 0);
-  return (
-    <>
-      <div>
-        <div className={styles.count}>
-          <span className={styles.number}>{format().number(total)}</span>
-          <span role="status">{t('categories.matchesNow', { count: total })}</span>
-        </div>
-      </div>
-      {statuses.length > 0 && (
-        <ul className={styles.statuses} aria-label={t('common.status')}>
-          {statuses.map(status => (
-            <li key={status} className={styles.status}>
-              <span className={styles.statusDot} data-status={status} aria-hidden="true" />
-              {statusLabel(status)} <strong>{format().number(counts[status])}</strong>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className={styles.muted}>{t('categories.matchesOn', { criteria: words.join(' · ') })}</p>
-      {sample.length > 0 && (
-        <section
-          className={styles.sampleScroll}
-          aria-label={t('categories.matchingRecords')}
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: lets the keyboard scroll the list
-          tabIndex={0}
-        >
-          <ul className={styles.sample}>
-            {sample.map(item => {
-              const name = item.title ?? item.id;
-              const identifier = shownIdentifier(item, name);
-              return (
-                <li key={item.id}>
-                  <span className={styles.record}>{name}</span>
-                  <span className={styles.details}>
-                    {identifier !== name && <span className={styles.mono}>{identifier}</span>}
-                    <span className={styles.muted}>{item.family_label}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-      {total > sample.length && (
-        <p className={styles.muted}>
-          {t('categories.ruleMoreMatches', { count: total - sample.length })}
-        </p>
-      )}
-      <div className={styles.notes}>
-        {counts.draft > 0 && <p>{t('categories.matchesDrafts', { count: counts.draft })}</p>}
-        <p className={styles.muted}>{t('categories.membershipUpdates')}</p>
-      </div>
-    </>
-  );
-};
 
 /** How many records a smart category holds, read as its page does. */
 const Holds = ({ category }: { category: Category }) => {
@@ -205,13 +141,10 @@ const NewCategoryForm = ({
   onCreated
 }: NewCategoryProps & { onCreated: (category: Category) => void }) => {
   const workspace = useWorkspaceId();
-  const nameId = useId();
-  const parentField = useId();
   const trees = useQuery(categoryTreesQuery(workspace)).data ?? [];
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
   const [label, setLabel] = useState('');
   const [parent, setParent] = useState(parentId ?? '');
-  const [editingCode, setEditingCode] = useState(false);
   const { code, setCode } = useCodeDraft(label);
   const [kind, setKind] = useState<Kind>('manual');
   const [changed, setDraft] = useState<RuleDraft | null>(null);
@@ -244,145 +177,56 @@ const NewCategoryForm = ({
     save.mutate();
   };
 
-  const kinds: { kind: Kind; title: string; text: string }[] = [
-    { kind: 'manual', title: t('categories.kindManual'), text: t('categories.kindManualText') },
-    { kind: 'smart', title: t('categories.kindSmart'), text: t('categories.kindSmartText') }
-  ];
-
   return (
     <>
-      <DialogHeader>
-        <div className={styles.head}>
-          <div>
-            <DialogTitle>{t('categories.newCategory')}</DialogTitle>
-            <DialogDescription>
-              {t('categories.newCategoryIn', {
-                tree: trees.find(tree => tree.code === treeCode)?.label ?? treeCode
-              })}
-            </DialogDescription>
-          </div>
-          <DialogClose
-            render={
-              <Button variant="ghost" tone="neutral" size="sm" aria-label={t('common.close')} />
-            }
-          >
-            <CloseIcon />
-          </DialogClose>
-        </div>
-      </DialogHeader>
+      <CategoryDialogHeader
+        title={t('categories.newCategory')}
+        description={t('categories.newCategoryIn', {
+          tree: trees.find(tree => tree.code === treeCode)?.label ?? treeCode
+        })}
+      />
       <DialogForm onSubmit={submit}>
         <DialogBody className={styles.split}>
           <div className={styles.setup}>
             <div className={styles.basics}>
-              <div className={styles.field}>
-                <label htmlFor={nameId} className={styles.label}>
-                  {t('common.name')}
-                </label>
-                <Input
-                  id={nameId}
-                  autoFocus
-                  required
-                  value={label}
-                  placeholder={t('categories.namePlaceholder')}
-                  onChange={event => setLabel(event.target.value)}
-                />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor={parentField} className={styles.label}>
-                  {t('categories.parent')}
-                </label>
-                <select
-                  id={parentField}
-                  className={styles.select}
-                  value={parent}
-                  onChange={event => setParent(event.target.value)}
-                >
-                  <option value="">{t('categories.topLevel')}</option>
-                  {parentOptions.map(({ category: option, depth }) => (
-                    <option key={option.id} value={option.id}>
-                      {'  '.repeat(depth)}
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <DialogField label={t('common.name')}>
+                {id => (
+                  <Input
+                    id={id}
+                    autoFocus
+                    required
+                    value={label}
+                    placeholder={t('categories.namePlaceholder')}
+                    onChange={event => setLabel(event.target.value)}
+                  />
+                )}
+              </DialogField>
+              <ParentField value={parent} options={parentOptions} onChange={setParent} />
             </div>
             <div className={styles.identity}>
-              <div className={styles.codeLine}>
-                <span className={styles.muted}>{t('common.code')}</span>
-                {editingCode ? (
-                  <Input
-                    required
-                    className={styles.codeInput}
-                    aria-label={t('common.code')}
-                    pattern="[a-z][a-z0-9_]*"
-                    maxLength={64}
-                    value={code}
-                    onChange={event => setCode(event.target.value)}
-                  />
-                ) : (
-                  <>
-                    <span className={styles.mono}>{code}</span>
-                    <button
-                      type="button"
-                      className={styles.link}
-                      onClick={() => setEditingCode(true)}
-                    >
-                      {t('common.edit')}
-                    </button>
-                  </>
-                )}
-                <span className={styles.muted}>· {t('categories.codeUsedBy')}</span>
-              </div>
+              <CodeLine code={code} locked={false} onChange={setCode} />
               <div className={styles.muted}>
                 {t('categories.pathLabel')}: <span className={styles.path}>{path}</span>
               </div>
             </div>
 
-            <div className={styles.field}>
-              <span className={styles.label}>{t('categories.howProductsGetIn')}</span>
-              <div
-                role="radiogroup"
-                aria-label={t('categories.categoryType')}
-                className={styles.kinds}
-              >
-                {kinds.map(option => (
-                  // biome-ignore lint/a11y/useSemanticElements: a card with a title and text takes the place of a radio button
-                  <button
-                    key={option.kind}
-                    type="button"
-                    role="radio"
-                    aria-checked={kind === option.kind}
-                    className={styles.kind}
-                    onClick={() => setKind(option.kind)}
-                  >
-                    <span className={styles.dot} aria-hidden="true" />
-                    <span className={styles.kindText}>
-                      <span className={styles.kindTitle}>{option.title}</span>
-                      <span className={styles.muted}>{option.text}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <KindPicker kind={kind} onChange={setKind} />
 
             {smart ? (
               <section aria-label={t('categories.rulesHeading')} className={styles.rules}>
-                <RuleEditor draft={draft} onChange={setDraft} showPreview={false} />
+                <RuleEditor draft={draft} onChange={setDraft} />
               </section>
             ) : (
               <p className={styles.hint}>{t('categories.manualAfterCreate')}</p>
             )}
-            {error !== null && (
-              <p className={dialogStyles.error} role="alert">
-                {errorMessage(error)}
-              </p>
-            )}
+            <FormError error={error} />
           </div>
 
           <section aria-label={t('categories.matchingProducts')} className={styles.preview}>
             {smart ? (
-              draft.entityTypeId !== '' && <Matches draft={draft} />
+              draft.entityTypeId !== '' && (
+                <RuleMatches draft={draft} note={t('categories.membershipUpdates')} />
+              )
             ) : (
               <div className={styles.empty}>
                 <span className={styles.number}>0</span>

@@ -5,16 +5,13 @@ import {
   DialogActions,
   DialogBody,
   DialogContent,
-  DialogDescription,
-  DialogForm,
-  DialogHeader,
-  DialogTitle
+  DialogForm
 } from '@hyllahq/components/Dialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { type FormEvent, useState } from 'react';
-import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
+import dialogStyles from './CategoryDialog.module.css';
+import { CategoryDialogHeader, FormError } from './CategoryDialogParts';
 import { pathText } from './categoryPath';
 import { CategoryPicker } from './CategoryPicker';
 import styles from './MappingDialog.module.css';
@@ -66,19 +63,16 @@ export const MappingDialog = ({
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
+        <CategoryDialogHeader title={title} description={description} />
         <DialogForm onSubmit={submit}>
-          <DialogBody>
+          <DialogBody className={dialogStyles.body}>
             {inheritedFrom && places.length === 0 && (
-              <p className={styles.muted}>
+              <p className={dialogStyles.muted}>
                 {t('categories.inheritedFrom', { category: pathText(inheritedFrom.path) })}
               </p>
             )}
             {places.length === 0 ? (
-              <p className={styles.muted}>{t('categories.notMapped')}</p>
+              <p className={dialogStyles.muted}>{t('categories.notMapped')}</p>
             ) : (
               <ul className={styles.places}>
                 {places.map(place => (
@@ -103,15 +97,12 @@ export const MappingDialog = ({
               </ul>
             )}
             <CategoryPicker
+              autoFocus
               tree={tree}
               label={t('categories.mapTo', { tree: treeLabel })}
               onPick={add}
             />
-            {error !== null && error !== undefined && (
-              <p className={dialogStyles.error} role="alert">
-                {errorMessage(error)}
-              </p>
-            )}
+            <FormError error={error} />
           </DialogBody>
           <DialogActions>
             <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>

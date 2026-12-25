@@ -8,6 +8,7 @@ import {
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
+import styles from './ConfirmDialog.module.css';
 
 /** Asks before something is done, and shows why it failed when the server refuses. */
 export const ConfirmDialog = ({
@@ -36,10 +37,12 @@ export const ConfirmDialog = ({
   <AlertDialog open={open} onOpenChange={next => !next && onClose()}>
     <AlertDialogContent>
       <AlertDialogTitle>{title}</AlertDialogTitle>
-      <AlertDialogDescription>
-        {description}
-        {error && <> {error}</>}
-      </AlertDialogDescription>
+      <AlertDialogDescription>{description}</AlertDialogDescription>
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
       <AlertDialogActions>
         <AlertDialogClose render={<DialogCancel />}>{t('common.cancel')}</AlertDialogClose>
         <DialogConfirm destructive={destructive} disabled={pending} onClick={onConfirm}>
