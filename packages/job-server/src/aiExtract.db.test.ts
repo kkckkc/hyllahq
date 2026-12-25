@@ -16,6 +16,7 @@ import type { AnyJobDefinition } from '@hyllahq/server/domain/jobs/jobDefinition
 import { createMemoryStorage } from '@hyllahq/server/storage/memoryStorage';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createJobServer } from './worker';
+import { everyDefaultAssetRole } from '@hyllahq/server/domain/assets/defaultAssetRoles';
 
 const config = loadServerConfig({
   JWT_SECRET: 'x'.repeat(32),
@@ -171,7 +172,11 @@ beforeEach(async () => {
     .join('; ');
   typeId = (
     await json<{ id: string }>(
-      call('POST', `${base}/entity-types`, { code: 'product', label: 'Product', asset_roles: null })
+      call('POST', `${base}/entity-types`, {
+        code: 'product',
+        label: 'Product',
+        asset_roles: everyDefaultAssetRole()
+      })
     )
   ).id;
   const group = randomUUID();

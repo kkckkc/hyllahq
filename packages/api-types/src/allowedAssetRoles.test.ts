@@ -8,8 +8,7 @@ const roles: { code: string; kinds: AssetKind[] }[] = [
 ];
 
 describe('narrowRoles', () => {
-  it('allows every role for null and none for an empty list', () => {
-    expect(narrowRoles(roles, null)).toEqual(roles);
+  it('allows no role for an empty list', () => {
     expect(narrowRoles(roles, [])).toEqual([]);
   });
 

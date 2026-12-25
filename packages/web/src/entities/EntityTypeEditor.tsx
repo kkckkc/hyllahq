@@ -1,29 +1,42 @@
 import { t } from '../i18n/i18n';
+import type { QualityCriterion } from '@hyllahq/api-types/qualityContract';
 import { narrowRoles, type TypeAssetRoles } from '@hyllahq/api-types/allowedAssetRoles';
 import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
 import type { DocumentRequirement, Requirement } from '@hyllahq/api-types/requirementsContract';
-import { Checkbox } from '@hyllahq/components/Checkbox';
+import { Field, FieldLabel } from '@hyllahq/components/Field';
+import { Input } from '@hyllahq/components/Input';
+import { Switch } from '@hyllahq/components/Switch';
 import { Button } from '@hyllahq/components/Button';
+import { Tab, Tabs, TabsList, TabsPanel } from '@hyllahq/components/Tabs';
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { assetRolesQuery } from '../assets/entityAssetQueries';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CriteriaEditor } from '../quality/CriteriaEditor';
+import { criteriaChanged, criteriaChanges } from '../quality/criteriaDraft';
+import { criteriaQuery } from '../quality/qualityQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { AddAttributesDialog } from './AddAttributesDialog';
 import { AssetRolesEditor } from './AssetRolesEditor';
 import { DisallowedAssetLinks } from './DisallowedAssetLinks';
-import { EditableTitle } from './EditableTitle';
 import { EntityTypeIconField } from './EntityTypeIconField';
 import { DocumentRequirementsEditor } from './DocumentRequirementsEditor';
+import type { PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
 import { documentsChanged, hasRequirement } from './entityTypeDraft';
 import {
+  identifierTypeChanges,
+  identifierTypesChanged,
+  samePrimaryIdentifier,
+  type IdentifierTypeRow
+} from './identifierTypesDraft';
+import {
   channelsQuery,
+  identifierTypesQuery,
   entityTypesQuery,
   typeDocumentsQuery,
   typeRequirementsQuery
@@ -58,9 +71,12 @@ export const EntityTypeEditor = ({
   const saved = useQuery(typeRequirementsQuery(workspace, entityType.id));
   const savedDocuments = useQuery(typeDocumentsQuery(workspace, entityType.id));
   const assetRoles = useQuery(assetRolesQuery(workspace));
+  const savedIdentifierTypes = useQuery(identifierTypesQuery(workspace, entityType.id));
+  const savedCriteria = useQuery(criteriaQuery(workspace, entityType.id));
   const toasts = useToast();
   const editable = canEdit && entityType.plugin === null;
 
+  const displayId = useId();
   const [labelDraft, setLabelDraft] = useState<string | null>(null);
   const [iconDraft, setIconDraft] = useState<EntityTypeIconId | null>();
   const [groupDraft, setGroupDraft] = useState<string[] | null>(null);
@@ -68,6 +84,12 @@ export const EntityTypeEditor = ({
   const [documentDraft, setDocumentDraft] = useState<DocumentRequirement[] | null>(null);
   const [assetRolesDraft, setAssetRolesDraft] = useState<TypeAssetRoles>();
   const [categorizedDraft, setCategorizedDraft] = useState<boolean>();
+  const [identifierTypesDraft, setIdentifierTypesDraft] = useState<IdentifierTypeRow[] | null>(
+    null
+  );
+  const [titleDraft, setTitleDraft] = useState<string | null>();
+  const [primaryDraft, setPrimaryDraft] = useState<PrimaryIdentifier | null>();
+  const [criteriaDraft, setCriteriaDraft] = useState<QualityCriterion[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -86,6 +108,17 @@ export const EntityTypeEditor = ({
     documentRoles.has(role_code)
   );
 
+  const savedIdentifierRows = savedIdentifierTypes.data ?? [];
+  const identifierTypes = identifierTypesDraft ?? savedIdentifierRows;
+  const identifierTypesDirty = identifierTypesChanged(savedIdentifierRows, identifierTypesDraft);
+  const savedCriteriaList = savedCriteria.data ?? [];
+  const criteria = criteriaDraft ?? savedCriteriaList;
+  const criteriaDirty = criteriaChanged(savedCriteriaList, criteriaDraft);
+  const titleAttributeId = titleDraft === undefined ? entityType.title_attribute_id : titleDraft;
+  const titleChanged = titleAttributeId !== entityType.title_attribute_id;
+  const primaryIdentifier =
+    primaryDraft === undefined ? entityType.primary_identifier : primaryDraft;
+  const primaryChanged = !samePrimaryIdentifier(primaryIdentifier, entityType.primary_identifier);
   const savedRequirements = saved.data ?? [];
   const labelChanged = label.trim() !== '' && label !== entityType.label;
   const iconChanged = icon !== entityType.icon;
@@ -111,7 +144,11 @@ export const EntityTypeEditor = ({
     iconChanged ||
     groupsChanged ||
     requirementsChanged ||
-    documentsDirty;
+    documentsDirty ||
+    identifierTypesDirty ||
+    titleChanged ||
+    primaryChanged ||
+    criteriaDirty;
 
   const discard = () => {
     setLabelDraft(null);
@@ -119,6 +156,10 @@ export const EntityTypeEditor = ({
     setGroupDraft(null);
     setRequirementDraft(null);
     setDocumentDraft(null);
+    setIdentifierTypesDraft(null);
+    setCriteriaDraft(null);
+    setTitleDraft(undefined);
+    setPrimaryDraft(undefined);
     setAssetRolesDraft(undefined);
     setCategorizedDraft(undefined);
     setError(null);
@@ -158,6 +199,35 @@ export const EntityTypeEditor = ({
           requirements: documents
         });
       }
+      const changes = identifierTypeChanges(savedIdentifierRows, identifierTypesDraft);
+      const input = { workspace, entity_type_id: entityType.id };
+      for (const type of changes.create) await api.identifierTypes.create({ ...input, ...type });
+      for (const type of changes.update) await api.identifierTypes.update({ ...input, ...type });
+      if (titleChanged) {
+        await api.entityTypes.setTitleAttribute({
+          workspace,
+          id: entityType.id,
+          title_attribute_id: titleAttributeId
+        });
+      }
+      // After the types it can name, and before the removal of one it names no more
+      if (primaryChanged) {
+        await api.entityTypes.setPrimaryIdentifier({
+          workspace,
+          id: entityType.id,
+          primary_identifier: primaryIdentifier
+        });
+      }
+      for (const code of changes.remove) await api.identifierTypes.delete({ ...input, code });
+      const criterionChanges = criteriaChanges(savedCriteriaList, criteriaDraft);
+      for (const criterion of criterionChanges.create) {
+        await api.quality.createCriterion({ workspace, entity_type_id: entityType.id, criterion });
+      }
+      for (const { id, criterion } of criterionChanges.update) {
+        await api.quality.updateCriterion({ workspace, id, criterion });
+      }
+      for (const id of criterionChanges.remove)
+        await api.quality.deleteCriterion({ workspace, id });
     },
     onSuccess: async () => {
       await Promise.all(
@@ -165,6 +235,16 @@ export const EntityTypeEditor = ({
           queryClient.invalidateQueries({ queryKey: [key] })
         )
       );
+      // Nearly every page shows titles
+      if (titleChanged) await queryClient.invalidateQueries();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['quality', workspace] }),
+        queryClient.invalidateQueries({ queryKey: entityTypesQuery(workspace).queryKey }),
+        queryClient.invalidateQueries({ queryKey: ['entities'] }),
+        queryClient.invalidateQueries({
+          queryKey: identifierTypesQuery(workspace, entityType.id).queryKey
+        })
+      ]);
       discard();
     },
     onError: setError
@@ -173,117 +253,190 @@ export const EntityTypeEditor = ({
   const failure = error ?? saved.error;
   return (
     <div className={styles.family}>
-      <PageHeader
-        eyebrow={t('common.entityType')}
-        title={
-          <EditableTitle
-            value={label}
-            label={t('entities.nameOf', { entityType: entityType.code })}
-            editable={editable}
-            onChange={setLabelDraft}
-          />
-        }
-        subtitle={
-          <>
-            <code>{entityType.code}</code> · {entityType.plugin ?? t('entities.custom')}
-          </>
-        }
-      >
-        {dirty && (
-          <Button type="button" variant="ghost" tone="neutral" onClick={discard}>
-            {t('common.discard')}
-          </Button>
-        )}
-        {editable && (
-          <>
-            <Button type="button" variant="outline" tone="neutral" onClick={onNewFamily}>
-              {t('entities.newFamily')}
-            </Button>
-            <Button type="button" variant="outline" tone="neutral" onClick={() => setAdding(true)}>
-              {t('entities.addAttributes')}
-            </Button>
-            <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-              {t('entities.saveEntityType')}
-            </Button>
-          </>
-        )}
-      </PageHeader>
-      {entityType.plugin !== null && (
-        <p className={styles.muted}>
-          {t('entities.thisTypeComesFromThe', { plugin: entityType.plugin })}
-        </p>
-      )}
-      {entityType.warnings?.map(warning => (
-        <p key={warning} className={styles.muted}>
-          {warning}
-        </p>
-      ))}
-      <EntityTypeIconField
-        className={styles.iconField}
-        icon={icon}
-        onChange={setIconDraft}
-        disabled={!editable || save.isPending}
-      />
-      <section aria-label={t('common.categories')} className={styles.section}>
-        <Checkbox
-          checked={canBeCategorized}
-          onCheckedChange={checked => setCategorizedDraft(checked === true)}
-          disabled={!editable || save.isPending}
-        >
-          {t('entities.canBeCategorized')}
-        </Checkbox>
-        <p className={styles.muted}>{t('entities.canBeCategorizedHint')}</p>
-      </section>
-      <section aria-label={t('entities.requiredInEveryFamilyPer')} className={styles.section}>
-        <p className={styles.muted}>{t('entities.everyFamilyIncludesTheAttributes')}</p>
-        <RequirementsEditor
-          attributes={(attributes.data ?? []).filter(
-            attribute =>
-              !attribute.archived && attribute.group_ids.some(id => groupIds.includes(id))
-          )}
-          groups={groups.filter(group => groupIds.includes(group.id))}
-          channels={channels.data ?? []}
-          value={requirements}
-          editable={editable}
-          onChange={setRequirementDraft}
-        />
-      </section>
-      <section aria-label={t('common.assetRoles')} className={styles.section}>
-        <h2 className={styles.sectionTitle}>{t('common.assetRoles')}</h2>
-        <p className={styles.muted}>{t('entities.assetRolesHint')}</p>
-        <AssetRolesEditor
-          roles={assetRoles.data ?? []}
-          value={acceptedRoles}
-          editable={editable && assetRoles.data !== undefined}
-          onChange={setAssetRolesDraft}
-        />
-      </section>
-      <DisallowedAssetLinks entityTypeId={entityType.id} roles={assetRoles.data ?? []} />
-      <section aria-label={t('entities.requiredDocuments')} className={styles.section}>
-        <p className={styles.muted}>{t('entities.requiredDocumentsHint')}</p>
-        <DocumentRequirementsEditor
-          assetRoles={acceptedRoles}
-          channels={channels.data ?? []}
-          value={documents}
-          editable={editable}
-          onChange={setDocumentDraft}
-        />
-        {failure && (
-          <p className={dialogStyles.error} role="alert">
-            {errorMessage(failure)}
+      <Tabs defaultValue="general" className={styles.tabs}>
+        <section className={styles.hero}>
+          <PageHeader
+            eyebrow={t('common.entityType')}
+            title={label.trim() === '' ? entityType.label : label}
+            subtitle={
+              <>
+                <code>{entityType.code}</code> · {entityType.plugin ?? t('entities.custom')}
+              </>
+            }
+          >
+            {editable && (
+              <Button type="button" variant="outline" tone="neutral" onClick={onNewFamily}>
+                {t('entities.newFamily')}
+              </Button>
+            )}
+          </PageHeader>
+          <TabsList className={styles.tabList}>
+            <Tab value="general">{t('entities.tabGeneral')}</Tab>
+            <Tab value="attributes">{t('common.attributes')}</Tab>
+            <Tab value="assets">{t('common.assets')}</Tab>
+            <Tab value="quality">{t('common.quality')}</Tab>
+          </TabsList>
+        </section>
+        {entityType.plugin !== null && (
+          <p className={styles.muted}>
+            {t('entities.thisTypeComesFromThe', { plugin: entityType.plugin })}
           </p>
         )}
-      </section>
-      {/* None of these is part of the type as a plugin gives it, so a plugin's type can have them too */}
-      <TitleAttributeField entityType={entityType} editable={canEdit} />
-      <PrimaryIdentifierField entityType={entityType} editable={canEdit} />
-      <IdentifierTypesEditor entityTypeId={entityType.id} editable={canEdit} />
-      <CriteriaEditor entityTypeId={entityType.id} editable={canEdit} />
+        {entityType.warnings?.map(warning => (
+          <p key={warning} className={styles.muted}>
+            {warning}
+          </p>
+        ))}
+        <TabsPanel value="general" className={styles.tabPanel}>
+          <div className={styles.identity}>
+            <Field disabled={!editable || save.isPending}>
+              <FieldLabel>{t('common.name')}</FieldLabel>
+              <Input
+                value={label}
+                aria-label={t('common.name')}
+                onChange={event => setLabelDraft(event.target.value)}
+              />
+            </Field>
+            <EntityTypeIconField
+              icon={icon}
+              onChange={setIconDraft}
+              disabled={!editable || save.isPending}
+            />
+          </div>
+          <Switch
+            size="sm"
+            description={t('entities.canBeCategorizedHint')}
+            checked={canBeCategorized}
+            onCheckedChange={checked => setCategorizedDraft(checked)}
+            disabled={!editable || save.isPending}
+          >
+            {t('entities.canBeCategorized')}
+          </Switch>
+          {/* None of these is part of the type as a plugin gives it, so a plugin's type can have them too */}
+          <section aria-labelledby={displayId} className={styles.section}>
+            <h2 id={displayId} className={styles.sectionTitle}>
+              {t('entities.recordDisplay')}
+            </h2>
+            <div className={styles.identity}>
+              <TitleAttributeField
+                entityType={entityType}
+                value={titleAttributeId}
+                disabled={save.isPending}
+                editable={canEdit}
+                onChange={setTitleDraft}
+              />
+              <PrimaryIdentifierField
+                entityType={entityType}
+                value={primaryIdentifier}
+                identifierTypes={identifierTypes}
+                disabled={save.isPending}
+                editable={canEdit}
+                onChange={setPrimaryDraft}
+              />
+            </div>
+          </section>
+          <IdentifierTypesEditor
+            entityTypeId={entityType.id}
+            value={identifierTypes}
+            error={savedIdentifierTypes.error}
+            editable={canEdit}
+            onChange={types => {
+              setIdentifierTypesDraft(types);
+              if (
+                primaryIdentifier?.kind === 'identifier_type' &&
+                !types.some(type => type.code === primaryIdentifier.code)
+              ) {
+                setPrimaryDraft(null);
+              }
+            }}
+          />
+        </TabsPanel>
+        <TabsPanel value="attributes" className={styles.tabPanel}>
+          <section aria-label={t('entities.requiredInEveryFamilyPer')} className={styles.section}>
+            <div className={styles.panelHead}>
+              <p className={styles.muted}>{t('entities.everyFamilyIncludesTheAttributes')}</p>
+              {editable && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  tone="neutral"
+                  size="sm"
+                  onClick={() => setAdding(true)}
+                >
+                  {t('entities.selectAttributeGroups')}
+                </Button>
+              )}
+            </div>
+            <RequirementsEditor
+              attributes={(attributes.data ?? []).filter(
+                attribute =>
+                  !attribute.archived && attribute.group_ids.some(id => groupIds.includes(id))
+              )}
+              groups={groups.filter(group => groupIds.includes(group.id))}
+              channels={channels.data ?? []}
+              value={requirements}
+              editable={editable}
+              onChange={setRequirementDraft}
+            />
+          </section>
+        </TabsPanel>
+        <TabsPanel value="assets" className={styles.tabPanel}>
+          <section aria-label={t('common.assetRoles')} className={styles.section}>
+            <p className={styles.muted}>{t('entities.assetRolesHint')}</p>
+            <AssetRolesEditor
+              roles={assetRoles.data ?? []}
+              value={acceptedRoles}
+              editable={editable && assetRoles.data !== undefined}
+              onChange={setAssetRolesDraft}
+            />
+          </section>
+          <DisallowedAssetLinks entityTypeId={entityType.id} roles={assetRoles.data ?? []} />
+          <section aria-label={t('entities.requiredDocuments')} className={styles.section}>
+            <p className={styles.muted}>{t('entities.requiredDocumentsHint')}</p>
+            <DocumentRequirementsEditor
+              assetRoles={acceptedRoles}
+              channels={channels.data ?? []}
+              value={documents}
+              editable={editable}
+              onChange={setDocumentDraft}
+            />
+          </section>
+        </TabsPanel>
+        <TabsPanel value="quality" className={styles.tabPanel}>
+          <CriteriaEditor
+            entityTypeId={entityType.id}
+            value={criteria}
+            error={savedCriteria.error}
+            editable={canEdit}
+            onChange={setCriteriaDraft}
+          />
+        </TabsPanel>
+      </Tabs>
+      {canEdit && (
+        <footer className={styles.footer}>
+          <div className={styles.footerSummary}>
+            {failure && (
+              <p className={dialogStyles.error} role="alert">
+                {errorMessage(failure)}
+              </p>
+            )}
+          </div>
+          {dirty && (
+            <Button type="button" variant="ghost" tone="neutral" onClick={discard}>
+              {t('common.discard')}
+            </Button>
+          )}
+          <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+            {t('entities.saveEntityType')}
+          </Button>
+        </footer>
+      )}
       {adding && (
         <AddAttributesDialog
           groups={groups}
           value={groupIds}
           lockedIds={[]}
+          title={t('entities.selectAttributeGroups')}
           description={t('entities.everyFamilyOfTheType')}
           onApply={setGroupDraft}
           onClose={() => setAdding(false)}

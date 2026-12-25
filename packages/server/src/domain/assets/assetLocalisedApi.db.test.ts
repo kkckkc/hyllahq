@@ -18,6 +18,7 @@ import { bytesOf } from '../../storage/fileStorage';
 import { createAdminUser } from '../auth/createAdminUser';
 import { LOCALE_FILE_SCOPE } from './assetLocaleFiles';
 import type { AssetDb } from './db/assetsDatabase';
+import { everyDefaultAssetRole } from './defaultAssetRoles';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
@@ -138,6 +139,7 @@ beforeEach(async () => {
   const typeId = randomUUID();
   const familyId = randomUUID();
   await db.entities.createEntityType({
+    asset_roles: everyDefaultAssetRole(),
     id: typeId,
     workspace_id: 'default',
     code: 'product',

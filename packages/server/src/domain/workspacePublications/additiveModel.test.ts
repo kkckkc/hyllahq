@@ -197,9 +197,9 @@ describe('additiveModel', () => {
     // Removed here since the last version, or accepted upstream all along
     const both = accepting([main, gallery]);
     expect(rolesAfter(accepting([main]), both, both)).toEqual([main]);
-    expect(rolesAfter(accepting([main]), both, accepting(null))).toEqual([main]);
-    expect(rolesAfter(accepting(null), both, null)).toBeNull();
-    expect(rolesAfter(accepting([main]), accepting(null), null)).toEqual([main]);
+    expect(rolesAfter(accepting([main]), both, accepting(undefined))).toEqual([main]);
+    expect(rolesAfter(accepting(undefined), both, null)).toBeUndefined();
+    expect(rolesAfter(accepting([main]), accepting(undefined), null)).toEqual([main]);
     // A new type, with a kind that the role does not take here
     expect(
       rolesAfter(

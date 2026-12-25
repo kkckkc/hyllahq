@@ -92,6 +92,10 @@ export const DEFAULT_ASSET_ROLES: readonly DefaultRole[] = [
 ];
 
 /** Gives a new workspace the default roles. Run in the transaction that creates it. */
+/** What a type accepts that takes every default role, each with every kind it takes. */
+export const everyDefaultAssetRole = () =>
+  DEFAULT_ASSET_ROLES.map(({ code }) => ({ role: code, kinds: null }));
+
 export const seedAssetRoles = async (db: DatabaseAdapter, workspaceId: string, at: Date) => {
   for (const [index, role] of DEFAULT_ASSET_ROLES.entries()) {
     await db.assetLinks.createRole({

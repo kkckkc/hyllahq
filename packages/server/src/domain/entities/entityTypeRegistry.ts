@@ -75,7 +75,10 @@ export const createEntityTypeRegistry = () => {
             label: entityType.label,
             plugin: entityType.plugin,
             baseGroupIds,
-            assetRoles: null,
+            assetRoles: (await tx.assetLinks.listRoles(workspaceId)).map(({ code }) => ({
+              role: code,
+              kinds: null
+            })),
             canBeCategorized: entityType.canBeCategorized
           });
           await recordAudit(tx, { workspaceId }, [

@@ -302,7 +302,8 @@
       Administrators can choose which asset roles the records of an entity type accept, and narrow the kinds of asset
       (images, video, documents) in each. Variants follow their type. Other links are refused on the record, in bulk
       linking, imports, proposals and received publications, and the Assets tab offers only the accepted roles. A new
-      type accepts no assets until roles are chosen; types from before this, and those of plugins, accept every role.
+      type accepts no assets until roles are chosen, and a role added later is accepted only once it is chosen; a
+      plugin's type starts with every role the workspace has.
       Assets that were linked before a type stopped accepting them stay in use, are marked on the Assets tab and are
       listed on the entity type for review. A document is no longer required in a role that the type stops accepting.
 

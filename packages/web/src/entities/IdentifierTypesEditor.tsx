@@ -1,5 +1,5 @@
-import type { IdentifierType } from '@hyllahq/api-types/identifierTypes';
 import { Button } from '@hyllahq/components/Button';
+import { PlusIcon } from '@hyllahq/components/icons';
 import {
   Table,
   TableBody,
@@ -8,47 +8,57 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
-import { api } from '../lib/apiClient';
-import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './EntityTypesPage.module.css';
-import { entityTypesQuery, identifierTypesQuery } from './entityTypeQueries';
+import type { IdentifierTypeRow } from './identifierTypesDraft';
 import { IdentifierTypeDialog, identifierFormatLabel } from './IdentifierTypeDialog';
 import { IdentifierUseDialog } from './IdentifierUseDialog';
 
-/** The external identifiers records of an entity type can have. Changes are saved at once. */
+/**
+ * The external identifiers records of an entity type can have. Changes go to the draft of the entity
+ * type and are written when it is saved.
+ */
 export const IdentifierTypesEditor = ({
   entityTypeId,
-  editable
+  value,
+  error,
+  editable,
+  onChange
 }: {
   entityTypeId: string;
+  value: readonly IdentifierTypeRow[];
+  error?: unknown;
   editable: boolean;
+  onChange: (types: IdentifierTypeRow[]) => void;
 }) => {
-  const workspace = useWorkspaceId();
-  const queryClient = useQueryClient();
   const headingId = useId();
-  const types = useQuery(identifierTypesQuery(workspace, entityTypeId));
   /** The type being changed, or null for a new one; undefined while the dialog is closed */
-  const [editing, setEditing] = useState<IdentifierType | null>();
-  const [inspecting, setInspecting] = useState<IdentifierType | null>(null);
-  const remove = useMutation({
-    mutationFn: (code: string) =>
-      api.identifierTypes.delete({ workspace, entity_type_id: entityTypeId, code }),
-    // Also when it is refused, as the use shown is then out of date
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: entityTypesQuery(workspace).queryKey })
-  });
-  const failure = types.error ?? remove.error;
+  const [editing, setEditing] = useState<IdentifierTypeRow | null>();
+  const [inspecting, setInspecting] = useState<IdentifierTypeRow | null>(null);
+  const failure = error;
 
   return (
-    <section aria-labelledby={headingId} className={styles.section}>
-      <h2 id={headingId}>{t('entities.identifierTypes')}</h2>
-      <p className={styles.muted}>{t('entities.identifierTypesHint')}</p>
-      {failure && <p role="alert">{errorMessage(failure)}</p>}
-      {(types.data?.length ?? 0) > 0 && (
+    <section aria-labelledby={headingId} className={styles.card}>
+      <div className={styles.cardHeader}>
+        <h2 id={headingId} className={styles.cardTitle}>
+          {t('entities.identifierTypes')}
+        </h2>
+        {editable && (
+          <Button variant="outline" tone="neutral" size="sm" onClick={() => setEditing(null)}>
+            <PlusIcon />
+            {t('entities.addIdentifierType')}
+          </Button>
+        )}
+      </div>
+      <p className={styles.cardNote}>{t('entities.identifierTypesHint')}</p>
+      {failure ? (
+        <p role="alert" className={styles.cardNote}>
+          {errorMessage(failure)}
+        </p>
+      ) : null}
+      {value.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
@@ -60,7 +70,7 @@ export const IdentifierTypesEditor = ({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {types.data?.map(type => (
+            {value.map(type => (
               <TableRow key={type.code}>
                 <TableCell>{type.label}</TableCell>
                 <TableCell>
@@ -71,11 +81,9 @@ export const IdentifierTypesEditor = ({
                   {type.usage_count === 0 ? (
                     type.usage_count
                   ) : (
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
-                      variant="ghost"
-                      tone="neutral"
+                      className={styles.linkButton}
                       aria-label={t('entities.showRecordsWithIdentifier', {
                         count: type.usage_count,
                         label: type.label
@@ -83,7 +91,7 @@ export const IdentifierTypesEditor = ({
                       onClick={() => setInspecting(type)}
                     >
                       {type.usage_count}
-                    </Button>
+                    </button>
                   )}
                 </TableCell>
                 {editable && (
@@ -104,8 +112,8 @@ export const IdentifierTypesEditor = ({
                       variant="ghost"
                       tone="neutral"
                       aria-label={t('entities.removeIdentifierType', { label: type.label })}
-                      disabled={remove.isPending || type.usage_count > 0}
-                      onClick={() => remove.mutate(type.code)}
+                      disabled={type.usage_count > 0}
+                      onClick={() => onChange(value.filter(other => other.code !== type.code))}
                     >
                       {t('common.remove')}
                     </Button>
@@ -116,20 +124,17 @@ export const IdentifierTypesEditor = ({
           </TableBody>
         </Table>
       )}
-      {editable && types.data?.some(type => type.usage_count > 0) && (
-        <p className={styles.muted}>{t('entities.usedIdentifierTypesStay')}</p>
-      )}
-      {editable && (
-        <div>
-          <Button type="button" variant="outline" tone="neutral" onClick={() => setEditing(null)}>
-            {t('entities.addIdentifierType')}
-          </Button>
-        </div>
-      )}
       {editing !== undefined && (
         <IdentifierTypeDialog
-          entityTypeId={entityTypeId}
           identifierType={editing}
+          takenCodes={value.map(type => type.code)}
+          onSubmit={next =>
+            onChange(
+              editing
+                ? value.map(type => (type.code === next.code ? { ...type, ...next } : type))
+                : [...value, { ...next, usage_count: 0 }]
+            )
+          }
           onClose={() => setEditing(undefined)}
         />
       )}

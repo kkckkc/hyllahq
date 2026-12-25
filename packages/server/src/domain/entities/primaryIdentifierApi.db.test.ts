@@ -268,7 +268,7 @@ describe('primary identifier', () => {
       label: 'Thing',
       plugin: 'demo',
       baseGroupIds: [groups.open],
-      assetRoles: null
+      assetRoles: []
     });
     expect(
       (await setIdentifier({ kind: 'attribute', attribute_id: sku }, entityType.id)).status

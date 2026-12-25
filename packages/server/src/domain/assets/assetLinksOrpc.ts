@@ -575,7 +575,6 @@ const router = base.router({
         await context.db.entities.getEntityType(workspace, id),
         'Entity type not found'
       );
-      if (type.asset_roles === null) return { items: [], total: 0, restricted: 0 };
       const roles = await context.db.assetLinks.listRoles(workspace);
       const accepted = narrowRoles(roles, type.asset_roles);
       const pairs = roles.flatMap(role =>

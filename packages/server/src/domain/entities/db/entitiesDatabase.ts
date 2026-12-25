@@ -17,7 +17,7 @@ export type EntityTypeDb = {
   icon: EntityTypeIconId | null;
   /** The plugin that owns the type; null for types created by users. */
   plugin: string | null;
-  /** The asset roles its records accept; null accepts every role. */
+  /** The asset roles its records accept. */
   asset_roles: TypeAssetRoles;
   /** Whether its records can be placed in categories, and count in the category trees. */
   can_be_categorized: boolean;

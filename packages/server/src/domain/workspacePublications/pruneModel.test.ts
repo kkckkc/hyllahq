@@ -103,7 +103,7 @@ describe('pruneModel', () => {
     expect(prune(named, ['product/default']).entity_types?.[0]?.asset_roles).toEqual([
       { role: 'hero', kinds: null }
     ]);
-    expect(prune(document, ['product/default']).entity_types?.[0]?.asset_roles).toBeNull();
+    expect(prune(document, ['product/default']).entity_types?.[0]?.asset_roles).toEqual([]);
   });
 
   it('keeps the relation types in use, narrowed to the published types', () => {

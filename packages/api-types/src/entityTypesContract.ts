@@ -34,7 +34,7 @@ const entityTypeSchema = z.object({
   base_group_ids: z.array(z.string()).describe('Groups every family of the type includes'),
   default_family_id: z.string(),
   asset_roles: typeAssetRolesSchema.describe(
-    'The asset roles records of the type accept; null accepts every role, an empty list none'
+    'The asset roles records of the type accept; an empty list accepts none'
   ),
   can_be_categorized: z
     .boolean()
@@ -120,8 +120,7 @@ export const entityTypesContract = {
           asset_roles: typeAssetRolesSchema
             .default([])
             .describe(
-              'The asset roles records of the type accept. A new type accepts none unless they are ' +
-                'given; null accepts every role'
+              'The asset roles records of the type accept. A new type accepts none unless they are given'
             ),
           can_be_categorized: z.boolean().default(false),
           identifier_types: z.array(identifierTypeSchema).max(100).default([]),

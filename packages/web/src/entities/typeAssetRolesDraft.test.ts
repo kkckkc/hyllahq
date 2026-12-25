@@ -1,10 +1,12 @@
 import type { AssetRole } from '@hyllahq/api-types/assetLinksContract';
 import { describe, expect, it } from 'vitest';
-import { acceptsKind, assetRolesChanged, everyRole, toggleRoleKind } from './typeAssetRolesDraft';
+import { acceptsKind, assetRolesChanged, toggleRoleKind } from './typeAssetRolesDraft';
 
 const main = { code: 'main', kinds: ['image'] } as AssetRole;
 const chart = { code: 'size_chart', kinds: ['document', 'image'] } as AssetRole;
 const roles = [main, chart];
+const everyRole = (list: readonly AssetRole[]) =>
+  list.map(({ code }) => ({ role: code, kinds: null }));
 
 describe('toggleRoleKind', () => {
   it('narrows a role, drops it without kinds, and accepts it whole again', () => {
@@ -24,10 +26,8 @@ describe('toggleRoleKind', () => {
 });
 
 describe('assetRolesChanged', () => {
-  it('tells every role from a list of them, and looks past the order', () => {
-    expect(assetRolesChanged(undefined, null, roles)).toBe(false);
-    expect(assetRolesChanged(null, null, roles)).toBe(false);
-    expect(assetRolesChanged(everyRole(roles), null, roles)).toBe(true);
+  it('looks past the order, and sees what is left out', () => {
+    expect(assetRolesChanged(undefined, everyRole(roles), roles)).toBe(false);
     expect(assetRolesChanged(everyRole([chart, main]), everyRole(roles), roles)).toBe(false);
     expect(assetRolesChanged([], everyRole(roles), roles)).toBe(true);
   });

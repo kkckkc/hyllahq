@@ -23,7 +23,9 @@ test('defines an identifier type, uses it on a record and keeps it while in use'
   await expect(dialog.getByRole('textbox', { name: 'Code' })).toHaveValue(code);
   await dialog.getByRole('combobox', { name: 'Format' }).click();
   await page.getByRole('option', { name: 'Digits only' }).click();
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  // The type is part of the draft of the entity type until that is saved
+  await page.getByRole('button', { name: 'Save entity type' }).click();
   const row = page.getByRole('row', { name: new RegExp(code) });
   await expect(row).toContainText('Digits only');
 
@@ -53,5 +55,6 @@ test('defines an identifier type, uses it on a record and keeps it while in use'
   ).toBe(true);
   await page.goto(`/default/entity-types/${product.id}`);
   await remove.click();
+  await page.getByRole('button', { name: 'Save entity type' }).click();
   await expect(row).toHaveCount(0);
 });

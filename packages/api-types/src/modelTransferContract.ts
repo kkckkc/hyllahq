@@ -76,8 +76,8 @@ export const modelSectionSchemas = {
     sort_order: sortOrder,
     plugin: z.string().nullable(),
     base_groups: codes,
-    /** Absent in documents from before types had it, whose types accept every role. */
-    asset_roles: typeAssetRolesSchema.optional(),
+    /** Absent, or null in documents from before types always listed their roles, which leaves them as they are. */
+    asset_roles: z.preprocess(value => value ?? undefined, typeAssetRolesSchema.optional()),
     can_be_categorized: z.boolean().optional().describe('Left as it is when left out'),
     identifier_types: z
       .array(identifierTypeSchema)

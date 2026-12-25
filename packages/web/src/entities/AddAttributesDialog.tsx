@@ -22,6 +22,7 @@ export const AddAttributesDialog = ({
   groups,
   value,
   lockedIds,
+  title = t('entities.addAttributes'),
   description = t('entities.familyAttributesNote'),
   onApply,
   onClose
@@ -30,6 +31,7 @@ export const AddAttributesDialog = ({
   /** Every group of the family, base groups included */
   value: string[];
   lockedIds: string[];
+  title?: string;
   description?: string;
   onApply: (ids: string[]) => void;
   onClose: () => void;
@@ -40,7 +42,7 @@ export const AddAttributesDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('entities.addAttributes')}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogForm

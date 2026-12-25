@@ -5,10 +5,6 @@ import type { AssetKind } from '@hyllahq/api-types/assetsContract';
 
 type Role = Pick<AssetRole, 'code' | 'kinds'>;
 
-/** Every role of the workspace by name, as a start for choosing which ones to keep. */
-export const everyRole = (roles: readonly Role[]): NonNullable<TypeAssetRoles> =>
-  roles.map(role => ({ role: role.code, kinds: null }));
-
 /** Whether the type accepts the kind of asset in the role. */
 export const acceptsKind = (value: TypeAssetRoles, role: Role, kind: AssetKind) =>
   narrowRoles([role], value).some(one => one.kinds.includes(kind));
@@ -18,10 +14,10 @@ export const acceptsKind = (value: TypeAssetRoles, role: Role, kind: AssetKind) 
  * accepted, and one with all its kinds is accepted whatever kinds it takes later.
  */
 export const toggleRoleKind = (
-  value: NonNullable<TypeAssetRoles>,
+  value: TypeAssetRoles,
   role: Role,
   kind: AssetKind
-): NonNullable<TypeAssetRoles> => {
+): TypeAssetRoles => {
   const kinds = role.kinds.filter(one => acceptsKind(value, role, one) !== (one === kind));
   const entry = { role: role.code, kinds: kinds.length === role.kinds.length ? null : kinds };
   if (kinds.length === 0) return value.filter(one => one.role !== role.code);
@@ -37,7 +33,6 @@ export const assetRolesChanged = (
   roles: readonly Role[]
 ) => {
   if (draft === undefined) return false;
-  if (draft === null || saved === null) return draft !== saved;
   return roles.some(role =>
     role.kinds.some(kind => acceptsKind(draft, role, kind) !== acceptsKind(saved, role, kind))
   );

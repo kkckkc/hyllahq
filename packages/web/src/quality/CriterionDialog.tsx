@@ -2,7 +2,7 @@ import { criterionKindLabel } from '../i18n/labels';
 import { t } from '../i18n/i18n';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { criterionKinds, type CriterionKind } from '@hyllahq/api-types/quality';
-import type { QualityCriterion } from '@hyllahq/api-types/qualityContract';
+import type { QualityCriterion, QualityCriterionInput } from '@hyllahq/api-types/qualityContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -19,13 +19,11 @@ import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { NumberField } from '@hyllahq/components/NumberField';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { assetRolesQuery } from '../assets/entityAssetQueries';
-import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
+import { attributesQuery } from '../attributes/attributeQueries';
 import { channelsQuery } from '../entities/entityTypeQueries';
-import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { criterionOf, draftOf, emptyDraft } from './criterionDraft';
 
@@ -78,19 +76,18 @@ const Choice = ({
   </Field>
 );
 
-/** Adds a quality criterion to an entity type, or changes one. */
+/** Adds a quality criterion to the draft of an entity type, or changes one. */
 export const CriterionDialog = ({
-  entityTypeId,
   criterion,
+  onSubmit,
   onClose
 }: {
-  entityTypeId: string;
   /** Null to add one */
   criterion: QualityCriterion | null;
+  onSubmit: (criterion: QualityCriterionInput) => void;
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
-  const queryClient = useQueryClient();
   const attributes = useQuery(attributesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
   const roles = useQuery(assetRolesQuery(workspace));
@@ -103,24 +100,11 @@ export const CriterionDialog = ({
     attribute => !attribute.archived && findAttributeType(attribute.type)?.prose
   );
 
-  const save = useMutation({
-    mutationFn: () =>
-      criterion
-        ? api.quality.updateCriterion({ workspace, id: criterion.id, criterion: input! })
-        : api.quality.createCriterion({
-            workspace,
-            entity_type_id: entityTypeId,
-            criterion: input!
-          }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['quality', workspace] });
-      onClose();
-    }
-  });
-
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (input) save.mutate();
+    if (!input) return;
+    onSubmit(input);
+    onClose();
   };
 
   return (
@@ -236,16 +220,11 @@ export const CriterionDialog = ({
               value={draft.weight}
               onValueChange={weight => change({ weight })}
             />
-            {save.error && (
-              <p className={dialogStyles.error} role="alert">
-                {errorMessage(save.error)}
-              </p>
-            )}
           </DialogBody>
           <DialogActions>
             <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
-            <DialogConfirm type="submit" disabled={input === null || save.isPending}>
-              {save.isPending ? t('common.saving') : t('common.save')}
+            <DialogConfirm type="submit" disabled={input === null}>
+              {criterion ? t('common.change') : t('common.add')}
             </DialogConfirm>
           </DialogActions>
         </DialogForm>

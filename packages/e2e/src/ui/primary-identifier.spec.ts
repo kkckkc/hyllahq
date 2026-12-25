@@ -47,8 +47,10 @@ test('shows the chosen identifier instead of the id', async ({ page }) => {
   await choice.click();
   // Only what can identify a record is offered
   await expect(page.getByRole('option', { name: 'Article title (attribute)' })).toHaveCount(0);
-  const saved = page.waitForResponse(response => response.url().endsWith('/primary-identifier'));
   await page.getByRole('option', { name: 'Article number (attribute)' }).click();
+  // Part of the draft until the entity type is saved
+  const saved = page.waitForResponse(response => response.url().endsWith('/primary-identifier'));
+  await page.getByRole('button', { name: 'Save entity type' }).click();
   expect((await saved).ok()).toBe(true);
   await page.reload();
   await expect(choice).toContainText('Article number (attribute)');

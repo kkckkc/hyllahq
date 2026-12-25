@@ -38,7 +38,7 @@ const dates = (row: Record<string, unknown>) => ({
 
 const mapEntityType = (row: Record<string, unknown>): EntityTypeDb => ({
   ...(row as EntityTypeDb),
-  asset_roles: row['asset_roles'] === null ? null : JSON.parse(row['asset_roles'] as string),
+  asset_roles: JSON.parse((row['asset_roles'] as string | null) ?? '[]'),
   can_be_categorized: row['can_be_categorized'] === 1,
   ...dates(row)
 });
@@ -103,7 +103,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         entityType.label,
         entityType.icon ?? null,
         entityType.plugin,
-        entityType.asset_roles ? JSON.stringify(entityType.asset_roles) : null,
+        JSON.stringify(entityType.asset_roles ?? []),
         entityType.can_be_categorized ? 1 : 0,
         entityType.sort_order,
         entityType.created_at.toISOString(),
@@ -126,7 +126,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         update.icon === undefined ? 0 : 1,
         update.icon ?? null,
         update.asset_roles === undefined ? 0 : 1,
-        update.asset_roles ? JSON.stringify(update.asset_roles) : null,
+        update.asset_roles === undefined ? null : JSON.stringify(update.asset_roles),
         update.can_be_categorized === undefined ? null : Number(update.can_be_categorized),
         update.updated_at.toISOString(),
         update.workspace_id,

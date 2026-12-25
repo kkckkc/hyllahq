@@ -2,6 +2,9 @@ import type { en } from '../en/messages';
 import type { Translation } from '../translation';
 
 export const entities: Translation<typeof en.entities> = {
+  selectAttributeGroups: 'Välj attributgrupper',
+  recordDisplay: 'Visning av poster',
+  tabGeneral: 'Allmänt',
   addAttributes: 'Lägg till attribut',
   clickToRename: 'Klicka för att byta namn',
   newEntityType: 'Ny entitetstyp',
@@ -41,7 +44,6 @@ export const entities: Translation<typeof en.entities> = {
   },
   aDefaultFamilyIsCreated:
     'En standardfamilj skapas tillsammans med typen. Lägg till dess grundgrupper på nästa skärm.',
-  nameOf: 'Namn på {{entityType}}',
   custom: 'Egen',
   newFamily: 'Ny familj',
   saveEntityType: 'Spara entitetstypen',
@@ -100,22 +102,19 @@ export const entities: Translation<typeof en.entities> = {
     'En familj har attributen i grupperna du väljer, utöver dem i entitetstypens grundgrupper. Ändringen sparas när du sparar familjen.',
   titleAttribute: 'Titelattribut',
   titleAttributeHint:
-    'Textattributet som namnger posterna av den här typen överallt där de visas. Det kan ha språk och kanaler, men inte vara lokalt för en familj. En post utan värde för det namnges av sitt första andra textvärde, nyckelattribut först. Ändringar sparas direkt.',
+    'Textattributet som namnger posterna av den här typen överallt där de visas. Det kan ha språk och kanaler, men inte vara lokalt för en familj. En post utan värde för det namnges av sitt första andra textvärde, nyckelattribut först.',
   automaticTitle: 'Automatisk (första textvärdet, nyckelattribut först)',
   primaryIdentifier: 'Primär identifierare',
   primaryIdentifierHint:
-    'Visas under postens titel i stället för dess id. Välj en identifierartyp, eller ett textattribut som måste vara unikt, saknar språk och kanaler och inte är lokalt för en familj. En post utan värde visar sitt id. Ändringar sparas direkt.',
+    'Visas under postens titel i stället för dess id. Välj en identifierartyp, eller ett textattribut som måste vara unikt, saknar språk och kanaler och inte är lokalt för en familj. En post utan värde visar sitt id.',
   noPrimaryIdentifier: 'Ingen (visa id)',
   primaryIdentifierAttribute: '{{label}} (attribut)',
   primaryIdentifierType: '{{label}} (identifierartyp)',
   canBeCategorized: 'Kan kategoriseras',
   canBeCategorizedHint:
     'Poster av den här typen kan placeras i kategorier och räknas i kategoriträden. Det kan inte stängas av medan någon av dem är placerad i en kategori.',
-  acceptedAssetRoles: 'Tillåtna resursroller',
   assetRolesHint:
     'De roller som poster av den här typen, och deras varianter, kan ha resurser i. Resurser som redan är länkade behålls.',
-  everyAssetRole: 'Alla resursroller, även de som läggs till senare',
-  onlyChosenAssetRoles: 'Bara rollerna som väljs här',
   noAssetRolesChosen: 'Inga roller är valda, så poster av den här typen tar inga resurser.',
   acceptsKindInRole: '{{role}}: {{kind}}',
   linksToReview: 'Länkade resurser att se över',
@@ -127,16 +126,15 @@ export const entities: Translation<typeof en.entities> = {
   savedWithNotes: 'Entitetstypen är sparad',
   identifierTypes: 'Identifierartyper',
   identifierTypesHint:
-    'De externa identifierare som poster av den här typen kan ha, till exempel ett ERP-nummer eller ett GTIN. Inga andra godtas, vare sig för hand, via API:et eller vid import. Ändringar sparas direkt.',
+    'De externa identifierare som poster av den här typen kan ha, till exempel ett ERP-nummer eller ett GTIN. Inga andra godtas, vare sig för hand, via API:et eller vid import.',
   identifierFormats: { text: 'Valfri text', digits: 'Endast siffror', gtin: 'GTIN' },
   identifierFormatHint:
     'Formatet kontrolleras när en identifierare läggs till. Identifierare som poster redan har lämnas som de är.',
+  identifierTypeCodeTaken: 'Det finns redan en identifierartyp med koden {{code}}.',
   newIdentifierType: 'Ny identifierartyp',
   addIdentifierType: 'Lägg till identifierartyp',
   changeIdentifierType: 'Ändra {{label}}',
   removeIdentifierType: 'Ta bort {{label}}',
-  usedIdentifierTypesStay:
-    'En typ kan tas bort när ingen post har en sådan identifierare. Välj ett antal för att se posterna.',
   showRecordsWithIdentifier_one: 'Visa {{count, num}} post med {{label}}',
   showRecordsWithIdentifier_other: 'Visa {{count, num}} poster med {{label}}',
   recordsWithIdentifier: 'Poster med {{label}}',

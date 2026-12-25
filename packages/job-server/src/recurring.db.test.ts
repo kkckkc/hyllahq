@@ -22,6 +22,7 @@ import { createPublicationCaptureJob } from '@hyllahq/server/domain/workspacePub
 import { createMemoryStorage } from '@hyllahq/server/storage/memoryStorage';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createJobServer } from './worker';
+import { everyDefaultAssetRole } from '@hyllahq/server/domain/assets/defaultAssetRoles';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32), AI_ENCRYPTION_KEY: 'k'.repeat(32) });
 const base = '/workspaces/default';
@@ -191,7 +192,7 @@ beforeEach(async () => {
     await post(`${base}/entity-types`, {
       code: 'product',
       label: 'Product',
-      asset_roles: null,
+      asset_roles: everyDefaultAssetRole(),
       base_group_ids: [group.id]
     })
   ).id;

@@ -101,7 +101,7 @@ export const BulkLinkDialog = ({ onClose }: { onClose: () => void }) => {
   const acceptedBy = ({ match }: BulkRow) =>
     narrowRoles(
       roles,
-      entityTypes?.find(type => type.id === match.entity_type_id)?.asset_roles ?? null
+      entityTypes?.find(type => type.id === match.entity_type_id)?.asset_roles ?? []
     );
   const [files, setFiles] = useState<File[]>([]);
   const picker = useFilePicker(true, setFiles);

@@ -47,8 +47,10 @@ test('names records by the chosen title attribute', async ({ page }) => {
   await expect(choice).toContainText('Automatic');
   await choice.click();
   await expect(page.getByRole('option', { name: 'Titled weight' })).toHaveCount(0);
-  const saved = page.waitForResponse(response => response.url().endsWith('/title-attribute'));
   await page.getByRole('option', { name: 'Titled name' }).click();
+  // Part of the draft until the entity type is saved
+  const saved = page.waitForResponse(response => response.url().endsWith('/title-attribute'));
+  await page.getByRole('button', { name: 'Save entity type' }).click();
   expect((await saved).ok()).toBe(true);
   await page.reload();
   await expect(choice).toContainText('Titled name');

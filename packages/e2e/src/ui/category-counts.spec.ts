@@ -44,7 +44,7 @@ test('counts the records of a category tree and opens those in no category', asy
 
   // The type cannot stop being categorised while records are placed
   await page.goto(`/default/entity-types/${product}`);
-  await page.getByRole('checkbox', { name: 'Can be categorised' }).click();
+  await page.getByRole('switch', { name: 'Can be categorised' }).click();
   await page.getByRole('button', { name: 'Save entity type' }).click();
   await expect(page.getByRole('alert')).toContainText('still placed in categories');
 

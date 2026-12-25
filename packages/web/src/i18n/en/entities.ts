@@ -1,4 +1,7 @@
 export const entities = {
+  selectAttributeGroups: 'Select attribute groups',
+  recordDisplay: 'Record display',
+  tabGeneral: 'General',
   addAttributes: 'Add attributes',
   clickToRename: 'Click to rename',
   newEntityType: 'New entity type',
@@ -38,7 +41,6 @@ export const entities = {
   },
   aDefaultFamilyIsCreated:
     'A default family is created with the type. Add its base groups on the next screen.',
-  nameOf: 'Name of {{entityType}}',
   custom: 'Custom',
   newFamily: 'New family',
   saveEntityType: 'Save entity type',
@@ -97,22 +99,19 @@ export const entities = {
     'A family has the attributes of the groups you choose, besides those of the base groups of its entity type. The change is kept when you save the family.',
   titleAttribute: 'Title attribute',
   titleAttributeHint:
-    'The text attribute that names the records of this type wherever they are shown. It can have locales and channels, but cannot be local to a family. A record without a value for it is named by its first other text value, key attributes first. Changes are saved at once.',
+    'The text attribute that names the records of this type wherever they are shown. It can have locales and channels, but cannot be local to a family. A record without a value for it is named by its first other text value, key attributes first.',
   automaticTitle: 'Automatic (first text value, key attributes first)',
   primaryIdentifier: 'Primary identifier',
   primaryIdentifierHint:
-    'Shown below the title of a record instead of its id. Choose an identifier type, or a text attribute that must be unique, has no locales or channels and is not local to a family. A record without a value shows its id. Changes are saved at once.',
+    'Shown below the title of a record instead of its id. Choose an identifier type, or a text attribute that must be unique, has no locales or channels and is not local to a family. A record without a value shows its id.',
   noPrimaryIdentifier: 'None (show the id)',
   primaryIdentifierAttribute: '{{label}} (attribute)',
   primaryIdentifierType: '{{label}} (identifier type)',
   canBeCategorized: 'Can be categorised',
   canBeCategorizedHint:
     'Records of this type can be placed in categories, and are counted in the category trees. It cannot be switched off while any of them is placed in one.',
-  acceptedAssetRoles: 'Accepted asset roles',
   assetRolesHint:
     'The roles in which records of this type, and their variants, can have assets. Assets that are linked already are kept.',
-  everyAssetRole: 'Every asset role, also those added later',
-  onlyChosenAssetRoles: 'Only the roles chosen here',
   noAssetRolesChosen: 'No roles are chosen, so records of this type take no assets.',
   acceptsKindInRole: '{{role}}: {{kind}}',
   linksToReview: 'Linked assets to review',
@@ -124,16 +123,15 @@ export const entities = {
   savedWithNotes: 'The entity type is saved',
   identifierTypes: 'Identifier types',
   identifierTypesHint:
-    'The external identifiers records of this type can have, such as an ERP number or a GTIN. No others are accepted, by hand, through the API or in imports. Changes are saved at once.',
+    'The external identifiers records of this type can have, such as an ERP number or a GTIN. No others are accepted, by hand, through the API or in imports.',
   identifierFormats: { text: 'Any text', digits: 'Digits only', gtin: 'GTIN' },
   identifierFormatHint:
     'The format is checked when an identifier is added. Identifiers that records already have stay as they are.',
+  identifierTypeCodeTaken: 'An identifier type with the code {{code}} already exists.',
   newIdentifierType: 'New identifier type',
   addIdentifierType: 'Add identifier type',
   changeIdentifierType: 'Change {{label}}',
   removeIdentifierType: 'Remove {{label}}',
-  usedIdentifierTypesStay:
-    'A type can be removed once no record has such an identifier. Choose a number to see the records.',
   showRecordsWithIdentifier_one: 'Show the {{count, num}} record with {{label}}',
   showRecordsWithIdentifier_other: 'Show the {{count, num}} records with {{label}}',
   recordsWithIdentifier: 'Records with {{label}}',

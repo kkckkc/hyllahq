@@ -15,6 +15,7 @@ import { createAdminUser } from '../auth/createAdminUser';
 import { LOCALE_FILE_SCOPE } from './assetLocaleFiles';
 import { ASSET_SCOPE } from './assetService';
 import type { AssetDb } from './db/assetsDatabase';
+import { everyDefaultAssetRole } from './defaultAssetRoles';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
@@ -192,7 +193,7 @@ const createDatabase = seededTestDatabase(async seeded => {
   const type = await create(`${base}/entity-types`, {
     code: 'product',
     label: 'Product',
-    asset_roles: null,
+    asset_roles: everyDefaultAssetRole(),
     base_group_ids: [group.id]
   });
   typeId = type.id;
@@ -265,6 +266,14 @@ describe('asset roles', () => {
       kinds: ['document']
     });
     expect(created.status).toBe(201);
+    // A role is accepted by a type once the type lists it
+    expect(
+      (
+        await call('PATCH', `${base}/entity-types/${typeId}`, {
+          asset_roles: [...everyDefaultAssetRole(), { role: 'manual', kinds: null }]
+        })
+      ).status
+    ).toBe(200);
     expect(await created.json()).toMatchObject({
       single: false,
       demote_to: null
@@ -791,7 +800,7 @@ describe('where an asset is used', () => {
     const copy = await create(`${base}/attribute-groups`, { code: 'copy', label: 'Copy' });
     const tech = await create(`${base}/attribute-groups`, { code: 'tech', label: 'Technical' });
     const type = await create(`${base}/entity-types`, {
-      asset_roles: null,
+      asset_roles: everyDefaultAssetRole(),
       code: 'equipment',
       label: 'Equipment',
       base_group_ids: [copy.id, tech.id]

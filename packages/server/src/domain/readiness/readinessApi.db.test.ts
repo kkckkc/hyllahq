@@ -8,6 +8,7 @@ import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { createAdminUser } from '../auth/createAdminUser';
+import { everyDefaultAssetRole } from '../assets/defaultAssetRoles';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
@@ -102,6 +103,7 @@ beforeEach(async () => {
   const typeId = randomUUID();
   const familyId = randomUUID();
   await db.entities.createEntityType({
+    asset_roles: everyDefaultAssetRole(),
     id: typeId,
     workspace_id: 'default',
     code: 'product',

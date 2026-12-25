@@ -1,6 +1,7 @@
 import { t } from '../i18n/i18n';
 import type { QualityCriterion } from '@hyllahq/api-types/qualityContract';
 import { Button } from '@hyllahq/components/Button';
+import { PlusIcon } from '@hyllahq/components/icons';
 import {
   Table,
   TableBody,
@@ -9,38 +10,40 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { assetRolesQuery } from '../assets/entityAssetQueries';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { channelsQuery } from '../entities/entityTypeQueries';
 import styles from '../entities/EntityTypesPage.module.css';
-import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { CriterionDialog } from './CriterionDialog';
 import { describeCriterion } from './qualityFormat';
-import { criteriaQuery } from './qualityQueries';
+import { newCriterion } from './criteriaDraft';
 
-/** What the records of an entity type are scored on. Changes are saved at once. */
+/**
+ * What the records of an entity type are scored on. Changes go to the draft of the entity type and
+ * are written when it is saved.
+ */
 export const CriteriaEditor = ({
   entityTypeId,
-  editable
+  value,
+  error,
+  editable,
+  onChange
 }: {
   entityTypeId: string;
+  value: readonly QualityCriterion[];
+  error?: unknown;
   editable: boolean;
+  onChange: (criteria: QualityCriterion[]) => void;
 }) => {
   const workspace = useWorkspaceId();
-  const queryClient = useQueryClient();
-  const criteria = useQuery(criteriaQuery(workspace, entityTypeId));
   const attributes = useQuery(attributesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
   const roles = useQuery(assetRolesQuery(workspace));
   /** The criterion being changed, or null for a new one; undefined while the dialog is closed */
   const [editing, setEditing] = useState<QualityCriterion | null>();
-  const remove = useMutation({
-    mutationFn: (id: string) => api.quality.deleteCriterion({ workspace, id }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['quality', workspace] })
-  });
 
   const names = {
     attribute: (id: string) => attributes.data?.find(a => a.id === id)?.label ?? id,
@@ -50,14 +53,34 @@ export const CriteriaEditor = ({
     code === null
       ? t('quality.everyChannel')
       : (channels.data?.find(channel => channel.code === code)?.label ?? code);
-  const failure = criteria.error ?? remove.error;
+  const failure = error;
 
   return (
-    <section aria-labelledby="quality-criteria" className={styles.section}>
-      <h2 id="quality-criteria">{t('quality.qualityCriteria')}</h2>
-      <p className={styles.muted}>{t('quality.recordsOfThisTypeAre')}</p>
-      {failure && <p role="alert">{errorMessage(failure)}</p>}
-      {(criteria.data?.length ?? 0) > 0 && (
+    <section aria-labelledby="quality-criteria" className={styles.card}>
+      <div className={styles.cardHeader}>
+        <h2 id="quality-criteria" className={styles.cardTitle}>
+          {t('quality.qualityCriteria')}
+        </h2>
+        {editable && (
+          <Button
+            type="button"
+            variant="outline"
+            tone="neutral"
+            size="sm"
+            onClick={() => setEditing(null)}
+          >
+            <PlusIcon />
+            {t('quality.addCriterion')}
+          </Button>
+        )}
+      </div>
+      <p className={styles.cardNote}>{t('quality.recordsOfThisTypeAre')}</p>
+      {failure ? (
+        <p role="alert" className={styles.cardNote}>
+          {errorMessage(failure)}
+        </p>
+      ) : null}
+      {value.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
@@ -68,7 +91,7 @@ export const CriteriaEditor = ({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {criteria.data?.map(criterion => {
+            {value.map(criterion => {
               const description = describeCriterion(criterion, names);
               return (
                 <TableRow key={criterion.id}>
@@ -93,8 +116,7 @@ export const CriteriaEditor = ({
                         variant="ghost"
                         tone="neutral"
                         aria-label={t('quality.remove2', { description })}
-                        disabled={remove.isPending}
-                        onClick={() => remove.mutate(criterion.id)}
+                        onClick={() => onChange(value.filter(other => other.id !== criterion.id))}
                       >
                         {t('common.remove')}
                       </Button>
@@ -106,17 +128,22 @@ export const CriteriaEditor = ({
           </TableBody>
         </Table>
       )}
-      {editable && (
-        <div>
-          <Button type="button" variant="outline" tone="neutral" onClick={() => setEditing(null)}>
-            {t('quality.addCriterion')}
-          </Button>
-        </div>
-      )}
       {editing !== undefined && (
         <CriterionDialog
-          entityTypeId={entityTypeId}
           criterion={editing}
+          onSubmit={input => {
+            if (editing) {
+              onChange(
+                value.map(criterion =>
+                  criterion.id === editing.id
+                    ? { ...input, id: editing.id, entity_type_id: editing.entity_type_id }
+                    : criterion
+                )
+              );
+            } else {
+              onChange([...value, newCriterion(entityTypeId, input)]);
+            }
+          }}
           onClose={() => setEditing(undefined)}
         />
       )}
