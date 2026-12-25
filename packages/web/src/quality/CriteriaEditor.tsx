@@ -1,7 +1,8 @@
 import { t } from '../i18n/i18n';
 import type { QualityCriterion } from '@hyllahq/api-types/qualityContract';
 import { Button } from '@hyllahq/components/Button';
-import { PlusIcon } from '@hyllahq/components/icons';
+import { MoreIcon, PlusIcon, TrashIcon } from '@hyllahq/components/icons';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
 import {
   Table,
   TableBody,
@@ -100,26 +101,34 @@ export const CriteriaEditor = ({
                   <TableCell align="end">{criterion.weight}</TableCell>
                   {editable && (
                     <TableCell align="end">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        tone="neutral"
-                        aria-label={t('quality.change2', { description })}
-                        onClick={() => setEditing(criterion)}
-                      >
-                        {t('common.change')}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        tone="neutral"
-                        aria-label={t('quality.remove2', { description })}
-                        onClick={() => onChange(value.filter(other => other.id !== criterion.id))}
-                      >
-                        {t('common.remove')}
-                      </Button>
+                      <Menu>
+                        <MenuTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              tone="neutral"
+                              size="sm"
+                              aria-label={t('common.actionsFor', { label: description })}
+                            />
+                          }
+                        >
+                          <MoreIcon />
+                        </MenuTrigger>
+                        <MenuContent align="end">
+                          <MenuItem onClick={() => setEditing(criterion)}>
+                            {t('common.edit')}
+                          </MenuItem>
+                          <MenuItem
+                            tone="danger"
+                            icon={<TrashIcon />}
+                            onClick={() =>
+                              onChange(value.filter(other => other.id !== criterion.id))
+                            }
+                          >
+                            {t('common.delete')}
+                          </MenuItem>
+                        </MenuContent>
+                      </Menu>
                     </TableCell>
                   )}
                 </TableRow>

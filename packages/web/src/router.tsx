@@ -37,6 +37,7 @@ import { type InboxSearch, NotificationsPage } from './notifications/Notificatio
 import { AssetRolesPage } from './assets/AssetRolesPage';
 import { RelationTypesPage } from './relations/RelationTypesPage';
 import { EntityTypePage, EntityTypesIndexPage } from './entities/EntityTypePage';
+import { NewEntityTypePage } from './entities/NewEntityTypePage';
 import { FamilyPage } from './entities/FamilyPage';
 import { EntityTypesLayout } from './entities/EntityTypesLayout';
 import { AcceptInvitePage } from './auth/AcceptInvitePage';
@@ -479,6 +480,12 @@ const entityTypesIndexRoute = createRoute({
   getParentRoute: () => entityTypesRoute,
   path: '/',
   component: EntityTypesIndexPage
+});
+
+const newEntityTypeRoute = createRoute({
+  getParentRoute: () => entityTypesRoute,
+  path: 'new',
+  component: NewEntityTypePage
 });
 
 const entityTypeRoute = createRoute({
@@ -1005,7 +1012,12 @@ export const router = createRouter({
           editAttributeRoute,
           groupAttributesRoute
         ]),
-        entityTypesRoute.addChildren([entityTypesIndexRoute, entityTypeRoute, familyRoute]),
+        entityTypesRoute.addChildren([
+          entityTypesIndexRoute,
+          newEntityTypeRoute,
+          entityTypeRoute,
+          familyRoute
+        ]),
         categoryTreesRoute.addChildren([
           categoryTreesIndexRoute,
           categoryTreeRoute,

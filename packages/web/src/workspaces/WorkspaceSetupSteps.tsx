@@ -2,7 +2,7 @@ import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import { Button } from '@hyllahq/components/Button';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { AttributeGroupDialog } from '../attributes/AttributeGroupDialog';
 import { attributeGroupsQuery, errorMessage } from '../attributes/attributeQueries';
@@ -12,7 +12,6 @@ import { catalogsQuery } from '../catalogs/catalogQueries';
 import { categoryTreesQuery } from '../categories/categoryQueries';
 import { ChannelDialog } from '../channels/ChannelDialog';
 import { channelsQuery } from '../channels/channelQueries';
-import { EntityTypeDialog } from '../entities/EntityTypeDialog';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { roleLabel } from '../i18n/labels';
@@ -45,7 +44,7 @@ export const ModelSetupStep = () => {
   const workspace = useWorkspaceId();
   const types = useQuery(entityTypesQuery(workspace));
   const groups = useQuery(attributeGroupsQuery(workspace));
-  const [addingType, setAddingType] = useState(false);
+  const navigate = useNavigate();
   const [groupDialog, setGroupDialog] = useState<{ group: AttributeGroup | null } | null>(null);
   const error = types.error ?? groups.error;
 
@@ -68,7 +67,10 @@ export const ModelSetupStep = () => {
             </li>
           ))}
         </ul>
-        <Button variant="outline" onClick={() => setAddingType(true)}>
+        <Button
+          variant="outline"
+          onClick={() => navigate({ to: '/$workspace/entity-types/new', params: { workspace } })}
+        >
           {t('entities.newEntityType')}
         </Button>
       </section>
@@ -95,7 +97,6 @@ export const ModelSetupStep = () => {
           </Link>
         </div>
       </section>
-      {addingType && <EntityTypeDialog onClose={() => setAddingType(false)} />}
       {groupDialog && (
         <AttributeGroupDialog group={groupDialog.group} onClose={() => setGroupDialog(null)} />
       )}

@@ -7,8 +7,6 @@ export const quality: Translation<typeof en.quality> = {
     'Poster av den här typen poängsätts från 0 till 100 % efter dessa, per kanal och språk. Ett tyngre kriterium väger mer.',
   criterion: 'Kriterium',
   weight: 'Vikt',
-  change2: 'Ändra {{description}}',
-  remove2: 'Ta bort {{description}}',
   addCriterion: 'Lägg till kriterium',
   changeCriterion: 'Ändra kriterium',
   newCriterion: 'Nytt kriterium',

@@ -44,8 +44,11 @@ test('defines an identifier type, uses it on a record and keeps it while in use'
   await expect(save).toBeDisabled();
 
   await page.goto(`/default/entity-types/${product.id}`);
-  const remove = page.getByRole('button', { name: `Remove PLU ${unique}` });
+  const actions = page.getByRole('button', { name: `Actions for PLU ${unique}` });
+  const remove = page.getByRole('menuitem', { name: 'Delete' });
+  await actions.click();
   await expect(remove).toBeDisabled();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: `Show the 1 record with PLU ${unique}` }).click();
   await page.getByRole('dialog').getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(`/catalog/${product.id}/${id}`));
@@ -54,7 +57,23 @@ test('defines an identifier type, uses it on a record and keeps it while in use'
     (await page.request.delete(`${base}/entities/${id}/identifiers/${code}/${unique}`)).ok()
   ).toBe(true);
   await page.goto(`/default/entity-types/${product.id}`);
+  await actions.click();
   await remove.click();
   await page.getByRole('button', { name: 'Save entity type' }).click();
   await expect(row).toHaveCount(0);
+});
+
+test('creates an entity type together with its identifier types', async ({ page }) => {
+  const unique = Date.now();
+  await page.goto('/default/entity-types/new');
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(`Gadget ${unique}`);
+  await page.getByRole('button', { name: 'Add identifier type' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New identifier type' });
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Barcode');
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('tab', { name: 'Quality' }).click();
+  await page.getByRole('button', { name: 'Create entity type' }).click();
+  await expect(page).toHaveURL(/\/entity-types\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('heading', { name: `Gadget ${unique}` })).toBeVisible();
+  await expect(page.getByRole('row', { name: /barcode/ })).toBeVisible();
 });

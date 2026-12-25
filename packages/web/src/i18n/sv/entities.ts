@@ -7,6 +7,8 @@ export const entities: Translation<typeof en.entities> = {
   tabGeneral: 'Allmänt',
   addAttributes: 'Lägg till attribut',
   clickToRename: 'Klicka för att byta namn',
+  createEntityType: 'Skapa entitetstyp',
+  createdButNotAllSaved: 'Skapades, men allt sparades inte',
   newEntityType: 'Ny entitetstyp',
   icon: 'Ikon',
   iconNames: {
@@ -131,10 +133,9 @@ export const entities: Translation<typeof en.entities> = {
   identifierFormatHint:
     'Formatet kontrolleras när en identifierare läggs till. Identifierare som poster redan har lämnas som de är.',
   identifierTypeCodeTaken: 'Det finns redan en identifierartyp med koden {{code}}.',
+  changeIdentifierType: 'Redigera {{label}}',
   newIdentifierType: 'Ny identifierartyp',
   addIdentifierType: 'Lägg till identifierartyp',
-  changeIdentifierType: 'Ändra {{label}}',
-  removeIdentifierType: 'Ta bort {{label}}',
   showRecordsWithIdentifier_one: 'Visa {{count, num}} post med {{label}}',
   showRecordsWithIdentifier_other: 'Visa {{count, num}} poster med {{label}}',
   recordsWithIdentifier: 'Poster med {{label}}',

@@ -12,11 +12,13 @@ import { Button } from '@hyllahq/components/Button';
 import { Tab, Tabs, TabsList, TabsPanel } from '@hyllahq/components/Tabs';
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { assetRolesQuery } from '../assets/entityAssetQueries';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
+import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { CriteriaEditor } from '../quality/CriteriaEditor';
 import { criteriaChanged, criteriaChanges } from '../quality/criteriaDraft';
 import { criteriaQuery } from '../quality/qualityQueries';
@@ -49,30 +51,63 @@ import { TitleAttributeField } from './TitleAttributeField';
 import { RequirementsEditor } from './RequirementsEditor';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
+/** What a new entity type starts from, before it exists */
+const blankEntityType = (workspace: string): EntityType => ({
+  id: '',
+  workspace,
+  code: '',
+  label: '',
+  icon: null,
+  plugin: null,
+  base_group_ids: [],
+  default_family_id: '',
+  asset_roles: [],
+  can_be_categorized: false,
+  identifier_types: [],
+  primary_identifier: null,
+  title_attribute_id: null,
+  sort_order: 0,
+  created_at: '',
+  updated_at: ''
+});
+
 /**
  * One entity type: its name, base groups and the attributes every family must have per channel.
  * Changes are kept as a draft and written when the type is saved.
  */
 export const EntityTypeEditor = ({
-  entityType,
+  entityType: existing,
   groups,
   canEdit,
   onNewFamily
 }: {
-  entityType: EntityType;
+  /** The type to edit; null to define a new one, which is created when the editor is saved */
+  entityType: EntityType | null;
   groups: AttributeGroup[];
   canEdit: boolean;
   onNewFamily: () => void;
 }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const isNew = existing === null;
+  const entityType = existing ?? blankEntityType(workspace);
   const attributes = useQuery(attributesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
-  const saved = useQuery(typeRequirementsQuery(workspace, entityType.id));
-  const savedDocuments = useQuery(typeDocumentsQuery(workspace, entityType.id));
+  const saved = useQuery({
+    ...typeRequirementsQuery(workspace, entityType.id),
+    enabled: !isNew
+  });
+  const savedDocuments = useQuery({
+    ...typeDocumentsQuery(workspace, entityType.id),
+    enabled: !isNew
+  });
   const assetRoles = useQuery(assetRolesQuery(workspace));
-  const savedIdentifierTypes = useQuery(identifierTypesQuery(workspace, entityType.id));
-  const savedCriteria = useQuery(criteriaQuery(workspace, entityType.id));
+  const savedIdentifierTypes = useQuery({
+    ...identifierTypesQuery(workspace, entityType.id),
+    enabled: !isNew
+  });
+  const savedCriteria = useQuery({ ...criteriaQuery(workspace, entityType.id), enabled: !isNew });
   const toasts = useToast();
   const editable = canEdit && entityType.plugin === null;
 
@@ -94,6 +129,7 @@ export const EntityTypeEditor = ({
   const [error, setError] = useState<unknown>(null);
 
   const label = labelDraft ?? entityType.label;
+  const codeDraft = useCodeDraft(label);
   const icon = iconDraft === undefined ? entityType.icon : iconDraft;
   const groupIds = groupDraft ?? entityType.base_group_ids;
   const requirements = requirementDraft ?? saved.data ?? [];
@@ -121,6 +157,7 @@ export const EntityTypeEditor = ({
   const primaryChanged = !samePrimaryIdentifier(primaryIdentifier, entityType.primary_identifier);
   const savedRequirements = saved.data ?? [];
   const labelChanged = label.trim() !== '' && label !== entityType.label;
+  const canCreate = label.trim() !== '' && codeDraft.code !== '';
   const iconChanged = icon !== entityType.icon;
   const groupsChanged =
     groupDraft !== null &&
@@ -138,6 +175,7 @@ export const EntityTypeEditor = ({
   const canBeCategorized = categorizedDraft ?? entityType.can_be_categorized;
   const categorizedChanged = canBeCategorized !== entityType.can_be_categorized;
   const dirty =
+    isNew ||
     categorizedChanged ||
     assetRolesDirty ||
     labelChanged ||
@@ -165,71 +203,98 @@ export const EntityTypeEditor = ({
     setError(null);
   };
 
+  /** Writes everything that is not part of creating the type, to the type with this id */
+  const saveDetails = async (id: string) => {
+    if (
+      !isNew &&
+      (labelChanged || iconChanged || groupsChanged || assetRolesDirty || categorizedChanged)
+    ) {
+      const updated = await api.entityTypes.update({
+        workspace,
+        id,
+        ...(labelChanged && { label }),
+        ...(iconChanged && { icon }),
+        ...(groupsChanged && { base_group_ids: groupIds }),
+        ...(assetRolesDirty && { asset_roles: acceptedRoles }),
+        ...(categorizedChanged && { can_be_categorized: canBeCategorized })
+      });
+      if (updated.warnings) {
+        toasts.add({
+          title: t('entities.savedWithNotes'),
+          description: updated.warnings.join('. ')
+        });
+      }
+      await queryClient.invalidateQueries({ queryKey: entityTypesQuery(workspace).queryKey });
+    }
+    if (requirementsChanged) {
+      await api.requirements.setForEntityType({ workspace, id, requirements });
+    }
+    if (documentsDirty) {
+      await api.requirements.setDocumentsForEntityType({ workspace, id, requirements: documents });
+    }
+    // A new type is created with its identifier types
+    const changes = isNew
+      ? { create: [], update: [], remove: [] }
+      : identifierTypeChanges(savedIdentifierRows, identifierTypesDraft);
+    const input = { workspace, entity_type_id: id };
+    for (const type of changes.create) await api.identifierTypes.create({ ...input, ...type });
+    for (const type of changes.update) await api.identifierTypes.update({ ...input, ...type });
+    if (titleChanged) {
+      await api.entityTypes.setTitleAttribute({
+        workspace,
+        id,
+        title_attribute_id: titleAttributeId
+      });
+    }
+    // After the types it can name, and before the removal of one it names no more
+    if (primaryChanged) {
+      await api.entityTypes.setPrimaryIdentifier({
+        workspace,
+        id,
+        primary_identifier: primaryIdentifier
+      });
+    }
+    for (const code of changes.remove) await api.identifierTypes.delete({ ...input, code });
+    const criterionChanges = criteriaChanges(savedCriteriaList, criteriaDraft);
+    for (const criterion of criterionChanges.create) {
+      await api.quality.createCriterion({ workspace, entity_type_id: id, criterion });
+    }
+    for (const { id: criterionId, criterion } of criterionChanges.update) {
+      await api.quality.updateCriterion({ workspace, id: criterionId, criterion });
+    }
+    for (const criterionId of criterionChanges.remove) {
+      await api.quality.deleteCriterion({ workspace, id: criterionId });
+    }
+  };
+
   const save = useMutation({
     mutationFn: async () => {
-      if (labelChanged || iconChanged || groupsChanged || assetRolesDirty || categorizedChanged) {
-        const updated = await api.entityTypes.update({
-          workspace,
-          id: entityType.id,
-          ...(labelChanged && { label }),
-          ...(iconChanged && { icon }),
-          ...(groupsChanged && { base_group_ids: groupIds }),
-          ...(assetRolesDirty && { asset_roles: acceptedRoles }),
-          ...(categorizedChanged && { can_be_categorized: canBeCategorized })
-        });
-        if (updated.warnings) {
-          toasts.add({
-            title: t('entities.savedWithNotes'),
-            description: updated.warnings.join('. ')
-          });
-        }
-        await queryClient.invalidateQueries({ queryKey: entityTypesQuery(workspace).queryKey });
+      if (!isNew) {
+        await saveDetails(entityType.id);
+        return entityType.id;
       }
-      if (requirementsChanged) {
-        await api.requirements.setForEntityType({
-          workspace,
-          id: entityType.id,
-          requirements
+      const created = await api.entityTypes.create({
+        workspace,
+        code: codeDraft.code,
+        label,
+        icon,
+        base_group_ids: groupIds,
+        asset_roles: acceptedRoles,
+        can_be_categorized: canBeCategorized,
+        identifier_types: identifierTypes.map(({ usage_count: _, ...type }) => type)
+      });
+      try {
+        await saveDetails(created.id);
+      } catch (failure) {
+        // The type exists by now, and its page is where to try again
+        toasts.add({
+          title: t('entities.createdButNotAllSaved'),
+          description: errorMessage(failure)
         });
       }
-      if (documentsDirty) {
-        await api.requirements.setDocumentsForEntityType({
-          workspace,
-          id: entityType.id,
-          requirements: documents
-        });
-      }
-      const changes = identifierTypeChanges(savedIdentifierRows, identifierTypesDraft);
-      const input = { workspace, entity_type_id: entityType.id };
-      for (const type of changes.create) await api.identifierTypes.create({ ...input, ...type });
-      for (const type of changes.update) await api.identifierTypes.update({ ...input, ...type });
-      if (titleChanged) {
-        await api.entityTypes.setTitleAttribute({
-          workspace,
-          id: entityType.id,
-          title_attribute_id: titleAttributeId
-        });
-      }
-      // After the types it can name, and before the removal of one it names no more
-      if (primaryChanged) {
-        await api.entityTypes.setPrimaryIdentifier({
-          workspace,
-          id: entityType.id,
-          primary_identifier: primaryIdentifier
-        });
-      }
-      for (const code of changes.remove) await api.identifierTypes.delete({ ...input, code });
-      const criterionChanges = criteriaChanges(savedCriteriaList, criteriaDraft);
-      for (const criterion of criterionChanges.create) {
-        await api.quality.createCriterion({ workspace, entity_type_id: entityType.id, criterion });
-      }
-      for (const { id, criterion } of criterionChanges.update) {
-        await api.quality.updateCriterion({ workspace, id, criterion });
-      }
-      for (const id of criterionChanges.remove)
-        await api.quality.deleteCriterion({ workspace, id });
+      return created.id;
     },
-    onSuccess: async () => {
+    onSuccess: async id => {
       await Promise.all(
         ['families', 'requirements', 'entityAssets', 'disallowedLinks', 'completeness'].map(key =>
           queryClient.invalidateQueries({ queryKey: [key] })
@@ -241,11 +306,16 @@ export const EntityTypeEditor = ({
         queryClient.invalidateQueries({ queryKey: ['quality', workspace] }),
         queryClient.invalidateQueries({ queryKey: entityTypesQuery(workspace).queryKey }),
         queryClient.invalidateQueries({ queryKey: ['entities'] }),
-        queryClient.invalidateQueries({
-          queryKey: identifierTypesQuery(workspace, entityType.id).queryKey
-        })
+        queryClient.invalidateQueries({ queryKey: identifierTypesQuery(workspace, id).queryKey })
       ]);
-      discard();
+      if (isNew) {
+        await navigate({
+          to: '/$workspace/entity-types/$entityTypeId',
+          params: { workspace, entityTypeId: id }
+        });
+      } else {
+        discard();
+      }
     },
     onError: setError
   });
@@ -257,14 +327,18 @@ export const EntityTypeEditor = ({
         <section className={styles.hero}>
           <PageHeader
             eyebrow={t('common.entityType')}
-            title={label.trim() === '' ? entityType.label : label}
+            title={
+              label.trim() === '' ? (isNew ? t('entities.newEntityType') : entityType.label) : label
+            }
             subtitle={
-              <>
-                <code>{entityType.code}</code> · {entityType.plugin ?? t('entities.custom')}
-              </>
+              isNew ? undefined : (
+                <>
+                  <code>{entityType.code}</code> · {entityType.plugin ?? t('entities.custom')}
+                </>
+              )
             }
           >
-            {editable && (
+            {editable && !isNew && (
               <Button type="button" variant="outline" tone="neutral" onClick={onNewFamily}>
                 {t('entities.newFamily')}
               </Button>
@@ -297,6 +371,13 @@ export const EntityTypeEditor = ({
                 onChange={event => setLabelDraft(event.target.value)}
               />
             </Field>
+            {isNew && (
+              <CodeField
+                code={codeDraft.code}
+                locked={codeDraft.locked}
+                onChange={codeDraft.setCode}
+              />
+            )}
             <EntityTypeIconField
               icon={icon}
               onChange={setIconDraft}
@@ -390,7 +471,9 @@ export const EntityTypeEditor = ({
               onChange={setAssetRolesDraft}
             />
           </section>
-          <DisallowedAssetLinks entityTypeId={entityType.id} roles={assetRoles.data ?? []} />
+          {!isNew && (
+            <DisallowedAssetLinks entityTypeId={entityType.id} roles={assetRoles.data ?? []} />
+          )}
           <section aria-label={t('entities.requiredDocuments')} className={styles.section}>
             <p className={styles.muted}>{t('entities.requiredDocumentsHint')}</p>
             <DocumentRequirementsEditor
@@ -421,13 +504,17 @@ export const EntityTypeEditor = ({
               </p>
             )}
           </div>
-          {dirty && (
+          {dirty && !isNew && (
             <Button type="button" variant="ghost" tone="neutral" onClick={discard}>
               {t('common.discard')}
             </Button>
           )}
-          <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-            {t('entities.saveEntityType')}
+          <Button
+            type="button"
+            disabled={!dirty || save.isPending || (isNew && !canCreate)}
+            onClick={() => save.mutate()}
+          >
+            {isNew ? t('entities.createEntityType') : t('entities.saveEntityType')}
           </Button>
         </footer>
       )}

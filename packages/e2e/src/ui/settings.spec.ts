@@ -29,10 +29,9 @@ test('configures an entity type icon for navigation', async ({ page }) => {
   ).toBeVisible();
 
   await model.getByRole('button', { name: 'New entity type' }).click();
-  const dialog = page.getByRole('dialog', { name: 'New entity type' });
-  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Icon test');
-  await choose('Folder', dialog.getByRole('combobox', { name: 'Icon' }));
-  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Icon test');
+  await choose('Folder', page.getByRole('combobox', { name: 'Icon' }));
+  await page.getByRole('button', { name: 'Create entity type', exact: true }).click();
   await expect(mainLink.locator('[data-icon="folder"]')).toBeVisible();
   await expect(modelLink.locator('[data-icon="folder"]')).toBeVisible();
 

@@ -4,6 +4,8 @@ export const entities = {
   tabGeneral: 'General',
   addAttributes: 'Add attributes',
   clickToRename: 'Click to rename',
+  createEntityType: 'Create entity type',
+  createdButNotAllSaved: 'Created, but not everything was saved',
   newEntityType: 'New entity type',
   icon: 'Icon',
   iconNames: {
@@ -128,10 +130,9 @@ export const entities = {
   identifierFormatHint:
     'The format is checked when an identifier is added. Identifiers that records already have stay as they are.',
   identifierTypeCodeTaken: 'An identifier type with the code {{code}} already exists.',
+  changeIdentifierType: 'Edit {{label}}',
   newIdentifierType: 'New identifier type',
   addIdentifierType: 'Add identifier type',
-  changeIdentifierType: 'Change {{label}}',
-  removeIdentifierType: 'Remove {{label}}',
   showRecordsWithIdentifier_one: 'Show the {{count, num}} record with {{label}}',
   showRecordsWithIdentifier_other: 'Show the {{count, num}} records with {{label}}',
   recordsWithIdentifier: 'Records with {{label}}',

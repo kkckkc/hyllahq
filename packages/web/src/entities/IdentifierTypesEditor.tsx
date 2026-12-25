@@ -1,5 +1,6 @@
 import { Button } from '@hyllahq/components/Button';
-import { PlusIcon } from '@hyllahq/components/icons';
+import { MoreIcon, PlusIcon, TrashIcon } from '@hyllahq/components/icons';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
 import {
   Table,
   TableBody,
@@ -96,27 +97,31 @@ export const IdentifierTypesEditor = ({
                 </TableCell>
                 {editable && (
                   <TableCell align="end">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      tone="neutral"
-                      aria-label={t('entities.changeIdentifierType', { label: type.label })}
-                      onClick={() => setEditing(type)}
-                    >
-                      {t('common.change')}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      tone="neutral"
-                      aria-label={t('entities.removeIdentifierType', { label: type.label })}
-                      disabled={type.usage_count > 0}
-                      onClick={() => onChange(value.filter(other => other.code !== type.code))}
-                    >
-                      {t('common.remove')}
-                    </Button>
+                    <Menu>
+                      <MenuTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            tone="neutral"
+                            size="sm"
+                            aria-label={t('common.actionsFor', { label: type.label })}
+                          />
+                        }
+                      >
+                        <MoreIcon />
+                      </MenuTrigger>
+                      <MenuContent align="end">
+                        <MenuItem onClick={() => setEditing(type)}>{t('common.edit')}</MenuItem>
+                        <MenuItem
+                          tone="danger"
+                          icon={<TrashIcon />}
+                          disabled={type.usage_count > 0}
+                          onClick={() => onChange(value.filter(other => other.code !== type.code))}
+                        >
+                          {t('common.delete')}
+                        </MenuItem>
+                      </MenuContent>
+                    </Menu>
                   </TableCell>
                 )}
               </TableRow>
