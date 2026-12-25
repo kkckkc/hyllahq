@@ -155,7 +155,25 @@ test('edits completeness, channel, translation and signal criteria', async ({ pa
 });
 
 test('creates a smart category in a dialog that shows what it would hold', async ({ page }) => {
-  const label = `Dialog ${Date.now()}`;
+  const unique = Date.now();
+  const label = `Dialog ${unique}`;
+  const name = `Preview ${unique}`;
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'New record' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Create record' }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  const [entityTypeId, id] = new URL(page.url()).pathname.split('/').slice(-2);
+  const found = await page.request.get(
+    `/api/workspaces/default/entities/search?entity_type_id=${entityTypeId}&q=${unique}`
+  );
+  await expect(found).toBeOK();
+  const [record] = ((await found.json()) as { items: { family_label: string }[] }).items;
+
   await page.goto('/default/category-trees');
   await page.getByRole('button', { name: 'New category' }).click();
   const dialog = page.getByRole('dialog', { name: 'New category' });
@@ -165,6 +183,26 @@ test('creates a smart category in a dialog that shows what it would hold', async
 
   await dialog.getByRole('radio', { name: /Smart/ }).click();
   await expect(dialog.getByText(/records? match(es)? now/)).toBeVisible();
+
+  // The preview tells the matches apart, and says that drafts are not released yet
+  const rules = dialog.getByRole('region', { name: 'Rules' });
+  const selectWith = (option: string) =>
+    rules.getByRole('combobox').filter({ has: page.getByRole('option', { name: option }) });
+  await selectWith('Product').first().selectOption(entityTypeId!);
+  await dialog.getByLabel(/^Contains text/).fill(name);
+  const preview = dialog.getByRole('region', { name: 'Matching products' });
+  const records = preview.getByRole('region', { name: 'Matching records' });
+  await expect(records.getByRole('listitem')).toHaveCount(1);
+  await expect(records).toContainText(name);
+  await expect(records).toContainText(id!);
+  await expect(records).toContainText(record!.family_label);
+  await expect(preview.getByRole('list', { name: 'Status' })).toHaveText(/^Draft 1$/);
+  await expect(preview.getByText(/^Matches on:/)).toContainText(name);
+  await expect(preview.getByText(/^1 is a draft\./)).toBeVisible();
+  await selectWith('Archived').selectOption('active');
+  await expect(preview.getByText(/^1 is a draft\./)).toBeHidden();
+  await expect(records).toBeHidden();
+
   await dialog.getByRole('button', { name: 'Create smart category' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('navigation', { name: 'Categories' }).getByText(label)).toBeVisible();

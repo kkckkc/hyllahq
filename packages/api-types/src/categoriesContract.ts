@@ -354,17 +354,25 @@ export const categoriesContract = {
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/category-rule-preview',
-        description: 'How many records the criteria match now, and some of them'
+        description: 'How many records the criteria match now, by status, and some of them'
       })
       .input(workspaceParam.extend({ rule: categoryRuleSchema }))
       .output(
         z.object({
           total: z.number().int(),
+          status_counts: z
+            .object({
+              draft: z.number().int(),
+              active: z.number().int(),
+              archived: z.number().int()
+            })
+            .describe('How many of the matches have each status; together the total'),
           sample: z
             .array(
               z.object({
                 id: z.string(),
                 title: z.string().nullable().describe('The title of the record; null when none'),
+                identifier: identifierSchema,
                 family_label: z.string()
               })
             )
