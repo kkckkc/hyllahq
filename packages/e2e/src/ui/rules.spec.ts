@@ -1,9 +1,14 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 const base = '/api/workspaces/default';
 
 // Without transitions, so that the long attribute list is not clicked while it is still opening
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+const choose = async (condition: Locator, label: 'Field' | 'Test', option: string) => {
+  await condition.getByRole('combobox', { name: label }).click();
+  await condition.page().getByRole('option', { name: option, exact: true }).click();
+};
 
 const deleteRules = async (page: Page, code: string) => {
   const rules = (await (await page.request.get(`${base}/rules`)).json()) as {
@@ -77,15 +82,14 @@ test('limits a rule to records that meet a condition', async ({ page }) => {
     await expect(form.getByRole('button', { name: 'Create rule' })).toBeDisabled();
     // Being empty needs no value; what a condition is about can be changed, which keeps its test
     const condition = form.getByRole('group', { name: /^Condition 1/ });
-    await condition.getByLabel('Field').selectOption({ label: 'Brand' });
+    await choose(condition, 'Field', 'Brand');
     await expect(condition).toHaveAccessibleName('Condition 1: Brand');
-    await expect(condition.getByText('Fill in to save the rule')).toBeVisible();
-    await condition.getByLabel('Test').selectOption('Is empty');
+    await choose(condition, 'Test', 'Is empty');
     await expect(condition.getByLabel('Value to match')).toHaveCount(0);
     await expect(form.getByRole('button', { name: 'Create rule' })).toBeEnabled();
-    await condition.getByLabel('Field').selectOption({ label: 'VAT rate (%)' });
-    await expect(condition.getByLabel('Test')).toHaveValue('is_empty');
-    await condition.getByLabel('Test').selectOption('Equals');
+    await choose(condition, 'Field', 'VAT rate (%)');
+    await expect(condition.getByRole('combobox', { name: 'Test' })).toHaveText('Is empty');
+    await choose(condition, 'Test', 'Equals');
     await expect(form.getByRole('button', { name: 'Create rule' })).toBeDisabled();
     await condition.getByLabel('Value to match').fill('99');
     await form.getByRole('button', { name: 'Try on records' }).click();
@@ -132,15 +136,16 @@ test('limits a rule to records that meet any of its conditions', async ({ page }
     await page.getByRole('option', { name: 'Brand', exact: true }).click();
     await form.getByLabel('Default value').fill('Nordkap');
 
-    await form.getByLabel('How many conditions must match').selectOption('any');
+    const match = form.getByRole('radiogroup', { name: 'How many conditions must match' });
+    await match.getByRole('radio', { name: 'any' }).check();
     await form.getByRole('button', { name: 'Add condition' }).click();
     const first = form.getByRole('group', { name: /^Condition 1/ });
-    await first.getByLabel('Field').selectOption({ label: 'Families' });
+    await choose(first, 'Field', 'Families');
     await first.getByRole('checkbox', { name: 'Apparel' }).check();
     await form.getByRole('button', { name: 'Add condition' }).click();
     const second = form.getByRole('group', { name: /^Condition 2/ });
-    await second.getByLabel('Field').selectOption({ label: 'Colour' });
-    await expect(second.getByLabel('Test')).toHaveValue('any_of');
+    await choose(second, 'Field', 'Colour');
+    await expect(second.getByRole('combobox', { name: 'Test' })).toHaveText('Is any of');
     await second.getByRole('checkbox').first().check();
     await form.getByRole('button', { name: 'Try on records' }).click();
     await form.getByRole('button', { name: 'Create rule' }).click();
@@ -148,12 +153,38 @@ test('limits a rule to records that meet any of its conditions', async ({ page }
     const row = page.getByRole('row', { name: new RegExp(code) });
     await expect(row).toContainText(/any of: in family Apparel or Colour is/);
     await row.getByRole('link', { name: 'Any of these' }).click();
-    await expect(form.getByLabel('How many conditions must match')).toHaveValue('any');
+    await expect(match.getByRole('radio', { name: 'any' })).toBeChecked();
     await expect(first.getByRole('checkbox', { name: 'Apparel' })).toBeChecked();
     await expect(second.getByRole('checkbox', { checked: true })).toHaveCount(1);
   } finally {
     await deleteRules(page, code);
   }
+});
+
+test('says where conditions are read when a preview finds no records', async ({ page }) => {
+  await page.goto('/default/rules/new');
+  const form = page.getByRole('main');
+  await form.getByLabel('Name', { exact: true }).fill('Read where it writes');
+  await form.getByRole('combobox', { name: 'Entity type' }).click();
+  await page.getByRole('option', { name: 'Product', exact: true }).click();
+  await form.getByRole('button', { name: 'Add condition' }).click();
+  const condition = form.getByRole('group', { name: /^Condition 1/ });
+  await choose(condition, 'Field', 'Name');
+  await choose(condition, 'Test', 'Equals');
+  await condition.getByLabel('Value to match').fill('No record is called this');
+  await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+  await page.getByRole('option', { name: 'Short description', exact: true }).click();
+  await form
+    .getByRole('group', { name: 'Languages to write' })
+    .getByRole('checkbox')
+    .first()
+    .check();
+  const channels = form.getByRole('group', { name: 'Channels to write' });
+  await channels.getByRole('checkbox').first().check();
+  await form.getByLabel('Default value').fill('Text');
+  await form.getByRole('button', { name: 'Try on records' }).click();
+  await expect(form.getByText('There are no records the rule applies to.')).toBeVisible();
+  await expect(form.getByText(/Conditions on Name only look at the value in/)).toBeVisible();
 });
 
 // Not saved, so that the prices of other tests are left alone

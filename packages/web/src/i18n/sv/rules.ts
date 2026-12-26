@@ -6,9 +6,7 @@ export const rules: Translation<typeof en.rules> = {
   subtitle: 'Sätt standardvärden, och kopiera och härled värden när poster ändras.',
   newRule: 'Ny regel',
   new: 'Ny',
-  edit: 'Redigera {{name}}',
   createRule: 'Skapa regel',
-  appliesTo: 'Gäller för',
   kind: 'Åtgärd',
   doesNotExist: 'Den här regeln finns inte.',
   backToRules: 'Tillbaka till regler',
@@ -16,7 +14,6 @@ export const rules: Translation<typeof en.rules> = {
   updatedInBackground: 'Befintliga poster uppdateras i bakgrunden när du sparar.',
   entityType: 'Entitetstyp',
   previewTruncated: 'Bara de första {{count}} posterna genomsöktes efter träffar.',
-  action: 'Vad den gör',
   kindDefault: 'Sätt ett standardvärde',
   kindCopy: 'Kopiera ett värde',
   kindDerive: 'Bygg text av andra värden',
@@ -42,14 +39,13 @@ export const rules: Translation<typeof en.rules> = {
   previewRunning: 'Provar…',
   previewHint: 'Kör regeln som den är på några poster utan att spara något.',
   previewNoRecords: 'Det finns inga poster som regeln gäller.',
+  previewReadAt:
+    'Villkor på {{names}} ser bara till värdet i {{places}}, där regeln skriver. Värden på andra språk eller i andra kanaler räknas inte.',
   previewNoChanges: 'Regeln ändrar inget på de här posterna.',
   errorMissingInput: 'Värde saknas',
   errorDivisionByZero: 'Division med noll',
   errorInvalidResult: 'Inget giltigt resultat',
   errorRefused: 'Godtas inte',
-  when: 'När den skriver',
-  modeFillEmpty: 'Bara där inget annat värde finns',
-  modeKeepInSync: 'Varje gång källan ändras',
   enabled: 'Aktiverad',
   permissionNote:
     'Regler kopierar värden oavsett vad redaktören får se. Kopiera inte ett begränsat attribut till ett som fler kan läsa.',
@@ -60,7 +56,22 @@ export const rules: Translation<typeof en.rules> = {
   sourceRule: 'Regel: {{name}}',
   conditionsJudged:
     'Varje post bedöms för sig, även varianter, efter värdet den har eller ärver för språket och kanalen som skrivs. En post som slutar matcha förlorar regelns värde.',
-  recordsThatMatch: 'Poster som matchar',
   conditionsNone: 'Inga villkor än: regeln gäller alla poster av typen.',
-  conditionUnfinished: 'Fyll i för att spara regeln'
+  rowWhen: 'När',
+  rowThen: 'Då',
+  rowOverwrite: 'Skriv över',
+  recordsOfType: 'Poster av typen',
+  thatMatch: 'matchar',
+  inAttribute: 'i',
+  modeFillEmpty: 'Bara tomma värden',
+  modeKeepInSync: 'Håll i takt',
+  modeFillEmptyHint: 'Skriver bara där ingen redaktör, import eller annan källa har ett värde.',
+  modeKeepInSyncHint:
+    'Skriver varje gång det den läser ändras. Vilken källa som vinner, till exempel en redaktör, avgörs av attributets företräde.',
+  modeDefaultHint: 'Ett standardvärde sätts bara där inget annat värde finns.',
+  previewSummary:
+    'Provade poster: {{records}} · Ändrade värden: {{changes}} · Inte skrivna: {{errors}}',
+  previewNow: 'Nu',
+  previewAfter: 'Efter regeln',
+  previewEmpty: '(tomt)'
 };

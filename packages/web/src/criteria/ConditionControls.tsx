@@ -227,7 +227,7 @@ const AttributeValues = ({
     case 'not_equals':
       return (
         <Field>
-          <FieldLabel>{t('conditions.value')}</FieldLabel>
+          <FieldLabel className={styles.valueLabel}>{t('conditions.value')}</FieldLabel>
           <ValueInput
             attribute={attribute}
             draft={row.value ?? draftFromValue(attribute, row.kept)}

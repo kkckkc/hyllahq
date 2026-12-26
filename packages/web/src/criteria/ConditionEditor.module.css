@@ -101,3 +101,61 @@
     width: auto;
   }
 }
+
+.rows[data-inline] {
+  container-type: inline-size;
+
+  /* The place on the line says it; it still names the input to assistive technology */
+  & .valueLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  & .row {
+    position: relative;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  & .trigger {
+    flex: 1 1 10rem;
+    min-width: 0;
+
+    /* A long name is cut off instead of widening the line */
+    & > span:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+/* Field, test, value and the button to remove it; a long list of values makes the line taller */
+@container (min-width: 32rem) {
+  .rows[data-inline] {
+    & .row {
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 1.4fr) auto;
+      align-items: start;
+    }
+
+    & .rowHead {
+      display: contents;
+    }
+
+    & .controls {
+      grid-row: 1;
+      grid-column: 3;
+      justify-content: center;
+      min-height: 1.875rem;
+    }
+
+    & .remove {
+      grid-column: 4;
+    }
+  }
+}

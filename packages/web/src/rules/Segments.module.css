@@ -1,0 +1,46 @@
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  gap: 0.125rem;
+  width: fit-content;
+  padding: 0.1875rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-background-2);
+}
+
+.segment {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 1.5rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-foreground-strong);
+  }
+
+  &:has(:checked) {
+    background: var(--color-border);
+    color: var(--color-foreground-strong);
+  }
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+  }
+
+  /* Covers the segment, so that it is what is clicked */
+  & input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+}

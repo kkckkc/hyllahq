@@ -1,19 +1,21 @@
 .preview {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
 }
 
 .heading {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: var(--font-size);
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
@@ -23,23 +25,53 @@
   font-size: var(--font-size);
 }
 
+.frame {
+  overflow-x: auto;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-background);
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--font-size);
+  overflow-wrap: anywhere;
 }
 
 .table th,
 .table td {
-  text-align: left;
-  padding: 0.3rem 0.5rem;
-  border-bottom: 1px solid var(--color-border-subtle);
+  padding: 0.4375rem 0.625rem;
+  text-align: start;
   vertical-align: top;
+}
+
+.table thead th {
+  color: var(--color-foreground-muted);
+  font-weight: 500;
+}
+
+.table tbody tr {
+  border-top: var(--border-width) solid var(--color-border-subtle);
+}
+
+.table tbody .record {
+  background: var(--color-surface);
+  color: var(--color-foreground-strong);
+  font-weight: 500;
 }
 
 .before {
   color: var(--color-foreground-muted);
-  text-decoration: line-through;
+}
+
+.after {
+  color: var(--color-foreground-strong);
+}
+
+.empty {
+  color: var(--color-foreground-muted);
+  font-style: italic;
 }
 
 .error {

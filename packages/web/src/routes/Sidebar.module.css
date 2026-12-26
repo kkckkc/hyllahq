@@ -105,7 +105,12 @@
 .groupHead {
   display: flex;
   align-items: center;
-  gap: 2px;
+  border-radius: var(--radius);
+
+  /* The row lights up as one, the fold button included */
+  &:hover {
+    background: var(--color-background-3);
+  }
 }
 
 .parent {
@@ -119,8 +124,9 @@
     font-weight: 500;
   }
 
+  /* The row draws the hover background */
   &:hover {
-    background: var(--color-background-3);
+    background: none;
   }
 }
 
@@ -149,7 +155,6 @@
   }
 
   &:hover:not(:disabled) {
-    background: var(--color-background-3);
     color: var(--color-foreground-strong);
   }
 }

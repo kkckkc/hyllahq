@@ -22,6 +22,7 @@ export const CodeField = ({
   locked,
   pattern = '[a-z][a-z0-9_]*',
   maxLength = 64,
+  lockedHint = true,
   onChange
 }: {
   code: string;
@@ -29,6 +30,8 @@ export const CodeField = ({
   /** What a code can be, when not the usual */
   pattern?: string;
   maxLength?: number;
+  /** Whether to say that a locked code cannot be changed */
+  lockedHint?: boolean;
   onChange: (code: string) => void;
 }) => (
   <Field>
@@ -41,8 +44,10 @@ export const CodeField = ({
       value={code}
       onChange={event => onChange(event.target.value)}
     />
-    <FieldDescription>
-      {locked ? t('lib.theCodeCannotBeChanged') : t('lib.suggestedFromTheNameAnd')}
-    </FieldDescription>
+    {(!locked || lockedHint) && (
+      <FieldDescription>
+        {locked ? t('lib.theCodeCannotBeChanged') : t('lib.suggestedFromTheNameAnd')}
+      </FieldDescription>
+    )}
   </Field>
 );
