@@ -9,6 +9,7 @@ import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ModelTransferPage.module.css';
+import { CriteriaChange } from './CriteriaChange';
 import { ModelReport } from './ModelReport';
 import { countChanges, parseModelFile } from './modelTransferFormat';
 
@@ -46,6 +47,15 @@ export const ModelTransferPage = () => {
     retry: false,
     refetchOnWindowFocus: false
   });
+
+  // Names what the criteria of this workspace refer to; without it they show codes
+  const current = useQuery({
+    queryKey: ['model-current', workspace, chosen?.id],
+    queryFn: () => api.modelTransfer.export({ workspace }),
+    enabled: preview.data?.changes.some(change => change.criteria) ?? false,
+    gcTime: 0,
+    refetchOnWindowFocus: false
+  }).data;
 
   const exportModel = useMutation({
     mutationFn: () => api.modelTransfer.export({ workspace }),
@@ -161,6 +171,16 @@ export const ModelTransferPage = () => {
             report={report}
             problemsTitle={t('modelTransfer.nothingCanBeImportedUntil')}
             remove={remove}
+            renderDetails={({ action, criteria }) =>
+              criteria && (
+                <CriteriaChange
+                  action={action}
+                  criteria={criteria}
+                  current={current}
+                  document={chosen.document}
+                />
+              )
+            }
           />
           {report.changes.length === 0 && (
             <p className={styles.muted}>{t('modelTransfer.thisWorkspaceAlreadyMatchesThe')}</p>

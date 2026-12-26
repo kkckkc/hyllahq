@@ -254,7 +254,10 @@
       workspace, to try a change in a test workspace and move it to production. The file holds attributes, groups,
       entity types and families with their hidden and required attributes and required assets, variant levels, locales
       with whether their translations need approval, catalogs, channels, category trees, relation types, asset roles, quality criteria, ignored words,
-      import sources and custom roles; records, members and secrets are not included. Before anything is applied, a
+      import sources and custom roles; records, members and secrets are not included. Smart categories keep their
+      conditions, and their records follow after the import; which records are pinned or excluded is not copied. The
+      preview shows changed conditions in words. Conditions that ask for certain records are left out, with a note, as
+      records are not copied. Before anything is applied, a
       preview shows what is added, changed and only in the target, what cannot be done and which stored values would
       be lost. Removing what is only in the target is opt-in, losing values has to be confirmed, and the import is
       applied as a whole or not at all.
@@ -367,7 +370,8 @@
         are drafts, which channel releases leave out. Records join and leave within a few minutes of a change.
         Smart categories count in the tree, filters, channel mappings and exports like manual ones, and are marked "By
         rule" on a record. Conditions cannot use categories. Changing them is audited. Imported taxonomies stay manual,
-        and only records of types that can be categorised can be matched or pinned.
+        and only records of types that can be categorised can be matched or pinned. Conditions are copied between
+        workspaces with the data model.
       - @id:hh.model.category-trees.smart-category-problems
         When a condition refers to something that has been deleted, the category keeps its records as they are, and its
         page says which conditions to change. Criteria with such a condition cannot be saved.

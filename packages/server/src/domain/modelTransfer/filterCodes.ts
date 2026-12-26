@@ -1,41 +1,63 @@
-import type { ModelRuleFilter } from '@hyllahq/api-types/modelTransferContract';
+import type {
+  ModelCategoryFilter,
+  ModelCondition,
+  ModelRuleFilter
+} from '@hyllahq/api-types/modelTransferContract';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import { fromOldRule } from '@hyllahq/api-types/ruleFilterConversion';
 import type { OldRuleCondition, RuleFilter } from '@hyllahq/api-types/rulesContract';
 
-/** The filter with attributes and families named by code. */
-export const filterToCodes = (
-  { match, conditions }: RuleFilter,
-  codes: { attribute: (id: string) => string; family: (id: string) => string }
-): ModelRuleFilter => ({
+type ToCodes = { attribute: (id: string) => string; family: (id: string) => string };
+type ToIds = {
+  attribute: (code: string) => Promise<string>;
+  family: (code: string) => Promise<string>;
+};
+
+/** The filter of a smart category with attributes and families named by code. */
+export const recordFilterToCodes = (
+  { match, conditions }: RecordFilter,
+  codes: ToCodes
+): ModelCategoryFilter => ({
   match,
   conditions: conditions.map(condition => {
     if (condition.field === 'family') {
       return { ...condition, values: condition.values.map(codes.family) };
     }
-    const { attribute_id, ...rest } = condition;
-    return { ...rest, attribute: codes.attribute(attribute_id) };
+    if (condition.field === 'attribute') {
+      const { attribute_id, ...rest } = condition;
+      return { ...rest, attribute: codes.attribute(attribute_id) };
+    }
+    // The others name things by code already, and a smart category has none that do not
+    return condition as ModelCondition;
   })
 });
 
+/** The filter of a rule with attributes and families named by code. */
+export const filterToCodes = (filter: RuleFilter, codes: ToCodes) =>
+  recordFilterToCodes(filter, codes) as ModelRuleFilter;
+
 /** The filter with attributes and families by the ids they have in a workspace. */
-export const filterFromCodes = async (
-  { match, conditions }: ModelRuleFilter,
-  ids: {
-    attribute: (code: string) => Promise<string>;
-    family: (code: string) => Promise<string>;
-  }
-): Promise<RuleFilter> => ({
+export const recordFilterFromCodes = async (
+  { match, conditions }: ModelCategoryFilter,
+  ids: ToIds
+): Promise<RecordFilter> => ({
   match,
   conditions: await Promise.all(
     conditions.map(async condition => {
       if (condition.field === 'family') {
         return { ...condition, values: await Promise.all(condition.values.map(ids.family)) };
       }
-      const { attribute, ...rest } = condition;
-      return { ...rest, attribute_id: await ids.attribute(attribute) };
+      if (condition.field === 'attribute') {
+        const { attribute, ...rest } = condition;
+        return { ...rest, attribute_id: await ids.attribute(attribute) };
+      }
+      return condition;
     })
   )
 });
+
+export const filterFromCodes = async (filter: ModelRuleFilter, ids: ToIds) =>
+  (await recordFilterFromCodes(filter, ids)) as RuleFilter;
 
 const same = (code: string) => code;
 

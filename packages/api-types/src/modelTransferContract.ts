@@ -16,7 +16,12 @@ import { entityTypeIconSchema } from './entityTypeIcons';
 import { identifierTypeCodeSchema, identifierTypeSchema } from './identifierTypes';
 import { criterionKinds } from './quality';
 import { assetRequirementSchema } from './requirementsContract';
-import { attributeConditionOf, familyConditionSchema, MAX_FILTER_CONDITIONS } from './recordFilter';
+import {
+  attributeConditionOf,
+  codedConditionSchemas,
+  familyConditionSchema,
+  MAX_FILTER_CONDITIONS
+} from './recordFilter';
 import { ruleCurrencySchema, ruleModes } from './rulesContract';
 import { attributeColumnSchema, linkColumnSchema, matchSchema } from './transfersContract';
 
@@ -53,6 +58,27 @@ const modelRuleFilterSchema = z.object({
 
 /** The filter of a rule, with the codes of attributes and families in place of their ids. */
 export type ModelRuleFilter = z.infer<typeof modelRuleFilterSchema>;
+
+const modelCriteriaSchema = z.object({
+  entity_type: code,
+  applies_to: z.enum(['records', 'variants']).optional().describe('`records` when left out'),
+  record_filter: z.object({
+    match: z.enum(['all', 'any']),
+    conditions: z
+      .array(
+        z.union([
+          attributeConditionOf({ attribute: code }),
+          z.discriminatedUnion('field', [familyConditionSchema, ...codedConditionSchemas])
+        ])
+      )
+      .max(MAX_FILTER_CONDITIONS)
+  })
+});
+
+/** What a smart category follows, with the codes of what it refers to in place of ids. */
+export type ModelCriteria = z.infer<typeof modelCriteriaSchema>;
+export type ModelCategoryFilter = ModelCriteria['record_filter'];
+export type ModelCondition = ModelCategoryFilter['conditions'][number];
 
 export const modelSectionSchemas = {
   catalogs: z.object({ code, label }),
@@ -150,7 +176,14 @@ export const modelSectionSchemas = {
     code,
     parent: code.nullable(),
     label,
-    sort_order: sortOrder
+    sort_order: sortOrder,
+    criteria: modelCriteriaSchema
+      .nullable()
+      .optional()
+      .describe(
+        'As on a smart category, with the codes of entity types, attributes and families in ' +
+          'place of ids; null for a manual one. Left as they are when left out'
+      )
   }),
   category_mappings: z.object({
     tree: code,
@@ -347,6 +380,10 @@ export const modelChangeSchema = z.object({
     .enum(['add', 'change', 'remove'])
     .describe('remove: only in the target workspace; done only when removal is asked for'),
   fields: z.array(z.string()).describe('The fields that differ, for a change'),
+  criteria: z
+    .object({ before: modelCriteriaSchema.nullable(), after: modelCriteriaSchema.nullable() })
+    .optional()
+    .describe('What a category follows here and after the import, when that differs'),
   note: z.string().optional().describe('What an import does differently for this item')
 });
 

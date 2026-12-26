@@ -25,6 +25,9 @@ export const modelTransfer = {
   added: 'Added',
   changed: 'Changed',
   onlyHere: 'Only here',
+  criteriaNow: 'Now:',
+  criteriaAfter: 'After the import:',
+  noCriteria: 'Manual, without criteria',
   notJson: 'The file is not JSON',
   notAModel: 'The file is not a model exported from HyllaHQ'
 };

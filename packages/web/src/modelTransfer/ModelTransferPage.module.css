@@ -63,3 +63,18 @@
   margin: 0;
   padding-inline-start: 1.125rem;
 }
+
+.criteria {
+  margin: 0.25rem 0 0;
+}
+
+.criteria dt,
+.criteria dd {
+  display: inline;
+  margin: 0;
+}
+
+.criteria dt {
+  margin-inline-end: 0.375rem;
+  color: var(--color-foreground-muted);
+}

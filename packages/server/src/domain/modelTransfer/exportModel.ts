@@ -11,7 +11,7 @@ import type { ScopeDb } from '../attributes/db/attributesDatabase';
 import type { FamilyDb, GroupLinkDb } from '../entities/db/entitiesDatabase';
 import type { AssetRequirementDb, RequirementDb } from '../requirements/db/requirementsDatabase';
 import { canonicalize, itemKeys } from './diffModel';
-import { filterToCodes } from './filterCodes';
+import { filterToCodes, recordFilterToCodes } from './filterCodes';
 
 const byId = <T extends { id: string }>(rows: readonly T[]) =>
   new Map(rows.map(row => [row.id, row]));
@@ -157,6 +157,18 @@ export const exportModel = async (
         blocking
       }));
 
+  const criteriaOf = (rule: CategoryDb['rule']): ModelItem<'categories'>['criteria'] =>
+    rule && {
+      entity_type: typeCode(rule.entity_type_id),
+      applies_to: rule.applies_to,
+      record_filter: recordFilterToCodes(rule.record_filter, {
+        attribute: attributeCode,
+        // The code of a family of another type could be that of one of this type
+        family: id =>
+          familyById.get(id)?.entity_type_id === rule.entity_type_id ? familyRef(id).code : id
+      })
+    };
+
   const categories: ModelItem<'categories'>[] = [];
   const categoryById = new Map<string, CategoryDb>();
   for (const tree of trees) {
@@ -171,7 +183,8 @@ export const exportModel = async (
         code: row.code,
         parent: row.parent_id === null ? null : (codes.get(row.parent_id) ?? null),
         label: row.label,
-        sort_order: row.sort_order
+        sort_order: row.sort_order,
+        criteria: criteriaOf(row.rule)
       }))
     );
   }

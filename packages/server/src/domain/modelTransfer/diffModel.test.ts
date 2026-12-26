@@ -123,6 +123,46 @@ describe('diffModel', () => {
 });
 
 describe('reconcile', () => {
+  it('keeps criteria that a document does not have, and says what a change of kind does', () => {
+    const smart = (values: string[], applies_to?: 'records') => ({
+      entity_type: 'product',
+      ...(applies_to && { applies_to }),
+      record_filter: {
+        match: 'all' as const,
+        conditions: [{ field: 'family' as const, op: 'any_of' as const, values }]
+      }
+    });
+    const withCriteria = (criteria?: ModelItem<'categories'>['criteria']) =>
+      document({
+        categories: [
+          {
+            tree: 'web',
+            code: 'a',
+            parent: null,
+            label: 'A',
+            sort_order: 0,
+            ...(criteria !== undefined && { criteria })
+          }
+        ]
+      });
+    const changes = (current: ModelDocument, incoming: ModelDocument) => {
+      const { document: target, notes } = reconcile(current, incoming, false);
+      return diffModel(current, target, notes);
+    };
+    const mine = withCriteria(smart(['x', 'y'], 'records'));
+    expect(changes(mine, withCriteria())).toEqual([]);
+    expect(changes(mine, withCriteria(smart(['y', 'x'])))).toEqual([]);
+    expect(changes(mine, withCriteria(null))).toMatchObject([
+      { fields: ['criteria'], criteria: { after: null }, note: expect.stringContaining('manual') }
+    ]);
+    expect(changes(withCriteria(null), mine)).toMatchObject([
+      { criteria: { before: null }, note: expect.stringContaining('by hand') }
+    ]);
+    expect(changes(document({ categories: [] }), withCriteria())).toMatchObject([
+      { action: 'add', after: { criteria: null } }
+    ]);
+  });
+
   const select = (...codes: string[]) =>
     attribute('a', {
       type: 'select',

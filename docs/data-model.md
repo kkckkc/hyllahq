@@ -862,6 +862,11 @@ The configuration of a workspace can be exported as one JSON document and import
   guarded migrations apply. It is one transaction: a preview runs the same writes and rolls them
   back, each in a savepoint so that all problems are found. Rebuilds of completeness and of the
   whole projection run once, at the end.
+- A smart category carries its `criteria`, set last of all, so that everything they refer to is in place
+  and nothing they refer to is removed after them. What the target lacks is a problem. Conditions on
+  records of a reference attribute are not: records are not in a model, so those criteria are left as
+  they are here, with a note. The categories get their records after the rebuilds, as conditions are
+  looked up in the search index. Pins and exclusions are not part of the document.
 - What is only in the target is removed only when asked for. Attributes are archived; entity types
   and the master tree stay; options of a select are retired and columns of a table are kept.
   Removing what records use is refused, as it is by hand.

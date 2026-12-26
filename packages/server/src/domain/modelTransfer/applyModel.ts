@@ -11,9 +11,10 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
-import type { AuthenticatedEvent } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import type { FileStorage } from '../../storage/fileStorage';
 import { deferRefreshes, type Refresh } from '../../utils/deferredRefresh';
+import { reconcileCategory } from '../categories/smartCategories';
 import { familyHiddenAttributeIdsOf, hiddenAttributeIdsOf } from '../entities/attributeSets';
 import { refreshAllCompleteness } from '../completeness/completenessService';
 import { markQualityStale } from '../quality/markStale';
@@ -28,7 +29,8 @@ import {
   type PlannedChange,
   reconcile
 } from './diffModel';
-import { filterFromCodes, filterOfOldItem } from './filterCodes';
+import { filterFromCodes, filterOfOldItem, recordFilterFromCodes } from './filterCodes';
+import { leaveOutRecordCriteria, missingReferences } from './modelCriteria';
 import type { AssetRequirementKey } from '../requirements/db/requirementsDatabase';
 import { criterionItems, exportModel } from './exportModel';
 import { createModelApi, type ModelApi } from './modelApi';
@@ -591,12 +593,14 @@ const planSteps = ({
       if (mine.parent_id !== parent_id) {
         await api.categories.move({ workspace, id: mine.id, parent_id });
       }
-      await api.categories.update({
-        workspace,
-        id: mine.id,
-        label: item.label,
-        sort_order: item.sort_order
-      });
+      if (mine.label !== item.label || mine.sort_order !== item.sort_order) {
+        await api.categories.update({
+          workspace,
+          id: mine.id,
+          label: item.label,
+          sort_order: item.sort_order
+        });
+      }
     },
     (a, b) => depthOf(categories, a) - depthOf(categories, b)
   );
@@ -1009,6 +1013,34 @@ const planSteps = ({
     await api.families.setHiddenAttributes({ workspace, id, hidden_attribute_ids: wanted });
   });
 
+  // After everything that criteria can refer to, also what is removed. The records follow once
+  // the search index is rebuilt; see refresh
+  upserts('categories', async ({ db, api }, item, key) => {
+    const criteria = item.criteria ?? null;
+    if (isDeepStrictEqual(criteria, mine.get(key)?.criteria ?? null)) return;
+    const category = await findCategory(db, item.tree, item.code);
+    if (!category) throw missing('Category', key);
+    if (criteria === null) {
+      await api.categories.update({ workspace, id: category.id, criteria });
+      return;
+    }
+    const absent = await missingReferences(db, workspace, criteria);
+    if (absent.length > 0) throw new Problem(absent.join('; '));
+    const lookup = createLookup(db, workspace);
+    await api.categories.update({
+      workspace,
+      id: category.id,
+      criteria: {
+        entity_type_id: await lookup.typeId(criteria.entity_type),
+        applies_to: criteria.applies_to,
+        record_filter: await recordFilterFromCodes(criteria.record_filter, {
+          attribute: lookup.attributeId,
+          family: family => lookup.familyId(criteria.entity_type, family)
+        })
+      }
+    });
+  });
+
   return steps;
 };
 
@@ -1065,6 +1097,7 @@ export const importModel = async ({
     }
 
     const current = await exportModel(tx, workspace, { roles });
+    notes.push(...(await leaveOutRecordCriteria(tx, workspace, current, incoming)));
     const reconciled = reconcile(current, incoming, remove);
     const target = reconciled.document;
     const changes = diffModel(current, target, reconciled.notes);
@@ -1143,7 +1176,7 @@ export const importModel = async ({
       (losses.length === 0 || apply.discardValues);
     if (!allowed) throw new Rollback(report);
     await afterApply?.(tx);
-    await refresh(tx, workspace, wanted);
+    await refresh(tx, workspace, wanted, auditContextOf(event, workspace).actor);
     return report;
   };
 
@@ -1158,11 +1191,21 @@ export const importModel = async ({
 };
 
 /** The rebuilds that were held back while the changes were made. */
-const refresh = async (db: DatabaseAdapter, workspace: string, wanted: Set<Refresh>) => {
+const refresh = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  wanted: Set<Refresh>,
+  actor: string | null
+) => {
   if (wanted.has('projections')) {
     await rebuildAllProjections(db, workspace);
     await markQualityStale(db, workspace);
   } else if (wanted.has('completeness')) await refreshAllCompleteness(db, workspace);
+  if (wanted.has('smart_categories')) {
+    for (const category of await db.categories.listSmartCategories(workspace)) {
+      await reconcileCategory(db, workspace, category, actor);
+    }
+  }
   // Also what asks for no rebuild, such as a category that a channel now requires
   await markReadinessStale(db, workspace);
 };

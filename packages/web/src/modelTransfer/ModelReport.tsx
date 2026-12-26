@@ -1,5 +1,6 @@
 import { t } from '../i18n/i18n';
-import type { ModelImportReport } from '@hyllahq/api-types/modelTransferContract';
+import type { ModelChange, ModelImportReport } from '@hyllahq/api-types/modelTransferContract';
+import type { ReactNode } from 'react';
 import {
   Table,
   TableBody,
@@ -27,12 +28,15 @@ const ACTION_LABELS = {
 export const ModelReport = ({
   report,
   problemsTitle,
-  remove = false
+  remove = false,
+  renderDetails
 }: {
   report: Pick<ModelImportReport, 'changes' | 'problems' | 'value_losses' | 'notes'>;
   problemsTitle: string;
   /** Whether what is only in this workspace is removed */
   remove?: boolean;
+  /** More about a change, below what differs */
+  renderDetails?: (change: ModelChange) => ReactNode;
 }) => (
   <>
     {report.notes.map(note => (
@@ -94,6 +98,7 @@ export const ModelReport = ({
                   {[change.fields.join(', ').replaceAll('_', ' '), change.note]
                     .filter(Boolean)
                     .join('. ')}
+                  {renderDetails?.(change)}
                 </TableCell>
               </TableRow>
             ))}
