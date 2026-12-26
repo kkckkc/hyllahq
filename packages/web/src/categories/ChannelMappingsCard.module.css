@@ -18,7 +18,7 @@
 
 .header h2 {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
@@ -29,7 +29,7 @@
 .card > h3 {
   margin: 0;
   padding: 1rem 0.875rem 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
@@ -89,7 +89,7 @@
 
 .muted {
   color: var(--color-foreground-muted);
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
 }
 
 .badge {
@@ -97,7 +97,7 @@
   border: var(--border-width) solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-badge);
 }
 
 .warning {
@@ -125,7 +125,7 @@
 .mono {
   color: var(--color-foreground-muted);
   font-family: ui-monospace, "JetBrains Mono", monospace;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
 }
 
 .actions {

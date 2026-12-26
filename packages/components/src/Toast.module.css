@@ -43,7 +43,7 @@
   .title {
     composes: title from "./shared.module.css";
     grid-column: 1;
-    font-size: 1em;
+    font-size: var(--font-size);
   }
 
   .description {

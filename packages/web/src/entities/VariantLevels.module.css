@@ -30,7 +30,7 @@ button.level:hover {
 .levelNumber,
 .levelMeta {
   color: var(--color-foreground-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
 }
 
 .levelName {
@@ -39,7 +39,7 @@ button.level:hover {
 }
 
 .levelAxis {
-  font-size: 0.75rem;
+  font-size: var(--font-size);
 }
 
 .add {
@@ -62,11 +62,11 @@ button.level:hover {
 
 .axis {
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
 }
 
 .typeColumn {
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
   white-space: nowrap;
 }

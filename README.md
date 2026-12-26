@@ -144,6 +144,21 @@ Design tokens and both themes are in `src/tokens.css`. Browse the components wit
 Text in the danger colour uses `--color-danger-text`. `--color-danger-fg` is only for text on
 `--color-danger-bg`. `pnpm lint` checks both.
 
+Text takes its size from its role. `pnpm lint` fails on any other font size:
+
+| Token                 | Use for                                                        |
+| --------------------- | -------------------------------------------------------------- |
+| `--font-size-title`   | Page titles, and the name of a record                          |
+| `--font-size-heading` | Titles of sections, cards, panels and dialogs                  |
+| `--font-size`         | Body text, table cells, controls and minor headings            |
+| `--font-size-label`   | Field labels                                                   |
+| `--font-size-hint`    | Hints, metadata, codes, captions, counts and table heads       |
+| `--font-size-badge`   | Badges, chips, tags, avatar initials, small caps above a title |
+| `--font-size-figure`  | Large numbers on dashboards                                    |
+
+Plain `h1` to `h4` elements have a size already. The shared components set the size of their own parts, so a screen
+does not change it; use their `size` property for a smaller or larger control.
+
 Buttons in `DialogActions` and `AlertDialogActions` come from `@hyllahq/components/DialogButtons`,
 which sets their look by role. Place them in this order:
 

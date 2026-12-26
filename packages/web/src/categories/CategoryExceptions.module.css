@@ -54,13 +54,13 @@
 .mono {
   color: var(--color-foreground-muted);
   font-family: ui-monospace, "JetBrains Mono", monospace;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
 }
 
 .variant {
   margin-inline-start: 0.5rem;
   color: var(--color-foreground-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
 }
 
 .choices,

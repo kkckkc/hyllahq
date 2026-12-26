@@ -13,13 +13,13 @@
 
 .muted {
   color: var(--color-foreground-muted);
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
 }
 
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
 }
 
 .table th,

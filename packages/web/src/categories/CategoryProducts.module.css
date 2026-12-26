@@ -44,7 +44,7 @@
 
 .title {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
@@ -65,13 +65,13 @@
 .variant {
   margin-inline-start: 0.5rem;
   color: var(--color-foreground-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
 }
 
 .mono {
   color: var(--color-foreground-muted);
   font-family: ui-monospace, "JetBrains Mono", monospace;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
 }
 
 .others {
@@ -91,7 +91,7 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius);
   color: var(--color-foreground);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-badge);
   text-decoration: none;
 
   &:hover {

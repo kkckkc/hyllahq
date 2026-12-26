@@ -7,7 +7,7 @@
   border-radius: var(--radius);
   background: color-mix(in oklch, var(--tone) 14%, var(--color-surface));
   color: color-mix(in oklch, var(--tone) 65%, var(--color-foreground-strong));
-  font-size: 0.75rem;
+  font-size: var(--font-size-badge);
   line-height: 1.25rem;
   white-space: nowrap;
 }

@@ -69,6 +69,6 @@
 
   .description {
     color: var(--color-foreground-muted);
-    font-size: 0.9em;
+    font-size: var(--font-size-hint);
   }
 }

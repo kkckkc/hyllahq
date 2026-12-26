@@ -26,7 +26,7 @@
 .mono {
   color: var(--color-foreground-muted);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
   word-break: break-all;
 }
 
@@ -41,7 +41,7 @@
   border-radius: var(--radius-sm, 0.1875rem);
   background-color: var(--color-background-3);
   color: var(--color-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
 }
 
 .status {
@@ -78,7 +78,7 @@
 .fieldset legend {
   margin-bottom: 0.25rem;
   color: var(--color-foreground-strong);
-  font-size: 0.8125rem;
+  font-size: var(--font-size-label);
 }
 
 .secret {

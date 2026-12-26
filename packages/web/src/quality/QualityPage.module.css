@@ -13,7 +13,7 @@
 
 .heading {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-heading);
 }
 
 .muted {
@@ -57,5 +57,5 @@
 
 .detail {
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
 }

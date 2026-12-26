@@ -2,13 +2,13 @@
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
-  font-size: 0.8rem;
+  font-size: var(--font-size);
 }
 
 .title {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 0.8rem;
+  font-size: var(--font-size);
   font-weight: 600;
 }
 
@@ -23,7 +23,7 @@
   border-radius: 0.25rem;
   background: var(--color-background-3);
   color: var(--color-foreground-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-badge);
 
   &[data-has="true"] {
     background: oklch(0.28 0.04 145 / 0.5);
@@ -63,7 +63,7 @@
 
 .hint {
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
 }
 
 .fileRow {
@@ -97,7 +97,7 @@
 .fileSize {
   flex-shrink: 0;
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
 }
 
 .hidden {

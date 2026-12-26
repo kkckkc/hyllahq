@@ -37,6 +37,7 @@
 
   & small {
     color: var(--color-foreground-muted);
+    font-size: var(--font-size-hint);
   }
 
   &:focus-visible {

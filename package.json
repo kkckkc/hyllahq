@@ -27,7 +27,7 @@
     "test:e2e:ui": "pnpm --filter @hyllahq/e2e test:ui",
     "test:db-contract": "vitest run --config packages/server/src/db/contract-tests/vitest.config.ts",
     "lint:tsc": "tsc --noEmit",
-    "lint": "biome lint --error-on-warnings && node scripts/check-ui-strings.mjs && node scripts/check-danger-colors.mjs && pnpm lint:tsc",
+    "lint": "biome lint --error-on-warnings && node scripts/check-ui-strings.mjs && node scripts/check-danger-colors.mjs && node scripts/check-font-sizes.mjs && pnpm lint:tsc",
     "format": "biome format --write",
     "format:check": "biome format"
   },

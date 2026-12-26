@@ -49,7 +49,7 @@
   border: 0;
   background: none;
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
 }
 
 button.chevron {
@@ -86,7 +86,7 @@ button.chevron:hover {
   margin: 0;
   padding: 0 0.625rem 0.5rem;
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
 }
 
 .status:empty {

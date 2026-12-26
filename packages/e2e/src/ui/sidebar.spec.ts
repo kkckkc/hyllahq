@@ -41,12 +41,19 @@ test('opens the first page of an entry and keeps its pages in view', async ({ pa
 });
 
 test('shows the pages of the entry of a page opened by its address', async ({ page }) => {
-  await page.goto('/default/conflicts?status=rejected');
+  await page.goto('/default/relation-types');
   const menu = page.getByRole('navigation', { name: 'Main' });
-  await expect(page).toHaveURL(/\/default\/conflicts\?status=rejected$/);
-  await expect(menu.getByRole('link', { name: /^Conflicts/ })).toHaveAttribute(
+  await expect(menu.getByRole('link', { name: 'Relation types' })).toHaveAttribute(
     'data-status',
     'active'
   );
-  await expect(menu.getByRole('link', { name: /^Changes/ })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Attributes', exact: true })).toBeVisible();
+});
+
+test('keeps the inbox marked on a page that it opens', async ({ page }) => {
+  await page.goto('/default/conflicts?status=rejected');
+  const menu = page.getByRole('navigation', { name: 'Main' });
+  await expect(page).toHaveURL(/\/default\/conflicts\?status=rejected$/);
+  await expect(menu.getByRole('link', { name: /^Inbox/ })).toHaveAttribute('data-current', 'true');
+  await expect(menu.getByRole('link', { name: /^Conflicts/ })).toHaveCount(0);
 });

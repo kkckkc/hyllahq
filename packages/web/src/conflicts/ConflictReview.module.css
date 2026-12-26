@@ -10,7 +10,7 @@
 
 .muted {
   color: var(--color-foreground-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size);
 }
 
 .values {
@@ -39,12 +39,12 @@
 
 .label {
   color: var(--color-foreground-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-hint);
 }
 
 .content {
   color: var(--color-foreground-strong);
-  font-size: 1.0625rem;
+  font-size: var(--font-size);
   overflow-wrap: anywhere;
 }
 

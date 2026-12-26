@@ -25,7 +25,7 @@
 .grid {
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
   min-width: 100%;
 }
 .grid th {
@@ -101,7 +101,7 @@
   box-shadow: inset 0 0 0 1px var(--color-danger-bg);
 }
 .badge {
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
   padding: 0 0.25rem;
   border-radius: 0.1875rem;
   background: var(--color-surface-sunken, rgba(128, 128, 128, 0.2));
@@ -146,7 +146,7 @@
 .reviewTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
 }
 .reviewTable th,
 .reviewTable td {

@@ -23,7 +23,7 @@
 
 .code {
   color: var(--color-foreground-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
 }
 
 .muted {
@@ -149,7 +149,7 @@
   padding-top: 0.625rem;
   padding-bottom: 0.25rem;
   color: var(--color-foreground-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
   font-weight: 400;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -169,7 +169,7 @@
 .sectionTitle {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 0.875rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
@@ -206,7 +206,7 @@
 
 .cardTitle {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 

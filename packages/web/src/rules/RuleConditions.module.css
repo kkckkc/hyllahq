@@ -1,7 +1,7 @@
 .hint {
   margin: 0;
   color: var(--color-foreground-muted);
-  font-size: 0.8125rem;
+  font-size: var(--font-size-hint);
 }
 
 .condition {

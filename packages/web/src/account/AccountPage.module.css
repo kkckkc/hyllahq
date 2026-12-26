@@ -12,7 +12,7 @@
 .error {
   margin: 0;
   color: var(--color-danger-text);
-  font-size: 0.8rem;
+  font-size: var(--font-size);
 }
 
 .notifications {
@@ -26,12 +26,12 @@
 .heading {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 0.9375rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
 .hint {
   margin: 0;
   color: var(--color-foreground-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-hint);
 }
