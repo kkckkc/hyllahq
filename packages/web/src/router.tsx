@@ -62,12 +62,10 @@ import { lastWorkspace, pickWorkspace } from './workspaces/pickWorkspace';
 import { NewWorkspacePage } from './workspaces/NewWorkspacePage';
 import { WorkspacesPage } from './workspaces/WorkspacesPage';
 import { HomePage } from './routes/HomePage';
-import { archiveStateSchema } from '@hyllahq/api-types/entitiesContract';
-import { entityStatuses } from '@hyllahq/api-types/recordBasics';
 import { ViewRedirect } from './catalog/views/ViewRedirect';
-import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
-import { parseAttributeFilters, parseIdList } from './catalog/facetFilters';
-import { parseSignalSearch } from './catalog/signalSearch';
+import { CatalogPage } from './catalog/CatalogPage';
+import { validateCatalogSearch } from './catalog/catalogSearch';
+import { parseIdList } from './catalog/facetFilters';
 import { RecordGridPage, type GridSearch } from './catalog/grid/RecordGridPage';
 import { EntityDetailPage } from './catalog/EntityDetailPage';
 import { NewEntityPage } from './catalog/NewEntityPage';
@@ -226,75 +224,6 @@ const homeRoute = createRoute({
   path: '/',
   component: HomePage
 });
-
-const validateCatalogSearch = (search: Record<string, unknown>): CatalogSearch => {
-  const page = Number(search['page']);
-  const status = entityStatuses.find(candidate => candidate === search['status']);
-  const archiveState = archiveStateSchema.safeParse(search['archive']).data;
-  return {
-    ...(typeof search['q'] === 'string' && search['q'] !== '' ? { q: search['q'] } : {}),
-    ...(status ? { status } : {}),
-    ...(status === 'archived' && archiveState ? { archive: archiveState } : {}),
-    ...(parseIdList(search['families'] ?? search['family']).length > 0
-      ? { families: parseIdList(search['families'] ?? search['family']) }
-      : {}),
-    ...(typeof search['catalog'] === 'string' && search['catalog'] !== ''
-      ? { catalog: search['catalog'] }
-      : {}),
-    ...(parseIdList(search['categories'] ?? search['category']).length > 0
-      ? { categories: parseIdList(search['categories'] ?? search['category']) }
-      : {}),
-    ...(typeof search['uncategorized'] === 'string' && search['uncategorized'] !== ''
-      ? { uncategorized: search['uncategorized'] }
-      : {}),
-    ...(typeof search['channel'] === 'string' && search['channel'] !== ''
-      ? { channel: search['channel'] }
-      : {}),
-    ...(typeof search['locale'] === 'string' && search['locale'] !== ''
-      ? { locale: search['locale'] }
-      : {}),
-    ...(parseAttributeFilters(search['attributes']).length > 0
-      ? { attributes: parseAttributeFilters(search['attributes']) }
-      : {}),
-    ...(typeof search['outdated'] === 'string' && search['outdated'] !== ''
-      ? { outdated: search['outdated'] }
-      : {}),
-    ...(typeof search['completenessChannel'] === 'string' &&
-    search['completenessChannel'] !== '' &&
-    typeof search['completenessLocale'] === 'string'
-      ? {
-          completenessChannel: search['completenessChannel'],
-          completenessLocale: search['completenessLocale']
-        }
-      : {}),
-    ...(search['incomplete'] === true || search['incomplete'] === 'true'
-      ? { incomplete: true }
-      : {}),
-    ...(Number.isInteger(Number(search['completenessMin'])) &&
-    Number(search['completenessMin']) >= 1 &&
-    Number(search['completenessMin']) <= 100
-      ? { completenessMin: Number(search['completenessMin']) }
-      : {}),
-    ...((search['readiness'] === 'ready' || search['readiness'] === 'not_ready') &&
-    typeof search['readinessChannel'] === 'string' &&
-    search['readinessChannel'] !== '' &&
-    typeof search['readinessLocale'] === 'string'
-      ? {
-          readiness: search['readiness'],
-          readinessChannel: search['readinessChannel'],
-          readinessLocale: search['readinessLocale']
-        }
-      : {}),
-    ...parseSignalSearch(search),
-    ...(Array.isArray(search['columns'])
-      ? { columns: search['columns'].filter(column => typeof column === 'string') }
-      : {}),
-    ...(typeof search['view'] === 'string' && search['view'] !== ''
-      ? { view: search['view'] }
-      : {}),
-    ...(Number.isInteger(page) && page > 1 ? { page } : {})
-  };
-};
 
 const catalogRoute = createRoute({
   getParentRoute: () => workspaceRoute,

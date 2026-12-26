@@ -1,3 +1,4 @@
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lastListFilterKey, readListFilter, rememberListFilter } from './lastListFilter';
 
@@ -15,12 +16,32 @@ afterEach(() => {
 
 describe('the filter of the last record list', () => {
   it('is remembered per workspace, the latest one', () => {
+    const record_filter: RecordFilter = {
+      match: 'any',
+      conditions: [{ field: 'text', text: 'jacket' }]
+    };
     stubStorage();
     expect(readListFilter('a')).toBeNull();
-    rememberListFilter('a', { entityTypeId: 'product', filter: { q: 'jacket' } });
-    rememberListFilter('a', { entityTypeId: 'brand', filter: { status: 'active' } });
-    expect(readListFilter('a')).toEqual({ entityTypeId: 'brand', filter: { status: 'active' } });
+    rememberListFilter('a', {
+      entityTypeId: 'product',
+      record_filter: { match: 'all', conditions: [] }
+    });
+    rememberListFilter('a', { entityTypeId: 'brand', record_filter });
+    expect(readListFilter('a')).toEqual({ entityTypeId: 'brand', record_filter });
     expect(readListFilter('b')).toBeNull();
+  });
+
+  it('is read as conditions when it was stored before there were any', () => {
+    stubStorage({
+      [lastListFilterKey('a')]: '{"entityTypeId":"product","filter":{"status":"active"}}'
+    });
+    expect(readListFilter('a')).toEqual({
+      entityTypeId: 'product',
+      record_filter: {
+        match: 'all',
+        conditions: [{ field: 'status', op: 'any_of', values: ['active'] }]
+      }
+    });
   });
 
   it('is none when something broken is stored', () => {
@@ -41,7 +62,10 @@ describe('the filter of the last record list', () => {
       throw new Error('denied');
     };
     vi.stubGlobal('sessionStorage', { getItem: refuse, setItem: refuse });
-    rememberListFilter('a', { entityTypeId: 'product', filter: {} });
+    rememberListFilter('a', {
+      entityTypeId: 'product',
+      record_filter: { match: 'all', conditions: [] }
+    });
     expect(readListFilter('a')).toBeNull();
   });
 });

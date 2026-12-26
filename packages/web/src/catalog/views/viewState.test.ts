@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { filterOf } from '../searchFilter';
-import {
-  differsFromView,
-  isOpenable,
-  matchesView,
-  type OpenableView,
-  viewSearch
-} from './viewState';
+import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
+import { recordSearchOf } from '../searchFilter';
+import { differsFromView, matchesView, viewSearch } from './viewState';
 
-const view: OpenableView = {
+const view: SavedView = {
   id: 'v1',
   name: 'Drafts',
   entity_type_id: 't1',
@@ -18,7 +13,6 @@ const view: OpenableView = {
     conditions: [{ field: 'completeness', channel: 'web', locale: '', max: 99 }]
   },
   list_options: { completeness_channel: 'web', completeness_locale: '' },
-  query: { completeness_max: 99, completeness_locale: '', completeness_channel: 'web' },
   columns: [],
   owned: true,
   owner_name: 'Anna',
@@ -46,27 +40,31 @@ describe('a saved view in the list URL', () => {
     expect(differsFromView({ ...search, columns: undefined }, view)).toBe(true);
   });
 
-  it('keeps a lower limit of completeness apart from incomplete', () => {
-    const query = { ...view.query, completeness_max: undefined, completeness_min: 80 };
-    const search = viewSearch({ ...view, query });
-    expect(search).toMatchObject({ completenessMin: 80 });
-    expect(search.incomplete).toBeUndefined();
-    expect(filterOf(search)).toEqual({
-      completeness_channel: 'web',
-      completeness_locale: '',
-      completeness_min: 80
-    });
-  });
-
-  it('is not the list when the list has no words for it', () => {
-    const { query: _, ...later } = view;
-    expect(isOpenable(later)).toBe(false);
-    expect(matchesView({}, later)).toBe(false);
+  it('opens as conditions when the panel cannot show it, and is the same view', () => {
+    const any: SavedView = {
+      ...view,
+      record_filter: {
+        match: 'any',
+        conditions: [
+          { field: 'status', op: 'none_of', values: ['draft'] },
+          { field: 'text', text: 'jacket' }
+        ]
+      }
+    };
+    const search = viewSearch(any);
+    expect(search).toMatchObject({ view: 'v1', filter: any.record_filter });
+    expect(search.completenessChannel).toBe('web');
+    expect(differsFromView(search, any)).toBe(false);
+    const all = { ...any.record_filter, match: 'all' as const };
+    expect(matchesView({ ...search, filter: all }, any)).toBe(false);
   });
 
   it('leaves out a saved search that is too short, and says the view differs', () => {
-    const short = { ...view, query: { q: 'ab' } };
-    expect(filterOf(viewSearch(short))).toEqual({});
+    const short: SavedView = {
+      ...view,
+      record_filter: { match: 'all', conditions: [{ field: 'text', text: 'ab' }] }
+    };
+    expect(recordSearchOf(viewSearch(short)).record_filter.conditions).toEqual([]);
     expect(differsFromView(viewSearch(short), short)).toBe(true);
   });
 });

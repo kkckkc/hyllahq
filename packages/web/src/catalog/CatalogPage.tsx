@@ -1,17 +1,15 @@
-import type { ListingStatus, SignalKind } from '@hyllahq/api-types/signalsContract';
 import type { TaskSelectionInput } from '@hyllahq/api-types/tasksContract';
 import { TaskAssignmentDialog } from '../tasks/TaskAssignmentDialog';
 import { statusLabel } from './statusLabel';
 import { format, t } from '../i18n/i18n';
 import { archivedFilters } from '@hyllahq/api-types/archiveContract';
-import type { ArchiveState, AttributeFilter } from '@hyllahq/api-types/entitiesContract';
 import {
   type EntityStatus,
   entityStatuses,
   isSearchable,
-  MIN_SEARCH_LENGTH,
-  type RecordReadiness
+  MIN_SEARCH_LENGTH
 } from '@hyllahq/api-types/recordBasics';
+import { channelOf, type RecordFilter } from '@hyllahq/api-types/recordFilter';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
@@ -35,7 +33,7 @@ import {
 } from '@hyllahq/components/Table';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/apiClient';
 import { ArchiveDialog } from './ArchiveDialog';
 import { PolicyDialog } from './ArchivePolicyDialog';
@@ -66,7 +64,19 @@ import { selectionOf, useRecordSelection } from './bulk/recordSelection';
 import { formatSignal, kindLabel, signalChipLabel } from './signalFormat';
 import { NO_SIGNAL } from './signalSearch';
 import { rememberListFilter } from './lastListFilter';
-import { filterOf } from './searchFilter';
+import type { CatalogSearch } from './catalogSearch';
+import { FilterEditor } from './FilterEditor';
+import { shortcutsOf, withShortcut } from './filterShortcuts';
+import {
+  backToPanel,
+  editorSearchOf,
+  recordSearchOf,
+  requestOf,
+  shownSearch
+} from './searchFilter';
+import { useFilterDraft } from './useFilterDraft';
+import { conditionWords } from '../criteria/criteriaWords';
+import { useCriteriaNames } from '../criteria/useCriteriaNames';
 import { shownIdentifier } from './shownIdentifier';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { ColumnChooser } from './ColumnChooser';
@@ -92,54 +102,6 @@ import { differsFromView, matchesView } from './views/viewState';
 import { viewSearch } from './views/viewState';
 import { relativeTime } from './relativeTime';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-
-export type CatalogSearch = {
-  q?: string;
-  status?: EntityStatus;
-  /** With the archived status: only those that can be deleted or wait to be delisted */
-  archive?: ArchiveState;
-  /** Family ids: only records of any of those families */
-  families?: string[];
-  /** A catalog code: only records in that catalog */
-  catalog?: string;
-  /** Category ids: only records in any of them or below them */
-  categories?: string[];
-  /** A category tree code: only records in no category of that tree */
-  uncategorized?: string;
-  /** A channel code: only records in its assortment, filtered on its values */
-  channel?: string;
-  /** The locale attribute filters read */
-  locale?: string;
-  /** Filters on attribute values */
-  attributes?: AttributeFilter[];
-  /** A locale code: only records with an outdated translation into it */
-  outdated?: string;
-  /** With the locale ('' for a channel without one): scores the records for the channel */
-  completenessChannel?: string;
-  completenessLocale?: string;
-  /** Only records that are not fully complete */
-  incomplete?: boolean;
-  /** Only records at least this complete, in percent */
-  completenessMin?: number;
-  /** With the channel and locale ('' for a channel without one): only records so for them */
-  readiness?: RecordReadiness;
-  readinessChannel?: string;
-  readinessLocale?: string;
-  /** With the kind: filters and sorts by the latest channel signal of the record or its variants */
-  signalChannel?: string;
-  signalKind?: SignalKind;
-  /** The signal's locale; '' for a signal about the whole channel; any when left out */
-  signalLocale?: string;
-  signalStatuses?: ListingStatus[];
-  signalMin?: number;
-  signalMax?: number;
-  signalSort?: 'asc' | 'desc';
-  /** Attribute ids shown as columns; the key attributes when left out */
-  columns?: string[];
-  /** The id of the saved view that was opened */
-  view?: string;
-  page?: number;
-};
 
 const ALL = 'all';
 
@@ -178,17 +140,32 @@ const listColumnTypes: readonly string[] = [
   'multi_select'
 ];
 const SEARCH_DELAY_MS = 300;
+const NO_FILTER: RecordFilter = { match: 'all', conditions: [] };
 
 /** The root records of one entity type, paged and searchable. The URL holds the page and filters. */
 export const CatalogPage = ({
   entityTypeId,
-  search,
+  search: given,
   onSearchChange
 }: {
   entityTypeId: string;
   search: CatalogSearch;
   onSearchChange: (search: CatalogSearch) => void;
 }) => {
+  const search = useMemo(() => shownSearch(given), [given]);
+  const filter = useMemo(() => recordSearchOf(search).record_filter, [search]);
+  // The conditions are edited one by one, instead of in the filter panel
+  const editing = search.filter !== undefined;
+  // What the controls above the list show; null for one that cannot show its conditions
+  const shortcuts = editing
+    ? shortcutsOf(filter)
+    : {
+        text: { value: search.q },
+        status: { value: search.status },
+        channel: { value: search.channel }
+      };
+  const status = shortcuts.status?.value;
+  const channel = shortcuts.channel?.value;
   const workspace = useWorkspaceId();
   // Creating a record is for those who may edit in some catalog
   const canEdit = useCanSomewhere('data.edit');
@@ -200,7 +177,8 @@ export const CatalogPage = ({
   const navigate = useNavigate();
   const entityTypes = useQuery(entityTypesQuery(workspace));
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
-  const q = search.q ?? '';
+  const q = shortcuts.text?.value ?? '';
+  const searches = shortcuts.text !== null;
   const page = search.page ?? 1;
   const access = useAccess();
   const readable = access ? localesAnywhere(access, 'data.view') : 'all';
@@ -220,11 +198,10 @@ export const CatalogPage = ({
     search.completenessChannel === undefined
       ? undefined
       : `${search.completenessChannel}|${search.completenessLocale ?? ''}`;
-  const filter = filterOf(search);
   // The filters of a new smart category can be copied from the list
   useEffect(
-    () => rememberListFilter(workspace, { entityTypeId, filter: filterOf(search) }),
-    [workspace, entityTypeId, search]
+    () => rememberListFilter(workspace, { entityTypeId, record_filter: filter }),
+    [workspace, entityTypeId, filter]
   );
   // A listing status has no number to show or sort by
   const signalKind =
@@ -233,12 +210,11 @@ export const CatalogPage = ({
     search.signalKind !== 'listing_status'
       ? search.signalKind
       : undefined;
-  // The sub-filter of archived records is the server's to apply, so it is not part of `filter`
-  const listFilter = { ...filter, ...(search.archive ? { archive_state: search.archive } : {}) };
+  const request = requestOf(search);
   const records = useQuery(
     entitySearchQuery(workspace, {
       entityTypeId,
-      filter: listFilter,
+      filter: request,
       attributeIds: search.columns,
       page
     })
@@ -247,12 +223,15 @@ export const CatalogPage = ({
     ...categoryTreesQuery(workspace),
     enabled: search.uncategorized !== undefined
   });
-  const statusCounts = useQuery(entityFacetQuery(workspace, entityTypeId, listFilter, 'status'));
+  const statusCounts = useQuery({
+    ...entityFacetQuery(workspace, entityTypeId, request, 'status'),
+    enabled: shortcuts.status !== null
+  });
   const archiveInfo = useQuery({
     queryKey: ['archived', workspace, entityTypeId, 'counts'],
     queryFn: () =>
       api.archive.list({ workspace, entity_type_id: entityTypeId, filter: 'all', limit: 1 }),
-    enabled: search.status === 'archived'
+    enabled: status === 'archived'
   });
   // Chips name the records a reference filter holds, which the facet knows the titles of
   const referenceFilters = (search.attributes ?? []).filter(
@@ -262,7 +241,7 @@ export const CatalogPage = ({
   );
   const referenceLabels = useQueries({
     queries: referenceFilters.map(one =>
-      entityFacetQuery(workspace, entityTypeId, filter, one.attribute_id)
+      entityFacetQuery(workspace, entityTypeId, request, one.attribute_id)
     ),
     combine: results =>
       new Map(
@@ -280,21 +259,43 @@ export const CatalogPage = ({
   const [typed, setTyped] = useState(q);
   useEffect(() => setTyped(q), [q]);
   useEffect(() => {
-    if (typed === q) return;
+    if (typed === q || !searches) return;
+    // A condition holds no text too short to search for, so until then the last one stays
+    if (editing && typed !== '' && !isSearchable(typed)) return;
     const timer = setTimeout(
       () =>
         onSearchChange({
           ...search,
-          q: typed === '' ? undefined : typed,
+          ...(editing
+            ? {
+                filter: withShortcut(
+                  filter,
+                  'text',
+                  typed === '' ? undefined : { field: 'text', text: typed }
+                )
+              }
+            : { q: typed === '' ? undefined : typed }),
           page: undefined
         }),
       SEARCH_DELAY_MS
     );
     return () => clearTimeout(timer);
-  }, [typed, q, search, onSearchChange]);
+  }, [typed, q, searches, search, filter, editing, onSearchChange]);
+
+  const edited = useFilterDraft(filter, {
+    of: entityTypeId,
+    active: editing,
+    attributes: attributes.data ?? [],
+    onApply: next => onSearchChange({ ...search, filter: next, page: undefined })
+  });
+  const switched = useRef(false);
+  const names = useCriteriaNames({
+    entity_type_id: entityTypeId,
+    record_filter: editing ? filter : NO_FILTER
+  });
 
   // Choosing another filter starts the selection over; paging keeps it
-  const selection = useRecordSelection(JSON.stringify([entityTypeId, listFilter]));
+  const selection = useRecordSelection(JSON.stringify([entityTypeId, filter, search.archive]));
   const [publishOpen, setPublishOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [classifyOpen, setClassifyOpen] = useState(false);
@@ -338,6 +339,16 @@ export const CatalogPage = ({
       ? { completenessChannel: channel, completenessLocale: locale }
       : {};
 
+  const scoredFor = (base: CatalogSearch, code: string | undefined): Partial<CatalogSearch> =>
+    code === undefined
+      ? {
+          completenessChannel: undefined,
+          completenessLocale: undefined,
+          incomplete: undefined,
+          completenessMin: undefined
+        }
+      : scoringOf(scorings, code, base.locale);
+
   const withChannel = (base: CatalogSearch, code: string | undefined): CatalogSearch => {
     // Completeness, readiness and signals are those of the channel in the header, so they follow it
     const signal =
@@ -349,14 +360,7 @@ export const CatalogPage = ({
     return {
       ...base,
       channel: code,
-      ...(code === undefined
-        ? {
-            completenessChannel: undefined,
-            completenessLocale: undefined,
-            incomplete: undefined,
-            completenessMin: undefined
-          }
-        : scoringOf(scorings, code, base.locale)),
+      ...scoredFor(base, code),
       ...readinessFor(scorings, base.readiness, code, base.locale),
       ...signal,
       page: undefined
@@ -373,8 +377,14 @@ export const CatalogPage = ({
   useEffect(() => {
     const { search, onSearchChange, withChannel } = latest.current;
     if (!channels.data || !locales.data) return;
-    if (restoredFor.current !== entityTypeId) {
-      restoredFor.current = entityTypeId;
+    const starts = restoredFor.current !== entityTypeId;
+    restoredFor.current = entityTypeId;
+    if (search.filter !== undefined) {
+      // Conditions say themselves which channel they are about, so none is added or remembered
+      if (!starts) setContentContext({ locale: search.locale });
+      return;
+    }
+    if (starts) {
       const remembered = readContentContext();
       const channel =
         search.channel === undefined &&
@@ -419,8 +429,31 @@ export const CatalogPage = ({
     search.families
   );
   // Picking a channel also scores the records for it, in the first of its locales that is readable
-  const chooseChannel = (code: string | undefined) => onSearchChange(withChannel(search, code));
-  const chips = [
+  const chooseChannel = (code: string | undefined) =>
+    onSearchChange(
+      editing
+        ? {
+            ...search,
+            ...scoredFor(search, code),
+            filter: withShortcut(
+              filter,
+              'channel',
+              code === undefined ? undefined : { field: 'channel', channel: code }
+            ),
+            page: undefined
+          }
+        : withChannel(search, code)
+    );
+  const chips: { key: string; label: string; next: Partial<CatalogSearch> }[] = [
+    ...(editing
+      ? filter.conditions.map((condition, index) => ({
+          key: `condition:${index}`,
+          label: conditionWords(condition, names, channelOf(filter)),
+          next: {
+            filter: { ...filter, conditions: filter.conditions.toSpliced(index, 1) }
+          }
+        }))
+      : []),
     ...(search.families === undefined
       ? []
       : [
@@ -513,9 +546,26 @@ export const CatalogPage = ({
     })
   ];
 
+  const chooseStatus = (next: EntityStatus | undefined) =>
+    onSearchChange({
+      ...search,
+      ...(editing
+        ? {
+            filter: withShortcut(
+              filter,
+              'status',
+              next === undefined ? undefined : { field: 'status', op: 'any_of', values: [next] }
+            )
+          }
+        : { status: next }),
+      archive: undefined,
+      page: undefined
+    });
+
   const clearAll = () =>
     onSearchChange({
       ...search,
+      ...(editing ? { filter: NO_FILTER, archive: undefined } : {}),
       view: undefined,
       families: undefined,
       categories: undefined,
@@ -531,8 +581,6 @@ export const CatalogPage = ({
       ...NO_SIGNAL,
       page: undefined
     });
-  const facetFilterCount =
-    chips.length + (scoring === undefined ? 0 : 1) + (search.outdated === undefined ? 0 : 1);
 
   const view = views.data?.find(candidate => candidate.id === search.view);
   const total = records.data?.total ?? 0;
@@ -546,9 +594,15 @@ export const CatalogPage = ({
   const canExtract = canEdit && providers.some(provider => provider.extracts);
   const aiActions = canEdit && (canGenerate || canExtract || canClassify);
 
+  const bulkChannel = channelOf(filter);
   const canSaveView = view === undefined || differsFromView(search, view);
 
-  const canClear = facetFilterCount > 0 || search.view !== undefined;
+  const canClear =
+    chips.length > 0 ||
+    scoring !== undefined ||
+    search.outdated !== undefined ||
+    search.view !== undefined;
+  const panel = editing ? backToPanel(search) : null;
   const filterPanels = (
     <>
       <SavedViewsPanel
@@ -563,22 +617,35 @@ export const CatalogPage = ({
           if (deleted.id === search.view) onSearchChange({ ...search, view: undefined });
         }}
       />
-      <FacetPanel
-        // Another record type has other facets, so what was open is forgotten
-        key={entityTypeId}
-        entityTypeId={entityTypeId}
-        canBeCategorized={entityType.can_be_categorized}
-        filter={listFilter}
-        search={search}
-        onSearchChange={onSearchChange}
-        families={families.data ?? []}
-        candidates={facetCandidates}
-        scorings={scorings}
-        scoring={scoring}
-        channels={channels.data ?? []}
-        locales={locales.data ?? []}
-        catalogs={catalogs.data ?? []}
-      />
+      {editing ? (
+        <FilterEditor
+          key={entityTypeId}
+          entityTypeId={entityTypeId}
+          draft={edited.draft}
+          onChange={edited.change}
+          onPanel={panel && (() => onSearchChange(panel))}
+          takesFocus={switched}
+        />
+      ) : (
+        <FacetPanel
+          // Another record type has other facets, so what was open is forgotten
+          key={entityTypeId}
+          entityTypeId={entityTypeId}
+          canBeCategorized={entityType.can_be_categorized}
+          filter={request}
+          search={search}
+          onSearchChange={onSearchChange}
+          families={families.data ?? []}
+          candidates={facetCandidates}
+          scorings={scorings}
+          scoring={scoring}
+          channels={channels.data ?? []}
+          locales={locales.data ?? []}
+          catalogs={catalogs.data ?? []}
+          onConditions={() => onSearchChange(editorSearchOf(search))}
+          takesFocus={switched}
+        />
+      )}
     </>
   );
 
@@ -588,39 +655,41 @@ export const CatalogPage = ({
         {!filters.docked && (
           <FiltersButton
             filters={filters}
-            count={facetFilterCount}
+            count={filter.conditions.length}
             canClear={canClear}
             onClear={clearAll}
           >
             {filterPanels}
           </FiltersButton>
         )}
-        <div className={styles.searchField}>
-          <span className={styles.searchIcon}>
-            <SearchIcon />
-          </span>
-          <Input
-            className={styles.search}
-            type="search"
-            aria-label={t('catalog.searchRecords')}
-            placeholder={t('catalog.searchNameIdentifierOrAny')}
-            value={typed}
-            onChange={event => setTyped(event.target.value)}
-          />
-        </div>
-        {typed !== '' && !isSearchable(typed) && (
+        {shortcuts.text !== null && (
+          <div className={styles.searchField}>
+            <span className={styles.searchIcon}>
+              <SearchIcon />
+            </span>
+            <Input
+              className={styles.search}
+              type="search"
+              aria-label={t('catalog.searchRecords')}
+              placeholder={t('catalog.searchNameIdentifierOrAny')}
+              value={typed}
+              onChange={event => setTyped(event.target.value)}
+            />
+          </div>
+        )}
+        {shortcuts.text !== null && typed !== '' && !isSearchable(typed) && (
           <span className={styles.muted} role="status">
             {t('catalog.typeAtLeastCharactersTo', { MIN_SEARCH_LENGTH })}
           </span>
         )}
         <div className={styles.values}>
-          {channels.data && channels.data.length > 0 && (
+          {shortcuts.channel !== null && channels.data && channels.data.length > 0 && (
             <Select
               items={[
                 { value: ALL, label: t('catalog.any') },
                 ...channels.data.map(channel => ({ value: channel.code, label: channel.label }))
               ]}
-              value={search.channel ?? ALL}
+              value={channel ?? ALL}
               onValueChange={value => chooseChannel(value === ALL ? undefined : String(value))}
             >
               <SelectTrigger aria-label={t('common.channel')} label={t('common.channel')} />
@@ -679,7 +748,7 @@ export const CatalogPage = ({
             filters={filters}
             canClear={canClear}
             onClear={clearAll}
-            className={styles.side}
+            className={editing ? styles.sideWide : styles.side}
           >
             {filterPanels}
           </FiltersSidebar>
@@ -728,7 +797,7 @@ export const CatalogPage = ({
                     {t('workspacePublications.publishToWorkspace')}
                   </MenuItem>
                 )}
-                {canManageMembers && search.status === 'archived' && (
+                {canManageMembers && status === 'archived' && (
                   <MenuItem onClick={() => setPolicyOpen(true)}>{t('archive.policy')}</MenuItem>
                 )}
               </MenuContent>
@@ -746,33 +815,30 @@ export const CatalogPage = ({
             onSavingChange={setSavingView}
           />
           <div className={styles.filters}>
-            <SegmentedControl
-              label={t('common.status')}
-              value={search.status ?? ALL}
-              options={[ALL, ...entityStatuses].map(status => ({
-                value: status,
-                label: (
-                  <>
-                    {status === ALL ? t('common.all') : statusLabel(status as EntityStatus)}
-                    {status !== ALL && statusCounts.data && (
-                      <span className={styles.muted}>
-                        {' '}
-                        {statusCounts.data.find(one => one.value === status)?.count ?? 0}
-                      </span>
-                    )}
-                  </>
-                )
-              }))}
-              onValueChange={status =>
-                onSearchChange({
-                  ...search,
-                  status: status === ALL ? undefined : (status as EntityStatus),
-                  archive: undefined,
-                  page: undefined
-                })
-              }
-            />
-            {search.status === 'archived' && (
+            {shortcuts.status !== null && (
+              <SegmentedControl
+                label={t('common.status')}
+                value={status ?? ALL}
+                options={[ALL, ...entityStatuses].map(status => ({
+                  value: status,
+                  label: (
+                    <>
+                      {status === ALL ? t('common.all') : statusLabel(status as EntityStatus)}
+                      {status !== ALL && statusCounts.data && (
+                        <span className={styles.muted}>
+                          {' '}
+                          {statusCounts.data.find(one => one.value === status)?.count ?? 0}
+                        </span>
+                      )}
+                    </>
+                  )
+                }))}
+                onValueChange={value =>
+                  chooseStatus(value === ALL ? undefined : (value as EntityStatus))
+                }
+              />
+            )}
+            {status === 'archived' && (
               <SegmentedControl
                 label={t('archive.filter')}
                 value={search.archive ?? 'all'}
@@ -798,6 +864,9 @@ export const CatalogPage = ({
           </div>
           {chips.length > 0 && (
             <div className={styles.chips}>
+              {filter.match === 'any' && filter.conditions.length > 1 && (
+                <span className={styles.muted}>{t('catalog.anyOfConditions')}</span>
+              )}
               {chips.map(chip => (
                 <Button
                   key={chip.key}
@@ -1026,7 +1095,7 @@ export const CatalogPage = ({
               </Table>
               {total === 0 && (
                 <p className={styles.muted}>
-                  {Object.keys(filter).length === 0
+                  {filter.conditions.length === 0
                     ? t('catalog.thereAreNoRecordsOf')
                     : t('catalog.noRecordsMatch')}
                 </p>
@@ -1248,7 +1317,7 @@ export const CatalogPage = ({
           selection={selectionOf(entityTypeId, selection, filter)}
           selectionLabel={selectedText(selectedCount)}
           locale={search.locale}
-          scope={search.channel === undefined ? undefined : channelScope(search.channel)}
+          scope={bulkChannel === undefined ? undefined : channelScope(bulkChannel)}
           onClose={() => setBulkOpen(false)}
         />
       )}

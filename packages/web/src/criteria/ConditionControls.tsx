@@ -3,10 +3,12 @@ import type { Condition } from '@hyllahq/api-types/recordFilter';
 import type { Family } from '@hyllahq/api-types/entityTypesContract';
 import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { LISTING_STATUSES, SIGNAL_KINDS } from '@hyllahq/api-types/signalsContract';
+import { Button } from '@hyllahq/components/Button';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
+import { CloseIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useAccess } from '../auth/workspaceAccess';
 import { AtLeast, Options, Range } from '../catalog/FacetPanel';
 import type { ListFilter } from '../catalog/entitySearchQueries';
@@ -14,6 +16,8 @@ import { SignalBounds } from '../catalog/SignalBounds';
 import { scoringOptions } from '../catalog/scoringOptions';
 import { kindLabel, statusLabel } from '../catalog/signalFormat';
 import { catalogsQuery } from '../catalogs/catalogQueries';
+import { CategoryPicker } from '../categories/CategoryPicker';
+import { categoryTreesQuery } from '../categories/categoryQueries';
 import { channelsQuery } from '../channels/channelQueries';
 import { identifierTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
@@ -38,6 +42,9 @@ export const fieldLabel = (field: Exclude<ConditionField, 'attribute'>) =>
     status: t('common.status'),
     family: t('conditions.familiesLabel'),
     catalog: t('common.catalog'),
+    category: t('catalog.category'),
+    uncategorized: t('conditions.uncategorizedLabel'),
+    readiness: t('readiness.tab'),
     text: t('conditions.textLabel'),
     channel: t('conditions.channelLabel'),
     identifier: t('conditions.identifierLabel'),
@@ -231,6 +238,9 @@ const AttributeValues = ({
 const numberOf = (value: string | number | undefined) =>
   value === undefined ? undefined : Number(value);
 
+/** The most a record that is not complete can have. */
+const INCOMPLETE = 99;
+
 const Completeness = ({ asked, onChange }: { asked: Asked; onChange: Change }) => {
   const workspace = useWorkspaceId();
   const channels = useQuery(channelsQuery(workspace)).data ?? [];
@@ -239,6 +249,7 @@ const Completeness = ({ asked, onChange }: { asked: Asked; onChange: Change }) =
     asked.channel === undefined || asked.locale === undefined
       ? undefined
       : `${asked.channel}|${asked.locale}`;
+  const max = numberOf(asked.max);
   return (
     <>
       <Choose
@@ -255,13 +266,137 @@ const Completeness = ({ asked, onChange }: { asked: Asked; onChange: Change }) =
           <label className={styles.inline}>
             <input
               type="checkbox"
-              checked={asked.max !== undefined}
-              onChange={event => onChange({ max: event.target.checked ? 99 : undefined })}
+              checked={max === INCOMPLETE}
+              onChange={event => onChange({ max: event.target.checked ? INCOMPLETE : undefined })}
             />
             {t('catalog.incompleteOnly')}
           </label>
           <AtLeast value={numberOf(asked.min)} onChange={min => onChange({ min })} />
+          {max !== undefined && max !== INCOMPLETE && (
+            <span className={styles.inline}>
+              {t('conditions.atMost', { max })}
+              <Button
+                type="button"
+                variant="ghost"
+                tone="neutral"
+                size="sm"
+                aria-label={t('conditions.removeAtMost', { max })}
+                onClick={() => onChange({ max: undefined })}
+              >
+                <CloseIcon />
+              </Button>
+            </span>
+          )}
         </>
+      )}
+    </>
+  );
+};
+
+const Readiness = ({ asked, onChange }: { asked: Asked; onChange: Change }) => {
+  const channels = useQuery(channelsQuery(useWorkspaceId())).data ?? [];
+  const { readable } = useLocales();
+  return (
+    <>
+      <Choose
+        label={t('conditions.readinessFor')}
+        value={
+          asked.channel === undefined || asked.locale === undefined
+            ? undefined
+            : `${asked.channel}|${asked.locale}`
+        }
+        options={scoringOptions(channels, readable)}
+        onChange={value => {
+          const [channel, locale] = value?.split('|') ?? [];
+          onChange({ channel, locale });
+        }}
+      />
+      <Choose
+        label={fieldLabel('readiness')}
+        value={asked.value}
+        options={[
+          { value: 'ready', label: t('catalog.readyRecords') },
+          { value: 'not_ready', label: t('catalog.notReadyRecords') }
+        ]}
+        onChange={value => onChange({ value: value as Asked['value'] })}
+      />
+    </>
+  );
+};
+
+const useTrees = () =>
+  (useQuery(categoryTreesQuery(useWorkspaceId())).data ?? []).map(({ code, label }) => ({
+    value: code,
+    label
+  }));
+
+const Uncategorized = ({ asked, onChange }: { asked: Asked; onChange: Change }) => (
+  <Choose
+    label={fieldLabel('uncategorized')}
+    value={asked.tree}
+    options={useTrees()}
+    onChange={tree => onChange({ tree })}
+  />
+);
+
+/** The categories chosen, and a search in one tree at a time to add more. */
+const Categories = ({
+  entityTypeId,
+  asked: { values = [] },
+  onChange
+}: {
+  entityTypeId: string;
+  asked: Asked;
+  onChange: Change;
+}) => {
+  const trees = useTrees();
+  const [picked, setPicked] = useState<string>();
+  const tree = picked ?? trees[0]?.value;
+  const names = useCriteriaNames({
+    entity_type_id: entityTypeId,
+    record_filter: {
+      match: 'all',
+      conditions: [{ field: 'category', op: 'any_of', values: [...values] }]
+    }
+  });
+  return (
+    <>
+      {values.map(id => (
+        <span key={id} className={styles.inline}>
+          {names.category(id)}
+          <Button
+            type="button"
+            variant="ghost"
+            tone="neutral"
+            size="sm"
+            aria-label={t('conditions.removeCategory', { category: names.category(id) })}
+            onClick={() => onChange({ values: values.filter(one => one !== id) })}
+          >
+            <CloseIcon />
+          </Button>
+        </span>
+      ))}
+      {trees.length > 1 && (
+        <select
+          className={styles.select}
+          aria-label={t('catalog.categoryTree')}
+          value={tree}
+          onChange={event => setPicked(event.target.value)}
+        >
+          {trees.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      )}
+      {tree !== undefined && (
+        <CategoryPicker
+          key={tree}
+          tree={tree}
+          label={t('conditions.addCategory')}
+          onPick={({ id }) => values.includes(id) || onChange({ values: [...values, id] })}
+        />
       )}
     </>
   );
@@ -457,6 +592,12 @@ export const ConditionControls = ({
       return <Channel asked={asked} onChange={onChange} />;
     case 'identifier':
       return <Identifier entityTypeId={context.entityTypeId} asked={asked} onChange={onChange} />;
+    case 'category':
+      return <Categories entityTypeId={context.entityTypeId} asked={asked} onChange={onChange} />;
+    case 'uncategorized':
+      return <Uncategorized asked={asked} onChange={onChange} />;
+    case 'readiness':
+      return <Readiness asked={asked} onChange={onChange} />;
     case 'completeness':
       return <Completeness asked={asked} onChange={onChange} />;
     case 'outdated':

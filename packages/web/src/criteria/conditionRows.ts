@@ -9,14 +9,12 @@ import {
   type Condition,
   recordFilterInputSchema
 } from '@hyllahq/api-types/recordFilter';
+import type { RecordReadiness } from '@hyllahq/api-types/recordBasics';
 import type { SignalKind } from '@hyllahq/api-types/signalsContract';
 import { changeFromDraft, type ValueDraft } from '../catalog/valueDraft';
 
-/** What a condition can be about; the others can only be read. */
-export type ConditionField = Exclude<
-  Condition['field'],
-  'category' | 'uncategorized' | 'readiness'
->;
+/** What a condition can be about. */
+export type ConditionField = Condition['field'];
 
 export type ConditionTest = AttributeTest;
 
@@ -31,6 +29,9 @@ export type Asked = {
   text?: string | undefined;
   kind?: SignalKind | undefined;
   statuses?: readonly string[] | undefined;
+  tree?: string | undefined;
+  /** Whether a record is ready; what an attribute must equal is beside this */
+  value?: RecordReadiness | undefined;
 };
 
 /** One condition as it is edited, whatever format it is kept in; it can still be unfinished. */
@@ -87,6 +88,7 @@ export const testsFor = (
     case 'status':
     case 'family':
     case 'catalog':
+    case 'category':
       return ['any_of', 'none_of'];
     case 'identifier':
       return ['is_not_empty', 'is_empty'];
@@ -134,10 +136,9 @@ export const withTest = (row: ConditionRow, test: ConditionTest): ConditionRow =
   };
 };
 
-/** The row of a condition; null for one that can only be read. */
-export const rowOf = (condition: Condition, key: number): ConditionRow | null => {
+/** The row of a condition. */
+export const rowOf = (condition: Condition, key: number): ConditionRow => {
   const { field } = condition;
-  if (field === 'category' || field === 'uncategorized' || field === 'readiness') return null;
   if (field !== 'attribute') {
     const { op, ...asked } = { op: undefined, ...condition, field: undefined };
     return { key, field, ...(op === undefined ? {} : { test: op }), asked };

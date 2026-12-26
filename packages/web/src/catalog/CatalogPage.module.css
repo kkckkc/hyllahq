@@ -66,6 +66,16 @@
   }
 }
 
+/* Conditions have more beside each other than the facets */
+.sideWide {
+  composes: side;
+
+  /* Below this it is above the list, where the basis would be its height */
+  @media (width > 48rem) {
+    flex-basis: 22rem;
+  }
+}
+
 .page {
   flex: 1;
   min-width: 0;

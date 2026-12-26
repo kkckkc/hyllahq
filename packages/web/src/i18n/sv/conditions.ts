@@ -69,5 +69,11 @@ export const conditions: Translation<typeof en.conditions> = {
   row: 'Villkor {{number}}: {{condition}}',
   rowEmpty: 'Villkor {{number}}',
   remove: 'Ta bort villkor {{number}}: {{condition}}',
-  removeEmpty: 'Ta bort villkor {{number}}'
+  removeEmpty: 'Ta bort villkor {{number}}',
+  uncategorizedLabel: 'I ingen kategori i',
+  readinessFor: 'Beredskap för',
+  addCategory: 'Lägg till en kategori',
+  removeCategory: 'Ta bort kategorin {{category}}',
+  atMost: 'Högst {{max}} %',
+  removeAtMost: 'Ta bort gränsen på högst {{max}} %'
 };

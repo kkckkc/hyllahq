@@ -37,7 +37,7 @@ export const draftOf = ({
   entityTypeId: entity_type_id,
   appliesTo: applies_to ?? 'records',
   match: record_filter.match,
-  rows: record_filter.conditions.flatMap((condition, key) => rowOf(condition, key) ?? [])
+  rows: record_filter.conditions.map(rowOf)
 });
 
 /** The rows that ask something, each with its condition. */

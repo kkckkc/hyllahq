@@ -262,7 +262,7 @@ export const categories = {
   rulesHeading: 'Conditions',
   matchRules_one: '{{count, num}} matches the conditions',
   matchRules_other: '{{count, num}} match the conditions',
-  copyFiltersLeftOut: 'Category and readiness filters cannot be used in conditions.',
+  copyFiltersLeftOut: 'Left out, as a smart category cannot use them: {{conditions}}.',
   exceptionsHint: 'Records that are always or never in the category, whatever the conditions say.',
   rulesChangeLater:
     'You can change the conditions later. Records move in and out as soon as you save.',

@@ -48,7 +48,6 @@ export const catalog: Translation<typeof en.catalog> = {
   openInBulkEdit: 'Öppna {{total}} i massredigering',
   bulkEdit: 'Massredigera',
   newRecord: 'Ny post',
-  viewNotOpenable: 'Vyn använder villkor som listan inte kan visa än',
   thisViewIsNoLonger: 'Vyn är inte längre tillgänglig.',
   localeOfValues: 'Värdenas språk',
   anyTranslationState: 'Alla översättningslägen',
@@ -646,5 +645,14 @@ export const catalog: Translation<typeof en.catalog> = {
   noVersionsMatch: 'Inga versioner matchar filtren.',
   noChangesMatch: 'Inga ändringar matchar filtren.',
   clearHistoryFilters: 'Rensa filter',
-  restoreIgnoresFilter: 'Allt återställs, även det som filtren döljer.'
+  restoreIgnoresFilter: 'Allt återställs, även det som filtren döljer.',
+  recordsThatMatch: 'Poster som matchar',
+  conditionsJudged:
+    'En produkt matchar ett villkor när den eller någon av dess varianter gör det. Med ”är ingen av”, ”är inte lika med” eller ”är tomt” måste det gälla produkten och alla dess varianter.',
+  conditionsNone: 'Inga villkor än: alla poster visas.',
+  conditionUnfinished: 'Räknas inte än',
+  useConditions: 'Redigera som villkor',
+  usePanel: 'Använd filterpanelen',
+  panelCannotShow: 'Filterpanelen kan inte visa alla dessa villkor.',
+  anyOfConditions: 'Någon av:'
 };

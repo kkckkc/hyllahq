@@ -6,6 +6,17 @@
   border-top: 1px solid var(--color-border-subtle);
 }
 
+.sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+
+  & select {
+    width: auto;
+  }
+}
+
 .header {
   display: flex;
   align-items: center;

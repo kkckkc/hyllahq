@@ -1,5 +1,4 @@
-import { fromFlatFilter } from '@hyllahq/api-types/recordFilterConversion';
-import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
 import type {
   PublicationSelectionInput,
@@ -99,7 +98,7 @@ export const PublishToWorkspaceDialog = ({
 }: {
   entityTypeId: string;
   /** What the list is narrowed to; undefined when that cannot be saved */
-  filter: EntitySearchFilterInput | undefined;
+  filter: RecordFilter | undefined;
   /** The saved view that the list shows unchanged */
   view: SavedView | undefined;
   /** The records ticked in the list */
@@ -123,7 +122,7 @@ export const PublishToWorkspaceDialog = ({
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<Mode>('add');
   // An unfiltered list says nothing about what to publish, so there the ticked records are meant
-  const narrowed = filter !== undefined && Object.keys(filter).length > 0;
+  const narrowed = filter !== undefined && filter.conditions.length > 0;
   const [scope, setScope] = useState<'search' | 'selected'>(
     ids.length > 0 && !narrowed ? 'selected' : 'search'
   );
@@ -135,7 +134,7 @@ export const PublishToWorkspaceDialog = ({
       ? { entity_type_id: entityTypeId, ids: [...ids] }
       : followed
         ? { entity_type_id: entityTypeId, view_id: followed.id }
-        : { entity_type_id: entityTypeId, filter };
+        : { entity_type_id: entityTypeId, record_filter: filter };
   const byCriteria = isByCriteria(selection);
 
   // Workspaces that can still receive an offer: not this one, and not one it already publishes to
@@ -237,7 +236,7 @@ export const PublishToWorkspaceDialog = ({
                     <CriteriaSummary
                       criteria={{
                         entity_type_id: entityTypeId,
-                        record_filter: fromFlatFilter(filter).record_filter
+                        record_filter: filter
                       }}
                     />
                   </p>

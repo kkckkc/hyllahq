@@ -1,4 +1,3 @@
-import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
 import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import type { Release, ReleaseSelectionInput } from '@hyllahq/api-types/releasesContract';
 import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
@@ -19,17 +18,6 @@ import { PAGE, Pagination } from './Pagination';
 const asksReady = ({ conditions }: RecordFilter) =>
   conditions.some(condition => condition.field === 'readiness');
 
-/** What the header of the list sets by itself, which nobody chose as a criterion. */
-const NOT_CHOSEN = new Set([
-  'channel',
-  'locale',
-  'completeness_channel',
-  'completeness_locale',
-  'readiness_channel',
-  'readiness_locale',
-  'signal_sort'
-]);
-
 export type RecordsChoice = {
   /** Only the ticked records, instead of what the criteria match */
   ticked: boolean;
@@ -40,13 +28,14 @@ export type RecordsChoice = {
 
 /** The search is what a release is made from, unless records were ticked in an unfiltered list. */
 export const initialChoice = (
-  filter: EntitySearchFilterInput | undefined,
+  filter: RecordFilter | undefined,
   tickedCount: number,
   openView: string | undefined
 ): RecordsChoice => ({
   ticked:
     filter === undefined ||
-    (tickedCount > 0 && Object.keys(filter).every(key => NOT_CHOSEN.has(key))),
+    // The header of the list sets the channel by itself, so nobody chose it as a criterion
+    (tickedCount > 0 && filter.conditions.every(one => one.field === 'channel')),
   viewId: openView ?? '',
   ready: false
 });
@@ -55,13 +44,15 @@ export const selectionFor = (
   entityTypeId: string,
   { ticked, viewId, ready }: RecordsChoice,
   ids: string[],
-  filter: EntitySearchFilterInput | undefined,
+  filter: RecordFilter | undefined,
   deliver: boolean
 ): ReleaseSelectionInput => {
   if (ticked) return { entity_type_id: entityTypeId, ids };
   return {
     entity_type_id: entityTypeId,
-    ...(viewId === '' ? { filter: filter ?? {} } : { view_id: viewId }),
+    ...(viewId === ''
+      ? { record_filter: filter ?? { match: 'all', conditions: [] } }
+      : { view_id: viewId }),
     // The pre-check of a delivery holds back what is not ready by itself
     ready: ready && !deliver
   };

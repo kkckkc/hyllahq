@@ -5,7 +5,7 @@ import {
   type SignalSeries
 } from '@hyllahq/api-types/signalsContract';
 import { format, t } from '../i18n/i18n';
-import type { CatalogSearch } from './CatalogPage';
+import type { CatalogSearch } from './catalogSearch';
 
 type SignalValue = number | ListingStatus;
 

@@ -1,6 +1,6 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
-import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import type { PublicationOptions, Release } from '@hyllahq/api-types/releasesContract';
 import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
 import { Button } from '@hyllahq/components/Button';
@@ -375,7 +375,7 @@ export const CreateReleaseDialog = ({
   /** The ticked records; none when everything the list matches is selected */
   selectedIds: string[];
   /** What the list is searching for; left out when a release cannot search for it */
-  filter: EntitySearchFilterInput | undefined;
+  filter: RecordFilter | undefined;
   views: readonly SavedView[];
   /** The saved view the list shows unchanged */
   openView: string | undefined;

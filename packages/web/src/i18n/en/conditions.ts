@@ -66,5 +66,11 @@ export const conditions = {
   row: 'Condition {{number}}: {{condition}}',
   rowEmpty: 'Condition {{number}}',
   remove: 'Remove condition {{number}}: {{condition}}',
-  removeEmpty: 'Remove condition {{number}}'
+  removeEmpty: 'Remove condition {{number}}',
+  uncategorizedLabel: 'In no category of',
+  readinessFor: 'Readiness for',
+  addCategory: 'Add a category',
+  removeCategory: 'Remove category {{category}}',
+  atMost: 'At most {{max}}%',
+  removeAtMost: 'Remove the limit of at most {{max}}%'
 };

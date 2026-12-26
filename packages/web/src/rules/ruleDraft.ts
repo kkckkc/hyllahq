@@ -98,9 +98,7 @@ export const draftOf = (rule: Rule, attributes: readonly Attribute[]): RuleDraft
     name: rule.name,
     entityTypeId: rule.entity_type_id,
     match: rule.record_filter.match,
-    conditions: rule.record_filter.conditions.flatMap(
-      (condition, key) => rowOf(condition, key) ?? []
-    ),
+    conditions: rule.record_filter.conditions.map(rowOf),
     enabled: rule.enabled,
     kind: action.kind,
     attributeId: target.attribute_id,
