@@ -28,6 +28,35 @@ const placeOf = (
   ].join(' · ');
 
 /**
+ * The attributes of the conditions that vary by language or channel, and where they are read: only
+ * where the rule writes, so a value that a record shows from another language does not count.
+ */
+const readAt = (
+  { record_filter, target }: RuleInput,
+  attributes: readonly Attribute[]
+): { names: string; places: string } | null => {
+  const asked = new Set(
+    record_filter?.conditions.flatMap(one => (one.field === 'attribute' ? one.attribute_id : []))
+  );
+  const varying = attributes.filter(
+    ({ id, localizable, scopable }) => asked.has(id) && (localizable || scopable)
+  );
+  if (varying.length === 0) return null;
+  const places = [
+    ...(varying.some(({ localizable }) => localizable) ? target.locales : []),
+    ...(varying.some(({ scopable }) => scopable) ? target.channels : [])
+  ];
+  return { names: varying.map(({ label }) => label).join(', '), places: places.join(', ') };
+};
+
+const Shown = ({ value }: { value: unknown }) =>
+  value === null ? (
+    <span className={styles.empty}>{t('rules.previewEmpty')}</span>
+  ) : (
+    displayValue(value)
+  );
+
+/**
  * Tries the rule as it stands in the form on some records, without saving anything, and shows
  * what it would change and where it cannot work out a value.
  */
@@ -56,29 +85,13 @@ export const RulePreview = ({
       })
   });
   const result = preview.data;
-  const rows = (result?.records ?? []).flatMap(record => [
-    ...record.changes.map(change => ({
-      key: `${record.entity_id}:c:${change.attribute_id}:${change.locale}:${change.channel}`,
-      record: record.name,
-      place: placeOf(attributes, change),
-      content: (
-        <>
-          <span className={styles.before}>{displayValue(change.before)}</span>{' '}
-          {change.after === null ? '—' : displayValue(change.after)}
-        </>
-      )
-    })),
-    ...record.errors.map(error => ({
-      key: `${record.entity_id}:e:${error.attribute_id}:${error.locale}:${error.channel}`,
-      record: record.name,
-      place: placeOf(attributes, error),
-      content: (
-        <span className={styles.error}>
-          {errorLabel(error.code)}: {error.message}
-        </span>
-      )
-    }))
-  ]);
+  const read = result?.records.length === 0 && input ? readAt(input, attributes) : null;
+  // Records the rule leaves alone are only counted
+  const affected = (result?.records ?? []).filter(
+    ({ changes, errors }) => changes.length + errors.length > 0
+  );
+  const total = (count: (record: (typeof affected)[number]) => number) =>
+    affected.reduce((sum, record) => sum + count(record), 0);
 
   return (
     <section className={styles.preview} aria-label={t('rules.preview')}>
@@ -87,6 +100,7 @@ export const RulePreview = ({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={input === null || entityTypeId === '' || preview.isPending}
           onClick={() => preview.mutate()}
         >
@@ -104,33 +118,66 @@ export const RulePreview = ({
           {result.problem}
         </p>
       )}
-      {result && result.problem === null && rows.length === 0 && (
+      {result && result.problem === null && affected.length === 0 && (
         <p className={styles.muted}>
           {result.records.length === 0 ? t('rules.previewNoRecords') : t('rules.previewNoChanges')}
         </p>
       )}
+      {result?.problem === null && read && (
+        <p className={styles.muted}>{t('rules.previewReadAt', read)}</p>
+      )}
       {result?.truncated && (
         <p className={styles.muted}>{t('rules.previewTruncated', { count: RULE_PREVIEW_SCAN })}</p>
       )}
-      {rows.length > 0 && (
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>{t('common.record')}</th>
-              <th>{t('common.attribute')}</th>
-              <th>{t('common.change')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(row => (
-              <tr key={row.key}>
-                <td>{row.record}</td>
-                <td>{row.place}</td>
-                <td>{row.content}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {result && affected.length > 0 && (
+        <>
+          <p className={styles.muted}>
+            {t('rules.previewSummary', {
+              records: result.records.length,
+              changes: total(({ changes }) => changes.length),
+              errors: total(({ errors }) => errors.length)
+            })}
+          </p>
+          <div className={styles.frame}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">{t('common.attribute')}</th>
+                  <th scope="col">{t('rules.previewNow')}</th>
+                  <th scope="col">{t('rules.previewAfter')}</th>
+                </tr>
+              </thead>
+              {affected.map(record => (
+                <tbody key={record.entity_id}>
+                  <tr>
+                    <th scope="rowgroup" colSpan={3} className={styles.record}>
+                      {record.name}
+                    </th>
+                  </tr>
+                  {record.changes.map(change => (
+                    <tr key={`${change.attribute_id}:${change.locale}:${change.channel}`}>
+                      <td>{placeOf(attributes, change)}</td>
+                      <td className={styles.before}>
+                        <Shown value={change.before} />
+                      </td>
+                      <td className={styles.after}>
+                        <Shown value={change.after} />
+                      </td>
+                    </tr>
+                  ))}
+                  {record.errors.map(error => (
+                    <tr key={`${error.attribute_id}:${error.locale}:${error.channel}`}>
+                      <td>{placeOf(attributes, error)}</td>
+                      <td colSpan={2} className={styles.error}>
+                        {errorLabel(error.code)}: {error.message}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
+            </table>
+          </div>
+        </>
       )}
     </section>
   );

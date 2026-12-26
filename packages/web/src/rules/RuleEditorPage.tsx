@@ -34,7 +34,6 @@ import {
   withTest
 } from '../criteria/conditionRows';
 import { fieldLabel } from '../criteria/ConditionControls';
-import { MatchSelect } from '../criteria/MatchSelect';
 import { channelsQuery, entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
@@ -42,18 +41,11 @@ import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { Choice } from './Choice';
-import {
-  draftOf,
-  emptyDraft,
-  type RuleDraft,
-  ruleConditionOf,
-  ruleOf,
-  testsOf,
-  withAttribute
-} from './ruleDraft';
+import { draftOf, emptyDraft, type RuleDraft, ruleOf, testsOf, withAttribute } from './ruleDraft';
 import styles from './RuleEditorPage.module.css';
 import { RulePreview } from './RulePreview';
 import { rulesQuery } from './ruleQueries';
+import { Segments } from './Segments';
 
 const TARGET_TYPES: Partial<Record<RuleDraft['kind'], string[]>> = {
   derive: ['text', 'rich_text'],
@@ -102,6 +94,12 @@ const kindLabel = (kind: (typeof ruleKinds)[number]) =>
 const modeLabel = (mode: RuleMode) =>
   ({ fill_empty: t('rules.modeFillEmpty'), keep_in_sync: t('rules.modeKeepInSync') })[mode];
 
+const modeHint = (mode: RuleMode) =>
+  ({
+    fill_empty: t('rules.modeFillEmptyHint'),
+    keep_in_sync: t('rules.modeKeepInSyncHint')
+  })[mode];
+
 const Choices = ({
   legend,
   items,
@@ -113,7 +111,7 @@ const Choices = ({
   chosen: string[];
   onChange: (chosen: string[]) => void;
 }) => (
-  <Fieldset>
+  <Fieldset className={styles.scopes}>
     <FieldsetLegend>{legend}</FieldsetLegend>
     {items.map(item => (
       <Checkbox
@@ -226,7 +224,7 @@ const Editor = ({
   };
 
   return (
-    <form className={editorStyles.page} onSubmit={submit}>
+    <form className={`${editorStyles.page} ${styles.page}`} onSubmit={submit}>
       <header className={editorStyles.head}>
         <div className={editorStyles.eyebrow}>
           <Link to="/$workspace/rules" params={{ workspace }}>
@@ -234,25 +232,31 @@ const Editor = ({
           </Link>{' '}
           / {rule ? rule.name : t('rules.new')}
         </div>
-        <h1 className={editorStyles.title}>
-          {rule ? t('rules.edit', { name: rule.name }) : t('rules.newRule')}
-        </h1>
+        <h1 className={editorStyles.title}>{rule ? rule.name : t('rules.newRule')}</h1>
         <p className={editorStyles.subtitle}>{t('rules.updatedInBackground')}</p>
       </header>
 
       <div className={styles.body}>
-        {rule?.problem && <p className={editorStyles.error}>{rule.problem}</p>}
-        <div className={styles.section}>
-          <Field>
-            <FieldLabel>{t('common.name')}</FieldLabel>
-            <Input
-              required
-              maxLength={100}
-              value={draft.name}
-              onChange={event => change({ name: event.target.value })}
+        <div className={styles.definition}>
+          {rule?.problem && <p className={editorStyles.error}>{rule.problem}</p>}
+          <div className={styles.identity}>
+            <Field>
+              <FieldLabel>{t('common.name')}</FieldLabel>
+              <Input
+                required
+                maxLength={100}
+                value={draft.name}
+                onChange={event => change({ name: event.target.value })}
+              />
+            </Field>
+            <CodeField
+              code={code}
+              locked={locked}
+              lockedHint={false}
+              maxLength={RULE_CODE_MAX}
+              onChange={setCode}
             />
-          </Field>
-          <CodeField code={code} locked={locked} maxLength={RULE_CODE_MAX} onChange={setCode} />
+          </div>
           <Switch
             size="sm"
             checked={draft.enabled}
@@ -260,227 +264,255 @@ const Editor = ({
           >
             {t('rules.enabled')}
           </Switch>
-        </div>
 
-        <section aria-label={t('rules.appliesTo')} className={styles.section}>
-          <h2 className={styles.heading}>{t('rules.appliesTo')}</h2>
-          <Choice
-            label={t('rules.entityType')}
-            items={identified(entityTypes)}
-            value={draft.entityTypeId}
-            disabled={rule !== null}
-            onChange={entityTypeId =>
-              change({
-                entityTypeId,
-                // Another type has other families
-                conditions: draft.conditions.filter(({ field }) => field !== 'family')
-              })
-            }
-          />
-          <Fieldset>
-            <FieldsetLegend>{t('conditions.title')}</FieldsetLegend>
-            <div className={styles.sentence}>
-              <span>{t('rules.recordsThatMatch')}</span>
-              <MatchSelect match={draft.match} onChange={match => change({ match })} />
+          <section aria-label={t('rules.rowWhen')} className={styles.section}>
+            <h2 className={styles.heading}>{t('rules.rowWhen')}</h2>
+            <div className={styles.content}>
+              <div className={styles.sentence}>
+                <span>{t('rules.recordsOfType')}</span>
+                <Choice
+                  inline
+                  label={t('rules.entityType')}
+                  items={identified(entityTypes)}
+                  value={draft.entityTypeId}
+                  disabled={rule !== null}
+                  onChange={entityTypeId =>
+                    change({
+                      entityTypeId,
+                      // Another type has other families
+                      conditions: draft.conditions.filter(({ field }) => field !== 'family')
+                    })
+                  }
+                />
+                <span>{t('rules.thatMatch')}</span>
+                <Segments
+                  label={t('conditions.match')}
+                  options={[
+                    { value: 'all', label: t('conditions.matchAll') },
+                    { value: 'any', label: t('conditions.matchAny') }
+                  ]}
+                  value={draft.match}
+                  onChange={match => change({ match })}
+                />
+                <span>{t('conditions.matchOf')}</span>
+              </div>
+              <ConditionEditor
+                inline
+                rows={draft.conditions}
+                noneText={t('rules.conditionsNone')}
+                maxRows={MAX_FILTER_CONDITIONS}
+                attributes={attributes}
+                // The values to choose from are those of the entity type
+                groupsOf={() => (draft.entityTypeId === '' ? [] : conditionFields)}
+                testsOf={(row, attribute) => (attribute ? testsOf(attribute) : testsFor(row.field))}
+                contextOf={() => ({
+                  entityTypeId: draft.entityTypeId,
+                  families: families.data ?? [],
+                  facetFilter: {},
+                  countValues: false,
+                  placed: false
+                })}
+                onAdd={() => change({ conditions: withEmptyRow(draft.conditions) })}
+                onRemove={key => change({ conditions: withoutRow(draft.conditions, key) })}
+                onField={(key, { field, attributeId }) => {
+                  const attribute = attributes.find(({ id }) => id === attributeId);
+                  changeCondition(key, row =>
+                    attribute ? withAttribute(row, attribute) : rowAbout(key, field)
+                  );
+                }}
+                onTest={(key, test) => changeCondition(key, row => withTest(row, test))}
+                onAsked={(key, asked) =>
+                  changeCondition(key, row => ({ ...row, asked: { ...row.asked, ...asked } }))
+                }
+                onValue={(key, value) => changeCondition(key, row => ({ ...row, value }))}
+              />
+              <p className={styles.note}>{t('rules.conditionsJudged')}</p>
             </div>
-            <ConditionEditor
-              rows={draft.conditions}
-              judged={t('rules.conditionsJudged')}
-              noneText={t('rules.conditionsNone')}
-              maxRows={MAX_FILTER_CONDITIONS}
-              attributes={attributes}
-              // The values to choose from are those of the entity type
-              groupsOf={() => (draft.entityTypeId === '' ? [] : conditionFields)}
-              testsOf={(row, attribute) => (attribute ? testsOf(attribute) : testsFor(row.field))}
-              noteOf={row =>
-                ruleConditionOf(row, attributes) === null
-                  ? t('rules.conditionUnfinished')
-                  : undefined
-              }
-              contextOf={() => ({
-                entityTypeId: draft.entityTypeId,
-                families: families.data ?? [],
-                facetFilter: {},
-                countValues: false,
-                placed: false
-              })}
-              onAdd={() => change({ conditions: withEmptyRow(draft.conditions) })}
-              onRemove={key => change({ conditions: withoutRow(draft.conditions, key) })}
-              onField={(key, { field, attributeId }) => {
-                const attribute = attributes.find(({ id }) => id === attributeId);
-                changeCondition(key, row =>
-                  attribute ? withAttribute(row, attribute) : rowAbout(key, field)
-                );
-              }}
-              onTest={(key, test) => changeCondition(key, row => withTest(row, test))}
-              onAsked={(key, asked) =>
-                changeCondition(key, row => ({ ...row, asked: { ...row.asked, ...asked } }))
-              }
-              onValue={(key, value) => changeCondition(key, row => ({ ...row, value }))}
-            />
-          </Fieldset>
-        </section>
+          </section>
 
-        <section aria-label={t('rules.action')} className={styles.section}>
-          <h2 className={styles.heading}>{t('rules.action')}</h2>
-          <Choice
-            label={t('rules.kind')}
-            items={ruleKinds.map(kind => ({ value: kind, label: kindLabel(kind) }))}
-            value={draft.kind}
-            onChange={kind =>
-              change({
-                kind: kind as RuleDraft['kind'],
-                attributeId: '',
-                value: null,
-                fromAttributeId: '',
-                currency: ''
-              })
-            }
-          />
-          <Choice
-            label={t('rules.target')}
-            items={identified(targets)}
-            value={draft.attributeId}
-            onChange={attributeId =>
-              change({
-                attributeId,
-                value: null,
-                fromAttributeId: '',
-                locales: [],
-                channels: [],
-                currency: currenciesOf(targets.find(({ id }) => id === attributeId))[0] ?? ''
-              })
-            }
-          />
-          {target?.localizable && (
-            <Choices
-              legend={t('rules.locales')}
-              items={named(locales.data)}
-              chosen={draft.locales}
-              onChange={codes => change({ locales: codes })}
-            />
-          )}
-          {target?.scopable && (
-            <Choices
-              legend={t('rules.channels')}
-              items={named(channels.data)}
-              chosen={draft.channels}
-              onChange={codes => change({ channels: codes })}
-            />
-          )}
-          {draft.kind === 'default' && target && (
-            <Field>
-              <FieldLabel>{t('rules.defaultValue')}</FieldLabel>
-              <ValueInput
-                key={target.id}
-                attribute={target}
-                draft={draft.value ?? draftFromValue(target, undefined)}
-                disabled={false}
-                onChange={value => change({ value })}
-              />
-            </Field>
-          )}
-          {draft.kind === 'copy' && target && (
-            <>
-              <Choice
-                label={t('rules.copyFrom')}
-                items={identified(sources)}
-                value={draft.fromAttributeId}
-                onChange={fromAttributeId => change({ fromAttributeId })}
-              />
-              {from?.localizable && (
+          <section aria-label={t('rules.rowThen')} className={styles.section}>
+            <h2 className={styles.heading}>{t('rules.rowThen')}</h2>
+            <div className={styles.card}>
+              <div className={styles.sentence}>
                 <Choice
-                  label={t('rules.fromLocale')}
+                  inline
+                  label={t('rules.kind')}
+                  items={ruleKinds.map(kind => ({ value: kind, label: kindLabel(kind) }))}
+                  value={draft.kind}
+                  onChange={kind =>
+                    change({
+                      kind: kind as RuleDraft['kind'],
+                      attributeId: '',
+                      value: null,
+                      fromAttributeId: '',
+                      currency: ''
+                    })
+                  }
+                />
+                <span>{t('rules.inAttribute')}</span>
+                <Choice
+                  inline
+                  label={t('rules.target')}
+                  items={identified(targets)}
+                  value={draft.attributeId}
+                  onChange={attributeId =>
+                    change({
+                      attributeId,
+                      value: null,
+                      fromAttributeId: '',
+                      locales: [],
+                      channels: [],
+                      currency: currenciesOf(targets.find(({ id }) => id === attributeId))[0] ?? ''
+                    })
+                  }
+                />
+              </div>
+              {target?.localizable && (
+                <Choices
+                  legend={t('rules.locales')}
                   items={named(locales.data)}
-                  value={draft.fromLocale}
-                  onChange={fromLocale => change({ fromLocale })}
+                  chosen={draft.locales}
+                  onChange={codes => change({ locales: codes })}
                 />
               )}
-              {from?.scopable && (
-                <Choice
-                  label={t('rules.fromChannel')}
+              {target?.scopable && (
+                <Choices
+                  legend={t('rules.channels')}
                   items={named(channels.data)}
-                  value={draft.fromChannel}
-                  onChange={fromChannel => change({ fromChannel })}
+                  chosen={draft.channels}
+                  onChange={codes => change({ channels: codes })}
                 />
               )}
-            </>
-          )}
-          {draft.kind === 'derive' && (
-            <Field>
-              <FieldLabel>{t('rules.template')}</FieldLabel>
-              <Input
-                value={draft.template}
-                onChange={event => change({ template: event.target.value })}
-              />
-              <FieldDescription>
-                {t('rules.templateHint', { codes: placeholders.join(' ') })}
-              </FieldDescription>
-            </Field>
-          )}
-          {draft.kind === 'calculate' && (
-            <Field>
-              <FieldLabel>{t('rules.formula')}</FieldLabel>
-              <Input
-                value={draft.formula}
-                aria-invalid={formulaProblem !== null}
-                placeholder="round({cost:EUR} * 1.25, 2)"
-                onChange={event => change({ formula: event.target.value })}
-              />
-              <FieldDescription>
-                {t('rules.formulaHint', { codes: formulaInputs.join(' ') })}
-              </FieldDescription>
-              {formulaProblem && (
-                <p className={editorStyles.error} role="alert">
-                  {formulaProblem}
-                </p>
-              )}
-            </Field>
-          )}
-          {draft.kind === 'calculate' && target?.type === 'price' && (
-            <>
-              {accepted.length > 0 ? (
-                <Choice
-                  label={t('rules.currency')}
-                  items={currencies.map(currency => ({ value: currency, label: currency }))}
-                  value={draft.currency}
-                  onChange={currency => change({ currency })}
-                />
-              ) : (
+              {draft.kind === 'default' && target && (
                 <Field>
-                  <FieldLabel>{t('rules.currency')}</FieldLabel>
-                  <Input
-                    required
-                    pattern="[A-Z]{3}"
-                    maxLength={3}
-                    placeholder="EUR"
-                    value={draft.currency}
-                    onChange={event => change({ currency: event.target.value.toUpperCase() })}
+                  <FieldLabel>{t('rules.defaultValue')}</FieldLabel>
+                  <ValueInput
+                    key={target.id}
+                    attribute={target}
+                    draft={draft.value ?? draftFromValue(target, undefined)}
+                    disabled={false}
+                    onChange={value => change({ value })}
                   />
                 </Field>
               )}
-              <p className={styles.note}>{t('rules.currencyHint')}</p>
-            </>
-          )}
-          {draft.kind !== 'default' && (
-            <Choice
-              label={t('rules.when')}
-              items={ruleModes.map(mode => ({ value: mode, label: modeLabel(mode) }))}
-              value={draft.mode}
-              onChange={mode => change({ mode: mode as RuleMode })}
-            />
-          )}
-          {draft.kind !== 'default' && <p className={styles.note}>{t('rules.permissionNote')}</p>}
-        </section>
+              {draft.kind === 'copy' && target && (
+                <>
+                  <Choice
+                    label={t('rules.copyFrom')}
+                    items={identified(sources)}
+                    value={draft.fromAttributeId}
+                    onChange={fromAttributeId => change({ fromAttributeId })}
+                  />
+                  {from?.localizable && (
+                    <Choice
+                      label={t('rules.fromLocale')}
+                      items={named(locales.data)}
+                      value={draft.fromLocale}
+                      onChange={fromLocale => change({ fromLocale })}
+                    />
+                  )}
+                  {from?.scopable && (
+                    <Choice
+                      label={t('rules.fromChannel')}
+                      items={named(channels.data)}
+                      value={draft.fromChannel}
+                      onChange={fromChannel => change({ fromChannel })}
+                    />
+                  )}
+                </>
+              )}
+              {draft.kind === 'derive' && (
+                <Field>
+                  <FieldLabel>{t('rules.template')}</FieldLabel>
+                  <Input
+                    className={styles.expression}
+                    value={draft.template}
+                    onChange={event => change({ template: event.target.value })}
+                  />
+                  <FieldDescription>
+                    {t('rules.templateHint', { codes: placeholders.join(' ') })}
+                  </FieldDescription>
+                </Field>
+              )}
+              {draft.kind === 'calculate' && (
+                <Field>
+                  <FieldLabel>{t('rules.formula')}</FieldLabel>
+                  <Input
+                    className={styles.expression}
+                    value={draft.formula}
+                    aria-invalid={formulaProblem !== null}
+                    placeholder="round({cost:EUR} * 1.25, 2)"
+                    onChange={event => change({ formula: event.target.value })}
+                  />
+                  <FieldDescription>
+                    {t('rules.formulaHint', { codes: formulaInputs.join(' ') })}
+                  </FieldDescription>
+                  {formulaProblem && (
+                    <p className={editorStyles.error} role="alert">
+                      {formulaProblem}
+                    </p>
+                  )}
+                </Field>
+              )}
+              {draft.kind === 'calculate' && target?.type === 'price' && (
+                <>
+                  {accepted.length > 0 ? (
+                    <Choice
+                      label={t('rules.currency')}
+                      items={currencies.map(currency => ({ value: currency, label: currency }))}
+                      value={draft.currency}
+                      onChange={currency => change({ currency })}
+                    />
+                  ) : (
+                    <Field>
+                      <FieldLabel>{t('rules.currency')}</FieldLabel>
+                      <Input
+                        required
+                        pattern="[A-Z]{3}"
+                        maxLength={3}
+                        placeholder="EUR"
+                        value={draft.currency}
+                        onChange={event => change({ currency: event.target.value.toUpperCase() })}
+                      />
+                    </Field>
+                  )}
+                  <p className={styles.note}>{t('rules.currencyHint')}</p>
+                </>
+              )}
+              {draft.kind !== 'default' && (
+                <p className={styles.note}>{t('rules.permissionNote')}</p>
+              )}
+            </div>
+          </section>
 
-        <RulePreview
-          key={JSON.stringify(input)}
-          input={input}
-          entityTypeId={draft.entityTypeId}
-          ruleId={rule?.id}
-          code={code}
-          attributes={attributes}
-        />
+          <section aria-label={t('rules.rowOverwrite')} className={styles.section}>
+            <h2 className={styles.heading}>{t('rules.rowOverwrite')}</h2>
+            <div className={styles.content}>
+              {draft.kind !== 'default' && (
+                <Segments
+                  label={t('rules.rowOverwrite')}
+                  options={ruleModes.map(mode => ({ value: mode, label: modeLabel(mode) }))}
+                  value={draft.mode}
+                  onChange={mode => change({ mode })}
+                />
+              )}
+              <p className={styles.note}>
+                {draft.kind === 'default' ? t('rules.modeDefaultHint') : modeHint(draft.mode)}
+              </p>
+            </div>
+          </section>
+        </div>
+
+        <div className={styles.preview}>
+          <RulePreview
+            key={JSON.stringify(input)}
+            input={input}
+            entityTypeId={draft.entityTypeId}
+            ruleId={rule?.id}
+            code={code}
+            attributes={attributes}
+          />
+        </div>
       </div>
 
       <footer className={editorStyles.footer}>

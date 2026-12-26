@@ -4,26 +4,32 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/compo
 /** A labelled select of one item. */
 export const Choice = ({
   label,
+  inline = false,
   items,
   value,
   disabled = false,
   onChange
 }: {
   label: string;
+  /** Without a visible label, for a select that is part of a line; it shows while none is chosen */
+  inline?: boolean;
   items: { value: string; label: string }[];
   value: string;
   disabled?: boolean;
   onChange: (value: string) => void;
-}) => (
-  <Field>
-    <FieldLabel>{label}</FieldLabel>
+}) => {
+  const select = (
     <Select
       items={items}
-      value={value}
+      value={value === '' ? null : value}
       disabled={disabled}
       onValueChange={next => onChange(String(next))}
     >
-      <SelectTrigger aria-label={label} />
+      <SelectTrigger
+        size={inline ? 'sm' : 'md'}
+        aria-label={label}
+        placeholder={inline ? label : undefined}
+      />
       <SelectContent>
         {items.map(item => (
           <SelectItem key={item.value} value={item.value}>
@@ -32,5 +38,12 @@ export const Choice = ({
         ))}
       </SelectContent>
     </Select>
-  </Field>
-);
+  );
+  if (inline) return select;
+  return (
+    <Field>
+      <FieldLabel>{label}</FieldLabel>
+      {select}
+    </Field>
+  );
+};

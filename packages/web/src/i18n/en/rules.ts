@@ -3,9 +3,7 @@ export const rules = {
   subtitle: 'Set defaults, and copy and derive values as records change.',
   newRule: 'New rule',
   new: 'New',
-  edit: 'Edit {{name}}',
   createRule: 'Create rule',
-  appliesTo: 'Applies to',
   kind: 'Action',
   doesNotExist: 'This rule does not exist.',
   backToRules: 'Back to rules',
@@ -13,7 +11,6 @@ export const rules = {
   updatedInBackground: 'Records that exist are updated in the background when you save.',
   entityType: 'Entity type',
   previewTruncated: 'Only the first {{count}} records were searched for matches.',
-  action: 'What it does',
   kindDefault: 'Set a default value',
   kindCopy: 'Copy a value',
   kindDerive: 'Build text from other values',
@@ -40,14 +37,13 @@ export const rules = {
   previewRunning: 'Trying…',
   previewHint: 'Runs the rule as it stands on some records without saving anything.',
   previewNoRecords: 'There are no records the rule applies to.',
+  previewReadAt:
+    'Conditions on {{names}} only look at the value in {{places}}, where the rule writes. Values in other languages or channels do not count.',
   previewNoChanges: 'The rule changes nothing on these records.',
   errorMissingInput: 'Missing value',
   errorDivisionByZero: 'Division by zero',
   errorInvalidResult: 'No valid result',
   errorRefused: 'Not accepted',
-  when: 'When it writes',
-  modeFillEmpty: 'Only where there is no other value',
-  modeKeepInSync: 'Whenever the source changes',
   enabled: 'Enabled',
   permissionNote:
     'Rules copy values whatever the editor may see. Do not copy a restricted attribute into one that more people can read.',
@@ -58,7 +54,22 @@ export const rules = {
   sourceRule: 'Rule: {{name}}',
   conditionsJudged:
     'Each record is judged on its own, variants included, by the value it has or inherits in the language and channel written. A record that stops matching loses the value of the rule.',
-  recordsThatMatch: 'Records that match',
   conditionsNone: 'No conditions yet: the rule applies to every record of the type.',
-  conditionUnfinished: 'Fill in to save the rule'
+  rowWhen: 'When',
+  rowThen: 'Then',
+  rowOverwrite: 'Overwrite',
+  recordsOfType: 'Records of type',
+  thatMatch: 'match',
+  inAttribute: 'in',
+  modeFillEmpty: 'Only empty values',
+  modeKeepInSync: 'Keep in sync',
+  modeFillEmptyHint: 'Writes only where no editor, import or other source has a value.',
+  modeKeepInSyncHint:
+    'Writes whenever what it reads changes. Which source wins, such as an editor, is decided by the precedence of the attribute.',
+  modeDefaultHint: 'A default is only set where there is no other value.',
+  previewSummary:
+    'Records tried: {{records}} · Values changed: {{changes}} · Not written: {{errors}}',
+  previewNow: 'Now',
+  previewAfter: 'After the rule',
+  previewEmpty: '(empty)'
 };

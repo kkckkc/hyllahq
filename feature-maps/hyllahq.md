@@ -306,8 +306,10 @@
         other, such as one per season, can write the same attribute. A rule about a family or attribute that is gone
         does not apply, and the list says why.
       - @id:hh.model.rules.preview
-        The rule editor can try a rule as it stands, saved or not, on the first records it applies to, and lists per
-        record each value before and after and what the rule could not work out. Nothing is saved.
+        Beside the rule, the editor can try it as it stands, saved or not, on the first records it applies to. It
+        counts the values that would change and lists per record each value now and after the rule, and what the rule
+        could not work out. When no record matches, it says in which languages and channels the conditions were read.
+        Nothing is saved.
 
     - @id:hh.model.value-provenance
       Every stored value records where it came from: its source, who wrote it (a user, or the API token they used),

@@ -1,6 +1,14 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Button } from '@hyllahq/components/Button';
 import { PlusIcon, TrashIcon } from '@hyllahq/components/icons';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectGroupLabel,
+  SelectItem,
+  SelectTrigger
+} from '@hyllahq/components/Select';
 import { useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import type { ValueDraft } from '../catalog/valueDraft';
@@ -38,8 +46,86 @@ type RowEvents = {
   onValue: (value: ValueDraft) => void;
 };
 
+type PickGroup = {
+  /** Left out for options that belong to no group */
+  label?: string;
+  options: readonly { value: string; label: string }[];
+};
+
+/** What a condition is about, or how it is tested. */
+const Pick = ({
+  inline,
+  label,
+  value,
+  placeholder,
+  groups,
+  onChange
+}: {
+  inline: boolean;
+  label: string;
+  /** Empty while nothing is chosen */
+  value: string;
+  placeholder?: string;
+  groups: readonly PickGroup[];
+  onChange: (value: string) => void;
+}) => {
+  if (inline) {
+    return (
+      <Select
+        items={groups.flatMap(group => group.options)}
+        value={value === '' ? null : value}
+        onValueChange={next => next !== null && onChange(next)}
+      >
+        <SelectTrigger className={styles.trigger} aria-label={label} placeholder={placeholder} />
+        <SelectContent>
+          {groups.map(group => (
+            <SelectGroup key={group.label ?? ''}>
+              {group.label !== undefined && <SelectGroupLabel>{group.label}</SelectGroupLabel>}
+              {group.options.map(option => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  }
+  const optionsOf = (group: PickGroup) =>
+    group.options.map(option => (
+      <option key={option.value} value={option.value}>
+        {option.label}
+      </option>
+    ));
+  return (
+    <select
+      className={styles.select}
+      aria-label={label}
+      value={value}
+      onChange={event => onChange(event.target.value)}
+    >
+      {value === '' && (
+        <option value="" disabled>
+          {placeholder}
+        </option>
+      )}
+      {groups.map(group =>
+        group.label === undefined ? (
+          optionsOf(group)
+        ) : (
+          <optgroup key={group.label} label={group.label}>
+            {optionsOf(group)}
+          </optgroup>
+        )
+      )}
+    </select>
+  );
+};
+
 /** One condition: what it is about, how that is tested, and what has to match. */
 const Row = ({
+  inline,
   row,
   number,
   note,
@@ -50,6 +136,7 @@ const Row = ({
   onRemove,
   ...events
 }: RowEvents & {
+  inline: boolean;
   row: ConditionRow;
   /** Its place in the list, from 1 */
   number: number;
@@ -81,51 +168,47 @@ const Row = ({
       }
     >
       <div className={styles.rowHead}>
-        <select
-          className={styles.select}
-          aria-label={t('conditions.field')}
+        <Pick
+          inline={inline}
+          label={t('conditions.field')}
           value={chosen}
-          onChange={event => {
-            const choice = choices.find(one => fieldKey(one) === event.target.value);
+          placeholder={t('conditions.choose')}
+          groups={[
+            // What is no longer offered still shows in the condition that is about it
+            ...(condition !== undefined && !choices.some(choice => fieldKey(choice) === chosen)
+              ? [{ options: [{ value: chosen, label: condition }] }]
+              : []),
+            ...groups
+              .filter(group => group.choices.length > 0)
+              .map(group => ({
+                label: group.label,
+                options: group.choices.map(choice => ({
+                  value: fieldKey(choice),
+                  label: choice.label
+                }))
+              }))
+          ]}
+          onChange={value => {
+            const choice = choices.find(one => fieldKey(one) === value);
             if (choice) events.onField(choice);
           }}
-        >
-          {condition === undefined ? (
-            <option value="" disabled>
-              {t('conditions.choose')}
-            </option>
-          ) : (
-            // What is no longer offered still shows in the condition that is about it
-            !choices.some(choice => fieldKey(choice) === chosen) && (
-              <option value={chosen}>{condition}</option>
-            )
-          )}
-          {groups
-            .filter(group => group.choices.length > 0)
-            .map(group => (
-              <optgroup key={group.label} label={group.label}>
-                {group.choices.map(choice => (
-                  <option key={fieldKey(choice)} value={fieldKey(choice)}>
-                    {choice.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-        </select>
+        />
         {row.test !== undefined && (field !== 'attribute' || attribute) && (
-          <select
-            className={styles.select}
-            aria-label={t('conditions.test')}
+          <Pick
+            inline={inline}
+            label={t('conditions.test')}
             value={row.test}
-            onChange={event => events.onTest(event.target.value as ConditionTest)}
-          >
-            {/* One that is not offered still shows in the condition that has it */}
-            {[...(tests.includes(row.test) ? [] : [row.test]), ...tests].map(test => (
-              <option key={test} value={test}>
-                {testLabel(test)}
-              </option>
-            ))}
-          </select>
+            groups={[
+              {
+                // One that is not offered still shows in the condition that has it
+                options: [...(tests.includes(row.test) ? [] : [row.test]), ...tests].map(test => ({
+                  value: test,
+                  label: testLabel(test)
+                }))
+              }
+            ]}
+            onChange={test => events.onTest(test as ConditionTest)}
+          />
         )}
       </div>
       <div className={styles.controls}>
@@ -159,6 +242,7 @@ const Row = ({
 
 /** Which records something is about: a row for each condition, and a button to add one. */
 export const ConditionEditor = ({
+  inline = false,
   rows,
   judged,
   noneText,
@@ -175,9 +259,11 @@ export const ConditionEditor = ({
   onAsked,
   onValue
 }: {
+  /** Each condition on one line where there is room, instead of in a box of its own */
+  inline?: boolean;
   rows: readonly ConditionRow[];
-  /** Says what each condition is held against */
-  judged: string;
+  /** Says what each condition is held against; left out when the text is elsewhere */
+  judged?: string;
   /** Says what is included while there are no conditions */
   noneText: string;
   maxRows: number;
@@ -186,7 +272,7 @@ export const ConditionEditor = ({
   groupsOf: (key: number) => readonly FieldGroup[];
   /** The tests a row can choose from; those of the field when left out */
   testsOf?: (row: ConditionRow, attribute: Attribute | undefined) => readonly ConditionTest[];
-  noteOf: (row: ConditionRow) => string | undefined;
+  noteOf?: (row: ConditionRow) => string | undefined;
   contextOf: (row: ConditionRow) => ControlContext;
   onAdd: () => void;
   onRemove: (key: number) => void;
@@ -205,21 +291,22 @@ export const ConditionEditor = ({
     const row = list.current?.querySelector(`[data-row="${added.current}"]`);
     if (!row) return;
     added.current = null;
-    row.querySelector('select')?.focus();
+    row.querySelector<HTMLElement>('select, [role="combobox"]')?.focus();
   });
 
   return (
     <>
-      <p className={styles.muted}>{judged}</p>
-      <div ref={list} className={styles.rows}>
+      {judged !== undefined && <p className={styles.muted}>{judged}</p>}
+      <div ref={list} className={styles.rows} data-inline={inline || undefined}>
         {rows.map((row, index) => {
           const attribute = attributes.find(one => one.id === row.attributeId);
           return (
             <Row
               key={row.key}
+              inline={inline}
               row={row}
               number={index + 1}
-              note={noteOf(row)}
+              note={noteOf?.(row)}
               groups={groupsOf(row.key)}
               tests={testsOf(row, attribute)}
               attribute={attribute}
