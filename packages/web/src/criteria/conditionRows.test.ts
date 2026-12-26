@@ -83,15 +83,17 @@ describe('the condition of a row', () => {
       { field: 'identifier', op: 'is_empty', system: 'gtin' },
       { field: 'completeness', channel: 'web', locale: '', max: 99 },
       { field: 'signal', channel: 'web', kind: 'rating', min: 0, locale: '' },
+      { field: 'category', op: 'none_of', values: ['c'] },
+      { field: 'uncategorized', tree: 'main' },
+      { field: 'readiness', channel: 'web', locale: '', value: 'not_ready' },
       { ...about, op: 'range', min: '5', locale: 'sv' },
       { ...about, op: 'not_equals', value: 0 },
       { ...about, op: 'is_empty', channel: 'web' }
     ];
     for (const condition of conditions) {
       const row = rowOf(condition, 1);
-      expect(row && conditionOf(row, [attribute('number')])).toEqual(condition);
+      expect(conditionOf(row, [attribute('number')])).toEqual(condition);
     }
-    expect(rowOf({ field: 'uncategorized', tree: 'main' }, 1)).toBeNull();
   });
 
   it('is missing while the row asks nothing', () => {
@@ -100,6 +102,9 @@ describe('the condition of a row', () => {
       { key: 1, field: null, asked: {} },
       { key: 1, field: 'status', test: 'any_of', asked: { values: [] } },
       { key: 1, field: 'text', asked: { text: ' ' } },
+      { key: 1, field: 'category', test: 'any_of', asked: {} },
+      { key: 1, field: 'uncategorized', asked: {} },
+      { key: 1, field: 'readiness', asked: { channel: 'web', locale: 'en' } },
       { key: 1, field: 'completeness', asked: { channel: 'web', locale: 'en' } },
       { ...rowAbout(1, 'attribute', number), asked: { min: '' } },
       { ...rowAbout(1, 'attribute', number), test: 'equals' }

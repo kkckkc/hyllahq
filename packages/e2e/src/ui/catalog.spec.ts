@@ -288,6 +288,182 @@ test('docks the filters of the asset library', async ({ page }) => {
   await expect(sidebar).toHaveCount(0);
 });
 
+test('edits the filters as conditions, and goes back to the panel when it can show them', async ({
+  page
+}) => {
+  const backpack = page.getByRole('link', { name: 'Trail Backpack 30L' });
+  const sweater = page.getByRole('link', { name: 'Merino Crew Sweater' });
+  await page
+    .getByRole('tablist', { name: 'Status' })
+    .getByRole('tab', { name: /^active/i })
+    .click();
+  await expect(page).toHaveURL(/status=active/);
+  const popup = await openFilters(page);
+  await expect(page.getByText(/^Filters1$/)).toBeVisible();
+
+  // The keyboard goes on from the button that takes the place of the one pressed
+  await popup.getByRole('button', { name: 'Edit as conditions' }).click();
+  const conditions = popup.getByRole('region', { name: 'Conditions' });
+  const toPanel = conditions.getByRole('button', { name: 'Use the filter panel' });
+  await expect(toPanel).toBeFocused();
+  await expect(page).toHaveURL(/filter=/);
+  await expect(page.getByText(/^Filters1$/)).toBeVisible();
+  const status = conditions.getByRole('group', { name: 'Condition 1: Status' });
+  await expect(status.getByRole('checkbox', { name: 'Active' })).toBeChecked();
+
+  // An unfinished condition does not count, and stays while the popup is closed
+  await conditions.getByRole('button', { name: 'Add condition' }).click();
+  await conditions
+    .getByRole('group', { name: 'Condition 2' })
+    .getByRole('combobox', { name: 'Field' })
+    .selectOption({ label: 'Colour' });
+  const colour = conditions.getByRole('group', { name: 'Condition 2: Colour' });
+  await expect(colour.getByText('Does not count yet')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(popup).toHaveCount(0);
+  await openFilters(page);
+  await colour.getByRole('combobox', { name: 'Test' }).selectOption({ label: 'Is none of' });
+  await colour.getByRole('checkbox', { name: 'Red' }).click();
+  await expect(sweater).toHaveCount(0);
+  await expect(backpack).toBeVisible();
+  await expect(page.getByText(/^Filters2$/)).toBeVisible();
+  await expect(toPanel).toBeDisabled();
+  await expect(
+    conditions.getByText('The filter panel cannot show all of these conditions.')
+  ).toBeVisible();
+
+  // The controls above the list change the condition they are about
+  await page.keyboard.press('Escape');
+  await page.getByRole('tablist', { name: 'Status' }).getByRole('tab', { name: /^all/i }).click();
+  await expect(page.getByText(/^Filters1$/)).toBeVisible();
+  await page.getByLabel('Search records').fill('Backpack');
+  await expect(page.getByText(/^Filters2$/)).toBeVisible();
+  await expect(backpack).toBeVisible();
+
+  await page.getByRole('button', { name: 'Remove filter Colour is not Red' }).click();
+  await openFilters(page);
+  await toPanel.click();
+  await expect(popup.getByRole('button', { name: 'Edit as conditions' })).toBeFocused();
+  await expect(page).toHaveURL(/q=Backpack/);
+  await expect(page).not.toHaveURL(/filter=/);
+  await expect(backpack).toBeVisible();
+});
+
+test('opens and changes a view that matches any of its conditions', async ({ page }) => {
+  const base = '/api/workspaces/default';
+  await expect(page).toHaveURL(/\/catalog\/[^/]+$/);
+  const entityTypeId = new URL(page.url()).pathname.split('/').at(-1)!;
+  const name = `Any of these ${Date.now()}`;
+  const created = await page.request.post(`${base}/saved-views`, {
+    data: {
+      name,
+      entity_type_id: entityTypeId,
+      visibility: 'private',
+      columns: null,
+      record_filter: {
+        match: 'any',
+        conditions: [
+          { field: 'text', text: 'Merino Crew' },
+          { field: 'status', op: 'any_of', values: ['archived'] }
+        ]
+      }
+    }
+  });
+  expect(created.ok(), await created.text()).toBe(true);
+  const { id } = (await created.json()) as { id: string };
+  try {
+    await page.reload();
+    const popup = await openFilters(page);
+    await popup.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+    await expect(popup).toHaveCount(0);
+    const shown = async () => {
+      await expect(page.getByRole('link', { name: 'Merino Crew Sweater' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Canvas Tote Bag 2023' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toHaveCount(0);
+    };
+    await shown();
+    await page.reload();
+    await shown();
+    await expect(page.getByText('Any of:')).toBeVisible();
+    // None of these can say that any of the conditions will do
+    await expect(page.getByLabel('Search records')).toHaveCount(0);
+    await expect(page.getByRole('tablist', { name: 'Status' })).toHaveCount(0);
+
+    await openFilters(page);
+    const conditions = popup.getByRole('region', { name: 'Conditions' });
+    await conditions.getByRole('button', { name: 'Add condition' }).click();
+    await conditions
+      .getByRole('group', { name: 'Condition 3' })
+      .getByRole('combobox', { name: 'Field' })
+      .selectOption({ label: 'Colour' });
+    const colour = conditions.getByRole('group', { name: 'Condition 3: Colour' });
+    const red = colour.getByRole('checkbox', { name: 'Red' });
+    // Named without how many records have it
+    await expect(red).toBeVisible();
+    await expect(colour.getByText(/^\d+$/)).toHaveCount(0);
+    await red.click();
+    await expect(page.getByText(/^Filters3$/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    const saved = page.waitForResponse(
+      response => response.url().includes(id) && response.request().method() !== 'GET'
+    );
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    const view = (await (await saved).json()) as { record_filter: { conditions: unknown[] } };
+    expect(view.record_filter).toMatchObject({ match: 'any' });
+    expect(view.record_filter.conditions).toHaveLength(3);
+  } finally {
+    await page.request.delete(`${base}/saved-views/${id}`);
+  }
+});
+
+test('runs a bulk action on everything that any of the conditions matches', async ({ page }) => {
+  const base = '/api/workspaces/default';
+  await expect(page).toHaveURL(/\/catalog\/[^/]+$/);
+  const entityTypeId = new URL(page.url()).pathname.split('/').at(-1)!;
+  const attributes = (await (await page.request.get(`${base}/attributes`)).json()) as {
+    code: string;
+    id: string;
+  }[];
+  const nameId = attributes.find(attribute => attribute.code === 'name')!.id;
+  const unique = Date.now();
+  const ids: string[] = [];
+  try {
+    // More than one page of the list
+    for (let index = 0; index < 26; index += 1) {
+      const created = await page.request.post(`${base}/entities`, {
+        data: {
+          entity_type_id: entityTypeId,
+          values: [
+            { attribute_id: nameId, locale: 'en', channel: '*', value: `Many ${unique} ${index}` }
+          ]
+        }
+      });
+      expect(created.ok(), await created.text()).toBe(true);
+      ids.push(((await created.json()) as { id: string }).id);
+    }
+    const filter = JSON.stringify({
+      match: 'any',
+      conditions: [
+        { field: 'text', text: `Many ${unique}` },
+        { field: 'text', text: 'Merino Crew' }
+      ]
+    });
+    await page.goto(`/default/catalog/${entityTypeId}?${new URLSearchParams({ filter })}`);
+    await expect(page.getByText('1-25 of 27', { exact: true })).toBeVisible();
+    await page.getByRole('checkbox', { name: 'Select all on this page' }).click();
+    await page.getByRole('button', { name: 'Select all 27 matching' }).click();
+    await page.getByRole('button', { name: 'Bulk action' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Bulk action' });
+    await dialog.getByRole('button', { name: 'Find & replace' }).click();
+    await dialog.getByRole('textbox', { name: 'Find', exact: true }).fill('Many');
+    const response = page.waitForResponse('**/bulk-actions/preview');
+    await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
+    expect(await (await response).json()).toMatchObject({ selected: 27 });
+  } finally {
+    for (const id of ids) await page.request.delete(`${base}/entities/${id}`);
+  }
+});
+
 test('previews bulk find and replace with the channel chosen in the header', async ({ page }) => {
   const base = '/api/workspaces/default';
   await expect(page).toHaveURL(/\/catalog\/[^/]+$/);

@@ -23,7 +23,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { attributeGroupsQuery } from '../attributes/attributeQueries';
 import { categoriesQuery, categoryTreesQuery } from '../categories/categoryQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import type { CatalogSearch } from './CatalogPage';
+import type { CatalogSearch } from './catalogSearch';
 import { entityFacetQuery, type ListFilter } from './entitySearchQueries';
 import styles from './FacetPanel.module.css';
 import {
@@ -43,6 +43,7 @@ import { Choice } from './Choice';
 import { SignalBounds } from './SignalBounds';
 import { kindLabel } from './signalFormat';
 import { NO_SIGNAL } from './signalSearch';
+import { type TakesFocus, useSwitchFocus } from './useSwitchFocus';
 
 const filterOfType = (attribute: Attribute) => facetKindOf(attribute.type);
 
@@ -827,7 +828,9 @@ export const FacetPanel = ({
   scoring,
   channels,
   locales,
-  catalogs
+  catalogs,
+  onConditions,
+  takesFocus
 }: FacetProps & {
   /** Whether records of the type can be in categories, and so be narrowed by them */
   canBeCategorized: boolean;
@@ -841,7 +844,11 @@ export const FacetPanel = ({
   channels: readonly Pick<Channel, 'code' | 'label' | 'category_trees'>[];
   locales: readonly { code: string; label: string }[];
   catalogs: readonly { code: string; label: string }[];
+  /** Goes on to edit the same filters as conditions */
+  onConditions: () => void;
+  takesFocus: TakesFocus;
 }) => {
+  const conditionsButton = useSwitchFocus(takesFocus);
   const workspace = useWorkspaceId();
   const preferences = useFacetPreferences(workspace, entityTypeId);
   const [customizing, setCustomizing] = useState(false);
@@ -1083,6 +1090,18 @@ export const FacetPanel = ({
         onClick={() => setCustomizing(true)}
       >
         {t('catalog.customizeFilters')}
+      </Button>
+      <Button
+        ref={conditionsButton}
+        variant="outline"
+        tone="neutral"
+        size="sm"
+        onClick={() => {
+          takesFocus.current = true;
+          onConditions();
+        }}
+      >
+        {t('catalog.useConditions')}
       </Button>
     </div>
   );

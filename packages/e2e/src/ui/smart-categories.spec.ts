@@ -499,6 +499,12 @@ test('starts the conditions from the record list, and sets exceptions up front',
     data: { code: tree, label: tree, kind: 'channel' }
   });
   await expect(response).toBeOK();
+  const elsewhere = `Elsewhere ${unique}`;
+  const other = await page.request.post(`${base}/category-trees/${tree}/categories`, {
+    data: { code: 'elsewhere', label: elsewhere }
+  });
+  await expect(other).toBeOK();
+  const { id: elsewhereId } = (await other.json()) as { id: string };
 
   const openDialog = async () => {
     await page.goto(`/default/category-trees/${tree}`);
@@ -527,7 +533,16 @@ test('starts the conditions from the record list, and sets exceptions up front',
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     entityTypeId = new URL(page.url()).pathname.split('/').at(-2)!;
   }
-  const query = new URLSearchParams({ q: `Jacket ${unique}`, status: 'draft' });
+  const query = new URLSearchParams({
+    filter: JSON.stringify({
+      match: 'all',
+      conditions: [
+        { field: 'text', text: `Jacket ${unique}` },
+        { field: 'status', op: 'any_of', values: ['draft'] },
+        { field: 'category', op: 'none_of', values: [elsewhereId] }
+      ]
+    })
+  });
   await page.goto(`/default/catalog/${entityTypeId}?${query}`);
   await expect(page.getByRole('link', { name: kept })).toBeVisible();
 
@@ -535,6 +550,7 @@ test('starts the conditions from the record list, and sets exceptions up front',
   await dialog.getByLabel('Name', { exact: true }).fill(label);
   await dialog.getByRole('button', { name: copyName }).click();
   await expect(dialog.getByText('Copied from the list of Product.')).toBeVisible();
+  await expect(dialog.getByText(`cannot use them: not in category ${elsewhere}`)).toBeVisible();
   const rules = dialog.getByRole('region', { name: 'Conditions' });
   await expect(rules.getByRole('textbox')).toHaveValue(`Jacket ${unique}`);
   const preview = dialog.getByRole('region', { name: 'Matching products' });

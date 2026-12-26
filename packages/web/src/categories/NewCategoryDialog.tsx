@@ -37,6 +37,8 @@ import {
 import { type Kind, KindPicker } from './KindPicker';
 import { criteriaOf, draftOf, newRuleDraft, type RuleDraft } from './ruleDraft';
 import { RuleEditor } from './RuleEditor';
+import { conditionWords } from '../criteria/criteriaWords';
+import { useCriteriaNames } from '../criteria/useCriteriaNames';
 import { ruleFromList } from './ruleFromList';
 import { RuleMatches } from './RuleMatches';
 import { useSave } from './useCategorySave';
@@ -64,9 +66,18 @@ const CopyListFilters = ({ onCopy }: { onCopy: (criteria: SmartCriteria) => void
   const [listed] = useState(() => readListFilter(workspace));
   const [copied, setCopied] = useState(false);
   const type = types.find(candidate => candidate.id === listed?.entityTypeId);
-  const { criteria, leftOut } = listed ? ruleFromList(listed) : { criteria: null, leftOut: false };
+  const { criteria, leftOut } = listed ? ruleFromList(listed) : { criteria: null, leftOut: [] };
   const usable = type?.can_be_categorized ? criteria : null;
-  const cannotHold = leftOut ? t('categories.copyFiltersLeftOut') : '';
+  const names = useCriteriaNames({
+    entity_type_id: listed?.entityTypeId ?? '',
+    record_filter: { match: 'all', conditions: leftOut }
+  });
+  const cannotHold =
+    leftOut.length > 0
+      ? t('categories.copyFiltersLeftOut', {
+          conditions: leftOut.map(one => conditionWords(one, names)).join(' · ')
+        })
+      : '';
   const hint =
     type && !type.can_be_categorized
       ? t('categories.copyFiltersType', { type: type.label })

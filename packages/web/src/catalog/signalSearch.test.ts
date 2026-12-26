@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterOf, searchOf } from './searchFilter';
+import { recordSearchOf, searchOf } from './searchFilter';
 import { parseSignalSearch } from './signalSearch';
 
 describe('parseSignalSearch', () => {
@@ -35,6 +35,6 @@ describe('parseSignalSearch', () => {
       signalMax: 0.1,
       signalSort: 'desc' as const
     };
-    expect(searchOf(filterOf(search), null)).toEqual(search);
+    expect(searchOf(recordSearchOf(search))).toEqual(search);
   });
 });

@@ -23,7 +23,6 @@ import { useCan } from '../../auth/workspaceAccess';
 import { useWorkspaceId } from '../../workspaces/currentWorkspace';
 import { useSavedViewMutations, viewCountQuery } from './savedViewQueries';
 import styles from './SavedViews.module.css';
-import { isOpenable, type OpenableView } from './viewState';
 import { ViewDialog } from './ViewDialog';
 
 /** A view of the list; right-click it for what can be done with it. */
@@ -47,22 +46,13 @@ const ViewItem = ({
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const canDelete = view.owned || (isAdmin && view.visibility === 'workspace');
-  const openable = isOpenable(view);
   const failed = watch.error ?? remove.error;
   return (
     <>
       <ContextMenu>
         <ContextMenuTrigger
           render={
-            <button
-              type="button"
-              className={styles.item}
-              aria-current={current}
-              // Not disabled, as its menu still works
-              aria-disabled={!openable}
-              title={openable ? undefined : t('catalog.viewNotOpenable')}
-              onClick={openable ? onOpen : undefined}
-            />
+            <button type="button" className={styles.item} aria-current={current} onClick={onOpen} />
           }
         >
           <span className={styles.itemName}>{view.name}</span>
@@ -156,7 +146,7 @@ export const SavedViewsPanel = ({
   entityTypeId: string;
   views: readonly SavedView[];
   current: string | undefined;
-  onOpen: (view: OpenableView) => void;
+  onOpen: (view: SavedView) => void;
   onDeleted: (view: SavedView) => void;
 }) => {
   const groups = [
@@ -175,7 +165,7 @@ export const SavedViewsPanel = ({
               entityTypeId={entityTypeId}
               view={view}
               current={current === view.id}
-              onOpen={() => isOpenable(view) && onOpen(view)}
+              onOpen={() => onOpen(view)}
               onDeleted={() => onDeleted(view)}
             />
           ))}

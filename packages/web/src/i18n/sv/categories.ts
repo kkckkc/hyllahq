@@ -267,7 +267,7 @@ export const categories: Translation<typeof en.categories> = {
   rulesHeading: 'Villkor',
   matchRules_one: '{{count, num}} matchar villkoren',
   matchRules_other: '{{count, num}} matchar villkoren',
-  copyFiltersLeftOut: 'Filter på kategori och beredskap kan inte användas i villkor.',
+  copyFiltersLeftOut: 'Utelämnat, eftersom en smart kategori inte kan använda det: {{conditions}}.',
   exceptionsHint: 'Poster som alltid eller aldrig ligger i kategorin, vad villkoren än säger.',
   rulesChangeLater: 'Du kan ändra villkoren senare. Poster flyttas in och ut så snart du sparar.',
   ruleRecordsHint:

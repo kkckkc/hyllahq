@@ -45,7 +45,6 @@ export const catalog = {
   openInBulkEdit: 'Open {{total}} in bulk edit',
   bulkEdit: 'Bulk edit',
   newRecord: 'New record',
-  viewNotOpenable: 'This view uses conditions that the list cannot show yet',
   thisViewIsNoLonger: 'This view is no longer available.',
   localeOfValues: 'Locale of values',
   anyTranslationState: 'Any translation state',
@@ -643,5 +642,14 @@ export const catalog = {
   noVersionsMatch: 'No versions match the filters.',
   noChangesMatch: 'No changes match the filters.',
   clearHistoryFilters: 'Clear filters',
-  restoreIgnoresFilter: 'Everything is restored, also what the filters hide.'
+  restoreIgnoresFilter: 'Everything is restored, also what the filters hide.',
+  recordsThatMatch: 'Records that match',
+  conditionsJudged:
+    'A product matches a condition when it or one of its variants does. With “is none of”, “does not equal” or “is empty”, that must hold for the product and all its variants.',
+  conditionsNone: 'No conditions yet: every record is listed.',
+  conditionUnfinished: 'Does not count yet',
+  useConditions: 'Edit as conditions',
+  usePanel: 'Use the filter panel',
+  panelCannotShow: 'The filter panel cannot show all of these conditions.',
+  anyOfConditions: 'Any of:'
 };

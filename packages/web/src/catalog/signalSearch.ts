@@ -3,7 +3,7 @@ import {
   SIGNAL_KINDS,
   type ListingStatus
 } from '@hyllahq/api-types/signalsContract';
-import type { CatalogSearch } from './CatalogPage';
+import type { CatalogSearch } from './catalogSearch';
 
 type SignalSearch = Pick<
   CatalogSearch,

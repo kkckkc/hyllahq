@@ -381,7 +381,8 @@
         changes to the criteria, are in the history of the record, and go when the category is made manual.
       - @id:hh.model.category-trees.copy-list-filters
         When creating a smart category, users can copy the filters of the record list they last visited in the browser
-        tab into its rules. Category and readiness filters, which rules cannot use, are left out and said to be.
+        tab into its conditions, also when any of them will do. Category and readiness filters, which a smart category
+        cannot use, are left out and named.
       - @id:hh.model.category-trees.counts
         Every category of the master taxonomy and the workspace's own trees shows how many records are in it or below
         it, counting a record with its variants once. An Uncategorised entry for each entity type that can be
@@ -647,11 +648,18 @@
       referenced record's title), and ranges for numbers, measurements and dates. Users
       choose which filters show, both the built-in ones and attributes, from a list, and can reset the choice
       to the default. A hidden filter still shows while it narrows the list.
-      A Filters button, which shows how many filters are set, opens them in a popup that can be docked as a sidebar.
+      A Filters button, which counts all conditions, also the search text, status and channel, opens them in a
+      popup that can be docked as a sidebar.
       The shown filters and whether they are docked are remembered per browser and record type. Values can be read in
       one locale and channel. A product matches when it or one of its variants does. Status, family, category and
       choice values show how many records have them, counted with every other filter applied. Filters are kept in
       the URL and in saved views.
+      - @id:hh.catalog.faceted-search.conditions
+        Users can edit the filters of the list as conditions, with the editor smart categories have, and so also ask
+        for any of the conditions, for what a record is not or lacks, and for the same field twice. The filters are
+        kept when switching between the two, and the panel can be used again when it can show all conditions. A
+        filter it cannot show opens as conditions. While all conditions must match, the search box, status and
+        channel above the list change their condition, and values show how many records have them.
 
     - @id:hh.catalog.list-columns
       Users can choose which text, number, date, select and yes/no attributes the record list shows as columns,
@@ -663,8 +671,7 @@
       Users can save the list's filters and columns as a named view, private or shared with everyone in the
       workspace. Saved views are listed above the filters with how many each matches, and can be opened in the
       bulk edit grid. Only the maker changes a view; workspace administrators can also delete a shared one.
-      Each user sees only the records they may read. Through the API a view can hold conditions the list cannot show
-      yet; it is listed with its count, and says that it cannot be opened.
+      Each user sees only the records they may read. A view can hold any filter, also one made through the API.
       - @id:hh.catalog.saved-views.watch
         Users can watch a view and are told in their inbox when records enter or leave it, checked every 15 minutes
         by a background job. The notification counts the records added and removed.

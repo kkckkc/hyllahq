@@ -1,13 +1,13 @@
-import type { ArchiveState, EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import type { ArchiveState, ListOptions } from '@hyllahq/api-types/entitiesContract';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 
 export const PAGE_SIZE = 25;
 
-/** The filter of a list, which can also narrow archived records by their state of deletion. */
-export type ListFilter = EntitySearchFilterInput & {
+/** What a list is narrowed to and shows, which can also narrow archived records by their state of deletion. */
+export type ListFilter = ListOptions & {
   archive_state?: ArchiveState;
-  /** Conditions as JSON, instead of the filters */
+  /** Conditions as JSON */
   record_filter?: string;
 };
 

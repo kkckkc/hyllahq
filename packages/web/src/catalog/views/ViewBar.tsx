@@ -3,12 +3,12 @@ import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
 import { Button } from '@hyllahq/components/Button';
 import { errorMessage } from '../../attributes/attributeQueries';
 import { useWorkspaceId } from '../../workspaces/currentWorkspace';
-import type { CatalogSearch } from '../CatalogPage';
-import { filterOf } from '../searchFilter';
+import type { CatalogSearch } from '../catalogSearch';
+import { recordSearchOf } from '../searchFilter';
 import { useSavedViewMutations } from './savedViewQueries';
 import styles from './SavedViews.module.css';
 import { ViewDialog } from './ViewDialog';
-import { differsFromView, isOpenable, viewSearch } from './viewState';
+import { differsFromView, viewSearch } from './viewState';
 
 const ownership = (view: SavedView) => {
   if (!view.owned) return t('catalog.sharedBy', { user: view.owner_name });
@@ -34,7 +34,7 @@ export const ViewBar = ({
 }) => {
   const workspace = useWorkspaceId();
   const { create, update } = useSavedViewMutations(workspace, entityTypeId);
-  const shown = { query: filterOf(search), columns: search.columns ?? null };
+  const shown = { ...recordSearchOf(search), columns: search.columns ?? null };
   const changed = view !== undefined && differsFromView(search, view);
   const failed = update.error;
   const closeSaving = () => {
@@ -79,7 +79,7 @@ export const ViewBar = ({
               {
                 onSuccess: saved => {
                   closeSaving();
-                  if (isOpenable(saved)) onSearchChange(viewSearch(saved));
+                  onSearchChange(viewSearch(saved));
                 }
               }
             )

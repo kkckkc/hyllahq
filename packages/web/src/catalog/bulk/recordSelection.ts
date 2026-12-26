@@ -1,5 +1,5 @@
 import type { BulkSelectionInput } from '@hyllahq/api-types/bulkActionsContract';
-import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import { useState } from 'react';
 
 export type Selected = {
@@ -14,10 +14,10 @@ const nothing: Selected = { ids: new Set(), all: false };
 export const selectionOf = (
   entityTypeId: string,
   { ids, all }: Selected,
-  filter: EntitySearchFilterInput
+  filter: RecordFilter
 ): BulkSelectionInput =>
   all || ids.size === 0
-    ? { entity_type_id: entityTypeId, filter }
+    ? { entity_type_id: entityTypeId, record_filter: filter }
     : { entity_type_id: entityTypeId, ids: [...ids] };
 
 /** The records ticked in a list. It is emptied when `key`, what the list shows, changes. */

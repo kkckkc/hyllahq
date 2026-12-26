@@ -36,12 +36,12 @@ import { entityTypesQuery } from '../../entities/entityTypeQueries';
 import { localesQuery } from '../../locales/localeQueries';
 import { PageHeader } from '../../routes/PageHeader';
 import { useWorkspaceId } from '../../workspaces/currentWorkspace';
-import type { CatalogSearch } from '../CatalogPage';
+import type { CatalogSearch } from '../catalogSearch';
 import { BulkActionDialog } from '../bulk/BulkActionDialog';
 import { selectedText } from '../bulk/bulkText';
 import { selectionOf, useRecordSelection } from '../bulk/recordSelection';
 import { ColumnChooser } from '../ColumnChooser';
-import { filterOf } from '../searchFilter';
+import { recordSearchOf } from '../searchFilter';
 import { editKey, valueCell } from '../valueDraft';
 import { widgetOf } from '../../attributeTypes/registry';
 import {
@@ -84,6 +84,7 @@ export const RecordGridPage = ({
   search: GridSearch;
 }) => {
   const { records: only, ...listSearch } = search;
+  const filter = recordSearchOf(listSearch).record_filter;
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const canEdit = useCan('data.edit');
@@ -96,7 +97,7 @@ export const RecordGridPage = ({
   const records = useQuery(
     gridRecordsQuery(workspace, {
       entityTypeId,
-      filter: filterOf(listSearch)
+      filter
     })
   );
 
@@ -114,7 +115,7 @@ export const RecordGridPage = ({
   const [findOpen, setFindOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const selection = useRecordSelection(JSON.stringify([entityTypeId, filterOf(listSearch)]));
+  const selection = useRecordSelection(JSON.stringify([entityTypeId, filter]));
   const [bulkOpen, setBulkOpen] = useState(false);
 
   const allLocales = locales.data ?? [];
@@ -710,11 +711,7 @@ export const RecordGridPage = ({
       {bulkOpen && (
         <BulkActionDialog
           entityTypeId={entityTypeId}
-          selection={selectionOf(
-            entityTypeId,
-            { ids: selection.ids, all: false },
-            filterOf(listSearch)
-          )}
+          selection={selectionOf(entityTypeId, { ids: selection.ids, all: false }, filter)}
           selectionLabel={
             selection.ids.size > 0
               ? selectedText(selection.ids.size)
