@@ -1,3 +1,4 @@
+import { memberOfCatalogs } from '../../catalogs/db/postgresCatalogMembership';
 import { readSmartCriteria } from '../../filters/storedFilters';
 import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
@@ -167,9 +168,8 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
       ${
         page.in_catalogs === undefined
           ? this.sql``
-          : this.sql`AND EXISTS (SELECT 1 FROM effective_catalog_entity ce
-        WHERE ce.workspace_id = ec.workspace_id AND ce.entity_id = ec.entity_id
-          AND ce.catalog_code = ANY(${[...page.in_catalogs]}::text[]))`
+          : this
+              .sql`AND ${memberOfCatalogs(this.sql, workspaceId, this.sql`ec.entity_id`, page.in_catalogs)}`
       }`;
     const counted = await this.sql<{ total: number }[]>`
       SELECT COUNT(*)::int AS total ${from}
@@ -248,11 +248,7 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
     const reach =
       in_catalogs === undefined
         ? sql``
-        : sql`AND EXISTS (
-            SELECT 1 FROM effective_catalog_entity ce
-            WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id
-              AND ce.catalog_code = ANY(${[...in_catalogs]}::text[])
-          )`;
+        : sql`AND ${memberOfCatalogs(sql, workspaceId, sql`e.id`, in_catalogs)}`;
     const members =
       state === 'included'
         ? sql`entity_category m
@@ -294,9 +290,8 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
     const membership = (entity: ReturnType<typeof this.sql>) =>
       in_catalogs === undefined
         ? this.sql``
-        : this.sql`AND EXISTS (SELECT 1 FROM effective_catalog_entity m
-            WHERE m.workspace_id = ${entity}.workspace_id AND m.entity_id = ${entity}.id
-              AND m.catalog_code = ANY(${[...in_catalogs]}::text[]))`;
+        : this
+            .sql`AND ${memberOfCatalogs(this.sql, workspaceId, this.sql`${entity}.id`, in_catalogs)}`;
     // Each category with those above it, and each placement up to its root record, are worked out
     // apart, so that records are joined to the categories above only once
     const rows = await this.sql<CategoryCountRow[]>`

@@ -1,3 +1,4 @@
+import { inCatalogsSql } from '../../catalogs/db/sqliteCatalogMembership';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import {
   type ArchiveDb,
@@ -84,8 +85,7 @@ export class SqliteListingsDatabase extends SqliteDatabaseBase implements Listin
           OR EXISTS (
             SELECT 1 FROM delivery_target t JOIN channel c ON c.workspace_id = t.workspace_id AND c.code = t.channel_code
             WHERE t.id = l.target_id AND t.workspace_id = l.workspace_id AND c.catalog_code IS NOT NULL
-              AND NOT EXISTS (SELECT 1 FROM effective_catalog_entity m WHERE m.workspace_id = l.workspace_id
-                AND m.catalog_code = c.catalog_code AND m.entity_id = l.entity_id)))
+              AND NOT ${inCatalogsSql('l.workspace_id', 'l.entity_id', '(SELECT c.catalog_code AS value)')}))
        ORDER BY l.entity_id`,
       [workspaceId, workspaceId, workspaceId, targetId],
       toListing

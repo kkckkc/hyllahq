@@ -1,3 +1,4 @@
+import { catalogMembers } from '../../catalogs/db/sqliteCatalogMembership';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   ChannelValidityRow,
@@ -9,18 +10,8 @@ import type {
   CompletenessRow
 } from './completenessDatabase';
 
-/**
- * The records of the catalogs and their variants, worked out once rather than per record. CROSS JOIN
- * finds the variants by their parent.
- */
-const IN_CATALOGS = `e.id IN (SELECT ce.entity_id FROM effective_catalog_entity ce
-    WHERE ce.workspace_id = ? AND ce.catalog_code IN (SELECT value FROM json_each(?))
-    )`;
-
-const inCatalogsParams = (workspaceId: string, catalogs: readonly string[]) => [
-  workspaceId,
-  JSON.stringify(catalogs)
-];
+/** The records of the catalogs and their variants; takes their ids from `catalogMembers`. */
+const IN_CATALOGS = 'e.id IN (SELECT value FROM json_each(?))';
 
 export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements CompletenessDatabase {
   async replaceForEntity(workspaceId: string, entityId: string, rows: CompletenessRow[]) {
@@ -93,7 +84,7 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
     }
     if (filter.in_catalogs !== undefined) {
       conditions.push(IN_CATALOGS);
-      params.push(...inCatalogsParams(workspaceId, filter.in_catalogs));
+      params.push(catalogMembers(this.db, workspaceId, filter.in_catalogs));
     }
     const family = byFamily
       ? 'e.entity_type_id, e.family_id, '
@@ -160,7 +151,7 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
       ]) {
         if (catalogs === undefined) continue;
         conditions.push(IN_CATALOGS);
-        params.push(...inCatalogsParams(workspaceId, catalogs));
+        params.push(catalogMembers(this.db, workspaceId, catalogs));
       }
       const row = this.get(
         `SELECT COUNT(*) AS records,

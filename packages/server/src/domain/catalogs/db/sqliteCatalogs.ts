@@ -1,4 +1,5 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
+import { inCatalogsSql } from './sqliteCatalogMembership';
 import type { CatalogDb, CatalogsDatabase } from './catalogsDatabase';
 
 const mapCatalog = (row: Record<string, unknown>): CatalogDb => ({
@@ -88,10 +89,12 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
 
   async listEffectiveForEntities(workspaceId: string, entityIds: readonly string[]) {
     return this.all(
-      `SELECT entity_id, catalog_code FROM effective_catalog_entity
-       WHERE workspace_id = ? AND entity_id IN (SELECT value FROM json_each(?))
-       ORDER BY entity_id, catalog_code`,
-      [workspaceId, JSON.stringify(entityIds)],
+      `SELECT r.value AS entity_id, c.code AS catalog_code
+       FROM (SELECT DISTINCT value FROM json_each(?)) r CROSS JOIN catalog c
+       WHERE c.workspace_id = ?
+         AND ${inCatalogsSql('c.workspace_id', 'r.value', '(SELECT c.code AS value)')}
+       ORDER BY r.value, c.code`,
+      [JSON.stringify(entityIds), workspaceId],
       row => ({
         entity_id: row['entity_id'] as string,
         catalog_code: row['catalog_code'] as string

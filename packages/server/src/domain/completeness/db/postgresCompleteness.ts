@@ -1,3 +1,4 @@
+import { memberOfCatalogs } from '../../catalogs/db/postgresCatalogMembership';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   ChannelValidityRow,
@@ -101,8 +102,7 @@ export class PostgresCompletenessDatabase
   private inCatalogs(workspaceId: string, catalogs: readonly string[] | undefined) {
     return catalogs === undefined
       ? this.sql``
-      : this.sql`AND e.id IN (SELECT ce.entity_id FROM effective_catalog_entity ce
-            WHERE ce.workspace_id = ${workspaceId} AND ce.catalog_code = ANY(${[...catalogs]}::text[]))`;
+      : this.sql`AND ${memberOfCatalogs(this.sql, workspaceId, this.sql`e.id`, catalogs)}`;
   }
 
   async channelValidity(

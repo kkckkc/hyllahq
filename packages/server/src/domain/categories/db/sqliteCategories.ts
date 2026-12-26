@@ -1,3 +1,4 @@
+import { catalogMembers, inCatalogsSql } from '../../catalogs/db/sqliteCatalogMembership';
 import { normalizeSqliteError, SqliteDatabaseBase } from '../../../db/sqliteBase';
 import { readSmartCriteria } from '../../filters/storedFilters';
 import type {
@@ -239,9 +240,7 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
     const params: unknown[] = [workspaceId, categoryId];
     let reach = '';
     if (page.in_catalogs !== undefined) {
-      reach = `AND EXISTS (SELECT 1 FROM effective_catalog_entity ce
-        WHERE ce.workspace_id = ec.workspace_id AND ce.entity_id = ec.entity_id
-          AND ce.catalog_code IN (SELECT value FROM json_each(?)))`;
+      reach = `AND ${inCatalogsSql('ec.workspace_id', 'ec.entity_id')}`;
       params.push(JSON.stringify(page.in_catalogs));
     }
     const from = `FROM entity_category ec WHERE ec.workspace_id = ? AND ec.category_id = ? ${reach}`;
@@ -331,12 +330,7 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
 
   async listMembers(workspaceId: string, categoryId: string, filter: CategoryMemberFilter) {
     const { state, in_catalogs, limit, offset } = filter;
-    const reach =
-      in_catalogs === undefined
-        ? ''
-        : `AND EXISTS (SELECT 1 FROM effective_catalog_entity ce
-             WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id
-               AND ce.catalog_code IN (SELECT value FROM json_each(?)))`;
+    const reach = in_catalogs === undefined ? '' : `AND ${inCatalogsSql('e.workspace_id', 'e.id')}`;
     const from =
       state === 'included'
         ? `FROM entity_category m
@@ -382,12 +376,9 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
     { in_catalogs }: { in_catalogs?: readonly string[] }
   ) {
     const membership = (entity: string) =>
-      in_catalogs === undefined
-        ? ''
-        : `AND EXISTS (SELECT 1 FROM effective_catalog_entity m
-             WHERE m.workspace_id = ${entity}.workspace_id AND m.entity_id = ${entity}.id
-               AND m.catalog_code IN (SELECT value FROM json_each(?)))`;
-    const catalogs = in_catalogs === undefined ? [] : [JSON.stringify(in_catalogs)];
+      in_catalogs === undefined ? '' : `AND +${entity}.id IN (SELECT value FROM json_each(?))`;
+    const catalogs =
+      in_catalogs === undefined ? [] : [catalogMembers(this.db, workspaceId, in_catalogs)];
     // Each category with those above it, and each placement up to its root record, are worked out
     // apart, so that records are joined to the categories above only once
     const rows = this.all(
