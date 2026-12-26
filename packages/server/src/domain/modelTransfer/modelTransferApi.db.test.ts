@@ -10,6 +10,7 @@ import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { createAdminUser } from '../auth/createAdminUser';
+import { reconcileWorkspace } from '../categories/smartCategories';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
@@ -86,6 +87,7 @@ const buildModel = async (workspace: string) => {
     code: 'product',
     label: 'Product',
     icon: 'box',
+    can_be_categorized: true,
     identifier_types: [{ code: 'erp', label: 'ERP', format: 'text' }]
   });
   const family = await post(workspace, `/entity-types/${type.id}/families`, {
@@ -137,6 +139,20 @@ const buildModel = async (workspace: string) => {
     code: 'tees',
     label: 'Tees',
     parent_id: tops.id
+  });
+  await post(workspace, '/category-trees/web/categories', {
+    code: 'red',
+    label: 'Red',
+    criteria: {
+      entity_type_id: type.id,
+      record_filter: {
+        match: 'all',
+        conditions: [
+          { field: 'family', op: 'any_of', values: [family.id] },
+          { field: 'attribute', attribute_id: colour.id, op: 'any_of', values: ['red'] }
+        ]
+      }
+    }
   });
 
   await post(workspace, '/asset-roles', { code: 'extra', label: 'Extra', kinds: ['image'] });
@@ -1157,6 +1173,203 @@ describe('copying the model between workspaces', () => {
     expect(refused.changes).toEqual(planned.changes);
     expect(refused.plan_hash).not.toBe(planned.plan_hash);
     expect(await exportOf('target')).toEqual(before);
+  });
+
+  describe('smart categories', () => {
+    type Category = NonNullable<ModelDocument['categories']>[number];
+
+    /** The same model in both workspaces, and what the tests need of the target. */
+    const setup = async () => {
+      await buildModel('default');
+      const document = await exportOf('default');
+      expect((await apply('target', document)).applied).toBe(true);
+      const list = <T = { id: string; code: string }>(path: string) =>
+        send<T[]>('GET', `/workspaces/target${path}`);
+      const type = (await list('/entity-types')).find(one => one.code === 'product')!;
+      const family = (await list(`/entity-types/${type.id}/families`)).find(
+        one => one.code === 'shirt'
+      )!;
+      const colour = (await list('/attributes')).find(one => one.code === 'colour')!;
+      const category = async (code = 'red') =>
+        (await db.categories.listCategories('target', 'web')).find(one => one.code === code)!;
+      const members = async (code = 'red') =>
+        (await db.categories.listEntityIds('target', (await category(code)).id)).toSorted();
+      const shirt = async (value?: string) => {
+        const { id } = await post('target', '/entities', {
+          entity_type_id: type.id,
+          family_id: family.id
+        });
+        if (value !== undefined) {
+          await send('PUT', `/workspaces/target/entities/${id}/values/${colour.id}/*/*/*`, {
+            value
+          });
+        }
+        return id;
+      };
+      const red = document.categories!.find(one => one.code === 'red')!;
+      return { document, red, type, family, category, members, shirt };
+    };
+
+    /** Changes the conditions of a category in a document. */
+    const ask = (
+      category: Category,
+      conditions: NonNullable<Category['criteria']>['record_filter']['conditions']
+    ) => {
+      category.criteria = {
+        entity_type: 'product',
+        record_filter: { match: 'all', conditions }
+      };
+    };
+
+    it('names what the criteria refer to by code, and moves the records with them', async () => {
+      const { document, red, members, shirt } = await setup();
+      expect(red.criteria).toEqual({
+        entity_type: 'product',
+        applies_to: 'records',
+        record_filter: {
+          match: 'all',
+          conditions: [
+            { field: 'family', op: 'any_of', values: ['shirt'] },
+            { field: 'attribute', attribute: 'colour', op: 'any_of', values: ['red'] }
+          ]
+        }
+      });
+      expect(document.categories!.find(one => one.code === 'tops')!.criteria).toBeNull();
+
+      const [, blue] = [await shirt('red'), await shirt('blue')];
+      const before = red.criteria;
+      ask(red, [{ field: 'attribute', attribute: 'colour', op: 'any_of', values: ['blue'] }]);
+      const planned = await preview('target', document);
+      expect(planned.changes).toMatchObject([
+        { key: 'web/red', fields: ['criteria'], criteria: { before, after: red.criteria } }
+      ]);
+      expect(await members()).not.toContain(blue);
+      expect((await apply('target', document)).applied).toBe(true);
+      expect(await members()).toEqual([blue]);
+      expect((await preview('target', document)).changes).toEqual([]);
+    });
+
+    it('matches records by what they are after the import', async () => {
+      const { document, red, members, shirt } = await setup();
+      const id = await shirt('red');
+      // It has one of the three things required, until this import stops requiring a name
+      for (const type of document.entity_types!) type.requirements = [];
+      ask(red, [{ field: 'completeness', channel: 'shop', locale: 'en', min: 50 }]);
+      expect((await apply('target', document)).applied).toBe(true);
+      expect(await members()).toEqual([id]);
+    });
+
+    it('reports what the workspace does not have, and then applies nothing', async () => {
+      const { document, red, category } = await setup();
+      const before = await category();
+      ask(red, [
+        { field: 'attribute', attribute: 'gone', op: 'is_empty' },
+        { field: 'family', op: 'none_of', values: ['no_family'] },
+        { field: 'catalog', op: 'none_of', values: ['no_catalog'] },
+        { field: 'channel', channel: 'no_channel' },
+        { field: 'outdated', locale: 'xx' },
+        { field: 'identifier', op: 'is_empty', system: 'no_system' }
+      ]);
+      const report = await apply('target', document);
+      expect(report.applied).toBe(false);
+      expect(report.problems).toMatchObject([{ section: 'categories', key: 'web/red' }]);
+      const { message } = report.problems[0]!;
+      for (const code of ['gone', 'no_family', 'no_catalog', 'no_channel', 'xx', 'no_system']) {
+        expect(message).toContain(`'${code}' was not found`);
+      }
+
+      ask(red, [{ field: 'attribute', attribute: 'colour', op: 'none_of', values: ['pink'] }]);
+      expect((await preview('target', document)).problems).toMatchObject([{ key: 'web/red' }]);
+      expect(await category()).toEqual(before);
+    });
+
+    it('reports criteria about something that the same import removes', async () => {
+      const { document, red, type } = await setup();
+      await post('target', `/entity-types/${type.id}/families`, { code: 'sock', label: 'Sock' });
+      ask(red, [{ field: 'family', op: 'none_of', values: ['sock'] }]);
+      expect((await preview('target', document)).problems).toEqual([]);
+      expect((await preview('target', document, true)).problems).toMatchObject([
+        { key: 'web/red', message: expect.stringContaining("Family 'sock'") }
+      ]);
+    });
+
+    it('leaves out criteria about records, which are not in a model, and imports the rest', async () => {
+      const { document, red, category, shirt } = await setup();
+      const before = await category();
+      ask(red, [{ field: 'attribute', attribute: 'brand', op: 'any_of', values: ['elsewhere'] }]);
+      document.categories!.push({ ...red, code: 'nike', label: 'Nike' });
+      document.catalogs![0]!.label = 'Renamed';
+      const report = await apply('target', document);
+      expect(report).toMatchObject({ applied: true, problems: [] });
+      expect(report.notes).toHaveLength(2);
+      expect(report.notes.join()).toContain('web/nike');
+      expect(report.changes.some(change => change.criteria)).toBe(false);
+      expect((await exportOf('target')).catalogs![0]!.label).toBe('Renamed');
+      expect((await category()).rule).toEqual(before.rule);
+      expect((await category('nike')).rule).toBeNull();
+
+      // One that is here can be asked for
+      ask(red, [
+        { field: 'attribute', attribute: 'brand', op: 'any_of', values: [await shirt('red')] }
+      ]);
+      document.categories!.pop();
+      const known = await apply('target', document);
+      expect(known).toMatchObject({ applied: true, notes: [] });
+      expect((await category()).rule).not.toEqual(before.rule);
+    });
+
+    it('leaves criteria alone when older documents omit them, and takes them away on null', async () => {
+      const { document, red, category, members, shirt } = await setup();
+      const id = await shirt('red');
+      const { rule } = await category();
+      await reconcileWorkspace(db, 'target');
+      expect(await members()).toEqual([id]);
+
+      delete red.criteria;
+      red.label = 'Reds';
+      expect((await preview('target', document)).changes).toMatchObject([{ fields: ['label'] }]);
+      expect((await apply('target', document)).applied).toBe(true);
+      expect(await category()).toMatchObject({ label: 'Reds', rule });
+
+      red.criteria = null;
+      expect((await preview('target', document)).changes).toMatchObject([
+        { fields: ['criteria'], note: expect.stringContaining('manual') }
+      ]);
+      expect((await apply('target', document)).applied).toBe(true);
+      expect((await category()).rule).toBeNull();
+      expect(await members()).toEqual([id]);
+    });
+
+    it('keeps the pins and exclusions of the target, and copies none', async () => {
+      const { document, red, category, members, shirt } = await setup();
+      const [matching, pinned, excluded] = [
+        await shirt('blue'),
+        await shirt('red'),
+        await shirt('blue')
+      ];
+      const { id: category_id } = await category();
+      for (const [entity_id, kind] of [
+        [pinned, 'pin'],
+        [excluded, 'exclude']
+      ] as const) {
+        await db.categories.setOverride({
+          workspace_id: 'target',
+          category_id,
+          entity_id,
+          kind,
+          created_at: new Date(),
+          created_by: null
+        });
+      }
+      const exported = JSON.stringify(await exportOf('target'));
+      expect(exported).not.toContain(pinned);
+      expect(exported).not.toContain(excluded);
+
+      ask(red, [{ field: 'attribute', attribute: 'colour', op: 'any_of', values: ['blue'] }]);
+      expect((await apply('target', document)).applied).toBe(true);
+      expect(await members()).toEqual([matching, pinned].toSorted());
+      expect(await db.categories.listOverrides('target', category_id)).toHaveLength(2);
+    });
   });
 
   it('needs the right to edit the schema', async () => {

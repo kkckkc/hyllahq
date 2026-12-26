@@ -117,6 +117,24 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
       asset_requirements: sortedBy(item.asset_requirements, assetRequirementKey)
     })
   }),
+  categories: item => ({
+    ...item,
+    ...(item.criteria && {
+      criteria: {
+        ...item.criteria,
+        applies_to: item.criteria.applies_to ?? 'records',
+        record_filter: {
+          ...item.criteria.record_filter,
+          conditions: item.criteria.record_filter.conditions.map(
+            condition =>
+              ('values' in condition
+                ? { ...condition, values: sorted(condition.values) }
+                : condition) as typeof condition
+          )
+        }
+      }
+    })
+  }),
   navigation_mappings: item => ({ ...item, targets: sorted(item.targets) }),
   channels: item => ({
     ...item,
@@ -449,6 +467,29 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
     result.quality_criteria = keepOfPluginTypes(current.quality_criteria, result.quality_criteria);
   }
 
+  if (result.categories) {
+    const mineByKey = keyed(current, 'categories');
+    result.categories = result.categories.map(category => {
+      const key = itemKeys.categories(category);
+      const mine = mineByKey.get(key);
+      // Documents exported before criteria were added leave the target's alone
+      const criteria =
+        category.criteria === undefined ? (mine?.criteria ?? null) : category.criteria;
+      if (mine && !mine.criteria && criteria) {
+        notes.set(
+          `categories/${key}`,
+          'Its records now follow the criteria; those placed by hand that do not match leave it'
+        );
+      } else if (mine?.criteria && !criteria) {
+        notes.set(
+          `categories/${key}`,
+          'It becomes manual and keeps its records, but not what was pinned or excluded'
+        );
+      }
+      return { ...category, criteria };
+    });
+  }
+
   if (result.channels) {
     const mineByCode = keyed(current, 'channels');
     result.channels = result.channels.map(channel => {
@@ -559,6 +600,13 @@ const isImplied = (section: ModelSection, item: AnyItem, current: ModelDocument)
   return section === 'entity_types' && (item as ModelItem<'entity_types'>).plugin !== null;
 };
 
+/** The criteria of a category before and after, when they differ. */
+const criteriaChange = (mine: AnyItem | undefined, item: AnyItem) => {
+  const before = (mine as ModelItem<'categories'> | undefined)?.criteria ?? null;
+  const after = (item as ModelItem<'categories'>).criteria ?? null;
+  return isDeepStrictEqual(before, after) ? {} : { criteria: { before, after } };
+};
+
 /** What differs between the workspace and the document, section by section. */
 export const diffModel = (
   current: ModelDocument,
@@ -591,6 +639,7 @@ export const diffModel = (
         label: labelOf(key, item),
         action: mine ? 'change' : 'add',
         fields: fields.sort(compare),
+        ...(section === 'categories' && criteriaChange(mine, item)),
         before: mine ?? null,
         after: item,
         ...(note ? { note } : {})

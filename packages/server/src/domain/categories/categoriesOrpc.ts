@@ -31,6 +31,7 @@ import {
 } from '@hyllahq/api-types/permissions';
 import { asksUnreadableLocale, catalogReach, reachedSearch } from '../entities/searchReach';
 import { mustPropose, requireDirectWrite } from '../changePolicy/changePolicyService';
+import { isDeferred } from '../../utils/deferredRefresh';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import type { EntityStatus } from '@hyllahq/api-types/recordBasics';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
@@ -573,8 +574,9 @@ const router = base.router({
       await context.db.core.transaction(async tx => {
         await tx.categories.updateCategory(updated);
         await auditCategory(tx, context, input.workspace, 'update', existing, updated);
-        // A changed rule moves records in or out at once; a manual category keeps its records
-        if (criteria !== undefined) {
+        // A changed rule moves records in or out at once, unless the values it looks at are still to
+        // be rebuilt; a manual category keeps its records
+        if (criteria === null || (criteria && !isDeferred('smart_categories'))) {
           await reconcileCategory(
             tx,
             input.workspace,

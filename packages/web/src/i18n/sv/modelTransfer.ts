@@ -28,6 +28,9 @@ export const modelTransfer: Translation<typeof en.modelTransfer> = {
   added: 'Tillagt',
   changed: 'Ändrat',
   onlyHere: 'Bara här',
+  criteriaNow: 'Nu:',
+  criteriaAfter: 'Efter importen:',
+  noCriteria: 'Manuell, utan villkor',
   notJson: 'Filen är inte JSON',
   notAModel: 'Filen är inte en modell exporterad från HyllaHQ'
 };

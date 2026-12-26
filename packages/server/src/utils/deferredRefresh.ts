@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 /** The rebuilds that go through every record of a workspace. */
-export type Refresh = 'completeness' | 'projections';
+export type Refresh = 'completeness' | 'projections' | 'smart_categories';
 
 const deferred = new AsyncLocalStorage<Set<Refresh>>();
 

@@ -77,67 +77,85 @@ export const familyConditionSchema = z.object({
 
 export type FamilyCondition = z.infer<typeof familyConditionSchema>;
 
+const statusCondition = z.object({
+  field: z.literal('status'),
+  op: listOp,
+  values: z.array(entityStatusSchema).min(1)
+});
+const catalogCondition = z.object({ field: z.literal('catalog'), op: listOp, values: ids });
+const channelCondition = z
+  .object({ field: z.literal('channel'), channel: z.string() })
+  .describe("In the channel's catalog, which is every record when it has none");
+const identifierCondition = z
+  .object({
+    field: z.literal('identifier'),
+    op: z.enum(['is_empty', 'is_not_empty']),
+    system: z.string()
+  })
+  .describe('Has an external identifier in the system, or none');
+const textCondition = z
+  .object({ field: z.literal('text'), text: z.string() })
+  .describe(
+    `In the id, external identifiers or text values; at least ${MIN_SEARCH_LENGTH} characters`
+  );
+const outdatedCondition = z
+  .object({ field: z.literal('outdated'), locale: z.string() })
+  .describe('Has an outdated translation into the locale');
+const completenessCondition = z.object({
+  field: z.literal('completeness'),
+  channel: z.string(),
+  locale: z.string().describe("'' for a channel without an enabled locale"),
+  min: limit.int().min(0).max(100).optional(),
+  max: limit.int().min(0).max(100).optional()
+});
+const signalCondition = z
+  .object({
+    field: z.literal('signal'),
+    channel: z.string(),
+    kind: signalKindSchema,
+    locale: z.string().optional().describe("'' for one about the whole channel; any when left out"),
+    statuses: z.array(listingStatusSchema).min(1).optional().describe('For `listing_status`'),
+    min: limit.optional(),
+    max: limit.optional()
+  })
+  .describe('By the latest value, of the record or a variant below it');
+
+/** The conditions a smart category can have that name nothing by an id of one workspace. */
+export const codedConditionSchemas = [
+  statusCondition,
+  catalogCondition,
+  channelCondition,
+  identifierCondition,
+  textCondition,
+  outdatedCondition,
+  completenessCondition,
+  signalCondition
+] as const;
+
 export const conditionSchema = z.union([
   attributeConditionSchema,
   z.discriminatedUnion('field', [
     familyConditionSchema,
-    z.object({
-      field: z.literal('status'),
-      op: listOp,
-      values: z.array(entityStatusSchema).min(1)
-    }),
+    statusCondition,
     z
       .object({ field: z.literal('category'), op: listOp, values: ids })
       .describe('Placed in one of the categories or one below them'),
     z
       .object({ field: z.literal('uncategorized'), tree: z.string() })
       .describe('In no category of the tree'),
-    z.object({ field: z.literal('catalog'), op: listOp, values: ids }),
-    z
-      .object({ field: z.literal('channel'), channel: z.string() })
-      .describe("In the channel's catalog, which is every record when it has none"),
-    z
-      .object({
-        field: z.literal('identifier'),
-        op: z.enum(['is_empty', 'is_not_empty']),
-        system: z.string()
-      })
-      .describe('Has an external identifier in the system, or none'),
-    z
-      .object({ field: z.literal('text'), text: z.string() })
-      .describe(
-        `In the id, external identifiers or text values; at least ${MIN_SEARCH_LENGTH} characters`
-      ),
-    z
-      .object({ field: z.literal('outdated'), locale: z.string() })
-      .describe('Has an outdated translation into the locale'),
-    z.object({
-      field: z.literal('completeness'),
-      channel: z.string(),
-      locale: z.string().describe("'' for a channel without an enabled locale"),
-      min: limit.int().min(0).max(100).optional(),
-      max: limit.int().min(0).max(100).optional()
-    }),
+    catalogCondition,
+    channelCondition,
+    identifierCondition,
+    textCondition,
+    outdatedCondition,
+    completenessCondition,
     z.object({
       field: z.literal('readiness'),
       channel: z.string(),
       locale: z.string().describe("'' for a channel without an enabled locale"),
       value: recordReadinessSchema
     }),
-    z
-      .object({
-        field: z.literal('signal'),
-        channel: z.string(),
-        kind: signalKindSchema,
-        locale: z
-          .string()
-          .optional()
-          .describe("'' for one about the whole channel; any when left out"),
-        statuses: z.array(listingStatusSchema).min(1).optional().describe('For `listing_status`'),
-        min: limit.optional(),
-        max: limit.optional()
-      })
-      .describe('By the latest value, of the record or a variant below it')
+    signalCondition
   ])
 ]);
 

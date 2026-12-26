@@ -20,6 +20,7 @@ import { SIGNAL_KINDS, type SignalKind } from '@hyllahq/api-types/signalsContrac
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import type { ValueAttribute } from '../attributeTypes/formatStoredValue';
 import { attributeGroupsQuery } from '../attributes/attributeQueries';
 import { categoriesQuery, categoryTreesQuery } from '../categories/categoryQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -87,17 +88,21 @@ export const facetAttributesOf = (...given: Parameters<typeof attributesOfType>)
   attributesOfType(...given).filter(isFacetAttribute);
 
 /** The values of an attribute as a facet or a filter chip names them. */
-export const facetLabel = (attribute: Attribute, value: string) => {
+export const facetLabel = (attribute: ValueAttribute, value: string) => {
   // A facet value is the text of one value, which the type reads as it reads a CSV cell
   const type = findAttributeType(attribute.type);
   if (type === undefined || facetKindOf(attribute.type) !== 'choice') return value;
-  return type.display(type.fromCell(value, attribute.config), attribute.config) ?? value;
+  return (
+    type.display(type.fromCell(value, attribute.config as never), attribute.config as never) ??
+    value
+  );
 };
 
-export const measureOf = (attribute: Attribute): Measure | undefined =>
-  attribute.type === 'measurement'
-    ? { family: attribute.config.family, unit: attribute.config.default_unit }
-    : undefined;
+export const measureOf = ({ type, config }: ValueAttribute): Measure | undefined => {
+  if (type !== 'measurement') return undefined;
+  const { family, default_unit } = config as Extract<Attribute, { type: 'measurement' }>['config'];
+  return { family, unit: default_unit };
+};
 
 type FacetProps = {
   entityTypeId: string;
