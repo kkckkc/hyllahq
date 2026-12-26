@@ -65,7 +65,7 @@
     composes: title from "./shared.module.css";
     padding: calc(var(--spacing) * 4) calc(var(--spacing) * 5);
     border-bottom: var(--border-width) solid var(--color-border-subtle);
-    font-size: 1.2em;
+    font-size: var(--font-size-heading);
     line-height: 1.25;
   }
 

@@ -38,7 +38,7 @@
   border-radius: 50%;
   background: oklch(0.45 0.12 145);
   color: oklch(0.96 0.02 145);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
 }
 
 .name {
@@ -51,7 +51,7 @@
 .role {
   margin-left: auto;
   color: var(--color-foreground-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-hint);
 }
 
 /* On the icon rail only the avatar is left */

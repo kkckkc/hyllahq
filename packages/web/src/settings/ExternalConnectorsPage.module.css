@@ -8,5 +8,5 @@
   background-color: transparent;
   color: inherit;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.75rem;
+  font-size: var(--font-size);
 }

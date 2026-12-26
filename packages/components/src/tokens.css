@@ -36,7 +36,14 @@
     --corner-shape: round;
     --font-sans: sans-serif;
     --font-weight: 400;
+    /* Text roles; the README says which to use. --font-size itself is for body text */
     --font-size: 0.75rem;
+    --font-size-title: 1.25rem;
+    --font-size-heading: 0.875rem;
+    --font-size-label: var(--font-size);
+    --font-size-hint: 0.6875rem;
+    --font-size-badge: 0.65625rem;
+    --font-size-figure: 1.625rem;
     --letter-spacing: 0em;
     --spacing: 0.1875rem;
     --border-width: 1px;
@@ -94,6 +101,31 @@
     letter-spacing: var(--letter-spacing);
     color: var(--color-foreground);
     background-color: var(--color-background);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-size: var(--font-size);
+    font-weight: 600;
+  }
+
+  h1 {
+    font-size: var(--font-size-title);
+  }
+
+  h2 {
+    font-size: var(--font-size-heading);
+  }
+
+  /* Browsers give these a font of their own */
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+    font-size: inherit;
   }
 
   #root {

@@ -28,7 +28,7 @@
 .groupTitle {
   padding: 0.75rem 0.25rem 0.125rem;
   color: var(--color-foreground-muted);
-  font-size: 0.65625rem;
+  font-size: var(--font-size-badge);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -142,7 +142,7 @@
 
 .count {
   color: var(--color-foreground-muted);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
   font-variant-numeric: tabular-nums;
 }
 
@@ -153,7 +153,7 @@
   background: transparent;
   color: var(--color-primary-bg);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--font-size);
   cursor: pointer;
 }
 
@@ -186,7 +186,7 @@
     background: transparent;
     color: var(--color-foreground);
     font: inherit;
-    font-size: 0.75rem;
+    font-size: var(--font-size);
     cursor: pointer;
 
     &[aria-pressed="true"] {
@@ -225,7 +225,7 @@
 .note {
   padding: 0 0.25rem;
   color: var(--color-foreground-muted);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
 }
 
 /* Lines up with the values above it */
@@ -249,7 +249,7 @@
   background: none;
   color: var(--color-foreground-muted);
   font: inherit;
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
   cursor: pointer;
 
   &:hover {

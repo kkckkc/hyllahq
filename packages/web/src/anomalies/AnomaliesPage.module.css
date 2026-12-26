@@ -23,7 +23,7 @@
   border-radius: 0.5rem;
   background: var(--color-primary-bg);
   color: var(--color-primary-fg);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
 }
 
 .fix {
@@ -46,5 +46,5 @@
 .scope {
   display: block;
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
 }

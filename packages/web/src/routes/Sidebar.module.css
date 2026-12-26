@@ -24,7 +24,7 @@
 .label {
   padding: 0 0.625rem 0.25rem;
   color: var(--color-foreground-muted);
-  font-size: 0.65rem;
+  font-size: var(--font-size-badge);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -85,7 +85,7 @@
   border-radius: 999px;
   background: var(--color-background-3);
   color: var(--color-foreground-strong);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
   font-variant-numeric: tabular-nums;
   line-height: 1.125rem;
   text-align: center;
@@ -173,7 +173,7 @@
   margin-inline-start: auto;
   color: var(--color-foreground-muted);
   font-family: var(--font-mono, monospace);
-  font-size: 0.65rem;
+  font-size: var(--font-size-badge);
 }
 
 /* The icon rail: icons only, a divider in place of each section label */

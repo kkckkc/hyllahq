@@ -63,7 +63,7 @@
 .title {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 1.125rem;
+  font-size: var(--font-size-title);
   font-weight: 600;
 }
 
@@ -88,7 +88,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   color: var(--color-foreground-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
   font-weight: 400;
   white-space: nowrap;
 }
@@ -112,7 +112,7 @@
   composes: chip;
   background: none;
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
   cursor: pointer;
 
   &:hover {
@@ -125,7 +125,7 @@
   grid-template-columns: max-content 1fr;
   gap: 0.25rem 0.75rem;
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
 
   & dt {
     color: var(--color-foreground-muted);
@@ -147,7 +147,7 @@
 
 .provenanceValue {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
   font-weight: 500;
 }
 
@@ -243,7 +243,7 @@
 .eyebrow {
   padding: 0 0.625rem 0.375rem;
   color: var(--color-foreground-muted);
-  font-size: 0.65rem;
+  font-size: var(--font-size-badge);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -302,7 +302,7 @@
 .sectionTitle {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
   font-weight: 600;
 }
 
@@ -428,13 +428,13 @@
 }
 
 .saveState {
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
   color: var(--color-foreground-muted);
 }
 
 .hint {
   display: block;
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
   color: var(--color-foreground-muted);
 }
 
@@ -488,7 +488,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   border-collapse: collapse;
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
 }
 
 .inherited th,
@@ -514,12 +514,12 @@
   margin: 0;
   padding-left: 1.25rem;
   color: var(--color-foreground-muted);
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
 }
 
 .precedencePolicy {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
   color: var(--color-foreground-muted);
 }
 
@@ -530,7 +530,7 @@
   & table {
     inline-size: 100%;
     border-collapse: collapse;
-    font-size: 0.8125rem;
+    font-size: var(--font-size);
   }
 
   & caption {
@@ -568,7 +568,7 @@
 .issueCount {
   padding: 0.0625rem 0.375rem;
   border-radius: 999px;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
   background: var(--color-danger-bg);
   color: var(--color-danger-fg);
 }
@@ -576,7 +576,7 @@
 .warningCount {
   padding: 0.0625rem 0.375rem;
   border-radius: 999px;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
   background: var(--color-warning, #b45309);
   color: var(--color-warning-fg, #fff);
 }
@@ -584,7 +584,7 @@
 .countBadge {
   padding: 0.0625rem 0.375rem;
   border-radius: 999px;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
   background: var(--color-primary-solid);
   color: var(--color-primary-solid-fg);
 }

@@ -36,7 +36,7 @@
 .heading {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
   font-weight: 600;
 }
 
@@ -68,7 +68,7 @@
     background: transparent;
     color: var(--color-foreground-muted);
     font: inherit;
-    font-size: 0.78125rem;
+    font-size: var(--font-size);
     cursor: pointer;
   }
 
@@ -86,7 +86,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  font-size: 0.78125rem;
+  font-size: var(--font-size);
   cursor: pointer;
 }
 
@@ -136,7 +136,7 @@
   border-radius: 3px;
   background: var(--color-background-3);
   color: var(--color-foreground);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-badge);
 
   &[data-kind="field"] {
     border-color: oklch(0.45 0.08 300);
@@ -156,7 +156,7 @@
 
 .resolvedNote {
   color: oklch(0.8 0.13 145);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
 }
 
 .summary {
@@ -194,7 +194,7 @@
   align-items: center;
   gap: 0.375rem;
   margin-top: 0.375rem;
-  font-size: 0.75rem;
+  font-size: var(--font-size);
 }
 
 .stack {
@@ -220,13 +220,12 @@
   border-radius: 50%;
   background: var(--color-background-3);
   color: oklch(0.97 0.01 260);
-  font-size: 0.625rem;
+  font-size: var(--font-size-badge);
   font-weight: 600;
 
   &[data-small="true"] {
-    width: 1.125rem;
-    height: 1.125rem;
-    font-size: 0.5rem;
+    width: 1.25rem;
+    height: 1.25rem;
   }
 }
 
@@ -267,7 +266,7 @@
 
 .meta {
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
 }
 
 .author {
@@ -353,14 +352,14 @@
 
 .eyebrow {
   color: var(--color-foreground-muted);
-  font-size: 0.65625rem;
+  font-size: var(--font-size-badge);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .contextTitle {
   color: var(--color-foreground-strong);
-  font-size: 0.9375rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
@@ -380,7 +379,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   color: var(--color-foreground-strong);
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
   text-decoration: none;
 }
 
@@ -405,7 +404,7 @@
   background: transparent;
   color: var(--color-foreground-muted);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
   cursor: pointer;
 
   &:hover {
@@ -424,7 +423,7 @@
   gap: 0.125rem;
   padding: 0.375rem 0.5rem;
   border-left: 2px solid var(--color-border-subtle);
-  font-size: 0.78125rem;
+  font-size: var(--font-size);
 }
 
 .valueText {
@@ -463,11 +462,11 @@
   padding-inline-start: calc(0.5rem + var(--depth, 0) * 0.875rem);
   border-radius: var(--radius);
   color: var(--color-foreground-muted);
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
 
   &::before {
     content: "○";
-    font-size: 0.625rem;
+    font-size: var(--font-size-hint);
   }
 
   &[aria-current="true"] {
@@ -512,7 +511,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3125rem;
-  font-size: 0.75rem;
+  font-size: var(--font-size);
 }
 
 .targetPicker {

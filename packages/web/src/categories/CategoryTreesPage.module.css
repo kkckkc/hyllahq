@@ -17,7 +17,7 @@
 
 .code {
   color: var(--color-foreground-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
 }
 
 .name {
@@ -68,20 +68,20 @@
 
 .crumbs {
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
 }
 
 .headingTitle {
   margin: 0.25rem 0 0;
   color: var(--color-foreground-strong);
-  font-size: 1.25rem;
+  font-size: var(--font-size-title);
   font-weight: 600;
 }
 
 .headingCode {
   color: var(--color-foreground-muted);
   font-family: ui-monospace, "JetBrains Mono", monospace;
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
 }
 
 .headingActions {

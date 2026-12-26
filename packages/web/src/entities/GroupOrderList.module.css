@@ -49,7 +49,7 @@
 .position {
   min-width: 1rem;
   color: var(--color-foreground-muted);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
   font-variant-numeric: tabular-nums;
 }
 
@@ -57,7 +57,7 @@
   flex: 1;
   min-width: 0;
   color: var(--color-foreground);
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
 }
 
 .actions {

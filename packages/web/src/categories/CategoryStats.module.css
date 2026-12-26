@@ -21,12 +21,12 @@
 
 .label {
   color: var(--color-foreground-muted);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
 }
 
 .count {
   color: var(--color-foreground-strong);
-  font-size: 1.125rem;
+  font-size: var(--font-size-heading);
   font-variant-numeric: tabular-nums;
 }
 
@@ -36,5 +36,5 @@
 
 .detail {
   color: var(--color-foreground-muted);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
 }

@@ -319,7 +319,6 @@ const Details = ({
               }
             >
               <SelectTrigger
-                size="sm"
                 className={styles.roleSelect}
                 aria-label={t('assets.roleOf2', { name: item.asset.name })}
               />

@@ -24,7 +24,7 @@
     background: transparent;
     color: var(--color-foreground-strong);
     font: inherit;
-    font-size: 1.15em;
+    font-size: var(--font-size-heading);
   }
 
   .close,
@@ -35,7 +35,7 @@
     background: transparent;
     color: var(--color-foreground-muted);
     font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 0.8em;
+    font-size: var(--font-size-badge);
   }
 
   .close {
@@ -59,7 +59,7 @@
   .groupLabel {
     padding: calc(var(--spacing) * 2) calc(var(--spacing) * 2.5) calc(var(--spacing) * 1);
     color: var(--color-foreground-muted);
-    font-size: 0.8em;
+    font-size: var(--font-size-badge);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -89,7 +89,7 @@
     border: var(--border-width) solid var(--color-border);
     border-radius: 4px;
     color: var(--color-foreground-muted);
-    font-size: 0.85em;
+    font-size: var(--font-size-badge);
 
     &:is([data-tone="view"], [data-tone="action"]) {
       color: var(--color-foreground-strong);
@@ -112,7 +112,7 @@
 
   .description {
     color: var(--color-foreground-muted);
-    font-size: 0.9em;
+    font-size: var(--font-size-hint);
   }
 
   .status {
@@ -131,7 +131,7 @@
     padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
     border-top: var(--border-width) solid var(--color-border-subtle);
     color: var(--color-foreground-muted);
-    font-size: 0.9em;
+    font-size: var(--font-size-hint);
   }
 
   .note {

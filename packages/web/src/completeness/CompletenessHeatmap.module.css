@@ -15,7 +15,7 @@
 .title {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 0.875rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
@@ -63,14 +63,14 @@
   padding: 0 0.125rem 0.125rem;
   border-bottom: var(--border-width) solid var(--color-border);
   color: var(--color-foreground);
-  font-size: 0.72rem;
+  font-size: var(--font-size-hint);
 }
 
 .table .locale {
   padding: 0 0.125rem;
   color: var(--color-foreground-muted);
   font-family: ui-monospace, monospace;
-  font-size: 0.68rem;
+  font-size: var(--font-size-hint);
 }
 
 .family {
@@ -85,7 +85,7 @@
 
 .records {
   color: var(--color-foreground-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-hint);
   font-variant-numeric: tabular-nums;
 }
 
@@ -141,7 +141,7 @@ a.cell:focus-visible {
   gap: 0.375rem 0.875rem;
   margin-top: 0.625rem;
   color: var(--color-foreground-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-hint);
 }
 
 .legendItem {

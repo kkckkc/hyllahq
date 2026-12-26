@@ -20,15 +20,15 @@
 }
 
 .section h2 {
-  font-size: 1rem;
+  font-size: var(--font-size-heading);
 }
 
 .section h3 {
-  font-size: 0.875rem;
+  font-size: var(--font-size);
 }
 
 .section h4 {
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
 }
 
 .item {

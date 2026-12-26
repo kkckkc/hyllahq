@@ -4,7 +4,7 @@
 
 .value {
   color: var(--color-foreground-strong);
-  font-size: 1.25rem;
+  font-size: var(--font-size-title);
   font-weight: 600;
 }
 
@@ -42,7 +42,7 @@
 
 .tick {
   fill: var(--color-foreground-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
   font-variant-numeric: tabular-nums;
 }
 

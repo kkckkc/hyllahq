@@ -13,7 +13,7 @@
 .eyebrow {
   margin-bottom: 0.25rem;
   color: var(--color-foreground-muted);
-  font-size: 0.65rem;
+  font-size: var(--font-size-badge);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -30,7 +30,7 @@
 .title {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 1.25rem;
+  font-size: var(--font-size-title);
   font-weight: 600;
 }
 
@@ -69,18 +69,18 @@
 
 .heading {
   color: var(--color-foreground-strong);
-  font-size: 0.75rem;
+  font-size: var(--font-size);
   font-weight: 600;
 }
 
 .fieldLabel {
   color: var(--color-foreground);
-  font-size: 0.75rem;
+  font-size: var(--font-size-label);
 }
 
 .hint {
   color: var(--color-foreground-muted);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
   font-weight: 400;
 }
 
@@ -183,7 +183,7 @@
   border-radius: var(--radius-sm, 0.1875rem);
   background: var(--color-background-3);
   color: var(--color-foreground);
-  font-size: 0.65rem;
+  font-size: var(--font-size-badge);
 }
 
 .sample {

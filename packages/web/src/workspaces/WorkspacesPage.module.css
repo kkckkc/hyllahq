@@ -37,14 +37,14 @@
 .title {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 1.125rem;
+  font-size: var(--font-size-title);
   font-weight: 600;
 }
 
 .subtitle {
   margin: 0;
   color: var(--color-foreground-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size);
 }
 
 .list {
@@ -96,7 +96,7 @@
 
 .meta {
   color: var(--color-foreground-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-hint);
 }
 
 .empty {
@@ -117,7 +117,7 @@
   background: none;
   color: var(--color-foreground-muted);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
   cursor: pointer;
 
   &:hover,
@@ -139,5 +139,5 @@
 .error {
   margin: 0;
   color: var(--color-danger-text);
-  font-size: 0.8rem;
+  font-size: var(--font-size);
 }

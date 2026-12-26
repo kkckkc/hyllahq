@@ -53,7 +53,7 @@
 
 .roleHint {
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
 }
 
 .limits {
@@ -82,7 +82,7 @@
   height: 1.75rem;
   border-radius: 50%;
   color: oklch(0.97 0.01 260);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
   font-weight: 600;
 }
 
@@ -97,7 +97,7 @@
 
 .sub {
   color: var(--color-foreground-muted);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
 }
 
 .section {
@@ -118,7 +118,7 @@
 .sectionTitle {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 0.875rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 

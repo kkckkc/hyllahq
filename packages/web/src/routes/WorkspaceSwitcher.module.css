@@ -43,7 +43,7 @@
 .product,
 .meta {
   color: var(--color-foreground-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-hint);
 }
 
 .tag {

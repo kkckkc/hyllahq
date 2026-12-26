@@ -21,13 +21,13 @@
 .conditions {
   display: block;
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
 }
 
 .problem {
   display: block;
   color: var(--color-danger-text);
-  font-size: 0.75rem;
+  font-size: var(--font-size);
 }
 
 .actions {

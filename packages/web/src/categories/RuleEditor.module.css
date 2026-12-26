@@ -54,7 +54,7 @@
 
 .rowCount {
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
   font-variant-numeric: tabular-nums;
 }
 

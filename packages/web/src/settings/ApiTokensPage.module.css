@@ -21,7 +21,7 @@
 .prefix {
   color: var(--color-foreground-muted);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
 }
 
 .scopes {
@@ -36,7 +36,7 @@
   background-color: var(--color-background-3);
   color: var(--color-foreground);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
 }
 
 .actions {
@@ -54,5 +54,5 @@
 .limit {
   display: block;
   color: var(--color-foreground-muted);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
 }

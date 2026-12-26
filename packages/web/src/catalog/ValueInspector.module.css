@@ -23,13 +23,13 @@
 .note {
   margin: 0;
   color: var(--color-foreground-muted);
-  font-size: 0.8125rem;
+  font-size: var(--font-size-hint);
 }
 
 .eyebrow {
   margin: 0;
   color: var(--color-foreground-muted);
-  font-size: 0.65rem;
+  font-size: var(--font-size-badge);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -43,7 +43,7 @@
 .title {
   margin: 0 0 0.5rem;
   color: var(--color-foreground);
-  font-size: 0.75rem;
+  font-size: var(--font-size);
   font-weight: 400;
 }
 
@@ -52,7 +52,7 @@
   border-collapse: separate;
   border-spacing: 0.25rem;
   margin: -0.25rem 0;
-  font-size: 0.71875rem;
+  font-size: var(--font-size);
 
   & th {
     color: var(--color-foreground-muted);
@@ -88,7 +88,7 @@
 .legend {
   margin: 0.5rem 0 0;
   color: var(--color-foreground-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
 }
 
 .visuallyHidden {
@@ -133,7 +133,7 @@
 
 .meta {
   color: var(--color-foreground-muted);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
   overflow-wrap: anywhere;
 }
 
@@ -142,7 +142,7 @@
   padding: 0 0.3125rem;
   border: 1px solid var(--color-border);
   border-radius: 3px;
-  font-size: 0.65625rem;
+  font-size: var(--font-size-badge);
 
   &[data-kind="ai"] {
     border-color: transparent;
@@ -161,13 +161,13 @@
 .shown {
   flex: none;
   color: oklch(0.76 0.12 145);
-  font-size: 0.65625rem;
+  font-size: var(--font-size-badge);
 }
 
 .fold {
   border-top: 1px solid var(--color-border-subtle);
   padding-top: 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
 
   & summary {
     display: flex;
@@ -176,7 +176,7 @@
     gap: 0.5rem;
     cursor: pointer;
     color: var(--color-foreground);
-    font-size: 0.75rem;
+    font-size: var(--font-size);
     list-style: none;
 
     &::-webkit-details-marker {
@@ -218,7 +218,7 @@
 .whyLabel {
   margin: 0 0 0.375rem;
   color: var(--color-foreground-muted);
-  font-size: 0.71875rem;
+  font-size: var(--font-size-hint);
 }
 
 .order {
@@ -236,7 +236,7 @@
     padding: 0.125rem 0.5rem 0.125rem 0.1875rem;
     border: 1px solid var(--color-border);
     border-radius: 999px;
-    font-size: 0.71875rem;
+    font-size: var(--font-size-hint);
   }
 }
 
@@ -249,7 +249,7 @@
   border-radius: 50%;
   background: var(--color-background-2);
   color: var(--color-foreground-muted);
-  font-size: 0.625rem;
+  font-size: var(--font-size-badge);
   font-variant-numeric: tabular-nums;
 }
 
@@ -291,7 +291,7 @@
 .outcome {
   flex: none;
   color: var(--color-foreground-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
 
   &[data-won] {
     color: oklch(0.76 0.12 145);

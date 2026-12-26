@@ -30,7 +30,7 @@
 .section h2 {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 0.875rem;
+  font-size: var(--font-size-heading);
 }
 
 .heading:focus-visible {
@@ -41,7 +41,7 @@
 .section h3 {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 0.8125rem;
+  font-size: var(--font-size);
 }
 
 .field {
@@ -110,7 +110,7 @@
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius);
   color: var(--color-foreground-strong);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-badge);
   white-space: nowrap;
 
   &[data-existing="true"] {
@@ -127,7 +127,7 @@
   max-width: 18rem;
   overflow: hidden;
   color: var(--color-foreground-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

@@ -50,7 +50,7 @@
   background: transparent;
   color: var(--color-foreground);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--font-size);
   cursor: pointer;
 
   &:hover {
@@ -155,14 +155,14 @@
 .cardName {
   overflow: hidden;
   color: var(--color-foreground-strong);
-  font-size: 0.78rem;
+  font-size: var(--font-size);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .cardFacts {
   color: var(--color-foreground-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-hint);
 }
 
 .empty {
@@ -217,7 +217,7 @@
 .detailsName {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 0.95rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -233,7 +233,7 @@
   background: transparent;
   box-shadow: none;
   color: var(--color-foreground-strong);
-  font-size: 0.95rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
   text-overflow: ellipsis;
 
@@ -251,7 +251,7 @@
   display: grid;
   gap: 0.375rem;
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--font-size);
 }
 
 .fact {
@@ -277,7 +277,7 @@
 
 .label {
   color: var(--color-foreground);
-  font-size: 0.75rem;
+  font-size: var(--font-size-label);
 }
 
 .tags {
@@ -285,7 +285,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem;
-  font-size: 0.78rem;
+  font-size: var(--font-size);
 }
 
 .tag {
@@ -296,7 +296,7 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: 0.625rem;
   background: var(--color-background-3);
-  font-size: 0.72rem;
+  font-size: var(--font-size-badge);
 }
 
 .tagRemove {
@@ -342,7 +342,6 @@
   & [data-size] {
     height: 1.75rem;
     padding-inline: 0.6875rem;
-    font-size: 0.8125rem;
   }
 }
 
@@ -364,7 +363,7 @@
 .usedInTitle {
   margin: 0;
   color: var(--color-foreground-strong);
-  font-size: 0.78rem;
+  font-size: var(--font-size);
   font-weight: 600;
 }
 
@@ -376,7 +375,7 @@
   margin: 0;
   padding: 0;
   overflow-y: auto;
-  font-size: 0.75rem;
+  font-size: var(--font-size);
   list-style: none;
 }
 
@@ -412,14 +411,14 @@
 
 .usageRole {
   color: var(--color-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-hint);
 }
 
 .badge {
   align-self: flex-start;
   padding: 0.0625rem 0.4375rem;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: var(--font-size-badge);
   line-height: 1.4;
   background: var(--color-background-3);
   color: var(--color-foreground);
@@ -467,7 +466,7 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
   background: light-dark(oklch(0.97 0.03 85), oklch(0.28 0.03 85));
-  font-size: 0.8rem;
+  font-size: var(--font-size);
 
   & p {
     margin: 0;
@@ -488,7 +487,7 @@
 .rights {
   display: grid;
   gap: 0.375rem;
-  font-size: 0.8rem;
+  font-size: var(--font-size);
 }
 
 /* The same columns as the facts above: the label at the start, the control after it */
@@ -501,7 +500,7 @@
 
   & > .label {
     color: var(--color-foreground-muted);
-    font-size: 0.8rem;
+    font-size: var(--font-size);
   }
 }
 
@@ -517,7 +516,7 @@
 .altTexts {
   display: grid;
   gap: 0.375rem;
-  font-size: 0.8rem;
+  font-size: var(--font-size);
 }
 
 .altInputRow {
@@ -542,7 +541,7 @@
   border-radius: 0.25rem;
   background: var(--color-background-3);
   color: var(--color-foreground-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-badge);
 
   &[data-has="true"] {
     background: light-dark(oklch(0.93 0.05 145), oklch(0.28 0.04 145 / 0.5));
@@ -557,7 +556,7 @@
 .damProblem {
   margin: 0;
   color: var(--color-danger-text);
-  font-size: 0.8rem;
+  font-size: var(--font-size);
 }
 
 .side {

@@ -73,7 +73,7 @@
 
   .head {
     color: var(--color-foreground-muted);
-    font-size: 0.88em;
+    font-size: var(--font-size-hint);
     font-weight: 400;
     white-space: nowrap;
   }

@@ -46,7 +46,7 @@
 }
 
 .status {
-  font-size: 0.75rem;
+  font-size: var(--font-size-hint);
   color: var(--color-foreground-muted);
 }
 
@@ -75,7 +75,7 @@
 .resultTitle,
 .outcomeTitle {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--font-size-heading);
   font-weight: 600;
 }
 
@@ -87,7 +87,7 @@
   margin: 0;
   padding: 0;
   overflow-y: auto;
-  font-size: 0.875rem;
+  font-size: var(--font-size);
   list-style: none;
 }
 
@@ -97,7 +97,7 @@
 
 .flag {
   display: block;
-  font-size: 0.75rem;
+  font-size: var(--font-size);
   color: var(--color-danger-text);
 }
 
@@ -128,7 +128,7 @@
 
 .decision {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--font-size);
 }
 
 .pager {
