@@ -2,28 +2,30 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { type AttributeTest, filterTestsOf } from '@hyllahq/api-types/attributeTypes/filterTests';
 import {
   type Rule,
+  type RuleAction,
   type RuleFilter,
-  type RuleInput,
   type RuleKind,
   type RuleMode,
   ruleTestsOf
 } from '@hyllahq/api-types/rulesContract';
+import type { RuleActions } from '@hyllahq/api-types/ruleActionConversion';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { changeFromDraft, draftFromValue, type ValueDraft } from '../catalog/valueDraft';
 import { conditionOf, type ConditionRow, rowOf, testsFor } from '../criteria/conditionRows';
 import type { RuleScopes } from './ruleScopes';
 
-export type RuleDraft = {
+/** A rule as the editor sends it, without the deprecated forms. */
+export type NewRuleInput = RuleActions & {
   name: string;
-  entityTypeId: string;
-  match: RuleFilter['match'];
-  conditions: ConditionRow[];
   enabled: boolean;
+  record_filter: RuleFilter;
+};
+
+export type ActionDraft = {
+  /** Tells the actions of a draft apart while they are moved */
+  key: number;
   kind: RuleKind;
   attributeId: string;
-  locales: string[];
-  channels: string[];
-  mode: RuleMode;
   /** The default, as typed; null until something is */
   value: ValueDraft | null;
   fromAttributeId: string;
@@ -35,6 +37,35 @@ export type RuleDraft = {
   formula: string;
   /** What a calculation writes a price in */
   currency: string;
+  /** Why the action as it was saved cannot be applied; gone once it is changed */
+  problem: string | null;
+};
+
+export type RuleDraft = {
+  name: string;
+  entityTypeId: string;
+  match: RuleFilter['match'];
+  conditions: ConditionRow[];
+  enabled: boolean;
+  locales: string[];
+  channels: string[];
+  mode: RuleMode;
+  /** In the order they build on each other; never empty */
+  actions: ActionDraft[];
+};
+
+export const emptyAction: ActionDraft = {
+  key: 0,
+  kind: 'default',
+  attributeId: '',
+  value: null,
+  fromAttributeId: '',
+  fromLocale: null,
+  fromChannel: null,
+  template: '',
+  formula: '',
+  currency: '',
+  problem: null
 };
 
 export const emptyDraft: RuleDraft = {
@@ -43,18 +74,36 @@ export const emptyDraft: RuleDraft = {
   match: 'all',
   conditions: [],
   enabled: true,
-  kind: 'default',
-  attributeId: '',
   locales: [],
   channels: [],
   mode: 'fill_empty',
-  value: null,
-  fromAttributeId: '',
-  fromLocale: null,
-  fromChannel: null,
-  template: '',
-  formula: '',
-  currency: ''
+  actions: [emptyAction]
+};
+
+export const withEmptyAction = (actions: readonly ActionDraft[]): ActionDraft[] => [
+  ...actions,
+  { ...emptyAction, key: Math.max(-1, ...actions.map(({ key }) => key)) + 1 }
+];
+
+export const withChangedAction = (
+  actions: readonly ActionDraft[],
+  key: number,
+  next: Partial<ActionDraft>
+): ActionDraft[] =>
+  actions.map(action => (action.key === key ? { ...action, problem: null, ...next } : action));
+
+/** The actions with one a place further up or down; what they read may then come too late. */
+export const withMovedAction = (
+  actions: readonly ActionDraft[],
+  key: number,
+  direction: 'up' | 'down'
+): ActionDraft[] => {
+  const from = actions.findIndex(action => action.key === key);
+  const to = from + (direction === 'up' ? -1 : 1);
+  if (from === -1 || to < 0 || to >= actions.length) return [...actions];
+  return actions
+    .with(from, { ...actions[to]!, problem: null })
+    .with(to, { ...actions[from]!, problem: null });
 };
 
 /** The draft of a new rule, which is for these languages and channels until others are chosen. */
@@ -102,47 +151,49 @@ export const ruleConditionOf = (
 const scopesOf = (codes: string[], starting: string[]) =>
   codes.includes(unscoped) ? starting : codes;
 
-export const draftOf = (
-  rule: Rule,
-  attributes: readonly Attribute[],
-  starting: RuleScopes
-): RuleDraft => {
-  const { action, target } = rule;
-  const draft: RuleDraft = {
-    ...emptyDraft,
-    name: rule.name,
-    entityTypeId: rule.entity_type_id,
-    match: rule.record_filter.match,
-    conditions: rule.record_filter.conditions.map(rowOf),
-    enabled: rule.enabled,
+const actionDraftOf = (
+  { problem, ...action }: Rule['actions'][number],
+  key: number,
+  attributes: readonly Attribute[]
+): ActionDraft => {
+  const draft = {
+    ...emptyAction,
+    key,
     kind: action.kind,
-    attributeId: target.attribute_id,
-    locales: scopesOf(target.locales, starting.locales),
-    channels: scopesOf(target.channels, starting.channels)
+    attributeId: action.attribute_id,
+    problem
   };
   if (action.kind === 'default') {
-    const attribute = attributes.find(candidate => candidate.id === target.attribute_id);
+    const attribute = attributes.find(candidate => candidate.id === action.attribute_id);
     return { ...draft, value: attribute ? draftFromValue(attribute, action.value) : null };
   }
-  if (action.kind === 'derive') {
-    return { ...draft, mode: action.mode, template: action.template };
-  }
+  if (action.kind === 'derive') return { ...draft, template: action.template };
   if (action.kind === 'calculate') {
-    return {
-      ...draft,
-      mode: action.mode,
-      formula: action.formula,
-      currency: action.currency ?? ''
-    };
+    return { ...draft, formula: action.formula, currency: action.currency ?? '' };
   }
   return {
     ...draft,
-    mode: action.mode,
     fromAttributeId: action.from.attribute_id,
     fromLocale: chosen(action.from.locale),
     fromChannel: chosen(action.from.channel)
   };
 };
+
+export const draftOf = (
+  rule: Rule,
+  attributes: readonly Attribute[],
+  starting: RuleScopes
+): RuleDraft => ({
+  name: rule.name,
+  entityTypeId: rule.entity_type_id,
+  match: rule.record_filter.match,
+  conditions: rule.record_filter.conditions.map(rowOf),
+  enabled: rule.enabled,
+  locales: scopesOf(rule.locales, starting.locales),
+  channels: scopesOf(rule.channels, starting.channels),
+  mode: rule.mode,
+  actions: rule.actions.map((action, key) => actionDraftOf(action, key, attributes))
+});
 
 /** The scopes to write: those chosen, or none for an attribute that does not vary by them. */
 const scopes = (varies: boolean, codes: string[]) =>
@@ -163,27 +214,26 @@ const copiedFrom = <K extends 'locale' | 'channel'>(
   return from === '' ? null : ({ [key]: from } as { [P in K]?: string });
 };
 
-const actionOf = (
-  draft: RuleDraft,
-  target: Attribute,
-  attributes: readonly Attribute[]
-): RuleInput['action'] | null => {
+const actionOf = (draft: ActionDraft, attributes: readonly Attribute[]): RuleAction | null => {
+  const target = attributes.find(candidate => candidate.id === draft.attributeId);
+  if (!target) return null;
+  const attribute_id = target.id;
   if (draft.kind === 'default') {
     if (draft.value === null) return null;
     const change = changeFromDraft(target, draft.value);
-    return change.action === 'set' ? { kind: 'default', value: change.value } : null;
+    return change.action === 'set' ? { kind: 'default', attribute_id, value: change.value } : null;
   }
   if (draft.kind === 'derive') {
     return draft.template.trim() === ''
       ? null
-      : { kind: 'derive', template: draft.template, mode: draft.mode };
+      : { kind: 'derive', attribute_id, template: draft.template };
   }
   if (draft.kind === 'calculate') {
     const formula = draft.formula.trim();
     if (formula === '') return null;
-    if (target.type !== 'price') return { kind: 'calculate', formula, mode: draft.mode };
+    if (target.type !== 'price') return { kind: 'calculate', attribute_id, formula };
     return /^[A-Z]{3}$/.test(draft.currency)
-      ? { kind: 'calculate', formula, currency: draft.currency, mode: draft.mode }
+      ? { kind: 'calculate', attribute_id, formula, currency: draft.currency }
       : null;
   }
   const from = attributes.find(candidate => candidate.id === draft.fromAttributeId);
@@ -191,28 +241,39 @@ const actionOf = (
   const locale = copiedFrom('locale', draft.fromLocale, from.localizable, target.localizable);
   const channel = copiedFrom('channel', draft.fromChannel, from.scopable, target.scopable);
   if (!locale || !channel) return null;
-  return {
-    kind: 'copy',
-    mode: draft.mode,
-    from: { attribute_id: from.id, ...locale, ...channel }
-  };
+  return { kind: 'copy', attribute_id, from: { attribute_id: from.id, ...locale, ...channel } };
 };
 
+/** The attributes the actions write, of those that have one chosen. */
+export const writtenBy = (
+  actions: readonly Pick<ActionDraft, 'attributeId'>[],
+  attributes: readonly Attribute[]
+) => actions.flatMap(({ attributeId }) => attributes.find(({ id }) => id === attributeId) ?? []);
+
 /** The rule a draft stands for; null while something it needs is left out. */
-export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): RuleInput | null => {
-  const target = attributes.find(candidate => candidate.id === draft.attributeId);
-  if (!target || draft.name.trim() === '') return null;
-  const locales = scopes(target.localizable, draft.locales);
-  const channels = scopes(target.scopable, draft.channels);
-  const action = actionOf(draft, target, attributes);
-  if (!locales || !channels || !action) return null;
+export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewRuleInput | null => {
+  if (draft.name.trim() === '') return null;
+  const actions = draft.actions.map(action => actionOf(action, attributes));
+  if (!actions.every(action => action !== null)) return null;
+  const written = writtenBy(draft.actions, attributes);
+  const locales = scopes(
+    written.some(({ localizable }) => localizable),
+    draft.locales
+  );
+  const channels = scopes(
+    written.some(({ scopable }) => scopable),
+    draft.channels
+  );
+  if (!locales || !channels) return null;
   const conditions = draft.conditions.map(row => ruleConditionOf(row, attributes));
   if (!conditions.every(condition => condition !== null)) return null;
   return {
     name: draft.name.trim(),
     enabled: draft.enabled,
     record_filter: { match: draft.match, conditions },
-    target: { attribute_id: target.id, locales, channels },
-    action
+    locales,
+    channels,
+    mode: draft.mode,
+    actions
   };
 };

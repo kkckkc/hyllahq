@@ -4,6 +4,7 @@ import {
   conditionReads,
   placeLabels,
   placesWithoutResult,
+  placesWritten,
   scopeItems,
   startingScopes
 } from './ruleScopes';
@@ -52,8 +53,17 @@ describe('ruleScopes', () => {
     const change = { attribute_id: 'text', locale: 'sv', channel: 'web', before: null, after: 'x' };
     const error = { attribute_id: 'text', locale: 'en', channel: 'web', code: 'a', message: 'b' };
     const record = { entity_id: '1', name: 'One', changes: [change], errors: [error] };
-    const target = { locales: ['en', 'sv', 'fi'], channels: ['web'] };
-    expect(placesWithoutResult(target, [record])).toEqual([{ locale: 'fi', channel: 'web' }]);
+    const places = placesWritten({ locales: ['en', 'sv', 'fi'], channels: ['web'] }, [text]);
+    expect(placesWithoutResult(places, [record])).toEqual([{ locale: 'fi', channel: 'web' }]);
+  });
+
+  it('writes each attribute only where it varies', () => {
+    const scopes = { locales: ['en', 'sv'], channels: ['web'] };
+    expect(placesWritten(scopes, [name, brand, name])).toEqual([
+      { locale: 'en', channel: '*' },
+      { locale: 'sv', channel: '*' },
+      { locale: '*', channel: '*' }
+    ]);
   });
 
   it('names a place without what the attribute does not vary by', () => {

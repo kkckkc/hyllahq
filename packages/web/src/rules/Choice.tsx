@@ -47,3 +47,7 @@ export const Choice = ({
     </Field>
   );
 };
+
+/** What to choose from by id. */
+export const identified = (items: readonly { id: string; label: string }[] | undefined) =>
+  (items ?? []).map(item => ({ value: item.id, label: item.label }));

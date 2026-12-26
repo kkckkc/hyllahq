@@ -129,7 +129,7 @@ export const fromFlatFilter = (
   return { record_filter: { match: 'any', conditions }, list_options };
 };
 
-const sorted = (value: unknown) =>
+export const sorted = (value: unknown) =>
   JSON.stringify(value, (_key, part: unknown) =>
     typeof part === 'object' && part !== null && !Array.isArray(part)
       ? Object.fromEntries(Object.entries(part).toSorted(([a], [b]) => (a < b ? -1 : 1)))

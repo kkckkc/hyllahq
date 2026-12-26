@@ -5,6 +5,23 @@ export const rules = {
   new: 'New',
   createRule: 'Create rule',
   kind: 'Action',
+  action: 'Action {{number}}',
+  actionNamed: 'Action {{number}}: {{name}}',
+  actionProblem: '{{action}}. {{problem}}',
+  addAction: 'Add action',
+  removeAction: 'Remove {{action}}',
+  moveActionUp: 'Move up {{action}}',
+  moveActionDown: 'Move down {{action}}',
+  actionMoved: 'Action {{number}} is now number {{position}} of {{count}}.',
+  actionsHint:
+    'All actions run for the same records, languages and channels. An action can read what those above it write.',
+  targetsWithoutLocales:
+    'None of the attributes written vary by language, so no languages are chosen.',
+  targetsWithoutChannels:
+    'None of the attributes written vary by channel, so no channels are chosen.',
+  writtenOnceLocales: '{{name}} does not vary by language, so it gets one value for all of them.',
+  writtenOnceChannels: '{{name}} does not vary by channel, so it gets one value for all of them.',
+  previewLeftOut: 'Tried without what cannot be applied: {{actions}}.',
   doesNotExist: 'This rule does not exist.',
   backToRules: 'Back to rules',
   none: 'No rules yet.',
@@ -65,7 +82,7 @@ export const rules = {
     '{{names}}: varies by language or channel, but {{target}}, which the rule writes, does not vary the same way. The rule cannot tell which value to look at. Remove the condition or write another attribute.',
   rowFor: 'For',
   forHint:
-    'The rule runs once for each combination. Conditions, the values it reads and the value it writes all use that language and channel, without fallbacks.',
+    'The rule runs once for each combination. Conditions, the values it reads and the values it writes all use that language and channel, without fallbacks.',
   targetWithoutLocales: '{{name}} does not vary by language, so no languages are chosen.',
   targetWithoutChannels: '{{name}} does not vary by channel, so no channels are chosen.',
   rowWhen: 'When',

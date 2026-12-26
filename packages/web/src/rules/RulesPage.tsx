@@ -58,10 +58,10 @@ export const RulesPage = () => {
   const label = (items: { id: string; label: string }[] | undefined, id: string) =>
     items?.find(item => item.id === id)?.label ?? '';
   /** The languages and then the channels a rule is for; a dash when what it writes has neither */
-  const scope = ({ target }: Rule) =>
+  const scope = (rule: Rule) =>
     [
-      target.locales.map(code => (code === unscoped ? '' : labelOf(locales.data, code))),
-      target.channels.map(code => (code === unscoped ? '' : labelOf(channels.data, code)))
+      rule.locales.map(code => (code === unscoped ? '' : labelOf(locales.data, code))),
+      rule.channels.map(code => (code === unscoped ? '' : labelOf(channels.data, code)))
     ]
       .map(names => names.join(', '))
       .filter(names => names !== '')
@@ -129,10 +129,31 @@ export const RulesPage = () => {
                     </span>
                   )}
                   {rule.problem && <span className={styles.problem}>{rule.problem}</span>}
+                  {/* The one that is the reason nothing can be applied has been said */}
+                  {rule.actions.map(
+                    ({ problem, attribute_id }, index) =>
+                      problem !== null &&
+                      problem !== rule.problem && (
+                        <span key={attribute_id} className={styles.problem}>
+                          {t('rules.actionProblem', {
+                            action: t('rules.actionNamed', {
+                              number: index + 1,
+                              name: label(attributes.data, attribute_id) || '—'
+                            }),
+                            problem
+                          })}
+                        </span>
+                      )
+                  )}
                 </TableCell>
                 <TableCell>{label(types.data, rule.entity_type_id)}</TableCell>
                 <TableCell className={styles.muted}>{scope(rule)}</TableCell>
-                <TableCell>{label(attributes.data, rule.target.attribute_id)}</TableCell>
+                <TableCell>
+                  {rule.actions
+                    .map(({ attribute_id }) => label(attributes.data, attribute_id))
+                    .filter(name => name !== '')
+                    .join(', ')}
+                </TableCell>
                 <TableCell>{rule.enabled ? t('rules.on') : t('rules.off')}</TableCell>
                 {canEdit && (
                   <TableCell onClick={event => event.stopPropagation()}>

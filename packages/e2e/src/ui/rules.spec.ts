@@ -255,3 +255,67 @@ test('tries a calculated price in the currency chosen on the rule', async ({ pag
   await form.getByRole('button', { name: 'Try on records' }).click();
   await expect(form.getByRole('row', { name: /Cost price.*12\.49 EUR/ }).first()).toBeVisible();
 });
+
+test('writes several attributes with one rule, each building on those above it', async ({
+  page
+}) => {
+  const code = `e2e_several_${Date.now()}`;
+  try {
+    await page.goto('/default/rules/new');
+    const form = page.getByRole('main');
+    await form.getByLabel('Name', { exact: true }).fill('Several at once');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('option', { name: 'Product', exact: true }).click();
+    // Turned off, so that the records of other tests are left alone
+    await form.getByRole('switch', { name: 'Enabled' }).uncheck();
+
+    const first = form.getByRole('group', { name: /^Action 1/ });
+    const second = form.getByRole('group', { name: /^Action 2/ });
+    const pick = async (action: Locator, label: string, option: string) => {
+      await action.getByRole('combobox', { name: label, exact: true }).click();
+      await page.getByRole('option', { name: option, exact: true }).click();
+    };
+    await pick(first, 'Attribute to write', 'Brand');
+    await first.getByLabel('Default value').fill('Nordkap');
+    await form.getByRole('button', { name: 'Add action' }).click();
+    // The new action is where the user goes on, and it keeps the rule from being saved
+    await expect(second.getByRole('combobox', { name: 'Action', exact: true })).toBeFocused();
+    await expect(form.getByRole('button', { name: 'Create rule' })).toBeDisabled();
+    await pick(second, 'Action', 'Build text from other values');
+    await second.getByRole('combobox', { name: 'Attribute to write' }).click();
+    await expect(page.getByRole('option', { name: 'Brand', exact: true })).toHaveCount(0);
+    await page.getByRole('option', { name: 'Short description', exact: true }).click();
+    await second.getByLabel('Template').fill('By {brand}');
+    await expect(first.getByText('Brand does not vary by language')).toBeVisible();
+    await form.getByText('Keep in sync').click();
+
+    await form.getByRole('button', { name: 'Try on records' }).click();
+    await expect(form.getByRole('row', { name: /Short description.*By / }).first()).toBeVisible();
+
+    // What it reads would now be written after it
+    await form.getByRole('button', { name: 'Move up Action 2: Short description' }).click();
+    await expect(first).toHaveAccessibleName('Action 1: Short description');
+    await expect(
+      form.getByRole('button', { name: 'Move down Action 1: Short description' })
+    ).toBeFocused();
+    await form.getByRole('button', { name: 'Create rule' }).click();
+    await expect(first.getByText(/which action 2 writes; move it below/)).toBeVisible();
+    await form.getByRole('button', { name: 'Move down Action 1: Short description' }).click();
+    await expect(form.getByText(/which action 2 writes/)).toHaveCount(0);
+    await form.getByRole('button', { name: 'Create rule' }).click();
+
+    const row = page.getByRole('row', { name: new RegExp(code) });
+    await expect(row).toContainText('Brand, Short description');
+    await row.getByRole('link', { name: 'Several at once' }).click();
+    await expect(second.getByLabel('Template')).toHaveValue('By {brand}');
+    await form.getByRole('button', { name: 'Remove Action 1: Brand' }).click();
+    await expect(form.getByRole('button', { name: 'Add action' })).toBeFocused();
+    await expect(first).toHaveAccessibleName('Action 1: Short description');
+    await expect(second).toHaveCount(0);
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(row).not.toContainText('Brand, Short description');
+  } finally {
+    await deleteRules(page, code);
+  }
+});

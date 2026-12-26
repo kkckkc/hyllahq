@@ -13,6 +13,7 @@ import {
   MAX_OLD_RULE_FAMILIES,
   ruleFormsAgree
 } from './ruleFilterConversion';
+import { hasWholeActions, ruleActionsAgree } from './ruleActionConversion';
 import { scopeSchema } from './valuesContract';
 
 export const RULES_APPLY_JOB_TYPE = 'rules.apply';
@@ -37,16 +38,20 @@ const scopeList = z
   .max(100)
   .refine(codes => new Set(codes).size === codes.length, 'List each code once');
 
-export const ruleTargetSchema = z.object({
-  attribute_id: z.string(),
+/** The most actions one rule can have */
+export const MAX_RULE_ACTIONS = 20;
+
+const scopesSchema = {
   locales: scopeList.describe(
-    "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the " +
-      'conditions and inputs are read and the value is written'
+    "The locales the rule runs for, or ['*'] when it writes no attribute with locales. Each is " +
+      'where the conditions and inputs are read and the values are written; an attribute without ' +
+      'locales is written once'
   ),
   channels: scopeList.describe(
-    "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
+    "The channels the rule runs for, as the locales, or ['*'] when it writes no attribute with " +
+      'channels'
   )
-});
+};
 
 export const ruleFromSchema = z.object({
   attribute_id: z.string(),
@@ -67,45 +72,81 @@ const modeSchema = z
   .enum(ruleModes)
   .describe(
     'fill_empty writes only where no other source has a value; keep_in_sync writes whenever the ' +
-      'input changes, under the precedence of the attribute'
+      'input changes, under the precedence of the attribute. A default always fills only what is ' +
+      'empty'
   );
 
-export const ruleActionSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('default'),
-    value: z.unknown().describe('The value set where there is none')
-  }),
-  z.object({ kind: z.literal('copy'), from: ruleFromSchema, mode: modeSchema }),
-  z.object({
-    kind: z.literal('derive'),
-    template: z
-      .string()
-      .min(1)
-      .max(2000)
-      .describe('Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty'),
-    mode: modeSchema
-  }),
-  z.object({
-    kind: z.literal('calculate'),
-    formula: z
-      .string()
-      .min(1)
-      .max(2000)
-      .describe(
-        'Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; ' +
-          '`{attribute_code}` reads a number or a measurement (in the unit of a measurement ' +
-          'target of the same family, else its default unit), `{code:unit}` a measurement in ' +
-          'that unit and `{code:EUR}` the amount of a price in that currency'
-      ),
-    currency: ruleCurrencySchema
-      .optional()
-      .describe(
-        'The currency of the result, which is rounded to its decimals: needed when the target is ' +
-          'a price, and not allowed otherwise. The price written holds this currency only'
-      ),
-    mode: modeSchema
-  })
-]);
+/** The kinds of actions, each with these fields beside its own. */
+const actionKinds = <Default extends z.ZodRawShape, Other extends z.ZodRawShape>(
+  onDefault: Default,
+  onOther: Other
+) =>
+  z.discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('default'),
+      value: z.unknown().describe('The value set where there is none'),
+      ...onDefault
+    }),
+    z.object({ kind: z.literal('copy'), from: ruleFromSchema, ...onOther }),
+    z.object({
+      kind: z.literal('derive'),
+      template: z
+        .string()
+        .min(1)
+        .max(2000)
+        .describe('Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty'),
+      ...onOther
+    }),
+    z.object({
+      kind: z.literal('calculate'),
+      formula: z
+        .string()
+        .min(1)
+        .max(2000)
+        .describe(
+          'Arithmetic with `+ - * /`, parentheses, round, floor, ceil, abs, min and max; ' +
+            '`{attribute_code}` reads a number or a measurement (in the unit of a measurement ' +
+            'target of the same family, else its default unit), `{code:unit}` a measurement in ' +
+            'that unit and `{code:EUR}` the amount of a price in that currency'
+        ),
+      currency: ruleCurrencySchema
+        .optional()
+        .describe(
+          'The currency of the result, which is rounded to its decimals: needed when the target is ' +
+            'a price, and not allowed otherwise. The price written holds this currency only'
+        ),
+      ...onOther
+    })
+  ]);
+
+const writes = { attribute_id: z.string().describe('The attribute the action writes') };
+
+export const ruleActionSchema = actionKinds(writes, writes);
+
+const problemOfAction = {
+  problem: z
+    .string()
+    .nullable()
+    .describe('Why this action cannot be applied as it is; the others still are')
+};
+const ruleActionOutputSchema = actionKinds(
+  { ...writes, ...problemOfAction },
+  { ...writes, ...problemOfAction }
+);
+
+const actionsSchema = <Action extends z.ZodType>(action: Action) =>
+  z
+    .array(action)
+    .min(1)
+    .max(MAX_RULE_ACTIONS)
+    .describe(
+      'What the rule writes, one attribute each. An action can read what those before it write, ' +
+        'and not what those after it do'
+    );
+
+/** The one target of a rule from before it could have several actions. */
+const oldTargetSchema = z.object({ attribute_id: z.string(), ...scopesSchema });
+const oldActionSchema = actionKinds({}, { mode: modeSchema });
 
 /** Types a condition can only test for being empty: their values are no single thing to compare */
 export const NON_EQUALS_TYPES: readonly string[] = ['price', 'rich_text', 'table'];
@@ -168,9 +209,7 @@ const ruleConditionSchema = z.discriminatedUnion('operator', [
 
 const ruleSettings = {
   name: z.string().trim().min(1).max(100),
-  enabled: z.boolean(),
-  target: ruleTargetSchema,
-  action: ruleActionSchema
+  enabled: z.boolean()
 };
 
 const oldForm = {
@@ -185,16 +224,36 @@ const oldForm = {
     .max(MAX_OLD_RULE_CONDITIONS)
     .optional()
     .describe('In the old form, beside `family_ids`; all must hold')
+    .meta({ deprecated: true }),
+  target: oldTargetSchema
+    .optional()
+    .describe('In the old form, for a rule with one action')
+    .meta({ deprecated: true }),
+  action: oldActionSchema
+    .optional()
+    .describe('In the old form, beside `target`')
     .meta({ deprecated: true })
 };
 
 export const ruleInputSchema = z
-  .object({ ...ruleSettings, record_filter: ruleFilterInputSchema.optional(), ...oldForm })
+  .object({
+    ...ruleSettings,
+    record_filter: ruleFilterInputSchema.optional(),
+    locales: scopesSchema.locales.optional(),
+    channels: scopesSchema.channels.optional(),
+    mode: modeSchema.optional(),
+    actions: actionsSchema(ruleActionSchema).optional(),
+    ...oldForm
+  })
   .refine(rule => rule.record_filter !== undefined || rule.family_ids !== undefined, {
     message: 'Give record_filter'
   })
   .refine(ruleFormsAgree, {
     message: 'record_filter and the deprecated family_ids and conditions ask different things'
+  })
+  .refine(hasWholeActions, { message: 'Give locales, channels, mode and actions' })
+  .refine(ruleActionsAgree, {
+    message: 'actions and the deprecated target and action do different things'
   });
 
 export const ruleSchema = z.object({
@@ -203,11 +262,17 @@ export const ruleSchema = z.object({
   entity_type_id: z.string(),
   ...ruleSettings,
   record_filter: ruleFilterSchema,
+  ...scopesSchema,
+  mode: modeSchema,
+  actions: actionsSchema(ruleActionOutputSchema),
   ...oldForm,
   problem: z
     .string()
     .nullable()
-    .describe('Why the rule cannot be applied as it is, such as a removed locale')
+    .describe(
+      'Why nothing of the rule can be applied as it is, such as a removed locale. When only some ' +
+        'of its actions cannot, the reason is on those'
+    )
 });
 
 const rulePreviewChangeSchema = z.object({
@@ -223,6 +288,14 @@ export const rulePreviewSchema = z.object({
     .string()
     .nullable()
     .describe('Why the rule cannot be applied as it is; then no records are tried'),
+  action_problems: z
+    .array(
+      z.object({
+        action: z.number().int().describe('Its place among the actions, from 0'),
+        message: z.string()
+      })
+    )
+    .describe('The actions that cannot be applied as they are; the others are tried without them'),
   truncated: z
     .boolean()
     .describe('Whether the search for records that match the conditions stopped before the last'),
@@ -329,4 +402,6 @@ export type RuleInput = z.infer<typeof ruleInputSchema>;
 export type RuleAction = z.infer<typeof ruleActionSchema>;
 /** A condition in the form from before rules had a filter. */
 export type OldRuleCondition = z.infer<typeof ruleConditionSchema>;
-export type RuleTarget = z.infer<typeof ruleTargetSchema>;
+/** The action and target in the form from before rules could have several actions. */
+export type OldRuleAction = z.infer<typeof oldActionSchema>;
+export type OldRuleTarget = z.infer<typeof oldTargetSchema>;

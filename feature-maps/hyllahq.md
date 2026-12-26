@@ -293,6 +293,11 @@
       languages and channels chosen before its conditions and runs once for each combination: its conditions, what
       it reads and what it writes all use that language and channel. A new rule starts with all there are. A copy
       reads the same language and channel as it writes, or one fixed one, such as English into Swedish.
+      - @id:hh.model.rules.actions
+        One rule can write several attributes under the same conditions, languages and channels, such as bullet points
+        and search terms. Each action has its own kind, attribute and value, template or formula; they can be
+        added, removed and put in order, and one can use what those above it write. An action that cannot be applied
+        says so and does not stop the others. An attribute that does not vary by language or channel is written once.
       - @id:hh.model.rules.calculated
         A rule can work out a number, a measurement or a price from number, measurement and price values with a
         formula: + - * /, parentheses and round, floor, ceil, abs, min and max. A measurement can be read in any unit
@@ -311,7 +316,7 @@
         does not apply, and the list says why.
       - @id:hh.model.rules.preview
         Beside the rule, the editor can try it as it stands, saved or not, on the first records it applies to. It
-        counts the values that would change and lists per record each value now and after the rule, and what the rule
+        counts the values that would change and lists per record, for all actions, each value now and after the rule, and what the rule
         could not work out, naming the language and channel of each and those where nothing changes. When no
         record matches, it says in which languages and channels the conditions were read.
         Nothing is saved.

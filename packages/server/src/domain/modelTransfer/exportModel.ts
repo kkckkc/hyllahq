@@ -379,7 +379,13 @@ export const exportModel = async (
       word
     })),
     rules: (await db.rules.listRules(workspace)).map(
-      ({ code, name, enabled, entity_type_id, definition: { record_filter, target, action } }) => ({
+      ({
+        code,
+        name,
+        enabled,
+        entity_type_id,
+        definition: { record_filter, actions, ...scopes }
+      }) => ({
         code,
         entity_type: typeCode(entity_type_id),
         name,
@@ -388,13 +394,9 @@ export const exportModel = async (
           attribute: attributeCode,
           family: id => familyRef(id).code
         }),
-        target: {
-          attribute: attributeCode(target.attribute_id),
-          locales: target.locales,
-          channels: target.channels
-        },
-        action:
-          action.kind === 'copy'
+        ...scopes,
+        actions: actions.map(({ attribute_id, ...action }) => ({
+          ...(action.kind === 'copy'
             ? {
                 ...action,
                 // Absent scopes stay absent: the copy then follows the one written
@@ -404,7 +406,9 @@ export const exportModel = async (
                   channel: action.from.channel
                 }
               }
-            : action
+            : action),
+          attribute: attributeCode(attribute_id)
+        }))
       })
     ),
     import_sources: importSources,

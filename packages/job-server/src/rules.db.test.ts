@@ -1183,3 +1183,198 @@ describe('filters', () => {
     expect(await sources(id, note)).toEqual(['rule:cold@/']);
   });
 });
+
+describe('several actions', () => {
+  const several = (actions: Body[], extra: Body = {}) => ({
+    name: 'Rule',
+    enabled: true,
+    record_filter: { match: 'all', conditions: [] },
+    locales: ['*'],
+    channels: ['*'],
+    mode: 'keep_in_sync',
+    actions,
+    ...extra
+  });
+  const derive = (attribute_id: string, template: string) => ({
+    kind: 'derive',
+    attribute_id,
+    template
+  });
+  const preset = (attribute_id: string, value: unknown) => ({
+    kind: 'default',
+    attribute_id,
+    value
+  });
+  type Listed = Created & { problem: string | null; actions: { problem: string | null }[] };
+  const problemsOf = async (definition: Body) => {
+    const response = await call('POST', `${base}/rules`, {
+      code: 'refused',
+      entity_type_id: typeId,
+      rule: definition
+    });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as {
+      message: string;
+      data: { action_problems: { action: number; message: string }[] };
+    };
+    return { message: body.message, problems: body.data.action_problems };
+  };
+
+  it('write under the same conditions, and are taken back together', async () => {
+    const created = await createRule(
+      'both',
+      several([derive(title, '{brand}'), preset(season, 'all')], {
+        record_filter: {
+          match: 'all',
+          conditions: [{ field: 'attribute', attribute_id: model, op: 'is_not_empty' }]
+        }
+      })
+    );
+    // The old form cannot say it
+    expect(created).not.toHaveProperty('target');
+    expect(created).not.toHaveProperty('action');
+    const id = await product({ [brand]: 'Acme', [model]: 'One' });
+    expect(await shown(id, title)).toEqual({ value: 'Acme', source: 'rule:both' });
+    expect(await shown(id, season)).toEqual({ value: 'all', source: 'rule:both' });
+    await unset(id, model);
+    expect(await shown(id, title)).toBeNull();
+    expect(await shown(id, season)).toBeNull();
+  });
+
+  it('can read what one above writes, and not what one below does', async () => {
+    const first = derive(title, '{brand} {model}');
+    const second = derive(note, '{title}!');
+    expect(await problemsOf(several([second, first]))).toEqual({
+      message: "Action 1: It reads 'title', which action 2 writes; move it below that action",
+      problems: [{ action: 0, message: expect.stringContaining('move it below') }]
+    });
+    await createRule('chain', several([first, second]));
+    const id = await product({ [brand]: 'Acme', [model]: 'One' });
+    expect((await shown(id, note))?.value).toBe('Acme One!');
+    await set(id, model, 'Two');
+    expect((await shown(id, note))?.value).toBe('Acme Two!');
+  });
+
+  it('can write an attribute with languages and one without', async () => {
+    const scopes = { locales: ['en', 'sv'] };
+    await createRule('mixed', several([preset(name, 'Chair'), preset(season, 'all')], scopes));
+    const id = await product();
+    expect((await shown(id, name, 'en'))?.value).toBe('Chair');
+    expect((await shown(id, name, 'sv'))?.value).toBe('Chair');
+    expect(await sources(id, season)).toEqual(['rule:mixed@/']);
+    expect((await problemsOf(several([preset(season, 'x')], scopes))).message).toContain(
+      'does not vary by locale'
+    );
+  });
+
+  it('report a condition only on those that cannot read it', async () => {
+    const { problems } = await problemsOf(
+      several([preset(name, 'Chair'), preset(season, 'all')], {
+        locales: ['en'],
+        record_filter: {
+          match: 'all',
+          conditions: [{ field: 'attribute', attribute_id: description, op: 'is_not_empty' }]
+        }
+      })
+    );
+    expect(problems.map(({ action }) => action)).toContain(1);
+  });
+
+  it('are found to clash one by one', async () => {
+    await createRule('taken', rule(season, { kind: 'default', value: 'x' }));
+    await createRule(
+      'reader',
+      rule(size, { kind: 'derive', template: '{note}', mode: 'keep_in_sync' })
+    );
+    const { problems } = await problemsOf(
+      several([
+        derive(title, '{brand}'),
+        preset(season, 'all'),
+        derive(title, '{model}'),
+        derive(note, '{size}')
+      ])
+    );
+    expect(problems).toEqual([
+      { action: 1, message: expect.stringContaining("Rule 'taken' already writes") },
+      { action: 2, message: expect.stringContaining("Action 1 already writes 'title'") },
+      { action: 3, message: expect.stringContaining('cycle') }
+    ]);
+  });
+
+  it('go on without one that has become wrong, which is told on it', async () => {
+    await createRule('both', several([derive(title, '{brand}'), derive(note, '{model}')]));
+    await json('PATCH', `/attributes/${model}`, { archived: true });
+    const [listed] = await json<Listed[]>('GET', '/rules');
+    expect(listed!.problem).toBeNull();
+    expect(listed!.actions.map(({ problem }) => problem)).toEqual([
+      null,
+      expect.stringContaining("'model' not found")
+    ]);
+    const id = await product({ [brand]: 'Acme' });
+    expect((await shown(id, title))?.value).toBe('Acme');
+  });
+
+  it('take back what one that is removed wrote', async () => {
+    const actions = [derive(title, '{brand}'), preset(season, 'all')];
+    const created = await createRule('both', several(actions));
+    const id = await product({ [brand]: 'Acme' });
+    await json('PUT', `/rules/${created.id}`, { rule: several(actions.slice(0, 1)) });
+    await runJobs();
+    expect(await shown(id, season)).toBeNull();
+    expect((await shown(id, title))?.value).toBe('Acme');
+  });
+
+  it('are previewed without those that cannot be applied, or that fail on a record', async () => {
+    const amount = async (code: string) =>
+      (
+        await json('POST', '/attributes', {
+          code,
+          label: code,
+          type: 'number',
+          config: { decimals: 2 },
+          group_ids: [group]
+        })
+      ).id;
+    await amount('amount');
+    const half = await amount('half');
+    const id = await product({ [brand]: 'Acme' });
+    const result = await json<{
+      problem: string | null;
+      action_problems: { action: number; message: string }[];
+      records: {
+        changes: { attribute_id: string; after: unknown }[];
+        errors: { attribute_id: string; code: string }[];
+      }[];
+    }>('POST', '/rules/preview', {
+      entity_type_id: typeId,
+      entity_ids: [id],
+      rule: several([
+        derive(note, '{nope}'),
+        { kind: 'calculate', attribute_id: half, formula: '{amount} / 2' },
+        derive(title, '{brand}')
+      ])
+    });
+    expect(result.problem).toBeNull();
+    expect(result.action_problems).toEqual([
+      { action: 0, message: expect.stringContaining("'nope' not found") }
+    ]);
+    expect(result.records).toMatchObject([
+      {
+        changes: [{ attribute_id: title, after: 'Acme' }],
+        errors: [{ attribute_id: half, code: 'missing_input' }]
+      }
+    ]);
+  });
+
+  it('are taken back in the form they were returned in, beside the old one for one action', async () => {
+    const created = await createRule('one', several([derive(title, '{brand}')]));
+    expect(created).toMatchObject({
+      target: { attribute_id: title, locales: ['*'], channels: ['*'] },
+      action: { kind: 'derive', template: '{brand}', mode: 'keep_in_sync' }
+    });
+    const { id, code: _, entity_type_id: __, problem: ___, ...sent } = created;
+    expect(await json('PUT', `/rules/${id}`, { rule: sent })).toEqual(created);
+    const other = { ...sent, action: { kind: 'default', value: 'x' } };
+    expect((await call('PUT', `${base}/rules/${id}`, { rule: other })).status).toBe(400);
+  });
+});

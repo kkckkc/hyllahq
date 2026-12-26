@@ -1,6 +1,5 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import {
-  NEW_FORM,
   OLD_FORM,
   type StoredFilterDb,
   type StoredFilterKind,
@@ -13,11 +12,11 @@ export class PostgresStoredFiltersDatabase
   implements StoredFiltersDatabase
 {
   async listOld(kind: StoredFilterKind) {
-    const { table, column, always } = storedFilterColumns[kind];
+    const { table, column, always, newForm } = storedFilterColumns[kind];
     const text = this.sql`${this.sql(column)}::text`;
     const rows = await this.sql<StoredFilterDb[]>`
       SELECT workspace_id, id, ${text} AS value FROM ${this.sql(table)}
-      WHERE ${text} NOT LIKE ${NEW_FORM} ${always ? this.sql`` : this.sql`AND ${text} LIKE ${OLD_FORM}`}
+      WHERE ${text} NOT LIKE ${newForm} ${always ? this.sql`` : this.sql`AND ${text} LIKE ${OLD_FORM}`}
     `.catch(normalizePostgresError);
     return [...rows];
   }

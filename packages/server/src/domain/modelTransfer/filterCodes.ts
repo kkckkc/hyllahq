@@ -1,9 +1,11 @@
 import type {
   ModelCategoryFilter,
   ModelCondition,
+  ModelItem,
   ModelRuleFilter
 } from '@hyllahq/api-types/modelTransferContract';
 import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
+import { fromOldActions, withUsedMode } from '@hyllahq/api-types/ruleActionConversion';
 import { fromOldRule } from '@hyllahq/api-types/ruleFilterConversion';
 import type { OldRuleCondition, RuleFilter } from '@hyllahq/api-types/rulesContract';
 
@@ -96,3 +98,29 @@ export const filterOfOldItem = (
     ]
   };
 };
+
+type ModelRule = ModelItem<'rules'>;
+type ModelRuleActions = Required<
+  Pick<
+    { [K in keyof ModelRule]: NonNullable<ModelRule[K]> },
+    'locales' | 'channels' | 'mode' | 'actions'
+  >
+>;
+
+/** What a rule in a document does, also in one from before rules could have several actions. */
+export const ruleActionsOfItem = ({
+  locales,
+  channels,
+  mode,
+  actions,
+  target,
+  action
+}: Pick<
+  ModelRule,
+  'locales' | 'channels' | 'mode' | 'actions' | 'target' | 'action'
+>): ModelRuleActions =>
+  withUsedMode(
+    locales && channels && mode && actions
+      ? { locales, channels, mode, actions }
+      : (fromOldActions({ target: target!, action: action! }) as ModelRuleActions)
+  );

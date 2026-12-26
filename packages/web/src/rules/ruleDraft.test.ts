@@ -2,7 +2,19 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Rule } from '@hyllahq/api-types/rulesContract';
 import { describe, expect, it } from 'vitest';
 import type { ConditionRow } from '../criteria/conditionRows';
-import { draftOf, emptyDraft, newDraft, ruleOf, testsOf, withAttribute } from './ruleDraft';
+import {
+  type ActionDraft,
+  draftOf,
+  emptyDraft,
+  newDraft,
+  type RuleDraft,
+  ruleOf,
+  testsOf,
+  withAttribute,
+  withChangedAction,
+  withEmptyAction,
+  withMovedAction
+} from './ruleDraft';
 
 const newRow: ConditionRow = { key: 0, field: null, asked: {} };
 
@@ -23,19 +35,31 @@ const attributes = [
   attribute('price', { type: 'price' })
 ];
 
+/** What is sent back for a rule that was read. */
+const inputOf = ({ id, code, entity_type_id, problem, actions, ...rest }: Rule) => ({
+  ...rest,
+  actions: actions.map(({ problem: _, ...action }) => action)
+});
+
+/** The draft with a change to its first action. */
+const withAction = (draft: RuleDraft, next: Partial<ActionDraft>): RuleDraft => ({
+  ...draft,
+  actions: withChangedAction(draft.actions, 0, next)
+});
+
 const starting = { locales: ['en', 'sv'], channels: ['web'] };
 
 describe('ruleOf', () => {
   it('starts a new rule with every language and channel, and writes those the target has', () => {
     const value = { kind: 'text', text: 'x' } as const;
-    const draft = { ...newDraft(starting), name: 'A', value };
-    expect(ruleOf({ ...draft, attributeId: 'name' }, attributes)?.target).toEqual({
-      attribute_id: 'name',
+    const draft = withAction({ ...newDraft(starting), name: 'A' }, { value });
+    expect(ruleOf(withAction(draft, { attributeId: 'name' }), attributes)).toMatchObject({
+      actions: [{ attribute_id: 'name' }],
       locales: ['en', 'sv'],
       channels: ['*']
     });
-    const rule = ruleOf({ ...draft, attributeId: 'season' }, attributes)!;
-    expect(rule.target).toEqual({ attribute_id: 'season', locales: ['*'], channels: ['*'] });
+    const rule = ruleOf(withAction(draft, { attributeId: 'season' }), attributes);
+    expect(rule).toMatchObject({ locales: ['*'], channels: ['*'] });
   });
 
   it('copies each language from itself unless one is chosen', () => {
@@ -47,21 +71,30 @@ describe('ruleOf', () => {
       name: 'Summary',
       enabled: true,
       record_filter: { match: 'all', conditions: [] },
-      target: { attribute_id: 'summary', locales: ['en', 'sv'], channels: ['*'] },
-      action: { kind: 'copy', from: { attribute_id: 'name', channel: '*' }, mode: 'fill_empty' },
+      locales: ['en', 'sv'],
+      channels: ['*'],
+      mode: 'fill_empty',
+      actions: [
+        {
+          kind: 'copy',
+          attribute_id: 'summary',
+          from: { attribute_id: 'name', channel: '*' },
+          problem: null
+        }
+      ],
       problem: null
     };
-    const { id, code, entity_type_id, problem, ...input } = rule;
+    const input = inputOf(rule);
     const draft = draftOf(rule, all, starting);
-    expect(draft.fromLocale).toBeNull();
+    expect(draft.actions[0]?.fromLocale).toBeNull();
     expect(ruleOf(draft, all)).toStrictEqual(input);
-    expect(ruleOf({ ...draft, fromLocale: 'en' }, all)?.action).toMatchObject({
+    expect(ruleOf(withAction(draft, { fromLocale: 'en' }), all)?.actions[0]).toMatchObject({
       from: { attribute_id: 'name', locale: 'en', channel: '*' }
     });
     // Without languages of its own, the target has none to copy from
-    const single = { ...draft, attributeId: 'season' };
+    const single = withAction(draft, { attributeId: 'season' });
     expect(ruleOf(single, all)).toBeNull();
-    expect(ruleOf({ ...single, fromLocale: 'en' }, all)).not.toBeNull();
+    expect(ruleOf(withAction(single, { fromLocale: 'en' }), all)).not.toBeNull();
   });
 
   it('gives a rule back as it was read', () => {
@@ -72,26 +105,32 @@ describe('ruleOf', () => {
       name: 'Swedish name',
       enabled: true,
       record_filter: { match: 'all', conditions: [] },
-      target: { attribute_id: 'name', locales: ['sv'], channels: ['*'] },
-      action: {
-        kind: 'copy',
-        from: { attribute_id: 'name', locale: 'en', channel: '*' },
-        mode: 'fill_empty'
-      },
+      locales: ['sv'],
+      channels: ['*'],
+      mode: 'fill_empty',
+      actions: [
+        {
+          kind: 'copy',
+          attribute_id: 'name',
+          from: { attribute_id: 'name', locale: 'en', channel: '*' },
+          problem: null
+        }
+      ],
       problem: null
     };
-    const { id, code, entity_type_id, problem, ...input } = rule;
+    const input = inputOf(rule);
     expect(ruleOf(draftOf(rule, attributes, starting), attributes)).toEqual(input);
   });
 
   it('needs a locale for a localized target and a value for a default', () => {
-    const draft = { ...emptyDraft, name: 'A', attributeId: 'name' };
+    const draft = withAction({ ...emptyDraft, name: 'A' }, { attributeId: 'name' });
     expect(ruleOf(draft, attributes)).toBeNull();
     const value = { kind: 'text', text: 'x' } as const;
-    expect(ruleOf({ ...draft, value }, attributes)).toBeNull();
-    expect(ruleOf({ ...draft, value, locales: ['en'] }, attributes)).toMatchObject({
-      target: { locales: ['en'], channels: ['*'] },
-      action: { kind: 'default', value: 'x' }
+    expect(ruleOf(withAction(draft, { value }), attributes)).toBeNull();
+    expect(ruleOf({ ...withAction(draft, { value }), locales: ['en'] }, attributes)).toMatchObject({
+      locales: ['en'],
+      channels: ['*'],
+      actions: [{ kind: 'default', value: 'x' }]
     });
   });
 
@@ -103,16 +142,25 @@ describe('ruleOf', () => {
       name: 'Sales price',
       enabled: true,
       record_filter: { match: 'all', conditions: [] },
-      target: { attribute_id: 'season', locales: ['*'], channels: ['*'] },
-      action: { kind: 'calculate', formula: 'round({cost:EUR} * 1.25, 2)', mode: 'keep_in_sync' },
+      locales: ['*'],
+      channels: ['*'],
+      mode: 'keep_in_sync',
+      actions: [
+        {
+          kind: 'calculate',
+          attribute_id: 'season',
+          formula: 'round({cost:EUR} * 1.25, 2)',
+          problem: null
+        }
+      ],
       problem: null
     };
-    const { id, code, entity_type_id, problem, ...input } = rule;
+    const input = inputOf(rule);
     const draft = draftOf(rule, attributes, starting);
     expect(ruleOf(draft, attributes)).toEqual(input);
-    expect(ruleOf({ ...draft, formula: '  ' }, attributes)).toBeNull();
+    expect(ruleOf(withAction(draft, { formula: '  ' }), attributes)).toBeNull();
     // Only a price is written in a currency
-    expect(ruleOf({ ...draft, currency: 'EUR' }, attributes)).toEqual(input);
+    expect(ruleOf(withAction(draft, { currency: 'EUR' }), attributes)).toEqual(input);
   });
 
   it('gives a calculated price back as it was read, and needs a currency', () => {
@@ -123,20 +171,25 @@ describe('ruleOf', () => {
       name: 'Sales price',
       enabled: true,
       record_filter: { match: 'all', conditions: [] },
-      target: { attribute_id: 'price', locales: ['*'], channels: ['*'] },
-      action: {
-        kind: 'calculate',
-        formula: '{cost:EUR} * 1.25',
-        currency: 'EUR',
-        mode: 'keep_in_sync'
-      },
+      locales: ['*'],
+      channels: ['*'],
+      mode: 'keep_in_sync',
+      actions: [
+        {
+          kind: 'calculate',
+          attribute_id: 'price',
+          formula: '{cost:EUR} * 1.25',
+          currency: 'EUR',
+          problem: null
+        }
+      ],
       problem: null
     };
-    const { id, code, entity_type_id, problem, ...input } = rule;
+    const input = inputOf(rule);
     const draft = draftOf(rule, attributes, starting);
     expect(ruleOf(draft, attributes)).toEqual(input);
-    expect(ruleOf({ ...draft, currency: '' }, attributes)).toBeNull();
-    expect(ruleOf({ ...draft, currency: 'EU' }, attributes)).toBeNull();
+    expect(ruleOf(withAction(draft, { currency: '' }), attributes)).toBeNull();
+    expect(ruleOf(withAction(draft, { currency: 'EU' }), attributes)).toBeNull();
   });
 
   it('gives conditions back as they were read', () => {
@@ -158,8 +211,10 @@ describe('ruleOf', () => {
           { field: 'attribute', attribute_id: 'image', op: 'not_equals', value: 'asset' }
         ]
       },
-      target: { attribute_id: 'season', locales: ['*'], channels: ['*'] },
-      action: { kind: 'default', value: 'x' },
+      locales: ['*'],
+      channels: ['*'],
+      mode: 'fill_empty',
+      actions: [{ kind: 'default', attribute_id: 'season', value: 'x', problem: null }],
       problem: null
     };
     const all = [
@@ -176,12 +231,10 @@ describe('ruleOf', () => {
 
   it('needs an attribute and a value for each condition', () => {
     const season = attributes[1]!;
-    const draft = {
-      ...emptyDraft,
-      name: 'A',
-      attributeId: 'season',
-      value: { kind: 'text', text: 'x' } as const
-    };
+    const draft = withAction(
+      { ...emptyDraft, name: 'A' },
+      { attributeId: 'season', value: { kind: 'text', text: 'x' } }
+    );
     const empty = newRow;
     expect(ruleOf({ ...draft, conditions: [empty] }, attributes)).toBeNull();
     const chosen = withAttribute(empty, season);
@@ -225,13 +278,47 @@ describe('ruleOf', () => {
         match: 'all',
         conditions: [{ field: 'attribute', attribute_id: 'deleted', op: 'equals', value: 'x' }]
       },
-      target: { attribute_id: 'season', locales: ['*'], channels: ['*'] },
-      action: { kind: 'default', value: 'x' },
+      locales: ['*'],
+      channels: ['*'],
+      mode: 'fill_empty',
+      actions: [{ kind: 'default', attribute_id: 'season', value: 'x', problem: null }],
       problem: null
     };
     const draft = draftOf(rule, attributes, starting);
     expect(draft.conditions).toMatchObject([{ attributeId: 'deleted', kept: 'x' }]);
     expect(ruleOf(draft, attributes)).toBeNull();
     expect(ruleOf({ ...draft, conditions: [] }, attributes)).not.toBeNull();
+  });
+});
+
+describe('the actions of a draft', () => {
+  const value = { kind: 'text', text: 'x' } as const;
+  const text = (attributeId: string) => ({ attributeId, value });
+
+  it('are a rule only when all are filled in, for the languages any of them has', () => {
+    const first = withAction({ ...newDraft(starting), name: 'A' }, text('season'));
+    const added = { ...first, actions: withEmptyAction(first.actions) };
+    expect(added.actions.map(({ key }) => key)).toEqual([0, 1]);
+    expect(ruleOf(added, attributes)).toBeNull();
+    const both = { ...added, actions: withChangedAction(added.actions, 1, text('name')) };
+    expect(ruleOf(both, attributes)).toMatchObject({
+      locales: ['en', 'sv'],
+      channels: ['*'],
+      actions: [{ attribute_id: 'season' }, { attribute_id: 'name' }]
+    });
+  });
+
+  it('move one place, and not past either end', () => {
+    const actions = withEmptyAction(withEmptyAction(emptyDraft.actions));
+    const keys = (moved: ActionDraft[]) => moved.map(({ key }) => key);
+    expect(keys(withMovedAction(actions, 2, 'up'))).toEqual([0, 2, 1]);
+    expect(keys(withMovedAction(actions, 0, 'down'))).toEqual([1, 0, 2]);
+    expect(keys(withMovedAction(actions, 0, 'up'))).toEqual([0, 1, 2]);
+    expect(keys(withMovedAction(actions, 2, 'down'))).toEqual([0, 1, 2]);
+  });
+
+  it('drop what was wrong with one when it is changed', () => {
+    const actions = emptyDraft.actions.map(action => ({ ...action, problem: 'Gone' }));
+    expect(withChangedAction(actions, 0, { template: 'x' })[0]?.problem).toBeNull();
   });
 });

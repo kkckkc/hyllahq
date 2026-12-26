@@ -349,8 +349,10 @@ describe('filters stored before there were conditions', () => {
         { field: 'family', op: 'any_of', values: family_ids },
         { field: 'attribute', op: 'is_empty', attribute_id: name }
       ),
-      target: writes,
-      action
+      locales: ['*'],
+      channels: ['*'],
+      mode: 'fill_empty',
+      actions: [{ ...action, attribute_id: name }]
     });
     // The two of the release are in one table
     expect(await convertStoredFilters(db)).toBe(7);
