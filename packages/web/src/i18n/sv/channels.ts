@@ -119,6 +119,8 @@ export const channels: Translation<typeof en.channels> = {
   releaseNotReady: '{{count, num}} med blockerande problem',
   releaseMadeFromSelection_one: 'Skapad från {{count, num}} vald post',
   releaseMadeFromSelection_other: 'Skapad från {{count, num}} valda poster',
+  criteria_broken_criteria:
+    'Ett villkor gäller något som är borta eller inte kan användas. Ändra kriterierna.',
   criteria_view_unavailable: 'Utgåvans sparade vy finns inte längre eller delas inte längre.',
   criteria_not_scored:
     'Kanalen poängsätts inte på det här språket, så fullständighet kan inte vara ett kriterium.',

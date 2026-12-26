@@ -40,6 +40,7 @@ import { PostgresVariantsDatabase } from '../domain/variants/db/postgresVariants
 import { PostgresEventsDatabase } from '../domain/events/db/postgresEvents';
 import { PostgresNotificationsDatabase } from '../domain/notifications/db/postgresNotifications';
 import { PostgresAiDatabase } from '../domain/ai/db/postgresAi';
+import { PostgresStoredFiltersDatabase } from '../domain/filters/db/postgresStoredFilters';
 import { PostgresSavedViewsDatabase } from '../domain/savedViews/db/postgresSavedViews';
 import { PostgresAssetDeliveryDatabase } from '../domain/assets/db/postgresAssetDelivery';
 import { PostgresAssetLinksDatabase } from '../domain/assets/db/postgresAssetLinks';
@@ -105,6 +106,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   assetDelivery: new PostgresAssetDeliveryDatabase(sql),
   notifications: new PostgresNotificationsDatabase(sql),
   savedViews: new PostgresSavedViewsDatabase(sql),
+  storedFilters: new PostgresStoredFiltersDatabase(sql),
   ai: new PostgresAiDatabase(sql),
   changeRequests: new PostgresChangeRequestsDatabase(sql),
   comments: new PostgresCommentsDatabase(sql),
@@ -200,6 +202,7 @@ export const createPostgresDatabase = async (
     assetDelivery: new PostgresAssetDeliveryDatabase(sql),
     notifications: new PostgresNotificationsDatabase(sql),
     savedViews: new PostgresSavedViewsDatabase(sql),
+    storedFilters: new PostgresStoredFiltersDatabase(sql),
     ai: new PostgresAiDatabase(sql),
     changeRequests: new PostgresChangeRequestsDatabase(sql),
     comments: new PostgresCommentsDatabase(sql),

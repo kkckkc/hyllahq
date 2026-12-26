@@ -5,9 +5,11 @@ import {
   localesAnywhere,
   scopeOf
 } from '@hyllahq/api-types/permissions';
+import type { ListOptions } from '@hyllahq/api-types/entitiesContract';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import type { DatabaseAdapter } from '../../db/database';
+import { searchFilterOf } from '../filters/filterProblems';
 import { groupsByAttribute, isViewable } from '../workspace/recordAccess';
-import type { EntityMatchFilter } from './db/entitiesDatabase';
 
 /** The catalogs a user who may only see some of them is held to; nothing for the rest. */
 export const catalogReach = (access: Access) => {
@@ -54,17 +56,20 @@ const valueReach = async (db: DatabaseAdapter, access: Access, workspace: string
 export const asksUnreadableLocale = (
   access: Access,
   {
+    record_filter,
     locale,
-    outdated_locale,
     completeness_locale,
-    readiness_locale,
     signal_locale
-  }: Partial<EntityMatchFilter>
+  }: ListOptions & { record_filter?: RecordFilter | undefined }
 ) => {
   const readable = localesAnywhere(access, 'data.view');
-  return [locale, outdated_locale, completeness_locale, readiness_locale, signal_locale].some(
-    asked => asked !== undefined && !isViewable(readable, asked)
-  );
+  const conditions = record_filter?.conditions ?? [];
+  return [
+    locale,
+    completeness_locale,
+    signal_locale,
+    ...conditions.map(condition => ('locale' in condition ? condition.locale : undefined))
+  ].some(asked => asked !== undefined && !isViewable(readable, asked));
 };
 
 /** The search as this user may run it: held to the records and values they can read. */
@@ -72,9 +77,12 @@ export const reachedSearch = async <F extends object>(
   db: DatabaseAdapter,
   access: Access,
   workspace: string,
-  filter: F
+  { record_filter, ...search }: F & { record_filter?: RecordFilter | undefined }
 ) => ({
-  ...filter,
+  ...search,
+  ...(record_filter === undefined
+    ? {}
+    : { filter: await searchFilterOf(db, workspace, record_filter) }),
   ...catalogReach(access),
   ...signalReach(access),
   ...(await valueReach(db, access, workspace))

@@ -1,18 +1,17 @@
 import type { ListingStatus, SignalKind } from '@hyllahq/api-types/signalsContract';
-import type { TaskSelection } from '@hyllahq/api-types/tasksContract';
+import type { TaskSelectionInput } from '@hyllahq/api-types/tasksContract';
 import { TaskAssignmentDialog } from '../tasks/TaskAssignmentDialog';
 import { statusLabel } from './statusLabel';
 import { format, t } from '../i18n/i18n';
 import { archivedFilters } from '@hyllahq/api-types/archiveContract';
+import type { ArchiveState, AttributeFilter } from '@hyllahq/api-types/entitiesContract';
 import {
-  type ArchiveState,
-  type AttributeFilter,
   type EntityStatus,
   entityStatuses,
   isSearchable,
   MIN_SEARCH_LENGTH,
   type RecordReadiness
-} from '@hyllahq/api-types/entitiesContract';
+} from '@hyllahq/api-types/recordBasics';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
@@ -304,7 +303,7 @@ export const CatalogPage = ({
   const providers = useQuery(aiStatusQuery(workspace)).data?.providers ?? [];
   const canGenerate = useCanGenerateContent();
   const canClassify = providers.some(provider => provider.classifies);
-  const [taskSelection, setTaskSelection] = useState<TaskSelection>();
+  const [taskSelection, setTaskSelection] = useState<TaskSelectionInput>();
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [initialRelease, setInitialRelease] = useState<string>();
   const [initialRecurring, setInitialRecurring] = useState(false);

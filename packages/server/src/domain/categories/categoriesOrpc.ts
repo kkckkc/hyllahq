@@ -3,7 +3,18 @@ import { recordAudit, snapshot } from '../audit/auditService';
 import { openChangeSet } from '../history/historyService';
 import { assignCategory, removeCategory } from './classificationService';
 import { randomUUID } from 'node:crypto';
-import { categoriesContract } from '@hyllahq/api-types/categoriesContract';
+import {
+  categoriesContract,
+  type CategoryRule,
+  categoryRuleSchema,
+  type SmartCriteria
+} from '@hyllahq/api-types/categoriesContract';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
+import {
+  fromFlatFilter,
+  toFlatAlternatives,
+  toFlatFilter
+} from '@hyllahq/api-types/recordFilterConversion';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -21,15 +32,16 @@ import {
 import { asksUnreadableLocale, catalogReach, reachedSearch } from '../entities/searchReach';
 import { mustPropose, requireDirectWrite } from '../changePolicy/changePolicyService';
 import { createOrpcHandler } from '../../utils/orpcHandler';
-import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
+import type { EntityStatus } from '@hyllahq/api-types/recordBasics';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
-import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
+import { filterProblems, searchFilterOf } from '../filters/filterProblems';
+import { readSmartCriteria } from '../filters/storedFilters';
 import { categoryPaths } from './categoryPaths';
 import { placementRefusal } from './categorizable';
 import {
   changeOverride,
-  filterOfRule,
+  levelOf,
   reasonOf,
   reconcileCategory,
   settleMembership
@@ -99,8 +111,24 @@ const toTree = ({ workspace_id, created_at, source_hash: _, ...tree }: CategoryT
   created_at: created_at.toISOString()
 });
 
-export const toCategory = ({ workspace_id, created_at, retired_at, ...category }: CategoryDb) => ({
+/** The criteria in the form from before there were conditions, if that can say the same. */
+const oldRuleOf = ({ record_filter, ...about }: SmartCriteria) => {
+  const { match, conditions } = record_filter;
+  const any_of = match === 'any' && conditions.length > 1 ? toFlatAlternatives(conditions) : null;
+  const flat = any_of === null ? toFlatFilter({ record_filter }) : { any_of };
+  return flat === null ? undefined : categoryRuleSchema.safeParse({ ...about, ...flat }).data;
+};
+
+export const toCategory = ({
+  workspace_id,
+  created_at,
+  retired_at,
+  rule: criteria,
+  ...category
+}: CategoryDb) => ({
   ...category,
+  criteria,
+  rule: criteria && oldRuleOf(criteria),
   workspace: workspace_id,
   retired: retired_at !== null,
   created_at: created_at.toISOString()
@@ -140,8 +168,17 @@ const requireEditable = async (db: DatabaseAdapter, workspace: string, treeCode:
   }
 };
 
-/** A rule is about a record type that exists. Categories are left out of it by its shape. */
-const requireRule = async (db: DatabaseAdapter, workspace: string, rule: CategoryRule) => {
+/** The criteria of a smart category as given, in either form. */
+const givenCriteria = ({
+  criteria,
+  rule
+}: {
+  criteria?: SmartCriteria | null | undefined;
+  rule?: CategoryRule | null | undefined;
+}) => criteria ?? (rule ? readSmartCriteria(rule) : criteria === undefined ? rule : criteria);
+
+/** Criteria are about a record type that exists. Categories are left out of them by their shape. */
+const requireCriteria = async (db: DatabaseAdapter, workspace: string, rule: SmartCriteria) => {
   const type = await db.entities.getEntityType(workspace, rule.entity_type_id);
   if (type === null) {
     throw new ORPCError('BAD_REQUEST', {
@@ -155,6 +192,19 @@ const requireRule = async (db: DatabaseAdapter, workspace: string, rule: Categor
   }
 };
 
+/** Criteria can be saved when every condition can be used. */
+const requireUsable = async (db: DatabaseAdapter, workspace: string, criteria: SmartCriteria) => {
+  await requireCriteria(db, workspace, criteria);
+  const [problem] = await filterProblems(db, workspace, criteria.record_filter);
+  if (problem === undefined) return;
+  throw new ORPCError('BAD_REQUEST', {
+    message:
+      problem.kind === 'missing'
+        ? `Condition ${problem.condition + 1} refers to something that does not exist`
+        : `Condition ${problem.condition + 1} tests its attribute in a way it cannot be tested`
+  });
+};
+
 type Exceptions = { pinned_ids: string[]; excluded_ids: string[] };
 
 /**
@@ -165,7 +215,7 @@ const requireExceptions = async (
   db: DatabaseAdapter,
   access: Access,
   workspace: string,
-  rule: CategoryRule | null,
+  rule: SmartCriteria | null,
   { pinned_ids, excluded_ids }: Exceptions
 ) => {
   const ids = new Set([...pinned_ids, ...excluded_ids]);
@@ -422,7 +472,15 @@ const router = base.router({
     get: base.categories.get.handler(async ({ input, context }) => {
       const category = await requireCategory(context.db, input.workspace, input.id);
       const paths = await categoryPaths(context.db, input.workspace, [category]);
-      return { ...toCategory(category), ...paths.get(category.id)! };
+      const problems =
+        category.rule === null
+          ? []
+          : await filterProblems(context.db, input.workspace, category.rule.record_filter);
+      return {
+        ...toCategory(category),
+        ...paths.get(category.id)!,
+        ...(problems.length === 0 ? {} : { problems })
+      };
     }),
 
     search: base.categories.search.handler(async ({ input, context }) => {
@@ -451,12 +509,13 @@ const router = base.router({
           });
         }
       }
-      if (input.rule !== null) await requireRule(context.db, input.workspace, input.rule);
+      const criteria = givenCriteria(input) ?? null;
+      if (criteria !== null) await requireUsable(context.db, input.workspace, criteria);
       await requireExceptions(
         context.db,
         context.event.context.access!,
         input.workspace,
-        input.rule,
+        criteria,
         input
       );
       const exceptions = [
@@ -473,7 +532,7 @@ const router = base.router({
         sort_order: input.sort_order,
         external_id: null,
         retired_at: null,
-        rule: input.rule,
+        rule: criteria,
         created_at: new Date()
       };
       await orConflict(
@@ -503,18 +562,19 @@ const router = base.router({
     update: base.categories.update.handler(async ({ input, context }) => {
       const existing = await requireCategory(context.db, input.workspace, input.id);
       await requireEditable(context.db, input.workspace, existing.tree_code);
+      const criteria = givenCriteria(input);
       const updated = {
         ...existing,
         label: input.label ?? existing.label,
         sort_order: input.sort_order ?? existing.sort_order,
-        rule: input.rule === undefined ? existing.rule : input.rule
+        rule: criteria === undefined ? existing.rule : criteria
       };
-      if (input.rule) await requireRule(context.db, input.workspace, input.rule);
+      if (criteria) await requireUsable(context.db, input.workspace, criteria);
       await context.db.core.transaction(async tx => {
         await tx.categories.updateCategory(updated);
         await auditCategory(tx, context, input.workspace, 'update', existing, updated);
         // A changed rule moves records in or out at once; a manual category keeps its records
-        if (input.rule !== undefined) {
+        if (criteria !== undefined) {
           await reconcileCategory(
             tx,
             input.workspace,
@@ -594,13 +654,14 @@ const router = base.router({
       const { db } = context;
       const access = context.event.context.access!;
       const category_ids = [input.id];
+      const inCategory = { field: 'category', op: 'any_of', values: category_ids } as const;
       // Held to the records the user may see, as the list they are sent to is
       const types = await db.entities.listEntityTypes(input.workspace);
       const searched = await Promise.all(
         types.map(async type => {
           const filter = await reachedSearch(db, access, input.workspace, {
             entity_type_id: type.id,
-            category_ids
+            record_filter: { match: 'all', conditions: [inCategory] }
           });
           const { total } = await db.entities.searchEntities(input.workspace, {
             ...filter,
@@ -632,9 +693,13 @@ const router = base.router({
           if (total === 0) continue;
           const ids = await db.entities.searchEntityIds(input.workspace, {
             ...filter,
-            completeness_channel: channel,
-            completeness_locale: locale,
-            completeness_max: 99
+            filter: {
+              match: 'all',
+              conditions: [
+                { ...inCategory, values: [...category_ids] },
+                { field: 'completeness', channel, locale, max: 99 }
+              ]
+            }
           });
           for (const id of ids) here.add(id);
         }
@@ -659,23 +724,33 @@ const router = base.router({
 
     previewRule: base.categories.previewRule.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      await requireRule(context.db, input.workspace, input.rule);
+      const criteria = givenCriteria(input)!;
+      await requireCriteria(context.db, input.workspace, criteria);
       const access = context.event.context.access!;
-      const asked = [input.rule, ...(input.rule.any_of ?? []), ...input.conditions];
-      if (asked.some(criteria => asksUnreadableLocale(access, criteria))) {
+      const { record_filter } = criteria;
+      // The old form lists what to count apart, as its criteria are not a list
+      const counted: RecordFilter[] =
+        input.criteria === undefined
+          ? input.conditions.map(one => fromFlatFilter(one).record_filter)
+          : record_filter.conditions.map(one => ({ match: 'all', conditions: [one] }));
+      if (
+        [record_filter, ...counted].some(one =>
+          asksUnreadableLocale(access, { record_filter: one })
+        )
+      ) {
         throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
       }
       const { entities } = context.db;
-      const { status } = input.rule;
-      const filter = filterOfRule(input.rule);
-      const reached = await reachedSearch(context.db, access, input.workspace, filter);
+      const level = levelOf(criteria);
+      const reached = await reachedSearch(context.db, access, input.workspace, {
+        ...level,
+        record_filter
+      });
       const { items, total } = await entities.searchEntities(input.workspace, {
         ...reached,
         limit: RULE_PREVIEW_SAMPLE,
         offset: 0
       });
-      const { in_catalogs, signal_reach, value_reach, entity_type_id } = reached;
-      const alone = { in_catalogs, signal_reach, value_reach, entity_type_id, level: filter.level };
       // A variant is named by the root of its tree, as on the page of the category
       const roots = new Map(
         await Promise.all(
@@ -686,12 +761,12 @@ const router = base.router({
       );
       const [conditionCounts, rootTitles, facets, identifiers] = await Promise.all([
         Promise.all(
-          input.conditions.map(
-            async condition =>
+          counted.map(
+            async one =>
               (
                 await entities.searchEntities(input.workspace, {
-                  ...condition,
-                  ...alone,
+                  ...reached,
+                  filter: await searchFilterOf(context.db, input.workspace, one),
                   limit: 1,
                   offset: 0
                 })
@@ -699,10 +774,7 @@ const router = base.router({
           )
         ),
         entities.entityTitles(input.workspace, [...new Set(roots.values())], reached),
-        // The facet leaves out the status the criteria ask for, which every match then has
-        status === undefined
-          ? entities.countFacets(input.workspace, reached, ['status'])
-          : { status: [{ value: status, count: total }] },
+        entities.countFacets(input.workspace, reached, ['status']),
         entities.primaryIdentifiersOf(
           input.workspace,
           items.map(({ entity }) => entity.id),
@@ -723,8 +795,14 @@ const router = base.router({
             );
       const pinnedMatches = await matching(pinned.map(({ id }) => id));
       const excludedMatches = await matching([...new Set(input.excluded_ids)]);
+      // The facet leaves out what the criteria ask of the status itself, where all must hold
+      const canHave = (value: EntityStatus) =>
+        record_filter.match === 'any' ||
+        record_filter.conditions.every(
+          one => one.field !== 'status' || one.values.includes(value) === (one.op === 'any_of')
+        );
       const countOf = (value: EntityStatus) =>
-        facets['status']?.find(one => one.value === value)?.count ?? 0;
+        canHave(value) ? (facets['status']?.find(one => one.value === value)?.count ?? 0) : 0;
       return {
         total,
         pinned_extra: pinned.length - pinnedMatches.length,

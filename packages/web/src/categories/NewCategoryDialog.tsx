@@ -1,4 +1,4 @@
-import type { Category, CategoryRule } from '@hyllahq/api-types/categoriesContract';
+import type { Category, SmartCriteria } from '@hyllahq/api-types/categoriesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
@@ -15,7 +15,7 @@ import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useId, useState } from 'react';
-import { errorMessage } from '../attributes/attributeQueries';
+import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCanSomewhere, useMustPropose } from '../auth/workspaceAccess';
 import { readListFilter } from '../catalog/lastListFilter';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
@@ -35,7 +35,7 @@ import {
   ParentField
 } from './CategoryDialogParts';
 import { type Kind, KindPicker } from './KindPicker';
-import { draftOf, newRuleDraft, type RuleDraft, ruleOf } from './ruleDraft';
+import { criteriaOf, draftOf, newRuleDraft, type RuleDraft } from './ruleDraft';
 import { RuleEditor } from './RuleEditor';
 import { ruleFromList } from './ruleFromList';
 import { RuleMatches } from './RuleMatches';
@@ -57,15 +57,15 @@ const Holds = ({ category }: { category: Category }) => {
 };
 
 /** Fills in the rules from the filters of the record list last visited in this tab. */
-const CopyListFilters = ({ onCopy }: { onCopy: (rule: CategoryRule) => void }) => {
+const CopyListFilters = ({ onCopy }: { onCopy: (criteria: SmartCriteria) => void }) => {
   const workspace = useWorkspaceId();
   const hintId = useId();
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
   const [listed] = useState(() => readListFilter(workspace));
   const [copied, setCopied] = useState(false);
   const type = types.find(candidate => candidate.id === listed?.entityTypeId);
-  const { rule, leftOut } = listed ? ruleFromList(listed) : { rule: null, leftOut: false };
-  const usable = type?.can_be_categorized ? rule : null;
+  const { criteria, leftOut } = listed ? ruleFromList(listed) : { criteria: null, leftOut: false };
+  const usable = type?.can_be_categorized ? criteria : null;
   const cannotHold = leftOut ? t('categories.copyFiltersLeftOut') : '';
   const hint =
     type && !type.can_be_categorized
@@ -136,7 +136,7 @@ const CategoryCreated = ({
         <DialogDescription>{path}</DialogDescription>
       </DialogHeader>
       <DialogBody>
-        {category.rule === null ? (
+        {category.criteria === null ? (
           <p className={styles.muted}>{t('categories.manualEmpty')}</p>
         ) : (
           <Holds category={category} />
@@ -192,6 +192,7 @@ const NewCategoryForm = ({
   const workspace = useWorkspaceId();
   const trees = useQuery(categoryTreesQuery(workspace)).data ?? [];
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
+  const attributes = useQuery(attributesQuery(workspace)).data ?? [];
   const [label, setLabel] = useState('');
   const [parent, setParent] = useState(parentId ?? '');
   const { code, setCode } = useCodeDraft(label);
@@ -223,7 +224,7 @@ const NewCategoryForm = ({
       label,
       parent_id: newParent,
       sort_order: categories.filter(item => item.parent_id === newParent).length,
-      rule: smart ? ruleOf(draft) : null,
+      criteria: smart ? criteriaOf(draft, attributes) : null,
       ...exceptionsOf(smart ? exceptions : [])
     });
   }, onCreated);

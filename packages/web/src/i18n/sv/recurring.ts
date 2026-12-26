@@ -67,6 +67,7 @@ export const recurring: Translation<typeof en.recurring> = {
   reason_unchanged: 'Inget har ändrats sedan den förra körningen',
   reason_waiting_unchanged: 'Den förra publiceringen väntar fortfarande, och inget har ändrats',
   reason_in_progress: 'Den förra körningen höll fortfarande på att publiceras',
+  reason_broken_criteria: 'Ett villkor gäller något som är borta eller inte kan användas',
   reason_view_unavailable: 'Den sparade vyn är borta eller delas inte längre',
   reason_not_scored: 'Kanalen poängsätts inte på det här språket',
   reason_not_ready: 'Kriterierna frågar efter poster som inte är redo',

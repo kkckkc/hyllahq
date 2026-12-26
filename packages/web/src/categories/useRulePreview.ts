@@ -1,26 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
+import { attributesQuery } from '../attributes/attributeQueries';
 import { criteriaWords } from '../criteria/criteriaWords';
 import { useCriteriaNames } from '../criteria/useCriteriaNames';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { type RuleExceptions, rulePreviewQuery } from './categoryQueries';
-import { finishedRows, type RuleDraft, ruleOf } from './ruleDraft';
+import { criteriaOf, finishedRows, type RuleDraft } from './ruleDraft';
 
-/** What the rule matches now, the rule in words, and how many records each row matches alone. */
+/** What the criteria match now, in words too, and how many records each row matches alone. */
 export const useRulePreview = (draft: RuleDraft, exceptions?: RuleExceptions) => {
   const workspace = useWorkspaceId();
-  const rule = ruleOf(draft);
-  const rows = finishedRows(draft);
-  const preview = useQuery(
-    rulePreviewQuery(
-      workspace,
-      rule,
-      rows.map(one => one.criterion),
-      exceptions
-    )
-  );
-  const words = criteriaWords(rule, useCriteriaNames(rule));
+  const attributes = useQuery(attributesQuery(workspace)).data ?? [];
+  const criteria = criteriaOf(draft, attributes);
+  const preview = useQuery(rulePreviewQuery(workspace, criteria, exceptions));
+  const words = criteriaWords(criteria, useCriteriaNames(criteria));
   const counts = new Map(
-    rows.flatMap(({ row }, index) => {
+    finishedRows(draft, attributes).flatMap(({ row }, index) => {
       const count = preview.data?.condition_counts[index];
       return count === undefined ? [] : [[row.key, count] as const];
     })

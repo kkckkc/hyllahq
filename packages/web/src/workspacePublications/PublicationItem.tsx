@@ -30,7 +30,7 @@ import { VersionTable } from './VersionTable';
 
 /** What is published of one record type: the criteria in words, or how many records. */
 const SelectionText = ({
-  selection: { entity_type_id, ids, filter, view_id, view }
+  selection: { entity_type_id, ids, record_filter, view_id, view }
 }: {
   selection: WorkspacePublication['selections'][number];
 }) => {
@@ -40,13 +40,13 @@ const SelectionText = ({
   if (ids !== undefined) {
     return <>{t('workspacePublications.selectedRecords', { type, count: ids.length })}</>;
   }
-  const criteria = view?.filter ?? filter;
+  const criteria = view?.record_filter ?? record_filter;
   if (criteria === undefined) {
     return <span role="alert">{t('workspacePublications.viewUnavailable', { type })}</span>;
   }
   return (
     <>
-      <CriteriaSummary criteria={{ ...criteria, entity_type_id }} />
+      <CriteriaSummary criteria={{ entity_type_id, record_filter: criteria }} />
       {view && view_id !== undefined && (
         <p className={styles.muted}>
           {t('workspacePublications.followsView')}{' '}

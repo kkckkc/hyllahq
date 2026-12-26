@@ -1,5 +1,6 @@
-import type { CategoryReason, CategoryRule } from '@hyllahq/api-types/categoriesContract';
+import type { CategoryReason, SmartCriteria } from '@hyllahq/api-types/categoriesContract';
 import type { DatabaseAdapter } from '../../db/database';
+import { filterProblems, searchFilterOf } from '../filters/filterProblems';
 import { type ChangeSetHandle, openChangeSet, recordChanges } from '../history/historyService';
 import { isCategorizable } from './categorizable';
 import { categoryChange, overrideChange } from './categoryHistory';
@@ -13,31 +14,42 @@ export type MembershipContext = {
   changeSet?: ChangeSetHandle;
 };
 
-/** The search a rule stands for. */
-export const filterOfRule = ({ applies_to, ...criteria }: CategoryRule) => ({
-  ...criteria,
+/** What the criteria search among, besides their filter. */
+export const levelOf = ({ entity_type_id, applies_to }: Omit<SmartCriteria, 'record_filter'>) => ({
+  entity_type_id,
   ...(applies_to === 'variants' ? { level: 'variant' as const } : {})
 });
 
 /**
- * The records a rule matches now, whoever asks: the membership of a category is the same for all.
- * None when the type has stopped being one that can be categorized since the rule was made.
+ * The records the criteria match now, whoever asks: the membership of a category is the same for
+ * all. None when the type has stopped being one that can be categorized since they were made, and
+ * null when a condition cannot be used, as then nobody knows.
  */
-export const ruleMatches = async (db: DatabaseAdapter, workspace: string, rule: CategoryRule) =>
-  (await isCategorizable(db, workspace, rule.entity_type_id))
-    ? await db.entities.searchEntityIds(workspace, filterOfRule(rule))
-    : [];
-
-/** Whether a rule matches one record now. */
-export const matchesRule = async (
+const criteriaMatches = async (
   db: DatabaseAdapter,
   workspace: string,
-  rule: CategoryRule,
+  criteria: SmartCriteria,
+  among: { ids?: string[] } = {}
+) => {
+  if (!(await isCategorizable(db, workspace, criteria.entity_type_id))) return [];
+  if ((await filterProblems(db, workspace, criteria.record_filter)).length > 0) return null;
+  return db.entities.searchEntityIds(workspace, {
+    ...levelOf(criteria),
+    ...among,
+    filter: await searchFilterOf(db, workspace, criteria.record_filter)
+  });
+};
+
+/** Whether the criteria match one record now; null when they cannot be used. */
+export const matchesCriteria = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  criteria: SmartCriteria,
   entityId: string
-) =>
-  (await isCategorizable(db, workspace, rule.entity_type_id)) &&
-  (await db.entities.searchEntityIds(workspace, { ...filterOfRule(rule), ids: [entityId] }))
-    .length > 0;
+) => {
+  const matches = await criteriaMatches(db, workspace, criteria, { ids: [entityId] });
+  return matches && matches.length > 0;
+};
 
 /** Why a record is in a category. */
 export const reasonOf = (category: CategoryDb, override: OverrideKind | null): CategoryReason =>
@@ -83,7 +95,9 @@ export const settleMembership = async (
   const override = await tx.categories.getOverride(workspace, category.id, entityId);
   const belongs = override
     ? override.kind === 'pin'
-    : await matchesRule(tx, workspace, category.rule, entityId);
+    : await matchesCriteria(tx, workspace, category.rule, entityId);
+  // With criteria that cannot be used it stays where it is
+  if (belongs === null) return;
   const placed = (await tx.categories.listForEntity(workspace, entityId)).some(
     existing => existing.id === category.id
   );
@@ -110,7 +124,7 @@ const dropOverrides = async (
 };
 
 /**
- * Places the records a smart category's rule matches in it and takes out those that no longer
+ * Places the records a smart category's criteria match in it and takes out those that no longer
  * match, except for those pinned or excluded by hand, recording each in the history of the
  * record. Call in a transaction. Returns how many records entered and left.
  */
@@ -124,12 +138,14 @@ export const reconcileCategory = async (
     await dropOverrides(tx, workspace, category, actor);
     return { added: 0, removed: 0 };
   }
-  const members = new Set(await ruleMatches(tx, workspace, category.rule));
+  const placed = new Set(await tx.categories.listEntityIds(workspace, category.id));
+  // With criteria that cannot be used the records stay, but for what was decided by hand
+  const matches = await criteriaMatches(tx, workspace, category.rule);
+  const members = new Set(matches ?? placed);
   for (const { entity_id, kind } of await tx.categories.listOverrides(workspace, category.id)) {
     if (kind === 'pin') members.add(entity_id);
     else members.delete(entity_id);
   }
-  const placed = new Set(await tx.categories.listEntityIds(workspace, category.id));
   const added = [...members].filter(id => !placed.has(id));
   const removed = [...placed].filter(id => !members.has(id));
   if (added.length === 0 && removed.length === 0) return { added: 0, removed: 0 };

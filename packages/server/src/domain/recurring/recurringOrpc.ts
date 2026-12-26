@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 import {
   type RecurringDefinition,
   recurringContract,
-  type RecurringRecurrence
+  type RecurringRecurrence,
+  type RecurringSubject
 } from '@hyllahq/api-types/recurringContract';
+import { inBothForms } from '@hyllahq/api-types/recordFilterConversion';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -39,7 +41,13 @@ const criteriaOf = async (
     created_by: row.owner_id,
     selection: row.selection
   });
-  return { filter: view?.query ?? row.selection.filter ?? null, view: view?.name ?? null };
+  const record_filter = view?.record_filter ?? row.selection.record_filter;
+  return {
+    ...(record_filter === undefined
+      ? { record_filter: null, filter: null }
+      : inBothForms({ record_filter })),
+    view: view?.name ?? null
+  };
 };
 
 const toApi = async (
@@ -58,7 +66,7 @@ const toApi = async (
             channel: row.channel_code,
             name: row.name,
             locale: row.locale,
-            selection: { ...row.selection, ready: row.selection.ready ?? false },
+            selection: inBothForms({ ...row.selection, ready: row.selection.ready ?? false }),
             targets: row.targets
           }
         : { kind: 'publication', publication_id: row.publication_id },
@@ -78,7 +86,7 @@ const toApi = async (
 const subjectFrom = async (
   { db, event }: Context,
   workspace: string,
-  subject: RecurringDefinition['subject']
+  subject: RecurringSubject
 ): Promise<RecurringSubjectDb> => {
   if (subject.kind === 'publication') {
     const row = await db.workspacePublications.getPublication(subject.publication_id);

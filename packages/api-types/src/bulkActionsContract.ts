@@ -1,7 +1,9 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
-import { entitySearchFilterShape } from './entitiesContract';
+import { entitySearchFilterSchema } from './entitiesContract';
+import { recordFilterInputSchema } from './recordFilter';
+import { FORMS_MESSAGE, formsAgree, inNewForm } from './recordFilterConversion';
 import { transferRunSchema } from './transfersContract';
 import { scopeSchema, unscoped } from './valuesContract';
 
@@ -24,11 +26,16 @@ export const bulkSelectionSchema = z
   .object({
     entity_type_id: z.string(),
     ids: z.array(z.string()).min(1).max(BULK_ACTION_MAX_RECORDS).optional(),
-    filter: z.object(entitySearchFilterShape).optional()
+    record_filter: recordFilterInputSchema.optional(),
+    filter: entitySearchFilterSchema.optional().meta({ deprecated: true })
   })
-  .refine(selection => (selection.ids === undefined) !== (selection.filter === undefined), {
-    message: 'Give either ids or filter'
-  });
+  .refine(
+    ({ ids, record_filter, filter }) =>
+      [ids, record_filter ?? filter].filter(given => given !== undefined).length === 1,
+    { message: 'Give one of ids, record_filter or filter' }
+  )
+  .refine(formsAgree(), { message: FORMS_MESSAGE })
+  .transform(inNewForm);
 
 const target = {
   attribute_id: z.string(),
@@ -273,6 +280,7 @@ export const bulkActionsContract = {
 };
 
 export type BulkSelection = z.infer<typeof bulkSelectionSchema>;
+export type BulkSelectionInput = z.input<typeof bulkSelectionSchema>;
 export type BulkAction = z.infer<typeof bulkActionSchema>;
 export type BulkActionInput = z.input<typeof bulkActionSchema>;
 export type BulkChangeRow = z.infer<typeof bulkChangeRowSchema>;

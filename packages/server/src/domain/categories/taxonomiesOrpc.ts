@@ -158,7 +158,10 @@ const productsIn = async (
   for (const type of await db.entities.listEntityTypes(workspace)) {
     const filter = await reachedSearch(db, access, workspace, {
       entity_type_id: type.id,
-      category_ids: [category.id]
+      record_filter: {
+        match: 'all',
+        conditions: [{ field: 'category', op: 'any_of', values: [category.id] }]
+      }
     });
     ids.push(...(await db.entities.searchEntityIds(workspace, filter)));
   }

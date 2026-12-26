@@ -364,6 +364,15 @@ it('withdraws what waits when there is nothing to publish any more', async () =>
   expect((await runsOf(made.id))[1]).toMatchObject({ status: 'replaced' });
 });
 
+it('fails when a condition is about something that has gone', async () => {
+  await post(`${base}/catalogs`, { code: 'season', label: 'Season' });
+  const conditions = [{ field: 'catalog', op: 'none_of', values: ['season'] }];
+  const record_filter = { match: 'all', conditions };
+  const made = await create({}, { selection: { entity_type_id: typeId, record_filter } });
+  expect((await call('DELETE', `${base}/catalogs/season`)).ok).toBe(true);
+  expect(await run(made.id)).toMatchObject({ status: 'failed', reason: 'broken_criteria' });
+});
+
 it('fails visibly when it cannot start, and keeps what waits', async () => {
   const view = await post(`${base}/saved-views`, {
     entity_type_id: typeId,
@@ -373,7 +382,11 @@ it('fails visibly when it cannot start, and keeps what waits', async () => {
     columns: null
   });
   const made = await create({}, { selection: { entity_type_id: typeId, view_id: view.id } });
-  expect(made.criteria).toEqual({ filter: {}, view: 'All' });
+  expect(made.criteria).toEqual({
+    record_filter: { match: 'all', conditions: [] },
+    filter: {},
+    view: 'All'
+  });
   await json(call('DELETE', `${base}/saved-views/${view.id}`));
   expect(await run(made.id)).toMatchObject({ status: 'failed', reason: 'view_unavailable' });
 

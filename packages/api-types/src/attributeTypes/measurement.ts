@@ -11,7 +11,7 @@ export const measurementType = defineAttributeType({
   label: 'Measurement',
   hint: 'Number with unit',
   configSchema: attributeConfigSchemas.measurement,
-  filter: 'range',
+  filterTests: ['equals', 'not_equals', 'range'],
   configChangeProblem: (current, next) =>
     next.family === current.family ? undefined : 'The unit family cannot be changed',
   validate: (raw, config, { rule }): Measurement => {

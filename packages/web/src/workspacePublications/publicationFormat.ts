@@ -1,5 +1,5 @@
 import type {
-  PublicationSelection,
+  PublicationSelectionInput,
   PublicationStatus,
   PublicationVersion
 } from '@hyllahq/api-types/workspacePublicationsContract';
@@ -65,12 +65,12 @@ export const applyStatusLabel = ({ apply }: PublicationVersion) =>
       }[apply.status]();
 
 /** Whether what is published are the records that match when a version is made. */
-export const isByCriteria = (selection: PublicationSelection) => selection.ids === undefined;
+export const isByCriteria = (selection: PublicationSelectionInput) => selection.ids === undefined;
 
 /** Whether records can be added to what is published of their type: both are lists of records. */
 export const canAddTo = (
-  selections: readonly PublicationSelection[],
-  chosen: PublicationSelection
+  selections: readonly PublicationSelectionInput[],
+  chosen: PublicationSelectionInput
 ) => {
   const current = selections.find(one => one.entity_type_id === chosen.entity_type_id);
   return current === undefined || (current.ids !== undefined && chosen.ids !== undefined);
@@ -78,10 +78,10 @@ export const canAddTo = (
 
 /** The selections with the chosen records added to, or in place of, those of their type. */
 export const withSelection = (
-  selections: readonly PublicationSelection[],
-  chosen: PublicationSelection,
+  selections: readonly PublicationSelectionInput[],
+  chosen: PublicationSelectionInput,
   mode: 'add' | 'replace'
-): PublicationSelection[] => {
+): PublicationSelectionInput[] => {
   const current = selections.find(one => one.entity_type_id === chosen.entity_type_id);
   const others = selections.filter(one => one !== current);
   if (mode === 'add' && current?.ids !== undefined && chosen.ids !== undefined) {

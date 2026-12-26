@@ -25,7 +25,7 @@ import { blockingCount, ReadinessPanel, warningCount } from './ReadinessPanel';
 import { readinessQuery } from './readinessQueries';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
-import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/entitiesContract';
+import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/recordBasics';
 import { Button } from '@hyllahq/components/Button';
 import {
   Menu,

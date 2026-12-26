@@ -71,6 +71,8 @@ export const sv: Translation<typeof en> = {
       'Den förra publiceringen väntar fortfarande på godkännande, och inget har ändrats sedan den skapades.',
     recurringReason_in_progress: 'Den förra körningen håller fortfarande på att publiceras.',
     recurringReason_view_unavailable: 'Den sparade vyn som följs är borta eller delas inte längre.',
+    recurringReason_broken_criteria:
+      'Ett villkor för urvalet gäller något som är borta eller inte kan användas.',
     recurringReason_not_scored: 'Kanalen poängsätts inte på det här språket.',
     recurringReason_not_ready: 'Kriterierna frågar efter poster som inte är redo.',
     recurringReason_too_many_matches: 'Kriterierna matchar för många poster. Begränsa dem.',

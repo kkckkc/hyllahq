@@ -7,7 +7,7 @@ import { isUiEditable } from '@hyllahq/api-types/attributeOwnership';
 import type {
   BulkActionInput,
   BulkChangeRow,
-  BulkSelection,
+  BulkSelectionInput,
   BulkSkipReason
 } from '@hyllahq/api-types/bulkActionsContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -73,7 +73,7 @@ const TABS: { type: Tab; label: string }[] = [
 
 export type BulkActionDialogProps = {
   entityTypeId: string;
-  selection: BulkSelection;
+  selection: BulkSelectionInput;
   /** What is selected, as the user reads it */
   selectionLabel: string;
   /** The locale and scope chosen in the header, which the action is run for; none: every one */

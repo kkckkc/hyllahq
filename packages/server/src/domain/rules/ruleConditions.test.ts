@@ -1,7 +1,8 @@
 import type { RuleCondition } from '@hyllahq/api-types/rulesContract';
 import { describe, expect, it } from 'vitest';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
-import { conditionHolds, isEmptyValue, mutuallyExclusive, sameValue } from './ruleConditions';
+import { isEmptyValue } from '@hyllahq/api-types/recordFilter';
+import { conditionHolds, mutuallyExclusive, sameValue } from './ruleConditions';
 
 const attribute = (id: string, type = 'text', config = {}) => ({ id, type, config }) as AttributeDb;
 const weight = attribute('weight', 'measurement', { family: 'weight', default_unit: 'kg' });

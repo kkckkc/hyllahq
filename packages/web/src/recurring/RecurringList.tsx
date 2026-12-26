@@ -12,13 +12,13 @@ const Records = ({ criteria, subject }: Pick<RecurringDefinition, 'criteria' | '
   if (subject.kind !== 'release') return null;
   const { entity_type_id, ids, view_id } = subject.selection;
   if (criteria === null) return <p>{t('recurring.selected', { count: ids?.length ?? 0 })}</p>;
-  if (criteria.filter === null) {
+  if (criteria.record_filter === null) {
     return <p className={styles.error}>{t('recurring.viewGone')}</p>;
   }
   return (
     <>
       <p>
-        <CriteriaSummary criteria={{ ...criteria.filter, entity_type_id }} />
+        <CriteriaSummary criteria={{ entity_type_id, record_filter: criteria.record_filter }} />
       </p>
       {view_id !== undefined && (
         <p className={styles.muted}>{t('recurring.follows', { view: criteria.view })}</p>

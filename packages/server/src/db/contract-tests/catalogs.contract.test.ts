@@ -1,3 +1,4 @@
+import { flatSearch } from './flatSearch';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseAdapter } from '../database';
@@ -246,20 +247,26 @@ for (const { driver, create, skip } of databases) {
         expect(listed.map(e => e.id)).toEqual([inCatalog]);
 
         const entity = (await db.entities.getEntity('default', inCatalog))!;
-        const searched = await db.entities.searchEntities('default', {
-          entity_type_id: entity.entity_type_id,
-          catalog: 'sweden',
-          limit: 10,
-          offset: 0
-        });
+        const searched = await db.entities.searchEntities(
+          'default',
+          flatSearch({
+            entity_type_id: entity.entity_type_id,
+            catalog: 'sweden',
+            limit: 10,
+            offset: 0
+          })
+        );
         expect(searched.total).toBe(1);
         expect(searched.items.map(item => item.entity.id)).toEqual([inCatalog]);
-        const none = await db.entities.searchEntities('default', {
-          entity_type_id: entity.entity_type_id,
-          catalog: 'norway',
-          limit: 10,
-          offset: 0
-        });
+        const none = await db.entities.searchEntities(
+          'default',
+          flatSearch({
+            entity_type_id: entity.entity_type_id,
+            catalog: 'norway',
+            limit: 10,
+            offset: 0
+          })
+        );
         expect(none.total).toBe(0);
 
         expect(await db.entities.deleteEntity('default', inCatalog)).toBe(true);

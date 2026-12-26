@@ -1,5 +1,5 @@
 import type { ContentSample } from '@hyllahq/api-types/aiContract';
-import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
+import type { BulkSelectionInput } from '@hyllahq/api-types/bulkActionsContract';
 import type { ContentKind } from '@hyllahq/api-types/channelsContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { DialogActions, DialogBody } from '@hyllahq/components/Dialog';
@@ -32,7 +32,7 @@ export const AiFillPanel = ({
   onClose
 }: {
   tabs: ReactNode;
-  selection: BulkSelection;
+  selection: BulkSelectionInput;
   /** The channel and locale chosen in the header, which are offered first */
   initialChannel?: string | undefined;
   initialLocale?: string | undefined;

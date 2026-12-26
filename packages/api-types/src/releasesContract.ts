@@ -4,48 +4,65 @@ import { access } from './accessMeta';
 import { BULK_ACTION_MAX_RECORDS } from './bulkActionsContract';
 import { deliveryFormatSchema, deliveryRejectionSchema } from './deliveriesContract';
 import { entitySearchFilterSchema } from './entitiesContract';
+import { recordFilterInputSchema, recordFilterSchema } from './recordFilter';
+import { FORMS_MESSAGE, formsAgree, inNewReleaseForm } from './recordFilterConversion';
 import { readinessIssueSchema } from './readinessContract';
 
 export const RELEASE_JOB_TYPE = 'release.capture';
 
+const criteriaDescription =
+  "Completeness and readiness are always those of the release's own channel and locale, and " +
+  'readiness can only ask for ready records, among conditions that must all hold. They are ' +
+  'checked again when the job runs';
+
+const releaseSelectionFields = z.object({
+  entity_type_id: z.string(),
+  ids: z.array(z.string()).min(1).max(BULK_ACTION_MAX_RECORDS).optional(),
+  record_filter: recordFilterInputSchema.optional().describe(criteriaDescription),
+  filter: entitySearchFilterSchema
+    .optional()
+    .describe(`Criteria from before record_filter. ${criteriaDescription}`)
+    .meta({ deprecated: true }),
+  view_id: z
+    .string()
+    .optional()
+    .describe(
+      'A saved view to take the criteria from as it is when the job runs. Not for API tokens'
+    ),
+  ready: z
+    .boolean()
+    .default(false)
+    .describe(
+      "With criteria: leaves out products with blocking issues in the release's channel and locale. A release with publication options always does"
+    )
+});
+
 /** What a release holds: the records named, or those that criteria match when its job runs. */
-export const releaseSelectionSchema = z
-  .object({
-    entity_type_id: z.string(),
-    ids: z.array(z.string()).min(1).max(BULK_ACTION_MAX_RECORDS).optional(),
-    filter: entitySearchFilterSchema
-      .optional()
-      .describe(
-        "Criteria as in the record search. Completeness and readiness are always those of the release's own channel and locale, and `readiness` can only ask for ready records, which are checked again when the job runs"
-      ),
-    view_id: z
-      .string()
-      .optional()
-      .describe(
-        'A saved view to take the criteria from as it is when the job runs. Not for API tokens'
-      ),
-    ready: z
-      .boolean()
-      .default(false)
-      .describe(
-        "With criteria: leaves out products with blocking issues in the release's channel and locale. A release with publication options always does"
-      )
-  })
+export const releaseSelectionSchema = releaseSelectionFields
   .refine(
-    ({ ids, filter, view_id }) =>
-      [ids, filter, view_id].filter(one => one !== undefined).length === 1,
-    { message: 'Give one of ids, filter or view_id' }
+    ({ ids, record_filter, filter, view_id }) =>
+      [ids, record_filter ?? filter, view_id].filter(one => one !== undefined).length === 1,
+    { message: 'Give one of ids, record_filter, filter or view_id' }
   )
   .refine(({ ids, ready }) => ids === undefined || !ready, {
     message: 'ready needs criteria, not ids'
-  });
+  })
+  .refine(formsAgree(inNewReleaseForm), { message: FORMS_MESSAGE })
+  .transform(inNewReleaseForm);
+export type ReleaseSelectionInput = z.input<typeof releaseSelectionSchema>;
 export type ReleaseSelection = Omit<z.infer<typeof releaseSelectionSchema>, 'ready'> & {
   ready?: boolean;
 };
 
+/** A selection as it is returned, with its criteria in both forms where the old one has words. */
+export const savedReleaseSelectionSchema = releaseSelectionFields.extend({
+  record_filter: recordFilterSchema.optional()
+});
+
 /** Why the criteria of a release cannot be used. */
 export const releaseCriteriaErrors = [
   'view_unavailable',
+  'broken_criteria',
   'not_scored',
   'not_ready',
   'no_matches',
@@ -64,9 +81,14 @@ export const releaseCriteriaSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('search'),
     entity_type_id: z.string(),
-    filter: entitySearchFilterSchema
+    record_filter: recordFilterSchema
       .nullable()
       .describe('The criteria; null when they are those of a saved view that is gone'),
+    filter: entitySearchFilterSchema
+      .nullable()
+      .optional()
+      .describe('The criteria in the old form; left out when it cannot say the same')
+      .meta({ deprecated: true }),
     ready: z.boolean(),
     view: z
       .object({ id: z.string(), name: z.string().nullable() })
@@ -297,7 +319,16 @@ export const releasesContract = {
           'How many records the criteria match now, before eligibility and readiness, and the criteria as a release would use them. Requires workspace-wide record access.'
       })
       .input(channelParams.extend({ locale, selection: releaseSelectionSchema }))
-      .output(z.object({ total: z.number().int(), filter: entitySearchFilterSchema })),
+      .output(
+        z.object({
+          total: z.number().int(),
+          record_filter: recordFilterSchema,
+          filter: entitySearchFilterSchema
+            .optional()
+            .describe('Left out when it cannot say the same')
+            .meta({ deprecated: true })
+        })
+      ),
     criteria: oc
       .meta(access({ capability: 'data.view' }))
       .route({

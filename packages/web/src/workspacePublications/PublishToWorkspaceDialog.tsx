@@ -1,7 +1,8 @@
+import { fromFlatFilter } from '@hyllahq/api-types/recordFilterConversion';
 import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
 import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
 import type {
-  PublicationSelection,
+  PublicationSelectionInput,
   WorkspacePublication
 } from '@hyllahq/api-types/workspacePublicationsContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -39,7 +40,7 @@ const MAX_RECORD_IDS = 1000;
 type Mode = 'add' | 'replace' | 'withdraw';
 
 /** How many records the selection would publish now, and what comes along with them. */
-const SelectionCounts = ({ selection }: { selection: PublicationSelection }) => {
+const SelectionCounts = ({ selection }: { selection: PublicationSelectionInput }) => {
   const workspace = useWorkspaceId();
   const preview = useQuery({
     queryKey: [...publicationsKey(workspace), 'preview-selection', selection],
@@ -129,7 +130,7 @@ export const PublishToWorkspaceDialog = ({
   const [withdraws, setWithdraws] = useState<boolean>();
   // Only a view that everybody can see is followed
   const followed = view?.visibility === 'workspace' ? view : undefined;
-  const selection: PublicationSelection =
+  const selection: PublicationSelectionInput =
     scope === 'selected' || filter === undefined
       ? { entity_type_id: entityTypeId, ids: [...ids] }
       : followed
@@ -230,10 +231,15 @@ export const PublishToWorkspaceDialog = ({
                   </Radio>
                 )}
               </RadioGroup>
-              {byCriteria && (
+              {byCriteria && filter !== undefined && (
                 <>
                   <p>
-                    <CriteriaSummary criteria={{ ...filter, entity_type_id: entityTypeId }} />
+                    <CriteriaSummary
+                      criteria={{
+                        entity_type_id: entityTypeId,
+                        record_filter: fromFlatFilter(filter).record_filter
+                      }}
+                    />
                   </p>
                   <p className={styles.muted}>
                     {followed
@@ -316,7 +322,7 @@ export const PublishToWorkspaceDialog = ({
                 </Field>
               </>
             )}
-            {byCriteria && (
+            {byCriteria && filter !== undefined && (
               <div>
                 <Checkbox checked={withdrawUnmatched} onCheckedChange={setWithdraws}>
                   {t('workspacePublications.withdrawUnmatched')}

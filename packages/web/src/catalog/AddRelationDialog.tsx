@@ -1,6 +1,6 @@
 import { useStructuralEdits } from '../changes/structuralEdits';
 import { t } from '../i18n/i18n';
-import { isSearchable } from '@hyllahq/api-types/entitiesContract';
+import { isSearchable } from '@hyllahq/api-types/recordBasics';
 import type { EntityRelation, RelationType } from '@hyllahq/api-types/relationsContract';
 import {
   Dialog,

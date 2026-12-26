@@ -1,15 +1,18 @@
-import type { CategoryCriteria, CategoryRule } from '@hyllahq/api-types/categoriesContract';
-import { MAX_ANY_CRITERIA } from '@hyllahq/api-types/categoriesContract';
-import { splitCriteria } from '@hyllahq/api-types/categoryRuleParts';
+import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import type { SmartCriteria } from '@hyllahq/api-types/categoriesContract';
+import { MAX_FILTER_CONDITIONS } from '@hyllahq/api-types/recordFilter';
 import {
+  type Asked,
   type ConditionField,
   type ConditionRow,
+  conditionOf,
   replaceRow,
+  rowAbout,
+  rowOf,
   withEmptyRow as addEmptyRow
 } from '../criteria/conditionRows';
-import { cleanRule } from './cleanRule';
 
-/** The rule of a smart category as it is edited: a row for each criterion. */
+/** The criteria of a smart category as they are edited: a row for each condition. */
 export type RuleDraft = {
   entityTypeId: string;
   appliesTo: 'records' | 'variants';
@@ -17,7 +20,7 @@ export type RuleDraft = {
   rows: ConditionRow[];
 };
 
-export const MAX_RULE_ROWS = MAX_ANY_CRITERIA;
+export const MAX_RULE_ROWS = MAX_FILTER_CONDITIONS;
 
 export const newRuleDraft = (entityTypeId: string): RuleDraft => ({
   entityTypeId,
@@ -26,96 +29,33 @@ export const newRuleDraft = (entityTypeId: string): RuleDraft => ({
   rows: []
 });
 
-const fieldOf = (criteria: CategoryCriteria): ConditionField | null => {
-  if (criteria.attribute_filters !== undefined) return 'attribute';
-  if (criteria.status !== undefined) return 'status';
-  if (criteria.family_ids !== undefined) return 'families';
-  if (criteria.catalog !== undefined) return 'catalog';
-  if (criteria.q !== undefined) return 'text';
-  if (criteria.channel !== undefined) return 'channel';
-  if (criteria.identifier_system !== undefined) return 'identifier';
-  if (criteria.outdated_locale !== undefined) return 'outdated';
-  if (criteria.completeness_channel !== undefined) return 'completeness';
-  if (criteria.signal_channel !== undefined) return 'signal';
-  // Such as a locale without attributes, which narrows nothing
-  return null;
-};
-
 export const draftOf = ({
   entity_type_id,
   applies_to,
-  any_of,
-  ...criteria
-}: CategoryRule): RuleDraft => ({
+  record_filter
+}: SmartCriteria): RuleDraft => ({
   entityTypeId: entity_type_id,
   appliesTo: applies_to ?? 'records',
-  match: any_of === undefined ? 'all' : 'any',
-  rows: (any_of ?? splitCriteria(criteria)).flatMap((one, key) => {
-    const field = fieldOf(one);
-    const attributeId = one.attribute_filters?.[0]?.attribute_id;
-    return field === null
-      ? []
-      : [{ key, field, ...(attributeId === undefined ? {} : { attributeId }), criteria: one }];
-  })
+  match: record_filter.match,
+  rows: record_filter.conditions.flatMap((condition, key) => rowOf(condition, key) ?? [])
 });
 
-/** What a row asks, or null while it is unfinished and asks nothing. */
-export const criterionOf = ({ criteria }: ConditionRow): CategoryCriteria | null =>
-  splitCriteria(cleanRule(criteria))[0] ?? null;
-
-/** The rows that ask something, each with what it asks. */
-export const finishedRows = (draft: RuleDraft) =>
+/** The rows that ask something, each with its condition. */
+export const finishedRows = (draft: RuleDraft, attributes: readonly Attribute[]) =>
   draft.rows.flatMap(row => {
-    const criterion = criterionOf(row);
-    return criterion === null ? [] : [{ row, criterion }];
+    const condition = conditionOf(row, attributes);
+    return condition === null ? [] : [{ row, condition }];
   });
 
-/** Criteria that must all match, as one search. */
-export const mergeCriteria = (criteria: readonly CategoryCriteria[]): CategoryCriteria => {
-  const attributes = criteria.flatMap(one => one.attribute_filters ?? []);
-  return {
-    ...Object.assign({}, ...criteria),
-    ...(attributes.length === 0 ? {} : { attribute_filters: attributes })
-  };
-};
-
-/** The rule the draft stands for; rows that are unfinished are left out. */
-export const ruleOf = (draft: RuleDraft): CategoryRule => {
-  const criteria = finishedRows(draft).map(one => one.criterion);
-  return {
-    entity_type_id: draft.entityTypeId,
-    ...(draft.appliesTo === 'variants' ? { applies_to: 'variants' as const } : {}),
-    ...(draft.match === 'any'
-      ? criteria.length === 0
-        ? {}
-        : { any_of: criteria }
-      : mergeCriteria(criteria))
-  };
-};
-
-/**
- * Whether all rows can be asked for together: a search has one of each criterion but attributes,
- * and reads all of those in one locale.
- */
-export const canMatchAll = ({ rows }: RuleDraft) => {
-  const others = rows.flatMap(({ field }) =>
-    field === null || field === 'attribute' ? [] : field
-  );
-  const locales = rows.filter(row => row.field === 'attribute').map(row => row.criteria.locale);
-  return new Set(others).size === others.length && new Set(locales).size <= 1;
-};
-
-/** Whether a row can be about this: where all must match, not what another row is about. */
-export const canAsk = (
-  draft: RuleDraft,
-  key: number,
-  field: ConditionField,
-  attributeId?: string
-) =>
-  draft.match === 'any' ||
-  !draft.rows.some(
-    row => row.key !== key && row.field === field && row.attributeId === attributeId
-  );
+/** The criteria the draft stands for; rows that are unfinished are left out. */
+export const criteriaOf = (draft: RuleDraft, attributes: readonly Attribute[]): SmartCriteria => ({
+  entity_type_id: draft.entityTypeId,
+  ...(draft.appliesTo === 'variants' ? { applies_to: 'variants' as const } : {}),
+  record_filter: {
+    match: draft.match,
+    conditions: finishedRows(draft, attributes).map(one => one.condition)
+  }
+});
 
 export const withEmptyRow = (draft: RuleDraft): RuleDraft => ({
   ...draft,
@@ -127,46 +67,26 @@ export const withField = (
   draft: RuleDraft,
   key: number,
   field: ConditionField,
-  attributeId?: string
-): RuleDraft => {
-  const locale =
-    field === 'attribute' && draft.match === 'all'
-      ? draft.rows.find(row => row.key !== key && row.field === 'attribute')?.criteria.locale
-      : undefined;
-  return {
-    ...draft,
-    rows: replaceRow(draft.rows, {
-      key,
-      field,
-      ...(attributeId === undefined ? {} : { attributeId }),
-      criteria: locale === undefined ? {} : { locale }
-    })
-  };
-};
+  attribute?: Attribute
+): RuleDraft => ({ ...draft, rows: replaceRow(draft.rows, rowAbout(key, field, attribute)) });
 
-/** Changes a row. Where all must match, the attributes are read in one locale. */
-export const withCriteria = (
+/** Changes a row. */
+export const withRow = (
   draft: RuleDraft,
   key: number,
-  change: Partial<CategoryCriteria>
-): RuleDraft => {
-  const attribute = draft.rows.find(row => row.key === key)?.field === 'attribute';
-  const shared = attribute && draft.match === 'all' && 'locale' in change;
-  return {
-    ...draft,
-    rows: draft.rows.map(row =>
-      row.key === key
-        ? { ...row, criteria: { ...row.criteria, ...change } }
-        : shared && row.field === 'attribute'
-          ? { ...row, criteria: { ...row.criteria, locale: change.locale } }
-          : row
-    )
-  };
-};
+  change: (row: ConditionRow) => ConditionRow
+): RuleDraft => ({
+  ...draft,
+  rows: draft.rows.map(row => (row.key === key ? change(row) : row))
+});
+
+/** Changes what a row asks. */
+export const withAsked = (draft: RuleDraft, key: number, change: Asked) =>
+  withRow(draft, key, row => ({ ...row, asked: { ...row.asked, ...change } }));
 
 /** Another record type has other families. */
 export const withEntityType = (draft: RuleDraft, entityTypeId: string): RuleDraft => ({
   ...draft,
   entityTypeId,
-  rows: draft.rows.filter(row => row.field !== 'families')
+  rows: draft.rows.filter(row => row.field !== 'family')
 });

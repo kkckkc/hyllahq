@@ -2,6 +2,8 @@ import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
 import { entitySearchFilterSchema } from './entitiesContract';
+import { recordFilterInputSchema } from './recordFilter';
+import { FORMS_MESSAGE, formsAgree, inNewForm } from './recordFilterConversion';
 
 export const TASK_MAX_PRODUCTS = 500;
 export const TASK_MAX_TITLE = 200;
@@ -14,11 +16,16 @@ const selection = z
   .object({
     entity_type_id: z.string(),
     ids: z.array(z.string()).min(1).max(TASK_MAX_PRODUCTS).optional(),
-    filter: entitySearchFilterSchema.optional()
+    record_filter: recordFilterInputSchema.optional(),
+    filter: entitySearchFilterSchema.optional().meta({ deprecated: true })
   })
-  .refine(({ ids, filter }) => (ids === undefined) !== (filter === undefined), {
-    message: 'Give either ids or filter'
-  });
+  .refine(
+    ({ ids, record_filter, filter }) =>
+      [ids, record_filter ?? filter].filter(given => given !== undefined).length === 1,
+    { message: 'Give one of ids, record_filter or filter' }
+  )
+  .refine(formsAgree(), { message: FORMS_MESSAGE })
+  .transform(inNewForm);
 
 const assignee = z.object({ kind: z.enum(['user', 'role']), id: z.string().min(1) });
 const namedAssignee = assignee.extend({ name: z.string().nullable() });
@@ -55,6 +62,7 @@ const detail = summary.extend({
 });
 
 export type TaskSelection = z.infer<typeof selection>;
+export type TaskSelectionInput = z.input<typeof selection>;
 export type TaskAssignee = z.infer<typeof assignee>;
 export type TaskAssigneeOption = z.infer<typeof namedAssignee>;
 export type TaskStatus = z.infer<typeof status>;

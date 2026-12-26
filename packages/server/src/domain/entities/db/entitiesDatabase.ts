@@ -1,13 +1,10 @@
 import type { TypeAssetRoles } from '@hyllahq/api-types/allowedAssetRoles';
-import type {
-  AttributeFilter,
-  EntityStatus,
-  FacetValue,
-  RecordReadiness
-} from '@hyllahq/api-types/entitiesContract';
+import type { FacetValue } from '@hyllahq/api-types/entitiesContract';
+import type { EntityStatus } from '@hyllahq/api-types/recordBasics';
+import type { Condition } from '@hyllahq/api-types/recordFilter';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
 import type { IdentifierType, PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
-import type { ListingStatus, SignalKind } from '@hyllahq/api-types/signalsContract';
+import type { SignalKind } from '@hyllahq/api-types/signalsContract';
 
 export type EntityTypeDb = {
   id: string;
@@ -86,6 +83,8 @@ export type EntityFilter = {
   root_catalog?: string;
   /** Only entities effectively in one of these catalogs. */
   in_catalogs?: readonly string[];
+  /** Only entities effectively in one catalog of each of these lists. */
+  within_catalogs?: readonly (readonly string[])[];
   /** Only the roots this search matches, and every variant below them. */
   matching_roots?: EntityMatchFilter;
   /** Only the named roots and their variants. */
@@ -102,63 +101,53 @@ export type ValueReachFilter = {
   attributes?: readonly string[];
 };
 
+/** What the search index holds of a whole value: its keys, or its number. */
+export type IndexedValue = { keys: readonly string[]; number: number | null; list: boolean };
+
+/** A condition the search can look up: whole values as they are indexed, and nothing that is gone. */
+export type SearchCondition =
+  | Exclude<Condition, { op: 'equals' | 'not_equals' }>
+  | {
+      field: 'attribute';
+      op: 'equals' | 'not_equals';
+      attribute_id: string;
+      locale?: string | undefined;
+      channel?: string | undefined;
+      indexed: IndexedValue;
+    }
+  /** Holds for no record. */
+  | { field: 'never' };
+
+export type SearchAttributeCondition = Extract<SearchCondition, { field: 'attribute' }>;
+
+export type SearchFilter = { match: 'all' | 'any'; conditions: readonly SearchCondition[] };
+
 export type EntityMatchFilter = {
   entity_type_id: string;
   /**
    * What is matched: records at the top of their tree, also when left out, or `variant` for those
    * at the lowest level, by what they hold or inherit. Categories and facets of attributes are
-   * only about roots.
+   * only about roots, so a condition on categories holds for no variant.
    */
   level?: 'root' | 'variant';
-  /** Only entities that match at least one of these, each held to the same reach. */
-  any_of?: readonly EntityCriteria[];
+  /** What must hold of the records. */
+  filter?: SearchFilter;
   /** Only these records. */
   ids?: readonly string[];
-  /** Matches the id, external identifiers and active text values, ignoring case. */
-  q?: string;
-  status?: EntityStatus;
-  /** Only entities in one of these families. */
-  family_ids?: readonly string[];
-  /** Only entities in this catalog. */
-  catalog?: string;
   /** Only entities that are in one of these catalogs. */
   in_catalogs?: readonly string[];
-  /** Only entities that, or whose variants, are in one of these categories or one below them. */
-  category_ids?: readonly string[];
-  /** Only entities that, with their variants, are in no category of this tree. */
-  uncategorized_tree?: string;
-  /** Only entities that, or whose variants, have an external identifier in this system. */
-  identifier_system?: string;
-  /**
-   * Only entities in the channel's catalog; also the channel `attribute_filters` read, with the
-   * values for its catalog where it has none of its own.
-   */
-  channel?: string;
-  /** The locale `attribute_filters` read localised values in. */
+  /** The locale titles are read in first, and facets count localised values in. */
   locale?: string;
-  /** Each must be matched by a value the entity or a variant below it holds. */
-  attribute_filters?: readonly AttributeFilter[];
-  /** Only entities, or variants below them, with a translation into this locale that is outdated. */
-  outdated_locale?: string;
-  /** With `completeness_locale`: scores each record, and keeps those within the limits. */
+  /** With `completeness_locale`: scores each record. */
   completeness_channel?: string;
   completeness_locale?: string;
-  completeness_max?: number;
-  completeness_min?: number;
-  /** With both of the following: keeps the records the job server last found so. */
-  readiness?: RecordReadiness;
-  readiness_channel?: string;
-  readiness_locale?: string;
   /**
-   * With `signal_kind`: matches on the latest signal of the channel (and `signal_locale`) of the
-   * entity or a variant below it, and `signal_sort` orders by the worst of them.
+   * With `signal_kind`: gives the worst latest signal of the channel (and `signal_locale`) of the
+   * entity and the variants below it, and `signal_sort` orders by it.
    */
   signal_channel?: string;
   signal_kind?: SignalKind;
   signal_locale?: string;
-  signal_statuses?: readonly ListingStatus[];
-  signal_min?: number;
-  signal_max?: number;
   signal_sort?: 'asc' | 'desc';
   /** The locales signals may be read at, besides those about the whole channel; all when left out. */
   signal_reach?: readonly string[];
@@ -168,25 +157,6 @@ export type EntityMatchFilter = {
    */
   value_reach?: readonly ValueReachFilter[];
 };
-
-/** What is asked of an entity, besides its type and level and what the user may see. */
-export type EntityCriteria = Omit<
-  EntityMatchFilter,
-  'entity_type_id' | 'level' | 'any_of' | 'in_catalogs' | 'signal_reach' | 'value_reach'
->;
-
-/** One of the `any_of` as a search of its own: of the same entities, held to the same reach. */
-export const alternativeOf = (
-  { entity_type_id, level, in_catalogs, signal_reach, value_reach }: EntityMatchFilter,
-  criteria: EntityCriteria
-): EntityMatchFilter => ({
-  ...criteria,
-  entity_type_id,
-  level,
-  in_catalogs,
-  signal_reach,
-  value_reach
-});
 
 export type EntitySearchFilter = EntityMatchFilter & {
   limit: number;
@@ -232,17 +202,80 @@ export type QuickSearchRow = {
   };
 };
 
-/** The filter a facet is counted with: every one but its own. */
-export const withoutFacet = (filter: EntityMatchFilter, facetId: string): EntityMatchFilter => {
-  if (facetId === 'status') return { ...filter, status: undefined };
-  if (facetId === 'family') return { ...filter, family_ids: undefined };
-  if (facetId === 'category') {
-    return { ...filter, category_ids: undefined, uncategorized_tree: undefined };
-  }
+/** Whether a condition is what a facet narrows by. */
+const isOfFacet = (condition: SearchCondition, facetId: string) =>
+  facetId === 'category'
+    ? condition.field === 'category' || condition.field === 'uncategorized'
+    : facetId === 'status' || facetId === 'family'
+      ? condition.field === facetId
+      : condition.field === 'attribute' && condition.attribute_id === facetId;
+
+/**
+ * The filter a facet is counted with: every condition but its own. Where any condition will do
+ * there is nothing to leave out, as each lets records in instead of keeping them out.
+ */
+export const withoutFacet = (filter: EntityMatchFilter, facetId: string): EntityMatchFilter =>
+  filter.filter?.match === 'all'
+    ? {
+        ...filter,
+        filter: {
+          match: 'all',
+          conditions: filter.filter.conditions.filter(one => !isOfFacet(one, facetId))
+        }
+      }
+    : filter;
+
+/** What a record of a tree must be in for what it holds to count. */
+export type Membership = {
+  in_catalogs?: readonly string[] | undefined;
+  /** One of each of these lists. */
+  catalogs?: readonly (readonly string[])[];
+  /** The catalog of each of these channels. */
+  channels?: readonly string[];
+};
+
+/**
+ * Where all conditions must hold, those on a catalog or channel are also about the variants: what a
+ * variant outside them holds does not count for the other conditions.
+ */
+export const membershipOf = ({ in_catalogs, filter }: EntityMatchFilter): Membership => {
+  const conditions = filter?.match === 'all' ? filter.conditions : [];
   return {
-    ...filter,
-    attribute_filters: filter.attribute_filters?.filter(one => one.attribute_id !== facetId)
+    in_catalogs,
+    catalogs: conditions.flatMap(one =>
+      one.field === 'catalog' && one.op === 'any_of' ? [one.values] : []
+    ),
+    channels: conditions.flatMap(one => (one.field === 'channel' ? [one.channel] : []))
   };
+};
+
+/** The locale and channel facets of attributes count values in. */
+export const facetPlace = (filter: EntityMatchFilter) => {
+  const channels = new Set(membershipOf(filter).channels);
+  return { locale: filter.locale, channel: channels.size === 1 ? [...channels][0] : undefined };
+};
+
+/** The locale and channel a value is read in; any when left out. */
+export type ReadPlace = { locale?: string | undefined; channel?: string | undefined };
+
+/**
+ * How many values of an attribute the reader can see: the catalogs that let them see it on a
+ * record, `all` for every record, or none. For what is about not having a value, which must not
+ * be said of a value that cannot be read.
+ */
+export const readableIn = (
+  { value_reach }: Pick<EntityMatchFilter, 'value_reach'>,
+  { attribute_id, locale }: { attribute_id: string; locale?: string | undefined }
+): 'all' | readonly string[] => {
+  if (value_reach === undefined) return 'all';
+  const covering = value_reach.filter(
+    grant =>
+      (grant.attributes?.includes(attribute_id) ?? true) &&
+      (locale === undefined || (grant.locales?.includes(locale) ?? true))
+  );
+  return covering.some(grant => grant.catalogs === undefined)
+    ? 'all'
+    : [...new Set(covering.flatMap(grant => grant.catalogs ?? []))];
 };
 
 /**
@@ -408,8 +441,7 @@ export type EntitiesDatabase = {
    */
   countVariantsInCategories(
     workspaceId: string,
-    filter: Required<Pick<EntityMatchFilter, 'category_ids'>> &
-      Pick<EntityMatchFilter, 'in_catalogs'>
+    filter: { category_ids: readonly string[] } & Pick<EntityMatchFilter, 'in_catalogs'>
   ): Promise<number>;
   /** The ids of every root entity, or those of the asked level, the search matches, in id order. */
   searchEntityIds(workspaceId: string, filter: EntityMatchFilter): Promise<string[]>;

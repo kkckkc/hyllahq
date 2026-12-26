@@ -12,19 +12,19 @@ A type has three parts. Only the first is required of every type.
 `AttributeTypeDefinition` in `packages/api-types/src/attributeTypes/definition.ts`. The server and
 the web app both use it, so it must run in both. The core types are the files next to it.
 
-| Member                                            | What it does                                                                                                                                                            |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `code`, `label`, `hint`                           | Identity, and what an admin sees when choosing a type                                                                                                                   |
-| `configSchema`                                    | A zod schema of the settings of an attribute of the type                                                                                                                |
-| `configChangeProblem(current, next)`              | Why the settings cannot change like this without reinterpreting stored values                                                                                           |
-| `validate(raw, config, context)`                  | The validator. Throws `AttributeValueError` (`fail`) for what is not a value of the type, and reports rules the settings may downgrade to a warning with `context.rule` |
-| `normalise(value, config)`                        | The normaliser: the canonical JSON                                                                                                                                      |
-| `number(value, config)`                           | The number to filter and sort on                                                                                                                                        |
-| `searchEntries(value, number)`                    | What search and filters find the value by; strings, booleans, lists and numbers by default                                                                              |
-| `toCell(value, config)`, `fromCell(cell, config)` | CSV export and import. `fromCell` throws `CellError`, and must read what `toCell` writes                                                                                |
-| `display(value, config)`                          | Short text for lists of records, or null                                                                                                                                |
-| `forChannel(value, channel)`                      | The value as a channel is sent it                                                                                                                                       |
-| `filter`                                          | `choice` (counted values) or `range`, when records can be filtered on the type                                                                                          |
+| Member                                            | What it does                                                                                                                                                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `code`, `label`, `hint`                           | Identity, and what an admin sees when choosing a type                                                                                                                                       |
+| `configSchema`                                    | A zod schema of the settings of an attribute of the type                                                                                                                                    |
+| `configChangeProblem(current, next)`              | Why the settings cannot change like this without reinterpreting stored values                                                                                                               |
+| `validate(raw, config, context)`                  | The validator. Throws `AttributeValueError` (`fail`) for what is not a value of the type, and reports rules the settings may downgrade to a warning with `context.rule`                     |
+| `normalise(value, config)`                        | The normaliser: the canonical JSON                                                                                                                                                          |
+| `number(value, config)`                           | The number to filter and sort on                                                                                                                                                            |
+| `searchEntries(value, number)`                    | What search and filters find the value by; strings, booleans, lists and numbers by default                                                                                                  |
+| `toCell(value, config)`, `fromCell(cell, config)` | CSV export and import. `fromCell` throws `CellError`, and must read what `toCell` writes                                                                                                    |
+| `display(value, config)`                          | Short text for lists of records, or null                                                                                                                                                    |
+| `forChannel(value, channel)`                      | The value as a channel is sent it                                                                                                                                                           |
+| `filterTests`                                     | The tests filters offer beside being empty or not: `any_of`, `none_of`, `equals`, `not_equals`, `range`. With `any_of` it is a facet with counted values, else with `range` one with limits |
 
 The storage codec is `normalise` together with `number` and `searchEntries`: the canonical JSON is
 what is stored and what the API returns, so there is no separate decoding step. A change to that
@@ -77,7 +77,7 @@ export const carbonFootprintType = defineAttributeType({
   label: 'Carbon footprint',
   hint: 'CO2e and method',
   configSchema: z.object({ max_kg: z.number().positive().optional() }),
-  filter: 'range',
+  filterTests: ['range'],
   validate: (raw, { max_kg }, { rule }) => {
     const { kg, method } = (raw ?? {}) as Partial<Footprint>;
     if (typeof kg !== 'number' || !Number.isFinite(kg) || typeof method !== 'string') {

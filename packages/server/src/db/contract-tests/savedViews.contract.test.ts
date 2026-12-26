@@ -57,7 +57,14 @@ for (const { driver, create, skip } of databases) {
       entity_type_id: typeId,
       name: 'Drafts',
       visibility: 'private',
-      query: { status: 'draft', completeness_channel: 'web', completeness_locale: '' },
+      record_filter: {
+        match: 'any',
+        conditions: [
+          { field: 'status', op: 'any_of', values: ['draft'] },
+          { field: 'attribute', attribute_id: 'a', op: 'equals', value: 3 }
+        ]
+      },
+      list_options: { completeness_channel: 'web', completeness_locale: '' },
       columns: ['b', 'a'],
       created_at: at(1),
       updated_at: at(1),
@@ -73,7 +80,7 @@ for (const { driver, create, skip } of databases) {
 
       expect(await db.savedViews.listViews('default', anna)).toEqual([shared, own]);
       expect(await db.savedViews.listViews('default', anna, 'other')).toEqual([]);
-      const renamed = { ...own, name: 'Open', query: {}, columns: [], updated_at: at(2) };
+      const renamed = { ...own, name: 'Open', list_options: {}, columns: [], updated_at: at(2) };
       expect(await db.savedViews.updateView(renamed)).toBe(true);
       expect(await db.savedViews.getView('default', own.id)).toEqual(renamed);
     });

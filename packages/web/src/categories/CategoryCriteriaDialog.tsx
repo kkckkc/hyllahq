@@ -9,6 +9,7 @@ import {
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
+import { attributesQuery } from '../attributes/attributeQueries';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
@@ -16,7 +17,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './CategoryDialog.module.css';
 import { CategoryDialogHeader, FormError } from './CategoryDialogParts';
 import { type Kind, KindPicker } from './KindPicker';
-import { draftOf, newRuleDraft, type RuleDraft, ruleOf } from './ruleDraft';
+import { criteriaOf, draftOf, newRuleDraft, type RuleDraft } from './ruleDraft';
 import { RuleEditor } from './RuleEditor';
 import { RuleMatches } from './RuleMatches';
 import { useSave } from './useCategorySave';
@@ -31,15 +32,21 @@ export const CategoryCriteriaDialog = ({
 }) => {
   const workspace = useWorkspaceId();
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
-  const [kind, setKind] = useState<Kind>(category.rule === null ? 'manual' : 'smart');
+  const attributes = useQuery(attributesQuery(workspace)).data ?? [];
+  const [kind, setKind] = useState<Kind>(category.criteria === null ? 'manual' : 'smart');
   const [changed, setDraft] = useState<RuleDraft | null>(
-    category.rule ? draftOf(category.rule) : null
+    category.criteria && draftOf(category.criteria)
   );
   const draft = changed ?? newRuleDraft(types.find(type => type.can_be_categorized)?.id ?? '');
   const smart = kind === 'smart';
 
   const { save, error } = useSave(
-    () => api.categories.update({ workspace, id: category.id, rule: smart ? ruleOf(draft) : null }),
+    () =>
+      api.categories.update({
+        workspace,
+        id: category.id,
+        criteria: smart ? criteriaOf(draft, attributes) : null
+      }),
     onClose
   );
 

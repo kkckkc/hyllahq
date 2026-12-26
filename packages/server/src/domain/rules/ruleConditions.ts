@@ -1,16 +1,10 @@
 import { type MeasurementFamily, normalizeMeasurement } from '@hyllahq/api-types/measurementUnits';
+import { isEmptyValue } from '@hyllahq/api-types/recordFilter';
 import type { RuleCondition } from '@hyllahq/api-types/rulesContract';
 import { isDeepStrictEqual } from 'node:util';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 
 type Compared = Pick<AttributeDb, 'type' | 'config'>;
-
-/** Whether a record has nothing at an attribute. False and 0 are values. */
-export const isEmptyValue = (value: unknown) =>
-  value === undefined ||
-  value === null ||
-  value === '' ||
-  (Array.isArray(value) && value.length === 0);
 
 /** The value in a form that is the same for values that mean the same. */
 const comparable = (value: unknown, { type, config }: Compared): unknown => {

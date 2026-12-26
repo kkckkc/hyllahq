@@ -91,6 +91,23 @@ describe('generateOpenApiSpec', () => {
   });
 });
 
+describe('record filters', () => {
+  it('are described once, and mark the parameters they replace', async () => {
+    const spec = await generateOpenApiSpec();
+    const { schemas } = spec['components'] as { schemas: Record<string, unknown> };
+    expect(Object.keys(schemas)).toEqual(['RecordFilter', 'RecordFilterInput']);
+    const deprecatedOf = (id: string) =>
+      Object.values(spec.paths ?? {})
+        .flatMap(methods => Object.values(methods))
+        .find(operation => operation.operationId === id)!
+        .parameters!.flatMap(({ name, deprecated }) => (deprecated ? [name] : []));
+    expect(deprecatedOf('entities.search')).toEqual(expect.arrayContaining(['q', 'status']));
+    expect(deprecatedOf('entities.search')).not.toContain('locale');
+    expect(deprecatedOf('records.list')).toContain('q');
+    expect(deprecatedOf('records.list')).not.toContain('status');
+  });
+});
+
 describe('describeAccess', () => {
   it('says who may call a procedure', () => {
     expect(describeAccess('public')).toBe('Access: anyone.');

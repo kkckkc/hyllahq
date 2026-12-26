@@ -22,6 +22,12 @@ export type ValidateContext = {
   rule: (message: string | null) => void;
 };
 
+/**
+ * A test of a value: `any_of` and `none_of` look at the keys of `searchEntries`, `range` at the key
+ * or `number`, and `equals` and `not_equals` at the whole value.
+ */
+export type FilterTest = 'any_of' | 'none_of' | 'equals' | 'not_equals' | 'range';
+
 /** What filters, facets and free-text search find a value by. */
 export type SearchEntry = { key: string | null; text: string | null };
 
@@ -64,8 +70,11 @@ export type AttributeTypeDefinition<Config = unknown, Valid = unknown> = {
   prose?(value: unknown, config: Config): string | null;
   /** The value as a channel is sent it */
   forChannel?(value: unknown, channel: ExportChannel): unknown;
-  /** How records are filtered on the type, if they can be */
-  filter?: 'choice' | 'range';
+  /**
+   * How values can be tested in a filter, besides being empty or not, which every type can. `any_of`
+   * also makes a facet of counted values, and `range` one with bounds.
+   */
+  filterTests?: readonly FilterTest[];
 };
 
 export const defineAttributeType = <Config, Valid>(

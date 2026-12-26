@@ -8,6 +8,7 @@ export const textType = defineAttributeType({
   label: 'Text',
   hint: 'One line',
   configSchema: attributeConfigSchemas.text,
+  filterTests: ['equals', 'not_equals'],
   validate: (raw, config, { rule }) => {
     const value = parseText(raw);
     const { min_length, max_length, pattern, pattern_message, format } = config;

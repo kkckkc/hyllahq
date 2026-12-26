@@ -1,8 +1,11 @@
 import type { AccessMeta, AccessSpec } from '@hyllahq/api-types/accessMeta';
 import { protectedContract, publicContract } from '@hyllahq/api-types/contract';
+import { entitySearchFilterShape, listOptionKeys } from '@hyllahq/api-types/entitiesContract';
+import { recordFilterInputSchema, recordFilterSchema } from '@hyllahq/api-types/recordFilter';
 import { OpenAPIGenerator } from '@orpc/openapi';
 import { ZodToJsonSchemaConverter } from '@orpc/zod/zod4';
 import { defineHandler } from 'h3';
+import { z } from 'zod';
 import { API_PREFIX } from './orpcHandler';
 
 /** What the spec documents: every procedure but the development ones. */
@@ -11,9 +14,17 @@ const documented = { ...publicContract, ...protectedContract };
 type Operation = {
   operationId?: string;
   description?: string;
+  parameters?: { name: string; deprecated?: boolean }[];
   security?: unknown[];
 };
 type Spec = { paths?: Record<string, Record<string, Operation>> };
+
+/** The parameters of a search that a record filter replaces. */
+const replaced = new Set(
+  Object.keys(entitySearchFilterShape).filter(
+    name => !(listOptionKeys as readonly string[]).includes(name)
+  )
+);
 
 /** The access rule of each procedure, by its operation id (the path of the procedure, dotted). */
 const accessByOperation = () => {
@@ -49,7 +60,20 @@ export const describeAccess = (spec: AccessSpec | undefined) => {
  */
 export const generateOpenApiSpec = async () => {
   const generator = new OpenAPIGenerator({
-    schemaConverters: [new ZodToJsonSchemaConverter()]
+    schemaConverters: [
+      new ZodToJsonSchemaConverter({
+        interceptors: [
+          options => {
+            const [required, json] = options.next();
+            const deprecated = z.globalRegistry.get(options.schema)?.deprecated === true;
+            return [
+              required,
+              deprecated && typeof json === 'object' ? { ...json, deprecated } : json
+            ];
+          }
+        ]
+      })
+    ]
   });
   const spec = (await generator.generate(documented, {
     info: {
@@ -60,6 +84,11 @@ export const generateOpenApiSpec = async () => {
         'for the conventions.'
     },
     servers: [{ url: API_PREFIX }],
+    // Written once instead of wherever records are selected
+    commonSchemas: {
+      RecordFilter: { schema: recordFilterSchema },
+      RecordFilterInput: { schema: recordFilterInputSchema }
+    },
     components: {
       securitySchemes: {
         bearer: {
@@ -78,6 +107,18 @@ export const generateOpenApiSpec = async () => {
       const rule = rules.get(operation.operationId ?? '');
       if (rule === 'public') operation.security = [];
       const access = describeAccess(rule);
+      const { parameters = [] } = operation;
+      if (parameters.some(({ name }) => name === 'record_filter')) {
+        // The list of records also has some of them as filters on each record itself
+        const own = parameters.some(({ name }) => name === 'root_matches')
+          ? ['status', 'family_ids', 'catalog']
+          : [];
+        for (const parameter of parameters) {
+          if (replaced.has(parameter.name) && !own.includes(parameter.name)) {
+            parameter.deprecated = true;
+          }
+        }
+      }
       operation.description =
         operation.description === undefined ? access : `${operation.description}\n\n${access}`;
     }

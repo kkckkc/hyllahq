@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { ConditionRow } from '../criteria/conditionRows';
 import { draftOf, emptyDraft, ruleOf, withAttribute } from './ruleDraft';
 
-const newRow: ConditionRow = { key: 0, field: null, criteria: {} };
+const newRow: ConditionRow = { key: 0, field: null, asked: {} };
 
 const attribute = (id: string, extra: Partial<Attribute> = {}) =>
   ({

@@ -1,7 +1,9 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
-import { entitySearchFilterSchema } from './entitiesContract';
+import { entitySearchFilterSchema, listOptionsSchema } from './entitiesContract';
+import { viewFormsAgree } from './recordFilterConversion';
+import { recordFilterInputSchema, recordFilterSchema } from './recordFilter';
 
 /** The most attribute columns a view keeps. */
 export const SAVED_VIEW_MAX_COLUMNS = 50;
@@ -26,7 +28,10 @@ const querySchema = entitySearchFilterSchema
       .optional()
       .describe('99 keeps only incomplete records, which is all a view can ask of completeness')
   })
-  .describe('What narrows the list, as in the record search');
+  .describe('What narrows the list, from before record_filter; it holds the list options too')
+  .meta({ deprecated: true });
+
+const oneForm = { message: 'query asks something else than record_filter and list_options' };
 
 export const savedViewSchema = z.object({
   id: z.string(),
@@ -34,7 +39,13 @@ export const savedViewSchema = z.object({
   entity_type_id: z.string(),
   visibility: savedViewVisibilitySchema,
   // A view saved before searches had a minimum length may hold a shorter one
-  query: querySchema.extend({ q: z.string().optional() }),
+  record_filter: recordFilterSchema,
+  list_options: listOptionsSchema,
+  query: querySchema
+    .extend({ q: z.string().optional() })
+    .optional()
+    .describe('The filter in the old form; left out when it cannot say the same')
+    .meta({ deprecated: true }),
   columns: columnsSchema,
   owned: z.boolean().describe('Whether the caller made it'),
   owner_name: z.string(),
@@ -71,25 +82,36 @@ export const savedViewsContract = {
       .meta(forPerson)
       .route({ method: 'POST', path: '/workspaces/{workspace}/saved-views', successStatus: 201 })
       .input(
-        workspaceParam.extend({
-          name: nameSchema,
-          entity_type_id: z.string(),
-          visibility: savedViewVisibilitySchema.default('private'),
-          query: querySchema,
-          columns: columnsSchema.default(null)
-        })
+        workspaceParam
+          .extend({
+            name: nameSchema,
+            entity_type_id: z.string(),
+            visibility: savedViewVisibilitySchema.default('private'),
+            record_filter: recordFilterInputSchema.optional(),
+            list_options: listOptionsSchema.optional(),
+            query: querySchema.optional(),
+            columns: columnsSchema.default(null)
+          })
+          .refine(viewFormsAgree, oneForm)
+          .refine(given => given.query !== undefined || given.record_filter !== undefined, {
+            message: 'Give a record_filter'
+          })
       )
       .output(savedViewSchema),
     update: oc
       .meta(forPerson)
       .route({ method: 'PATCH', path: viewPath, description: 'Only the owner can change a view' })
       .input(
-        viewParams.extend({
-          name: nameSchema.optional(),
-          visibility: savedViewVisibilitySchema.optional(),
-          query: querySchema.optional(),
-          columns: columnsSchema.optional()
-        })
+        viewParams
+          .extend({
+            name: nameSchema.optional(),
+            visibility: savedViewVisibilitySchema.optional(),
+            record_filter: recordFilterInputSchema.optional(),
+            list_options: listOptionsSchema.optional(),
+            query: querySchema.optional(),
+            columns: columnsSchema.optional()
+          })
+          .refine(viewFormsAgree, oneForm)
       )
       .output(savedViewSchema),
     delete: oc

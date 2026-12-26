@@ -8,6 +8,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
+import { CriteriaProblems } from './CriteriaProblems';
 import { CategoryDialog } from './CategoryDialog';
 import { CriteriaSummary } from '../criteria/CriteriaSummary';
 import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
@@ -130,7 +131,7 @@ export const CategoryPage = ({
                 </MenuTrigger>
                 <MenuContent align="end">
                   <MenuItem onClick={() => setDialog({ kind: 'criteria' })}>
-                    {category.rule ? t('categories.editCriteria') : t('categories.makeSmart')}
+                    {category.criteria ? t('categories.editCriteria') : t('categories.makeSmart')}
                   </MenuItem>
                   <MenuItem onClick={() => setDialog({ kind: 'addChild' })}>
                     {t('categories.addChild')}
@@ -151,16 +152,17 @@ export const CategoryPage = ({
           )}
         </div>
       </header>
-      {category.rule && (
+      {category.criteria && (
         <p className={styles.muted}>
-          <strong>{t('categories.byRule')}</strong>: <CriteriaSummary criteria={category.rule} />.{' '}
-          {t('categories.byRuleHint')}
+          <strong>{t('categories.byRule')}</strong>:{' '}
+          <CriteriaSummary criteria={category.criteria} />. {t('categories.byRuleHint')}
         </p>
       )}
+      {category.criteria && <CriteriaProblems categoryId={category.id} />}
       <CategoryStats key={`stats-${category.id}`} categoryId={category.id} />
       <ChannelMappingsCard key={category.id} categoryId={category.id} />
       <MappedFrom key={`mapped-${category.id}`} categoryId={category.id} />
-      {category.rule === null ? (
+      {category.criteria === null ? (
         <CategoryProducts key={`products-${category.id}`} category={category} />
       ) : (
         <SmartCategoryProducts key={`products-${category.id}`} category={category} />

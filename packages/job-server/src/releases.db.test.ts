@@ -1374,6 +1374,22 @@ it('says why criteria cannot be used, and checks again once they can', async () 
   });
 });
 
+it('fails when a condition is about something that has gone', async () => {
+  await post(`${base}/catalogs`, { code: 'season', label: 'Season' });
+  const release = await releaseMatching({
+    record_filter: {
+      match: 'all',
+      conditions: [{ field: 'catalog', op: 'none_of', values: ['season'] }]
+    }
+  });
+  expect((await call('DELETE', `${base}/catalogs/season`)).ok).toBe(true);
+  await runJobs();
+  expect(await releaseOf(release.id)).toMatchObject({
+    status: 'failed',
+    error: expect.stringContaining('refer to something that is gone')
+  });
+});
+
 it("does not follow another member's private view", async () => {
   const view = await saveView({});
   const release = await releaseMatching({ view_id: view.id });
@@ -1410,8 +1426,24 @@ it("scores completeness for the release's own channel and locale", async () => {
     });
   expect(await json(preview('en'))).toEqual({
     total: 1,
+    record_filter: {
+      match: 'all',
+      conditions: [
+        { field: 'status', op: 'any_of', values: ['active'] },
+        { field: 'completeness', channel: 'web', locale: 'en', min: 100 }
+      ]
+    },
     filter: { ...elsewhere, completeness_locale: 'en' }
   });
+  // The channel and locale can be left out, as they are always those of the release
+  expect(
+    await json(
+      call('POST', `${channel}/releases/criteria-preview`, {
+        locale: 'sv',
+        selection: { entity_type_id: typeId, filter: limit }
+      })
+    )
+  ).toMatchObject({ total: 0 });
   expect(await json(preview('sv'))).toMatchObject({ total: 0 });
   // Nothing is scored without a locale here, where every record would pass as complete
   expect((await preview('')).status).toBe(400);
@@ -1460,7 +1492,7 @@ it('checks each record again when its criteria ask for ready ones', async () => 
         selection: { entity_type_id: typeId, filter: elsewhere }
       })
     )
-  ).toEqual({ total: 1, filter: used });
+  ).toMatchObject({ total: 1, filter: used });
   const view = await saveView(elsewhere);
   for (const criteria of [{ filter: elsewhere }, { view_id: view.id }]) {
     const release = await releaseMatching(criteria);
@@ -1487,7 +1519,7 @@ it('refuses criteria that ask for records that are not ready', async () => {
     selection: { entity_type_id: typeId, filter }
   });
   expect(response.status).toBe(400);
-  expect(await response.text()).toContain('not ready');
+  expect(await response.text()).toContain('only holds ready records');
 });
 
 it('shows a release made from a selection with its ids', async () => {

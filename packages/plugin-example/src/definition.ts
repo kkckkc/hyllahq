@@ -14,7 +14,7 @@ export const dimensionsType = defineAttributeType({
   label: 'Dimensions',
   hint: 'Length, width and height in cm',
   configSchema: z.object({ max_side_cm: z.number().positive().optional() }),
-  filter: 'range',
+  filterTests: ['range'],
   validate: (raw, { max_side_cm }, { rule }): Dimensions => {
     const value = (raw ?? {}) as Partial<Dimensions>;
     for (const side of sides) {

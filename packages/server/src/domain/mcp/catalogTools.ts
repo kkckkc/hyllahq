@@ -1,4 +1,4 @@
-import { entityStatusSchema } from '@hyllahq/api-types/entitiesContract';
+import { entityStatusSchema } from '@hyllahq/api-types/recordBasics';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { ORPCError } from '@orpc/server';

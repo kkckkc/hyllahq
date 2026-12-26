@@ -6,6 +6,7 @@ import type { AssetDeliveryDatabase } from '../domain/assets/db/assetDeliveryDat
 import type { AssetLinksDatabase } from '../domain/assets/db/assetLinksDatabase';
 import type { AssetsDatabase } from '../domain/assets/db/assetsDatabase';
 import type { NotificationsDatabase } from '../domain/notifications/db/notificationsDatabase';
+import type { StoredFiltersDatabase } from '../domain/filters/db/storedFiltersDatabase';
 import type { SavedViewsDatabase } from '../domain/savedViews/db/savedViewsDatabase';
 import type { ApiTokensDatabase } from '../domain/apiTokens/db/apiTokensDatabase';
 import type { AttributesDatabase } from '../domain/attributes/db/attributesDatabase';
@@ -120,5 +121,6 @@ export type DatabaseAdapter = {
   glossary: GlossaryDatabase;
   translationMemory: TranslationMemoryDatabase;
   savedViews: SavedViewsDatabase;
+  storedFilters: StoredFiltersDatabase;
   ai: AiDatabase;
 };

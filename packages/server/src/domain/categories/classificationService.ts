@@ -4,7 +4,7 @@ import { type ChangeSetHandle, recordChanges } from '../history/historyService';
 import { placementRefusal } from './categorizable';
 import { categoryChange } from './categoryHistory';
 import type { CategoryDb } from './db/categoriesDatabase';
-import { changeOverride, matchesRule, settleMembership } from './smartCategories';
+import { changeOverride, matchesCriteria, settleMembership } from './smartCategories';
 
 /**
  * Places an entity in a category, and records it in its history when it was not there. In a smart
@@ -28,7 +28,7 @@ export const assignCategory = async (
     // A pin stays when the record has come to match as well
     const override = await tx.categories.getOverride(workspace, category.id, entityId);
     if (already && override?.kind === 'pin') return false;
-    const matches = await matchesRule(tx, workspace, category.rule, entityId);
+    const matches = await matchesCriteria(tx, workspace, category.rule, entityId);
     await changeOverride(tx, context, entityId, category, matches ? null : 'pin');
     await settleMembership(tx, context, entityId, category);
     return !already;
@@ -57,7 +57,8 @@ const notPlaced = () =>
 
 /**
  * Removes a placement and records the change in the enclosing version. An entity that matches the
- * criteria of a smart category is excluded from it; one that was pinned no longer is.
+ * criteria of a smart category, or may when they cannot be used, is excluded from it; one that was
+ * pinned no longer is.
  */
 export const removeCategory = async (
   tx: DatabaseAdapter,
@@ -70,8 +71,8 @@ export const removeCategory = async (
   if (category !== null && category.rule !== null) {
     const placed = await tx.categories.listForEntity(workspace, entityId);
     if (!placed.some(existing => existing.id === categoryId)) throw notPlaced();
-    const matches = await matchesRule(tx, workspace, category.rule, entityId);
-    await changeOverride(tx, context, entityId, category, matches ? 'exclude' : null);
+    const matches = await matchesCriteria(tx, workspace, category.rule, entityId);
+    await changeOverride(tx, context, entityId, category, matches === false ? null : 'exclude');
     await settleMembership(tx, context, entityId, category);
     return;
   }

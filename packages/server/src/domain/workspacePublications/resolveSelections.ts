@@ -1,9 +1,12 @@
 import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
+import { inBothForms, oldFormAs } from '@hyllahq/api-types/recordFilterConversion';
+import { savedViewSchema } from '@hyllahq/api-types/savedViewsContract';
 import type {
   PublicationSelection,
   WorkspacePublication
 } from '@hyllahq/api-types/workspacePublicationsContract';
 import type { DatabaseAdapter } from '../../db/database';
+import { filterProblems } from '../filters/filterProblems';
 import { SelectionError } from '../bulkActions/selection';
 
 /** A view that a publication can follow: one that everybody in the workspace can see. */
@@ -26,10 +29,22 @@ export const resolveSelections = async (
   selections: readonly PublicationSelection[]
 ): Promise<BulkSelection[]> => {
   const resolved: BulkSelection[] = [];
+  const add = async (selection: BulkSelection) => {
+    const { record_filter } = selection;
+    // Without a condition that can be used, other records would be published, or withdrawn
+    if (record_filter && (await filterProblems(db, workspace, record_filter)).length > 0) {
+      throw new SelectionError(
+        'broken_criteria',
+        'The criteria refer to something that is gone, or ask what cannot be asked. ' +
+          'Choose what to publish again'
+      );
+    }
+    resolved.push(selection);
+  };
   for (const selection of selections) {
-    const { entity_type_id, ids, filter, view_id } = selection;
+    const { entity_type_id, ids, record_filter, view_id } = selection;
     if (view_id === undefined) {
-      resolved.push({ entity_type_id, ids, filter });
+      await add({ entity_type_id, ids, record_filter });
       continue;
     }
     const view = await sharedView(db, workspace, selection);
@@ -40,7 +55,7 @@ export const resolveSelections = async (
           'Choose what to publish again'
       );
     }
-    resolved.push({ entity_type_id, filter: view.query });
+    await add({ entity_type_id, record_filter: view.record_filter });
   }
   return resolved;
 };
@@ -54,7 +69,14 @@ export const describeSelections = async (
   const described: WorkspacePublication['selections'] = [];
   for (const selection of selections) {
     const view = await sharedView(db, workspace, selection);
-    described.push({ ...selection, view: view && { name: view.name, filter: view.query } });
+    described.push({
+      ...inBothForms(selection),
+      view: view && {
+        name: view.name,
+        record_filter: view.record_filter,
+        filter: oldFormAs(savedViewSchema.shape.query, view)
+      }
+    });
   }
   return described;
 };

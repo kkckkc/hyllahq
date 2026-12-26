@@ -3,6 +3,8 @@ import { access } from './accessMeta';
 import { z } from 'zod';
 import { entitySchema, entitySearchFilterSchema, identifierSchema } from './entitiesContract';
 import { splitCriteria } from './categoryRuleParts';
+import { ruleSays } from './recordFilterConversion';
+import { type Condition, recordFilterInputSchema, recordFilterSchema } from './recordFilter';
 import { taxonomySourceSchema } from './taxonomiesContract';
 
 const codeSchema = z
@@ -67,16 +69,18 @@ const categoryCriteriaSchema = entitySearchFilterSchema
 
 export type CategoryCriteria = z.infer<typeof categoryCriteriaSchema>;
 
-/** What a smart category holds. */
+const appliesToSchema = z
+  .enum(['records', 'variants'])
+  .optional()
+  .describe(
+    'What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit'
+  );
+
+/** What a smart category held before there were conditions. */
 export const categoryRuleSchema = categoryCriteriaSchema
   .extend({
     entity_type_id: z.string().describe('The record type the criteria are about'),
-    applies_to: z
-      .enum(['records', 'variants'])
-      .optional()
-      .describe(
-        'What is matched: records at the top of their tree, also when left out, or the variants at the lowest level, by the values they hold or inherit'
-      ),
+    applies_to: appliesToSchema,
     any_of: z
       .array(
         categoryCriteriaSchema.refine(criteria => splitCriteria(criteria).length === 1, {
@@ -97,6 +101,56 @@ export const categoryRuleSchema = categoryCriteriaSchema
   .describe('Search criteria in the shape of the record list filters and saved views');
 
 export type CategoryRule = z.infer<typeof categoryRuleSchema>;
+
+/** The fields a smart category cannot ask about: they can depend on a category, so no cycles. */
+export const NOT_IN_CATEGORIES: readonly Condition['field'][] = [
+  'category',
+  'uncategorized',
+  'readiness'
+];
+
+const smartCriteriaSchema = z.object({
+  entity_type_id: z.string().describe('The record type the criteria are about'),
+  applies_to: appliesToSchema,
+  record_filter: recordFilterSchema
+});
+
+/** What a smart category follows. */
+export type SmartCriteria = z.infer<typeof smartCriteriaSchema>;
+
+const smartCriteriaInputSchema = smartCriteriaSchema.extend({
+  record_filter: recordFilterInputSchema.refine(
+    ({ conditions }) => conditions.every(({ field }) => !NOT_IN_CATEGORIES.includes(field)),
+    { message: 'A smart category cannot ask about categories or readiness' }
+  )
+});
+
+const oneForm = { message: 'criteria and the deprecated rule ask different things' };
+const formsAgree = ({
+  criteria,
+  rule
+}: {
+  criteria?: SmartCriteria | null | undefined;
+  rule?: CategoryRule | null | undefined;
+}) => {
+  if (criteria === undefined || rule === undefined) return true;
+  if (criteria === null || rule === null) return criteria === rule;
+  const { entity_type_id, applies_to = 'records', ...flat } = rule;
+  return (
+    entity_type_id === criteria.entity_type_id &&
+    applies_to === (criteria.applies_to ?? 'records') &&
+    ruleSays(flat, criteria.record_filter)
+  );
+};
+
+/** Why a condition cannot be used. */
+export const filterProblemSchema = z.object({
+  condition: z.number().int().describe('Its place among the conditions, from 0'),
+  kind: z
+    .enum(['missing', 'unsupported'])
+    .describe('It refers to something that is gone, or tests an attribute in a way it cannot be')
+});
+export type FilterProblem = z.infer<typeof filterProblemSchema>;
 
 /** The most records that can be pinned, or excluded, along with creating a category. */
 export const MAX_CATEGORY_EXCEPTIONS = 100;
@@ -121,9 +175,14 @@ export const categorySchema = z.object({
   retired: z
     .boolean()
     .describe('A newer version of the taxonomy no longer holds it; nothing new can be put in it'),
+  criteria: smartCriteriaSchema
+    .nullable()
+    .describe('Set for a smart category, whose records follow them; null for a manual one'),
   rule: categoryRuleSchema
     .nullable()
-    .describe('Set for a smart category, whose records follow the criteria; null for a manual one'),
+    .optional()
+    .describe('The criteria in the old form; left out when it cannot say the same')
+    .meta({ deprecated: true }),
   created_at: z.string()
 });
 
@@ -141,6 +200,12 @@ export const recordCategorySchema = categorySchema.extend({ reason: categoryReas
 export type RecordCategory = z.infer<typeof recordCategorySchema>;
 
 const categoryWithPathSchema = categorySchema.extend({
+  problems: z
+    .array(filterProblemSchema)
+    .optional()
+    .describe(
+      'What keeps the criteria from being used, for one category. Its records then stay as they are'
+    ),
   path: z.array(z.string()).describe('The labels from the root down to the category'),
   path_ids: z.array(z.string()).describe('The ids of the categories in `path`, in the same order')
 });
@@ -331,14 +396,17 @@ export const categoriesContract = {
           'A smart category can be created with records pinned in it or excluded from it, which takes the right to edit those records'
       })
       .input(
-        treeParams.extend({
-          code: codeSchema,
-          label,
-          parent_id: z.string().nullable().default(null),
-          sort_order: z.number().int().default(0),
-          rule: categoryRuleSchema.nullable().default(null),
-          ...exceptionsShape
-        })
+        treeParams
+          .extend({
+            code: codeSchema,
+            label,
+            parent_id: z.string().nullable().default(null),
+            sort_order: z.number().int().default(0),
+            criteria: smartCriteriaInputSchema.nullable().optional(),
+            rule: categoryRuleSchema.nullable().optional().meta({ deprecated: true }),
+            ...exceptionsShape
+          })
+          .refine(formsAgree, oneForm)
       )
       .output(categorySchema),
     update: oc
@@ -348,14 +416,17 @@ export const categoriesContract = {
         path: '/workspaces/{workspace}/categories/{id}'
       })
       .input(
-        categoryParams.extend({
-          label: label.optional(),
-          sort_order: z.number().int().optional(),
-          rule: categoryRuleSchema
-            .nullable()
-            .optional()
-            .describe('Makes the category smart, or with null manual again; its members stay')
-        })
+        categoryParams
+          .extend({
+            label: label.optional(),
+            sort_order: z.number().int().optional(),
+            criteria: smartCriteriaInputSchema
+              .nullable()
+              .optional()
+              .describe('Makes the category smart, or with null manual again; its members stay'),
+            rule: categoryRuleSchema.nullable().optional().meta({ deprecated: true })
+          })
+          .refine(formsAgree, oneForm)
       )
       .output(categorySchema),
     move: oc
@@ -406,15 +477,22 @@ export const categoriesContract = {
         description: 'How many records the criteria match now, by status, and some of them'
       })
       .input(
-        workspaceParam.extend({
-          rule: categoryRuleSchema,
-          ...exceptionsShape,
-          conditions: z
-            .array(categoryCriteriaSchema)
-            .max(MAX_PREVIEW_CONDITIONS)
-            .default([])
-            .describe('Criteria to count the matches of one by one, for the type of the rule')
-        })
+        workspaceParam
+          .extend({
+            criteria: smartCriteriaInputSchema.optional(),
+            rule: categoryRuleSchema.optional().meta({ deprecated: true }),
+            ...exceptionsShape,
+            conditions: z
+              .array(categoryCriteriaSchema)
+              .max(MAX_PREVIEW_CONDITIONS)
+              .default([])
+              .describe('With `rule`: criteria to count the matches of one by one')
+              .meta({ deprecated: true })
+          })
+          .refine(({ criteria, rule }) => criteria !== undefined || rule !== undefined, {
+            message: 'Give criteria'
+          })
+          .refine(formsAgree, oneForm)
       )
       .output(
         z.object({
@@ -429,7 +507,9 @@ export const categoriesContract = {
             .describe('How many of the excluded records match the criteria'),
           condition_counts: z
             .array(z.number().int())
-            .describe('How many records each of `conditions` matches alone, in the same order'),
+            .describe(
+              'How many records each condition of `criteria`, or of `conditions`, matches alone, in order'
+            ),
           status_counts: z
             .object({
               draft: z.number().int(),

@@ -16,6 +16,8 @@ import {
 } from '@hyllahq/api-types/entityTypesContract';
 import type { IdentifierType, PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
 import { canBeTitleAttribute, compareForTitle } from '@hyllahq/api-types/titleAttribute';
+import { channelOf } from '@hyllahq/api-types/recordFilter';
+import { inNewSearch } from '@hyllahq/api-types/recordFilterConversion';
 import { implement, ORPCError } from '@orpc/server';
 import type { Access } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
@@ -122,6 +124,15 @@ const toFamily = (
   updated_at: family.updated_at.toISOString()
 });
 
+/**
+ * The search in the form with conditions. A state of deletion is only about archived records, so
+ * the status that could be asked with it before there were conditions means nothing beside it.
+ */
+const searchOf = <S extends Parameters<typeof inNewSearch>[0]>(
+  search: S,
+  archiveState: 'deletable' | 'pending' | undefined
+) => inNewSearch(archiveState === undefined ? search : { ...search, status: undefined });
+
 /** A search narrowed to the archived records in a state of deletion, when one is asked for. */
 const withArchiveState = async <F extends { entity_type_id: string }>(
   db: DatabaseAdapter,
@@ -134,7 +145,6 @@ const withArchiveState = async <F extends { entity_type_id: string }>(
     ? filter
     : {
         ...filter,
-        status: 'archived' as const,
         ids: await archivedIdsIn(db, workspace, filter.entity_type_id, state, catalogReach(access))
       };
 
@@ -938,7 +948,13 @@ const router = base.router({
       const { workspace, attribute_ids, archive_state, ...unnarrowed } = input;
       const { db } = context;
       const access = context.event.context.access!;
-      const filter = await withArchiveState(db, access, workspace, unnarrowed, archive_state);
+      const filter = await withArchiveState(
+        db,
+        access,
+        workspace,
+        searchOf(unnarrowed, archive_state),
+        archive_state
+      );
       if (asksUnreadableLocale(access, filter)) {
         throw new ORPCError('FORBIDDEN', {
           message: 'You do not have access to this locale'
@@ -1023,7 +1039,7 @@ const router = base.router({
             columnAttributes.flatMap(attribute => {
               const text = listDisplayValue(attribute, resolved[index]?.[attribute.id], {
                 locale: filter.locale,
-                channel: filter.channel
+                channel: channelOf(filter.record_filter)
               });
               return text === null ? [] : [[attribute.id, text]];
             })
@@ -1037,7 +1053,13 @@ const router = base.router({
       const { workspace, facet_ids, archive_state, ...unnarrowed } = input;
       const { db } = context;
       const access = context.event.context.access!;
-      const filter = await withArchiveState(db, access, workspace, unnarrowed, archive_state);
+      const filter = await withArchiveState(
+        db,
+        access,
+        workspace,
+        searchOf(unnarrowed, archive_state),
+        archive_state
+      );
       if (asksUnreadableLocale(access, filter)) {
         throw new ORPCError('FORBIDDEN', {
           message: 'You do not have access to this locale'

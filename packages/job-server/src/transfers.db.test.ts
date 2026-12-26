@@ -435,8 +435,13 @@ describe('imports', () => {
     });
     const found = await db.entities.searchEntities('default', {
       entity_type_id: typeId,
-      attribute_filters: [{ attribute_id: weight, min: '4.5', max: '4.5' }],
-      q: 'chair',
+      filter: {
+        match: 'all',
+        conditions: [
+          { field: 'attribute', attribute_id: weight, op: 'range', min: '4.5', max: '4.5' },
+          { field: 'text', text: 'chair' }
+        ]
+      },
       limit: 10,
       offset: 0
     });

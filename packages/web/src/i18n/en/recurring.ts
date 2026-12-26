@@ -63,6 +63,7 @@ export const recurring = {
   reason_unchanged: 'Nothing changed since the previous run',
   reason_waiting_unchanged: 'The previous release still waits, and nothing changed',
   reason_in_progress: 'The previous run was still being published',
+  reason_broken_criteria: 'A condition refers to something that is gone or cannot be used',
   reason_view_unavailable: 'The saved view is gone or no longer shared',
   reason_not_scored: 'The channel is not scored in this locale',
   reason_not_ready: 'The criteria ask for records that are not ready',

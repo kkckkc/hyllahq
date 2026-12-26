@@ -126,6 +126,10 @@ export const scenariosOf = (client: Client, catalog: SeededCatalog): Scenario[] 
     'attribute_filters[1][min]': 0,
     'attribute_filters[1][max]': 6000
   };
+  const about = (code: string) => ({ field: 'attribute', attribute_id: attributes[code]! });
+  const matching = (match: 'all' | 'any', ...conditions: object[]) => ({
+    record_filter: JSON.stringify({ match, conditions })
+  });
   const facetIds = ['status', ...[1, 2, 3, 4, 5].map(index => attributes[`select_${index}`]!)];
   const facets = (fields: Record<string, string | number>) => async (user: User) =>
     client(user, 'GET', `/entities/facets?${query({ facet_ids: facetIds.join(','), ...fields })}`);
@@ -155,6 +159,27 @@ export const scenariosOf = (client: Client, catalog: SeededCatalog): Scenario[] 
       completeness_max: 99
     }),
     searching('search: outdated translations', { outdated_locale: 'sv' }),
+    searching(
+      'search by condition: is empty',
+      matching('all', { ...about('description'), op: 'is_empty', locale: 'sv' })
+    ),
+    searching(
+      'search by condition: none of the options',
+      matching('all', { ...about('select_0'), op: 'none_of', values: ['option_0', 'option_10'] })
+    ),
+    searching(
+      'search by condition: does not equal',
+      matching('all', { ...about('number_0'), op: 'not_equals', value: 1 })
+    ),
+    searching(
+      'search by condition: any of three conditions',
+      matching(
+        'any',
+        { ...about('select_0'), op: 'any_of', values: ['option_0'] },
+        { ...about('number_0'), op: 'range', max: '100' },
+        { ...about('description'), op: 'is_empty', locale: 'sv' }
+      )
+    ),
     searching('text search: common word', { q: 'linen' }, 'text_search'),
     searching('text search: one product', { q: skuOf(5) }, 'text_search'),
     quickSearching('quick search: common word', 'linen'),

@@ -1,3 +1,4 @@
+import { readPublicationSelections } from '../../filters/storedFilters';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import {
   type NewVersionDb,
@@ -20,7 +21,7 @@ const dateOrNull = (value: unknown) => (value == null ? null : new Date(value as
 
 const mapPublication = (row: Record<string, unknown>): WorkspacePublicationDb => ({
   ...(row as WorkspacePublicationDb),
-  selections: JSON.parse(row['selections'] as string),
+  selections: readPublicationSelections(JSON.parse(row['selections'] as string)),
   excluded_ids: JSON.parse(row['excluded_ids'] as string),
   withdraw_unmatched: row['withdraw_unmatched'] === 1,
   auto_apply: row['auto_apply'] === 1,

@@ -1,5 +1,5 @@
 import type { AiClassificationKind, AiProposalStatus } from '@hyllahq/api-types/aiContract';
-import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
+import type { BulkSelectionInput } from '@hyllahq/api-types/bulkActionsContract';
 import type { ContentKind } from '@hyllahq/api-types/channelsContract';
 import { useState } from 'react';
 import {
@@ -161,7 +161,7 @@ export const useClassifyMany = () => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ selection, ...options }: ClassifyOptions & { selection: BulkSelection }) =>
+    mutationFn: ({ selection, ...options }: ClassifyOptions & { selection: BulkSelectionInput }) =>
       api.ai.classifyMany({ workspace, selection, instructions: null, ...options }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: transfersKey(workspace) })
   });
@@ -206,7 +206,7 @@ export const useExtractMany = () => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ selection, ...options }: ExtractOptions & { selection: BulkSelection }) =>
+    mutationFn: ({ selection, ...options }: ExtractOptions & { selection: BulkSelectionInput }) =>
       api.ai.extractMany({ workspace, selection, ...options }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: transfersKey(workspace) })
   });
@@ -345,7 +345,7 @@ export const useReviewDefaultAlt = () => {
 
 /** The records whose empty content is filled, and where. */
 export type ContentFill = {
-  selection: BulkSelection;
+  selection: BulkSelectionInput;
   channel: string;
   locale: string;
   /** Whether a value shown through a fallback counts as a value */

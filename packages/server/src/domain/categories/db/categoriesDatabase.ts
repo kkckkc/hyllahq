@@ -1,4 +1,4 @@
-import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
+import type { SmartCriteria } from '@hyllahq/api-types/categoriesContract';
 import type {
   ChangeListProblem,
   TaxonomyChange,
@@ -37,7 +37,7 @@ export type CategoryDb = {
   /** When a newer version of the taxonomy stopped holding the category. */
   retired_at: Date | null;
   /** The criteria of a smart category, whose entities follow them; null for a manual one. */
-  rule: CategoryRule | null;
+  rule: SmartCriteria | null;
   created_at: Date;
 };
 

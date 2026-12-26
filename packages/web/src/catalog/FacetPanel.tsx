@@ -1,9 +1,10 @@
 import { fromDecimalText, toDecimalText } from '../i18n/decimalText';
 import { format, t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import { facetKindOf } from '@hyllahq/api-types/attributeTypes/filterTests';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract';
-import type { EntitySearchFilterInput, FacetValue } from '@hyllahq/api-types/entitiesContract';
+import type { FacetValue } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { ChevronLeftIcon, ChevronRightIcon, MoreIcon } from '@hyllahq/components/icons';
@@ -23,7 +24,7 @@ import { attributeGroupsQuery } from '../attributes/attributeQueries';
 import { categoriesQuery, categoryTreesQuery } from '../categories/categoryQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import type { CatalogSearch } from './CatalogPage';
-import { entityFacetQuery } from './entitySearchQueries';
+import { entityFacetQuery, type ListFilter } from './entitySearchQueries';
 import styles from './FacetPanel.module.css';
 import {
   type BuiltInFacetId,
@@ -43,16 +44,16 @@ import { SignalBounds } from './SignalBounds';
 import { kindLabel } from './signalFormat';
 import { NO_SIGNAL } from './signalSearch';
 
-const filterOfType = (attribute: Attribute) => findAttributeType(attribute.type)?.filter;
+const filterOfType = (attribute: Attribute) => facetKindOf(attribute.type);
 
 export const isFacetAttribute = (attribute: Attribute) => filterOfType(attribute) !== undefined;
 
 /**
- * The attributes shown as facets: only active, filterable attributes that at least one family of
- * the entity type (or one of the selected families) has, so in a group of the type or family and
+ * The attributes records of the type can have: only active ones that at least one family of the
+ * entity type (or one of the selected families) has, so in a group of the type or family and
  * hidden by neither.
  */
-export const facetAttributesOf = (
+export const attributesOfType = (
   attributes: readonly Attribute[],
   entityType: Pick<EntityType, 'id' | 'base_group_ids' | 'hidden_attribute_ids'>,
   families: readonly Pick<Family, 'id' | 'group_ids' | 'hidden_attribute_ids'>[],
@@ -75,17 +76,20 @@ export const facetAttributesOf = (
     attribute =>
       !attribute.archived &&
       !entityType.hidden_attribute_ids.includes(attribute.id) &&
-      isFacetAttribute(attribute) &&
       (attribute.scope.kind !== 'entity_type' || attribute.scope.id === entityType.id) &&
       has(attribute)
   );
 };
 
+/** Those of them that can be shown as facets. */
+export const facetAttributesOf = (...given: Parameters<typeof attributesOfType>) =>
+  attributesOfType(...given).filter(isFacetAttribute);
+
 /** The values of an attribute as a facet or a filter chip names them. */
 export const facetLabel = (attribute: Attribute, value: string) => {
   // A facet value is the text of one value, which the type reads as it reads a CSV cell
   const type = findAttributeType(attribute.type);
-  if (type?.filter !== 'choice') return value;
+  if (type === undefined || facetKindOf(attribute.type) !== 'choice') return value;
   return type.display(type.fromCell(value, attribute.config), attribute.config) ?? value;
 };
 
@@ -96,7 +100,7 @@ export const measureOf = (attribute: Attribute): Measure | undefined =>
 
 type FacetProps = {
   entityTypeId: string;
-  filter: EntitySearchFilterInput;
+  filter: ListFilter;
 };
 
 const SHORT_LIST = 5;

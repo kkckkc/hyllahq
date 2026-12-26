@@ -1,4 +1,4 @@
-import { categoryRuleSchema } from '@hyllahq/api-types/categoriesContract';
+import { fromFlatFilter } from '@hyllahq/api-types/recordFilterConversion';
 import { describe, expect, it } from 'vitest';
 import { ruleFromList } from './ruleFromList';
 
@@ -14,14 +14,16 @@ describe('ruleFromList', () => {
       completeness_locale: 'en',
       completeness_max: 99
     };
-    const { rule, leftOut } = ruleFromList({ entityTypeId: 'p', filter });
-    expect(rule).toEqual({ entity_type_id: 'p', ...filter });
-    expect(categoryRuleSchema.safeParse(rule).success).toBe(true);
+    const { criteria, leftOut } = ruleFromList({ entityTypeId: 'p', filter });
+    expect(criteria).toEqual({
+      entity_type_id: 'p',
+      record_filter: fromFlatFilter(filter).record_filter
+    });
     expect(leftOut).toBe(false);
   });
 
-  it('leaves out categories and readiness, which a rule cannot hold, and says so', () => {
-    const { rule, leftOut } = ruleFromList({
+  it('leaves out categories and readiness, which a category cannot ask about, and says so', () => {
+    const { criteria, leftOut } = ruleFromList({
       entityTypeId: 'p',
       filter: {
         q: 'jacket',
@@ -31,17 +33,19 @@ describe('ruleFromList', () => {
         readiness_locale: 'en'
       }
     });
-    expect(rule).toEqual({ entity_type_id: 'p', q: 'jacket' });
-    expect(categoryRuleSchema.safeParse(rule).success).toBe(true);
+    expect(criteria).toEqual({
+      entity_type_id: 'p',
+      record_filter: { match: 'all', conditions: [{ field: 'text', text: 'jacket' }] }
+    });
     expect(leftOut).toBe(true);
     expect(ruleFromList({ entityTypeId: 'p', filter: { uncategorized_tree: 'master' } })).toEqual({
-      rule: null,
+      criteria: null,
       leftOut: true
     });
   });
 
-  it('is no rule when nothing narrows the list', () => {
-    const nothing = { rule: null, leftOut: false };
+  it('has no criteria when nothing narrows the list', () => {
+    const nothing = { criteria: null, leftOut: false };
     expect(ruleFromList({ entityTypeId: 'p', filter: {} })).toEqual(nothing);
     // Scoring and sorting without a limit show something, but narrow nothing
     expect(

@@ -116,7 +116,10 @@ describe('049_search_index migration (SQLite)', () => {
     const written = ['root', 'variant'].flatMap(entity =>
       searchValuesOf(entity, candidates as unknown as ValueCandidateDb[], () => ({
         sources: ['ui', '*']
-      })).map(row => ({ entity_id: entity, root_id: 'root', ...row }))
+      }))
+        // A row that only tells there is a value came later, with 131_search_value_presence
+        .filter(row => row.value_key !== null || row.text !== null || row.number !== null)
+        .map(row => ({ entity_id: entity, root_id: 'root', ...row }))
     );
     expect(stored.map(sortKey).toSorted()).toEqual(
       written

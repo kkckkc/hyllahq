@@ -12,7 +12,7 @@ export const carbonFootprintType = defineAttributeType({
   label: 'Carbon footprint',
   hint: 'CO2e and method',
   configSchema: z.object({ max_kg: z.number().positive().optional() }),
-  filter: 'range',
+  filterTests: ['range'],
   validate: (raw, { max_kg }, { rule }): Footprint => {
     const { kg, method } = (raw ?? {}) as Partial<Footprint>;
     if (typeof kg !== 'number' || !Number.isFinite(kg) || typeof method !== 'string') {

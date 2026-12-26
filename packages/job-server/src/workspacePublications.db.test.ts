@@ -1533,7 +1533,11 @@ it('follows a saved view as it is when a version is made', async () => {
     {
       entity_type_id: ids['product'],
       view_id: view.id,
-      view: { name: 'For shops', filter: { q: 'Franchise' } }
+      view: {
+        name: 'For shops',
+        record_filter: { match: 'all', conditions: [{ field: 'text', text: 'Franchise' }] },
+        filter: { q: 'Franchise' }
+      }
     }
   ]);
   await publish(publication.id);
@@ -1564,6 +1568,16 @@ it('follows a saved view as it is when a version is made', async () => {
     selections: [{ entity_type_id: ids['product'], view_id: view.id }]
   });
   expect(other.status).toBe(400);
+});
+
+it('publishes nothing by a condition about something that has gone', async () => {
+  await post(`${hq}/catalogs`, { code: 'season', label: 'Season' });
+  const conditions = [{ field: 'catalog', op: 'none_of', values: ['season'] }];
+  const publication = await followNote({}, { record_filter: { match: 'all', conditions } });
+  expect((await call('DELETE', `${hq}/catalogs/season`)).ok).toBe(true);
+  const refused = await call('POST', `${hq}/publications/${publication.id}/versions`);
+  expect(refused.status).toBe(400);
+  expect(await refused.text()).toContain('gone');
 });
 
 it('tells what criteria would publish before they are saved', async () => {

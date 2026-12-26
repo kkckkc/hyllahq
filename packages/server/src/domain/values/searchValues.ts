@@ -1,25 +1,32 @@
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { defaultSearchEntries } from '@hyllahq/api-types/attributeTypes/values';
+import { isEmptyValue } from '@hyllahq/api-types/recordFilter';
 import { resolveValue } from './resolveValue';
 import type { SearchValueDb, ValueCandidateDb } from './db/valuesDatabase';
 import { scopeKey } from './valueScope';
 
 /** Longer texts are searched but not matched exactly by filters and facets. */
-const MAX_KEY_LENGTH = 256;
+export const MAX_KEY_LENGTH = 256;
 
-/** What the search index holds for one winning value; a list has one row per entry. */
+/** The key of a value that is empty: it is found as such, and hides what it would inherit. */
+const EMPTY_KEY = '';
+
+/**
+ * What the search index holds for one winning value; a list has one row per entry. A value that is
+ * empty, or that has nothing to be found by, still has a row, which tells whether there is a value.
+ */
 const rowsOf = (
   { attribute_id, locale, catalog, channel, value, number }: ValueCandidateDb,
   type: string | undefined
-) => {
+): SearchValueDb[] => {
+  const at = { attribute_id, locale, catalog, channel };
+  if (isEmptyValue(value)) return [{ ...at, value_key: EMPTY_KEY, text: null, number: null }];
   const custom = type === undefined ? undefined : findAttributeType(type)?.searchEntries;
-  return (custom ?? defaultSearchEntries)(value, number).map(
+  const entries = (custom ?? defaultSearchEntries)(value, number);
+  return (entries.length > 0 ? entries : [{ key: null, text: null }]).map(
     ({ key, text }): SearchValueDb => ({
-      attribute_id,
-      locale,
-      catalog,
-      channel,
-      value_key: key !== null && key.length <= MAX_KEY_LENGTH ? key : null,
+      ...at,
+      value_key: key !== null && key !== EMPTY_KEY && key.length <= MAX_KEY_LENGTH ? key : null,
       text,
       number
     })

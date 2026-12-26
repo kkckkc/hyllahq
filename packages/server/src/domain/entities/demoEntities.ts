@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
+import type { EntityStatus } from '@hyllahq/api-types/recordBasics';
 import type { DatabaseAdapter } from '../../db/database';
 import { openChangeSet } from '../history/historyService';
 import { rebuildProjection, setValue } from '../values/valueService';

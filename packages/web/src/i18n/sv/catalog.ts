@@ -48,6 +48,7 @@ export const catalog: Translation<typeof en.catalog> = {
   openInBulkEdit: 'Öppna {{total}} i massredigering',
   bulkEdit: 'Massredigera',
   newRecord: 'Ny post',
+  viewNotOpenable: 'Vyn använder villkor som listan inte kan visa än',
   thisViewIsNoLonger: 'Vyn är inte längre tillgänglig.',
   localeOfValues: 'Värdenas språk',
   anyTranslationState: 'Alla översättningslägen',

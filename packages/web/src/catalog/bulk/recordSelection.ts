@@ -1,4 +1,4 @@
-import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
+import type { BulkSelectionInput } from '@hyllahq/api-types/bulkActionsContract';
 import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
 import { useState } from 'react';
 
@@ -15,7 +15,7 @@ export const selectionOf = (
   entityTypeId: string,
   { ids, all }: Selected,
   filter: EntitySearchFilterInput
-): BulkSelection =>
+): BulkSelectionInput =>
   all || ids.size === 0
     ? { entity_type_id: entityTypeId, filter }
     : { entity_type_id: entityTypeId, ids: [...ids] };

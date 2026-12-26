@@ -1,4 +1,4 @@
-import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
+import { entityStatuses } from '@hyllahq/api-types/recordBasics';
 import { errorMessage } from '../attributes/attributeQueries';
 import { shownIdentifier } from '../catalog/shownIdentifier';
 import { statusLabel } from '../catalog/statusLabel';

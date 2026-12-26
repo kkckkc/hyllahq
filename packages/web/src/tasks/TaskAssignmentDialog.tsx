@@ -4,7 +4,7 @@ import {
   type TaskAssignee,
   type TaskAssigneeOption,
   type TaskDetail,
-  type TaskSelection
+  type TaskSelectionInput
 } from '@hyllahq/api-types/tasksContract';
 import {
   Dialog,
@@ -35,7 +35,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { useTaskMutation } from './taskQueries';
 import styles from './TasksPage.module.css';
 
-type Target = { selection: TaskSelection } | { id: string };
+type Target = { selection: TaskSelectionInput } | { id: string };
 
 const SEARCH_DELAY_MS = 250;
 

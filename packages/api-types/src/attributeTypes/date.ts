@@ -8,7 +8,7 @@ export const dateType = defineAttributeType({
   label: 'Date',
   hint: 'Calendar date',
   configSchema: attributeConfigSchemas.date,
-  filter: 'range',
+  filterTests: ['equals', 'not_equals', 'range'],
   validate: (raw, config, { rule, today }) => {
     const value = parseDate(raw);
     rule(validateDate(value, config, today ?? new Date().toISOString().slice(0, 10)));

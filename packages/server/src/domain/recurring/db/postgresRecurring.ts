@@ -1,3 +1,4 @@
+import { readReleaseSelection } from '../../filters/storedFilters';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type { RecurringDatabase, RecurringDefinitionDb, RecurringRunDb } from './recurringDatabase';
 
@@ -6,10 +7,13 @@ type DefinitionRow = Omit<RecurringDefinitionDb, 'selection' | 'targets'> & {
   targets: string | null;
 };
 
+const selectionOf = (stored: string | null) =>
+  stored === null ? null : readReleaseSelection(JSON.parse(stored));
+
 const mapDefinition = (row: DefinitionRow) =>
   ({
     ...row,
-    selection: JSON.parse(row.selection ?? 'null'),
+    selection: selectionOf(row.selection),
     targets: JSON.parse(row.targets ?? 'null')
   }) as RecurringDefinitionDb;
 

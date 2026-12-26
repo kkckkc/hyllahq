@@ -2,11 +2,8 @@ import { sharedScope } from './contentScope';
 import { ScopeTabs } from './ScopeTabs';
 import { t } from '../i18n/i18n';
 import { ownershipLock } from './valueOwnership';
-import {
-  type CreateFieldErrors,
-  type EntityStatus,
-  entityStatuses
-} from '@hyllahq/api-types/entitiesContract';
+import type { CreateFieldErrors } from '@hyllahq/api-types/entitiesContract';
+import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/recordBasics';
 import { Button } from '@hyllahq/components/Button';
 import { ChevronDownIcon } from '@hyllahq/components/icons';
 import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from '@hyllahq/components/Menu';

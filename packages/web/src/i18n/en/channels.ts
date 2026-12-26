@@ -115,6 +115,8 @@ export const channels = {
   releaseNotReady: '{{count, num}} with blocking issues',
   releaseMadeFromSelection_one: 'Made from {{count, num}} selected record',
   releaseMadeFromSelection_other: 'Made from {{count, num}} selected records',
+  criteria_broken_criteria:
+    'A condition refers to something that is gone or cannot be used. Change the criteria.',
   criteria_view_unavailable: 'The saved view of the release is gone or no longer shared.',
   criteria_not_scored:
     'The channel is not scored in this locale, so completeness cannot be a criterion.',

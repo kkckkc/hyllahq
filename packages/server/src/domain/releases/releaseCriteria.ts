@@ -1,9 +1,11 @@
 import { BULK_ACTION_MAX_RECORDS } from '@hyllahq/api-types/bulkActionsContract';
-import { type EntitySearchFilterInput, isSearchable } from '@hyllahq/api-types/entitiesContract';
+import { isSearchable } from '@hyllahq/api-types/recordBasics';
 import type { Access } from '@hyllahq/api-types/permissions';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import type { ReleaseCriteriaErrorCode } from '@hyllahq/api-types/releasesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { asksUnreadableLocale, reachedSearch } from '../entities/searchReach';
+import { filterProblems } from '../filters/filterProblems';
 import { PermanentJobError } from '../jobs/jobRetry';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import type { ReleaseRequest } from './db/releasesDatabase';
@@ -11,7 +13,10 @@ import type { ReleaseRequest } from './db/releasesDatabase';
 const messages: Record<ReleaseCriteriaErrorCode, string> = {
   view_unavailable: 'The saved view of the release is gone or no longer shared',
   not_scored: 'The channel is not scored in this locale, so choose one of its locales',
-  not_ready: 'The criteria ask for records that are not ready, which a release cannot hold',
+  not_ready:
+    'A release only holds ready records: the criteria can ask for those, where all of them must hold',
+  broken_criteria:
+    'The criteria refer to something that is gone, or ask what cannot be asked, so nothing is selected',
   no_matches: 'No records match the criteria',
   too_many_matches: `The criteria match more than ${BULK_ACTION_MAX_RECORDS} records; narrow them`
 };
@@ -54,32 +59,37 @@ export const currentCriteria = async (db: DatabaseAdapter, asked: Asked, channel
   if (selection.view_id !== undefined && view === null) {
     throw new ReleaseCriteriaError('view_unavailable');
   }
-  const {
-    q,
-    completeness_channel: _channel,
-    completeness_locale: _locale,
-    readiness,
-    readiness_channel: _readinessChannel,
-    readiness_locale: _readinessLocale,
-    ...rest
-  } = view?.query ?? selection.filter ?? {};
-  if (readiness === 'not_ready') throw new ReleaseCriteriaError('not_ready');
-  const ready = readiness === 'ready' || selection.ready;
-  const limited = rest.completeness_min !== undefined || rest.completeness_max !== undefined;
+  const { match, conditions } = view?.record_filter ??
+    selection.record_filter ?? { match: 'all', conditions: [] };
+  const readiness = conditions.flatMap(one => (one.field === 'readiness' ? [one.value] : []));
+  // It is checked for each product after the search, when other ways to match cannot be told
+  if (
+    readiness.includes('not_ready') ||
+    (readiness.length > 0 && match === 'any' && conditions.length > 1)
+  ) {
+    throw new ReleaseCriteriaError('not_ready');
+  }
+  const ready = readiness.length > 0 || selection.ready;
+  const limited = conditions.some(one => one.field === 'completeness');
   // Where nothing is scored every record would count as complete, and as ready
   if ((limited || ready) && !(await scoredLocales(db, channel)).includes(locale)) {
     throw new ReleaseCriteriaError('not_scored');
   }
-  const filter: EntitySearchFilterInput = {
-    ...rest,
-    // A view saved before searches had a minimum length may hold a shorter one, which lists ignore
-    ...(q !== undefined && isSearchable(q) ? { q } : {}),
-    ...(limited ? { completeness_channel: channel.code, completeness_locale: locale } : {}),
-    ...(readiness === undefined
-      ? {}
-      : { readiness, readiness_channel: channel.code, readiness_locale: locale })
+  const record_filter: RecordFilter = {
+    match,
+    conditions: conditions
+      // A view saved before searches had a minimum length may hold a shorter one, which lists ignore
+      .filter(one => one.field !== 'text' || isSearchable(one.text))
+      .map(one =>
+        one.field === 'completeness' || one.field === 'readiness'
+          ? { ...one, channel: channel.code, locale }
+          : one
+      )
   };
-  return { filter, view_name: view?.name ?? null };
+  if ((await filterProblems(db, asked.workspace_id, record_filter)).length > 0) {
+    throw new ReleaseCriteriaError('broken_criteria');
+  }
+  return { record_filter, view_name: view?.name ?? null };
 };
 
 /** The search of the criteria, held to what the user can read. */
@@ -87,9 +97,9 @@ export const criteriaSearch = async (
   db: DatabaseAdapter,
   access: Access,
   asked: Asked,
-  filter: EntitySearchFilterInput
+  record_filter: RecordFilter
 ) => {
-  const search = { ...filter, entity_type_id: asked.selection.entity_type_id };
+  const search = { record_filter, entity_type_id: asked.selection.entity_type_id };
   if (asksUnreadableLocale(access, search)) {
     throw new PermanentJobError('The criteria ask about a locale that cannot be read');
   }
@@ -107,17 +117,13 @@ export const resolveCriteria = async (
   channel: ChannelDb
 ) => {
   const criteria = await currentCriteria(db, asked, channel);
-  const {
-    readiness,
-    readiness_channel: _channel,
-    readiness_locale: _locale,
-    ...search
-  } = criteria.filter;
+  const { match, conditions } = criteria.record_filter;
+  const others = conditions.filter(one => one.field !== 'readiness');
   const products = await db.entities.searchEntityIds(
     asked.workspace_id,
-    await criteriaSearch(db, access, asked, search)
+    await criteriaSearch(db, access, asked, { match, conditions: others })
   );
   if (products.length === 0) throw new ReleaseCriteriaError('no_matches');
   if (products.length > BULK_ACTION_MAX_RECORDS) throw new ReleaseCriteriaError('too_many_matches');
-  return { products, criteria, ready: readiness === 'ready' || asked.selection.ready === true };
+  return { products, criteria, ready: others.length < conditions.length || asked.selection.ready };
 };
