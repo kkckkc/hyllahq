@@ -471,16 +471,25 @@ same records, unless their conditions exclude each other, and cycles.
 - **Fill empty.** The default policy ranks rules above imports, so a default cannot rely on
   precedence. It is written only while no other source has a value at exactly that address, on the
   record or an ancestor, and is removed when one does.
-- **Conditions.** A rule an administrator defines can ask for attributes to equal a value, be empty
-  or not be empty; all must hold. They are read like the inputs of a template, at the locale and
-  channel written, and an attribute outside the family counts as empty. A write that makes a record
-  stop matching takes back what the rule wrote, so another source shows again; one that makes it
-  match writes the value. A variant that does not match gets no value of its own, but still inherits
-  what its parent shows. A rule whose condition names an attribute that is gone does not run.
-- **Exclusive rules.** Two rules may write one address when their conditions cannot both hold: they
-  ask for different values of one attribute, or one for it to be empty and the other not. What one
-  of them wrote does not count as another source for the other, so the order they run in does not
-  matter.
+- **Conditions.** A rule an administrator defines holds a record filter (`record_filter`) with
+  conditions on attributes and families only, of which all or any must hold. Categories, completeness,
+  readiness and signals are left out as they can depend on what rules write, and status as changing it
+  runs no rules. Conditions are judged in memory when a record is written (`ruleConditions.ts`) and say
+  what a search says, which the cases in `filters/conditionCases.ts` check for both. They are read like
+  the inputs of a template, at the locale and channel written, so they cannot name either, and an
+  attribute outside the family counts as empty. Rules can also compare asset references and texts over
+  256 characters, which a search cannot look up. A write that makes a record stop matching takes back
+  what the rule wrote, so another source shows again; one that makes it match writes the value. A
+  variant that does not match gets no value of its own, but still inherits what its parent shows. A rule
+  whose condition names an attribute or family that is gone does not run, and its `problem` says why.
+- **Exclusive rules.** Two rules may write one address when it can be shown that their conditions cannot
+  both hold: every way to meet the one contradicts every way to meet the other, in two conditions on the
+  same attribute or on the family. What cannot be shown is refused, such as two options of a
+  multi-select, which a record can have both of. What one of them wrote does not count as another source
+  for the other, so the order they run in does not matter.
+- **Older rules** had `family_ids` and `conditions` with an `operator`. They are read in either form, and
+  `convertStoredFilters` rewrites them when the server starts. `equals` keeps its meaning, but for a
+  reference to several records, whose order no longer counts.
 - **No fallbacks.** Copies and templates read the exact locale and channel, so a fallback is not
   written down as a value of its own.
 - **Prices.** A calculation writes a price in the one currency named on the rule. Currencies of

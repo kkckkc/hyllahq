@@ -13,6 +13,8 @@ import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { applyRule, entityChain, familyAttributeIds } from '../values/valueService';
 import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
 import type { RuleDb } from './db/rulesDatabase';
+import { asksAttributes, familyMayMatch } from './ruleConditions';
+import { familiesAskedFor } from './ruleFamilies';
 import { type Address, addressKey, ruleSource, unitsOfRule } from './ruleUnits';
 import { type RuleUnitProblem, shownAt } from './runRules';
 
@@ -45,7 +47,11 @@ const parentsFirst = (records: EntityDb[], all: EntityDb[]) => {
  */
 const firstMatching = async (db: DatabaseAdapter, rule: RuleDb, records: EntityDb[]) => {
   const workspace = rule.workspace_id;
-  const units = unitsOfRule(rule, await db.attributes.listAttributes(workspace, true));
+  const units = unitsOfRule(
+    rule,
+    await db.attributes.listAttributes(workspace, true),
+    await familiesAskedFor(db, workspace, [rule])
+  );
   const policies = await policiesByAttribute(db, workspace);
   const holders = new Set(await db.values.listEntityIdsBySource(workspace, ruleSource(rule.code)));
   const found: EntityDb[] = [];
@@ -62,7 +68,7 @@ const firstMatching = async (db: DatabaseAdapter, rule: RuleDb, records: EntityD
       allowed.has(address.attributeId)
         ? shownAt(ancestry, candidates, address, policies)?.value
         : undefined;
-    if (units.some(unit => unit.matches?.(read) ?? true)) found.push(record);
+    if (units.some(unit => unit.matches?.(read, record) ?? true)) found.push(record);
   }
   return {
     records: found,
@@ -83,20 +89,18 @@ const recordsToTry = async (
   const all = await db.entities.listEntities(rule.workspace_id, {
     entity_type_id: rule.entity_type_id
   });
-  const families = rule.definition.family_ids;
+  const { record_filter } = rule.definition;
   const candidates =
     ids === undefined
       ? all.filter(
-          entity =>
-            entity.status !== 'archived' &&
-            (families.length === 0 || families.includes(entity.family_id))
+          entity => entity.status !== 'archived' && familyMayMatch(record_filter, entity.family_id)
         )
       : all.filter(entity => ids.includes(entity.id));
   const visible = await visibleTo(db, access, parentsFirst(candidates, all));
   if (ids !== undefined) return { records: visible, truncated: false };
-  return rule.definition.conditions.length === 0
-    ? { records: visible.slice(0, RULE_PREVIEW_SAMPLE), truncated: false }
-    : firstMatching(db, rule, visible);
+  return asksAttributes(record_filter)
+    ? firstMatching(db, rule, visible)
+    : { records: visible.slice(0, RULE_PREVIEW_SAMPLE), truncated: false };
 };
 
 /**
@@ -116,9 +120,10 @@ export const previewRule = async (
   if (records.length === 0) return { records: [], truncated };
   const recordIds = records.map(record => record.id);
   const attributes = await db.attributes.listAttributes(workspace, true);
+  const families = await familiesAskedFor(db, workspace, [rule]);
   const targets = [
     ...new Map(
-      unitsOfRule(rule, attributes).map(unit => [addressKey(unit.target), unit.target])
+      unitsOfRule(rule, attributes, families).map(unit => [addressKey(unit.target), unit.target])
     ).values()
   ];
   const reachOf = await valueReachesOf(db, access, workspace, recordIds);

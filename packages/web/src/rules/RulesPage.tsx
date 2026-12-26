@@ -1,4 +1,3 @@
-import type { Condition } from '@hyllahq/api-types/recordFilter';
 import type { Rule } from '@hyllahq/api-types/rulesContract';
 import {
   AlertDialog,
@@ -105,19 +104,12 @@ export const RulesPage = () => {
                     )}
                     <code className={styles.code}>{rule.code}</code>
                   </span>
-                  {rule.conditions.length > 0 && (
+                  {rule.record_filter.conditions.length > 0 && (
                     <span className={styles.conditions}>
                       <CriteriaSummary
                         criteria={{
                           entity_type_id: rule.entity_type_id,
-                          record_filter: {
-                            match: 'all',
-                            conditions: rule.conditions.map(({ operator, ...condition }) => ({
-                              ...condition,
-                              field: 'attribute',
-                              op: operator
-                            })) as Condition[]
-                          }
+                          record_filter: rule.record_filter
                         }}
                         withType={false}
                       />

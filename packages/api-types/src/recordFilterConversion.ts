@@ -211,7 +211,7 @@ const flatPartOf = (condition: Condition): EntitySearchFilterInput | null => {
 };
 
 /** Whether the filters ask the same. The order of conditions says nothing. */
-const sameFilter = (a: RecordFilter, b: RecordFilter) =>
+export const sameFilter = (a: RecordFilter, b: RecordFilter) =>
   sameSearch({ record_filter: a, list_options: {} }, { record_filter: b }) &&
   (a.match === b.match || a.conditions.length <= 1);
 

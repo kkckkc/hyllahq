@@ -137,5 +137,12 @@ export const conditionCases: ConditionCase[] = [
     value: ['ref-a'],
     holds: [anyOf('ref-a', 'ref-b'), noneOf('ref-b'), equals(['ref-a']), notEquals(['ref-b'])],
     fails: [anyOf('ref-b'), noneOf('ref-a'), equals(['ref-a', 'ref-b']), isEmpty]
+  },
+  {
+    type: 'entity_reference',
+    config: { multiple: true },
+    value: ['ref-a', 'ref-b'],
+    holds: [equals(['ref-b', 'ref-a']), notEquals(['ref-a']), anyOf('ref-b')],
+    fails: [notEquals(['ref-b', 'ref-a']), equals(['ref-a'])]
   }
 ];

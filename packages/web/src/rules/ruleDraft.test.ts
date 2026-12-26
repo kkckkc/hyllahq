@@ -2,7 +2,7 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Rule } from '@hyllahq/api-types/rulesContract';
 import { describe, expect, it } from 'vitest';
 import type { ConditionRow } from '../criteria/conditionRows';
-import { draftOf, emptyDraft, ruleOf, withAttribute } from './ruleDraft';
+import { draftOf, emptyDraft, ruleOf, testsOf, withAttribute } from './ruleDraft';
 
 const newRow: ConditionRow = { key: 0, field: null, asked: {} };
 
@@ -31,8 +31,7 @@ describe('ruleOf', () => {
       entity_type_id: 'product',
       name: 'Swedish name',
       enabled: true,
-      family_ids: [],
-      conditions: [],
+      record_filter: { match: 'all', conditions: [] },
       target: { attribute_id: 'name', locales: ['sv'], channels: ['*'] },
       action: {
         kind: 'copy',
@@ -63,8 +62,7 @@ describe('ruleOf', () => {
       entity_type_id: 'product',
       name: 'Sales price',
       enabled: true,
-      family_ids: [],
-      conditions: [],
+      record_filter: { match: 'all', conditions: [] },
       target: { attribute_id: 'season', locales: ['*'], channels: ['*'] },
       action: { kind: 'calculate', formula: 'round({cost:EUR} * 1.25, 2)', mode: 'keep_in_sync' },
       problem: null
@@ -84,8 +82,7 @@ describe('ruleOf', () => {
       entity_type_id: 'product',
       name: 'Sales price',
       enabled: true,
-      family_ids: [],
-      conditions: [],
+      record_filter: { match: 'all', conditions: [] },
       target: { attribute_id: 'price', locales: ['*'], channels: ['*'] },
       action: {
         kind: 'calculate',
@@ -109,18 +106,32 @@ describe('ruleOf', () => {
       entity_type_id: 'product',
       name: 'Summer',
       enabled: true,
-      family_ids: [],
-      conditions: [
-        { operator: 'equals', attribute_id: 'season', value: 'summer' },
-        { operator: 'is_empty', attribute_id: 'name' },
-        { operator: 'is_not_empty', attribute_id: 'cost' }
-      ],
+      record_filter: {
+        match: 'any',
+        conditions: [
+          { field: 'family', op: 'none_of', values: ['shoes'] },
+          { field: 'attribute', attribute_id: 'season', op: 'equals', value: 'summer' },
+          { field: 'attribute', attribute_id: 'name', op: 'is_empty' },
+          { field: 'attribute', attribute_id: 'cost', op: 'is_not_empty' },
+          { field: 'attribute', attribute_id: 'weight', op: 'range', min: '2' },
+          { field: 'attribute', attribute_id: 'colour', op: 'any_of', values: ['red'] },
+          { field: 'attribute', attribute_id: 'image', op: 'not_equals', value: 'asset' }
+        ]
+      },
       target: { attribute_id: 'season', locales: ['*'], channels: ['*'] },
       action: { kind: 'default', value: 'x' },
       problem: null
     };
-    const all = [...attributes, attribute('cost', { type: 'price' } as Partial<Attribute>)];
-    expect(ruleOf(draftOf(rule, all), all)?.conditions).toEqual(rule.conditions);
+    const all = [
+      ...attributes,
+      ...Object.entries({
+        cost: 'price',
+        weight: 'number',
+        colour: 'select',
+        image: 'asset_reference'
+      }).map(([id, type]) => attribute(id, { type } as Partial<Attribute>))
+    ];
+    expect(ruleOf(draftOf(rule, all), all)?.record_filter).toEqual(rule.record_filter);
   });
 
   it('needs an attribute and a value for each condition', () => {
@@ -137,12 +148,21 @@ describe('ruleOf', () => {
     expect(ruleOf({ ...draft, conditions: [chosen] }, attributes)).toBeNull();
     expect(
       ruleOf({ ...draft, conditions: [{ ...chosen, test: 'is_empty' }] }, attributes)
-    ).toMatchObject({ conditions: [{ operator: 'is_empty', attribute_id: 'season' }] });
+    ).toMatchObject({
+      record_filter: {
+        match: 'all',
+        conditions: [{ field: 'attribute', attribute_id: 'season', op: 'is_empty' }]
+      }
+    });
   });
 
   it('only offers tests of being empty for a price', () => {
     const price = attribute('cost', { type: 'price' } as Partial<Attribute>);
+    expect(testsOf(price)).toEqual(['is_empty', 'is_not_empty']);
     expect(withAttribute(newRow, price).test).toBe('is_empty');
+    // A search cannot look an asset up, but a rule can compare it
+    const image = attribute('image', { type: 'asset_reference' } as Partial<Attribute>);
+    expect(testsOf(image)).toEqual(['equals', 'not_equals', 'is_empty', 'is_not_empty']);
   });
 
   it('keeps the test for another attribute that has it, but not the value', () => {
@@ -150,7 +170,7 @@ describe('ruleOf', () => {
     const typed = { ...season, value: { kind: 'text', text: 'summer' } as const };
     const name = withAttribute({ ...typed, test: 'is_not_empty' }, attributes[0]!);
     expect(name).toMatchObject({ attributeId: 'name', test: 'is_not_empty' });
-    expect(withAttribute(typed, attributes[0]!).value).toEqual({ kind: 'text', text: '' });
+    expect(withAttribute(typed, attributes[0]!).value).toBeUndefined();
     expect(withAttribute(typed, attributes[2]!).test).toBe('is_empty');
   });
 
@@ -161,8 +181,10 @@ describe('ruleOf', () => {
       entity_type_id: 'product',
       name: 'Gone',
       enabled: true,
-      family_ids: [],
-      conditions: [{ operator: 'equals', attribute_id: 'deleted', value: 'x' }],
+      record_filter: {
+        match: 'all',
+        conditions: [{ field: 'attribute', attribute_id: 'deleted', op: 'equals', value: 'x' }]
+      },
       target: { attribute_id: 'season', locales: ['*'], channels: ['*'] },
       action: { kind: 'default', value: 'x' },
       problem: null

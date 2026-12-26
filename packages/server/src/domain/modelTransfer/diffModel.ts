@@ -8,6 +8,7 @@ import {
 } from '@hyllahq/api-types/modelTransferContract';
 import { isDeepStrictEqual } from 'node:util';
 import { parseAttributeConfig } from '../attributes/attributeConfig';
+import { filterOfOldItem } from './filterCodes';
 
 export type ModelProblem = { section: ModelSection; key: string; message: string };
 
@@ -139,7 +140,17 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
   },
   rules: item => ({
     ...item,
-    families: sorted(item.families),
+    ...(item.families && { families: sorted(item.families) }),
+    ...(item.record_filter && {
+      record_filter: {
+        ...item.record_filter,
+        conditions: item.record_filter.conditions.map(condition =>
+          condition.field === 'family'
+            ? { ...condition, values: sorted(condition.values) }
+            : condition
+        )
+      }
+    }),
     target: {
       ...item.target,
       locales: sorted(item.target.locales),
@@ -506,10 +517,12 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
 
   if (result.rules) {
     const mineByCode = keyed(current, 'rules');
-    result.rules = result.rules.map(rule => ({
+    // Older documents have no filter, which is not a difference in itself
+    result.rules = result.rules.map(({ families, conditions, ...rule }) => ({
       ...rule,
-      // Documents exported before conditions were added leave the target's alone
-      conditions: rule.conditions ?? mineByCode.get(rule.code)?.conditions ?? []
+      record_filter:
+        rule.record_filter ??
+        filterOfOldItem({ families, conditions }, mineByCode.get(rule.code)?.record_filter)
     }));
   }
 

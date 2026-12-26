@@ -1,21 +1,21 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import { type AttributeTest, filterTestsOf } from '@hyllahq/api-types/attributeTypes/filterTests';
 import {
-  NON_EQUALS_TYPES,
   type Rule,
-  type RuleCondition,
-  type RuleConditionOperator,
+  type RuleFilter,
   type RuleInput,
   type RuleKind,
-  type RuleMode
+  type RuleMode,
+  ruleTestsOf
 } from '@hyllahq/api-types/rulesContract';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { changeFromDraft, draftFromValue, type ValueDraft } from '../catalog/valueDraft';
-import type { ConditionRow } from '../criteria/conditionRows';
+import { conditionOf, type ConditionRow, rowOf, testsFor } from '../criteria/conditionRows';
 
 export type RuleDraft = {
   name: string;
   entityTypeId: string;
-  familyIds: string[];
+  match: RuleFilter['match'];
   conditions: ConditionRow[];
   enabled: boolean;
   kind: RuleKind;
@@ -37,7 +37,7 @@ export type RuleDraft = {
 export const emptyDraft: RuleDraft = {
   name: '',
   entityTypeId: '',
-  familyIds: [],
+  match: 'all',
   conditions: [],
   enabled: true,
   kind: 'default',
@@ -56,39 +56,39 @@ export const emptyDraft: RuleDraft = {
 
 const chosen = (scope: string) => (scope === unscoped ? '' : scope);
 
-export const operatorsFor = (attribute: Attribute | undefined): RuleConditionOperator[] =>
-  attribute && NON_EQUALS_TYPES.includes(attribute.type)
-    ? ['is_empty', 'is_not_empty']
-    : ['equals', 'is_empty', 'is_not_empty'];
+/** The tests a condition of a rule offers, which are more than in a search for some types. */
+export const testsOf = (attribute: Attribute): readonly AttributeTest[] => {
+  const searched = filterTestsOf(attribute.type);
+  return [
+    ...ruleTestsOf(attribute.type).filter(test => !searched.includes(test)),
+    ...testsFor('attribute', attribute)
+  ];
+};
 
 /** The condition on another attribute, which has values of its own. */
 export const withAttribute = (row: ConditionRow, attribute: Attribute): ConditionRow => {
-  const operators = operatorsFor(attribute);
+  const tests = testsOf(attribute);
   return {
     key: row.key,
     field: 'attribute',
     attributeId: attribute.id,
-    test: operators.find(operator => operator === row.test) ?? operators[0]!,
-    asked: {},
-    value: draftFromValue(attribute, undefined)
+    test: tests.find(test => test === row.test) ?? tests[0]!,
+    asked: {}
   };
 };
 
-/** The condition a row stands for; null while its attribute or value is left out. */
-export const conditionOf = (
-  { attributeId, test, value }: ConditionRow,
+type RuleCondition = RuleFilter['conditions'][number];
+
+/** The condition a row stands for; null while something is left out or its attribute is gone. */
+export const ruleConditionOf = (
+  row: ConditionRow,
   attributes: readonly Attribute[]
 ): RuleCondition | null => {
-  const attribute = attributes.find(candidate => candidate.id === attributeId);
-  if (!attribute) return null;
-  if (test === 'is_empty' || test === 'is_not_empty') {
-    return { operator: test, attribute_id: attribute.id };
+  if (row.field === 'attribute' && !attributes.some(({ id }) => id === row.attributeId)) {
+    return null;
   }
-  if (test !== 'equals') return null;
-  const change = value && changeFromDraft(attribute, value);
-  return change?.action === 'set'
-    ? { operator: test, attribute_id: attribute.id, value: change.value }
-    : null;
+  // Rows are only about what a rule can ask
+  return conditionOf(row, attributes) as RuleCondition | null;
 };
 
 export const draftOf = (rule: Rule, attributes: readonly Attribute[]): RuleDraft => {
@@ -97,19 +97,10 @@ export const draftOf = (rule: Rule, attributes: readonly Attribute[]): RuleDraft
     ...emptyDraft,
     name: rule.name,
     entityTypeId: rule.entity_type_id,
-    familyIds: rule.family_ids,
-    conditions: rule.conditions.map((condition, key) => {
-      const attribute = attributes.find(candidate => candidate.id === condition.attribute_id);
-      const value = condition.operator === 'equals' ? condition.value : undefined;
-      return {
-        key,
-        field: 'attribute',
-        attributeId: condition.attribute_id,
-        test: condition.operator,
-        asked: {},
-        ...(attribute ? { value: draftFromValue(attribute, value) } : { kept: value })
-      };
-    }),
+    match: rule.record_filter.match,
+    conditions: rule.record_filter.conditions.flatMap(
+      (condition, key) => rowOf(condition, key) ?? []
+    ),
     enabled: rule.enabled,
     kind: action.kind,
     attributeId: target.attribute_id,
@@ -190,13 +181,12 @@ export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): Rule
   const channels = scopes(target.scopable, draft.channels);
   const action = actionOf(draft, target, attributes);
   if (!locales || !channels || !action) return null;
-  const conditions = draft.conditions.map(condition => conditionOf(condition, attributes));
+  const conditions = draft.conditions.map(row => ruleConditionOf(row, attributes));
   if (!conditions.every(condition => condition !== null)) return null;
   return {
     name: draft.name.trim(),
     enabled: draft.enabled,
-    family_ids: draft.familyIds,
-    conditions,
+    record_filter: { match: draft.match, conditions },
     target: { attribute_id: target.id, locales, channels },
     action
   };

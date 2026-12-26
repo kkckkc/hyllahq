@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { fromOldRule, toOldRule } from '@hyllahq/api-types/ruleFilterConversion';
 import {
   type Rule,
   type RuleInput,
@@ -31,12 +32,19 @@ const toApi = (rule: RuleDb, problem: string | null): Rule => ({
   name: rule.name,
   enabled: rule.enabled,
   ...rule.definition,
+  // Left out when it cannot say the same
+  ...toOldRule(rule.definition.record_filter),
   problem
 });
 
-const definitionOf = ({ family_ids, conditions, target, action }: RuleInput): RuleDefinition => ({
-  family_ids: [...new Set(family_ids)],
+const definitionOf = ({
+  record_filter,
+  family_ids = [],
   conditions,
+  target,
+  action
+}: RuleInput): RuleDefinition => ({
+  record_filter: record_filter ?? fromOldRule({ family_ids, conditions }),
   target,
   action
 });
@@ -55,7 +63,7 @@ const checked = async (db: DatabaseAdapter, rule: RuleDb, previous?: RuleDb) => 
 
 /** The rule with the values in it as their attributes store them. Give it a rule without problems. */
 const withParsedValues = async (db: DatabaseAdapter, rule: RuleDb): Promise<RuleDb> => {
-  const { action, conditions, target } = rule.definition;
+  const { action, record_filter, target } = rule.definition;
   const parsed = async (attributeId: string, value: unknown) => {
     const attribute = (await db.attributes.getAttribute(rule.workspace_id, attributeId))!;
     return parseForAttribute(db, rule.workspace_id, attribute, value);
@@ -64,13 +72,16 @@ const withParsedValues = async (db: DatabaseAdapter, rule: RuleDb): Promise<Rule
     ...rule,
     definition: {
       ...rule.definition,
-      conditions: await Promise.all(
-        conditions.map(async condition =>
-          condition.operator === 'equals'
-            ? { ...condition, value: await parsed(condition.attribute_id, condition.value) }
-            : condition
+      record_filter: {
+        ...record_filter,
+        conditions: await Promise.all(
+          record_filter.conditions.map(async condition =>
+            condition.op === 'equals' || condition.op === 'not_equals'
+              ? { ...condition, value: await parsed(condition.attribute_id, condition.value) }
+              : condition
+          )
         )
-      ),
+      },
       action:
         action.kind === 'default'
           ? { ...action, value: await parsed(target.attribute_id, action.value) }

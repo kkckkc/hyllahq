@@ -16,6 +16,7 @@ import { entityTypeIconSchema } from './entityTypeIcons';
 import { identifierTypeCodeSchema, identifierTypeSchema } from './identifierTypes';
 import { criterionKinds } from './quality';
 import { assetRequirementSchema } from './requirementsContract';
+import { attributeConditionOf, familyConditionSchema, MAX_FILTER_CONDITIONS } from './recordFilter';
 import { ruleCurrencySchema, ruleModes } from './rulesContract';
 import { attributeColumnSchema, linkColumnSchema, matchSchema } from './transfersContract';
 
@@ -42,6 +43,16 @@ const assetRequirementsSchema = z
   .optional()
   .describe('Left as they are when left out');
 const config = z.record(z.string(), z.unknown());
+
+const modelRuleFilterSchema = z.object({
+  match: z.enum(['all', 'any']),
+  conditions: z
+    .array(z.union([attributeConditionOf({ attribute: code }), familyConditionSchema]))
+    .max(MAX_FILTER_CONDITIONS)
+});
+
+/** The filter of a rule, with the codes of attributes and families in place of their ids. */
+export type ModelRuleFilter = z.infer<typeof modelRuleFilterSchema>;
 
 export const modelSectionSchemas = {
   catalogs: z.object({ code, label }),
@@ -231,7 +242,16 @@ export const modelSectionSchemas = {
     entity_type: code,
     name: z.string(),
     enabled: z.boolean(),
-    families: codes,
+    record_filter: modelRuleFilterSchema
+      .optional()
+      .describe(
+        'As on a rule, with the codes of attributes and families in place of ids. Left out in ' +
+          'older documents, which have `families` and `conditions`'
+      ),
+    families: codes
+      .optional()
+      .describe('In older documents; not read beside `record_filter`')
+      .meta({ deprecated: true }),
     conditions: z
       .array(
         z.discriminatedUnion('operator', [
@@ -241,7 +261,8 @@ export const modelSectionSchemas = {
         ])
       )
       .optional()
-      .describe('Left out keeps the conditions of the workspace'),
+      .describe('In older documents; left out keeps the conditions of the workspace')
+      .meta({ deprecated: true }),
     target: z.object({
       attribute: code,
       locales: z.array(z.string()),

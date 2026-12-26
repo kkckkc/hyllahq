@@ -12,7 +12,6 @@ export const rules = {
   none: 'No rules yet.',
   updatedInBackground: 'Records that exist are updated in the background when you save.',
   entityType: 'Entity type',
-  families: 'Families (none chosen means all)',
   previewTruncated: 'Only the first {{count}} records were searched for matches.',
   action: 'What it does',
   kindDefault: 'Set a default value',
@@ -58,7 +57,8 @@ export const rules = {
   deleteWarning: 'The values the rule wrote are removed from all records.',
   sourceRule: 'Rule: {{name}}',
   conditionsJudged:
-    'Each record is judged on its own, variants included, by the value it has or inherits in the language and channel written. All conditions must hold, and a record that stops matching loses the value of the rule.',
+    'Each record is judged on its own, variants included, by the value it has or inherits in the language and channel written. A record that stops matching loses the value of the rule.',
+  recordsThatMatch: 'Records that match',
   conditionsNone: 'No conditions yet: the rule applies to every record of the type.',
   conditionUnfinished: 'Fill in to save the rule'
 };

@@ -13,9 +13,7 @@ export const MAX_FILTER_CONDITIONS = 40;
 
 const ids = z.array(z.string()).min(1);
 
-const about = {
-  field: z.literal('attribute'),
-  attribute_id: z.string(),
+const place = {
   locale: z
     .string()
     .optional()
@@ -29,46 +27,60 @@ const about = {
 const keyDescription =
   'Option codes, `true` or `false`, dates, ids or whole texts; a list matches by any of its entries';
 
-export const attributeConditionSchema = z.discriminatedUnion('op', [
-  z.object({
-    ...about,
-    op: z.literal('any_of'),
-    values: z
-      .array(z.string())
-      .max(MAX_FILTER_VALUES)
-      .describe(`${keyDescription}. Without values it matches nothing`)
-  }),
-  z.object({
-    ...about,
-    op: z.literal('none_of'),
-    values: ids.max(MAX_FILTER_VALUES).describe(keyDescription)
-  }),
-  z.object({
-    ...about,
-    op: z.literal(['equals', 'not_equals']),
-    value: z.unknown().describe('A whole value, as the value API has it; a list has no order')
-  }),
-  z.object({
-    ...about,
-    op: z.literal('range'),
-    min: z.coerce
-      .string()
-      .optional()
-      .describe('At least this: a number, a measurement in its base unit, or a date'),
-    max: z.coerce.string().optional().describe('At most this, as `min`')
-  }),
-  z.object({ ...about, op: z.literal(['is_empty', 'is_not_empty']) })
-]);
+/** A condition on an attribute, which `attribute` names in the way of the caller. */
+export const attributeConditionOf = <Named extends z.ZodRawShape>(attribute: Named) => {
+  const about = { field: z.literal('attribute'), ...attribute, ...place };
+  return z.discriminatedUnion('op', [
+    z.object({
+      ...about,
+      op: z.literal('any_of'),
+      values: z
+        .array(z.string())
+        .max(MAX_FILTER_VALUES)
+        .describe(`${keyDescription}. Without values it matches nothing`)
+    }),
+    z.object({
+      ...about,
+      op: z.literal('none_of'),
+      values: ids.max(MAX_FILTER_VALUES).describe(keyDescription)
+    }),
+    z.object({
+      ...about,
+      op: z.literal(['equals', 'not_equals']),
+      value: z.unknown().describe('A whole value, as the value API has it; a list has no order')
+    }),
+    z.object({
+      ...about,
+      op: z.literal('range'),
+      min: z.coerce
+        .string()
+        .optional()
+        .describe('At least this: a number, a measurement in its base unit, or a date'),
+      max: z.coerce.string().optional().describe('At most this, as `min`')
+    }),
+    z.object({ ...about, op: z.literal(['is_empty', 'is_not_empty']) })
+  ]);
+};
+
+export const attributeConditionSchema = attributeConditionOf({ attribute_id: z.string() });
 
 export type AttributeCondition = z.infer<typeof attributeConditionSchema>;
 
 const listOp = z.enum(['any_of', 'none_of']);
 const limit = z.coerce.number();
 
+export const familyConditionSchema = z.object({
+  field: z.literal('family'),
+  op: listOp,
+  values: ids
+});
+
+export type FamilyCondition = z.infer<typeof familyConditionSchema>;
+
 export const conditionSchema = z.union([
   attributeConditionSchema,
   z.discriminatedUnion('field', [
-    z.object({ field: z.literal('family'), op: listOp, values: ids }),
+    familyConditionSchema,
     z.object({
       field: z.literal('status'),
       op: listOp,

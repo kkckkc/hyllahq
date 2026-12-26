@@ -937,3 +937,172 @@ describe('conditions', () => {
     ]);
   });
 });
+
+describe('filters', () => {
+  const on = (attribute_id: string, op: string, rest: Body = {}) => ({
+    field: 'attribute',
+    attribute_id,
+    op,
+    ...rest
+  });
+  const filtered = (match: string, conditions: Body[], value = 'x', target = note) => {
+    const { family_ids: _, ...rest } = rule(target, { kind: 'default', value });
+    return { ...rest, record_filter: { match, conditions } };
+  };
+  const family = async (code: string) =>
+    (await json('POST', `/entity-types/${typeId}/families`, { code, label: code })).id;
+  const attribute = async (code: string, type: string, config: Body = {}) =>
+    (await json('POST', '/attributes', { code, label: code, type, config, group_ids: [group] })).id;
+  const options = {
+    options: ['red', 'blue', 'green'].map(code => ({ code, label: code, retired: false }))
+  };
+
+  it('take every test a type has, and run when what they read changes', async () => {
+    const colours = await attribute('colours', 'multi_select', options);
+    const width = await attribute('width', 'number', { decimals: 0 });
+    await createRule(
+      'note',
+      filtered('all', [
+        on(colours, 'any_of', { values: ['red', 'blue'] }),
+        on(colours, 'none_of', { values: ['green'] }),
+        on(width, 'range', { min: '10', max: '20' }),
+        on(brand, 'not_equals', { value: 'Acme' })
+      ])
+    );
+    const id = await product({ [colours]: ['red'], [width]: 10 });
+    expect((await shown(id, note))?.value).toBe('x');
+    for (const [changed, no, yes] of [
+      [width, 21, 20],
+      [colours, ['red', 'green'], ['blue']],
+      [brand, 'Acme', 'Zed']
+    ] as const) {
+      await set(id, changed, no);
+      expect(await shown(id, note)).toBeNull();
+      await set(id, changed, yes);
+      expect((await shown(id, note))?.value).toBe('x');
+    }
+  });
+
+  it('can match any of families and attributes', async () => {
+    const shoes = await family('shoes');
+    const created = await createRule(
+      'note',
+      filtered('any', [
+        { field: 'family', op: 'any_of', values: [shoes] },
+        on(brand, 'equals', { value: 'Acme' })
+      ])
+    );
+    // The old form cannot say it
+    expect(created).not.toHaveProperty('family_ids');
+    expect(created).not.toHaveProperty('conditions');
+    const shoe = await product({}, { family_id: shoes });
+    const acme = await product({ [brand]: 'Acme' });
+    const neither = await product();
+    expect((await shown(shoe, note))?.value).toBe('x');
+    expect((await shown(acme, note))?.value).toBe('x');
+    expect(await shown(neither, note)).toBeNull();
+
+    const { records } = await json<{ records: { entity_id: string }[] }>('POST', '/rules/preview', {
+      entity_type_id: typeId,
+      rule: filtered(
+        'any',
+        [
+          { field: 'family', op: 'any_of', values: [shoes] },
+          on(brand, 'equals', { value: 'Acme' })
+        ],
+        'y'
+      ),
+      id: created.id
+    });
+    expect(records.map(one => one.entity_id).toSorted()).toEqual([shoe, acme].toSorted());
+  });
+
+  it('are returned in both forms when the old one says the same, and taken back', async () => {
+    const created = await createRule(
+      'note',
+      filtered('all', [
+        { field: 'family', op: 'any_of', values: [familyId] },
+        on(brand, 'is_empty')
+      ])
+    );
+    expect(created).toMatchObject({
+      family_ids: [familyId],
+      conditions: [{ operator: 'is_empty', attribute_id: brand }]
+    });
+    const { id, code: _, entity_type_id: __, problem: ___, ...sent } = created;
+    expect(await json('PUT', `/rules/${id}`, { rule: sent })).toEqual(created);
+  });
+
+  it('read the locale written, without its fallback', async () => {
+    const summary = (
+      await json('POST', '/attributes', {
+        code: 'summary',
+        label: 'summary',
+        type: 'text',
+        config: {},
+        localizable: true,
+        group_ids: [group]
+      })
+    ).id;
+    await createRule('summary', {
+      ...filtered('all', [on(name, 'is_empty')]),
+      target: { attribute_id: summary, locales: ['en', 'sv'], channels: ['*'] }
+    });
+    const id = await product();
+    await set(id, name, 'Jacket', 'en');
+    expect(await sources(id, summary)).toEqual(['rule:summary@sv/']);
+  });
+
+  it('refuse what a rule cannot ask', async () => {
+    const colour = await attribute('colour', 'select', options);
+    const width = await attribute('width', 'number', { decimals: 0 });
+    const made = await attribute('made', 'date');
+    const why = (condition: Body) => refused('a', filtered('all', [condition]));
+    await why({ field: 'status', op: 'any_of', values: ['draft'] });
+    await why(on(brand, 'is_empty', { locale: 'en' }));
+    await why(on(brand, 'is_empty', { channel: 'web' }));
+    expect(await why(on(brand, 'any_of', { values: ['x'] }))).toContain('cannot be tested');
+    expect(await why(on(colour, 'any_of', { values: [] }))).toContain('Give the values');
+    expect(await why(on(colour, 'none_of', { values: ['pink'] }))).toContain('does not exist');
+    expect(await why(on(width, 'range', { min: 'wide' }))).toContain('must be numbers');
+    expect(await why(on(made, 'range', { min: '10' }))).toContain('not accepted');
+  });
+
+  it('compare assets and long texts, which a search cannot look up', async () => {
+    const long = 'x'.repeat(300);
+    await createRule('note', filtered('all', [on(brand, 'equals', { value: long })]));
+    expect((await shown(await product({ [brand]: long }), note))?.value).toBe('x');
+    expect(await shown(await product({ [brand]: `${long}y` }), note)).toBeNull();
+  });
+
+  it('do not apply once a family is gone, and say why', async () => {
+    const shoes = await family('shoes');
+    await createRule(
+      'note',
+      filtered('all', [{ field: 'family', op: 'any_of', values: [shoes, familyId] }])
+    );
+    expect((await shown(await product(), note))?.value).toBe('x');
+    await json('DELETE', `/families/${shoes}`);
+    expect(await shown(await product(), note)).toBeNull();
+    expect(await json<Body[]>('GET', '/rules')).toMatchObject([
+      { problem: 'A family of the rule is gone' }
+    ]);
+  });
+
+  it('let rules share an attribute only when they exclude each other', async () => {
+    const colour = await attribute('colour', 'select', options);
+    const is = (...values: string[]) => on(colour, 'any_of', { values });
+    await createRule('warm', filtered('all', [is('red')], 'warm'));
+    expect(await refused('b', filtered('all', [is('red', 'blue')]))).toContain('already writes');
+    expect(await refused('b', filtered('any', [is('blue'), on(brand, 'is_empty')]))).toContain(
+      'already writes'
+    );
+    await createRule('cold', filtered('any', [is('blue'), on(colour, 'is_empty')], 'cold'));
+    const id = await product({ [colour]: 'red' });
+    expect((await shown(id, note))?.value).toBe('warm');
+    await set(id, colour, 'blue');
+    expect((await shown(id, note))?.value).toBe('cold');
+    await unset(id, colour);
+    expect(await sources(id, note)).toEqual(['rule:cold@/']);
+  });
+});

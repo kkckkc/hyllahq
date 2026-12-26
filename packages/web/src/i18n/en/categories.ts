@@ -4,8 +4,6 @@ export const categories = {
   ruleLevel: 'What is included',
   ruleLevelRecords: 'product models',
   ruleLevelVariants: 'variants',
-  ruleMatchAll: 'all',
-  ruleMatchAny: 'any',
   ruleVariantsHint:
     'Only variants without variants below them, by the values they have themselves or inherit.',
   criteriaBroken:
@@ -260,8 +258,6 @@ export const categories = {
   applyChanges_other: 'Apply {{count}} decisions',
   changesApplied: 'The changes are applied. They reach the channels with the next delivery.',
   updateTitle: 'Taxonomy update: {{from}} → {{to}}',
-  ruleOfThese: 'of these conditions',
-  ruleMatch: 'How many conditions must match',
   ruleNone: 'No conditions yet: everything of the type is included.',
   rulesHeading: 'Conditions',
   matchRules_one: '{{count, num}} matches the conditions',

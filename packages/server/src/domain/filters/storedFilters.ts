@@ -10,6 +10,7 @@ import type { ReleaseSelection } from '@hyllahq/api-types/releasesContract';
 import type { PublicationSelection } from '@hyllahq/api-types/workspacePublicationsContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ResolvedCriteria } from '../releases/db/releasesDatabase';
+import { readRuleDefinition } from '../rules/db/rulesDatabase';
 import type { StoredFilterKind } from './db/storedFiltersDatabase';
 
 /*
@@ -51,7 +52,8 @@ const readers: Record<StoredFilterKind, (stored: never) => unknown> = {
   release: readReleaseSelection,
   resolved_release: readResolvedCriteria,
   recurring: readReleaseSelection,
-  publication: readPublicationSelections
+  publication: readPublicationSelections,
+  rule: readRuleDefinition
 };
 
 /**

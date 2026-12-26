@@ -5,7 +5,8 @@ export const storedFilterColumns = {
   release: { table: 'channel_release', column: 'selection', always: false },
   resolved_release: { table: 'channel_release', column: 'resolved_criteria', always: false },
   recurring: { table: 'recurring_definition', column: 'selection', always: false },
-  publication: { table: 'workspace_publication', column: 'selections', always: false }
+  publication: { table: 'workspace_publication', column: 'selections', always: false },
+  rule: { table: 'derivation_rule', column: 'definition', always: true }
 } as const;
 
 export type StoredFilterKind = keyof typeof storedFilterColumns;

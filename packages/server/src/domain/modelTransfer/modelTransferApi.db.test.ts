@@ -1,3 +1,4 @@
+import type { FamilyCondition } from '@hyllahq/api-types/recordFilter';
 import type { ModelDocument, ModelImportReport } from '@hyllahq/api-types/modelTransferContract';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -448,23 +449,68 @@ describe('copying the model between workspaces', () => {
     expect((await exportOf('target')).entity_types).toMatchObject([{ can_be_categorized: false }]);
   });
 
-  it('carries the conditions of rules, and keeps them when older documents omit them', async () => {
+  it('carries the filters of rules, and reads documents from before them', async () => {
     await buildModel('default');
     const document = await exportOf('default');
-    const conditions = [
-      { operator: 'equals', attribute: 'colour', value: 'red' },
-      { operator: 'is_not_empty', attribute: 'colour' }
-    ];
-    expect(document.rules).toMatchObject([{ conditions }]);
+    const [rule] = document.rules!;
+    const { record_filter, ...rest } = rule!;
+    const family = record_filter!.conditions[0] as FamilyCondition;
+    expect(rest).not.toHaveProperty('families');
+    expect(rest).not.toHaveProperty('conditions');
+    expect(record_filter).toEqual({
+      match: 'all',
+      conditions: [
+        { field: 'family', op: 'any_of', values: [expect.any(String)] },
+        { field: 'attribute', attribute: 'colour', op: 'equals', value: 'red' },
+        { field: 'attribute', attribute: 'colour', op: 'is_not_empty' }
+      ]
+    });
     expect((await apply('target', document)).applied).toBe(true);
-    expect((await exportOf('target')).rules).toMatchObject([{ conditions }]);
+    expect((await exportOf('target')).rules).toEqual([rule]);
 
-    delete document.rules![0]!.conditions;
+    const conditions = [
+      { operator: 'equals' as const, attribute: 'colour', value: 'red' },
+      { operator: 'is_not_empty' as const, attribute: 'colour' }
+    ];
+    const families = family.values;
+    // The same in the old form is no change, and neither is one from before conditions
+    document.rules = [{ ...rest, families, conditions }];
+    expect((await preview('target', document)).changes).toEqual([]);
+    document.rules = [{ ...rest, families }];
     expect((await preview('target', document)).changes).toEqual([]);
 
-    document.rules![0]!.conditions = [];
+    document.rules = [{ ...rest, families, conditions: [] }];
     expect((await apply('target', document)).applied).toBe(true);
-    expect((await exportOf('target')).rules).toMatchObject([{ conditions: [] }]);
+    expect((await exportOf('target')).rules).toMatchObject([
+      { record_filter: { match: 'all', conditions: [family] } }
+    ]);
+
+    // What the old form cannot say stays when the document does not speak of it
+    const any = {
+      match: 'any' as const,
+      conditions: [
+        { ...family, op: 'none_of' as const },
+        { field: 'attribute' as const, attribute: 'colour', op: 'is_empty' as const }
+      ]
+    };
+    document.rules = [{ ...rest, record_filter: any }];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).rules).toMatchObject([{ record_filter: any }]);
+    document.rules = [{ ...rest, families }];
+    expect((await preview('target', document)).changes).toEqual([]);
+  });
+
+  it('names a deleted family of a rule by its id, so that the rule does not get wider', async () => {
+    await buildModel('default');
+    const [stored] = await db.rules.listRules('default');
+    const gone: FamilyCondition = { field: 'family', op: 'any_of', values: ['gone'] };
+    await db.rules.updateRule({
+      ...stored!,
+      definition: { ...stored!.definition, record_filter: { match: 'all', conditions: [gone] } }
+    });
+    const document = await exportOf('default');
+    expect(document.rules).toMatchObject([{ record_filter: { conditions: [gone] } }]);
+    expect((await preview('target', document)).problems).toMatchObject([{ section: 'rules' }]);
   });
 
   it('carries identifier types, keeps those older documents omit and refuses to remove used ones', async () => {

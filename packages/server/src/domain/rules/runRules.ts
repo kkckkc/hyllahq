@@ -7,6 +7,7 @@ import { createLogger } from '../../utils/logger';
 import { policiesByAttribute } from '../attributes/attributePolicy';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { loadExternalSets, unitsOfExternalSets } from './externalRules';
+import { familiesAskedFor } from './ruleFamilies';
 import { resolveValue } from '../values/resolveValue';
 import type * as values from '../values/valueService';
 import {
@@ -44,11 +45,12 @@ const loadUnits = async (tx: DatabaseAdapter, workspaceId: string) => {
   const sets = await loadExternalSets(tx, workspaceId);
   if (stored.length === 0 && plugin.length === 0 && sets.length === 0) return [];
   const attributes = await tx.attributes.listAttributes(workspaceId, true);
+  const families = await familiesAskedFor(tx, workspaceId, stored);
   const external = unitsOfExternalSets(workspaceId, sets, attributes);
   return orderUnits([
     ...plugin.flatMap(rule => unitsOfPluginRule(rule, attributes)),
     ...external,
-    ...stored.flatMap(rule => unitsOfRule(rule, attributes))
+    ...stored.flatMap(rule => unitsOfRule(rule, attributes, families))
   ]).ordered;
 };
 
@@ -163,7 +165,7 @@ const evaluate = async (
       unit.applies(entity) &&
       allowed.has(unit.target.attributeId) &&
       !(unit.fillEmpty && shown(all.filter(isOther), unit.target)) &&
-      (unit.matches?.(read) ?? true) &&
+      (unit.matches?.(read, entity) ?? true) &&
       !inherits()
     ) {
       try {
