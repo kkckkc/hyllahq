@@ -297,7 +297,7 @@
         the reason.
       - @id:hh.model.rules.conditions
         A rule can be limited to records where attributes equal a value, are empty or are not empty; all its
-        conditions must hold. A record that stops matching loses the value the rule wrote. Rules whose conditions
+        conditions must hold. They are edited as those of smart categories are. A record that stops matching loses the value the rule wrote. Rules whose conditions
         exclude each other, such as one per season, can write the same attribute.
       - @id:hh.model.rules.preview
         The rule editor can try a rule as it stands, saved or not, on the first records it applies to, and lists per
@@ -352,16 +352,16 @@
         the other categories they are in, a page at a time and latest first. Users who may edit records can search for
         several to add, and remove one with an undo. In a smart category this pins and excludes records instead.
       - @id:hh.model.category-trees.smart-categories
-        A category in an own tree can be smart: its records follow rules instead of being picked by hand. Rules are
-        added, changed and removed one at a time, from a menu of product conditions (status, family, catalog, text,
-        channel range), attributes and readiness (completeness, outdated translations, channel signals), and either all
-        or any of them must match. A category includes the product models of a record type, or its variants at the lowest
-        level, which match by the values they hold or inherit. The dialog shows how many records each rule matches
-        alone, the rules in words, and how many records match now with a few of them listed. It also
+        A category in an own tree can be smart: its records follow conditions instead of being picked by hand.
+        Conditions are added, changed and removed one at a time. Each is about the product (status, family, catalog,
+        text, channel range), an attribute or readiness (completeness, outdated translations, channel signals), which
+        can be changed later, and either all or any of them must match. A category includes the product models of a record type, or its variants at the lowest
+        level, which match by the values they hold or inherit. The dialog shows how many records each condition
+        matches alone, the conditions in words, and how many records match now with a few of them listed. It also
         shows how many matches have each status, the identifier and family of each record listed, and a note when some
         are drafts, which channel releases leave out. Records join and leave within a few minutes of a change.
         Smart categories count in the tree, filters, channel mappings and exports like manual ones, and are marked "By
-        rule" on a record. A rule cannot use categories. Changing the rule is audited. Imported taxonomies stay manual,
+        rule" on a record. Conditions cannot use categories. Changing them is audited. Imported taxonomies stay manual,
         and only records of types that can be categorised can be matched or pinned.
       - @id:hh.model.category-trees.smart-category-overrides
         Users who may edit a record can override the criteria of a smart category for it: adding a record that does

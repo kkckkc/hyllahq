@@ -3,6 +3,7 @@ import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import { NON_TEMPLATE_TYPES } from '@hyllahq/api-types/channelMappings';
 import { FormulaError, parseFormula } from '@hyllahq/api-types/ruleFormula';
 import {
+  MAX_RULE_CONDITIONS,
   type Rule,
   RULE_CODE_MAX,
   ruleKinds,
@@ -22,6 +23,8 @@ import editorStyles from '../attributes/AttributeEditorPage.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { draftFromValue } from '../catalog/valueDraft';
 import { ValueInput } from '../catalog/ValueInput';
+import { ConditionEditor } from '../criteria/ConditionEditor';
+import { type ConditionRow, replaceRow, withEmptyRow, withoutRow } from '../criteria/conditionRows';
 import { channelsQuery, entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
@@ -29,8 +32,15 @@ import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { Choice } from './Choice';
-import { RuleConditions } from './RuleConditions';
-import { draftOf, emptyDraft, type RuleDraft, ruleOf } from './ruleDraft';
+import {
+  conditionOf,
+  draftOf,
+  emptyDraft,
+  operatorsFor,
+  type RuleDraft,
+  ruleOf,
+  withAttribute
+} from './ruleDraft';
 import styles from './RuleEditorPage.module.css';
 import { RulePreview } from './RulePreview';
 import { rulesQuery } from './ruleQueries';
@@ -145,6 +155,20 @@ const Editor = ({
   const complete = input !== null && draft.entityTypeId !== '' && code !== '';
 
   const usable = attributes.filter(attribute => !attribute.archived);
+  const conditionFields = [
+    {
+      label: t('conditions.groupAttributes'),
+      choices: usable.map(({ id, label }) => ({
+        field: 'attribute' as const,
+        attributeId: id,
+        label
+      }))
+    }
+  ];
+  const changeCondition = (key: number, next: (row: ConditionRow) => ConditionRow) => {
+    const row = draft.conditions.find(one => one.key === key);
+    if (row) change({ conditions: replaceRow(draft.conditions, next(row)) });
+  };
   const target = attributes.find(attribute => attribute.id === draft.attributeId);
   const targetTypes = TARGET_TYPES[draft.kind];
   const targets = targetTypes
@@ -238,11 +262,35 @@ const Editor = ({
               onChange={familyIds => change({ familyIds })}
             />
           )}
-          <RuleConditions
-            conditions={draft.conditions}
-            attributes={attributes}
-            onChange={conditions => change({ conditions })}
-          />
+          <Fieldset>
+            <FieldsetLegend>{t('conditions.title')}</FieldsetLegend>
+            <ConditionEditor
+              rows={draft.conditions}
+              judged={t('rules.conditionsJudged')}
+              noneText={t('rules.conditionsNone')}
+              maxRows={MAX_RULE_CONDITIONS}
+              attributes={attributes}
+              groupsOf={() => conditionFields}
+              testsOf={operatorsFor}
+              noteOf={row =>
+                conditionOf(row, attributes) === null ? t('rules.conditionUnfinished') : undefined
+              }
+              contextOf={() => ({
+                entityTypeId: draft.entityTypeId,
+                families: [],
+                facetFilter: {},
+                countValues: false
+              })}
+              onAdd={() => change({ conditions: withEmptyRow(draft.conditions) })}
+              onRemove={key => change({ conditions: withoutRow(draft.conditions, key) })}
+              onField={(key, { attributeId }) => {
+                const attribute = attributes.find(({ id }) => id === attributeId);
+                if (attribute) changeCondition(key, row => withAttribute(row, attribute));
+              }}
+              onTest={(key, test) => changeCondition(key, row => ({ ...row, test }))}
+              onValue={(key, value) => changeCondition(key, row => ({ ...row, value }))}
+            />
+          </Fieldset>
         </section>
 
         <section aria-label={t('rules.action')} className={styles.section}>

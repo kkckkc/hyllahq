@@ -10,21 +10,13 @@ import {
 } from '@hyllahq/api-types/rulesContract';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { changeFromDraft, draftFromValue, type ValueDraft } from '../catalog/valueDraft';
-
-export type ConditionDraft = {
-  /** Tells the rows of the form apart */
-  key: number;
-  attributeId: string;
-  operator: RuleConditionOperator;
-  /** What the attribute must equal, as typed; null until an attribute is chosen */
-  value: ValueDraft | null;
-};
+import type { ConditionRow } from '../criteria/conditionRows';
 
 export type RuleDraft = {
   name: string;
   entityTypeId: string;
   familyIds: string[];
-  conditions: ConditionDraft[];
+  conditions: ConditionRow[];
   enabled: boolean;
   kind: RuleKind;
   attributeId: string;
@@ -69,35 +61,30 @@ export const operatorsFor = (attribute: Attribute | undefined): RuleConditionOpe
     ? ['is_empty', 'is_not_empty']
     : ['equals', 'is_empty', 'is_not_empty'];
 
-export const newCondition = (conditions: readonly ConditionDraft[]): ConditionDraft => ({
-  key: Math.max(-1, ...conditions.map(condition => condition.key)) + 1,
-  attributeId: '',
-  operator: 'equals',
-  value: null
-});
-
 /** The condition on another attribute, which has values of its own. */
-export const withAttribute = (condition: ConditionDraft, attribute: Attribute): ConditionDraft => {
+export const withAttribute = (row: ConditionRow, attribute: Attribute): ConditionRow => {
   const operators = operatorsFor(attribute);
   return {
-    ...condition,
+    key: row.key,
+    field: 'attribute',
     attributeId: attribute.id,
-    operator: operators.includes(condition.operator) ? condition.operator : operators[0]!,
+    test: operators.find(operator => operator === row.test) ?? operators[0]!,
+    criteria: {},
     value: draftFromValue(attribute, undefined)
   };
 };
 
 /** The condition a row stands for; null while its attribute or value is left out. */
-const conditionOf = (
-  { attributeId, operator, value }: ConditionDraft,
+export const conditionOf = (
+  { attributeId, test, value }: ConditionRow,
   attributes: readonly Attribute[]
 ): RuleCondition | null => {
   const attribute = attributes.find(candidate => candidate.id === attributeId);
-  if (!attribute) return null;
-  if (operator !== 'equals') return { operator, attribute_id: attributeId };
+  if (!attribute || test === undefined) return null;
+  if (test !== 'equals') return { operator: test, attribute_id: attribute.id };
   const change = value && changeFromDraft(attribute, value);
   return change?.action === 'set'
-    ? { operator, attribute_id: attributeId, value: change.value }
+    ? { operator: test, attribute_id: attribute.id, value: change.value }
     : null;
 };
 
@@ -110,13 +97,14 @@ export const draftOf = (rule: Rule, attributes: readonly Attribute[]): RuleDraft
     familyIds: rule.family_ids,
     conditions: rule.conditions.map((condition, key) => {
       const attribute = attributes.find(candidate => candidate.id === condition.attribute_id);
+      const value = condition.operator === 'equals' ? condition.value : undefined;
       return {
         key,
+        field: 'attribute',
         attributeId: condition.attribute_id,
-        operator: condition.operator,
-        value: attribute
-          ? draftFromValue(attribute, condition.operator === 'equals' ? condition.value : undefined)
-          : null
+        test: condition.operator,
+        criteria: {},
+        ...(attribute ? { value: draftFromValue(attribute, value) } : { kept: value })
       };
     }),
     enabled: rule.enabled,

@@ -1,7 +1,7 @@
 import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
 import { describe, expect, it } from 'vitest';
 import {
-  canAdd,
+  canAsk,
   canMatchAll,
   draftOf,
   finishedRows,
@@ -9,9 +9,15 @@ import {
   ruleOf,
   withCriteria,
   withEntityType,
-  withoutRow,
-  withRow
+  withEmptyRow,
+  withField
 } from './ruleDraft';
+import { type ConditionField, nextKey, withoutRow } from '../criteria/conditionRows';
+import type { RuleDraft } from './ruleDraft';
+
+/** Adds a row and says what it is about. */
+const withRow = (draft: RuleDraft, field: ConditionField, attributeId?: string) =>
+  withField(withEmptyRow(draft), nextKey(draft.rows), field, attributeId);
 
 const red = { attribute_id: 'colour', values: ['red'] };
 const heavy = { attribute_id: 'weight', min: '5' };
@@ -64,18 +70,38 @@ describe('rule draft', () => {
       entity_type_id: 'p',
       any_of: [{ q: 'abc' }]
     });
-    expect(ruleOf(withoutRow(draft, 0))).toEqual({ entity_type_id: 'p' });
+    expect(ruleOf({ ...draft, rows: withoutRow(draft.rows, 0) })).toEqual({ entity_type_id: 'p' });
   });
 
   it('takes each criterion once where all must match, and again where any may', () => {
     const all = withRow(withRow(newRuleDraft('p'), 'text'), 'attribute', 'colour');
-    expect(canAdd(all, 'text')).toBe(false);
-    expect(canAdd(all, 'attribute', 'colour')).toBe(false);
-    expect(canAdd(all, 'attribute', 'weight')).toBe(true);
+    expect(canAsk(all, 9, 'text')).toBe(false);
+    expect(canAsk(all, 9, 'attribute', 'colour')).toBe(false);
+    expect(canAsk(all, 9, 'attribute', 'weight')).toBe(true);
     const any = { ...all, match: 'any' as const };
-    expect(canAdd(any, 'text')).toBe(true);
+    expect(canAsk(any, 9, 'text')).toBe(true);
     expect(canMatchAll(any)).toBe(true);
     expect(canMatchAll(withRow(any, 'text'))).toBe(false);
+  });
+
+  it('lets a row keep what it is about, and change it for something new', () => {
+    const all = draftOf({ entity_type_id: 'p', status: 'active', q: 'sale' });
+    expect(canAsk(all, 0, 'status')).toBe(true);
+    expect(canAsk(all, 0, 'text')).toBe(false);
+    const changed = withField(all, 0, 'catalog');
+    expect(changed.rows).toEqual([
+      { key: 0, field: 'catalog', criteria: {} },
+      { key: 1, field: 'text', criteria: { q: 'sale' } }
+    ]);
+    expect(ruleOf(changed)).toEqual({ entity_type_id: 'p', q: 'sale' });
+  });
+
+  it('asks nothing by rows that are about nothing yet', () => {
+    const draft = draftOf({ entity_type_id: 'p', status: 'active' });
+    const added = withEmptyRow(withEmptyRow(draft));
+    expect(finishedRows(added)).toEqual(finishedRows(draft));
+    expect(ruleOf(added)).toEqual(ruleOf(draft));
+    expect(canMatchAll(added)).toBe(true);
   });
 
   it('reads attributes in one locale where all must match', () => {

@@ -5,8 +5,7 @@ import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContrac
 import type { Family } from '@hyllahq/api-types/entityTypesContract';
 import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { LISTING_STATUSES, SIGNAL_KINDS } from '@hyllahq/api-types/signalsContract';
-import { Button } from '@hyllahq/components/Button';
-import { TrashIcon } from '@hyllahq/components/icons';
+import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
@@ -18,13 +17,15 @@ import { scoringOptions } from '../catalog/scoringOptions';
 import { kindLabel, statusLabel } from '../catalog/signalFormat';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../channels/channelQueries';
-import { criteriaWords } from '../criteria/criteriaWords';
-import { useCriteriaNames } from '../criteria/useCriteriaNames';
 import { t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { criterionOf, type RowKind, type RuleRowDraft } from './ruleDraft';
-import styles from './RuleEditor.module.css';
+import { draftFromValue, type ValueDraft } from '../catalog/valueDraft';
+import { ValueInput } from '../catalog/ValueInput';
+import type { ConditionField, ConditionRow } from './conditionRows';
+import { type Criteria, criteriaWords } from './criteriaWords';
+import styles from './ConditionEditor.module.css';
+import { useCriteriaNames } from './useCriteriaNames';
 
 type Change = (change: Partial<CategoryCriteria>) => void;
 type Option = { value: string; label: string };
@@ -32,24 +33,24 @@ type Option = { value: string; label: string };
 /** Not a locale code: '' already stands for a signal about the whole channel. */
 const ANY_LOCALE = '*';
 
-/** What a row is about; an attribute goes by its own name. */
-export const rowLabel = (kind: Exclude<RowKind, 'attribute'>) =>
+/** What a condition is about; an attribute goes by its own name. */
+export const fieldLabel = (field: Exclude<ConditionField, 'attribute'>) =>
   ({
     status: t('common.status'),
-    families: t('categories.ruleFamiliesLabel'),
+    families: t('conditions.familiesLabel'),
     catalog: t('common.catalog'),
-    text: t('categories.ruleTextLabel'),
-    channel: t('categories.ruleChannelLabel'),
-    identifier: t('categories.ruleIdentifierLabel'),
+    text: t('conditions.textLabel'),
+    channel: t('conditions.channelLabel'),
+    identifier: t('conditions.identifierLabel'),
     completeness: t('catalog.completenessFor'),
     outdated: t('catalog.translation'),
-    signal: t('categories.ruleSignalChannelLabel')
-  })[kind];
+    signal: t('conditions.signalChannelLabel')
+  })[field];
 
 const Choose = ({
   label,
   labelled = false,
-  none = { value: '', label: t('categories.ruleChoose') },
+  none = { value: '', label: t('conditions.choose') },
   value,
   options,
   onChange
@@ -64,7 +65,7 @@ const Choose = ({
   onChange: (value: string | undefined) => void;
 }) => {
   const id = useId();
-  // What is no longer offered still shows in the rule that holds it
+  // What is no longer offered still shows in the condition that holds it
   const kept =
     value === undefined || options.some(option => option.value === value)
       ? []
@@ -115,7 +116,7 @@ const AttributeValues = ({
   counted,
   onChange
 }: {
-  row: RuleRowDraft;
+  row: ConditionRow;
   attribute: Attribute;
   entityTypeId: string;
   facetFilter: EntitySearchFilterInput;
@@ -142,9 +143,9 @@ const AttributeValues = ({
       )}
       {((attribute.localizable && locales.length > 0) || row.criteria.locale !== undefined) && (
         <Choose
-          label={t('categories.ruleLocaleLabel')}
+          label={t('conditions.localeLabel')}
           labelled
-          none={{ value: '', label: t('categories.ruleAnyLocale') }}
+          none={{ value: '', label: t('conditions.anyLocale') }}
           value={row.criteria.locale}
           options={locales}
           onChange={locale => onChange({ locale })}
@@ -165,7 +166,7 @@ const Completeness = ({ criteria, onChange }: { criteria: CategoryCriteria; onCh
   return (
     <>
       <Choose
-        label={rowLabel('completeness')}
+        label={fieldLabel('completeness')}
         value={scoring}
         options={scoringOptions(channels, readable)}
         onChange={value => {
@@ -204,7 +205,7 @@ const Signal = ({ criteria, onChange }: { criteria: CategoryCriteria; onChange: 
   return (
     <>
       <Choose
-        label={rowLabel('signal')}
+        label={fieldLabel('signal')}
         value={criteria.signal_channel}
         options={channels.map(({ code, label }) => ({ value: code, label }))}
         onChange={signal_channel =>
@@ -251,12 +252,12 @@ const Signal = ({ criteria, onChange }: { criteria: CategoryCriteria; onChange: 
       )}
       {criteria.signal_kind !== undefined && (
         <Choose
-          label={t('categories.ruleSignalLocaleLabel')}
+          label={t('conditions.signalLocaleLabel')}
           labelled
-          none={{ value: ANY_LOCALE, label: t('categories.ruleAnyLocale') }}
+          none={{ value: ANY_LOCALE, label: t('conditions.anyLocale') }}
           value={criteria.signal_locale}
           options={[
-            { value: '', label: t('categories.ruleSignalWholeChannel') },
+            { value: '', label: t('conditions.signalWholeChannel') },
             ...locales.filter(({ value }) => channel?.locale_codes.includes(value))
           ]}
           onChange={signal_locale => onChange({ signal_locale })}
@@ -270,7 +271,7 @@ const Channel = ({ criteria, onChange }: { criteria: CategoryCriteria; onChange:
   const channels = useQuery(channelsQuery(useWorkspaceId())).data ?? [];
   return (
     <Choose
-      label={rowLabel('channel')}
+      label={fieldLabel('channel')}
       value={criteria.channel}
       options={channels.map(({ code, label }) => ({ value: code, label }))}
       onChange={channel => onChange({ channel })}
@@ -282,7 +283,7 @@ const Catalog = ({ criteria, onChange }: { criteria: CategoryCriteria; onChange:
   const catalogs = useQuery(catalogsQuery(useWorkspaceId())).data ?? [];
   return (
     <Choose
-      label={rowLabel('catalog')}
+      label={fieldLabel('catalog')}
       value={criteria.catalog}
       options={catalogs.map(({ code, label }) => ({ value: code, label }))}
       onChange={catalog => onChange({ catalog })}
@@ -294,7 +295,7 @@ const Outdated = ({ criteria, onChange }: { criteria: CategoryCriteria; onChange
   const { locales } = useLocales();
   return (
     <Choose
-      label={rowLabel('outdated')}
+      label={fieldLabel('outdated')}
       value={criteria.outdated_locale}
       options={locales.map(({ value, label }) => ({
         value,
@@ -305,102 +306,101 @@ const Outdated = ({ criteria, onChange }: { criteria: CategoryCriteria; onChange
   );
 };
 
-/** A criterion that can only be read here, in words. */
-const Words = ({
-  entityTypeId,
-  criteria
-}: {
-  entityTypeId: string;
-  criteria: CategoryCriteria;
-}) => {
-  const asked = { entity_type_id: entityTypeId, ...criteria };
-  return <p>{criteriaWords(asked, useCriteriaNames(asked)).slice(1).join(', ')}</p>;
-};
+/** A condition that can only be read here, in words. */
+const Words = ({ criteria }: { criteria: Criteria }) => (
+  <p>{criteriaWords(criteria, useCriteriaNames(criteria)).slice(1).join(', ')}</p>
+);
 
-/** One rule: what it is about, the values that match, how many records it matches alone. */
-export const RuleRow = ({
-  row,
-  number,
-  count,
-  entityTypeId,
-  families,
-  attribute,
-  facetFilter,
-  countValues,
-  onChange,
-  onRemove
-}: {
-  row: RuleRowDraft;
-  /** Its place in the list, from 1 */
-  number: number;
-  /** Undefined until it is known */
-  count: string | undefined;
+export type ControlContext = {
   entityTypeId: string;
   families: readonly Pick<Family, 'id' | 'label'>[];
-  /** What an attribute row is about; undefined until loaded, or when it is gone */
-  attribute: Attribute | undefined;
   /** What narrows the values an attribute offers */
   facetFilter: EntitySearchFilterInput;
+  /** Whether those show how many records have them */
   countValues: boolean;
-  onChange: Change;
-  onRemove: () => void;
-}) => {
-  const { criteria, kind } = row;
-  const condition =
-    kind === 'attribute'
-      ? (attribute?.label ?? t('categories.ruleUnknownAttribute'))
-      : rowLabel(kind);
+};
 
-  const controls = () => {
-    switch (kind) {
-      case 'status':
-        return (
-          <Choose
-            label={condition}
-            value={criteria.status}
-            options={[
-              { value: 'draft', label: t('categories.ruleStatusDraft') },
-              { value: 'active', label: t('categories.ruleStatusActive') },
-              { value: 'archived', label: t('categories.ruleStatusArchived') }
-            ]}
-            onChange={status => onChange({ status: status as CategoryCriteria['status'] })}
+/** What has to match, for what the condition is about and how that is tested. */
+export const ConditionControls = ({
+  row,
+  attribute,
+  context: { entityTypeId, families, facetFilter, countValues },
+  onChange,
+  onValue
+}: {
+  row: ConditionRow;
+  /** What an attribute row is about; undefined until loaded, or when it is gone */
+  attribute: Attribute | undefined;
+  context: ControlContext;
+  onChange: Change;
+  onValue: (value: ValueDraft) => void;
+}) => {
+  const { criteria, field, test } = row;
+  switch (field) {
+    case 'status':
+      return (
+        <Choose
+          label={fieldLabel(field)}
+          value={criteria.status}
+          options={[
+            { value: 'draft', label: t('conditions.statusDraft') },
+            { value: 'active', label: t('conditions.statusActive') },
+            { value: 'archived', label: t('conditions.statusArchived') }
+          ]}
+          onChange={status => onChange({ status: status as CategoryCriteria['status'] })}
+        />
+      );
+    case 'families':
+      return families.map(family => (
+        <label key={family.id} className={styles.inline}>
+          <input
+            type="checkbox"
+            checked={criteria.family_ids?.includes(family.id) ?? false}
+            onChange={event => {
+              const rest = (criteria.family_ids ?? []).filter(id => id !== family.id);
+              onChange({ family_ids: event.target.checked ? [...rest, family.id] : rest });
+            }}
           />
-        );
-      case 'families':
-        return families.map(family => (
-          <label key={family.id} className={styles.inline}>
-            <input
-              type="checkbox"
-              checked={criteria.family_ids?.includes(family.id) ?? false}
-              onChange={event => {
-                const rest = (criteria.family_ids ?? []).filter(id => id !== family.id);
-                onChange({ family_ids: event.target.checked ? [...rest, family.id] : rest });
-              }}
-            />
-            {family.label}
-          </label>
-        ));
-      case 'catalog':
-        return <Catalog criteria={criteria} onChange={onChange} />;
-      case 'text':
+          {family.label}
+        </label>
+      ));
+    case 'catalog':
+      return <Catalog criteria={criteria} onChange={onChange} />;
+    case 'text':
+      return (
+        <Input
+          aria-label={fieldLabel(field)}
+          value={criteria.q ?? ''}
+          onChange={event => onChange({ q: event.target.value })}
+        />
+      );
+    case 'channel':
+      return <Channel criteria={criteria} onChange={onChange} />;
+    case 'completeness':
+      return <Completeness criteria={criteria} onChange={onChange} />;
+    case 'outdated':
+      return <Outdated criteria={criteria} onChange={onChange} />;
+    case 'signal':
+      return <Signal criteria={criteria} onChange={onChange} />;
+    case 'attribute': {
+      if (!attribute) {
+        const id = row.attributeId ?? '';
+        const asked =
+          test === undefined
+            ? criteria
+            : {
+                conditions: [
+                  test === 'equals'
+                    ? { operator: test, attribute_id: id, value: row.kept }
+                    : { operator: test, attribute_id: id }
+                ]
+              };
+        return <Words criteria={{ entity_type_id: entityTypeId, ...asked }} />;
+      }
+      if (test === undefined) {
         return (
-          <Input
-            aria-label={condition}
-            value={criteria.q ?? ''}
-            onChange={event => onChange({ q: event.target.value })}
-          />
-        );
-      case 'channel':
-        return <Channel criteria={criteria} onChange={onChange} />;
-      case 'completeness':
-        return <Completeness criteria={criteria} onChange={onChange} />;
-      case 'outdated':
-        return <Outdated criteria={criteria} onChange={onChange} />;
-      case 'signal':
-        return <Signal criteria={criteria} onChange={onChange} />;
-      case 'attribute':
-        return attribute ? (
           <AttributeValues
+            key={attribute.id}
             row={row}
             attribute={attribute}
             entityTypeId={entityTypeId}
@@ -408,42 +408,24 @@ export const RuleRow = ({
             counted={countValues}
             onChange={onChange}
           />
-        ) : (
-          <Words entityTypeId={entityTypeId} criteria={criteria} />
         );
-      case 'identifier':
-        return <Words entityTypeId={entityTypeId} criteria={criteria} />;
+      }
+      return test === 'equals' ? (
+        <Field>
+          <FieldLabel>{t('conditions.value')}</FieldLabel>
+          <ValueInput
+            key={attribute.id}
+            attribute={attribute}
+            draft={row.value ?? draftFromValue(attribute, undefined)}
+            disabled={false}
+            onChange={onValue}
+          />
+        </Field>
+      ) : null;
     }
-  };
-
-  return (
-    <fieldset
-      className={styles.row}
-      // Focused when it is added, unless it has a control to focus instead
-      tabIndex={-1}
-      data-row={row.key}
-      aria-label={t('categories.ruleRow', { number, condition })}
-    >
-      <div className={styles.rowHead}>
-        <strong>{condition}</strong>
-        <span className={styles.rowCount}>
-          {criterionOf(row) === null ? t('categories.ruleUnfinished') : count}
-        </span>
-      </div>
-      <div className={styles.controls} data-controls>
-        {controls()}
-      </div>
-      <Button
-        type="button"
-        variant="ghost"
-        tone="neutral"
-        size="sm"
-        className={styles.remove}
-        aria-label={t('categories.ruleRemove', { number, condition })}
-        onClick={onRemove}
-      >
-        <TrashIcon />
-      </Button>
-    </fieldset>
-  );
+    case 'identifier':
+      return <Words criteria={{ entity_type_id: entityTypeId, ...criteria }} />;
+    case null:
+      return null;
+  }
 };

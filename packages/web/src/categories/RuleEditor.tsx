@@ -1,44 +1,33 @@
-import { Button } from '@hyllahq/components/Button';
-import { PlusIcon } from '@hyllahq/components/icons';
-import {
-  Menu,
-  MenuContent,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuTrigger
-} from '@hyllahq/components/Menu';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useRef } from 'react';
-import { flushSync } from 'react-dom';
+import { useId } from 'react';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { facetAttributesOf } from '../catalog/FacetPanel';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../channels/channelQueries';
+import { fieldLabel } from '../criteria/ConditionControls';
+import { ConditionEditor } from '../criteria/ConditionEditor';
+import { type ConditionField, withoutRow } from '../criteria/conditionRows';
 import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import {
-  canAdd,
+  canAsk,
   canMatchAll,
   finishedRows,
   MAX_RULE_ROWS,
   mergeCriteria,
-  nextKey,
-  type RowKind,
   type RuleDraft,
   withCriteria,
+  withEmptyRow,
   withEntityType,
-  withoutRow,
-  withRow
+  withField
 } from './ruleDraft';
 import styles from './RuleEditor.module.css';
 import type { RuleExceptions } from './categoryQueries';
-import { RuleRow, rowLabel } from './RuleRow';
 import { useRulePreview } from './useRulePreview';
 
-/** The rule of a smart category: what it includes, a row per rule, and a menu to add one. */
+/** The rule of a smart category: what it includes, and the conditions that must match. */
 export const RuleEditor = ({
   draft,
   exceptions,
@@ -51,9 +40,6 @@ export const RuleEditor = ({
 }) => {
   const workspace = useWorkspaceId();
   const hintId = useId();
-  const list = useRef<HTMLDivElement>(null);
-  const addButton = useRef<HTMLButtonElement>(null);
-  const added = useRef<number | null>(null);
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
   const families =
     useQuery({
@@ -70,12 +56,7 @@ export const RuleEditor = ({
   const variants = draft.appliesTo === 'variants';
   const all = draft.match === 'all';
   const finished = finishedRows(draft);
-  // The families asked for only narrow the attributes when every rule must match
-  const familyIds = all ? finished.flatMap(one => one.criterion.family_ids ?? []) : [];
-  const offered = (type ? facetAttributesOf(attributes, type, families, familyIds) : []).filter(
-    attribute => canAdd(draft, 'attribute', attribute.id)
-  );
-  const available: Partial<Record<RowKind, boolean>> = {
+  const available: Partial<Record<ConditionField, boolean>> = {
     families: families.length > 1,
     catalog: catalogs.length > 0,
     channel: channels.length > 0,
@@ -83,23 +64,29 @@ export const RuleEditor = ({
     outdated: locales.length > 0,
     signal: channels.length > 0
   };
-  const offer = <K extends RowKind>(...kinds: K[]) =>
-    kinds.filter(kind => (available[kind] ?? true) && canAdd(draft, kind));
-  const product = offer('status', 'families', 'catalog', 'text', 'channel');
-  const readiness = offer('completeness', 'outdated', 'signal');
-
-  const add = (kind: RowKind, attributeId?: string) => {
-    added.current = nextKey(draft);
-    onChange(withRow(draft, kind, attributeId));
-  };
-  /** Where focus goes when the menu closes: into the row it added, or back to its button. */
-  const focusAfterMenu = () => {
-    const key = added.current;
-    added.current = null;
-    const row = list.current?.querySelector<HTMLElement>(`[data-row="${key}"]`);
-    return (
-      row?.querySelector<HTMLElement>('[data-controls] :is(select, input, button)') ?? row ?? true
-    );
+  const groupsOf = (key: number) => {
+    const offer = (...fields: Exclude<ConditionField, 'attribute'>[]) =>
+      fields
+        .filter(field => (available[field] ?? true) && canAsk(draft, key, field))
+        .map(field => ({ field, label: fieldLabel(field) }));
+    // The families asked for only narrow the attributes when every condition must match
+    const familyIds = all ? finished.flatMap(one => one.criterion.family_ids ?? []) : [];
+    return [
+      {
+        label: t('conditions.groupProduct'),
+        choices: offer('status', 'families', 'catalog', 'text', 'channel')
+      },
+      {
+        label: t('conditions.groupAttributes'),
+        choices: (type ? facetAttributesOf(attributes, type, families, familyIds) : [])
+          .filter(attribute => canAsk(draft, key, 'attribute', attribute.id))
+          .map(({ id, label }) => ({ field: 'attribute' as const, attributeId: id, label }))
+      },
+      {
+        label: t('conditions.groupReadiness'),
+        choices: offer('completeness', 'outdated', 'signal')
+      }
+    ];
   };
 
   return (
@@ -146,84 +133,41 @@ export const RuleEditor = ({
         </select>
         <span>{t('categories.ruleOfThese')}</span>
       </div>
-      {variants && <p className={styles.muted}>{t('categories.ruleVariantsHint')}</p>}
       {!canMatchAll(draft) && (
         <p id={hintId} className={styles.muted}>
           {t('categories.ruleOnlyAny')}
         </p>
       )}
 
-      <div ref={list} className={styles.rows}>
-        {draft.rows.map((row, index) => {
-          const count = counts.get(row.key);
-          const others = finished.filter(one => one.row.key !== row.key);
-          return (
-            <RuleRow
-              key={row.key}
-              row={row}
-              number={index + 1}
-              count={count === undefined ? undefined : t('categories.ruleAlone', { count })}
-              entityTypeId={draft.entityTypeId}
-              families={families}
-              attribute={attributes.find(attribute => attribute.id === row.attributeId)}
-              // Values are found on records, which need not match what is asked of their variants
-              facetFilter={all && !variants ? mergeCriteria(others.map(one => one.criterion)) : {}}
-              countValues={!variants}
-              onChange={change => onChange(withCriteria(draft, row.key, change))}
-              onRemove={() => {
-                // At the most rows the button is disabled until this one is gone
-                flushSync(() => onChange(withoutRow(draft, row.key)));
-                addButton.current?.focus();
-              }}
-            />
-          );
-        })}
-        {draft.rows.length === 0 && <p className={styles.muted}>{t('categories.ruleNone')}</p>}
-      </div>
-
-      <Menu>
-        <MenuTrigger
-          ref={addButton}
-          render={<Button type="button" variant="outline" tone="neutral" size="sm" />}
-          className={styles.add}
-          disabled={draft.rows.length >= MAX_RULE_ROWS}
-        >
-          <PlusIcon />
-          {t('categories.ruleAdd')}
-        </MenuTrigger>
-        <MenuContent finalFocus={focusAfterMenu}>
-          {product.length > 0 && (
-            <MenuGroup>
-              <MenuGroupLabel>{t('categories.ruleGroupProduct')}</MenuGroupLabel>
-              {product.map(kind => (
-                <MenuItem key={kind} onClick={() => add(kind)}>
-                  {rowLabel(kind)}
-                </MenuItem>
-              ))}
-            </MenuGroup>
-          )}
-          {offered.length > 0 && (
-            <MenuGroup>
-              <MenuGroupLabel>{t('categories.ruleGroupAttributes')}</MenuGroupLabel>
-              {offered.map(attribute => (
-                <MenuItem key={attribute.id} onClick={() => add('attribute', attribute.id)}>
-                  {attribute.label}
-                </MenuItem>
-              ))}
-            </MenuGroup>
-          )}
-          {readiness.length > 0 && (
-            <MenuGroup>
-              <MenuGroupLabel>{t('categories.ruleGroupReadiness')}</MenuGroupLabel>
-              {readiness.map(kind => (
-                <MenuItem key={kind} onClick={() => add(kind)}>
-                  {rowLabel(kind)}
-                </MenuItem>
-              ))}
-            </MenuGroup>
-          )}
-        </MenuContent>
-      </Menu>
+      <ConditionEditor
+        rows={draft.rows}
+        judged={t(variants ? 'categories.ruleVariantsHint' : 'categories.ruleRecordsHint')}
+        noneText={t('categories.ruleNone')}
+        maxRows={MAX_RULE_ROWS}
+        attributes={attributes}
+        groupsOf={groupsOf}
+        noteOf={({ key }) => {
+          if (!finished.some(one => one.row.key === key)) return t('categories.ruleUnfinished');
+          const count = counts.get(key);
+          return count === undefined ? undefined : t('categories.ruleAlone', { count });
+        }}
+        contextOf={({ key }) => {
+          const others = finished.filter(one => one.row.key !== key);
+          return {
+            entityTypeId: draft.entityTypeId,
+            families,
+            // Values are found on records, which need not match what is asked of their variants
+            facetFilter: all && !variants ? mergeCriteria(others.map(one => one.criterion)) : {},
+            countValues: !variants
+          };
+        }}
+        onAdd={() => onChange(withEmptyRow(draft))}
+        onRemove={key => onChange({ ...draft, rows: withoutRow(draft.rows, key) })}
+        onField={(key, { field, attributeId }) =>
+          onChange(withField(draft, key, field, attributeId))
+        }
+        onCriteria={(key, change) => onChange(withCriteria(draft, key, change))}
+      />
     </>
   );
 };

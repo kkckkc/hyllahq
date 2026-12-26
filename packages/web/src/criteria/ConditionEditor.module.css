@@ -1,0 +1,92 @@
+.muted {
+  margin: 0;
+  color: var(--color-foreground-muted);
+}
+
+.select {
+  width: 100%;
+  max-width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+/* The field and the test side by side, or below each other when there is no room */
+.rowHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.rowHead .select {
+  flex: 1 1 10rem;
+  width: auto;
+  min-width: 0;
+}
+
+.controls {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* A test of being empty needs nothing more */
+.controls:empty {
+  display: none;
+}
+
+.controls p {
+  margin: 0;
+}
+
+.note {
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Beside the heading, though it follows the controls in the tab order */
+.remove {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.add {
+  align-self: flex-start;
+}

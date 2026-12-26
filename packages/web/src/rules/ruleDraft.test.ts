@@ -1,7 +1,10 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Rule } from '@hyllahq/api-types/rulesContract';
 import { describe, expect, it } from 'vitest';
-import { draftOf, emptyDraft, newCondition, ruleOf, withAttribute } from './ruleDraft';
+import type { ConditionRow } from '../criteria/conditionRows';
+import { draftOf, emptyDraft, ruleOf, withAttribute } from './ruleDraft';
+
+const newRow: ConditionRow = { key: 0, field: null, criteria: {} };
 
 const attribute = (id: string, extra: Partial<Attribute> = {}) =>
   ({
@@ -128,17 +131,45 @@ describe('ruleOf', () => {
       attributeId: 'season',
       value: { kind: 'text', text: 'x' } as const
     };
-    const empty = newCondition([]);
+    const empty = newRow;
     expect(ruleOf({ ...draft, conditions: [empty] }, attributes)).toBeNull();
     const chosen = withAttribute(empty, season);
     expect(ruleOf({ ...draft, conditions: [chosen] }, attributes)).toBeNull();
     expect(
-      ruleOf({ ...draft, conditions: [{ ...chosen, operator: 'is_empty' }] }, attributes)
+      ruleOf({ ...draft, conditions: [{ ...chosen, test: 'is_empty' }] }, attributes)
     ).toMatchObject({ conditions: [{ operator: 'is_empty', attribute_id: 'season' }] });
   });
 
   it('only offers tests of being empty for a price', () => {
     const price = attribute('cost', { type: 'price' } as Partial<Attribute>);
-    expect(withAttribute(newCondition([]), price).operator).toBe('is_empty');
+    expect(withAttribute(newRow, price).test).toBe('is_empty');
+  });
+
+  it('keeps the test for another attribute that has it, but not the value', () => {
+    const season = withAttribute(newRow, attributes[1]!);
+    const typed = { ...season, value: { kind: 'text', text: 'summer' } as const };
+    const name = withAttribute({ ...typed, test: 'is_not_empty' }, attributes[0]!);
+    expect(name).toMatchObject({ attributeId: 'name', test: 'is_not_empty' });
+    expect(withAttribute(typed, attributes[0]!).value).toEqual({ kind: 'text', text: '' });
+    expect(withAttribute(typed, attributes[2]!).test).toBe('is_empty');
+  });
+
+  it('is no rule while a condition is on an attribute that is gone', () => {
+    const rule: Rule = {
+      id: '1',
+      code: 'gone',
+      entity_type_id: 'product',
+      name: 'Gone',
+      enabled: true,
+      family_ids: [],
+      conditions: [{ operator: 'equals', attribute_id: 'deleted', value: 'x' }],
+      target: { attribute_id: 'season', locales: ['*'], channels: ['*'] },
+      action: { kind: 'default', value: 'x' },
+      problem: null
+    };
+    const draft = draftOf(rule, attributes);
+    expect(draft.conditions).toMatchObject([{ attributeId: 'deleted', kept: 'x' }]);
+    expect(ruleOf(draft, attributes)).toBeNull();
+    expect(ruleOf({ ...draft, conditions: [] }, attributes)).not.toBeNull();
   });
 });
