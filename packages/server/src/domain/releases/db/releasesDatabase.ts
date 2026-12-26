@@ -7,7 +7,7 @@ import type {
   ReleasePolicy
 } from '@hyllahq/api-types/releasesContract';
 import type { DeliveryRejection } from '@hyllahq/api-types/deliveriesContract';
-import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import type { ReleaseSelection } from '@hyllahq/api-types/releasesContract';
 import type { JobRunStatus } from '../../jobs/db/jobsDatabase';
 
@@ -27,7 +27,7 @@ export type ReleaseRequest = {
 
 /** The search criteria of a release as they were when its products were resolved. */
 export type ResolvedCriteria = {
-  filter: EntitySearchFilterInput;
+  record_filter: RecordFilter;
   view_name: string | null;
   matched: number;
   ineligible: number;

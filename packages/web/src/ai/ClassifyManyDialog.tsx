@@ -1,4 +1,4 @@
-import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
+import type { BulkSelectionInput } from '@hyllahq/api-types/bulkActionsContract';
 import {
   Dialog,
   DialogActions,
@@ -25,7 +25,7 @@ export const ClassifyManyDialog = ({
   canBeCategorized,
   onClose
 }: {
-  selection: BulkSelection;
+  selection: BulkSelectionInput;
   /** What is selected, as the user reads it */
   selectionLabel: string;
   /** Whether records of the listed type can be in categories */

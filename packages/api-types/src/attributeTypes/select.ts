@@ -13,7 +13,7 @@ export const selectType = defineAttributeType({
   label: 'Select',
   hint: 'One of a list of options',
   configSchema: attributeConfigSchemas.select,
-  filter: 'choice',
+  filterTests: ['any_of', 'none_of', 'equals', 'not_equals'],
   configChangeProblem: optionsChangeProblem,
   validate: (raw, config, { previous }) => {
     if (typeof raw !== 'string') return fail('Expected an option code');

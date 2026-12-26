@@ -8,7 +8,7 @@ import { filterOf } from '../searchFilter';
 import { useSavedViewMutations } from './savedViewQueries';
 import styles from './SavedViews.module.css';
 import { ViewDialog } from './ViewDialog';
-import { differsFromView, viewSearch } from './viewState';
+import { differsFromView, isOpenable, viewSearch } from './viewState';
 
 const ownership = (view: SavedView) => {
   if (!view.owned) return t('catalog.sharedBy', { user: view.owner_name });
@@ -79,7 +79,7 @@ export const ViewBar = ({
               {
                 onSuccess: saved => {
                   closeSaving();
-                  onSearchChange(viewSearch(saved));
+                  if (isOpenable(saved)) onSearchChange(viewSearch(saved));
                 }
               }
             )

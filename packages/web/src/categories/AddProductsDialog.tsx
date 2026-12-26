@@ -87,7 +87,7 @@ export const AddProductsDialog = ({
         <CategoryDialogHeader
           title={t('categories.addProductsTo', { category: category.label })}
           description={`${t('categories.addProductsHint')}${
-            category.rule === null ? '' : ` ${t('categories.addProductsPins')}`
+            category.criteria === null ? '' : ` ${t('categories.addProductsPins')}`
           }`}
         />
         <DialogForm onSubmit={submit}>

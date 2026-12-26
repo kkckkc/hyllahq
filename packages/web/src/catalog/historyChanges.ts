@@ -6,7 +6,7 @@ import type {
   HistoryStateItem,
   HistorySummary
 } from '@hyllahq/api-types/historyContract';
-import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/entitiesContract';
+import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/recordBasics';
 import { plainText } from '@hyllahq/api-types/quality';
 import { statusLabel } from './statusLabel';
 import { formatValue } from '../audit/auditDiff';

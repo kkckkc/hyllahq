@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
+import type { EntityStatus } from '@hyllahq/api-types/recordBasics';
 import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';

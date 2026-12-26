@@ -1,3 +1,4 @@
+import { flatSearch } from './flatSearch';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EntityDb } from '../../domain/entities/db/entitiesDatabase';
@@ -186,12 +187,15 @@ for (const { driver, create, skip } of databases) {
       await add(await entity(byVariant), 'erp', '2');
       await add(byVariant, 'gtin', '3');
       const search = async (filter: { identifier_system: string; in_catalogs?: string[] }) => {
-        const found = await db.entities.searchEntities('default', {
-          entity_type_id: entityTypeId,
-          limit: 10,
-          offset: 0,
-          ...filter
-        });
+        const found = await db.entities.searchEntities(
+          'default',
+          flatSearch({
+            entity_type_id: entityTypeId,
+            limit: 10,
+            offset: 0,
+            ...filter
+          })
+        );
         return found.items.map(item => item.entity.id).sort();
       };
       expect(await search({ identifier_system: 'erp' })).toEqual([own, byVariant].sort());
@@ -200,7 +204,7 @@ for (const { driver, create, skip } of databases) {
       expect(await search({ identifier_system: 'erp', in_catalogs: [] })).toEqual([]);
       const facets = await db.entities.countFacets(
         'default',
-        { entity_type_id: entityTypeId, identifier_system: 'erp' },
+        flatSearch({ entity_type_id: entityTypeId, identifier_system: 'erp' }),
         ['status']
       );
       expect(facets['status']).toMatchObject([{ value: 'draft', count: 2 }]);

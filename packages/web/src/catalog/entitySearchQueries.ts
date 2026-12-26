@@ -5,7 +5,11 @@ import { api } from '../lib/apiClient';
 export const PAGE_SIZE = 25;
 
 /** The filter of a list, which can also narrow archived records by their state of deletion. */
-export type ListFilter = EntitySearchFilterInput & { archive_state?: ArchiveState };
+export type ListFilter = EntitySearchFilterInput & {
+  archive_state?: ArchiveState;
+  /** Conditions as JSON, instead of the filters */
+  record_filter?: string;
+};
 
 export type EntitySearch = {
   entityTypeId: string;

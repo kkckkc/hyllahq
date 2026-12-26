@@ -40,7 +40,11 @@ for (const { driver, create, skip } of databases) {
         channel_code: 'web',
         name: 'Daily',
         locale: '',
-        selection: { entity_type_id: 'type', filter: { q: 'shirt' } },
+        selection: {
+          entity_type_id: 'type',
+          record_filter: { match: 'all', conditions: [{ field: 'text', text: 'shirt' }] },
+          ready: false
+        },
         targets: ['a', 'b'],
         publication_id: null,
         run_unchanged: false,
@@ -79,7 +83,11 @@ for (const { driver, create, skip } of databases) {
         token_id: null,
         created_at: at(0),
         job_run_id: null,
-        selection: { entity_type_id: 'type', filter: {} }
+        selection: {
+          entity_type_id: 'type',
+          record_filter: { match: 'all', conditions: [] },
+          ready: false
+        }
       });
       if (published) await db.releases.markPublished(id, at(1));
       return id;

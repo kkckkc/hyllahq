@@ -354,8 +354,10 @@
       - @id:hh.model.category-trees.smart-categories
         A category in an own tree can be smart: its records follow conditions instead of being picked by hand.
         Conditions are added, changed and removed one at a time. Each is about the product (status, family, catalog,
-        text, channel range), an attribute or readiness (completeness, outdated translations, channel signals), which
-        can be changed later, and either all or any of them must match. A category includes the product models of a record type, or its variants at the lowest
+        text, channel range, identifiers), an attribute or readiness (completeness, outdated translations, channel signals), which
+        can be changed later, and either all or any of them must match. An attribute can be asked to be any or none of
+        some options, to equal or not equal a value, to be within limits, or to be empty or not, in one locale or
+        channel or in any; status, family and catalog can be asked for or ruled out. The same can be asked more than once. A category includes the product models of a record type, or its variants at the lowest
         level, which match by the values they hold or inherit. The dialog shows how many records each condition
         matches alone, the conditions in words, and how many records match now with a few of them listed. It also
         shows how many matches have each status, the identifier and family of each record listed, and a note when some
@@ -363,6 +365,9 @@
         Smart categories count in the tree, filters, channel mappings and exports like manual ones, and are marked "By
         rule" on a record. Conditions cannot use categories. Changing them is audited. Imported taxonomies stay manual,
         and only records of types that can be categorised can be matched or pinned.
+      - @id:hh.model.category-trees.smart-category-problems
+        When a condition refers to something that has been deleted, the category keeps its records as they are, and its
+        page says which conditions to change. Criteria with such a condition cannot be saved.
       - @id:hh.model.category-trees.smart-category-overrides
         Users who may edit a record can override the criteria of a smart category for it: adding a record that does
         not match pins it, and removing one that does excludes it. The category page lists its records with why each
@@ -655,7 +660,8 @@
       Users can save the list's filters and columns as a named view, private or shared with everyone in the
       workspace. Saved views are listed above the filters with how many each matches, and can be opened in the
       bulk edit grid. Only the maker changes a view; workspace administrators can also delete a shared one.
-      Each user sees only the records they may read.
+      Each user sees only the records they may read. Through the API a view can hold conditions the list cannot show
+      yet; it is listed with its count, and says that it cannot be opened.
       - @id:hh.catalog.saved-views.watch
         Users can watch a view and are told in their inbox when records enter or leave it, checked every 15 minutes
         by a background job. The notification counts the records added and removed.
@@ -1371,7 +1377,7 @@
       record list is searching for, from a saved view, or from only the checked products. The dialog shows the
       criteria in words and how many records match now. The release keeps its criteria and finds the records when its
       job runs, follows later changes to a saved view until then, and can be opened to see the criteria used, or the
-      records it was made from. Completeness and readiness criteria are always those of the release's own channel and locale, and a
+      records it was made from. It fails, saying why, when its criteria refer to something that has been deleted. Completeness and readiness criteria are always those of the release's own channel and locale, and a
       release can be limited to records without blocking readiness issues, which it checks again as it runs. A background job captures the shaped channel export of
       eligible active records and variants as it starts. The release shows when it was captured, the export count and
       how many selected products were excluded. Later edits to records or the channel do not change the release.

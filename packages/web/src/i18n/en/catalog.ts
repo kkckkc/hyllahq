@@ -45,6 +45,7 @@ export const catalog = {
   openInBulkEdit: 'Open {{total}} in bulk edit',
   bulkEdit: 'Bulk edit',
   newRecord: 'New record',
+  viewNotOpenable: 'This view uses conditions that the list cannot show yet',
   thisViewIsNoLonger: 'This view is no longer available.',
   localeOfValues: 'Locale of values',
   anyTranslationState: 'Any translation state',

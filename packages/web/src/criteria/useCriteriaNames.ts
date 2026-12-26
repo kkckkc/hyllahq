@@ -2,7 +2,6 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { formatStoredValue, referencedIds } from '../attributeTypes/formatStoredValue';
 import { useRecordNames } from '../attributeTypes/useRecordNames';
-import { entityFacetQuery } from '../catalog/entitySearchQueries';
 import { facetLabel, measureOf } from '../catalog/FacetPanel';
 import { fromBaseAmount } from '../catalog/facetFilters';
 import { catalogsQuery } from '../catalogs/catalogQueries';
@@ -16,13 +15,8 @@ import type { Criteria, CriteriaNames } from './criteriaWords';
 /** How the ids and codes in the criteria read, once what they name is loaded. */
 export const useCriteriaNames = (criteria: Criteria): CriteriaNames => {
   const workspace = useWorkspaceId();
-  const {
-    entity_type_id: entityTypeId,
-    applies_to,
-    any_of = [],
-    conditions = [],
-    ...filter
-  } = criteria;
+  const { entity_type_id: entityTypeId, record_filter } = criteria;
+  const { conditions } = record_filter;
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
   const families =
     useQuery({ ...familiesQuery(workspace, entityTypeId), enabled: entityTypeId !== '' }).data ??
@@ -34,28 +28,22 @@ export const useCriteriaNames = (criteria: Criteria): CriteriaNames => {
   const trees =
     useQuery({
       ...categoryTreesQuery(workspace),
-      enabled: criteria.uncategorized_tree !== undefined
+      enabled: conditions.some(one => one.field === 'uncategorized')
     }).data ?? [];
   const categories = useQueries({
-    queries: (criteria.category_ids ?? []).map(id => categoryQuery(workspace, id))
+    queries: conditions
+      .flatMap(one => (one.field === 'category' ? one.values : []))
+      .map(id => categoryQuery(workspace, id))
   }).flatMap(result => result.data ?? []);
-  // The facet knows the titles of the records that a reference attribute refers to
-  const references = [criteria, ...any_of]
-    .flatMap(one => one.attribute_filters ?? [])
-    .map(one => one.attribute_id)
-    .filter(id => attributes.find(one => one.id === id)?.type === 'entity_reference');
-  const titles = useQueries({
-    // Facets are about records, which need not match what is asked of their variants
-    queries: references.map(id =>
-      entityFacetQuery(workspace, entityTypeId, applies_to === 'variants' ? {} : filter, id)
-    )
-  });
   const attributeOf = (id: string) => attributes.find(attribute => attribute.id === id);
-  const referred = conditions.map(condition =>
-    referencedIds(
-      condition.operator === 'equals' ? condition.value : undefined,
-      attributeOf(condition.attribute_id)
-    )
+  const referred = conditions.flatMap(one =>
+    one.field !== 'attribute'
+      ? []
+      : 'value' in one
+        ? referencedIds(one.value, attributeOf(one.attribute_id))
+        : 'values' in one && attributeOf(one.attribute_id)?.type === 'entity_reference'
+          ? { entity: one.values, asset: [] }
+          : []
   );
   const resolve = useRecordNames(workspace, {
     entity: referred.flatMap(found => found.entity),
@@ -74,9 +62,9 @@ export const useCriteriaNames = (criteria: Criteria): CriteriaNames => {
     locale: labelOf(locales),
     attribute: id => attributeOf(id)?.label ?? id,
     value: (id, value) => {
-      const title = titles[references.indexOf(id)]?.data?.find(one => one.value === value)?.label;
       const attribute = attributeOf(id);
-      return title ?? (attribute ? facetLabel(attribute, value) : value);
+      if (attribute?.type === 'entity_reference') return resolve.entity?.(value) ?? value;
+      return attribute ? facetLabel(attribute, value) : value;
     },
     stored: (id, value) => formatStoredValue(value, attributeOf(id), resolve),
     bound: (id, bound) => {

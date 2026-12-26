@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ChannelSignalDb, SignalFilter } from '../../domain/signals/db/signalsDatabase';
 import type { DatabaseAdapter } from '../database';
+import { flatSearch, type FlatSearch } from './flatSearch';
 import { databases } from './databases';
 
 const now = new Date(Date.UTC(2026, 0, 1, 12));
@@ -172,15 +173,18 @@ for (const { driver, create, skip } of databases) {
         signal({ entity_id: variant, date: '2026-03-02', value_number: 2 }),
         signal({ entity_id: second, date: '2026-03-02', value_number: 4 })
       ]);
-      const search = (filter: object) =>
-        db.entities.searchEntities('default', {
-          entity_type_id: typeId,
-          limit: 10,
-          offset: 0,
-          signal_channel: 'web',
-          signal_kind: 'rating',
-          ...filter
-        });
+      const search = (filter: FlatSearch) =>
+        db.entities.searchEntities(
+          'default',
+          flatSearch({
+            entity_type_id: typeId,
+            limit: 10,
+            offset: 0,
+            signal_channel: 'web',
+            signal_kind: 'rating',
+            ...filter
+          })
+        );
 
       // The first record's own latest value is 5, but its variant's is 2
       expect((await search({ signal_max: 2.5 })).items.map(item => item.entity.id)).toEqual([

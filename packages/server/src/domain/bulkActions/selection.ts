@@ -12,7 +12,7 @@ import { visibleTo } from '../workspace/recordAccess';
 /** The records that were asked for cannot be used, and why, for a job that has to tell. */
 export class SelectionError extends ORPCError<'BAD_REQUEST', undefined> {
   constructor(
-    readonly reason: 'no_matches' | 'too_many_matches' | 'view_unavailable',
+    readonly reason: 'no_matches' | 'too_many_matches' | 'view_unavailable' | 'broken_criteria',
     message: string
   ) {
     super('BAD_REQUEST', { message });
@@ -56,7 +56,7 @@ export const resolveSelection = async (
   db: DatabaseAdapter,
   access: Access,
   workspace: string,
-  { entity_type_id, ids, filter }: BulkSelection
+  { entity_type_id, ids, record_filter }: BulkSelection
 ) => {
   if ((await db.entities.getEntityType(workspace, entity_type_id)) === null) {
     throw new ORPCError('NOT_FOUND', { message: 'Entity type not found' });
@@ -65,7 +65,7 @@ export const resolveSelection = async (
   if (ids !== undefined) {
     selected = await namedRecords(db, access, workspace, entity_type_id, ids);
   } else {
-    const search = { ...filter, entity_type_id };
+    const search = { record_filter, entity_type_id };
     if (asksUnreadableLocale(access, search)) {
       throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
     }

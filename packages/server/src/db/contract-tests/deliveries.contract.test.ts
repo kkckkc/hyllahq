@@ -4,6 +4,7 @@ import type {
   DeliveryRunDb,
   DeliveryTargetDb
 } from '../../domain/deliveries/db/deliveriesDatabase';
+import type { ResolvedCriteria } from '../../domain/releases/db/releasesDatabase';
 import type { DatabaseAdapter } from '../database';
 import { DatabaseError } from '../databaseError';
 import { databases } from './databases';
@@ -197,7 +198,13 @@ for (const { driver, create, skip } of databases) {
         true
       );
       expect(await db.releases.updatePublication('default', id, 0, { data, due: now })).toBe(false);
-      const criteria = { filter: {}, view_name: 'Mine', matched: 2, ineligible: 1, not_ready: 0 };
+      const criteria: ResolvedCriteria = {
+        record_filter: { match: 'all', conditions: [] },
+        view_name: 'Mine',
+        matched: 2,
+        ineligible: 1,
+        not_ready: 0
+      };
       expect(await db.releases.duePublications(now, 10)).toEqual([]);
       expect(await db.releases.duePublications(later, 10)).toEqual([
         { workspace_id: 'default', channel_code: 'web', id }

@@ -1,4 +1,4 @@
-import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
+import type { EntityStatus } from '@hyllahq/api-types/recordBasics';
 
 export const demoBrands = {
   Nordkap: 'Outdoor equipment designed for Nordic trails.',

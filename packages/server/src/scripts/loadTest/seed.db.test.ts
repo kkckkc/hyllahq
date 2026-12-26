@@ -50,7 +50,7 @@ afterEach(async () => {
 const derived = async (ids: string[]) => {
   const outdated = await db.entities.searchEntities(WORKSPACE, {
     entity_type_id: idOf('type', 'product'),
-    outdated_locale: 'sv',
+    filter: { match: 'all', conditions: [{ field: 'outdated', locale: 'sv' }] },
     limit: 100,
     offset: 0
   });
@@ -78,7 +78,7 @@ const derived = async (ids: string[]) => {
         (
           await db.entities.searchEntities(WORKSPACE, {
             entity_type_id: idOf('type', 'product'),
-            q,
+            filter: { match: 'all', conditions: [{ field: 'text', text: q }] },
             limit: 100,
             offset: 0
           })

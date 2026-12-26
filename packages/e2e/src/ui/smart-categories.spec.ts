@@ -212,27 +212,21 @@ test('matches all or any of the conditions, for product models or variants', asy
 
   const first = await addCondition(dialog, 'Status');
   await expect(first).toContainText('Does not count yet');
-  await matchSelect(first).selectOption('draft');
+  await first.getByLabel('Draft').check();
   const drafts = await count({ status: 'draft' });
   await expect(first).toContainText(`Matches ${drafts} alone`);
 
-  // Where all must match a condition is offered once, and again where any may
-  await dialog.getByRole('button', { name: 'Add condition' }).click();
-  const empty = dialog.getByRole('group', { name: 'Condition 2', exact: true });
-  const offered = (label: string) =>
-    empty.getByLabel('Field').getByRole('option', { name: label, exact: true });
-  await expect(offered('Translation')).toHaveCount(1);
-  await expect(offered('Status')).toHaveCount(0);
-  await empty.getByRole('button', { name: 'Remove condition 2' }).click();
   await match.selectOption('any');
   const second = await addCondition(dialog, 'Status');
-  await matchSelect(second).selectOption('active');
+  await second.getByLabel('Active').check();
   const active = await count({ status: 'active' });
   await expect(second).toContainText(`Matches ${active} alone`);
   await total(drafts + active);
   await expect(now.getByText(/any of: status Draft or status Active/i)).toBeVisible();
-  await expect(match.getByRole('option', { name: 'all' })).toBeDisabled();
-  await expect(dialog.getByText(/^To match all, use each condition once/)).toBeVisible();
+  // The same field can be asked twice where all must match, which nothing does here
+  await match.selectOption('all');
+  await total(0);
+  await match.selectOption('any');
 
   const any_of = [{ status: 'draft' }, { status: 'active' }];
   await dialog.getByLabel('What is included').selectOption('variants');
@@ -246,7 +240,7 @@ test('matches all or any of the conditions, for product models or variants', asy
   await expect(products.getByRole('tab', { name: `In the category (${variants})` })).toBeVisible();
   await expect(products.getByRole('row').nth(1)).toContainText('Variant');
 
-  // It opens as it was saved, and can match all again once each condition is there once
+  // It opens as it was saved
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Edit criteria' }).click();
   const edit = page.getByRole('dialog', { name: `Criteria of ${label}` });
@@ -262,6 +256,95 @@ test('matches all or any of the conditions, for product models or variants', asy
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toBeHidden();
   await expect(products.getByRole('tab', { name: `In the category (${active})` })).toBeVisible();
+});
+
+test('asks what a product is not and what it lacks, and says when a condition is broken', async ({
+  page
+}) => {
+  const unique = Date.now();
+  const base = '/api/workspaces/default';
+  const tree = `tests_${unique}`;
+  const label = `Tests ${unique}`;
+  const catalog = `gone_${unique}`;
+  const post = async <T = { id: string }>(path: string, data: unknown) => {
+    const response = await page.request.post(`${base}${path}`, { data });
+    await expect(response).toBeOK();
+    return (await response.json()) as T;
+  };
+  const types = await page.request.get(`${base}/entity-types`);
+  const type = ((await types.json()) as { id: string; can_be_categorized: boolean }[]).find(
+    one => one.can_be_categorized
+  )!;
+  const count = async (...conditions: object[]) =>
+    (
+      await post<{ total: number }>('/category-rule-preview', {
+        criteria: { entity_type_id: type.id, record_filter: { match: 'all', conditions } }
+      })
+    ).total;
+  const attributeId = async (code: string) => {
+    const attributes = await page.request.get(`${base}/attributes`);
+    return ((await attributes.json()) as { id: string; code: string }[]).find(
+      one => one.code === code
+    )!.id;
+  };
+  await post('/category-trees', { code: tree, label: tree, kind: 'channel' });
+  await post('/catalogs', { code: catalog, label: catalog });
+  const category = await post(`/category-trees/${tree}/categories`, {
+    code: 'smart',
+    label,
+    criteria: { entity_type_id: type.id, record_filter: { match: 'all', conditions: [] } }
+  });
+  await page.goto(`/default/category-trees/${tree}/${category.id}`);
+  const open = async () => {
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit criteria' }).click();
+    return page.getByRole('dialog', { name: `Criteria of ${label}` });
+  };
+  const dialog = await open();
+
+  const status = await addCondition(dialog, 'Status');
+  await status.getByLabel('Draft').check();
+  await status.getByLabel('Test').selectOption('none_of');
+  await expect(status.getByLabel('Draft')).toBeChecked();
+  const notDraft = await count({ field: 'status', op: 'none_of', values: ['draft'] });
+  await expect(status).toContainText(`Matches ${notDraft} alone`);
+  await expect(dialog.getByText('not status Draft')).toBeVisible();
+
+  const name = await addCondition(dialog, 'Name');
+  await expect(name.getByLabel('Test')).toHaveValue('equals');
+  await name.getByLabel('Test').selectOption('is_empty');
+  const nameId = await attributeId('name');
+  const nameless = await count({ field: 'attribute', attribute_id: nameId, op: 'is_empty' });
+  await expect(name).toContainText(`Matches ${nameless} alone`);
+  await name.getByLabel('Test').selectOption('is_not_empty');
+  const named = await count({ field: 'attribute', attribute_id: nameId, op: 'is_not_empty' });
+  expect(named).toBeGreaterThan(nameless);
+  await expect(name).toContainText(`Matches ${named} alone`);
+
+  const kept = await addCondition(dialog, 'Catalog');
+  await kept.getByLabel('Test').selectOption('none_of');
+  await kept.getByLabel(catalog).check();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  const products = page.getByRole('region', { name: 'Products' });
+  const both = await count(
+    { field: 'status', op: 'none_of', values: ['draft'] },
+    { field: 'attribute', attribute_id: nameId, op: 'is_not_empty' }
+  );
+  const held = products.getByRole('tab', { name: `In the category (${both})` });
+  await expect(held).toBeVisible();
+
+  // The products stay when what a condition is about goes away
+  const removed = await page.request.delete(`${base}/catalogs/${catalog}`);
+  await expect(removed).toBeOK();
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('refers to something that is gone');
+  await expect(held).toBeVisible();
+  const again = await open();
+  await again.getByRole('button', { name: /^Remove condition 3/ }).click();
+  await again.getByRole('button', { name: 'Save' }).click();
+  await expect(again).toBeHidden();
+  await expect(page.getByRole('alert')).toBeHidden();
 });
 
 test('creates a smart category in a dialog that shows what it would hold', async ({ page }) => {
@@ -308,7 +391,7 @@ test('creates a smart category in a dialog that shows what it would hold', async
   await expect(preview.getByRole('list', { name: 'Status' })).toHaveText(/^Draft 1$/);
   await expect(preview.getByText(/^Matches on:/)).toContainText(name);
   await expect(preview.getByText(/^1 is a draft\./)).toBeVisible();
-  await matchSelect(await addCondition(rules, 'Status')).selectOption('active');
+  await (await addCondition(rules, 'Status')).getByLabel('Active').check();
   await expect(preview.getByText(/^1 is a draft\./)).toBeHidden();
   await expect(records).toBeHidden();
 

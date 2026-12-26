@@ -1,4 +1,4 @@
-import { isSearchable } from '@hyllahq/api-types/entitiesContract';
+import { isSearchable } from '@hyllahq/api-types/recordBasics';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/apiClient';

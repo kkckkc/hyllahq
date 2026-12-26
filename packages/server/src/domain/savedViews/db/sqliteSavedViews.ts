@@ -1,4 +1,5 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
+import { readViewSearch } from '../../filters/storedFilters';
 import type {
   SavedViewDb,
   SavedViewsDatabase,
@@ -9,9 +10,13 @@ import type {
 const jsonOrNull = (value: unknown) => (value === null ? null : JSON.stringify(value));
 const parsed = (value: unknown) => (value === null ? null : JSON.parse(value as string));
 
-const mapView = (row: Record<string, unknown>): SavedViewDb => ({
+/** The `query` column holds the filter together with the list options. */
+const queryOf = ({ record_filter, list_options }: SavedViewDb) =>
+  JSON.stringify({ record_filter, list_options });
+
+const mapView = ({ query, ...row }: Record<string, unknown>): SavedViewDb => ({
   ...(row as unknown as SavedViewDb),
-  query: parsed(row['query']),
+  ...readViewSearch(parsed(query)),
   columns: parsed(row['columns']),
   created_at: new Date(row['created_at'] as string),
   updated_at: new Date(row['updated_at'] as string)
@@ -55,7 +60,7 @@ export class SqliteSavedViewsDatabase extends SqliteDatabaseBase implements Save
         view.entity_type_id,
         view.name,
         view.visibility,
-        JSON.stringify(view.query),
+        queryOf(view),
         jsonOrNull(view.columns),
         view.created_at.toISOString(),
         view.updated_at.toISOString()
@@ -71,7 +76,7 @@ export class SqliteSavedViewsDatabase extends SqliteDatabaseBase implements Save
         [
           view.name,
           view.visibility,
-          JSON.stringify(view.query),
+          queryOf(view),
           jsonOrNull(view.columns),
           view.updated_at.toISOString(),
           view.workspace_id,

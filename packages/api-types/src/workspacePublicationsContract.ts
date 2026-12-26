@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { access } from './accessMeta';
 import { BULK_ACTION_MAX_RECORDS } from './bulkActionsContract';
 import { entitySearchFilterSchema } from './entitiesContract';
+import { recordFilterInputSchema, recordFilterSchema } from './recordFilter';
+import { FORMS_MESSAGE, formsAgree, inNewForm } from './recordFilterConversion';
 import { modelChangeSchema, modelImportReportSchema } from './modelTransferContract';
 import { savedViewSchema } from './savedViewsContract';
 
@@ -57,9 +59,13 @@ export const publicationVersionSchema = z.object({
 const selectionFields = {
   entity_type_id: z.string(),
   ids: z.array(z.string()).min(1).max(BULK_ACTION_MAX_RECORDS).optional(),
-  filter: entitySearchFilterSchema
+  record_filter: recordFilterInputSchema
     .optional()
     .describe('Search criteria; the records are those that match when a version is made'),
+  filter: entitySearchFilterSchema
+    .optional()
+    .describe('Search criteria from before record_filter')
+    .meta({ deprecated: true }),
   view_id: z
     .string()
     .optional()
@@ -72,15 +78,22 @@ const selectionFields = {
 export const publicationSelectionSchema = z
   .object(selectionFields)
   .refine(
-    ({ ids, filter, view_id }) =>
-      [ids, filter, view_id].filter(given => given !== undefined).length === 1,
-    { message: 'Give either ids, filter or view_id' }
-  );
+    ({ ids, record_filter, filter, view_id }) =>
+      [ids, record_filter ?? filter, view_id].filter(given => given !== undefined).length === 1,
+    { message: 'Give one of ids, record_filter, filter or view_id' }
+  )
+  .refine(formsAgree(), { message: FORMS_MESSAGE })
+  .transform(inNewForm);
 
 const savedSelectionSchema = z.object({
   ...selectionFields,
+  record_filter: recordFilterSchema.optional(),
   view: z
-    .object({ name: z.string(), filter: savedViewSchema.shape.query })
+    .object({
+      name: z.string(),
+      record_filter: recordFilterSchema,
+      filter: savedViewSchema.shape.query
+    })
     .nullable()
     .describe('The view followed; null for other selections and when it can no longer be used')
 });
@@ -468,6 +481,7 @@ export const workspacePublicationsContract = {
 };
 
 export type PublicationSelection = z.infer<typeof publicationSelectionSchema>;
+export type PublicationSelectionInput = z.input<typeof publicationSelectionSchema>;
 export type WorkspacePublication = z.infer<typeof workspacePublicationSchema>;
 export type WorkspaceSubscription = z.infer<typeof workspaceSubscriptionSchema>;
 export type PublicationVersion = z.infer<typeof publicationVersionSchema>;

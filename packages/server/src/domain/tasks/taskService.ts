@@ -70,7 +70,7 @@ const resolveProducts = async (
   selection: TaskSelection
 ): Promise<TaskScope> => {
   const { workspace, access } = actor;
-  const { entity_type_id, ids, filter } = selection;
+  const { entity_type_id, ids, record_filter } = selection;
   if (!(await db.entities.getEntityType(workspace, entity_type_id))) {
     throw new ORPCError('NOT_FOUND', { message: 'Entity type not found' });
   }
@@ -85,7 +85,7 @@ const resolveProducts = async (
       throw new ORPCError('NOT_FOUND', { message: 'Some selected products are unavailable' });
     }
   } else {
-    const search = { ...filter, entity_type_id };
+    const search = { record_filter, entity_type_id };
     if (asksUnreadableLocale(access, search)) throw forbidden();
     selected = await db.entities.searchEntityIds(
       workspace,

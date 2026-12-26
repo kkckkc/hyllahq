@@ -69,7 +69,7 @@ export const withAttribute = (row: ConditionRow, attribute: Attribute): Conditio
     field: 'attribute',
     attributeId: attribute.id,
     test: operators.find(operator => operator === row.test) ?? operators[0]!,
-    criteria: {},
+    asked: {},
     value: draftFromValue(attribute, undefined)
   };
 };
@@ -80,8 +80,11 @@ export const conditionOf = (
   attributes: readonly Attribute[]
 ): RuleCondition | null => {
   const attribute = attributes.find(candidate => candidate.id === attributeId);
-  if (!attribute || test === undefined) return null;
-  if (test !== 'equals') return { operator: test, attribute_id: attribute.id };
+  if (!attribute) return null;
+  if (test === 'is_empty' || test === 'is_not_empty') {
+    return { operator: test, attribute_id: attribute.id };
+  }
+  if (test !== 'equals') return null;
   const change = value && changeFromDraft(attribute, value);
   return change?.action === 'set'
     ? { operator: test, attribute_id: attribute.id, value: change.value }
@@ -103,7 +106,7 @@ export const draftOf = (rule: Rule, attributes: readonly Attribute[]): RuleDraft
         field: 'attribute',
         attributeId: condition.attribute_id,
         test: condition.operator,
-        criteria: {},
+        asked: {},
         ...(attribute ? { value: draftFromValue(attribute, value) } : { kept: value })
       };
     }),

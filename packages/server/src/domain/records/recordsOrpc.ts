@@ -1,5 +1,7 @@
 import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
 import type { Access } from '@hyllahq/api-types/permissions';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
+import { inNewSearch } from '@hyllahq/api-types/recordFilterConversion';
 import { recordsContract } from '@hyllahq/api-types/recordsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -18,9 +20,32 @@ type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 const base = implement(recordsContract).$context<Context>().use(enforceAccess);
 
 type RecordQuery = EntitySearchFilterInput & {
+  record_filter?: RecordFilter;
   entity_type_id?: string;
   parent_id?: string;
   root_matches?: 'true' | 'false';
+};
+
+/**
+ * The catalogs the variants listed with a root must be in too: those asked for, or else those of
+ * the channels asked for.
+ */
+const catalogsOf = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  { match, conditions }: RecordFilter
+) => {
+  if (match === 'any') return [];
+  const asked = conditions.flatMap(one =>
+    one.field === 'catalog' && one.op === 'any_of' ? [one.values] : []
+  );
+  if (asked.length > 0) return asked;
+  const channels = await Promise.all(
+    conditions.flatMap(one =>
+      one.field === 'channel' ? [db.locales.getChannel(workspace, one.channel)] : []
+    )
+  );
+  return channels.flatMap(channel => (channel?.catalog_code ? [[channel.catalog_code]] : []));
 };
 
 /** What the records asked for must match, held to what the user can read. */
@@ -28,71 +53,29 @@ const recordFilter = async (
   db: DatabaseAdapter,
   access: Access,
   workspace: string,
-  { root_matches, entity_type_id, parent_id, ...search }: RecordQuery
+  { root_matches, entity_type_id, parent_id, ...asked }: RecordQuery
 ): Promise<EntityFilter> => {
   const reach = catalogReach(access);
   if (root_matches !== 'true') {
-    const { catalog, q, outdated_locale, completeness_channel, ...rest } = search;
-    const { completeness_locale, completeness_max, completeness_min, ...unlimited } = rest;
-    const { readiness, readiness_channel, readiness_locale, ...unready } = unlimited;
-    const { category_ids, channel, ...unscoped } = unready;
-    const { identifier_system, uncategorized_tree, ...others } = unscoped;
-    const { locale, attribute_filters, ...withSignals } = others;
-    const {
-      signal_channel,
-      signal_kind,
-      signal_locale,
-      signal_statuses,
-      signal_min,
-      signal_max,
-      signal_sort,
-      ...plain
-    } = withSignals;
-    const searchOnly = [
-      q,
-      outdated_locale,
-      completeness_channel,
-      completeness_locale,
-      completeness_max,
-      completeness_min,
-      readiness,
-      readiness_channel,
-      readiness_locale,
-      category_ids,
-      uncategorized_tree,
-      identifier_system,
-      channel,
-      locale,
-      attribute_filters,
-      signal_channel,
-      signal_kind,
-      signal_locale,
-      signal_statuses,
-      signal_min,
-      signal_max,
-      signal_sort
-    ];
-    if (searchOnly.some(value => value !== undefined)) {
+    const { catalog, status, family_ids, ...searchOnly } = asked;
+    if (Object.values(searchOnly).some(value => value !== undefined)) {
       throw new ORPCError('BAD_REQUEST', {
         message: 'These filters need root_matches=true'
       });
     }
-    return { ...plain, entity_type_id, parent_id, root_catalog: catalog, ...reach };
+    return { status, family_ids, entity_type_id, parent_id, root_catalog: catalog, ...reach };
   }
   if (entity_type_id === undefined) {
     throw new ORPCError('BAD_REQUEST', { message: 'root_matches needs an entity_type_id' });
   }
+  const search = inNewSearch(asked);
   if (asksUnreadableLocale(access, search)) {
     throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
   }
   return {
     parent_id,
     ...reach,
-    catalog:
-      search.catalog ??
-      (search.channel === undefined
-        ? undefined
-        : ((await db.locales.getChannel(workspace, search.channel))?.catalog_code ?? undefined)),
+    within_catalogs: await catalogsOf(db, workspace, search.record_filter),
     matching_roots: await reachedSearch(db, access, workspace, { ...search, entity_type_id })
   };
 };

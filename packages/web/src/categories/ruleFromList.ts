@@ -1,36 +1,26 @@
-import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
+import { NOT_IN_CATEGORIES, type SmartCriteria } from '@hyllahq/api-types/categoriesContract';
+import { isSearchable } from '@hyllahq/api-types/recordBasics';
+import { fromFlatFilter } from '@hyllahq/api-types/recordFilterConversion';
 import type { ListedFilter } from '../catalog/lastListFilter';
-import { cleanRule } from './cleanRule';
 
 /**
- * The criteria that match what a record list is narrowed to. A rule cannot be about categories or
- * readiness, so those filters are left out; the rule is null when nothing else narrows the list.
+ * The criteria that match what a record list is narrowed to. A category cannot ask about categories
+ * or readiness, so those are left out; the criteria are null when nothing else narrows the list.
  */
 export const ruleFromList = ({
   entityTypeId,
   filter
-}: ListedFilter): { rule: CategoryRule | null; leftOut: boolean } => {
-  const {
-    category_ids,
-    uncategorized_tree,
-    readiness,
-    readiness_channel: _channel,
-    readiness_locale: _locale,
-    completeness_max,
-    ...rest
-  } = filter;
-  const { entity_type_id: _type, ...criteria } = cleanRule({
-    ...rest,
-    // The list, as a rule, only asks for incomplete records
-    ...(completeness_max === undefined ? {} : { completeness_max: 99 }),
-    entity_type_id: entityTypeId
-  });
-  const given = Object.fromEntries(
-    Object.entries(criteria).filter(([, value]) => value !== undefined)
+}: ListedFilter): { criteria: SmartCriteria | null; leftOut: boolean } => {
+  const { match, conditions } = fromFlatFilter(filter).record_filter;
+  const usable = conditions.filter(
+    one =>
+      !NOT_IN_CATEGORIES.includes(one.field) && (one.field !== 'text' || isSearchable(one.text))
   );
   return {
-    rule: Object.keys(given).length > 0 ? { ...given, entity_type_id: entityTypeId } : null,
-    leftOut:
-      (category_ids?.length ?? 0) > 0 || uncategorized_tree !== undefined || readiness !== undefined
+    criteria:
+      usable.length === 0
+        ? null
+        : { entity_type_id: entityTypeId, record_filter: { match, conditions: usable } },
+    leftOut: conditions.some(one => NOT_IN_CATEGORIES.includes(one.field))
   };
 };

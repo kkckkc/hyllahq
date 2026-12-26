@@ -1,5 +1,6 @@
 import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
-import type { Release, ReleaseSelection } from '@hyllahq/api-types/releasesContract';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
+import type { Release, ReleaseSelectionInput } from '@hyllahq/api-types/releasesContract';
 import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
@@ -14,6 +15,9 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 import { ChoiceSelect } from './ChoiceSelect';
 import { PAGE, Pagination } from './Pagination';
+
+const asksReady = ({ conditions }: RecordFilter) =>
+  conditions.some(condition => condition.field === 'readiness');
 
 /** What the header of the list sets by itself, which nobody chose as a criterion. */
 const NOT_CHOSEN = new Set([
@@ -53,7 +57,7 @@ export const selectionFor = (
   ids: string[],
   filter: EntitySearchFilterInput | undefined,
   deliver: boolean
-): ReleaseSelection => {
+): ReleaseSelectionInput => {
   if (ticked) return { entity_type_id: entityTypeId, ids };
   return {
     entity_type_id: entityTypeId,
@@ -77,7 +81,7 @@ export const ReleaseRecordsFields = ({
 }: {
   channel: string;
   locale: string;
-  selection: ReleaseSelection;
+  selection: ReleaseSelectionInput;
   choice: RecordsChoice;
   tickedCount: number;
   hasSearch: boolean;
@@ -95,7 +99,7 @@ export const ReleaseRecordsFields = ({
     retry: false
   });
   // Also when it is a saved view that asks for it
-  const asked = preview.data?.filter.readiness === 'ready';
+  const asked = preview.data && asksReady(preview.data.record_filter);
   return (
     <>
       <Field>
@@ -156,7 +160,10 @@ export const ReleaseRecordsFields = ({
               <div>
                 <p>
                   <CriteriaSummary
-                    criteria={{ ...preview.data.filter, entity_type_id: selection.entity_type_id }}
+                    criteria={{
+                      entity_type_id: selection.entity_type_id,
+                      record_filter: preview.data.record_filter
+                    }}
                   />
                 </p>
                 <p className={styles.muted} role="status">
@@ -244,12 +251,12 @@ export const ReleaseCriteriaPanel = ({ release }: { release: Release }) => {
               : t('channels.releaseFollowsView', { view: made.view.name })}
         </p>
       )}
-      {made.filter && (
+      {made.record_filter && (
         <p>
-          <CriteriaSummary criteria={{ ...made.filter, entity_type_id: made.entity_type_id }} />
-          {made.ready &&
-            made.filter.readiness === undefined &&
-            ` · ${t('channels.releaseReadyWords')}`}
+          <CriteriaSummary
+            criteria={{ entity_type_id: made.entity_type_id, record_filter: made.record_filter }}
+          />
+          {made.ready && !asksReady(made.record_filter) && ` · ${t('channels.releaseReadyWords')}`}
         </p>
       )}
       <p className={styles.muted}>

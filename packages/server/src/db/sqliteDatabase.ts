@@ -43,6 +43,7 @@ import { SqliteExternalConnectorsDatabase } from '../domain/externalConnectors/d
 import { SqliteWebhooksDatabase } from '../domain/webhooks/db/sqliteWebhooks';
 import { SqliteNotificationsDatabase } from '../domain/notifications/db/sqliteNotifications';
 import { SqliteAiDatabase } from '../domain/ai/db/sqliteAi';
+import { SqliteStoredFiltersDatabase } from '../domain/filters/db/sqliteStoredFilters';
 import { SqliteSavedViewsDatabase } from '../domain/savedViews/db/sqliteSavedViews';
 import { SqliteAssetDeliveryDatabase } from '../domain/assets/db/sqliteAssetDelivery';
 import { SqliteAssetLinksDatabase } from '../domain/assets/db/sqliteAssetLinks';
@@ -99,6 +100,7 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   assetDelivery: new SqliteAssetDeliveryDatabase(db),
   notifications: new SqliteNotificationsDatabase(db),
   savedViews: new SqliteSavedViewsDatabase(db),
+  storedFilters: new SqliteStoredFiltersDatabase(db),
   ai: new SqliteAiDatabase(db),
   changeRequests: new SqliteChangeRequestsDatabase(db),
   comments: new SqliteCommentsDatabase(db),

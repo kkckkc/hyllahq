@@ -16,7 +16,7 @@ export const booleanType = defineAttributeType({
   label: 'Boolean',
   hint: 'Yes / No',
   configSchema: attributeConfigSchemas.boolean,
-  filter: 'choice',
+  filterTests: ['any_of', 'none_of', 'equals', 'not_equals'],
   validate: raw => (typeof raw === 'boolean' ? raw : fail('Expected true or false')),
   normalise: value => value,
   toCell: plainCell,

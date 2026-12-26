@@ -1,5 +1,6 @@
 import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
+import { readViewSearch } from '../../filters/storedFilters';
 import type {
   SavedViewDb,
   SavedViewsDatabase,
@@ -7,26 +8,38 @@ import type {
   WatchKey
 } from './savedViewsDatabase';
 
+/** The `query` column holds the filter together with the list options. */
+type SavedViewRow = Omit<SavedViewDb, 'record_filter' | 'list_options'> & {
+  query: Parameters<typeof readViewSearch>[0];
+};
+
+const queryOf = ({ record_filter, list_options }: SavedViewDb) => ({ record_filter, list_options });
+
+const mapView = ({ query, ...row }: SavedViewRow): SavedViewDb => ({
+  ...row,
+  ...readViewSearch(query)
+});
+
 export class PostgresSavedViewsDatabase extends PostgresDatabaseBase implements SavedViewsDatabase {
   private json(value: unknown) {
     return value === null ? null : this.sql.json(value as postgres.JSONValue);
   }
 
   async listViews(workspaceId: string, userId: string, entityTypeId?: string) {
-    const rows = await this.sql<SavedViewDb[]>`
+    const rows = await this.sql<SavedViewRow[]>`
       SELECT * FROM saved_view
       WHERE workspace_id = ${workspaceId} AND (user_id = ${userId} OR visibility = 'workspace')
         ${entityTypeId === undefined ? this.sql`` : this.sql`AND entity_type_id = ${entityTypeId}`}
       ORDER BY name, id
     `.catch(normalizePostgresError);
-    return [...rows];
+    return rows.map(mapView);
   }
 
   async getView(workspaceId: string, id: string) {
-    const rows = await this.sql<SavedViewDb[]>`
+    const rows = await this.sql<SavedViewRow[]>`
       SELECT * FROM saved_view WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
-    return rows[0] ?? null;
+    return rows[0] ? mapView(rows[0]) : null;
   }
 
   async createView(view: SavedViewDb) {
@@ -34,7 +47,7 @@ export class PostgresSavedViewsDatabase extends PostgresDatabaseBase implements 
       INSERT INTO saved_view (id, workspace_id, user_id, entity_type_id, name, visibility,
         query, columns, created_at, updated_at)
       VALUES (${view.id}, ${view.workspace_id}, ${view.user_id}, ${view.entity_type_id},
-        ${view.name}, ${view.visibility}, ${this.json(view.query)}, ${this.json(view.columns)},
+        ${view.name}, ${view.visibility}, ${this.json(queryOf(view))}, ${this.json(view.columns)},
         ${view.created_at}, ${view.updated_at})
     `.catch(normalizePostgresError);
   }
@@ -42,7 +55,7 @@ export class PostgresSavedViewsDatabase extends PostgresDatabaseBase implements 
   async updateView(view: SavedViewDb) {
     const result = await this.sql`
       UPDATE saved_view SET name = ${view.name}, visibility = ${view.visibility},
-        query = ${this.json(view.query)}, columns = ${this.json(view.columns)},
+        query = ${this.json(queryOf(view))}, columns = ${this.json(view.columns)},
         updated_at = ${view.updated_at}
       WHERE workspace_id = ${view.workspace_id} AND id = ${view.id}
     `.catch(normalizePostgresError);

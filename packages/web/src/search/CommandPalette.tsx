@@ -1,9 +1,6 @@
 import { t } from '../i18n/i18n';
-import {
-  type QuickSearchItem,
-  isSearchable,
-  MIN_SEARCH_LENGTH
-} from '@hyllahq/api-types/entitiesContract';
+import type { QuickSearchItem } from '@hyllahq/api-types/entitiesContract';
+import { isSearchable, MIN_SEARCH_LENGTH } from '@hyllahq/api-types/recordBasics';
 import { authorizeSomewhere } from '@hyllahq/api-types/permissions';
 import {
   CommandPalette as Palette,

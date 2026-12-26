@@ -9,6 +9,7 @@ import { loadServerConfig } from '../../config';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '../../db/database';
 import { createAdminUser } from '../auth/createAdminUser';
+import type { SearchCondition } from './db/entitiesDatabase';
 import { createEntityTypeRegistry } from './entityTypeRegistry';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -107,13 +108,13 @@ afterEach(() => db.core.close());
 
 /** Where a value of the SKU of a record shows up. */
 const seen = async (entity = record, value = 'zebra-1') => {
-  const search = async (body: object) =>
+  const search = async (condition: SearchCondition) =>
     (
       await db.entities.searchEntities('default', {
         entity_type_id: type.id,
         limit: 10,
         offset: 0,
-        ...body
+        filter: { match: 'all', conditions: [condition] }
       })
     ).items.some(item => item.entity.id === entity);
   const values = await send<{ attribute_id: string }[]>(
@@ -125,8 +126,13 @@ const seen = async (entity = record, value = 'zebra-1') => {
   return {
     read: values.some(({ attribute_id }) => attribute_id === sku),
     projected: resolved?.[sku] !== undefined,
-    text: await search({ q: value }),
-    filter: await search({ attribute_filters: [{ attribute_id: sku, values: [value] }] }),
+    text: await search({ field: 'text', text: value }),
+    filter: await search({
+      field: 'attribute',
+      attribute_id: sku,
+      op: 'any_of',
+      values: [value]
+    }),
     facet: JSON.stringify(facets[sku] ?? []).includes(value),
     quick: (await db.entities.quickSearchEntities('default', { q: value, limit: 10 })).some(
       ({ id }) => id === entity

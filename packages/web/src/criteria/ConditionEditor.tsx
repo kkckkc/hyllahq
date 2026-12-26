@@ -1,5 +1,4 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
-import type { CategoryCriteria } from '@hyllahq/api-types/categoriesContract';
 import { Button } from '@hyllahq/components/Button';
 import { PlusIcon, TrashIcon } from '@hyllahq/components/icons';
 import { useEffect, useRef } from 'react';
@@ -9,17 +8,23 @@ import { t } from '../i18n/i18n';
 import { ConditionControls, type ControlContext, fieldLabel } from './ConditionControls';
 import styles from './ConditionEditor.module.css';
 import {
+  type Asked,
   type ConditionRow,
   type ConditionTest,
   type FieldChoice,
   type FieldGroup,
   fieldKey,
-  nextKey
+  nextKey,
+  testsFor
 } from './conditionRows';
 
 const testLabel = (test: ConditionTest) =>
   ({
+    any_of: t('conditions.testAnyOf'),
+    none_of: t('conditions.testNoneOf'),
+    range: t('conditions.testRange'),
     equals: t('conditions.testEquals'),
+    not_equals: t('conditions.testNotEquals'),
     is_empty: t('conditions.testIsEmpty'),
     is_not_empty: t('conditions.testIsNotEmpty')
   })[test];
@@ -27,8 +32,8 @@ const testLabel = (test: ConditionTest) =>
 type RowEvents = {
   onField: (choice: FieldChoice) => void;
   onTest: (test: ConditionTest) => void;
-  /** Changes what is asked by criteria */
-  onCriteria: (change: Partial<CategoryCriteria>) => void;
+  /** Changes what is asked */
+  onAsked: (change: Asked) => void;
   /** Changes what the attribute must equal */
   onValue: (value: ValueDraft) => void;
 };
@@ -107,14 +112,15 @@ const Row = ({
               </optgroup>
             ))}
         </select>
-        {row.test !== undefined && attribute && (
+        {row.test !== undefined && (field !== 'attribute' || attribute) && (
           <select
             className={styles.select}
             aria-label={t('conditions.test')}
             value={row.test}
             onChange={event => events.onTest(event.target.value as ConditionTest)}
           >
-            {tests.map(test => (
+            {/* One that is not offered still shows in the condition that has it */}
+            {[...(tests.includes(row.test) ? [] : [row.test]), ...tests].map(test => (
               <option key={test} value={test}>
                 {testLabel(test)}
               </option>
@@ -127,7 +133,7 @@ const Row = ({
           row={row}
           attribute={attribute}
           context={context}
-          onChange={events.onCriteria}
+          onChange={events.onAsked}
           onValue={events.onValue}
         />
         {note !== undefined && <span className={styles.note}>{note}</span>}
@@ -159,14 +165,14 @@ export const ConditionEditor = ({
   maxRows,
   attributes,
   groupsOf,
-  testsOf = () => [],
+  testsOf = (row, attribute) => testsFor(row.field, attribute),
   noteOf,
   contextOf,
   onAdd,
   onRemove,
   onField,
   onTest,
-  onCriteria,
+  onAsked,
   onValue
 }: {
   rows: readonly ConditionRow[];
@@ -178,8 +184,8 @@ export const ConditionEditor = ({
   attributes: readonly Attribute[];
   /** What a row can be about, given the others; asked with a key of no row for a new one */
   groupsOf: (key: number) => readonly FieldGroup[];
-  /** The tests offered for an attribute, where they can be chosen */
-  testsOf?: (attribute: Attribute) => readonly ConditionTest[];
+  /** The tests a row can choose from; those of the field when left out */
+  testsOf?: (row: ConditionRow, attribute: Attribute | undefined) => readonly ConditionTest[];
   noteOf: (row: ConditionRow) => string | undefined;
   contextOf: (row: ConditionRow) => ControlContext;
   onAdd: () => void;
@@ -215,12 +221,12 @@ export const ConditionEditor = ({
               number={index + 1}
               note={noteOf(row)}
               groups={groupsOf(row.key)}
-              tests={attribute ? testsOf(attribute) : []}
+              tests={testsOf(row, attribute)}
               attribute={attribute}
               context={contextOf(row)}
               onField={choice => onField?.(row.key, choice)}
               onTest={test => onTest?.(row.key, test)}
-              onCriteria={change => onCriteria?.(row.key, change)}
+              onAsked={change => onAsked?.(row.key, change)}
               onValue={value => onValue?.(row.key, value)}
               onRemove={() => {
                 // At the most rows the button is disabled until this one is gone

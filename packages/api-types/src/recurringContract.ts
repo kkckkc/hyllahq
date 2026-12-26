@@ -2,7 +2,8 @@ import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
 import { entitySearchFilterSchema } from './entitiesContract';
-import { releaseSelectionSchema } from './releasesContract';
+import { recordFilterSchema } from './recordFilter';
+import { releaseSelectionSchema, savedReleaseSelectionSchema } from './releasesContract';
 
 export const RECURRING_JOB_TYPE = 'recurring.run';
 
@@ -30,21 +31,29 @@ export const recurringRecurrenceSchema = z.discriminatedUnion('type', [
 ]);
 export type RecurringRecurrence = z.infer<typeof recurringRecurrenceSchema>;
 
+const releaseSubject = {
+  kind: z.literal('release'),
+  channel: z.string(),
+  name: z.string().trim().min(1).max(100),
+  locale: z.string().max(35).describe('The locale of the values; empty for none'),
+  targets: z.array(z.string()).min(1).max(100)
+};
+const publicationSubject = z.object({
+  kind: z.literal('publication'),
+  publication_id: z
+    .string()
+    .describe('Each run makes a version from what this publication selects at that time')
+});
+
 export const recurringSubjectSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('release'),
-    channel: z.string(),
-    name: z.string().trim().min(1).max(100),
-    locale: z.string().max(35).describe('The locale of the values; empty for none'),
-    selection: releaseSelectionSchema,
-    targets: z.array(z.string()).min(1).max(100)
-  }),
-  z.object({
-    kind: z.literal('publication'),
-    publication_id: z
-      .string()
-      .describe('Each run makes a version from what this publication selects at that time')
-  })
+  z.object({ ...releaseSubject, selection: releaseSelectionSchema }),
+  publicationSubject
+]);
+export type RecurringSubject = z.infer<typeof recurringSubjectSchema>;
+
+const savedSubjectSchema = z.discriminatedUnion('kind', [
+  z.object({ ...releaseSubject, selection: savedReleaseSelectionSchema }),
+  publicationSubject
 ]);
 
 /** Why a run made nothing. */
@@ -58,6 +67,7 @@ export const RECURRING_SKIP_REASONS = [
 /** Why a run could not do its work. */
 export const RECURRING_FAILURE_REASONS = [
   'view_unavailable',
+  'broken_criteria',
   'not_scored',
   'not_ready',
   'too_many_matches',
@@ -103,10 +113,15 @@ export type RecurringRun = z.infer<typeof recurringRunSchema>;
 
 export const recurringDefinitionSchema = z.object({
   id: z.string(),
-  subject: recurringSubjectSchema,
+  subject: savedSubjectSchema,
   criteria: z
     .object({
-      filter: entitySearchFilterSchema.nullable(),
+      record_filter: recordFilterSchema.nullable(),
+      filter: entitySearchFilterSchema
+        .nullable()
+        .optional()
+        .describe('Left out when it cannot say the same')
+        .meta({ deprecated: true }),
       view: z.string().nullable().describe('The name of the saved view that is followed')
     })
     .nullable()

@@ -8,7 +8,10 @@ export const categories = {
   ruleMatchAny: 'any',
   ruleVariantsHint:
     'Only variants without variants below them, by the values they have themselves or inherit.',
-  ruleOnlyAny: 'To match all, use each condition once and read all attributes in the same locale.',
+  criteriaBroken:
+    'The rules cannot be used, so the products in the category stay as they are. Change these conditions:',
+  conditionMissing: '{{condition}}: refers to something that is gone',
+  conditionUnsupported: '{{condition}}: the attribute can no longer be tested this way',
   ruleAlone: 'Matches {{count, num}} alone',
   ruleUnfinished: 'Does not count yet',
   ruleMoreMatches: 'and {{count, num}} more',

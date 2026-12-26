@@ -1,7 +1,5 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
-import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
-import type { CategoryCriteria } from '@hyllahq/api-types/categoriesContract';
-import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import type { Condition } from '@hyllahq/api-types/recordFilter';
 import type { Family } from '@hyllahq/api-types/entityTypesContract';
 import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { LISTING_STATUSES, SIGNAL_KINDS } from '@hyllahq/api-types/signalsContract';
@@ -11,23 +9,24 @@ import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 import { useAccess } from '../auth/workspaceAccess';
 import { AtLeast, Options, Range } from '../catalog/FacetPanel';
-import { withAttributeFilter } from '../catalog/facetFilters';
+import type { ListFilter } from '../catalog/entitySearchQueries';
 import { SignalBounds } from '../catalog/SignalBounds';
 import { scoringOptions } from '../catalog/scoringOptions';
 import { kindLabel, statusLabel } from '../catalog/signalFormat';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../channels/channelQueries';
+import { identifierTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { draftFromValue, type ValueDraft } from '../catalog/valueDraft';
 import { ValueInput } from '../catalog/ValueInput';
-import type { ConditionField, ConditionRow } from './conditionRows';
-import { type Criteria, criteriaWords } from './criteriaWords';
+import { type Asked, type ConditionField, type ConditionRow, goneCondition } from './conditionRows';
+import { conditionWords } from './criteriaWords';
 import styles from './ConditionEditor.module.css';
 import { useCriteriaNames } from './useCriteriaNames';
 
-type Change = (change: Partial<CategoryCriteria>) => void;
+type Change = (change: Asked) => void;
 type Option = { value: string; label: string };
 
 /** Not a locale code: '' already stands for a signal about the whole channel. */
@@ -37,7 +36,7 @@ const ANY_LOCALE = '*';
 export const fieldLabel = (field: Exclude<ConditionField, 'attribute'>) =>
   ({
     status: t('common.status'),
-    families: t('conditions.familiesLabel'),
+    family: t('conditions.familiesLabel'),
     catalog: t('common.catalog'),
     text: t('conditions.textLabel'),
     channel: t('conditions.channelLabel'),
@@ -107,62 +106,139 @@ const useLocales = () => {
   return { readable, locales };
 };
 
-/** The values an attribute must have, and the locale they are read in. */
-const AttributeValues = ({
-  row,
-  attribute,
-  entityTypeId,
-  facetFilter,
-  counted,
+/** Any number of a short list. */
+const Several = ({
+  options,
+  chosen = [],
   onChange
 }: {
-  row: ConditionRow;
+  options: readonly Option[];
+  chosen?: readonly string[] | undefined;
+  onChange: (values: string[]) => void;
+}) => {
+  // What is no longer offered still shows in the condition that holds it
+  const gone = chosen.filter(value => !options.some(option => option.value === value));
+  return [...options, ...gone.map(value => ({ value, label: value }))].map(({ value, label }) => (
+    <label key={value} className={styles.inline}>
+      <input
+        type="checkbox"
+        checked={chosen.includes(value)}
+        onChange={event => {
+          const rest = chosen.filter(one => one !== value);
+          onChange(event.target.checked ? [...rest, value] : rest);
+        }}
+      />
+      {label}
+    </label>
+  ));
+};
+
+/** Where the values of an attribute are read, for one that has several. */
+const Place = ({
+  attribute,
+  asked,
+  onChange
+}: {
   attribute: Attribute;
-  entityTypeId: string;
-  facetFilter: EntitySearchFilterInput;
-  counted: boolean;
+  asked: Asked;
   onChange: Change;
 }) => {
   const { locales } = useLocales();
-  const [filter] = row.criteria.attribute_filters ?? [];
-  const replace = (next: Parameters<typeof withAttributeFilter>[2]) =>
-    onChange({ attribute_filters: withAttributeFilter([], attribute.id, next) });
+  const channels = useQuery(channelsQuery(useWorkspaceId())).data ?? [];
   return (
     <>
-      {findAttributeType(attribute.type)?.filter === 'range' ? (
-        <Range attribute={attribute} min={filter?.min} max={filter?.max} onChange={replace} />
-      ) : (
-        <Options
-          entityTypeId={entityTypeId}
-          filter={facetFilter}
-          counted={counted}
-          attribute={attribute}
-          chosen={filter?.values ?? []}
-          onChange={values => replace({ values })}
-        />
-      )}
-      {((attribute.localizable && locales.length > 0) || row.criteria.locale !== undefined) && (
+      {((attribute.localizable && locales.length > 0) || asked.locale !== undefined) && (
         <Choose
           label={t('conditions.localeLabel')}
           labelled
           none={{ value: '', label: t('conditions.anyLocale') }}
-          value={row.criteria.locale}
+          value={asked.locale}
           options={locales}
           onChange={locale => onChange({ locale })}
+        />
+      )}
+      {((attribute.scopable && channels.length > 0) || asked.channel !== undefined) && (
+        <Choose
+          label={t('conditions.attributeChannelLabel')}
+          labelled
+          none={{ value: '', label: t('conditions.anyChannel') }}
+          value={asked.channel}
+          options={channels.map(({ code, label }) => ({ value: code, label }))}
+          onChange={channel => onChange({ channel })}
         />
       )}
     </>
   );
 };
 
-const Completeness = ({ criteria, onChange }: { criteria: CategoryCriteria; onChange: Change }) => {
+/** What the value of an attribute is tested against. */
+const AttributeValues = ({
+  row,
+  attribute,
+  context: { entityTypeId, facetFilter, countValues },
+  onChange,
+  onValue
+}: {
+  row: ConditionRow;
+  attribute: Attribute;
+  context: ControlContext;
+  onChange: Change;
+  onValue: (value: ValueDraft) => void;
+}) => {
+  const { asked, test } = row;
+  switch (test) {
+    case 'any_of':
+    case 'none_of':
+      return (
+        <Options
+          entityTypeId={entityTypeId}
+          filter={facetFilter}
+          counted={countValues}
+          attribute={attribute}
+          chosen={asked.values ?? []}
+          onChange={values => onChange({ values })}
+        />
+      );
+    case 'range':
+      return (
+        <Range
+          attribute={attribute}
+          min={asked.min === undefined ? undefined : String(asked.min)}
+          max={asked.max === undefined ? undefined : String(asked.max)}
+          onChange={({ min, max }) =>
+            onChange({ min: min === '' ? undefined : min, max: max === '' ? undefined : max })
+          }
+        />
+      );
+    case 'equals':
+    case 'not_equals':
+      return (
+        <Field>
+          <FieldLabel>{t('conditions.value')}</FieldLabel>
+          <ValueInput
+            attribute={attribute}
+            draft={row.value ?? draftFromValue(attribute, row.kept)}
+            disabled={false}
+            onChange={onValue}
+          />
+        </Field>
+      );
+    default:
+      return null;
+  }
+};
+
+const numberOf = (value: string | number | undefined) =>
+  value === undefined ? undefined : Number(value);
+
+const Completeness = ({ asked, onChange }: { asked: Asked; onChange: Change }) => {
   const workspace = useWorkspaceId();
   const channels = useQuery(channelsQuery(workspace)).data ?? [];
   const { readable } = useLocales();
   const scoring =
-    criteria.completeness_channel === undefined || criteria.completeness_locale === undefined
+    asked.channel === undefined || asked.locale === undefined
       ? undefined
-      : `${criteria.completeness_channel}|${criteria.completeness_locale}`;
+      : `${asked.channel}|${asked.locale}`;
   return (
     <>
       <Choose
@@ -170,8 +246,8 @@ const Completeness = ({ criteria, onChange }: { criteria: CategoryCriteria; onCh
         value={scoring}
         options={scoringOptions(channels, readable)}
         onChange={value => {
-          const [completeness_channel, completeness_locale] = value?.split('|') ?? [];
-          onChange({ completeness_channel, completeness_locale });
+          const [channel, locale] = value?.split('|') ?? [];
+          onChange({ channel, locale });
         }}
       />
       {scoring !== undefined && (
@@ -179,152 +255,162 @@ const Completeness = ({ criteria, onChange }: { criteria: CategoryCriteria; onCh
           <label className={styles.inline}>
             <input
               type="checkbox"
-              checked={criteria.completeness_max !== undefined}
-              onChange={event =>
-                onChange({ completeness_max: event.target.checked ? 99 : undefined })
-              }
+              checked={asked.max !== undefined}
+              onChange={event => onChange({ max: event.target.checked ? 99 : undefined })}
             />
             {t('catalog.incompleteOnly')}
           </label>
-          <AtLeast
-            value={criteria.completeness_min}
-            onChange={completeness_min => onChange({ completeness_min })}
-          />
+          <AtLeast value={numberOf(asked.min)} onChange={min => onChange({ min })} />
         </>
       )}
     </>
   );
 };
 
-const Signal = ({ criteria, onChange }: { criteria: CategoryCriteria; onChange: Change }) => {
+const Signal = ({ asked, onChange }: { asked: Asked; onChange: Change }) => {
   const workspace = useWorkspaceId();
   const channels = useQuery(channelsQuery(workspace)).data ?? [];
   const { locales } = useLocales();
-  const channel = channels.find(one => one.code === criteria.signal_channel);
-  const noBounds = { signal_statuses: undefined, signal_min: undefined, signal_max: undefined };
+  const channel = channels.find(one => one.code === asked.channel);
+  const noBounds = { statuses: undefined, min: undefined, max: undefined };
   return (
     <>
       <Choose
         label={fieldLabel('signal')}
-        value={criteria.signal_channel}
+        value={asked.channel}
         options={channels.map(({ code, label }) => ({ value: code, label }))}
-        onChange={signal_channel =>
+        onChange={next =>
           onChange({
-            signal_channel,
-            signal_locale: undefined,
-            ...(signal_channel === undefined ? { signal_kind: undefined, ...noBounds } : {})
+            channel: next,
+            locale: undefined,
+            ...(next === undefined ? { kind: undefined, ...noBounds } : {})
           })
         }
       />
-      {criteria.signal_channel !== undefined && (
+      {asked.channel !== undefined && (
         <Choose
           label={t('signals.filterKind')}
           labelled
-          value={criteria.signal_kind}
+          value={asked.kind}
           options={SIGNAL_KINDS.map(kind => ({ value: kind, label: kindLabel(kind) }))}
-          onChange={kind =>
-            onChange({ signal_kind: kind as CategoryCriteria['signal_kind'], ...noBounds })
-          }
+          onChange={kind => onChange({ kind: kind as Asked['kind'], ...noBounds })}
         />
       )}
-      {criteria.signal_kind === 'listing_status' &&
-        LISTING_STATUSES.map(status => (
-          <label key={status} className={styles.inline}>
-            <input
-              type="checkbox"
-              checked={criteria.signal_statuses?.includes(status) ?? false}
-              onChange={event => {
-                const rest = (criteria.signal_statuses ?? []).filter(one => one !== status);
-                const next = event.target.checked ? [...rest, status] : rest;
-                onChange({ signal_statuses: next.length > 0 ? next : undefined });
-              }}
-            />
-            {statusLabel(status)}
-          </label>
-        ))}
-      {criteria.signal_kind !== undefined && criteria.signal_kind !== 'listing_status' && (
+      {asked.kind === 'listing_status' && (
+        <Several
+          options={LISTING_STATUSES.map(status => ({ value: status, label: statusLabel(status) }))}
+          chosen={asked.statuses}
+          onChange={statuses => onChange({ statuses: statuses.length > 0 ? statuses : undefined })}
+        />
+      )}
+      {asked.kind !== undefined && asked.kind !== 'listing_status' && (
         <SignalBounds
-          kind={criteria.signal_kind}
-          min={criteria.signal_min}
-          max={criteria.signal_max}
-          onChange={({ min, max }) => onChange({ signal_min: min, signal_max: max })}
+          kind={asked.kind}
+          min={numberOf(asked.min)}
+          max={numberOf(asked.max)}
+          onChange={({ min, max }) => onChange({ min, max })}
         />
       )}
-      {criteria.signal_kind !== undefined && (
+      {asked.kind !== undefined && (
         <Choose
           label={t('conditions.signalLocaleLabel')}
           labelled
           none={{ value: ANY_LOCALE, label: t('conditions.anyLocale') }}
-          value={criteria.signal_locale}
+          value={asked.locale}
           options={[
             { value: '', label: t('conditions.signalWholeChannel') },
             ...locales.filter(({ value }) => channel?.locale_codes.includes(value))
           ]}
-          onChange={signal_locale => onChange({ signal_locale })}
+          onChange={locale => onChange({ locale })}
         />
       )}
     </>
   );
 };
 
-const Channel = ({ criteria, onChange }: { criteria: CategoryCriteria; onChange: Change }) => {
+const Channel = ({ asked, onChange }: { asked: Asked; onChange: Change }) => {
   const channels = useQuery(channelsQuery(useWorkspaceId())).data ?? [];
   return (
     <Choose
       label={fieldLabel('channel')}
-      value={criteria.channel}
+      value={asked.channel}
       options={channels.map(({ code, label }) => ({ value: code, label }))}
       onChange={channel => onChange({ channel })}
     />
   );
 };
 
-const Catalog = ({ criteria, onChange }: { criteria: CategoryCriteria; onChange: Change }) => {
+const Catalog = ({ asked, onChange }: { asked: Asked; onChange: Change }) => {
   const catalogs = useQuery(catalogsQuery(useWorkspaceId())).data ?? [];
   return (
-    <Choose
-      label={fieldLabel('catalog')}
-      value={criteria.catalog}
+    <Several
       options={catalogs.map(({ code, label }) => ({ value: code, label }))}
-      onChange={catalog => onChange({ catalog })}
+      chosen={asked.values}
+      onChange={values => onChange({ values })}
     />
   );
 };
 
-const Outdated = ({ criteria, onChange }: { criteria: CategoryCriteria; onChange: Change }) => {
+const Identifier = ({
+  entityTypeId,
+  asked,
+  onChange
+}: {
+  entityTypeId: string;
+  asked: Asked;
+  onChange: Change;
+}) => {
+  const types = useQuery(identifierTypesQuery(useWorkspaceId(), entityTypeId)).data ?? [];
+  return (
+    <Choose
+      label={fieldLabel('identifier')}
+      value={asked.system}
+      options={types.map(({ code, label }) => ({ value: code, label }))}
+      onChange={system => onChange({ system })}
+    />
+  );
+};
+
+const Outdated = ({ asked, onChange }: { asked: Asked; onChange: Change }) => {
   const { locales } = useLocales();
   return (
     <Choose
       label={fieldLabel('outdated')}
-      value={criteria.outdated_locale}
+      value={asked.locale}
       options={locales.map(({ value, label }) => ({
         value,
         label: t('catalog.outdatedIn', { locale: label })
       }))}
-      onChange={outdated_locale => onChange({ outdated_locale })}
+      onChange={locale => onChange({ locale })}
     />
   );
 };
 
 /** A condition that can only be read here, in words. */
-const Words = ({ criteria }: { criteria: Criteria }) => (
-  <p>{criteriaWords(criteria, useCriteriaNames(criteria)).slice(1).join(', ')}</p>
-);
+const Words = ({ entityTypeId, condition }: { entityTypeId: string; condition: Condition }) => {
+  const names = useCriteriaNames({
+    entity_type_id: entityTypeId,
+    record_filter: { match: 'all', conditions: [condition] }
+  });
+  return <p>{conditionWords(condition, names)}</p>;
+};
 
 export type ControlContext = {
   entityTypeId: string;
   families: readonly Pick<Family, 'id' | 'label'>[];
   /** What narrows the values an attribute offers */
-  facetFilter: EntitySearchFilterInput;
+  facetFilter: ListFilter;
   /** Whether those show how many records have them */
   countValues: boolean;
+  /** Whether values can be asked for in one locale or channel */
+  placed: boolean;
 };
 
 /** What has to match, for what the condition is about and how that is tested. */
 export const ConditionControls = ({
   row,
   attribute,
-  context: { entityTypeId, families, facetFilter, countValues },
+  context,
   onChange,
   onValue
 }: {
@@ -335,96 +421,64 @@ export const ConditionControls = ({
   onChange: Change;
   onValue: (value: ValueDraft) => void;
 }) => {
-  const { criteria, field, test } = row;
+  const { asked, field } = row;
   switch (field) {
     case 'status':
       return (
-        <Choose
-          label={fieldLabel(field)}
-          value={criteria.status}
+        <Several
           options={[
             { value: 'draft', label: t('conditions.statusDraft') },
             { value: 'active', label: t('conditions.statusActive') },
             { value: 'archived', label: t('conditions.statusArchived') }
           ]}
-          onChange={status => onChange({ status: status as CategoryCriteria['status'] })}
+          chosen={asked.values}
+          onChange={values => onChange({ values })}
         />
       );
-    case 'families':
-      return families.map(family => (
-        <label key={family.id} className={styles.inline}>
-          <input
-            type="checkbox"
-            checked={criteria.family_ids?.includes(family.id) ?? false}
-            onChange={event => {
-              const rest = (criteria.family_ids ?? []).filter(id => id !== family.id);
-              onChange({ family_ids: event.target.checked ? [...rest, family.id] : rest });
-            }}
-          />
-          {family.label}
-        </label>
-      ));
+    case 'family':
+      return (
+        <Several
+          options={context.families.map(({ id, label }) => ({ value: id, label }))}
+          chosen={asked.values}
+          onChange={values => onChange({ values })}
+        />
+      );
     case 'catalog':
-      return <Catalog criteria={criteria} onChange={onChange} />;
+      return <Catalog asked={asked} onChange={onChange} />;
     case 'text':
       return (
         <Input
           aria-label={fieldLabel(field)}
-          value={criteria.q ?? ''}
-          onChange={event => onChange({ q: event.target.value })}
+          value={asked.text ?? ''}
+          onChange={event => onChange({ text: event.target.value })}
         />
       );
     case 'channel':
-      return <Channel criteria={criteria} onChange={onChange} />;
+      return <Channel asked={asked} onChange={onChange} />;
+    case 'identifier':
+      return <Identifier entityTypeId={context.entityTypeId} asked={asked} onChange={onChange} />;
     case 'completeness':
-      return <Completeness criteria={criteria} onChange={onChange} />;
+      return <Completeness asked={asked} onChange={onChange} />;
     case 'outdated':
-      return <Outdated criteria={criteria} onChange={onChange} />;
+      return <Outdated asked={asked} onChange={onChange} />;
     case 'signal':
-      return <Signal criteria={criteria} onChange={onChange} />;
-    case 'attribute': {
-      if (!attribute) {
-        const id = row.attributeId ?? '';
-        const asked =
-          test === undefined
-            ? criteria
-            : {
-                conditions: [
-                  test === 'equals'
-                    ? { operator: test, attribute_id: id, value: row.kept }
-                    : { operator: test, attribute_id: id }
-                ]
-              };
-        return <Words criteria={{ entity_type_id: entityTypeId, ...asked }} />;
-      }
-      if (test === undefined) {
-        return (
+      return <Signal asked={asked} onChange={onChange} />;
+    case 'attribute':
+      return attribute ? (
+        <>
           <AttributeValues
             key={attribute.id}
             row={row}
             attribute={attribute}
-            entityTypeId={entityTypeId}
-            facetFilter={facetFilter}
-            counted={countValues}
+            context={context}
             onChange={onChange}
+            onValue={onValue}
           />
-        );
-      }
-      return test === 'equals' ? (
-        <Field>
-          <FieldLabel>{t('conditions.value')}</FieldLabel>
-          <ValueInput
-            key={attribute.id}
-            attribute={attribute}
-            draft={row.value ?? draftFromValue(attribute, undefined)}
-            disabled={false}
-            onChange={onValue}
-          />
-        </Field>
-      ) : null;
-    }
-    case 'identifier':
-      return <Words criteria={{ entity_type_id: entityTypeId, ...criteria }} />;
+          {context.placed && <Place attribute={attribute} asked={asked} onChange={onChange} />}
+        </>
+      ) : (
+        <Words entityTypeId={context.entityTypeId} condition={goneCondition(row)} />
+      );
     case null:
       return null;
   }

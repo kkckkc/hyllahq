@@ -1,10 +1,14 @@
+import { readReleaseSelection } from '../../filters/storedFilters';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type { RecurringDatabase, RecurringDefinitionDb, RecurringRunDb } from './recurringDatabase';
+
+const selectionOf = (stored: string | null) =>
+  stored === null ? null : readReleaseSelection(JSON.parse(stored));
 
 const mapDefinition = (row: Record<string, unknown>) =>
   ({
     ...row,
-    selection: JSON.parse((row['selection'] as string | null) ?? 'null'),
+    selection: selectionOf(row['selection'] as string | null),
     targets: JSON.parse((row['targets'] as string | null) ?? 'null'),
     run_unchanged: row['run_unchanged'] === 1,
     created_at: new Date(row['created_at'] as string),

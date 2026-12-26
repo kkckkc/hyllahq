@@ -1,4 +1,4 @@
-import type { RecordReadiness } from '@hyllahq/api-types/entitiesContract';
+import type { RecordReadiness } from '@hyllahq/api-types/recordBasics';
 import type { StaleEntity } from '../../../utils/staleEvaluator';
 
 export type ReadinessStatusRow = {

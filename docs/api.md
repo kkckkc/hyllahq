@@ -87,7 +87,76 @@ has none, or the record has no value the caller may read, it is the first text v
 ## Search and facets
 
 `GET /api/workspaces/{workspace}/entities/search` pages through the root records of one
-`entity_type_id`. All filters given must match:
+`entity_type_id`. `record_filter` says which, as [conditions](#record-filters) in JSON:
+
+```
+record_filter={"match":"all","conditions":[{"field":"status","op":"none_of","values":["archived"]}]}
+```
+
+Beside it, `locale`, `completeness_channel`, `completeness_locale`, `signal_channel`, `signal_kind`,
+`signal_locale` and `signal_sort` choose what the list shows and how it is sorted, and narrow nothing.
+
+`GET …/entities/facets` takes the same filter and `facet_ids`, comma separated: `status`,
+`family`, `category`, and ids of select, multi-select and yes/no attributes. Each facet lists its
+values with the number of root records, counted with every condition but those about itself; where any
+condition may match, all of them count. Only ask for the facets you show, as each is counted separately.
+
+### Record filters
+
+A record filter is `{ "match": "all" | "any", "conditions": [ … ] }`, with at most 40 conditions. The same
+format selects records in searches, saved views, smart categories (in `criteria`), releases, recurring
+releases, workspace publications, tasks and bulk actions. The bodies of those take it as an object.
+
+| `field`         | Asks                                                                        | With                                              |
+| --------------- | --------------------------------------------------------------------------- | ------------------------------------------------- |
+| `attribute`     | the value of an attribute, see below                                        | `attribute_id`, `op`, `locale`, `channel`         |
+| `status`        | the status                                                                  | `op`, `values`                                    |
+| `family`        | the family                                                                  | `op`, `values`                                    |
+| `catalog`       | the catalogs the record is in                                               | `op`, `values`                                    |
+| `category`      | the categories it, or a variant, is in, those below them included           | `op`, `values`                                    |
+| `uncategorized` | that it, with its variants, is in no category of the tree                   | `tree`                                            |
+| `identifier`    | whether it has an external identifier: `op` is `is_not_empty` or `is_empty` | `op`, `system`                                    |
+| `channel`       | that it is in the channel's catalog; every record when the channel has none | `channel`                                         |
+| `text`          | text in the id, external identifiers or text values, 3 characters or more   | `text`                                            |
+| `outdated`      | an outdated translation into the locale                                     | `locale`                                          |
+| `completeness`  | the score in percent                                                        | `channel`, `locale`, `min`, `max`                 |
+| `readiness`     | `ready` or `not_ready`                                                      | `channel`, `locale`, `value`                      |
+| `signal`        | the latest value of a channel signal                                        | `channel`, `kind`, `locale`, `statuses` or limits |
+
+Elsewhere `op` is `any_of` or `none_of`. For an attribute it is one of these, as far as the type allows
+(400 otherwise):
+
+| `op`                       | Holds when                                        | Types                                                          |
+| -------------------------- | ------------------------------------------------- | -------------------------------------------------------------- |
+| `any_of`, `none_of`        | one, or none, of `values` is there                | select, multi-select, yes/no, entity reference                 |
+| `equals`, `not_equals`     | the whole `value` is that, a list in any order    | those, and text, number, measurement and date                  |
+| `range`                    | the value is from `min` to `max`, both included   | number, measurement (in the base unit) and date (`YYYY-MM-DD`) |
+| `is_empty`, `is_not_empty` | there is no value, or one. False and 0 are values | every type                                                     |
+
+- **Variants.** A record matches when it or a variant below it does. A negative (`none_of`,
+  `not_equals`, `is_empty`) is the exact opposite: it holds when neither the record nor any variant matches
+  the positive. Where all conditions must hold, one on a catalog or channel also limits which variants
+  count for the others.
+- **No value.** `none_of`, `not_equals` and `is_empty` hold for a record without a value, also when its
+  family does not have the attribute.
+- **Place.** `locale` and `channel` decide which values are read: the one there, or else one without
+  them. Values from a fallback locale do not count. Without `locale` a value in any locale does.
+- **Access.** What the caller cannot read matches nothing, also not `is_empty`.
+- **What is gone.** A condition about something that has been deleted matches nothing in a search. A smart
+  category then keeps its records and lists the condition under `problems`; releases, recurring
+  releases and publications fail with the reason `broken_criteria`.
+
+### Filters from before conditions (deprecated)
+
+The parameters below still work, and so do `filter`, `query` (saved views) and `rule` (smart categories)
+in bodies and responses. Use `record_filter`, `list_options` and `criteria` instead.
+
+- A search takes one form or the other (400). A body may have both when they ask the same, so that a response
+  can be sent back.
+- Responses have both forms, but the old one is **left out** when it cannot say the same, such as for
+  `none_of` or two conditions on the text.
+
+All of them must match:
 
 | Parameter                                 | Keeps records                                                      |
 | ----------------------------------------- | ------------------------------------------------------------------ |
@@ -120,11 +189,6 @@ a record matches when it fits any of them.
 channel, or else one without them. Without `locale` a localised value in any locale matches.
 Values from a fallback locale do not.
 
-`GET …/entities/facets` takes the same filters and `facet_ids`, comma separated: `status`,
-`family`, `category`, and ids of select, multi-select and yes/no attributes. Each facet lists its
-values with the number of root records, counted with every filter but its own. Only ask for the
-facets you show, as each is counted separately.
-
 ## Bulk endpoints
 
 At most 500 records per call, and at most 10 000 values per write. Send more in several calls.
@@ -134,8 +198,8 @@ At most 500 records per call, and at most 10 000 values per write. Send more in 
 - `GET /api/workspaces/{workspace}/records` pages through records, roots and variants, in id order.
   It filters by `entity_type_id`, `family_ids`, `parent_id`, `status` and `catalog`. The `catalog`
   filter matches the root's membership, so it includes the root and its variants at any depth.
-- With `root_matches=true` and an `entity_type_id`, the filters of the record search (see
-  [Search and facets](#search-and-facets)) pick root records, and every variant of a match comes
+- With `root_matches=true` and an `entity_type_id`, `record_filter` (see
+  [Record filters](#record-filters)) picks root records, and every variant of a match comes
   with it.
 - `POST …/records/lookup` reads records by `{ "id": … }` or `{ "identifier": { "system", "id" } }`.
   What matches nothing, or nothing the caller can see, is listed under `missing`.

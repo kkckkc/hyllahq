@@ -1,11 +1,16 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
+import {
+  entityStatusSchema,
+  isSearchable,
+  MAX_FILTER_VALUES,
+  MIN_SEARCH_LENGTH,
+  recordReadinessSchema
+} from './recordBasics';
+import { recordFilterQuerySchema } from './recordFilter';
 import { listingStatusSchema, signalKindSchema } from './signalsContract';
 import { scopeSchema, unscoped } from './valuesContract';
-
-export const entityStatuses = ['draft', 'active', 'archived'] as const;
-export const entityStatusSchema = z.enum(entityStatuses);
 
 export const archiveReasons = ['discontinued', 'seasonal', 'replaced', 'duplicate'] as const;
 export const archiveReasonSchema = z.enum(archiveReasons);
@@ -16,8 +21,6 @@ export const splitList = (text: string) =>
     .split(',')
     .map(part => part.trim())
     .filter(part => part !== '');
-
-export type EntityStatus = z.infer<typeof entityStatusSchema>;
 
 /** System fields only; attribute values are handled separately. */
 export const entityTreeItemSchema = z.object({
@@ -98,9 +101,8 @@ export const entitySearchItemSchema = z.object({
     )
 });
 
-/** The most attribute filters of one search, and the most values of one of them. */
+/** The most attribute filters of one search. */
 export const MAX_ATTRIBUTE_FILTERS = 20;
-export const MAX_FILTER_VALUES = 100;
 
 /** Narrows to records by the values of one attribute. */
 export const attributeFilterSchema = z
@@ -125,17 +127,10 @@ export const attributeFilterSchema = z
 
 export type AttributeFilter = z.infer<typeof attributeFilterSchema>;
 
-/** The shortest free text search: the text index cannot answer anything shorter. */
-export const MIN_SEARCH_LENGTH = 3;
-
-/** Whether the text is long enough to search for. */
-export const isSearchable = (q: string) => [...q].length >= MIN_SEARCH_LENGTH;
-
-/** Whether something keeps a record, with its variants, from a channel in a locale. */
-export const recordReadinessSchema = z.enum(['ready', 'not_ready']);
-export type RecordReadiness = z.infer<typeof recordReadinessSchema>;
-
-/** What narrows a record list, besides the entity type. A saved view keeps these. */
+/**
+ * What narrows a record list, besides the entity type, from before there were conditions.
+ * Deprecated for `record_filter`, but for those in `listOptionKeys`.
+ */
 export const entitySearchFilterShape = {
   q: z
     .string()
@@ -249,6 +244,52 @@ export const entitySearchFilterShape = {
       'Orders the records by their worst latest signal value, the lowest or the highest first'
     )
 };
+
+/** The parameters that only say what a list shows and sorts by, beside any filter. */
+export const listOptionKeys = [
+  'locale',
+  'completeness_channel',
+  'completeness_locale',
+  'signal_channel',
+  'signal_kind',
+  'signal_locale',
+  'signal_sort'
+] as const;
+
+export const listOptionsSchema = z
+  .object(entitySearchFilterShape)
+  .pick({
+    locale: true,
+    completeness_channel: true,
+    completeness_locale: true,
+    signal_channel: true,
+    signal_kind: true,
+    signal_locale: true,
+    signal_sort: true
+  })
+  .describe(
+    'What a list shows and sorts by beside its filter: the locale of values and titles, what ' +
+      'scores the records, and the signal shown'
+  );
+export type ListOptions = z.infer<typeof listOptionsSchema>;
+
+/** The parameters of a search: a filter, or the deprecated ones that narrow. */
+export const recordSearchShape = {
+  ...entitySearchFilterShape,
+  record_filter: recordFilterQuerySchema
+};
+
+/** For `refine`: that a search is not narrowed in both forms. */
+export const isInOneForm = (search: object) => {
+  const given = search as Record<string, unknown>;
+  return (
+    given['record_filter'] === undefined ||
+    Object.keys(entitySearchFilterShape).every(
+      key => given[key] === undefined || (listOptionKeys as readonly string[]).includes(key)
+    )
+  );
+};
+export const ONE_FORM_MESSAGE = 'Give either record_filter or the deprecated filters, not both';
 
 /** Which archived records a list narrows to: those that may be deleted, or await delisting. */
 export const archiveStateSchema = z.enum(['deletable', 'pending']);
@@ -422,20 +463,22 @@ export const entitiesContract = {
         description: 'Pages through the root records of one entity type'
       })
       .input(
-        workspaceParam.extend({
-          entity_type_id: z.string(),
-          ...entitySearchFilterShape,
-          ...archiveStateShape,
-          attribute_ids: z
-            .string()
-            .transform(splitList)
-            .optional()
-            .describe(
-              'Comma separated attribute ids to return as columns, instead of the key attributes'
-            ),
-          limit: z.coerce.number().int().min(1).max(100).default(50),
-          offset: z.coerce.number().int().min(0).default(0)
-        })
+        workspaceParam
+          .extend({
+            entity_type_id: z.string(),
+            ...recordSearchShape,
+            ...archiveStateShape,
+            attribute_ids: z
+              .string()
+              .transform(splitList)
+              .optional()
+              .describe(
+                'Comma separated attribute ids to return as columns, instead of the key attributes'
+              ),
+            limit: z.coerce.number().int().min(1).max(100).default(50),
+            offset: z.coerce.number().int().min(0).default(0)
+          })
+          .refine(isInOneForm, { message: ONE_FORM_MESSAGE })
       )
       .output(
         z.object({
@@ -456,19 +499,21 @@ export const entitiesContract = {
           'but its own, so that its other values stay choosable'
       })
       .input(
-        workspaceParam.extend({
-          entity_type_id: z.string(),
-          ...entitySearchFilterShape,
-          ...archiveStateShape,
-          facet_ids: z
-            .string()
-            .transform(splitList)
-            .pipe(z.array(z.string()).max(MAX_ATTRIBUTE_FILTERS + BUILT_IN_FACETS.length))
-            .describe(
-              `Comma separated: ${BUILT_IN_FACETS.join(', ')}, and ids of select, multi select, ` +
-                'yes/no and entity reference attributes'
-            )
-        })
+        workspaceParam
+          .extend({
+            entity_type_id: z.string(),
+            ...recordSearchShape,
+            ...archiveStateShape,
+            facet_ids: z
+              .string()
+              .transform(splitList)
+              .pipe(z.array(z.string()).max(MAX_ATTRIBUTE_FILTERS + BUILT_IN_FACETS.length))
+              .describe(
+                `Comma separated: ${BUILT_IN_FACETS.join(', ')}, and ids of select, multi select, ` +
+                  'yes/no and entity reference attributes'
+              )
+          })
+          .refine(isInOneForm, { message: ONE_FORM_MESSAGE })
       )
       .output(
         z.object({

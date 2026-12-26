@@ -15,7 +15,7 @@ export const multiSelectType = defineAttributeType({
   label: 'Multi-select',
   hint: 'Several options',
   configSchema: attributeConfigSchemas.multi_select,
-  filter: 'choice',
+  filterTests: ['any_of', 'none_of', 'equals', 'not_equals'],
   configChangeProblem: optionsChangeProblem,
   validate: (raw, config, { previous, rule }) => {
     if (!Array.isArray(raw) || raw.some(item => typeof item !== 'string')) {

@@ -1,3 +1,4 @@
+import { readSmartCriteria } from '../../filters/storedFilters';
 import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
@@ -12,6 +13,13 @@ import type {
   TaxonomyUpdateDb
 } from './categoriesDatabase';
 import { type CategoryCountRow, toCategoryCounts } from './categoriesDatabase';
+
+type CategoryRow = Omit<CategoryDb, 'rule'> & { rule: Parameters<typeof readSmartCriteria>[0] };
+
+const mapCategory = <R extends CategoryRow>(row: R) => ({
+  ...row,
+  rule: readSmartCriteria(row.rule)
+});
 
 export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements CategoriesDatabase {
   async listTrees(workspaceId: string) {
@@ -49,18 +57,19 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
   }
 
   async listCategories(workspaceId: string, treeCode: string) {
-    return await this.sql<CategoryDb[]>`
+    const rows = await this.sql<CategoryRow[]>`
       SELECT * FROM category
       WHERE workspace_id = ${workspaceId} AND tree_code = ${treeCode}
       ORDER BY sort_order, label, id
     `.catch(normalizePostgresError);
+    return rows.map(mapCategory);
   }
 
   async getCategory(workspaceId: string, id: string) {
-    const rows = await this.sql<CategoryDb[]>`
+    const rows = await this.sql<CategoryRow[]>`
       SELECT * FROM category WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
-    return rows[0] ?? null;
+    return rows[0] ? mapCategory(rows[0]) : null;
   }
 
   async createCategory(category: CategoryDb) {
@@ -87,10 +96,11 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
   }
 
   async listSmartCategories(workspaceId: string) {
-    return await this.sql<CategoryDb[]>`
+    const rows = await this.sql<CategoryRow[]>`
       SELECT * FROM category WHERE workspace_id = ${workspaceId} AND rule IS NOT NULL
       ORDER BY tree_code, id
     `.catch(normalizePostgresError);
+    return rows.map(mapCategory);
   }
 
   async listSmartWorkspaceIds() {
@@ -115,12 +125,13 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
   }
 
   async listForEntity(workspaceId: string, entityId: string) {
-    return await this.sql<CategoryDb[]>`
+    const rows = await this.sql<CategoryRow[]>`
       SELECT c.* FROM category c
       JOIN entity_category ec ON ec.workspace_id = c.workspace_id AND ec.category_id = c.id
       WHERE ec.workspace_id = ${workspaceId} AND ec.entity_id = ${entityId}
       ORDER BY c.tree_code, c.sort_order, c.label, c.id
     `.catch(normalizePostgresError);
+    return rows.map(mapCategory);
   }
 
   async listEntityIds(workspaceId: string, categoryId: string) {
@@ -133,13 +144,16 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
   }
 
   async listForEntities(workspaceId: string, entityIds: readonly string[]) {
-    const rows = await this.sql<(CategoryDb & { placed_id: string })[]>`
+    const rows = await this.sql<(CategoryRow & { placed_id: string })[]>`
       SELECT ec.entity_id AS placed_id, c.* FROM category c
       JOIN entity_category ec ON ec.workspace_id = c.workspace_id AND ec.category_id = c.id
       WHERE ec.workspace_id = ${workspaceId} AND ec.entity_id = ANY(${[...entityIds]}::text[])
       ORDER BY ec.entity_id, c.tree_code, c.sort_order, c.label, c.id
     `.catch(normalizePostgresError);
-    return rows.map(({ placed_id, ...category }) => ({ entity_id: placed_id, category }));
+    return rows.map(({ placed_id, ...category }) => ({
+      entity_id: placed_id,
+      category: mapCategory(category)
+    }));
   }
 
   async pageEntityIds(
@@ -339,7 +353,7 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
   }
 
   async listChildren(workspaceId: string, treeCode: string, parentId: string | null) {
-    return await this.sql<(CategoryDb & { has_children: boolean })[]>`
+    const rows = await this.sql<(CategoryRow & { has_children: boolean })[]>`
       SELECT c.*, EXISTS (
         SELECT 1 FROM category k WHERE k.workspace_id = c.workspace_id AND k.parent_id = c.id
       ) AS has_children
@@ -348,16 +362,18 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
         AND c.parent_id IS NOT DISTINCT FROM ${parentId}
       ORDER BY c.sort_order, c.label, c.id
     `.catch(normalizePostgresError);
+    return rows.map(mapCategory);
   }
 
   async searchCategories(workspaceId: string, treeCode: string, query: string, limit: number) {
     const pattern = `%${query.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
-    return await this.sql<CategoryDb[]>`
+    const rows = await this.sql<CategoryRow[]>`
       SELECT * FROM category
       WHERE workspace_id = ${workspaceId} AND tree_code = ${treeCode} AND retired_at IS NULL
         AND (lower(label) LIKE ${pattern} OR external_id = ${query})
       ORDER BY length(label), label, id LIMIT ${limit}
     `.catch(normalizePostgresError);
+    return rows.map(mapCategory);
   }
 
   async deleteTreeCategories(workspaceId: string, treeCode: string) {

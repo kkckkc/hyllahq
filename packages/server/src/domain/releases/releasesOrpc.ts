@@ -4,6 +4,7 @@ import {
   type Release,
   releasesContract
 } from '@hyllahq/api-types/releasesContract';
+import { inBothForms } from '@hyllahq/api-types/recordFilterConversion';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, tokenIdOf } from '../../middleware/auth';
@@ -231,18 +232,18 @@ const router = base.router({
       requireReleaseAccess(access);
       const { workspace, channel, locale, selection } = input;
       if (selection.ids !== undefined) throw badRequest('Give a filter or a saved view');
-      const { asked, filter } = await requireCriteria(context.db, context.event, {
+      const { asked, record_filter } = await requireCriteria(context.db, context.event, {
         workspace,
         channel,
         locale,
         selection
       });
       const { total } = await context.db.entities.searchEntities(workspace, {
-        ...(await criteriaSearch(context.db, access, asked, filter)),
+        ...(await criteriaSearch(context.db, access, asked, record_filter)),
         limit: 1,
         offset: 0
       });
-      return { total, filter };
+      return { total, ...inBothForms({ record_filter }) };
     }),
     criteria: base.releases.criteria.handler(async ({ input, context }) => {
       requireReleaseAccess(context.event.context.access!);
@@ -269,22 +270,27 @@ const router = base.router({
       const view = await followedView(db, asked);
       const at = found(await db.locales.getChannel(workspace, channel), 'Channel not found');
       // A release captured before criteria were kept used its filter as given
-      const filter =
-        resolved?.filter ??
-        (row.captured_at !== null && selection.filter !== undefined
-          ? selection.filter
+      const record_filter =
+        resolved?.record_filter ??
+        (row.captured_at !== null && selection.record_filter !== undefined
+          ? selection.record_filter
           : await currentCriteria(db, asked, at)
-              .then(current => current.filter)
+              .then(current => current.record_filter)
               .catch(error => {
-                if (error instanceof ReleaseCriteriaError) return selection.filter ?? null;
+                if (error instanceof ReleaseCriteriaError) return selection.record_filter ?? null;
                 throw error;
               }));
       const plan = publicationOf(row);
       return {
         kind: 'search' as const,
         entity_type_id,
-        filter,
-        ready: plan !== null || selection.ready === true || filter?.readiness === 'ready',
+        ...(record_filter === null
+          ? { record_filter, filter: null }
+          : inBothForms({ record_filter })),
+        ready:
+          plan !== null ||
+          selection.ready ||
+          (record_filter?.conditions.some(one => one.field === 'readiness') ?? false),
         view:
           selection.view_id === undefined
             ? null

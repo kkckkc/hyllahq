@@ -1,13 +1,23 @@
-import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
 import { describe, expect, it } from 'vitest';
 import { filterOf } from '../searchFilter';
-import { differsFromView, viewSearch } from './viewState';
+import {
+  differsFromView,
+  isOpenable,
+  matchesView,
+  type OpenableView,
+  viewSearch
+} from './viewState';
 
-const view: SavedView = {
+const view: OpenableView = {
   id: 'v1',
   name: 'Drafts',
   entity_type_id: 't1',
   visibility: 'private',
+  record_filter: {
+    match: 'all',
+    conditions: [{ field: 'completeness', channel: 'web', locale: '', max: 99 }]
+  },
+  list_options: { completeness_channel: 'web', completeness_locale: '' },
   query: { completeness_max: 99, completeness_locale: '', completeness_channel: 'web' },
   columns: [],
   owned: true,
@@ -46,6 +56,12 @@ describe('a saved view in the list URL', () => {
       completeness_locale: '',
       completeness_min: 80
     });
+  });
+
+  it('is not the list when the list has no words for it', () => {
+    const { query: _, ...later } = view;
+    expect(isOpenable(later)).toBe(false);
+    expect(matchesView({}, later)).toBe(false);
   });
 
   it('leaves out a saved search that is too short, and says the view differs', () => {

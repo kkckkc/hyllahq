@@ -1,5 +1,5 @@
 import { CONTENT_KINDS, type ContentKind } from '@hyllahq/api-types/channelsContract';
-import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
+import type { BulkSelectionInput } from '@hyllahq/api-types/bulkActionsContract';
 import {
   Dialog,
   DialogActions,
@@ -30,7 +30,7 @@ export const GenerateContentDialog = ({
   initialLocale,
   onClose
 }: {
-  selection: BulkSelection;
+  selection: BulkSelectionInput;
   selectionLabel: string;
   initialChannel?: string;
   initialLocale?: string | null;

@@ -1,5 +1,5 @@
 import type { AiFileResult } from '@hyllahq/api-types/aiContract';
-import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
+import type { BulkSelectionInput } from '@hyllahq/api-types/bulkActionsContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
@@ -41,7 +41,7 @@ export const ExtractDialog = ({
   initialLocale,
   onClose
 }: {
-  target: { entityId: string } | { selection: BulkSelection };
+  target: { entityId: string } | { selection: BulkSelectionInput };
   initialLocale?: string | null;
   onClose: () => void;
 }) => {

@@ -386,9 +386,9 @@ const router = base.router({
         await requireTypes(db, workspace, [selection]);
         return db.core.readSnapshot(async tx => {
           const selections = await resolveSelections(tx, workspace, [selection]);
-          const [{ filter, entity_type_id }] = selections as [BulkSelection];
-          if (filter !== undefined) {
-            const search = { ...filter, entity_type_id, limit: 1, offset: 0 };
+          const [{ record_filter, entity_type_id }] = selections as [BulkSelection];
+          if (record_filter !== undefined) {
+            const search = { record_filter, entity_type_id, limit: 1, offset: 0 };
             const { total } = await tx.entities.searchEntities(
               workspace,
               await reachedSearch(tx, access, workspace, search)

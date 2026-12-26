@@ -32,8 +32,8 @@ export const requireCriteria = async (
     throw badRequest('The locale is not one of the channel locales');
   }
   const asked = { workspace_id: workspace, created_by: event.context.user.id, locale, selection };
-  const { filter } = await currentCriteria(db, asked, channel).catch(error => {
+  const { record_filter } = await currentCriteria(db, asked, channel).catch(error => {
     throw error instanceof ReleaseCriteriaError ? badRequest(error.message) : error;
   });
-  return { asked, filter };
+  return { asked, record_filter };
 };

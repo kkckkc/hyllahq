@@ -4,9 +4,12 @@ import { access } from './accessMeta';
 import {
   entitySchema,
   entitySearchFilterShape,
-  entityStatusSchema,
+  isInOneForm,
+  ONE_FORM_MESSAGE,
+  recordSearchShape,
   splitList
 } from './entitiesContract';
+import { entityStatusSchema } from './recordBasics';
 import { scopeSchema, unscoped } from './valuesContract';
 
 /** The most records one bulk call reads or writes; more are sent in several calls. */
@@ -163,24 +166,26 @@ export const recordsContract = {
           '`position` to follow what changes after the read'
       })
       .input(
-        workspaceParam.extend({
-          entity_type_id: z.string().optional(),
-          ...entitySearchFilterShape,
-          catalog: entitySearchFilterShape.catalog.describe(
-            'Only records effectively in this catalog'
-          ),
-          parent_id: z.string().optional(),
-          root_matches: z
-            .enum(['true', 'false'])
-            .optional()
-            .describe(
-              'Filters pick root records as the record search does, and include their visible variants within any ' +
-                'requested catalog or channel. Needs entity_type_id; q, outdated_locale and completeness need this'
+        workspaceParam
+          .extend({
+            entity_type_id: z.string().optional(),
+            ...recordSearchShape,
+            catalog: entitySearchFilterShape.catalog.describe(
+              'Only records effectively in this catalog'
             ),
-          after: z.string().optional().describe('The `next` of the previous page'),
-          limit: z.coerce.number().int().min(1).max(BULK_MAX_RECORDS).default(100),
-          ...readOptions
-        })
+            parent_id: z.string().optional(),
+            root_matches: z
+              .enum(['true', 'false'])
+              .optional()
+              .describe(
+                'Filters pick root records as the record search does, and include their visible variants within any ' +
+                  'requested catalog or channel. Needs entity_type_id; record_filter, q, outdated_locale and completeness need this'
+              ),
+            after: z.string().optional().describe('The `next` of the previous page'),
+            limit: z.coerce.number().int().min(1).max(BULK_MAX_RECORDS).default(100),
+            ...readOptions
+          })
+          .refine(isInOneForm, { message: ONE_FORM_MESSAGE })
       )
       .output(
         z.object({

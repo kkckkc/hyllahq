@@ -1,4 +1,5 @@
 import type { ReleasePolicy } from '@hyllahq/api-types/releasesContract';
+import { readReleaseSelection, readResolvedCriteria } from '../../filters/storedFilters';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import {
   type PublicationUpdate,
@@ -7,7 +8,6 @@ import {
   type ReleasedRecord,
   type ReleaseFilter,
   type ReleaseRequest,
-  type ResolvedCriteria,
   type ReleasesDatabase,
   releaseSummaryColumns,
   type ReleaseReceipt,
@@ -276,7 +276,7 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
       (row): ReleaseRequest => ({
         ...(row as unknown as ReleaseRequest),
         created_at: new Date(row['created_at'] as string),
-        selection: JSON.parse(row['selection'] as string) as ReleaseRequest['selection']
+        selection: readReleaseSelection(JSON.parse(row['selection'] as string))
       })
     );
   }
@@ -287,11 +287,11 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
        WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
       [workspace, channel, id],
       row => ({
-        selection: JSON.parse(row['selection'] as string) as ReleaseRequest['selection'],
+        selection: readReleaseSelection(JSON.parse(row['selection'] as string)),
         created_by: row['created_by'] as string,
-        resolved: JSON.parse(
-          (row['resolved_criteria'] as string | null) ?? 'null'
-        ) as ResolvedCriteria | null
+        resolved: readResolvedCriteria(
+          JSON.parse((row['resolved_criteria'] as string | null) ?? 'null')
+        )
       })
     );
   }

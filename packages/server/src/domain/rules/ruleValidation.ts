@@ -17,7 +17,8 @@ import { policyOf } from '../attributes/attributePolicy';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { parseForAttribute, ValueError } from '../values/valueService';
 import type { RuleDb } from './db/rulesDatabase';
-import { isEmptyValue, mutuallyExclusive } from './ruleConditions';
+import { isEmptyValue } from '@hyllahq/api-types/recordFilter';
+import { mutuallyExclusive } from './ruleConditions';
 import { addressKey, orderUnits, ruleSource, unitsOfPluginRule, unitsOfRule } from './ruleUnits';
 
 const TEMPLATE_TARGETS = ['text', 'rich_text'];

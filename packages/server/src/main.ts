@@ -7,6 +7,7 @@ import { createJwtTokenService } from './auth/jwtTokenService';
 import { loadDbConfig, loadPluginConfig, loadServerConfig, loadStorageConfig } from './config';
 import { revokeDisabledDevSwitcherSessions } from './domain/auth/refreshSessions';
 import { backfillCompleteness } from './domain/completeness/completenessService';
+import { convertStoredFilters } from './domain/filters/storedFilters';
 import { plugins } from './plugins/installed';
 import { installPlugins } from './plugins/serverPlugin';
 import { syncAllWorkspaces } from './plugins/syncPlugins';
@@ -29,6 +30,7 @@ const main = async () => {
   const storage = await createStorage(loadStorageConfig(process.env));
   await syncAllWorkspaces(db, plugins);
   await backfillCompleteness(db);
+  await convertStoredFilters(db);
   const app = createApp({
     db,
     config,

@@ -1,4 +1,5 @@
 import type { ReleasePolicy } from '@hyllahq/api-types/releasesContract';
+import { readReleaseSelection, readResolvedCriteria } from '../../filters/storedFilters';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import {
   type PublicationUpdate,
@@ -7,7 +8,6 @@ import {
   type ReleasedRecord,
   type ReleaseFilter,
   type ReleaseRequest,
-  type ResolvedCriteria,
   type ReleasesDatabase,
   releaseSummaryColumns,
   type ReleaseReceipt,
@@ -205,7 +205,7 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
     `.catch(normalizePostgresError);
     return row === undefined
       ? null
-      : { ...row, selection: JSON.parse(row.selection) as ReleaseRequest['selection'] };
+      : { ...row, selection: readReleaseSelection(JSON.parse(row.selection)) };
   }
 
   async getCriteria(workspace: string, channel: string, id: string) {
@@ -218,9 +218,9 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
     return row === undefined
       ? null
       : {
-          selection: JSON.parse(row.selection) as ReleaseRequest['selection'],
+          selection: readReleaseSelection(JSON.parse(row.selection)),
           created_by: row.created_by,
-          resolved: JSON.parse(row.resolved_criteria ?? 'null') as ResolvedCriteria | null
+          resolved: readResolvedCriteria(JSON.parse(row.resolved_criteria ?? 'null'))
         };
   }
 

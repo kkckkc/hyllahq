@@ -426,7 +426,10 @@ Translations from before the table are added by the `translations.backfill-memor
 `search_value` (`049_search_index.*.sql`) has one row per value a record holds itself and that
 wins at its address: `attribute_id`, `locale`, `catalog`, `channel`, the root of the record's variant tree,
 and the value as an exact key, searchable text or number. A multi-select has a row per option.
-Prices, tables and asset references are not filtered on.
+Every value has at least one row, so that a search can tell whether there is one
+(`131_search_value_presence.*.sql`): prices, tables and asset references, which cannot be compared, have
+one without a key, text or number, and an empty value has the key `''`, which also hides what a variant would
+inherit.
 
 It is derived like `entity_resolved` and rewritten with it, in the same transaction. Nothing
 inherited or fallen back to is stored, so a row never shows a value from another locale: a search
@@ -435,6 +438,24 @@ outside the family stay indexed and are left out when searching, so a change of 
 membership needs no rebuild. Text is indexed by trigrams (FTS5 on SQLite, `pg_trgm` on
 PostgreSQL). The API takes no search shorter than three characters, which trigrams cannot answer;
 only a view saved before that rule may still hold one, and watching it reads every row.
+
+### Record filters (#650)
+
+Everything that selects records does so with a record filter: `match` (`all` or `any`) and
+`conditions` (`api-types/src/recordFilter.ts`; the [API](api.md#record-filters) has the format). Saved views,
+smart categories, releases, recurring definitions and workspace publications store it as JSON.
+
+- **One engine.** `searchFilterOf` looks up what a filter refers to, and the entities repository compiles
+  each condition by itself and joins them. Record type, level, ids and what the user may read stay
+  outside, whichever way conditions are joined. What each test says of a value is listed in
+  `server/src/domain/filters/conditionCases.ts`, which the tests run on both databases.
+- **Negatives** are the complement of the positive condition, among records where the user can read the
+  attribute.
+- **Deleted references** never let more records in. `filterProblems` finds them; smart categories
+  are then left as they are, and jobs fail with `broken_criteria`.
+- **Older filters** were flat search parameters. `convertStoredFilters` rewrites them when the server starts,
+  with the function the API uses for the deprecated form, so they select the same records. It does not
+  touch `updated_at` or the watches of a view. A server from before this cannot read the result.
 
 ## Rules
 

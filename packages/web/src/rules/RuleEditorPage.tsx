@@ -271,7 +271,7 @@ const Editor = ({
               maxRows={MAX_RULE_CONDITIONS}
               attributes={attributes}
               groupsOf={() => conditionFields}
-              testsOf={operatorsFor}
+              testsOf={(_, attribute) => (attribute ? operatorsFor(attribute) : [])}
               noteOf={row =>
                 conditionOf(row, attributes) === null ? t('rules.conditionUnfinished') : undefined
               }
@@ -279,7 +279,8 @@ const Editor = ({
                 entityTypeId: draft.entityTypeId,
                 families: [],
                 facetFilter: {},
-                countValues: false
+                countValues: false,
+                placed: false
               })}
               onAdd={() => change({ conditions: withEmptyRow(draft.conditions) })}
               onRemove={key => change({ conditions: withoutRow(draft.conditions, key) })}

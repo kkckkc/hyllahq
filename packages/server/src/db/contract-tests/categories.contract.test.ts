@@ -1,3 +1,4 @@
+import { flatSearch } from './flatSearch';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CategoryDb, CategoryTreeDb } from '../../domain/categories/db/categoriesDatabase';
@@ -154,10 +155,13 @@ for (const { driver, create, skip } of databases) {
       });
       expect(await count('web')).toEqual({ categories: { [other]: 1 }, uncategorized: [2] });
       const search = (uncategorized_tree: string) =>
-        db.entities.searchEntityIds('default', {
-          entity_type_id: entityTypeId,
-          uncategorized_tree
-        });
+        db.entities.searchEntityIds(
+          'default',
+          flatSearch({
+            entity_type_id: entityTypeId,
+            uncategorized_tree
+          })
+        );
       expect(await search('master')).toEqual([elsewhere]);
       expect(await search('web')).toEqual([both, parent].toSorted());
       expect(await search('gone')).toEqual([]);
@@ -438,29 +442,25 @@ for (const { driver, create, skip } of databases) {
       expect(await db.categories.listForEntity('default', placed)).toEqual([]);
     });
 
-    it('keeps the rule of a smart category, whatever it narrows by, until it is manual', async () => {
+    it('keeps the criteria of a smart category, whatever they ask, until it is manual', async () => {
       await tree('master', 'master');
       const id = await category('master', 'smart');
       const manual = (await db.categories.getCategory('default', id))!;
       const rule: CategoryDb['rule'] = {
         entity_type_id: entityTypeId,
-        q: 'chair',
-        status: 'active',
-        family_ids: [familyId],
-        catalog: 'shop',
-        channel: 'web',
-        locale: 'sv',
-        attribute_filters: [{ attribute_id: 'color', values: ['red'] }],
-        outdated_locale: 'sv',
-        completeness_channel: 'print',
-        completeness_locale: '',
-        completeness_min: 20,
-        completeness_max: 99,
-        signal_channel: 'web',
-        signal_kind: 'return_rate',
-        signal_locale: '',
-        signal_min: 0,
-        signal_max: 0.25
+        applies_to: 'variants',
+        record_filter: {
+          match: 'any',
+          conditions: [
+            { field: 'text', text: 'chair' },
+            { field: 'status', op: 'none_of', values: ['active'] },
+            { field: 'attribute', attribute_id: 'tags', op: 'equals', value: ['a', 'b'] },
+            { field: 'attribute', attribute_id: 'width', op: 'equals', value: 0.25, locale: 'sv' },
+            { field: 'attribute', attribute_id: 'color', op: 'is_empty', channel: 'web' },
+            { field: 'completeness', channel: 'print', locale: '', min: 20, max: 99 },
+            { field: 'signal', channel: 'web', kind: 'return_rate', locale: '', min: 0, max: 0.25 }
+          ]
+        }
       };
       const created: CategoryDb = { ...manual, id: randomUUID(), code: 'created', rule };
       await db.categories.createCategory(created);
@@ -487,7 +487,7 @@ for (const { driver, create, skip } of databases) {
         const id = await category(treeCode, code);
         await db.categories.updateCategory({
           ...(await db.categories.getCategory('default', id))!,
-          rule: { entity_type_id: entityTypeId }
+          rule: { entity_type_id: entityTypeId, record_filter: { match: 'all', conditions: [] } }
         });
         return id;
       };
@@ -507,7 +507,10 @@ for (const { driver, create, skip } of databases) {
       await db.categories.createCategory(elsewhere);
       expect(await db.categories.listSmartCategories('other')).toEqual([]);
       expect(await db.categories.listSmartWorkspaceIds()).toEqual(['default']);
-      const rule = { entity_type_id: entityTypeId };
+      const rule: CategoryDb['rule'] = {
+        entity_type_id: entityTypeId,
+        record_filter: { match: 'all', conditions: [] }
+      };
       await db.categories.updateCategory({ ...elsewhere, rule });
 
       const ids = async (workspace: string) =>

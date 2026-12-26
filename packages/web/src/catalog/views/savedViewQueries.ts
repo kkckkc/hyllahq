@@ -1,8 +1,9 @@
 import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import { isSearchable } from '@hyllahq/api-types/recordBasics';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import type { SavedView, SavedViewVisibility } from '@hyllahq/api-types/savedViewsContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/apiClient';
-import { searchableFilter } from '../searchFilter';
 
 /** The user's own views of a record type, and those shared with the workspace. */
 export const savedViewsQuery = (workspace: string, entityTypeId: string) =>
@@ -18,15 +19,28 @@ export const savedViewQuery = (workspace: string, id: string) =>
     retry: false
   });
 
+/** A view from before searches had a minimum length may hold a shorter one, which is ignored. */
+const searchable = ({ match, conditions }: RecordFilter): RecordFilter => ({
+  match,
+  conditions: conditions.filter(one => one.field !== 'text' || isSearchable(one.text))
+});
+
 /** How many records a view matches for the user. */
 export const viewCountQuery = (workspace: string, view: SavedView) =>
   queryOptions({
-    queryKey: ['entities', 'search', workspace, 'view-count', view.entity_type_id, view.query],
+    queryKey: [
+      'entities',
+      'search',
+      workspace,
+      'view-count',
+      view.entity_type_id,
+      view.record_filter
+    ],
     queryFn: () =>
       api.entities.search({
         workspace,
         entity_type_id: view.entity_type_id,
-        ...searchableFilter(view.query),
+        record_filter: JSON.stringify(searchable(view.record_filter)),
         limit: 1
       }),
     select: page => page.total,

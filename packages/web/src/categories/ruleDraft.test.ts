@@ -1,121 +1,81 @@
-import type { CategoryRule } from '@hyllahq/api-types/categoriesContract';
+import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import type { SmartCriteria } from '@hyllahq/api-types/categoriesContract';
+import type { Condition } from '@hyllahq/api-types/recordFilter';
 import { describe, expect, it } from 'vitest';
+import { nextKey, withoutRow } from '../criteria/conditionRows';
 import {
-  canAsk,
-  canMatchAll,
+  criteriaOf,
   draftOf,
   finishedRows,
   newRuleDraft,
-  ruleOf,
-  withCriteria,
-  withEntityType,
+  withAsked,
   withEmptyRow,
+  withEntityType,
   withField
 } from './ruleDraft';
-import { type ConditionField, nextKey, withoutRow } from '../criteria/conditionRows';
-import type { RuleDraft } from './ruleDraft';
 
-/** Adds a row and says what it is about. */
-const withRow = (draft: RuleDraft, field: ConditionField, attributeId?: string) =>
-  withField(withEmptyRow(draft), nextKey(draft.rows), field, attributeId);
+const colour = { id: 'colour', type: 'select', config: {} } as unknown as Attribute;
+const weight = { id: 'weight', type: 'number', config: {} } as unknown as Attribute;
+const attributes = [colour, weight];
 
-const red = { attribute_id: 'colour', values: ['red'] };
-const heavy = { attribute_id: 'weight', min: '5' };
+const active: Condition = { field: 'status', op: 'any_of', values: ['active'] };
+const red: Condition = {
+  field: 'attribute',
+  attribute_id: 'colour',
+  op: 'any_of',
+  values: ['red'],
+  locale: 'sv'
+};
+const criteria = (match: 'all' | 'any', ...conditions: Condition[]): SmartCriteria => ({
+  entity_type_id: 'p',
+  record_filter: { match, conditions }
+});
 
 describe('rule draft', () => {
-  it('keeps a rule as it is when nothing is changed', () => {
-    const rules: CategoryRule[] = [
-      { entity_type_id: 'p' },
+  it('keeps criteria as they are when nothing is changed', () => {
+    const given: SmartCriteria[] = [
+      criteria('all'),
+      criteria('all', active, red, { ...red, op: 'none_of', values: ['blue'] }),
       {
-        entity_type_id: 'p',
-        status: 'active',
-        family_ids: ['a'],
-        catalog: 'eu',
-        q: 'sale',
-        channel: 'web',
-        identifier_system: 'gtin',
-        outdated_locale: 'sv',
-        completeness_channel: 'web',
-        completeness_locale: '',
-        completeness_min: 20,
-        completeness_max: 99,
-        signal_channel: 'shop',
-        signal_kind: 'rating',
-        signal_max: 3,
-        locale: 'sv',
-        attribute_filters: [red, heavy, { ...red, values: ['blue'] }]
-      },
-      {
-        entity_type_id: 'p',
-        applies_to: 'variants',
-        any_of: [
-          { status: 'active' },
-          { status: 'draft' },
-          { locale: 'sv', attribute_filters: [red] },
-          { attribute_filters: [heavy] }
-        ]
+        ...criteria('any', active, {
+          field: 'attribute',
+          attribute_id: 'weight',
+          op: 'not_equals',
+          value: 5
+        }),
+        applies_to: 'variants'
       }
     ];
-    for (const rule of rules) expect(ruleOf(draftOf(rule))).toEqual(rule);
+    for (const one of given) expect(criteriaOf(draftOf(one), attributes)).toEqual(one);
   });
 
   it('leaves unfinished rows out', () => {
-    let draft = withRow(withRow(newRuleDraft('p'), 'text'), 'attribute', 'colour');
-    draft = withCriteria(draft, 0, { q: 'ab' });
-    expect(finishedRows(draft)).toEqual([]);
-    expect(ruleOf(draft)).toEqual({ entity_type_id: 'p' });
-    expect(ruleOf({ ...draft, match: 'any' })).toEqual({ entity_type_id: 'p' });
-    draft = withCriteria(draft, 0, { q: 'abc' });
-    expect(ruleOf({ ...draft, match: 'any' })).toEqual({
-      entity_type_id: 'p',
-      any_of: [{ q: 'abc' }]
-    });
-    expect(ruleOf({ ...draft, rows: withoutRow(draft.rows, 0) })).toEqual({ entity_type_id: 'p' });
+    let draft = withEmptyRow(newRuleDraft('p'));
+    draft = withField(draft, 0, 'text');
+    draft = withEmptyRow(draft);
+    draft = withField(draft, nextKey(draft.rows) - 1, 'attribute', colour);
+    draft = withEmptyRow(draft);
+    draft = withAsked(draft, 0, { text: 'ab' });
+    expect(finishedRows(draft, attributes)).toEqual([]);
+    draft = withAsked(draft, 0, { text: 'abc' });
+    expect(criteriaOf(draft, attributes)).toEqual(criteria('all', { field: 'text', text: 'abc' }));
+    const without = { ...draft, rows: withoutRow(draft.rows, 0) };
+    expect(criteriaOf(without, attributes)).toEqual(criteria('all'));
   });
 
-  it('takes each criterion once where all must match, and again where any may', () => {
-    const all = withRow(withRow(newRuleDraft('p'), 'text'), 'attribute', 'colour');
-    expect(canAsk(all, 9, 'text')).toBe(false);
-    expect(canAsk(all, 9, 'attribute', 'colour')).toBe(false);
-    expect(canAsk(all, 9, 'attribute', 'weight')).toBe(true);
-    const any = { ...all, match: 'any' as const };
-    expect(canAsk(any, 9, 'text')).toBe(true);
-    expect(canMatchAll(any)).toBe(true);
-    expect(canMatchAll(withRow(any, 'text'))).toBe(false);
-  });
-
-  it('lets a row keep what it is about, and change it for something new', () => {
-    const all = draftOf({ entity_type_id: 'p', status: 'active', q: 'sale' });
-    expect(canAsk(all, 0, 'status')).toBe(true);
-    expect(canAsk(all, 0, 'text')).toBe(false);
-    const changed = withField(all, 0, 'catalog');
+  it('forgets what was asked when a row becomes about something else', () => {
+    const changed = withField(draftOf(criteria('all', red)), 0, 'attribute', weight);
     expect(changed.rows).toEqual([
-      { key: 0, field: 'catalog', criteria: {} },
-      { key: 1, field: 'text', criteria: { q: 'sale' } }
+      { key: 0, field: 'attribute', attributeId: 'weight', test: 'range', asked: {} }
     ]);
-    expect(ruleOf(changed)).toEqual({ entity_type_id: 'p', q: 'sale' });
-  });
-
-  it('asks nothing by rows that are about nothing yet', () => {
-    const draft = draftOf({ entity_type_id: 'p', status: 'active' });
-    const added = withEmptyRow(withEmptyRow(draft));
-    expect(finishedRows(added)).toEqual(finishedRows(draft));
-    expect(ruleOf(added)).toEqual(ruleOf(draft));
-    expect(canMatchAll(added)).toBe(true);
-  });
-
-  it('reads attributes in one locale where all must match', () => {
-    const all = draftOf({ entity_type_id: 'p', attribute_filters: [red, heavy] });
-    const swedish = withCriteria(all, 0, { locale: 'sv' });
-    expect(ruleOf(swedish)).toMatchObject({ locale: 'sv', attribute_filters: [red, heavy] });
-    expect(withRow(swedish, 'attribute', 'size').rows.at(-1)?.criteria).toEqual({ locale: 'sv' });
-    const any = withCriteria({ ...all, match: 'any' }, 0, { locale: 'sv' });
-    expect(any.rows[1]?.criteria.locale).toBeUndefined();
-    expect(canMatchAll(any)).toBe(false);
   });
 
   it('drops the families of another record type', () => {
-    const draft = draftOf({ entity_type_id: 'p', family_ids: ['a'], status: 'active' });
-    expect(ruleOf(withEntityType(draft, 'q'))).toEqual({ entity_type_id: 'q', status: 'active' });
+    const family: Condition = { field: 'family', op: 'none_of', values: ['a'] };
+    const draft = withEntityType(draftOf(criteria('all', family, active)), 'q');
+    expect(criteriaOf(draft, attributes)).toEqual({
+      ...criteria('all', active),
+      entity_type_id: 'q'
+    });
   });
 });

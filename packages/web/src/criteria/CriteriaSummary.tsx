@@ -1,7 +1,7 @@
 import { type Criteria, criteriaWords } from './criteriaWords';
 import { useCriteriaNames } from './useCriteriaNames';
 
-/** Search criteria, or the conditions of a rule, in words. */
+/** Search criteria in words. */
 export const CriteriaSummary = ({
   criteria,
   withType = true

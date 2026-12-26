@@ -1,3 +1,4 @@
+import { readPublicationSelections } from '../../filters/storedFilters';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import {
   type NewVersionDb,
@@ -43,7 +44,7 @@ const toReceived = (row: ReceivedRow): ReceivedRecordDb => ({
 
 const toPublication = (row: PublicationRow): WorkspacePublicationDb => ({
   ...row,
-  selections: JSON.parse(row.selections),
+  selections: readPublicationSelections(JSON.parse(row.selections)),
   excluded_ids: JSON.parse(row.excluded_ids),
   mappings: parseMappings(row.mappings)
 });

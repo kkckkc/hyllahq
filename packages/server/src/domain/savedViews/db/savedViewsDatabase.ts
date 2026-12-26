@@ -1,4 +1,5 @@
-import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import type { ListOptions } from '@hyllahq/api-types/entitiesContract';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
 import type { SavedViewVisibility } from '@hyllahq/api-types/savedViewsContract';
 
 export type SavedViewDb = {
@@ -9,7 +10,9 @@ export type SavedViewDb = {
   entity_type_id: string;
   name: string;
   visibility: SavedViewVisibility;
-  query: EntitySearchFilterInput;
+  record_filter: RecordFilter;
+  /** What the list shows and sorts by beside the filter. */
+  list_options: ListOptions;
   columns: string[] | null;
   created_at: Date;
   updated_at: Date;

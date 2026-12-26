@@ -11,8 +11,10 @@ export const categories: Translation<typeof en.categories> = {
   ruleMatchAny: 'någon',
   ruleVariantsHint:
     'Bara varianter utan egna varianter under sig, efter de värden de har själva eller ärver.',
-  ruleOnlyAny:
-    'För att matcha alla får varje villkor bara användas en gång och alla attribut måste läsas på samma språk.',
+  criteriaBroken:
+    'Reglerna kan inte användas, så produkterna i kategorin ligger kvar som de är. Ändra dessa villkor:',
+  conditionMissing: '{{condition}}: gäller något som är borta',
+  conditionUnsupported: '{{condition}}: attributet kan inte längre testas så här',
   ruleAlone: 'Matchar {{count, num}} för sig',
   ruleUnfinished: 'Räknas inte än',
   ruleMoreMatches: 'och {{count, num}} till',

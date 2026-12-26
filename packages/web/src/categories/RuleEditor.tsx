@@ -1,33 +1,34 @@
 import { useQuery } from '@tanstack/react-query';
-import { useId } from 'react';
 import { attributesQuery } from '../attributes/attributeQueries';
-import { facetAttributesOf } from '../catalog/FacetPanel';
+import { attributesOfType } from '../catalog/FacetPanel';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../channels/channelQueries';
 import { fieldLabel } from '../criteria/ConditionControls';
 import { ConditionEditor } from '../criteria/ConditionEditor';
-import { type ConditionField, withoutRow } from '../criteria/conditionRows';
-import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
+import { type ConditionField, withoutRow, withTest } from '../criteria/conditionRows';
+import {
+  entityTypesQuery,
+  familiesQuery,
+  identifierTypesQuery
+} from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import {
-  canAsk,
-  canMatchAll,
   finishedRows,
   MAX_RULE_ROWS,
-  mergeCriteria,
   type RuleDraft,
-  withCriteria,
+  withAsked,
   withEmptyRow,
   withEntityType,
-  withField
+  withField,
+  withRow
 } from './ruleDraft';
 import styles from './RuleEditor.module.css';
 import type { RuleExceptions } from './categoryQueries';
 import { useRulePreview } from './useRulePreview';
 
-/** The rule of a smart category: what it includes, and the conditions that must match. */
+/** The criteria of a smart category: what it includes, and the conditions that must match. */
 export const RuleEditor = ({
   draft,
   exceptions,
@@ -39,7 +40,6 @@ export const RuleEditor = ({
   onChange: (draft: RuleDraft) => void;
 }) => {
   const workspace = useWorkspaceId();
-  const hintId = useId();
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
   const families =
     useQuery({
@@ -55,39 +55,47 @@ export const RuleEditor = ({
   const type = types.find(candidate => candidate.id === draft.entityTypeId);
   const variants = draft.appliesTo === 'variants';
   const all = draft.match === 'all';
-  const finished = finishedRows(draft);
+  const finished = finishedRows(draft, attributes);
+  const identifiers =
+    useQuery({
+      ...identifierTypesQuery(workspace, draft.entityTypeId),
+      enabled: draft.entityTypeId !== ''
+    }).data ?? [];
   const available: Partial<Record<ConditionField, boolean>> = {
-    families: families.length > 1,
+    family: families.length > 1,
     catalog: catalogs.length > 0,
     channel: channels.length > 0,
+    identifier: identifiers.length > 0,
     completeness: channels.length > 0,
     outdated: locales.length > 0,
     signal: channels.length > 0
   };
-  const groupsOf = (key: number) => {
-    const offer = (...fields: Exclude<ConditionField, 'attribute'>[]) =>
-      fields
-        .filter(field => (available[field] ?? true) && canAsk(draft, key, field))
-        .map(field => ({ field, label: fieldLabel(field) }));
-    // The families asked for only narrow the attributes when every condition must match
-    const familyIds = all ? finished.flatMap(one => one.criterion.family_ids ?? []) : [];
-    return [
-      {
-        label: t('conditions.groupProduct'),
-        choices: offer('status', 'families', 'catalog', 'text', 'channel')
-      },
-      {
-        label: t('conditions.groupAttributes'),
-        choices: (type ? facetAttributesOf(attributes, type, families, familyIds) : [])
-          .filter(attribute => canAsk(draft, key, 'attribute', attribute.id))
-          .map(({ id, label }) => ({ field: 'attribute' as const, attributeId: id, label }))
-      },
-      {
-        label: t('conditions.groupReadiness'),
-        choices: offer('completeness', 'outdated', 'signal')
-      }
-    ];
-  };
+  const offer = (...fields: Exclude<ConditionField, 'attribute'>[]) =>
+    fields
+      .filter(field => available[field] ?? true)
+      .map(field => ({ field, label: fieldLabel(field) }));
+  // The families asked for only narrow the attributes when every condition must match
+  const familyIds = all
+    ? finished.flatMap(({ condition }) =>
+        condition.field === 'family' && condition.op === 'any_of' ? condition.values : []
+      )
+    : [];
+  const groups = [
+    {
+      label: t('conditions.groupProduct'),
+      choices: offer('status', 'family', 'catalog', 'text', 'channel', 'identifier')
+    },
+    {
+      label: t('conditions.groupAttributes'),
+      choices: (type ? attributesOfType(attributes, type, families, familyIds) : []).map(
+        ({ id, label }) => ({ field: 'attribute' as const, attributeId: id, label })
+      )
+    },
+    {
+      label: t('conditions.groupReadiness'),
+      choices: offer('completeness', 'outdated', 'signal')
+    }
+  ];
 
   return (
     <>
@@ -120,32 +128,23 @@ export const RuleEditor = ({
         <span>{t('categories.ruleThatMatch')}</span>
         <select
           aria-label={t('categories.ruleMatch')}
-          aria-describedby={canMatchAll(draft) ? undefined : hintId}
           value={draft.match}
           onChange={event =>
             onChange({ ...draft, match: event.target.value as RuleDraft['match'] })
           }
         >
-          <option value="all" disabled={!canMatchAll(draft)}>
-            {t('categories.ruleMatchAll')}
-          </option>
+          <option value="all">{t('categories.ruleMatchAll')}</option>
           <option value="any">{t('categories.ruleMatchAny')}</option>
         </select>
         <span>{t('categories.ruleOfThese')}</span>
       </div>
-      {!canMatchAll(draft) && (
-        <p id={hintId} className={styles.muted}>
-          {t('categories.ruleOnlyAny')}
-        </p>
-      )}
-
       <ConditionEditor
         rows={draft.rows}
         judged={t(variants ? 'categories.ruleVariantsHint' : 'categories.ruleRecordsHint')}
         noneText={t('categories.ruleNone')}
         maxRows={MAX_RULE_ROWS}
         attributes={attributes}
-        groupsOf={groupsOf}
+        groupsOf={() => groups}
         noteOf={({ key }) => {
           if (!finished.some(one => one.row.key === key)) return t('categories.ruleUnfinished');
           const count = counts.get(key);
@@ -157,16 +156,34 @@ export const RuleEditor = ({
             entityTypeId: draft.entityTypeId,
             families,
             // Values are found on records, which need not match what is asked of their variants
-            facetFilter: all && !variants ? mergeCriteria(others.map(one => one.criterion)) : {},
-            countValues: !variants
+            facetFilter:
+              all && !variants && others.length > 0
+                ? {
+                    record_filter: JSON.stringify({
+                      match: 'all',
+                      conditions: others.map(one => one.condition)
+                    })
+                  }
+                : {},
+            countValues: !variants,
+            placed: true
           };
         }}
         onAdd={() => onChange(withEmptyRow(draft))}
         onRemove={key => onChange({ ...draft, rows: withoutRow(draft.rows, key) })}
         onField={(key, { field, attributeId }) =>
-          onChange(withField(draft, key, field, attributeId))
+          onChange(
+            withField(
+              draft,
+              key,
+              field,
+              attributes.find(one => one.id === attributeId)
+            )
+          )
         }
-        onCriteria={(key, change) => onChange(withCriteria(draft, key, change))}
+        onTest={(key, test) => onChange(withRow(draft, key, row => withTest(row, test)))}
+        onAsked={(key, change) => onChange(withAsked(draft, key, change))}
+        onValue={(key, value) => onChange(withRow(draft, key, row => ({ ...row, value })))}
       />
     </>
   );

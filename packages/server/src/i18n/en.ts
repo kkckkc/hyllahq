@@ -67,6 +67,8 @@ export const en = {
       'The previous release still waits for sign-off, and nothing changed since it was made.',
     recurringReason_in_progress: 'The previous run is still being published.',
     recurringReason_view_unavailable: 'The saved view it follows is gone or no longer shared.',
+    recurringReason_broken_criteria:
+      'A condition it selects by refers to something that is gone or cannot be used.',
     recurringReason_not_scored: 'The channel is not scored in this locale.',
     recurringReason_not_ready: 'The criteria ask for records that are not ready.',
     recurringReason_too_many_matches: 'The criteria match too many records. Narrow them.',

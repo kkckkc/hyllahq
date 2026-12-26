@@ -12,7 +12,7 @@ export const numberType = defineAttributeType({
   label: 'Number',
   hint: 'Plain number',
   configSchema: attributeConfigSchemas.number,
-  filter: 'range',
+  filterTests: ['equals', 'not_equals', 'range'],
   validate: (raw, { decimals, min, max }, { rule }) => {
     if (typeof raw !== 'number' || !Number.isFinite(raw)) return fail('Expected a number');
     if (decimalPlaces(raw) > decimals) {

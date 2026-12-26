@@ -1,8 +1,8 @@
+import { flatSearch, type FlatSearch } from './flatSearch';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type {
   EntityDb,
-  EntitySearchFilter,
   QuickSearchFilter,
   EntityTypeDb,
   FamilyDb
@@ -166,11 +166,14 @@ for (const { driver, create, skip } of databases) {
       expect(await titles()).toEqual(['Plain', 'Only key', 'Key']);
       expect(await titles({ value_reach: [{ attributes: [key] }] })).toEqual(automatic);
 
-      const { items } = await db.entities.searchEntities('default', {
-        entity_type_id: entityType.id,
-        limit: 10,
-        offset: 0
-      });
+      const { items } = await db.entities.searchEntities(
+        'default',
+        flatSearch({
+          entity_type_id: entityType.id,
+          limit: 10,
+          offset: 0
+        })
+      );
       expect(new Map(items.map(({ entity, title }) => [entity.id, title]))).toEqual(
         new Map([
           [both.id, 'Plain'],
@@ -430,15 +433,18 @@ for (const { driver, create, skip } of databases) {
         await db.values.refreshOutdatedTranslations('default', chain);
       }
 
-      const outdated = async (filter: Partial<EntitySearchFilter> = {}) =>
+      const outdated = async (filter: FlatSearch = {}) =>
         (
-          await db.entities.searchEntities('default', {
-            entity_type_id: entityType.id,
-            outdated_locale: 'sv',
-            limit: 10,
-            offset: 0,
-            ...filter
-          })
+          await db.entities.searchEntities(
+            'default',
+            flatSearch({
+              entity_type_id: entityType.id,
+              outdated_locale: 'sv',
+              limit: 10,
+              offset: 0,
+              ...filter
+            })
+          )
         ).items
           .map(item => item.entity.id)
           .toSorted();
@@ -545,15 +551,18 @@ for (const { driver, create, skip } of databases) {
       await hold(loose, { value: 'grey', locale: 'sv' }, { value: 'pink', channel: 'web' });
       await hold(alone, { value: 'red' });
 
-      const find = async (filter: Partial<EntitySearchFilter>) => {
+      const find = async (filter: FlatSearch) => {
         const asked = { entity_type_id: entityType.id, ...filter };
-        const { items, total } = await db.entities.searchEntities('default', {
-          ...asked,
-          limit: 50,
-          offset: 0
-        });
+        const { items, total } = await db.entities.searchEntities(
+          'default',
+          flatSearch({
+            ...asked,
+            limit: 50,
+            offset: 0
+          })
+        );
         const found = items.map(item => item.entity.id).toSorted();
-        expect(await db.entities.searchEntityIds('default', asked)).toEqual(found);
+        expect(await db.entities.searchEntityIds('default', flatSearch(asked))).toEqual(found);
         expect(total).toBe(found.length);
         return found.map(id => names.get(id)).toSorted();
       };
@@ -635,7 +644,7 @@ for (const { driver, create, skip } of databases) {
 
       // Any of several, next to what must always match
       expect(await find({ any_of: [{ status: 'active' }, poor] })).toEqual(['alone', 'shirt']);
-      expect(await find({ any_of: [{ status: 'active' }, poor], status: 'draft' })).toEqual([
+      expect(await find({ any_of: [{ status: 'active' }, poor], ids: [shirt.id] })).toEqual([
         'shirt'
       ]);
       expect(await find({ any_of: [{ status: 'archived' }] })).toEqual([]);
@@ -645,7 +654,11 @@ for (const { driver, create, skip } of databases) {
       ]);
       const counted = await db.entities.countFacets(
         'default',
-        { entity_type_id: entityType.id, ...variant, any_of: [is('blue'), { status: 'active' }] },
+        flatSearch({
+          entity_type_id: entityType.id,
+          ...variant,
+          any_of: [is('blue'), { status: 'active' }]
+        }),
         ['status']
       );
       expect(counted['status']!.toSorted((a, b) => a.value.localeCompare(b.value))).toEqual([
@@ -1067,14 +1080,17 @@ for (const { driver, create, skip } of databases) {
         created_at: now
       });
 
-      const search = (filter: Partial<EntitySearchFilter> = {}) =>
-        db.entities.searchEntities('default', {
-          entity_type_id: entityType.id,
-          limit: 50,
-          offset: 0,
-          ...filter
-        });
-      const ids = async (filter?: Partial<EntitySearchFilter>) =>
+      const search = (filter: FlatSearch = {}) =>
+        db.entities.searchEntities(
+          'default',
+          flatSearch({
+            entity_type_id: entityType.id,
+            limit: 50,
+            offset: 0,
+            ...filter
+          })
+        );
+      const ids = async (filter?: FlatSearch) =>
         (await search(filter)).items.map(item => item.entity.id);
 
       // Roots of the type only, in creation order, with family label and title
@@ -1169,18 +1185,18 @@ for (const { driver, create, skip } of databases) {
 
       // Every match at once, in id order
       const match = { entity_type_id: entityType.id };
-      expect(await db.entities.searchEntityIds('default', match)).toEqual(
+      expect(await db.entities.searchEntityIds('default', flatSearch(match))).toEqual(
         [shirt.id, trousers.id, bare.id].sort()
       );
-      expect(await db.entities.searchEntityIds('default', { ...match, q: 'red shirt' })).toEqual([
-        shirt.id
-      ]);
+      expect(
+        await db.entities.searchEntityIds('default', flatSearch({ ...match, q: 'red shirt' }))
+      ).toEqual([shirt.id]);
 
       // Matching roots bring their variants, whatever the variants themselves match
       const under = (q: string) =>
         db.entities.listEntityIdsAfter(
           'default',
-          { matching_roots: { ...match, q, status: 'draft' } },
+          { matching_roots: flatSearch({ ...match, q, status: 'draft' }) },
           null,
           10
         );
@@ -1228,11 +1244,14 @@ for (const { driver, create, skip } of databases) {
       // Another workspace sees nothing
       expect(
         (
-          await db.entities.searchEntities('other', {
-            entity_type_id: entityType.id,
-            limit: 50,
-            offset: 0
-          })
+          await db.entities.searchEntities(
+            'other',
+            flatSearch({
+              entity_type_id: entityType.id,
+              limit: 50,
+              offset: 0
+            })
+          )
         ).total
       ).toBe(0);
     });

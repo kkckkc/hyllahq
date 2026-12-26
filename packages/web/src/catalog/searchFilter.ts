@@ -1,14 +1,12 @@
-import { type EntitySearchFilterInput, isSearchable } from '@hyllahq/api-types/entitiesContract';
+import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import { isSearchable } from '@hyllahq/api-types/recordBasics';
 import type { CatalogSearch } from './CatalogPage';
 
 const withoutUnset = <T extends object>(values: T) =>
   Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) as T;
 
 /** The filter without a search text that is too short to be searched for. */
-export const searchableFilter = ({
-  q,
-  ...filter
-}: EntitySearchFilterInput): EntitySearchFilterInput =>
+const searchableFilter = ({ q, ...filter }: EntitySearchFilterInput): EntitySearchFilterInput =>
   q !== undefined && isSearchable(q) ? { q, ...filter } : filter;
 
 /** The API's filter for what the list's URL narrows it to; a saved view keeps the same. */

@@ -1,4 +1,4 @@
-import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
+import type { EntityStatus } from '@hyllahq/api-types/recordBasics';
 import type { ModelDocument, ModelItem } from '@hyllahq/api-types/modelTransferContract';
 import type {
   PublicationSelection,

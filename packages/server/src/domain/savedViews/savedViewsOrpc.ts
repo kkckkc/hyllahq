@@ -1,19 +1,34 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { authorize } from '@hyllahq/api-types/permissions';
-import { savedViewsContract } from '@hyllahq/api-types/savedViewsContract';
+import type { EntitySearchFilterInput, ListOptions } from '@hyllahq/api-types/entitiesContract';
+import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
+import { fromFlatFilter, oldFormAs } from '@hyllahq/api-types/recordFilterConversion';
+import { savedViewSchema, savedViewsContract } from '@hyllahq/api-types/savedViewsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import { requireSupported } from '../filters/filterProblems';
 import type { SavedViewDb } from './db/savedViewsDatabase';
 import { viewMatches } from './viewMatches';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(savedViewsContract).$context<Context>().use(enforceAccess);
+
+/** The filter and list options given for a view, in either form. */
+const searchOf = (given: {
+  query?: EntitySearchFilterInput | undefined;
+  record_filter?: RecordFilter | undefined;
+  list_options?: ListOptions | undefined;
+}) => ({
+  ...(given.query === undefined ? {} : fromFlatFilter(given.query)),
+  ...(given.record_filter === undefined ? {} : { record_filter: given.record_filter }),
+  ...(given.list_options === undefined ? {} : { list_options: given.list_options })
+});
 
 const notFound = () => new ORPCError('NOT_FOUND', { message: 'Saved view not found' });
 
@@ -41,6 +56,7 @@ const toViews = async (context: Context, workspace: string, views: SavedViewDb[]
   }
   return views.map(({ workspace_id, user_id, ...view }) => ({
     ...view,
+    query: oldFormAs(savedViewSchema.shape.query, view),
     owned: user_id === userId,
     owner_name: owners.get(user_id) ?? '',
     watching: watched.has(view.id),
@@ -69,7 +85,7 @@ const router = base.router({
     ),
 
     create: base.savedViews.create.handler(async ({ input, context }) => {
-      const { workspace, ...fields } = input;
+      const { workspace, query, record_filter, list_options, ...fields } = input;
       await requireWorkspace(context.db, workspace);
       found(
         await context.db.entities.getEntityType(workspace, fields.entity_type_id),
@@ -78,12 +94,16 @@ const router = base.router({
       const now = new Date();
       const view: SavedViewDb = {
         ...fields,
+        record_filter: { match: 'all', conditions: [] },
+        list_options: {},
+        ...searchOf({ query, record_filter, list_options }),
         id: randomUUID(),
         workspace_id: workspace,
         user_id: context.event.context.user.id,
         created_at: now,
         updated_at: now
       };
+      await requireSupported(context.db, workspace, view.record_filter);
       await context.db.savedViews.createView(view);
       return toView(context, view);
     }),
@@ -98,17 +118,20 @@ const router = base.router({
         ...view,
         name: changes.name ?? view.name,
         visibility: changes.visibility ?? view.visibility,
-        query: changes.query ?? view.query,
+        ...searchOf(changes),
         columns: changes.columns === undefined ? view.columns : changes.columns,
         updated_at: new Date()
       };
+      if (changes.query !== undefined || changes.record_filter !== undefined) {
+        await requireSupported(context.db, workspace, updated.record_filter);
+      }
       await context.db.core.transaction(async tx => {
         if (!(await tx.savedViews.updateView(updated))) throw notFound();
         if (updated.visibility === 'private') {
           await tx.savedViews.deleteOtherWatches(id, view.user_id);
         }
         // Editing the filters is not a change to tell watchers about
-        if (!isDeepStrictEqual(updated.query, view.query)) {
+        if (!isDeepStrictEqual(updated.record_filter, view.record_filter)) {
           await tx.savedViews.resetWatches(id, updated.updated_at);
         }
       });

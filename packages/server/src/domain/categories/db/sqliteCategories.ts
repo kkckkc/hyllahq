@@ -1,4 +1,5 @@
 import { normalizeSqliteError, SqliteDatabaseBase } from '../../../db/sqliteBase';
+import { readSmartCriteria } from '../../filters/storedFilters';
 import type {
   CategoriesDatabase,
   CategoryDb,
@@ -20,7 +21,7 @@ const mapTree = (row: Record<string, unknown>): CategoryTreeDb => ({
 const mapCategory = (row: Record<string, unknown>): CategoryDb => ({
   ...(row as CategoryDb),
   retired_at: row['retired_at'] === null ? null : new Date(row['retired_at'] as string),
-  rule: row['rule'] === null ? null : JSON.parse(row['rule'] as string),
+  rule: readSmartCriteria(JSON.parse((row['rule'] as string | null) ?? 'null')),
   created_at: new Date(row['created_at'] as string)
 });
 
