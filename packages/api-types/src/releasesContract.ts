@@ -340,9 +340,20 @@ export const releasesContract = {
       .output(releaseCriteriaSchema),
     check: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'POST', path: `${path}/{id}/precheck` })
+      .route({
+        method: 'POST',
+        path: `${path}/{id}/precheck`,
+        description:
+          'Checks the release again, with other options or records. Only for whoever created it'
+      })
       .input(
-        releaseParams.extend({ revision: z.number().int(), options: publicationOptionsSchema })
+        releaseParams.extend({
+          revision: z.number().int(),
+          options: publicationOptionsSchema,
+          selection: releaseSelectionSchema
+            .optional()
+            .describe('Other records of the same type; unchanged when left out')
+        })
       )
       .output(releaseSchema),
     issues: oc

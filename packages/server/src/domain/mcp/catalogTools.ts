@@ -1,9 +1,11 @@
+import { filterTestsOf } from '@hyllahq/api-types/attributeTypes/filterTests';
 import { entityStatusSchema } from '@hyllahq/api-types/recordBasics';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
 import { attributeCodes, type ToolContext } from './toolContext';
+import { filterFromConditions, searchConditionsSchema } from './searchConditions';
 import { toolResult } from './toolResults';
 
 const MAX_VARIANTS = 100;
@@ -34,12 +36,16 @@ const describeModel = async (context: ToolContext) => {
       types.map(async type => ({
         code: type.code,
         label: type.label,
+        identifier_systems: type.identifier_types,
         families: (await context.families.list({ workspace, entity_type_id: type.id })).map(
           family => ({ id: family.id, code: family.code, label: family.label })
         )
       }))
     ),
-    attributes: (await context.attributes.list({ workspace })).map(essentials),
+    attributes: (await context.attributes.list({ workspace })).map(attribute => ({
+      ...essentials(attribute),
+      tests: filterTestsOf(attribute.type)
+    })),
     locales: (await context.locales.list({ workspace })).map(essentials),
     channels: (await context.channels.list({ workspace })).map(channel => ({
       code: channel.code,
@@ -47,6 +53,7 @@ const describeModel = async (context: ToolContext) => {
       locales: channel.locale_codes,
       catalog: channel.catalog_code
     })),
+    catalogs: (await context.catalogs.list({ workspace })).map(essentials),
     category_trees: (await context.categoryTrees.list({ workspace })).map(essentials)
   };
 };
@@ -58,7 +65,8 @@ export const registerCatalogTools = (server: McpServer, context: ToolContext) =>
     'describe_model',
     {
       description:
-        'The entity types, families, attributes (with type and options), locales, channels and ' +
+        'The entity types with their families and identifier systems, attributes (with type, ' +
+        'options and the tests search_records can put to them), locales, channels, catalogs and ' +
         'category trees of the workspace. Read it first: other tools use these codes.',
       inputSchema: z.object({}),
       annotations: readOnly
@@ -67,37 +75,96 @@ export const registerCatalogTools = (server: McpServer, context: ToolContext) =>
   );
 
   server.registerTool(
+    'search_categories',
+    {
+      description:
+        'Finds categories of a tree by a part of their name, with their code and path, to use in ' +
+        'the conditions of search_records.',
+      inputSchema: z.object({
+        tree: z.string().describe('Category tree code'),
+        query: z.string().min(1).max(200),
+        limit: z.number().int().min(1).max(100).default(25)
+      }),
+      annotations: readOnly
+    },
+    ({ tree, query, limit }) =>
+      toolResult(async () =>
+        (await context.categories.search({ workspace, tree, query, limit })).map(
+          ({ code, label, path }) => ({ code, label, path })
+        )
+      )
+  );
+
+  server.registerTool(
     'search_records',
     {
       description:
         'Finds records. With `entity_type` it pages through the root records of that type, with ' +
-        'or without `query`. Without it, `query` searches all types, variants included.',
+        'or without `query`. Without it, `query` searches all types, variants included. ' +
+        'With `entity_type`, `conditions` narrow it, all of which must hold, or any with ' +
+        '`match`. A record matches when it or a variant matches. `none_of`, `not_equals` and ' +
+        '`is_empty` are exact opposites: they hold when neither the record nor a variant ' +
+        'matches, also when there is no value. describe_model lists the `tests` each attribute ' +
+        'takes as `op`; the limits of a `range` are included, and those of a measurement are in ' +
+        'its base unit. Active records in two families without a brand: [{"field":"status",' +
+        '"op":"any_of","values":["active"]},{"field":"family","op":"any_of","values":["shoes",' +
+        '"boots"]},{"field":"attribute","attribute":"brand","op":"is_empty"}]',
       inputSchema: z.object({
         query: z.string().optional().describe('Text value, external identifier or id'),
         entity_type: z.string().optional().describe('Entity type code'),
         status: entityStatusSchema.optional().describe('Needs entity_type'),
         catalog: z.string().optional().describe('Catalog code; needs entity_type'),
+        conditions: searchConditionsSchema.optional().describe('Needs entity_type'),
+        match: z
+          .enum(['all', 'any'])
+          .default('all')
+          .describe('With `any`, give everything as conditions: no query, status or catalog'),
         limit: z.number().int().min(1).max(50).default(20),
         offset: z.number().int().min(0).default(0).describe('Needs entity_type')
       }),
       annotations: readOnly
     },
-    ({ query, entity_type, status, catalog, limit, offset }) =>
+    ({ query, entity_type, status, catalog, conditions, match, limit, offset }) =>
       toolResult(async () => {
         if (entity_type === undefined) {
-          if (query === undefined || status !== undefined || catalog !== undefined || offset > 0) {
+          if (
+            query === undefined ||
+            status !== undefined ||
+            catalog !== undefined ||
+            conditions !== undefined ||
+            offset > 0
+          ) {
             throw new ORPCError('BAD_REQUEST', {
-              message: 'Without entity_type, give a query and no status, catalog or offset'
+              message:
+                'Without entity_type, give a query and no status, catalog, conditions or offset'
             });
           }
           return context.entities.quickSearch({ workspace, q: query, limit: Math.min(limit, 20) });
         }
+        if (match === 'any' && [query, status, catalog].some(one => one !== undefined)) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'With match any, give query, status and catalog as conditions'
+          });
+        }
+        const type = await entityTypeId(context, entity_type);
+        const op = 'any_of' as const;
+        const asked =
+          conditions === undefined
+            ? { q: query, status, catalog }
+            : {
+                record_filter: JSON.stringify(
+                  await filterFromConditions(context, type, match, [
+                    ...conditions,
+                    ...(query ? [{ field: 'text' as const, text: query }] : []),
+                    ...(status ? [{ field: 'status' as const, op, values: [status] }] : []),
+                    ...(catalog ? [{ field: 'catalog' as const, op, values: [catalog] }] : [])
+                  ])
+                )
+              };
         const result = await context.entities.search({
           workspace,
-          entity_type_id: await entityTypeId(context, entity_type),
-          q: query,
-          status,
-          catalog,
+          entity_type_id: type,
+          ...asked,
           limit,
           offset
         });

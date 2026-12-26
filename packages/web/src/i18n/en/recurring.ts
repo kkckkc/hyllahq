@@ -28,8 +28,7 @@ export const recurring = {
     'Paused because {{owner}} may no longer publish. Resume it to make its runs act as you.',
   running: 'Running now',
   owner: 'Runs act as {{owner}}.',
-  editHelp:
-    'Changes apply to later runs, which then act as you. To change which records are released, create a new one from the record list.',
+  editHelp: 'Changes apply to later runs, which then act as you.',
   editTitle: 'Edit {{name}}',
   pause: 'Pause',
   resume: 'Resume',

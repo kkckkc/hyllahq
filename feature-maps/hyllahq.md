@@ -1191,7 +1191,8 @@
     - @id:hh.catalogs.derived-workspaces
       A workspace can publish records to another workspace, with the data model, variant parents and referenced records
       they need: those that match the search of a record list or follow a shared saved view, or only selected ones. The
-      dialog shows the criteria in words, how many records match and what comes along. The publication keeps its
+      dialog shows the criteria in words, how many records match and what comes along. The criteria can be edited there
+      and later on the publication, for a saved view as a copy. The publication keeps its
       criteria, and each new version holds what matches then. Records that stop matching stay in the receiving workspace
       as last received, unless the publication is set to withdraw them. The preview shows what is new, changed, left and
       withdrawn since the last version. The receiving workspace accepts the offer, and applies new versions automatically or after a
@@ -1271,7 +1272,8 @@
     - @id:hh.integration.mcp
       AI agents can connect to a workspace's MCP server with an API token to read the model, search and read
       records, and propose new values for existing records, which a person approves. What the token may see and
-      propose limits the agent too.
+      propose limits the agent too. Agents can search by the same conditions as people, such as records without a
+      brand or outside a category, naming attributes, families and categories by code.
 
     - @id:hh.integration.bulk-read
       Other systems can read the whole catalogue page by page, or many records at once by id or external identifier:
@@ -1389,7 +1391,9 @@
     - @id:hh.integration.channel-releases
       Administrators with workspace-wide record access can create a release for one channel and locale from what the
       record list is searching for, from a saved view, or from only the checked products. The dialog shows the
-      criteria in words and how many records match now. The release keeps its criteria and finds the records when its
+      criteria in words and how many records match now, and the criteria can be edited there; of a saved view a copy
+      is edited, and the view is otherwise followed. They can also be edited on a release that is not yet captured,
+      which is then checked again. The release keeps its criteria and finds the records when its
       job runs, follows later changes to a saved view until then, and can be opened to see the criteria used, or the
       records it was made from. It fails, saying why, when its criteria refer to something that has been deleted. Completeness and readiness criteria are always those of the release's own channel and locale, and a
       release can be limited to records without blocking readiness issues, which it checks again as it runs. A background job captures the shaped channel export of
@@ -1408,7 +1412,7 @@
       skipped when nothing matches or can be sent, while the previous release is still being delivered, and when
       nothing changed since the previous run, unless it is set to run anyway. A release still waiting for sign-off is
       replaced by the next run when something changed. The channel's releases have a list of the recurring ones with
-      the next run and every earlier outcome, where they can be edited, paused, resumed, run at once or deleted.
+      the next run and every earlier outcome, where they can be edited, with their criteria, paused, resumed, run at once or deleted.
       Times are entered in the user's time zone and kept in UTC. Runs act as whoever saved the schedule last; when
       that person may no longer publish, it is paused and workspace administrators are told. The owner and those who
       watch the channel are told in their inbox when a run is published, skipped or fails.
@@ -1563,8 +1567,10 @@
       delete them. Webhooks are managed by people only, not with API tokens.
 
     - @id:hh.integration.csv-export
-      Users can export the values of all records, or a catalog's records, to a CSV file with one column per attribute
-      and locale, optionally with an external identifier, as a background job whose file they download when it is done.
+      Users can export the values of all records, a catalog's records, or the records that match a filter or a saved
+      view, to a CSV file with one column per attribute and locale. The filter can be edited in the dialog, which
+      shows how many records match; their variants are exported too. The export can have an external identifier, and runs as
+      a background job whose file they download when it is done.
 
   - @id:hh.operations
     Background processing and administration.

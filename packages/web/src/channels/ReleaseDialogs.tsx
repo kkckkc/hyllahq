@@ -29,6 +29,7 @@ import {
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useCan } from '../auth/workspaceAccess';
+import { NO_CRITERIA, useCriteria } from '../criteria/useCriteria';
 import { errorMessage } from '../attributes/attributeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
@@ -393,7 +394,18 @@ export const CreateReleaseDialog = ({
   const [locale, setLocale] = useState(channel?.locale_codes[0] ?? '');
   const [deliver, setDeliver] = useState(true);
   const [records, setRecords] = useState(() => initialChoice(filter, selectedIds.length, openView));
-  const selection = selectionFor(entityTypeId, records, selectedIds, filter, deliver);
+  const view = views.find(one => one.id === records.viewId);
+  const criteria = useCriteria({
+    of: records.viewId,
+    filter: view?.record_filter ?? filter ?? NO_CRITERIA,
+    own: { channel: channelCode, locale }
+  });
+  // Once they are edited, the criteria are those of the release and no longer of the view
+  const selectionWith = (asked: RecordFilter) =>
+    criteria.draft === null
+      ? selectionFor(entityTypeId, records, selectedIds, filter, deliver)
+      : selectionFor(entityTypeId, { ...records, viewId: '' }, selectedIds, asked, deliver);
+  const selection = selectionWith(criteria.filter);
   const [options, setOptions] = useState<PublicationOptions>({
     timing: { mode: 'now' },
     targets: [],
@@ -514,7 +526,9 @@ export const CreateReleaseDialog = ({
             <ReleaseRecordsFields
               channel={channelCode}
               locale={locale}
-              selection={selection}
+              entityTypeId={entityTypeId}
+              criteria={criteria}
+              counted={selectionWith(criteria.counted)}
               choice={records}
               tickedCount={selectedIds.length}
               hasSearch={filter !== undefined}
@@ -586,6 +600,7 @@ export const CreateReleaseDialog = ({
               disabled={
                 !channel ||
                 name.trim() === '' ||
+                (!records.ticked && criteria.unfinished) ||
                 create.isPending ||
                 pending ||
                 (deliver && repeats && recurrence.type === 'weekdays' && !recurrence.days.length) ||

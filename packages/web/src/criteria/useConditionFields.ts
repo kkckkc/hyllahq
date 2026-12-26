@@ -14,14 +14,15 @@ import { t } from '../i18n/i18n';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { type ControlContext, fieldLabel } from './ConditionControls';
-import type { ConditionField, FieldGroup } from './conditionRows';
+import type { ConditionField, FieldGroup, OwnScope } from './conditionRows';
 
 /** What the conditions on the records of a type can be about, and what their controls need. */
 export const useConditionFields = ({
   entityTypeId,
   filter: { match, conditions },
   without = [],
-  variants = false
+  variants = false,
+  own
 }: {
   /** '' while none is chosen */
   entityTypeId: string;
@@ -31,6 +32,8 @@ export const useConditionFields = ({
   without?: readonly ConditionField[];
   /** Whether the conditions are held against the variants */
   variants?: boolean;
+  /** Where completeness and readiness are always read, if that cannot be chosen */
+  own?: OwnScope | undefined;
 }) => {
   const workspace = useWorkspaceId();
   const chosen = entityTypeId !== '';
@@ -109,7 +112,8 @@ export const useConditionFields = ({
           : {},
       // Where any condition will do, a count that leaves its own out says nothing
       countValues: match === 'all' && !variants,
-      placed: true
+      placed: true,
+      own
     })
   };
 };

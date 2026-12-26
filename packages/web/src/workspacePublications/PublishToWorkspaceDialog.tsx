@@ -25,65 +25,20 @@ import { useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { workspacesQuery } from '../auth/workspaceAccess';
 import { ChoiceSelect } from '../channels/ChoiceSelect';
-import { CriteriaSummary } from '../criteria/CriteriaSummary';
+import { CriteriaField } from '../criteria/CriteriaField';
+import { NO_CRITERIA, useCriteria } from '../criteria/useCriteria';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { canAddTo, isByCriteria, withSelection } from './publicationFormat';
 import { publicationsKey, publicationsQuery } from './publicationQueries';
+import { SelectionCounts } from './SelectionCounts';
 import styles from './SharedWorkspaces.module.css';
 
 /** The most records the API withdraws or reinstates in one call. */
 const MAX_RECORD_IDS = 1000;
 
 type Mode = 'add' | 'replace' | 'withdraw';
-
-/** How many records the selection would publish now, and what comes along with them. */
-const SelectionCounts = ({ selection }: { selection: PublicationSelectionInput }) => {
-  const workspace = useWorkspaceId();
-  const preview = useQuery({
-    queryKey: [...publicationsKey(workspace), 'preview-selection', selection],
-    queryFn: () => api.publications.previewSelection({ workspace, selection }),
-    // It is of the records as they are now
-    gcTime: 0,
-    staleTime: 0,
-    retry: false
-  });
-  const { data } = preview;
-  if (preview.error) {
-    return (
-      <p className={styles.error} role="alert">
-        {errorMessage(preview.error)}
-      </p>
-    );
-  }
-  return (
-    <div role="status">
-      {data === undefined ? (
-        <p className={styles.muted}>{t('common.loading')}</p>
-      ) : (
-        <>
-          <p>
-            {selection.ids === undefined
-              ? t('workspacePublications.matchesNow', { count: data.matched })
-              : t('workspacePublications.namedNow', { count: data.matched })}{' '}
-            {data.not_active > 0 &&
-              t('workspacePublications.notActive', { count: data.not_active })}
-          </p>
-          <ul className={styles.list}>
-            <li>{t('workspacePublications.relatives', { total: data.variant_relatives })}</li>
-            {data.referenced !== null && (
-              <li>{t('workspacePublications.referencedRecords', { total: data.referenced })}</li>
-            )}
-          </ul>
-          {data.referenced === null && (
-            <p className={styles.muted}>{t('workspacePublications.countedLater')}</p>
-          )}
-        </>
-      )}
-    </div>
-  );
-};
 
 /**
  * Offers the records that match the search of a list, or those ticked in it, to a workspace, or
@@ -129,12 +84,14 @@ export const PublishToWorkspaceDialog = ({
   const [withdraws, setWithdraws] = useState<boolean>();
   // Only a view that everybody can see is followed
   const followed = view?.visibility === 'workspace' ? view : undefined;
-  const selection: PublicationSelectionInput =
+  const criteria = useCriteria({ of: entityTypeId, filter: filter ?? NO_CRITERIA });
+  const selectionWith = (record_filter: RecordFilter): PublicationSelectionInput =>
     scope === 'selected' || filter === undefined
       ? { entity_type_id: entityTypeId, ids: [...ids] }
-      : followed
+      : followed && criteria.draft === null
         ? { entity_type_id: entityTypeId, view_id: followed.id }
-        : { entity_type_id: entityTypeId, record_filter: filter };
+        : { entity_type_id: entityTypeId, record_filter };
+  const selection = selectionWith(criteria.filter);
   const byCriteria = isByCriteria(selection);
 
   // Workspaces that can still receive an offer: not this one, and not one it already publishes to
@@ -232,22 +189,21 @@ export const PublishToWorkspaceDialog = ({
               </RadioGroup>
               {byCriteria && filter !== undefined && (
                 <>
-                  <p>
-                    <CriteriaSummary
-                      criteria={{
-                        entity_type_id: entityTypeId,
-                        record_filter: filter
-                      }}
-                    />
-                  </p>
+                  <CriteriaField
+                    entityTypeId={entityTypeId}
+                    criteria={criteria}
+                    view={followed?.name}
+                  />
                   <p className={styles.muted}>
-                    {followed
+                    {followed && criteria.draft === null
                       ? t('workspacePublications.byViewHelp')
                       : t('workspacePublications.bySearchHelp')}
                   </p>
                 </>
               )}
-              {mode !== 'withdraw' && <SelectionCounts selection={selection} />}
+              {mode !== 'withdraw' && (
+                <SelectionCounts selection={selectionWith(criteria.counted)} />
+              )}
             </div>
             {(publications.data?.length ?? 0) > 0 && (
               <Field>
@@ -334,7 +290,12 @@ export const PublishToWorkspaceDialog = ({
             <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
             <DialogConfirm
               type="submit"
-              disabled={publications.isPending || save.isPending || (!existing && target === '')}
+              disabled={
+                publications.isPending ||
+                save.isPending ||
+                (byCriteria && criteria.unfinished) ||
+                (!existing && target === '')
+              }
             >
               {t('common.save')}
             </DialogConfirm>

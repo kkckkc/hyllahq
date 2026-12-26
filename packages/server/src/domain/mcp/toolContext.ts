@@ -3,6 +3,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import type { FileStorage } from '../../storage/fileStorage';
 import { attributesRouter } from '../attributes/attributesOrpc';
+import { catalogsRouter } from '../catalogs/catalogsOrpc';
 import { categoriesRouter } from '../categories/categoriesOrpc';
 import { changeRequestsRouter } from '../changeRequests/changeRequestsOrpc';
 import { channelsRouter } from '../channels/channelsOrpc';
@@ -33,6 +34,8 @@ export const createToolContext = (
     entityTypes: entities.entityTypes,
     families: entities.families,
     categoryTrees: categories.categoryTrees,
+    categories: categories.categories,
+    catalogs: createRouterClient(catalogsRouter, { context }).catalogs,
     locales: createRouterClient(localesRouter, { context }).locales,
     channels: createRouterClient(channelsRouter, { context: { ...context, storage } }).channels,
     records: createRouterClient(recordsRouter, { context }).records,

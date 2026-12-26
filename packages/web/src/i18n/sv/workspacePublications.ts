@@ -141,5 +141,7 @@ export const workspacePublications: Translation<typeof en.workspacePublications>
   schemaChanges: 'Tillägg i datamodellen',
   noSchemaChanges: 'Datamodellen har redan allt som behövs.',
   schemaProblems: 'Versionen kan inte tillämpas',
-  mismatched: 'De här attributen har en annan typ här, så deras värden hoppas över: {{codes}}'
+  mismatched: 'De här attributen har en annan typ här, så deras värden hoppas över: {{codes}}',
+  editCriteriaOf: 'Redigera kriterier: {{type}}',
+  editCriteriaHelp: 'Gäller från nästa version du publicerar.'
 };

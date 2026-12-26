@@ -237,6 +237,13 @@ for (const { driver, create, skip } of databases) {
       expect(await db.releases.getCriteria('default', 'web', id)).toMatchObject({
         resolved: criteria
       });
+      // Other records make what was resolved before say nothing
+      const selection = { entity_type_id: 'product', ids: ['two'] };
+      await db.releases.updatePublication('default', id, 3, { data, due: null, selection });
+      expect(await db.releases.getCriteria('default', 'web', id)).toMatchObject({
+        selection,
+        resolved: null
+      });
       expect(
         await db.releases.list('default', 'web', { ready: true, offset: 0, limit: 10 })
       ).toEqual([]);

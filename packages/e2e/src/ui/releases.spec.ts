@@ -6,6 +6,7 @@ import { createDeliveryJob } from '../../../server/src/domain/deliveries/deliver
 import { createRecurringJob } from '../../../server/src/domain/recurring/recurringJob';
 import { createPublicationJob } from '../../../server/src/domain/releases/publicationJob';
 import { createReleaseJob } from '../../../server/src/domain/releases/releaseJob';
+import { addCondition } from '../support/conditions';
 import { e2eEnv } from '../support/env';
 
 /** The list of what is repeated looks for news every five seconds. */
@@ -113,6 +114,113 @@ test('creates a release from the search of the list and shows its criteria after
   await releases.getByRole('button', { name: 'Releases', exact: true }).click();
   await releases.getByRole('button', { name: 'Active release' }).click();
   await expect(criteria).toBeVisible();
+});
+
+test('edits a copy of the criteria of a saved view, also of a release and its schedule', async ({
+  page
+}) => {
+  const base = '/api/workspaces/default';
+  const types = (await (await page.request.get(`${base}/entity-types`)).json()) as {
+    id: string;
+    label: string;
+  }[];
+  const viewName = `Active ones ${Date.now()}`;
+  const view = await page.request.post(`${base}/saved-views`, {
+    data: {
+      name: viewName,
+      visibility: 'workspace',
+      entity_type_id: types.find(type => type.label === 'Product')!.id,
+      record_filter: {
+        match: 'all',
+        conditions: [{ field: 'status', op: 'any_of', values: ['active'] }]
+      }
+    }
+  });
+  await expect(view).toBeOK();
+  const target = await page.request.post(`${base}/channels/web/deliveries`, {
+    data: { name: 'Edited file', method: 'file', locale: 'en' }
+  });
+  await expect(target).toBeOK();
+
+  const create = async (name: string) => {
+    await page.goto('/');
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Product', exact: true })
+      .click();
+    await page.getByRole('tab', { name: /^Active/ }).click();
+    await page.getByRole('checkbox', { name: 'Select Trail Backpack 30L', exact: true }).check();
+    await page.getByRole('button', { name: 'More actions' }).first().click();
+    await page.getByRole('menuitem', { name: 'Create release' }).click();
+    const creation = page.getByRole('dialog', { name: 'Create release' });
+    await creation.getByRole('textbox', { name: 'Name' }).fill(name);
+    await creation.getByRole('combobox', { name: 'Channel' }).click();
+    await page.getByRole('option', { name: 'Web shop', exact: true }).click();
+    await creation.getByRole('combobox', { name: 'Locale' }).click();
+    await page.getByRole('option', { name: /^(English|en)$/ }).click();
+    await creation.getByRole('combobox', { name: 'Criteria from' }).click();
+    await page.getByRole('option', { name: `Saved view: ${viewName}` }).click();
+    await expect(creation.getByText(/The release follows the view/)).toBeVisible();
+    return creation;
+  };
+  const releases = page.getByRole('dialog', { name: 'Releases for Web shop' });
+  const criteria = releases.getByRole('region', { name: 'Search criteria' });
+
+  const creation = await create('Copied criteria');
+  await creation.getByRole('button', { name: 'Edit a copy of the criteria' }).click();
+  await expect(creation.getByText(/The release follows the view/)).toBeHidden();
+  const text = await addCondition(creation, 'Contains text (at least 3 characters)');
+  await creation.getByRole('checkbox', { name: 'Edited file' }).check();
+  const submit = creation.getByRole('button', { name: 'Create', exact: true });
+  await expect(submit).toBeDisabled();
+  await text.getByRole('textbox').fill('nothing is called this');
+  await expect(creation.getByText('0 records match now')).toBeVisible();
+  await submit.click();
+
+  await expect(criteria.getByText(/matching “nothing is called this”/)).toBeVisible();
+  await expect
+    .poll(async () => {
+      await runJobs();
+      return releases.getByText('No records match the criteria.').count();
+    }, SLOW)
+    .toBeGreaterThan(0);
+  await criteria.getByRole('button', { name: 'Edit criteria' }).click();
+  await criteria.getByRole('button', { name: /^Remove condition 2/ }).click();
+  await expect(criteria.getByText(/[1-9]\d* records? match(es)? now/)).toBeVisible();
+  await releases.getByRole('button', { name: 'Check again' }).click();
+  await expect(criteria.getByRole('button', { name: 'Undo changes' })).toBeHidden();
+  const confirm = releases.getByRole('button', { name: 'Confirm publication' });
+  await expect
+    .poll(async () => {
+      await runJobs();
+      return confirm.count();
+    }, SLOW)
+    .toBe(1);
+  await expect(confirm).toBeEnabled();
+  await criteria.getByRole('button', { name: 'Edit criteria' }).click();
+  await expect(confirm).toBeDisabled();
+  await criteria.getByRole('button', { name: 'Undo changes' }).click();
+  await expect(confirm).toBeEnabled();
+
+  const repeated = await create('Repeated view');
+  await repeated.getByRole('switch', { name: 'Repeat on a schedule' }).click();
+  await repeated.getByRole('checkbox', { name: 'Edited file' }).check();
+  await repeated.getByRole('button', { name: 'Save schedule' }).click();
+  const item = releases.getByRole('region', { name: 'Repeated view' });
+  await expect(item.getByText(new RegExp(viewName))).toBeVisible();
+  await item.getByRole('button', { name: 'Edit' }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit Repeated view' });
+  await editor.getByRole('button', { name: 'Edit a copy of the criteria' }).click();
+  const more = await addCondition(editor, 'Contains text (at least 3 characters)');
+  await more.getByRole('textbox').fill('Backpack');
+  await expect(editor.getByText(/[1-9]\d* records? match(es)? now/)).toBeVisible();
+  await editor.getByRole('button', { name: 'Save schedule' }).click();
+  await expect(editor).toBeHidden();
+  await expect(item.getByText(/matching “Backpack”/)).toBeVisible();
+  await expect(item.getByText(new RegExp(viewName))).toBeHidden();
+  await item.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(item).toBeHidden();
 });
 
 test('repeats a release on a schedule, and shows how its runs ended', async ({ page }) => {

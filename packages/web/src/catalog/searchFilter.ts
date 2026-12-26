@@ -3,8 +3,7 @@ import {
   entitySearchFilterSchema,
   type ListOptions
 } from '@hyllahq/api-types/entitiesContract';
-import { isSearchable } from '@hyllahq/api-types/recordBasics';
-import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
+import { searchableFilter } from '@hyllahq/api-types/recordFilter';
 import {
   fromFlatFilter,
   listOptionsOf,
@@ -17,12 +16,6 @@ import type { ListFilter } from './entitySearchQueries';
 
 const withoutUnset = <T extends object>(values: T) =>
   Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) as T;
-
-/** The filter without a search text that is too short to be searched for. */
-export const searchableFilter = ({ match, conditions }: RecordFilter): RecordFilter => ({
-  match,
-  conditions: conditions.filter(one => one.field !== 'text' || isSearchable(one.text))
-});
 
 /** The parameters of the panel in the form of the API from before there were conditions. */
 const flatOf = (search: CatalogSearch): EntitySearchFilterInput =>

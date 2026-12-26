@@ -133,7 +133,8 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
     revision: number,
     update: PublicationUpdate
   ) {
-    const { data, due, capture, criteria } = update;
+    const { data, due, capture, criteria, selection } = update;
+    const chosen = selection ? JSON.stringify(selection) : null;
     const result = await this.sql`
       UPDATE channel_release SET publication = ${JSON.stringify(data)},
         publication_revision = publication_revision + 1, publication_due = ${due},
@@ -142,7 +143,9 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
         excluded_products = COALESCE(${capture?.excluded_products ?? null}, excluded_products),
         records = COALESCE(${capture?.records ?? null}, records), snapshot = COALESCE(${capture?.snapshot ?? null}, snapshot),
         snapshot_roots = COALESCE(${capture?.roots ? JSON.stringify(capture.roots) : null}, snapshot_roots),
-        resolved_criteria = COALESCE(${criteria ? JSON.stringify(criteria) : null}, resolved_criteria)
+        resolved_criteria = COALESCE(${criteria ? JSON.stringify(criteria) : null},
+          CASE WHEN ${chosen}::text IS NULL THEN resolved_criteria END),
+        selection = COALESCE(${chosen}, selection)
       WHERE workspace_id = ${workspace} AND id = ${id} AND publication_revision = ${revision}
     `.catch(normalizePostgresError);
     if (result.count !== 1) return false;

@@ -190,5 +190,9 @@ export const transfers = {
     'Your changes must be proposed for review, so rows that would create a record are reported as errors.',
   kindUndo: 'Undo',
   changedByHand_one: '{{count, num}} changed value was set by hand · Review',
-  changedByHand_other: '{{count, num}} changed values were set by hand · Review'
+  changedByHand_other: '{{count, num}} changed values were set by hand · Review',
+  matchingFilter: 'Matching a filter',
+  savedView: 'Saved view: {{view}}',
+  matches_one: '{{count, num}} record matches now. Its variants are exported too.',
+  matches_other: '{{count, num}} records match now. Their variants are exported too.'
 };

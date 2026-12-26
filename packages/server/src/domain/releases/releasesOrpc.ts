@@ -307,7 +307,7 @@ const router = base.router({
       };
     }),
     check: base.releases.check.handler(({ input, context }) =>
-      change(context, input, (plan, row) => {
+      change(context, input, async (plan, row, tx) => {
         if (row.created_by !== context.event.context.user.id) throw new ORPCError('FORBIDDEN');
         if (
           row.captured_at !== null ||
@@ -316,9 +316,24 @@ const router = base.router({
           throw conflict();
         }
         validateSchedule(input.options);
+        const { workspace, channel, selection } = input;
+        if (selection !== undefined) {
+          if (selection.entity_type_id !== plan.entity_type_id) {
+            throw badRequest('A release keeps its record type; make another one');
+          }
+          if (selection.ids === undefined) {
+            await requireCriteria(tx, context.event, {
+              workspace,
+              channel,
+              locale: row.locale,
+              selection
+            });
+          }
+        }
         return {
           data: { ...plan, options: input.options, state: 'checking', error: null },
-          due: new Date()
+          due: new Date(),
+          selection
         };
       })
     ),

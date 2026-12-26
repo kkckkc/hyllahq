@@ -51,6 +51,8 @@ export type PublicationUpdate = {
   data: PublicationData;
   due: Date | null;
   capture?: ReleaseCapture;
+  /** Other records to release, for which what was resolved before no longer counts. */
+  selection?: ReleaseSelection;
   /** Set when the products were resolved from criteria; what is stored is kept otherwise. */
   criteria?: ResolvedCriteria;
 };

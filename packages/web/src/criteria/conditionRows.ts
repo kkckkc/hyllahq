@@ -123,6 +123,24 @@ export const rowAbout = (
   };
 };
 
+/** Where completeness and readiness are always read, for what has a channel and locale itself. */
+export type OwnScope = { channel: string; locale: string };
+
+/** The row with what such a scope decides filled in, so that nobody has to choose it. */
+export const withOwnScope = (row: ConditionRow, own: OwnScope | undefined): ConditionRow =>
+  own === undefined ||
+  own.channel === '' ||
+  (row.field !== 'completeness' && row.field !== 'readiness')
+    ? row
+    : {
+        ...row,
+        asked: {
+          ...row.asked,
+          ...own,
+          ...(row.field === 'readiness' ? { value: row.asked.value ?? 'ready' } : {})
+        }
+      };
+
 /** Tests a row in another way, which keeps what both ways ask. */
 export const withTest = (row: ConditionRow, test: ConditionTest): ConditionRow => {
   const { value, kept, ...rest } = row;

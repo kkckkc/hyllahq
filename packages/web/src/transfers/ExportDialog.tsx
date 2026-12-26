@@ -1,5 +1,6 @@
 import { scopeChoices, scopeFromId, scopeId, sharedScope } from '../catalog/contentScope';
 import { t } from '../i18n/i18n';
+import { searchableFilter } from '@hyllahq/api-types/recordFilter';
 import type { TransferRun } from '@hyllahq/api-types/transfersContract';
 import {
   Dialog,
@@ -14,11 +15,14 @@ import {
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../channels/channelQueries';
+import { CriteriaField } from '../criteria/CriteriaField';
+import { NO_CRITERIA, useCriteria } from '../criteria/useCriteria';
+import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { IdentifierSystemSelect } from '../entities/IdentifierSystemSelect';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
@@ -45,7 +49,39 @@ export const ExportDialog = ({
   // Null until the user changes it: every attribute and enabled locale
   const [attributeIds, setAttributeIds] = useState<string[] | null>(null);
   const [localeCodes, setLocaleCodes] = useState<string[] | null>(null);
-  const [catalog, setCatalog] = useState('');
+  const types = useQuery({ ...entityTypesQuery(workspace), enabled: open });
+  const views = useQuery({
+    queryKey: ['saved-views', workspace, 'every-type'],
+    queryFn: () => api.savedViews.list({ workspace }),
+    enabled: open
+  });
+  /** '' for all records, `catalog:` or `view:` with which one, or `filter` */
+  const [records, setRecords] = useState('');
+  const [pickedType, setPickedType] = useState<string>();
+  const view = views.data?.find(one => records === `view:${one.id}`);
+  const typeId = view?.entity_type_id ?? pickedType ?? types.data?.[0]?.id ?? '';
+  const byFilter = records === 'filter';
+  const criteria = useCriteria({
+    of: `${records}|${typeId}`,
+    filter: view?.record_filter ?? NO_CRITERIA,
+    editing: byFilter
+  });
+  const matching = (view !== undefined || byFilter) && typeId !== '';
+  const matches = useQuery({
+    // Under the record searches, so that it is refreshed with them
+    queryKey: ['entities', 'search', workspace, 'export-count', typeId, criteria.counted],
+    queryFn: () =>
+      api.entities.search({
+        workspace,
+        entity_type_id: typeId,
+        record_filter: JSON.stringify(searchableFilter(criteria.counted)),
+        limit: 1
+      }),
+    select: page => page.total,
+    enabled: open && matching,
+    placeholderData: keepPreviousData,
+    retry: false
+  });
   const [scope, setScope] = useState(sharedScope);
   const [system, setSystem] = useState('');
 
@@ -63,7 +99,17 @@ export const ExportDialog = ({
         locales: chosenLocales.length > 0 ? chosenLocales : ['*'],
         content_catalog: scope.catalog,
         channel: scope.channel,
-        ...(catalog === '' ? {} : { catalog }),
+        ...(records.startsWith('catalog:') ? { catalog: records.slice('catalog:'.length) } : {}),
+        ...(matching
+          ? {
+              selection: {
+                entity_type_id: typeId,
+                ...(view && criteria.draft === null
+                  ? { view_id: view.id }
+                  : { record_filter: criteria.filter })
+              }
+            }
+          : {}),
         ...(system === '' ? {} : { identifier_system: system })
       }),
     onSuccess: run => {
@@ -89,22 +135,58 @@ export const ExportDialog = ({
             <DialogDescription>{t('transfers.oneRowPerRecordOne')}</DialogDescription>
           </DialogHeader>
           <DialogBody>
-            {(catalogs.data ?? []).length > 0 && (
+            <Field>
+              <FieldLabel>{t('common.records')}</FieldLabel>
+              <select
+                className={styles.select}
+                aria-label={t('common.records')}
+                value={records}
+                onChange={event => setRecords(event.target.value)}
+              >
+                <option value="">{t('common.allRecords')}</option>
+                {(catalogs.data ?? []).map(entry => (
+                  <option key={entry.code} value={`catalog:${entry.code}`}>
+                    {t('transfers.in', { entry: entry.label })}
+                  </option>
+                ))}
+                <option value="filter">{t('transfers.matchingFilter')}</option>
+                {(views.data ?? []).map(one => (
+                  <option key={one.id} value={`view:${one.id}`}>
+                    {t('transfers.savedView', { view: one.name })}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {byFilter && (
               <Field>
-                <FieldLabel>{t('common.records')}</FieldLabel>
+                <FieldLabel>{t('categories.ruleRecordType')}</FieldLabel>
                 <select
                   className={styles.select}
-                  value={catalog}
-                  onChange={event => setCatalog(event.target.value)}
+                  aria-label={t('categories.ruleRecordType')}
+                  value={typeId}
+                  onChange={event => setPickedType(event.target.value)}
                 >
-                  <option value="">{t('common.allRecords')}</option>
-                  {(catalogs.data ?? []).map(entry => (
-                    <option key={entry.code} value={entry.code}>
-                      {t('transfers.in', { entry: entry.label })}
+                  {(types.data ?? []).map(type => (
+                    <option key={type.id} value={type.id}>
+                      {type.label}
                     </option>
                   ))}
                 </select>
               </Field>
+            )}
+            {matching && (
+              <>
+                <CriteriaField entityTypeId={typeId} criteria={criteria} view={view?.name} />
+                {matches.error ? (
+                  <p className={styles.error} role="alert">
+                    {errorMessage(matches.error)}
+                  </p>
+                ) : (
+                  <p className={styles.muted} role="status">
+                    {matches.data !== undefined && t('transfers.matches', { count: matches.data })}
+                  </p>
+                )}
+              </>
             )}
             <Fieldset>
               <FieldsetLegend>{t('common.attributes')}</FieldsetLegend>
@@ -181,7 +263,12 @@ export const ExportDialog = ({
             <DialogCancel onClick={onClose}>{t('common.cancel')}</DialogCancel>
             <DialogConfirm
               type="submit"
-              disabled={start.isPending || chosenAttributes.length === 0}
+              disabled={
+                start.isPending ||
+                chosenAttributes.length === 0 ||
+                criteria.unfinished ||
+                (byFilter && !matching)
+              }
             >
               {t('transfers.startExport')}
             </DialogConfirm>

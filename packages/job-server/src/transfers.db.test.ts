@@ -1651,6 +1651,106 @@ describe('authority over runs', () => {
 
     expect(await exportedIdentifiers(editor.session, run)).toEqual(['E-1']);
   });
+
+  describe('exports of what matches a filter', () => {
+    const coloured = (op: string) => ({
+      entity_type_id: typeId,
+      record_filter: {
+        match: 'all',
+        conditions: [{ field: 'attribute', attribute_id: colour, op, values: ['red'] }]
+      }
+    });
+    const start = (auth: Auth, selection: unknown, more = {}) =>
+      as(auth, 'POST', '/exports', { attribute_ids: [name], locales: ['en'], selection, ...more });
+    const exported = async (auth: Auth, selection: unknown) => {
+      const response = await start(auth, selection);
+      expect(response.status, await response.clone().text()).toBe(200);
+      const { id } = await json<{ id: string }>(response);
+      await runJobs();
+      return parseCsv(await (await as(auth, 'GET', `/runs/${id}/file`)).text())
+        .slice(1)
+        .map(row => row[0])
+        .sort();
+    };
+    const view = async (auth: Auth, visibility: string) =>
+      (
+        await json<{ id: string }>(
+          app.request(`/api${base}/saved-views`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', ...auth },
+            body: JSON.stringify({ name: 'Red', visibility, ...coloured('any_of') })
+          })
+        )
+      ).id;
+
+    beforeEach(async () => {
+      await call('PUT', `${base}/entities/${chair}/values/${colour}/*/*/*`, { value: 'red' });
+    });
+
+    it('holds what matches, with the variants below it, or its exact opposite', async () => {
+      const variant = { ...(await db.entities.getEntity('default', chair))!, id: randomUUID() };
+      await db.entities.createEntity({ ...variant, parent_id: chair, axis_key: 'a' });
+      expect(await exported(session(), coloured('any_of'))).toEqual([chair, variant.id].sort());
+      const others = await exported(session(), coloured('none_of'));
+      expect(others).toContain(table);
+      expect(others).not.toContain(chair);
+      expect(others).not.toContain(variant.id);
+    });
+
+    it('takes the filter of a saved view the user can see', async () => {
+      const editor = await member('editor', 'editor');
+      const shared = await view(session(), 'workspace');
+      const own = await view(session(), 'private');
+      const following = (view_id: string) => ({ entity_type_id: typeId, view_id });
+      expect(await exported(editor.session, following(shared))).toEqual([chair]);
+      expect(await exported(session(), following(own))).toEqual([chair]);
+      expect((await start(editor.session, following(own))).status).toBe(404);
+      expect((await start(await tokenFor(), following(shared))).status).toBe(400);
+    });
+
+    it('holds only what the user can read', async () => {
+      const limited = await tokenFor({ catalogs: ['web'] });
+      expect(await exported(limited, coloured('any_of'))).toEqual([chair]);
+      expect(await exported(limited, coloured('none_of'))).toEqual([]);
+
+      const named = {
+        entity_type_id: typeId,
+        record_filter: {
+          match: 'all',
+          conditions: [{ field: 'attribute', attribute_id: name, op: 'is_empty', locale: 'en' }]
+        }
+      };
+      await db.locales.createLocale({
+        workspace_id: 'default',
+        code: 'de',
+        label: 'German',
+        fallback_code: null,
+        enabled: true,
+        created_at: now
+      });
+      expect((await start(await tokenFor({ locales: ['de'] }), named)).status).toBe(403);
+    });
+
+    it('fails instead of exporting something else once a condition is broken', async () => {
+      const outside = {
+        entity_type_id: typeId,
+        record_filter: {
+          match: 'all',
+          conditions: [{ field: 'catalog', op: 'none_of', values: ['old'] }]
+        }
+      };
+      expect((await start(session(), outside)).status).toBe(400);
+      await call('POST', `${base}/catalogs`, { code: 'old', label: 'Old' });
+      expect((await start(session(), outside, { catalog: 'web' })).status).toBe(400);
+      const { id } = await json<{ id: string }>(start(session(), outside));
+      expect((await call('DELETE', `${base}/catalogs/old`)).ok).toBe(true);
+      await runJobs();
+      expect(await json(as(session(), 'GET', `/runs/${id}`))).toMatchObject({
+        status: 'failed',
+        error: expect.stringContaining('refers to something that is gone')
+      });
+    });
+  });
 });
 
 describe('imports the change policy has the user propose', () => {

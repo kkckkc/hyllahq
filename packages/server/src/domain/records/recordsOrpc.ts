@@ -10,7 +10,8 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityFilter } from '../entities/db/entitiesDatabase';
-import { asksUnreadableLocale, catalogReach, reachedSearch } from '../entities/searchReach';
+import { matchingRecords } from '../entities/matchingRecords';
+import { asksUnreadableLocale, catalogReach } from '../entities/searchReach';
 import { lookupRecords, readRecords } from './bulkRead';
 import { visibleTo } from '../workspace/recordAccess';
 import { writeRecords } from './bulkWrite';
@@ -24,28 +25,6 @@ type RecordQuery = EntitySearchFilterInput & {
   entity_type_id?: string;
   parent_id?: string;
   root_matches?: 'true' | 'false';
-};
-
-/**
- * The catalogs the variants listed with a root must be in too: those asked for, or else those of
- * the channels asked for.
- */
-const catalogsOf = async (
-  db: DatabaseAdapter,
-  workspace: string,
-  { match, conditions }: RecordFilter
-) => {
-  if (match === 'any') return [];
-  const asked = conditions.flatMap(one =>
-    one.field === 'catalog' && one.op === 'any_of' ? [one.values] : []
-  );
-  if (asked.length > 0) return asked;
-  const channels = await Promise.all(
-    conditions.flatMap(one =>
-      one.field === 'channel' ? [db.locales.getChannel(workspace, one.channel)] : []
-    )
-  );
-  return channels.flatMap(channel => (channel?.catalog_code ? [[channel.catalog_code]] : []));
 };
 
 /** What the records asked for must match, held to what the user can read. */
@@ -74,9 +53,7 @@ const recordFilter = async (
   }
   return {
     parent_id,
-    ...reach,
-    within_catalogs: await catalogsOf(db, workspace, search.record_filter),
-    matching_roots: await reachedSearch(db, access, workspace, { ...search, entity_type_id })
+    ...(await matchingRecords(db, access, workspace, { ...search, entity_type_id }))
   };
 };
 

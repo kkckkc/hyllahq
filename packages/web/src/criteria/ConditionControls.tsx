@@ -25,7 +25,13 @@ import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { draftFromValue, type ValueDraft } from '../catalog/valueDraft';
 import { ValueInput } from '../catalog/ValueInput';
-import { type Asked, type ConditionField, type ConditionRow, goneCondition } from './conditionRows';
+import {
+  type Asked,
+  type ConditionField,
+  type ConditionRow,
+  goneCondition,
+  type OwnScope
+} from './conditionRows';
 import { conditionWords } from './criteriaWords';
 import styles from './ConditionEditor.module.css';
 import { useCriteriaNames } from './useCriteriaNames';
@@ -241,7 +247,13 @@ const numberOf = (value: string | number | undefined) =>
 /** The most a record that is not complete can have. */
 const INCOMPLETE = 99;
 
-const Completeness = ({ asked, onChange }: { asked: Asked; onChange: Change }) => {
+type Scored = {
+  asked: Asked;
+  own: OwnScope | undefined;
+  onChange: Change;
+};
+
+const Completeness = ({ asked, own, onChange }: Scored) => {
   const workspace = useWorkspaceId();
   const channels = useQuery(channelsQuery(workspace)).data ?? [];
   const { readable } = useLocales();
@@ -252,15 +264,17 @@ const Completeness = ({ asked, onChange }: { asked: Asked; onChange: Change }) =
   const max = numberOf(asked.max);
   return (
     <>
-      <Choose
-        label={fieldLabel('completeness')}
-        value={scoring}
-        options={scoringOptions(channels, readable)}
-        onChange={value => {
-          const [channel, locale] = value?.split('|') ?? [];
-          onChange({ channel, locale });
-        }}
-      />
+      {own === undefined && (
+        <Choose
+          label={fieldLabel('completeness')}
+          value={scoring}
+          options={scoringOptions(channels, readable)}
+          onChange={value => {
+            const [channel, locale] = value?.split('|') ?? [];
+            onChange({ channel, locale });
+          }}
+        />
+      )}
       {scoring !== undefined && (
         <>
           <label className={styles.inline}>
@@ -293,30 +307,35 @@ const Completeness = ({ asked, onChange }: { asked: Asked; onChange: Change }) =
   );
 };
 
-const Readiness = ({ asked, onChange }: { asked: Asked; onChange: Change }) => {
+const Readiness = ({ asked, own, onChange }: Scored) => {
   const channels = useQuery(channelsQuery(useWorkspaceId())).data ?? [];
   const { readable } = useLocales();
   return (
     <>
-      <Choose
-        label={t('conditions.readinessFor')}
-        value={
-          asked.channel === undefined || asked.locale === undefined
-            ? undefined
-            : `${asked.channel}|${asked.locale}`
-        }
-        options={scoringOptions(channels, readable)}
-        onChange={value => {
-          const [channel, locale] = value?.split('|') ?? [];
-          onChange({ channel, locale });
-        }}
-      />
+      {own === undefined && (
+        <Choose
+          label={t('conditions.readinessFor')}
+          value={
+            asked.channel === undefined || asked.locale === undefined
+              ? undefined
+              : `${asked.channel}|${asked.locale}`
+          }
+          options={scoringOptions(channels, readable)}
+          onChange={value => {
+            const [channel, locale] = value?.split('|') ?? [];
+            onChange({ channel, locale });
+          }}
+        />
+      )}
       <Choose
         label={fieldLabel('readiness')}
         value={asked.value}
         options={[
           { value: 'ready', label: t('catalog.readyRecords') },
-          { value: 'not_ready', label: t('catalog.notReadyRecords') }
+          // What has a scope itself only holds what is ready
+          ...(own === undefined || asked.value === 'not_ready'
+            ? [{ value: 'not_ready', label: t('catalog.notReadyRecords') }]
+            : [])
         ]}
         onChange={value => onChange({ value: value as Asked['value'] })}
       />
@@ -539,6 +558,8 @@ export type ControlContext = {
   countValues: boolean;
   /** Whether values can be asked for in one locale or channel */
   placed: boolean;
+  /** Where completeness and readiness are always read, if that cannot be chosen */
+  own?: OwnScope | undefined;
 };
 
 /** What has to match, for what the condition is about and how that is tested. */
@@ -597,9 +618,9 @@ export const ConditionControls = ({
     case 'uncategorized':
       return <Uncategorized asked={asked} onChange={onChange} />;
     case 'readiness':
-      return <Readiness asked={asked} onChange={onChange} />;
+      return <Readiness asked={asked} own={context.own} onChange={onChange} />;
     case 'completeness':
-      return <Completeness asked={asked} onChange={onChange} />;
+      return <Completeness asked={asked} own={context.own} onChange={onChange} />;
     case 'outdated':
       return <Outdated asked={asked} onChange={onChange} />;
     case 'signal':

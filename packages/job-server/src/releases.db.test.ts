@@ -743,10 +743,29 @@ it('waits for relevant submitted reviews and captures when they finish', async (
   expect(waiting.publication).toMatchObject({ state: 'waiting_reviews', pending_reviews: 1 });
   expect(waiting.captured_at).toBeNull();
 
+  // Its records are settled, but others can still be chosen
+  await post(`${channel}/releases/${release.id}/precheck`, {
+    revision: waiting.publication!.revision,
+    options: waiting.publication!.options,
+    selection: {
+      entity_type_id: typeId,
+      record_filter: {
+        match: 'all',
+        conditions: [{ field: 'status', op: 'any_of', values: ['active'] }]
+      }
+    }
+  });
+  await runJobs();
+  const rechecked = await releaseOf(release.id);
+  expect(rechecked.publication?.state).toBe('checked');
+  await confirmRelease(rechecked);
+  await runJobs();
+  expect((await releaseOf(release.id)).publication?.state).toBe('waiting_reviews');
+
   await post(`${base}/change-requests/${relevant}/withdraw`, {});
   await setName('Ready after review');
   const ahead = () => new Date(Date.now() + 40_000);
-  for (let count = 0; count < 4; count++) await runJobs(undefined, undefined, ahead);
+  for (let count = 0; count < 6; count++) await runJobs(undefined, undefined, ahead);
   const published = await releaseOf(release.id);
   expect(published.publication?.state).toBe('published');
   expect(await db.releases.readSnapshot('default', 'web', 'en', release.id)).toContain(
@@ -1372,6 +1391,56 @@ it('says why criteria cannot be used, and checks again once they can', async () 
     frozen: false,
     counts: { matched: 1, ineligible: 1, not_ready: 0 }
   });
+});
+
+it('checks a release again with other criteria', async () => {
+  const target = await fileTarget('Ordinary');
+  const publication = { timing: { mode: 'now' }, targets: [target.id] };
+  const matching = (status: string) => ({
+    entity_type_id: typeId,
+    record_filter: {
+      match: 'all',
+      conditions: [{ field: 'status', op: 'any_of', values: [status] }]
+    }
+  });
+  const release = await releaseMatching({ filter: { status: 'active' } }, { publication });
+  await runJobs();
+  const checked = await releaseOf(release.id);
+  expect(checked.publication?.state).toBe('checked');
+  const path = `${channel}/releases/${release.id}/precheck`;
+  const revision = checked.publication!.revision;
+  const again = (selection: unknown, at = revision) =>
+    call('POST', path, { revision: at, options: publication, selection });
+
+  expect((await again({ ...matching('active'), entity_type_id: 'other' })).status).toBe(400);
+  expect(
+    (
+      await again({
+        entity_type_id: typeId,
+        record_filter: {
+          match: 'all',
+          conditions: [{ field: 'catalog', op: 'none_of', values: ['gone'] }]
+        }
+      })
+    ).status
+  ).toBe(400);
+  expect((await again(matching('archived'), revision - 1)).status).toBe(409);
+
+  expect((await again(matching('archived'))).ok).toBe(true);
+  // What was resolved before is not shown for the new criteria
+  expect(await criteriaOf(release.id)).toMatchObject({
+    filter: { status: 'archived' },
+    counts: null
+  });
+  await runJobs();
+  const failed = await releaseOf(release.id);
+  expect(failed.publication).toMatchObject({ state: 'failed', error: 'no_matches' });
+  expect(await criteriaOf(release.id)).toMatchObject({ filter: { status: 'archived' } });
+
+  expect((await again(matching('active'), failed.publication!.revision)).ok).toBe(true);
+  await runJobs();
+  expect((await releaseOf(release.id)).publication?.state).toBe('checked');
+  expect(await criteriaOf(release.id)).toMatchObject({ counts: { matched: 1 } });
 });
 
 it('fails when a condition is about something that has gone', async () => {

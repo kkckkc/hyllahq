@@ -4,9 +4,13 @@ import {
   type ExportPayload,
   exportPayloadSchema
 } from '@hyllahq/api-types/transfersContract';
+import type { Access } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import type { EntityFilter } from '../entities/db/entitiesDatabase';
+import { matchingRecords } from '../entities/matchingRecords';
+import { asksUnreadableLocale } from '../entities/searchReach';
+import { filterProblems } from '../filters/filterProblems';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { readValues } from '../values/valueService';
@@ -17,6 +21,12 @@ import { recordRights, runAccess, storeFile, toStoredScope } from './transferSup
 
 /** Records per transaction. */
 export const EXPORT_CHUNK_RECORDS = 100;
+
+/** Records looked up at a time, as a filter is searched for in full each time. */
+const EXPORT_PAGE_RECORDS = 1000;
+
+export const BROKEN_FILTER =
+  'The filter refers to something that is gone, or asks what cannot be asked, so nothing is exported';
 
 type Checkpoint = { fileId: string; afterId: string | null; seq: number };
 
@@ -37,6 +47,24 @@ export const exportColumns = (attributes: AttributeDb[], locales: readonly strin
           }))
       : [{ header: attribute.code, attribute, locale: '' }]
   );
+
+/** The records of an export, held to what the user may read as it runs. */
+const exportedRecords = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspaceId: string,
+  { catalog, selection }: ExportPayload
+): Promise<EntityFilter> => {
+  if (selection === undefined) return catalog === undefined ? {} : { catalog };
+  if (asksUnreadableLocale(access, selection)) {
+    throw new PermanentJobError('The filter asks about a locale that cannot be read');
+  }
+  // Something may have been deleted since the export was started
+  if ((await filterProblems(db, workspaceId, selection.record_filter)).length > 0) {
+    throw new PermanentJobError(BROKEN_FILTER);
+  }
+  return matchingRecords(db, access, workspaceId, selection);
+};
 
 /**
  * Writes the values of the records to a CSV file, one row per record, appending a part of the
@@ -64,7 +92,9 @@ export const createExportJob = (db: DatabaseAdapter): JobDefinition<ExportPayloa
     const catalog = toStoredScope(payload.content_catalog);
     const channel = toStoredScope(payload.channel);
     const system = payload.identifier_system;
-    const filter: EntityFilter = payload.catalog === undefined ? {} : { catalog: payload.catalog };
+    const filter = await exportedRecords(db, access, workspaceId, payload);
+    const idsAfter = (after: string | null) =>
+      db.entities.listEntityIdsAfter(workspaceId, filter, after, EXPORT_PAGE_RECORDS);
     const groups = await groupsByAttribute(db, workspaceId);
     const locales = [...new Set(columns.map(column => column.locale))];
 
@@ -72,9 +102,9 @@ export const createExportJob = (db: DatabaseAdapter): JobDefinition<ExportPayloa
     if (checkpoint === null) {
       let total = 0;
       for (let after: string | null = null; ; ) {
-        const ids = await db.entities.listEntityIdsAfter(workspaceId, filter, after, 1000);
+        const ids = await idsAfter(after);
         total += ids.length;
-        if (ids.length < 1000) break;
+        if (ids.length < EXPORT_PAGE_RECORDS) break;
         after = ids.at(-1) as string;
       }
       const header = ['id', ...(system === undefined ? [] : [system]), 'status'];
@@ -101,17 +131,14 @@ export const createExportJob = (db: DatabaseAdapter): JobDefinition<ExportPayloa
       checkpoint = context.checkpoint as Checkpoint;
     }
 
+    let page: string[] = [];
     for (;;) {
       const { fileId, afterId, seq } = checkpoint;
-      let finished = false;
+      if (page.length === 0) page = await idsAfter(afterId);
+      if (page.length === 0) return { file_id: fileId };
+      const ids = page.slice(0, EXPORT_CHUNK_RECORDS);
+      page = page.slice(EXPORT_CHUNK_RECORDS);
       await context.commitChunk(async tx => {
-        const ids = await tx.entities.listEntityIdsAfter(
-          workspaceId,
-          filter,
-          afterId,
-          EXPORT_CHUNK_RECORDS
-        );
-        finished = ids.length === 0;
         let text = '';
         let written = 0;
         for (const id of ids) {
@@ -158,7 +185,6 @@ export const createExportJob = (db: DatabaseAdapter): JobDefinition<ExportPayloa
           } satisfies Checkpoint
         };
       });
-      if (finished) return { file_id: fileId };
       checkpoint = context.checkpoint as Checkpoint;
     }
   }
