@@ -59,6 +59,18 @@ const inputScopeProblem = (input: AttributeDb, target: AttributeDb) =>
     ? `Attribute '${input.code}' varies by locale or channel, and '${target.code}' does not`
     : null;
 
+/** Why a copy that names no locale or channel cannot read the one written. */
+const followProblem = (
+  from: AttributeDb,
+  fromVaries: boolean,
+  target: AttributeDb,
+  targetVaries: boolean,
+  kind: 'locale' | 'channel'
+) =>
+  fromVaries && !targetVaries
+    ? `Attribute '${from.code}' varies by ${kind}, and '${target.code}' does not; choose the ${kind} to copy from`
+    : null;
+
 /** Why the target does not take the currency a calculation names, or its lack of one. */
 const currencyProblem = (currency: string | undefined, target: AttributeDb) => {
   if (target.type !== 'price') {
@@ -140,9 +152,14 @@ const actionProblem = async (
     if (from.type !== target.type) {
       return `Attributes '${from.code}' and '${target.code}' are of different types`;
     }
+    const { locale, channel } = action.from;
     return (
-      scopeProblem([action.from.locale], from.localizable, scopes.locales, 'locale', from) ??
-      scopeProblem([action.from.channel], from.scopable, scopes.channels, 'channel', from)
+      (locale === undefined
+        ? followProblem(from, from.localizable, target, target.localizable, 'locale')
+        : scopeProblem([locale], from.localizable, scopes.locales, 'locale', from)) ??
+      (channel === undefined
+        ? followProblem(from, from.scopable, target, target.scopable, 'channel')
+        : scopeProblem([channel], from.scopable, scopes.channels, 'channel', from))
     );
   }
 

@@ -218,11 +218,13 @@ export const unitsOfRule = (
       }
       const fillEmpty = action.mode === 'fill_empty';
       if (action.kind === 'copy') {
-        if (!usable.some(attribute => attribute.id === action.from.attribute_id)) return [];
+        const { attribute_id, locale: fromLocale, channel: fromChannel } = action.from;
+        const source = usable.find(attribute => attribute.id === attribute_id);
+        if (!source) return [];
         const from = {
-          attributeId: action.from.attribute_id,
-          locale: stored(action.from.locale),
-          channel: stored(action.from.channel)
+          ...inputAt(address, source),
+          ...(fromLocale !== undefined && { locale: stored(fromLocale) }),
+          ...(fromChannel !== undefined && { channel: stored(fromChannel) })
         };
         return [unit(address, [from], fillEmpty, read => read(from))];
       }

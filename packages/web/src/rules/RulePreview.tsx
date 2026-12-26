@@ -1,6 +1,5 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { RULE_PREVIEW_SCAN, type RuleInput } from '@hyllahq/api-types/rulesContract';
-import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { Button } from '@hyllahq/components/Button';
 import { useMutation } from '@tanstack/react-query';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -9,6 +8,7 @@ import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './RulePreview.module.css';
+import { conditionReads, labelOf, placeLabels, placesWithoutResult } from './ruleScopes';
 
 const errorLabel = (code: string) =>
   ({
@@ -18,33 +18,30 @@ const errorLabel = (code: string) =>
     refused: t('rules.errorRefused')
   })[code] ?? code;
 
-const placeOf = (
-  attributes: readonly Attribute[],
-  { attribute_id, locale, channel }: { attribute_id: string; locale: string; channel: string }
-) =>
-  [
-    attributes.find(attribute => attribute.id === attribute_id)?.label ?? attribute_id,
-    ...[locale, channel].filter(scope => scope !== unscoped)
-  ].join(' · ');
+type Named = readonly { code: string; label: string }[];
 
 /**
  * The attributes of the conditions that vary by language or channel, and where they are read: only
- * where the rule writes, so a value that a record shows from another language does not count.
+ * where the rule runs, so a value that a record shows from another language does not count.
  */
 const readAt = (
   { record_filter, target }: RuleInput,
-  attributes: readonly Attribute[]
+  attributes: readonly Attribute[],
+  locales: Named,
+  channels: Named
 ): { names: string; places: string } | null => {
-  const asked = new Set(
-    record_filter?.conditions.flatMap(one => (one.field === 'attribute' ? one.attribute_id : []))
+  const { byLocale, byChannel } = conditionReads(
+    (record_filter?.conditions ?? []).map(one =>
+      one.field === 'attribute' ? one.attribute_id : undefined
+    ),
+    undefined,
+    attributes
   );
-  const varying = attributes.filter(
-    ({ id, localizable, scopable }) => asked.has(id) && (localizable || scopable)
-  );
+  const varying = [...new Set([...byLocale, ...byChannel])];
   if (varying.length === 0) return null;
   const places = [
-    ...(varying.some(({ localizable }) => localizable) ? target.locales : []),
-    ...(varying.some(({ scopable }) => scopable) ? target.channels : [])
+    ...(byLocale.length > 0 ? target.locales.map(code => labelOf(locales, code)) : []),
+    ...(byChannel.length > 0 ? target.channels.map(code => labelOf(channels, code)) : [])
   ];
   return { names: varying.map(({ label }) => label).join(', '), places: places.join(', ') };
 };
@@ -65,13 +62,17 @@ export const RulePreview = ({
   entityTypeId,
   ruleId,
   code,
-  attributes
+  attributes,
+  locales,
+  channels
 }: {
   input: RuleInput | null;
   entityTypeId: string;
   ruleId: string | undefined;
   code: string;
   attributes: readonly Attribute[];
+  locales: Named;
+  channels: Named;
 }) => {
   const workspace = useWorkspaceId();
   const preview = useMutation({
@@ -85,13 +86,25 @@ export const RulePreview = ({
       })
   });
   const result = preview.data;
-  const read = result?.records.length === 0 && input ? readAt(input, attributes) : null;
+  const read =
+    result?.records.length === 0 && input ? readAt(input, attributes, locales, channels) : null;
   // Records the rule leaves alone are only counted
   const affected = (result?.records ?? []).filter(
     ({ changes, errors }) => changes.length + errors.length > 0
   );
   const total = (count: (record: (typeof affected)[number]) => number) =>
     affected.reduce((sum, record) => sum + count(record), 0);
+  const placeOf = (at: { attribute_id: string; locale: string; channel: string }) =>
+    [
+      attributes.find(({ id }) => id === at.attribute_id)?.label ?? at.attribute_id,
+      ...placeLabels(at, locales, channels)
+    ].join(' · ');
+  const without =
+    input && affected.length > 0
+      ? placesWithoutResult(input.target, affected).map(place =>
+          placeLabels(place, locales, channels).join(' · ')
+        )
+      : [];
 
   return (
     <section className={styles.preview} aria-label={t('rules.preview')}>
@@ -138,6 +151,11 @@ export const RulePreview = ({
               errors: total(({ errors }) => errors.length)
             })}
           </p>
+          {without.length > 0 && (
+            <p className={styles.muted}>
+              {t('rules.previewNothingFor', { places: without.join(', ') })}
+            </p>
+          )}
           <div className={styles.frame}>
             <table className={styles.table}>
               <thead>
@@ -156,7 +174,7 @@ export const RulePreview = ({
                   </tr>
                   {record.changes.map(change => (
                     <tr key={`${change.attribute_id}:${change.locale}:${change.channel}`}>
-                      <td>{placeOf(attributes, change)}</td>
+                      <td>{placeOf(change)}</td>
                       <td className={styles.before}>
                         <Shown value={change.before} />
                       </td>
@@ -167,7 +185,7 @@ export const RulePreview = ({
                   ))}
                   {record.errors.map(error => (
                     <tr key={`${error.attribute_id}:${error.locale}:${error.channel}`}>
-                      <td>{placeOf(attributes, error)}</td>
+                      <td>{placeOf(error)}</td>
                       <td colSpan={2} className={styles.error}>
                         {errorLabel(error.code)}: {error.message}
                       </td>

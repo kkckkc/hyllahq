@@ -1,5 +1,7 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
+import type { Locale } from '@hyllahq/api-types/localesContract';
 import { NON_TEMPLATE_TYPES } from '@hyllahq/api-types/channelMappings';
 import { FormulaError, parseFormula } from '@hyllahq/api-types/ruleFormula';
 import {
@@ -41,10 +43,11 @@ import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { Choice } from './Choice';
-import { draftOf, emptyDraft, type RuleDraft, ruleOf, testsOf, withAttribute } from './ruleDraft';
+import { draftOf, newDraft, type RuleDraft, ruleOf, testsOf, withAttribute } from './ruleDraft';
 import styles from './RuleEditorPage.module.css';
 import { RulePreview } from './RulePreview';
 import { rulesQuery } from './ruleQueries';
+import { conditionReads, scopeItems, startingScopes } from './ruleScopes';
 import { Segments } from './Segments';
 
 const TARGET_TYPES: Partial<Record<RuleDraft['kind'], string[]>> = {
@@ -100,6 +103,12 @@ const modeHint = (mode: RuleMode) =>
     keep_in_sync: t('rules.modeKeepInSyncHint')
   })[mode];
 
+/** Stands for the language or channel the rule runs for; no code has a * in it */
+const SAME = '*same';
+
+const labels = (attributes: readonly Attribute[]) =>
+  attributes.map(({ label }) => label).join(', ');
+
 const Choices = ({
   legend,
   items,
@@ -124,11 +133,43 @@ const Choices = ({
         {item.label}
       </Checkbox>
     ))}
+    {items.length > 1 && (
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() =>
+          onChange(chosen.length === items.length ? [] : items.map(({ value }) => value))
+        }
+      >
+        {chosen.length === items.length ? t('rules.selectNone') : t('rules.selectAll')}
+      </Button>
+    )}
   </Fieldset>
 );
 
-const named = (items: readonly { code: string; label: string }[] | undefined) =>
-  (items ?? []).map(item => ({ value: item.code, label: item.label }));
+/** Which one language or channel a copy reads, or the one the rule runs for. */
+const CopyScope = ({
+  label,
+  items,
+  value,
+  follows,
+  onChange
+}: {
+  label: string;
+  items: { value: string; label: string }[];
+  value: string | null;
+  /** Whether what is written varies by it, so that each can be copied from itself */
+  follows: boolean;
+  onChange: (value: string | null) => void;
+}) => (
+  <Choice
+    label={label}
+    items={follows ? [{ value: SAME, label: t('rules.sameAsRule') }, ...items] : items}
+    value={value ?? (follows ? SAME : '')}
+    onChange={next => onChange(next === SAME ? null : next)}
+  />
+);
 
 const identified = (items: readonly { id: string; label: string }[] | undefined) =>
   (items ?? []).map(item => ({ value: item.id, label: item.label }));
@@ -136,19 +177,24 @@ const identified = (items: readonly { id: string; label: string }[] | undefined)
 const Editor = ({
   rule,
   attributes,
-  entityTypes
+  entityTypes,
+  locales,
+  channels
 }: {
   /** Null to create a new rule */
   rule: Rule | null;
   attributes: Attribute[];
   entityTypes: EntityType[];
+  locales: Locale[];
+  channels: Channel[];
 }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [draft, setDraft] = useState<RuleDraft>(() =>
-    rule ? draftOf(rule, attributes) : emptyDraft
-  );
+  const [draft, setDraft] = useState<RuleDraft>(() => {
+    const starting = startingScopes(locales, channels);
+    return rule ? draftOf(rule, attributes, starting) : newDraft(starting);
+  });
   const { code: wholeCode, setCode, locked } = useCodeDraft(draft.name, rule?.code);
   // One suggested from a long name can be longer than a rule allows
   const code = wholeCode.slice(0, RULE_CODE_MAX);
@@ -157,8 +203,6 @@ const Editor = ({
     ...familiesQuery(workspace, draft.entityTypeId),
     enabled: draft.entityTypeId !== ''
   });
-  const locales = useQuery(localesQuery(workspace));
-  const channels = useQuery(channelsQuery(workspace));
   const input = ruleOf(draft, attributes);
   const complete = input !== null && draft.entityTypeId !== '' && code !== '';
 
@@ -185,6 +229,13 @@ const Editor = ({
     if (row) change({ conditions: replaceRow(draft.conditions, next(row)) });
   };
   const target = attributes.find(attribute => attribute.id === draft.attributeId);
+  const reads = conditionReads(
+    draft.conditions.map(({ attributeId }) => attributeId),
+    target,
+    attributes
+  );
+  const localeItems = scopeItems(locales, draft.locales);
+  const channelItems = scopeItems(channels, draft.channels);
   const targetTypes = TARGET_TYPES[draft.kind];
   const targets = targetTypes
     ? usable.filter(attribute => targetTypes.includes(attribute.type))
@@ -265,6 +316,43 @@ const Editor = ({
             {t('rules.enabled')}
           </Switch>
 
+          <section aria-label={t('rules.rowFor')} className={styles.section}>
+            <h2 className={styles.heading}>{t('rules.rowFor')}</h2>
+            <div className={styles.content}>
+              {target && !target.localizable ? (
+                <p className={styles.note}>
+                  {t('rules.targetWithoutLocales', { name: target.label })}
+                </p>
+              ) : (
+                localeItems.length > 0 && (
+                  <Choices
+                    legend={t('rules.locales')}
+                    items={localeItems}
+                    chosen={draft.locales}
+                    onChange={codes => change({ locales: codes })}
+                  />
+                )
+              )}
+              {target && !target.scopable ? (
+                <p className={styles.note}>
+                  {t('rules.targetWithoutChannels', { name: target.label })}
+                </p>
+              ) : (
+                channelItems.length > 0 && (
+                  <Choices
+                    legend={t('rules.channels')}
+                    items={channelItems}
+                    chosen={draft.channels}
+                    onChange={codes => change({ channels: codes })}
+                  />
+                )
+              )}
+              {(!target || target.localizable || target.scopable) && (
+                <p className={styles.note}>{t('rules.forHint')}</p>
+              )}
+            </div>
+          </section>
+
           <section aria-label={t('rules.rowWhen')} className={styles.section}>
             <h2 className={styles.heading}>{t('rules.rowWhen')}</h2>
             <div className={styles.content}>
@@ -326,6 +414,19 @@ const Editor = ({
                 }
                 onValue={(key, value) => changeCondition(key, row => ({ ...row, value }))}
               />
+              {target && reads.unreadable.length > 0 && (
+                <p className={editorStyles.error} role="alert">
+                  {t('rules.conditionsUnreadable', {
+                    names: labels(reads.unreadable),
+                    target: target.label
+                  })}
+                </p>
+              )}
+              {reads.fixed.length > 0 && (!target || target.localizable || target.scopable) && (
+                <p className={styles.note}>
+                  {t('rules.conditionsFixed', { names: labels(reads.fixed) })}
+                </p>
+              )}
               <p className={styles.note}>{t('rules.conditionsJudged')}</p>
             </div>
           </section>
@@ -360,29 +461,11 @@ const Editor = ({
                       attributeId,
                       value: null,
                       fromAttributeId: '',
-                      locales: [],
-                      channels: [],
                       currency: currenciesOf(targets.find(({ id }) => id === attributeId))[0] ?? ''
                     })
                   }
                 />
               </div>
-              {target?.localizable && (
-                <Choices
-                  legend={t('rules.locales')}
-                  items={named(locales.data)}
-                  chosen={draft.locales}
-                  onChange={codes => change({ locales: codes })}
-                />
-              )}
-              {target?.scopable && (
-                <Choices
-                  legend={t('rules.channels')}
-                  items={named(channels.data)}
-                  chosen={draft.channels}
-                  onChange={codes => change({ channels: codes })}
-                />
-              )}
               {draft.kind === 'default' && target && (
                 <Field>
                   <FieldLabel>{t('rules.defaultValue')}</FieldLabel>
@@ -404,18 +487,20 @@ const Editor = ({
                     onChange={fromAttributeId => change({ fromAttributeId })}
                   />
                   {from?.localizable && (
-                    <Choice
+                    <CopyScope
                       label={t('rules.fromLocale')}
-                      items={named(locales.data)}
+                      items={scopeItems(locales, [])}
                       value={draft.fromLocale}
+                      follows={target.localizable}
                       onChange={fromLocale => change({ fromLocale })}
                     />
                   )}
                   {from?.scopable && (
-                    <Choice
+                    <CopyScope
                       label={t('rules.fromChannel')}
-                      items={named(channels.data)}
+                      items={scopeItems(channels, [])}
                       value={draft.fromChannel}
+                      follows={target.scopable}
                       onChange={fromChannel => change({ fromChannel })}
                     />
                   )}
@@ -511,6 +596,8 @@ const Editor = ({
             ruleId={rule?.id}
             code={code}
             attributes={attributes}
+            locales={locales}
+            channels={channels}
           />
         </div>
       </div>
@@ -541,7 +628,11 @@ export const RuleEditorPage = ({ code }: { code?: string }) => {
   // The draft of a rule is read with its attribute, so the form waits for them
   const attributes = useQuery(attributesQuery(workspace));
   const entityTypes = useQuery(entityTypesQuery(workspace));
-  const failure = rules.error ?? attributes.error ?? entityTypes.error;
+  // A new rule starts with every language and channel
+  const locales = useQuery(localesQuery(workspace));
+  const channels = useQuery(channelsQuery(workspace));
+  const failure =
+    rules.error ?? attributes.error ?? entityTypes.error ?? locales.error ?? channels.error;
   if (failure) {
     return (
       <p className={editorStyles.message} role="alert">
@@ -549,7 +640,9 @@ export const RuleEditorPage = ({ code }: { code?: string }) => {
       </p>
     );
   }
-  if (!rules.data || !attributes.data || !entityTypes.data) return null;
+  if (!rules.data || !attributes.data || !entityTypes.data || !locales.data || !channels.data) {
+    return null;
+  }
   const rule = rules.data.find(candidate => candidate.code === code) ?? null;
   if (code !== undefined && !rule) {
     return (
@@ -568,6 +661,8 @@ export const RuleEditorPage = ({ code }: { code?: string }) => {
       rule={rule}
       attributes={attributes.data}
       entityTypes={entityTypes.data}
+      locales={locales.data}
+      channels={channels.data}
     />
   );
 };

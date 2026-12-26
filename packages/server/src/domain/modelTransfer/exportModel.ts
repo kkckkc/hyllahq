@@ -397,6 +397,7 @@ export const exportModel = async (
           action.kind === 'copy'
             ? {
                 ...action,
+                // Absent scopes stay absent: the copy then follows the one written
                 from: {
                   attribute: attributeCode(action.from.attribute_id),
                   locale: action.from.locale,

@@ -164,7 +164,7 @@ test('limits a rule to records that meet any of its conditions', async ({ page }
 test('says where conditions are read when a preview finds no records', async ({ page }) => {
   await page.goto('/default/rules/new');
   const form = page.getByRole('main');
-  await form.getByLabel('Name', { exact: true }).fill('Read where it writes');
+  await form.getByLabel('Name', { exact: true }).fill('Read where it runs');
   await form.getByRole('combobox', { name: 'Entity type' }).click();
   await page.getByRole('option', { name: 'Product', exact: true }).click();
   await form.getByRole('button', { name: 'Add condition' }).click();
@@ -174,17 +174,54 @@ test('says where conditions are read when a preview finds no records', async ({ 
   await condition.getByLabel('Value to match').fill('No record is called this');
   await form.getByRole('combobox', { name: 'Attribute to write' }).click();
   await page.getByRole('option', { name: 'Short description', exact: true }).click();
-  await form
-    .getByRole('group', { name: 'Languages to write' })
-    .getByRole('checkbox')
-    .first()
-    .check();
-  const channels = form.getByRole('group', { name: 'Channels to write' });
-  await channels.getByRole('checkbox').first().check();
+  // A new rule is for every language and channel
+  for (const group of ['Languages', 'Channels']) {
+    const scopes = form.getByRole('group', { name: group, exact: true }).getByRole('checkbox');
+    await expect(scopes.first()).toBeChecked();
+    await expect(scopes.last()).toBeChecked();
+  }
   await form.getByLabel('Default value').fill('Text');
   await form.getByRole('button', { name: 'Try on records' }).click();
   await expect(form.getByText('There are no records the rule applies to.')).toBeVisible();
   await expect(form.getByText(/Conditions on Name only look at the value in/)).toBeVisible();
+});
+
+// Not saved, so that the texts of other tests are left alone
+test('copies each language from itself with one rule', async ({ page }) => {
+  await page.goto('/default/rules/new');
+  const form = page.getByRole('main');
+  await form.getByLabel('Name', { exact: true }).fill('Short from name');
+  await form.getByRole('combobox', { name: 'Entity type' }).click();
+  await page.getByRole('option', { name: 'Product', exact: true }).click();
+  await form.getByRole('button', { name: 'Add condition' }).click();
+  const condition = form.getByRole('group', { name: /^Condition 1/ });
+  await choose(condition, 'Field', 'Name');
+  await choose(condition, 'Test', 'Is not empty');
+  await form.getByRole('combobox', { name: 'Action' }).click();
+  await page.getByRole('option', { name: 'Copy a value' }).click();
+
+  // What has no languages cannot follow a condition on what has
+  await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+  await page.getByRole('option', { name: 'Brand', exact: true }).click();
+  await expect(form.getByText('Brand does not vary by language')).toBeVisible();
+  await expect(form.getByRole('alert')).toContainText('Name: varies by language or channel');
+
+  await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+  await page.getByRole('option', { name: 'Short description', exact: true }).click();
+  await expect(form.getByRole('alert')).toHaveCount(0);
+  await form.getByRole('combobox', { name: 'Copy from' }).click();
+  await page.getByRole('option', { name: 'Name', exact: true }).click();
+  await expect(form.getByRole('combobox', { name: 'From language' })).toHaveText(
+    'Same as the rule'
+  );
+  await form.getByText('Keep in sync').click();
+  await form.getByRole('button', { name: 'Try on records' }).click();
+  await expect(form.getByText(/^Records tried: [1-9]/)).toBeVisible();
+  for (const language of ['English', 'Swedish']) {
+    await expect(
+      form.getByRole('row', { name: new RegExp(`Short description · ${language}`) }).first()
+    ).toBeVisible();
+  }
 });
 
 // Not saved, so that the prices of other tests are left alone

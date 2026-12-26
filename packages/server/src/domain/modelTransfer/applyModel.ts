@@ -823,6 +823,10 @@ const planSteps = ({
   upserts('rules', async ({ db, api }, item) => {
     const lookup = createLookup(db, workspace);
     const { action, target } = item;
+    const copied = async ({ attribute, ...scopes }: { attribute: string }) => ({
+      attribute_id: await lookup.attributeId(attribute),
+      ...scopes
+    });
     const rule = {
       name: item.name,
       enabled: item.enabled,
@@ -835,17 +839,7 @@ const planSteps = ({
         locales: target.locales,
         channels: target.channels
       },
-      action:
-        action.kind === 'copy'
-          ? {
-              ...action,
-              from: {
-                attribute_id: await lookup.attributeId(action.from.attribute),
-                locale: action.from.locale,
-                channel: action.from.channel
-              }
-            }
-          : action
+      action: action.kind === 'copy' ? { ...action, from: await copied(action.from) } : action
     };
     const entity_type_id = await lookup.typeId(item.entity_type);
     const mine = (await db.rules.listRules(workspace)).find(other => other.code === item.code);

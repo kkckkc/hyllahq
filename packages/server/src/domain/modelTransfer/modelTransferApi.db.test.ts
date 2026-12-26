@@ -293,6 +293,38 @@ describe('copying the model between workspaces', () => {
     expect((await preview('target', document)).changes).toEqual([]);
   });
 
+  it('carries a copy that names no language as one that follows the rule', async () => {
+    const { type, group, name } = await buildModel('default');
+    const summary = await post('default', '/attributes', {
+      code: 'summary',
+      label: 'Summary',
+      type: 'text',
+      config: {},
+      localizable: true,
+      group_ids: [group.id]
+    });
+    await post('default', '/rules', {
+      code: 'summary',
+      entity_type_id: type.id,
+      rule: {
+        name: 'Summary',
+        enabled: true,
+        family_ids: [],
+        target: { attribute_id: summary.id, locales: ['en', 'sv-SE'], channels: ['*'] },
+        action: { kind: 'copy', from: { attribute_id: name.id }, mode: 'fill_empty' }
+      }
+    });
+    const document = await exportOf('default');
+    expect(await apply('target', document)).toMatchObject({ applied: true, problems: [] });
+    const { rules } = await exportOf('target');
+    expect(rules!.find(rule => rule.code === 'summary')!.action).toEqual({
+      kind: 'copy',
+      from: { attribute: 'name' },
+      mode: 'fill_empty'
+    });
+    expect((await preview('target', document)).changes).toEqual([]);
+  });
+
   it('carries the currency a calculated rule writes', async () => {
     const { type, group } = await buildModel('default');
     const price = await post('default', '/attributes', {

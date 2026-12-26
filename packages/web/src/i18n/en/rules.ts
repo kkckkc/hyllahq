@@ -16,12 +16,15 @@ export const rules = {
   kindDerive: 'Build text from other values',
   kindCalculate: 'Calculate a number or price',
   target: 'Attribute to write',
-  locales: 'Languages to write',
-  channels: 'Channels to write',
+  locales: 'Languages',
+  channels: 'Channels',
   defaultValue: 'Default value',
   copyFrom: 'Copy from',
   fromLocale: 'From language',
   fromChannel: 'From channel',
+  sameAsRule: 'Same as the rule',
+  selectAll: 'Select all',
+  selectNone: 'Clear',
   template: 'Template',
   templateHint:
     'Insert values with {{codes}}. A part in [ ] is left out when its value is missing.',
@@ -38,7 +41,8 @@ export const rules = {
   previewHint: 'Runs the rule as it stands on some records without saving anything.',
   previewNoRecords: 'There are no records the rule applies to.',
   previewReadAt:
-    'Conditions on {{names}} only look at the value in {{places}}, where the rule writes. Values in other languages or channels do not count.',
+    'Conditions on {{names}} only look at the value in {{places}}, which the rule is for. Values in other languages or channels do not count.',
+  previewNothingFor: 'No changes on these records for: {{places}}',
   previewNoChanges: 'The rule changes nothing on these records.',
   errorMissingInput: 'Missing value',
   errorDivisionByZero: 'Division by zero',
@@ -53,8 +57,17 @@ export const rules = {
   deleteWarning: 'The values the rule wrote are removed from all records.',
   sourceRule: 'Rule: {{name}}',
   conditionsJudged:
-    'Each record is judged on its own, variants included, by the value it has or inherits in the language and channel written. A record that stops matching loses the value of the rule.',
+    'Each record is judged on its own, variants included, by the value it has or inherits in the language and channel the rule runs for. A record that stops matching loses the value of the rule.',
   conditionsNone: 'No conditions yet: the rule applies to every record of the type.',
+  conditionsFixed:
+    '{{names}}: does not vary by language or channel, so the condition gives the same answer for all of them.',
+  conditionsUnreadable:
+    '{{names}}: varies by language or channel, but {{target}}, which the rule writes, does not vary the same way. The rule cannot tell which value to look at. Remove the condition or write another attribute.',
+  rowFor: 'For',
+  forHint:
+    'The rule runs once for each combination. Conditions, the values it reads and the value it writes all use that language and channel, without fallbacks.',
+  targetWithoutLocales: '{{name}} does not vary by language, so no languages are chosen.',
+  targetWithoutChannels: '{{name}} does not vary by channel, so no channels are chosen.',
   rowWhen: 'When',
   rowThen: 'Then',
   rowOverwrite: 'Overwrite',

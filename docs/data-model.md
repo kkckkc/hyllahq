@@ -490,6 +490,9 @@ same records, unless their conditions exclude each other, and cycles.
 - **Older rules** had `family_ids` and `conditions` with an `operator`. They are read in either form, and
   `convertStoredFilters` rewrites them when the server starts. `equals` keeps its meaning, but for a
   reference to several records, whose order no longer counts.
+- **Locales and channels.** The target names the locales and channels a rule runs for, one unit for each
+  combination. Conditions and inputs are read there, and so is a copy unless its `from` names a `locale`
+  or `channel` of its own. A plain list is stored, so ones added later are not included.
 - **No fallbacks.** Copies and templates read the exact locale and channel, so a fallback is not
   written down as a value of its own.
 - **Prices.** A calculation writes a price in the one currency named on the rule. Currencies of

@@ -318,6 +318,76 @@ describe('copy and derive rules', () => {
     expect(await sources(id, description)).toEqual([]);
   });
 
+  it('copies each language and channel from itself, or from the one that is named', async () => {
+    const attribute = async (code: string) =>
+      (
+        await json('POST', '/attributes', {
+          code,
+          label: code,
+          type: 'text',
+          config: {},
+          localizable: true,
+          scopable: true,
+          group_ids: [group]
+        })
+      ).id;
+    const long = await attribute('long');
+    const short = await attribute('short');
+    const channel = (await db.locales.listChannels('default')).find(({ code }) => code === 'web')!;
+    await db.locales.createChannel({ ...channel, code: 'print', label: 'Print' });
+    const copy = (from: Body) =>
+      rule(
+        short,
+        { kind: 'copy', from: { attribute_id: long, ...from }, mode: 'keep_in_sync' },
+        { locales: ['en', 'sv'], channels: ['web', 'print'] }
+      );
+    const saved = await createRule('short', copy({}));
+    expect((saved['action'] as { from: Body }).from).toEqual({ attribute_id: long });
+
+    const id = await product();
+    await set(id, long, 'Chair', 'en', 'web');
+    // Swedish falls back to English, which is not copied
+    expect(await sources(id, short)).toEqual(['rule:short@en/web']);
+    await set(id, long, 'Stol', 'sv', 'print');
+    expect(await sources(id, short)).toEqual(['rule:short@en/web', 'rule:short@sv/print']);
+    expect(await shown(id, short, 'sv', 'print')).toEqual({ value: 'Stol', source: 'rule:short' });
+
+    // From English into both languages, each channel from itself
+    await json('PUT', `/rules/${saved.id}`, { rule: copy({ locale: 'en' }) });
+    await runJobs();
+    expect(await sources(id, short)).toEqual(['rule:short@en/web', 'rule:short@sv/web']);
+    expect((await shown(id, short, 'sv', 'web'))?.value).toBe('Chair');
+  });
+
+  it('copies one rule into every language where a condition on the source holds', async () => {
+    const summary = (
+      await json('POST', '/attributes', {
+        code: 'summary',
+        label: 'summary',
+        type: 'text',
+        config: {},
+        localizable: true,
+        group_ids: [group]
+      })
+    ).id;
+    await createRule('summary', {
+      name: 'Summary',
+      enabled: true,
+      record_filter: {
+        match: 'all',
+        conditions: [{ field: 'attribute', attribute_id: name, op: 'is_not_empty' }]
+      },
+      target: { attribute_id: summary, locales: ['en', 'sv'], channels: ['*'] },
+      action: { kind: 'copy', from: { attribute_id: name }, mode: 'fill_empty' }
+    });
+    const id = await product();
+    await set(id, name, 'Chair', 'en');
+    expect(await sources(id, summary)).toEqual(['rule:summary@en/']);
+    await set(id, name, 'Stol', 'sv');
+    expect((await shown(id, summary, 'en'))?.value).toBe('Chair');
+    expect((await shown(id, summary, 'sv'))?.value).toBe('Stol');
+  });
+
   it('builds on the value of another rule, whatever order they were made in', async () => {
     await titleRule();
     await createRule('brand', rule(brand, { kind: 'default', value: 'Acme' }));
@@ -489,6 +559,13 @@ describe('saving a rule', () => {
     expect(
       await refused('b', rule(title, { kind: 'derive', template: '{name}', mode: 'fill_empty' }))
     ).toContain('varies by locale or channel');
+    const follow = (from: string) => ({
+      kind: 'copy',
+      from: { attribute_id: from },
+      mode: 'fill_empty'
+    });
+    expect(await refused('b', rule(title, follow(name)))).toContain('choose the locale');
+    expect(await refused('b', rule(title, follow(description)))).toContain('choose the channel');
     await json('PATCH', `/attributes/${season}`, { sources: ['ui'] });
     expect(await refused('b', rule(season, { kind: 'default', value: 'x' }))).toContain(
       'source precedence'

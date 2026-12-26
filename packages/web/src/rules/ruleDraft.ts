@@ -11,6 +11,7 @@ import {
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { changeFromDraft, draftFromValue, type ValueDraft } from '../catalog/valueDraft';
 import { conditionOf, type ConditionRow, rowOf, testsFor } from '../criteria/conditionRows';
+import type { RuleScopes } from './ruleScopes';
 
 export type RuleDraft = {
   name: string;
@@ -26,8 +27,10 @@ export type RuleDraft = {
   /** The default, as typed; null until something is */
   value: ValueDraft | null;
   fromAttributeId: string;
-  fromLocale: string;
-  fromChannel: string;
+  /** Null to copy each language from itself; empty until one is chosen */
+  fromLocale: string | null;
+  /** As `fromLocale`, for channels */
+  fromChannel: string | null;
   template: string;
   formula: string;
   /** What a calculation writes a price in */
@@ -47,14 +50,18 @@ export const emptyDraft: RuleDraft = {
   mode: 'fill_empty',
   value: null,
   fromAttributeId: '',
-  fromLocale: '',
-  fromChannel: '',
+  fromLocale: null,
+  fromChannel: null,
   template: '',
   formula: '',
   currency: ''
 };
 
-const chosen = (scope: string) => (scope === unscoped ? '' : scope);
+/** The draft of a new rule, which is for these languages and channels until others are chosen. */
+export const newDraft = (starting: RuleScopes): RuleDraft => ({ ...emptyDraft, ...starting });
+
+const chosen = (scope: string | undefined) =>
+  scope === undefined || scope === unscoped ? null : scope;
 
 /** The tests a condition of a rule offers, which are more than in a search for some types. */
 export const testsOf = (attribute: Attribute): readonly AttributeTest[] => {
@@ -91,7 +98,15 @@ export const ruleConditionOf = (
   return conditionOf(row, attributes) as RuleCondition | null;
 };
 
-export const draftOf = (rule: Rule, attributes: readonly Attribute[]): RuleDraft => {
+/** The languages or channels of a rule; those to start with when what it writes does not vary. */
+const scopesOf = (codes: string[], starting: string[]) =>
+  codes.includes(unscoped) ? starting : codes;
+
+export const draftOf = (
+  rule: Rule,
+  attributes: readonly Attribute[],
+  starting: RuleScopes
+): RuleDraft => {
   const { action, target } = rule;
   const draft: RuleDraft = {
     ...emptyDraft,
@@ -102,8 +117,8 @@ export const draftOf = (rule: Rule, attributes: readonly Attribute[]): RuleDraft
     enabled: rule.enabled,
     kind: action.kind,
     attributeId: target.attribute_id,
-    locales: target.locales.filter(code => code !== unscoped),
-    channels: target.channels.filter(code => code !== unscoped)
+    locales: scopesOf(target.locales, starting.locales),
+    channels: scopesOf(target.channels, starting.channels)
   };
   if (action.kind === 'default') {
     const attribute = attributes.find(candidate => candidate.id === target.attribute_id);
@@ -133,6 +148,21 @@ export const draftOf = (rule: Rule, attributes: readonly Attribute[]): RuleDraft
 const scopes = (varies: boolean, codes: string[]) =>
   varies ? (codes.length > 0 ? codes : null) : [unscoped];
 
+/**
+ * Where a copy reads: nothing for the language or channel written, which the target then has to
+ * vary by. Null while one has to be chosen.
+ */
+const copiedFrom = <K extends 'locale' | 'channel'>(
+  key: K,
+  from: string | null,
+  fromVaries: boolean,
+  targetVaries: boolean
+): { [P in K]?: string } | null => {
+  if (!fromVaries) return { [key]: unscoped } as { [P in K]?: string };
+  if (from === null) return targetVaries ? {} : null;
+  return from === '' ? null : ({ [key]: from } as { [P in K]?: string });
+};
+
 const actionOf = (
   draft: RuleDraft,
   target: Attribute,
@@ -158,16 +188,13 @@ const actionOf = (
   }
   const from = attributes.find(candidate => candidate.id === draft.fromAttributeId);
   if (!from) return null;
-  if (from.localizable && draft.fromLocale === '') return null;
-  if (from.scopable && draft.fromChannel === '') return null;
+  const locale = copiedFrom('locale', draft.fromLocale, from.localizable, target.localizable);
+  const channel = copiedFrom('channel', draft.fromChannel, from.scopable, target.scopable);
+  if (!locale || !channel) return null;
   return {
     kind: 'copy',
     mode: draft.mode,
-    from: {
-      attribute_id: from.id,
-      locale: from.localizable ? draft.fromLocale : unscoped,
-      channel: from.scopable ? draft.fromChannel : unscoped
-    }
+    from: { attribute_id: from.id, ...locale, ...channel }
   };
 };
 

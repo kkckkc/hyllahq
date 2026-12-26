@@ -39,14 +39,23 @@ const scopeList = z
 
 export const ruleTargetSchema = z.object({
   attribute_id: z.string(),
-  locales: scopeList.describe("The locales written, or ['*'] for an attribute without locales"),
-  channels: scopeList.describe("The channels written, or ['*'] for an attribute without channels")
+  locales: scopeList.describe(
+    "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the " +
+      'conditions and inputs are read and the value is written'
+  ),
+  channels: scopeList.describe(
+    "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
+  )
 });
 
 export const ruleFromSchema = z.object({
   attribute_id: z.string(),
-  locale: scopeSchema,
+  locale: scopeSchema
+    .optional()
+    .describe('The one locale to copy from; left out, each locale written is copied from itself'),
   channel: scopeSchema
+    .optional()
+    .describe('The one channel to copy from; left out, each channel written is copied from itself')
 });
 
 /** The currency a calculation writes its price in */

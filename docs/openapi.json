@@ -97216,7 +97216,7 @@
                               "maxLength": 64,
                               "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "The locales written, or ['*'] for an attribute without locales"
+                            "description": "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the conditions and inputs are read and the value is written"
                           },
                           "channels": {
                             "type": "array",
@@ -97228,7 +97228,7 @@
                               "maxLength": 64,
                               "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "The channels written, or ['*'] for an attribute without channels"
+                            "description": "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
                           }
                         },
                         "required": [
@@ -97269,19 +97269,17 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
                                   },
                                   "channel": {
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
                                   }
                                 },
                                 "required": [
-                                  "attribute_id",
-                                  "locale",
-                                  "channel"
+                                  "attribute_id"
                                 ]
                               },
                               "mode": {
@@ -97740,7 +97738,7 @@
                               "maxLength": 64,
                               "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "The locales written, or ['*'] for an attribute without locales"
+                            "description": "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the conditions and inputs are read and the value is written"
                           },
                           "channels": {
                             "type": "array",
@@ -97752,7 +97750,7 @@
                               "maxLength": 64,
                               "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "The channels written, or ['*'] for an attribute without channels"
+                            "description": "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
                           }
                         },
                         "required": [
@@ -97793,19 +97791,17 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
                                   },
                                   "channel": {
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
                                   }
                                 },
                                 "required": [
-                                  "attribute_id",
-                                  "locale",
-                                  "channel"
+                                  "attribute_id"
                                 ]
                               },
                               "mode": {
@@ -98529,7 +98525,7 @@
                             "maxLength": 64,
                             "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
-                          "description": "The locales written, or ['*'] for an attribute without locales"
+                          "description": "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the conditions and inputs are read and the value is written"
                         },
                         "channels": {
                           "type": "array",
@@ -98541,7 +98537,7 @@
                             "maxLength": 64,
                             "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
-                          "description": "The channels written, or ['*'] for an attribute without channels"
+                          "description": "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
                         }
                       },
                       "required": [
@@ -98582,19 +98578,17 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "The one locale to copy from; left out, each locale written is copied from itself"
                                 },
                                 "channel": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "The one channel to copy from; left out, each channel written is copied from itself"
                                 }
                               },
                               "required": [
-                                "attribute_id",
-                                "locale",
-                                "channel"
+                                "attribute_id"
                               ]
                             },
                             "mode": {
@@ -99049,7 +99043,7 @@
                               "maxLength": 64,
                               "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "The locales written, or ['*'] for an attribute without locales"
+                            "description": "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the conditions and inputs are read and the value is written"
                           },
                           "channels": {
                             "type": "array",
@@ -99061,7 +99055,7 @@
                               "maxLength": 64,
                               "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "The channels written, or ['*'] for an attribute without channels"
+                            "description": "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
                           }
                         },
                         "required": [
@@ -99102,19 +99096,17 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
                                   },
                                   "channel": {
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
                                   }
                                 },
                                 "required": [
-                                  "attribute_id",
-                                  "locale",
-                                  "channel"
+                                  "attribute_id"
                                 ]
                               },
                               "mode": {
@@ -99997,7 +99989,7 @@
                               "maxLength": 64,
                               "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "The locales written, or ['*'] for an attribute without locales"
+                            "description": "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the conditions and inputs are read and the value is written"
                           },
                           "channels": {
                             "type": "array",
@@ -100009,7 +100001,7 @@
                               "maxLength": 64,
                               "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "The channels written, or ['*'] for an attribute without channels"
+                            "description": "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
                           }
                         },
                         "required": [
@@ -100050,19 +100042,17 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
                                   },
                                   "channel": {
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64,
-                                    "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
                                   }
                                 },
                                 "required": [
-                                  "attribute_id",
-                                  "locale",
-                                  "channel"
+                                  "attribute_id"
                                 ]
                               },
                               "mode": {
@@ -100784,7 +100774,7 @@
                             "maxLength": 64,
                             "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
-                          "description": "The locales written, or ['*'] for an attribute without locales"
+                          "description": "The locales the rule runs for, or ['*'] for an attribute without locales. Each is where the conditions and inputs are read and the value is written"
                         },
                         "channels": {
                           "type": "array",
@@ -100796,7 +100786,7 @@
                             "maxLength": 64,
                             "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
                           },
-                          "description": "The channels written, or ['*'] for an attribute without channels"
+                          "description": "The channels the rule runs for, as the locales, or ['*'] for an attribute without channels"
                         }
                       },
                       "required": [
@@ -100837,19 +100827,17 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "The one locale to copy from; left out, each locale written is copied from itself"
                                 },
                                 "channel": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64,
-                                  "description": "A locale, catalog or channel code, or '*' for a value that is not scoped by it"
+                                  "description": "The one channel to copy from; left out, each channel written is copied from itself"
                                 }
                               },
                               "required": [
-                                "attribute_id",
-                                "locale",
-                                "channel"
+                                "attribute_id"
                               ]
                             },
                             "mode": {
@@ -145465,10 +145453,9 @@
                                       }
                                     },
                                     "required": [
-                                      "attribute",
-                                      "locale",
-                                      "channel"
-                                    ]
+                                      "attribute"
+                                    ],
+                                    "description": "As on a rule: without a locale or channel, the one written is copied from"
                                   },
                                   "mode": {
                                     "enum": [
@@ -148443,10 +148430,9 @@
                                         }
                                       },
                                       "required": [
-                                        "attribute",
-                                        "locale",
-                                        "channel"
-                                      ]
+                                        "attribute"
+                                      ],
+                                      "description": "As on a rule: without a locale or channel, the one written is copied from"
                                     },
                                     "mode": {
                                       "enum": [
@@ -152633,10 +152619,9 @@
                                         }
                                       },
                                       "required": [
-                                        "attribute",
-                                        "locale",
-                                        "channel"
-                                      ]
+                                        "attribute"
+                                      ],
+                                      "description": "As on a rule: without a locale or channel, the one written is copied from"
                                     },
                                     "mode": {
                                       "enum": [
