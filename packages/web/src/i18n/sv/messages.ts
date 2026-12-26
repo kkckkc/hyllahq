@@ -23,6 +23,7 @@ import { glossary } from './glossary';
 import { home } from './home';
 import { readiness } from './readiness';
 import { conflicts } from './conflicts';
+import { conditions } from './conditions';
 import { criteria } from './criteria';
 import { dev } from './dev';
 import { entities } from './entities';
@@ -79,6 +80,7 @@ export const sv = {
   home,
   readiness,
   conflicts,
+  conditions,
   criteria,
   dev,
   entities,

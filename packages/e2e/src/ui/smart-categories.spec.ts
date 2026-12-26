@@ -1,15 +1,18 @@
 import { expect, type Locator, test } from '@playwright/test';
 
-/** Adds a rule to the editor from its menu, and gives its row. */
-const addRule = async (dialog: Locator, condition: string) => {
-  await dialog.getByRole('button', { name: 'Add rule' }).click();
-  await dialog.page().getByRole('menuitem', { name: condition, exact: true }).click();
-  // While it fades out, its entries could be taken for those of a menu opened next
-  await expect(dialog.page().getByRole('menu')).toBeHidden();
-  const row = dialog.getByRole('group', { name: /^Rule \d+:/ }).last();
-  await expect(row).toHaveAccessibleName(new RegExp(`: ${condition.replace(/[()]/g, '.')}$`));
+/** Adds a condition to the editor, says what it is about, and gives its row. */
+const addCondition = async (dialog: Locator, field: string) => {
+  await dialog.getByRole('button', { name: 'Add condition' }).click();
+  const row = dialog.getByRole('group', { name: /^Condition \d+/ }).last();
+  await expect(row).toHaveAccessibleName(/^Condition \d+$/);
+  await expect(row.getByLabel('Field')).toBeFocused();
+  await row.getByLabel('Field').selectOption({ label: field });
+  await expect(row).toHaveAccessibleName(new RegExp(`: ${field.replace(/[()]/g, '.')}$`));
   return row;
 };
+
+/** The select of what must match, which follows the one of the field. */
+const matchSelect = (row: Locator) => row.getByRole('combobox').nth(1);
 
 // Creates its own records and category, so the seeded ones stay as they are
 test('pins, excludes and restores products on a smart category', async ({ page }) => {
@@ -122,18 +125,17 @@ test('edits completeness, channel, translation and signal criteria', async ({ pa
   };
   const dialog = await open();
   const row = (within: Locator, condition: string) =>
-    within.getByRole('group', { name: new RegExp(`^Rule \\d+: ${condition}$`) });
-  const range = await addRule(dialog, 'In the range of channel');
-  await expect(range.getByRole('combobox')).toBeFocused();
-  await range.getByRole('combobox').selectOption('web');
-  const complete = await addRule(dialog, 'Completeness for');
-  await complete.getByRole('combobox').selectOption('web|en');
+    within.getByRole('group', { name: new RegExp(`^Condition \\d+: ${condition}$`) });
+  const range = await addCondition(dialog, 'In the range of channel');
+  await matchSelect(range).selectOption('web');
+  const complete = await addCondition(dialog, 'Completeness for');
+  await matchSelect(complete).selectOption('web|en');
   await expect(complete.getByText('Does not count yet')).toBeVisible();
   await complete.getByLabel('Incomplete only').check();
   await complete.getByLabel('Complete to at least, in percent').fill('20');
-  await (await addRule(dialog, 'Translation')).getByRole('combobox').selectOption('sv-SE');
-  const signal = await addRule(dialog, 'Signals of channel');
-  await signal.getByRole('combobox').selectOption('web');
+  await matchSelect(await addCondition(dialog, 'Translation')).selectOption('sv-SE');
+  const signal = await addCondition(dialog, 'Signals of channel');
+  await matchSelect(signal).selectOption('web');
   await signal.getByLabel('Signal', { exact: true }).selectOption('return_rate');
   await signal.getByLabel('Return rate At least').fill('5');
   await signal.getByLabel('Return rate At least').blur();
@@ -153,11 +155,11 @@ test('edits completeness, channel, translation and signal criteria', async ({ pa
   await expect(dialog).toBeHidden();
 
   const again = await open();
-  await expect(row(again, 'In the range of channel').getByRole('combobox')).toHaveValue('web');
-  await expect(row(again, 'Completeness for').getByRole('combobox')).toHaveValue('web|en');
+  await expect(matchSelect(row(again, 'In the range of channel'))).toHaveValue('web');
+  await expect(matchSelect(row(again, 'Completeness for'))).toHaveValue('web|en');
   await expect(again.getByLabel('Incomplete only')).toBeChecked();
   await expect(again.getByLabel('Complete to at least, in percent')).toHaveValue('20');
-  await expect(row(again, 'Translation').getByRole('combobox')).toHaveValue('sv-SE');
+  await expect(matchSelect(row(again, 'Translation'))).toHaveValue('sv-SE');
   await expect(again.getByLabel('Return rate At least')).toHaveValue('5');
   await expect(again.getByLabel('Locale of the signal')).toHaveValue('');
 
@@ -165,14 +167,14 @@ test('edits completeness, channel, translation and signal criteria', async ({ pa
   await again.getByLabel('Suppressed').check();
   await expect(again.getByText(/Listing status: Suppressed/)).toBeVisible();
 
-  // Removing the rule takes away all that is about its signals
-  await again.getByRole('button', { name: /^Remove rule \d+: Signals of channel$/ }).click();
-  await expect(again.getByRole('button', { name: 'Add rule' })).toBeFocused();
+  // Removing the condition takes away all that is about its signals
+  await again.getByRole('button', { name: /^Remove condition \d+: Signals of channel$/ }).click();
+  await expect(again.getByRole('button', { name: 'Add condition' })).toBeFocused();
   await expect(again.getByLabel('Signal', { exact: true })).toBeHidden();
   await expect(again.getByText(/Listing status/)).toBeHidden();
 });
 
-test('matches all or any of the rules, for product models or variants', async ({ page }) => {
+test('matches all or any of the conditions, for product models or variants', async ({ page }) => {
   const unique = Date.now();
   const base = '/api/workspaces/default';
   const tree = `any_${unique}`;
@@ -206,22 +208,25 @@ test('matches all or any of the rules, for product models or variants', async ({
   const now = dialog.getByRole('region', { name: 'Matching products' });
   const total = (number: number) =>
     expect(now.getByText(String(number), { exact: true }).first()).toBeVisible();
-  const match = dialog.getByLabel('How many rules must match');
+  const match = dialog.getByLabel('How many conditions must match');
 
-  const first = await addRule(dialog, 'Status');
+  const first = await addCondition(dialog, 'Status');
   await expect(first).toContainText('Does not count yet');
-  await first.getByRole('combobox').selectOption('draft');
+  await matchSelect(first).selectOption('draft');
   const drafts = await count({ status: 'draft' });
   await expect(first).toContainText(`Matches ${drafts} alone`);
 
   // Where all must match a condition is offered once, and again where any may
-  await dialog.getByRole('button', { name: 'Add rule' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Translation', exact: true })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Status', exact: true })).toBeHidden();
-  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Add condition' }).click();
+  const empty = dialog.getByRole('group', { name: 'Condition 2', exact: true });
+  const offered = (label: string) =>
+    empty.getByLabel('Field').getByRole('option', { name: label, exact: true });
+  await expect(offered('Translation')).toHaveCount(1);
+  await expect(offered('Status')).toHaveCount(0);
+  await empty.getByRole('button', { name: 'Remove condition 2' }).click();
   await match.selectOption('any');
-  const second = await addRule(dialog, 'Status');
-  await second.getByRole('combobox').selectOption('active');
+  const second = await addCondition(dialog, 'Status');
+  await matchSelect(second).selectOption('active');
   const active = await count({ status: 'active' });
   await expect(second).toContainText(`Matches ${active} alone`);
   await total(drafts + active);
@@ -246,10 +251,10 @@ test('matches all or any of the rules, for product models or variants', async ({
   await page.getByRole('menuitem', { name: 'Edit criteria' }).click();
   const edit = page.getByRole('dialog', { name: `Criteria of ${label}` });
   await expect(edit.getByLabel('What is included')).toHaveValue('variants');
-  await expect(edit.getByLabel('How many rules must match')).toHaveValue('any');
-  await expect(edit.getByRole('group', { name: /^Rule/ })).toHaveCount(2);
-  await edit.getByRole('button', { name: 'Remove rule 1: Status' }).click();
-  await edit.getByLabel('How many rules must match').selectOption('all');
+  await expect(edit.getByLabel('How many conditions must match')).toHaveValue('any');
+  await expect(edit.getByRole('group', { name: /^Condition/ })).toHaveCount(2);
+  await edit.getByRole('button', { name: 'Remove condition 1: Status' }).click();
+  await edit.getByLabel('How many conditions must match').selectOption('all');
   await edit.getByLabel('What is included').selectOption('records');
   const matching = edit.getByRole('region', { name: 'Matching products' });
   await expect(matching.getByText(String(active), { exact: true }).first()).toBeVisible();
@@ -290,9 +295,9 @@ test('creates a smart category in a dialog that shows what it would hold', async
   await expect(dialog.getByText(/records? match(es)? now/)).toBeVisible();
 
   // The preview tells the matches apart, and says that drafts are not released yet
-  const rules = dialog.getByRole('region', { name: 'Rules' });
+  const rules = dialog.getByRole('region', { name: 'Conditions' });
   await rules.getByLabel('Record type').selectOption(entityTypeId!);
-  const text = await addRule(rules, 'Contains text (at least 3 characters)');
+  const text = await addCondition(rules, 'Contains text (at least 3 characters)');
   await text.getByRole('textbox').fill(name);
   const preview = dialog.getByRole('region', { name: 'Matching products' });
   const records = preview.getByRole('region', { name: 'Matching records' });
@@ -303,7 +308,7 @@ test('creates a smart category in a dialog that shows what it would hold', async
   await expect(preview.getByRole('list', { name: 'Status' })).toHaveText(/^Draft 1$/);
   await expect(preview.getByText(/^Matches on:/)).toContainText(name);
   await expect(preview.getByText(/^1 is a draft\./)).toBeVisible();
-  await (await addRule(rules, 'Status')).getByRole('combobox').selectOption('active');
+  await matchSelect(await addCondition(rules, 'Status')).selectOption('active');
   await expect(preview.getByText(/^1 is a draft\./)).toBeHidden();
   await expect(records).toBeHidden();
 
@@ -333,7 +338,7 @@ test('creates one category after another, and a child that it opens', async ({ p
   const name = dialog.getByLabel('Name', { exact: true });
   const sidebar = page.getByRole('navigation', { name: 'Categories' });
 
-  // The rules are cleared as well
+  // The conditions are cleared as well
   await name.fill('First');
   await dialog.getByRole('radio', { name: /Smart/ }).click();
   await dialog.getByRole('button', { name: 'Create smart category' }).click();
@@ -382,7 +387,7 @@ test('changes a category in dialogs that open in their first field', async ({ pa
   await rename.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(rename).toBeHidden();
 
-  // The rules and what they match come and go with the kind of the category
+  // The conditions and what they match come and go with the kind of the category
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Make smart' }).click();
   const criteria = page.getByRole('dialog', { name: `Criteria of ${label}` });
@@ -391,13 +396,15 @@ test('changes a category in dialogs that open in their first field', async ({ pa
   await expect(manual).toBeFocused();
   await expect(criteria.getByText(/^A manual category holds only/)).toBeVisible();
   await criteria.getByRole('radio', { name: /Smart/ }).click();
-  await expect(criteria.getByRole('region', { name: 'Rules' })).toBeVisible();
+  await expect(criteria.getByRole('region', { name: 'Conditions' })).toBeVisible();
   await expect(criteria.getByText(/records? match(es)? now/)).toBeVisible();
   await manual.click();
-  await expect(criteria.getByRole('region', { name: 'Rules' })).toBeHidden();
+  await expect(criteria.getByRole('region', { name: 'Conditions' })).toBeHidden();
 });
 
-test('starts the rules from the record list, and sets exceptions up front', async ({ page }) => {
+test('starts the conditions from the record list, and sets exceptions up front', async ({
+  page
+}) => {
   const unique = Date.now();
   const base = '/api/workspaces/default';
   const tree = `copied_${unique}`;
@@ -445,7 +452,7 @@ test('starts the rules from the record list, and sets exceptions up front', asyn
   await dialog.getByLabel('Name', { exact: true }).fill(label);
   await dialog.getByRole('button', { name: copyName }).click();
   await expect(dialog.getByText('Copied from the list of Product.')).toBeVisible();
-  const rules = dialog.getByRole('region', { name: 'Rules' });
+  const rules = dialog.getByRole('region', { name: 'Conditions' });
   await expect(rules.getByRole('textbox')).toHaveValue(`Jacket ${unique}`);
   const preview = dialog.getByRole('region', { name: 'Matching products' });
   await expect(preview.getByText('records match now')).toBeVisible();
@@ -465,7 +472,7 @@ test('starts the rules from the record list, and sets exceptions up front', asyn
     exceptions.getByRole('list', { name: 'Always include' }).getByRole('listitem')
   ).toHaveCount(1);
   await expect(
-    preview.getByText('2 match the rules · 1 added by exception · 1 kept out')
+    preview.getByText('2 match the conditions · 1 added by exception · 1 kept out')
   ).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Create smart category' }).click();

@@ -24,12 +24,12 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
+import { CriteriaSummary } from '../criteria/CriteriaSummary';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { ConditionSummary } from './ConditionSummary';
 import { rulesQuery } from './ruleQueries';
 import styles from './RulesPage.module.css';
 
@@ -105,7 +105,15 @@ export const RulesPage = () => {
                     <code className={styles.code}>{rule.code}</code>
                   </span>
                   {rule.conditions.length > 0 && (
-                    <ConditionSummary rule={rule} attributes={attributes.data ?? []} />
+                    <span className={styles.conditions}>
+                      <CriteriaSummary
+                        criteria={{
+                          entity_type_id: rule.entity_type_id,
+                          conditions: rule.conditions
+                        }}
+                        withType={false}
+                      />
+                    </span>
                   )}
                   {rule.problem && <span className={styles.problem}>{rule.problem}</span>}
                 </TableCell>

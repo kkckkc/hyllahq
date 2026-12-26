@@ -11,7 +11,8 @@ const names = {
   channel: (code: string) => `channel ${code}`,
   locale: (code: string) => `locale ${code}`,
   value: (_id: string, value: string) => value,
-  bound: (_id: string, bound: string) => `${bound} kg`
+  bound: (_id: string, bound: string) => `${bound} kg`,
+  stored: (_id: string, value: unknown) => `stored ${String(value)}`
 };
 
 describe('criteriaWords', () => {
@@ -150,5 +151,26 @@ describe('attribute criteria', () => {
     expect(words).toHaveLength(3);
     expect(words[1]).toContain('red, blue');
     expect(words[2]).toContain('2 kg');
+  });
+
+  it('reads the conditions of a rule, after what else is asked', () => {
+    const words = criteriaWords(
+      {
+        entity_type_id: 'p',
+        family_ids: ['a'],
+        conditions: [
+          { operator: 'equals', attribute_id: 'vat', value: 25 },
+          { operator: 'is_empty', attribute_id: 'brand' },
+          { operator: 'is_not_empty', attribute_id: 'color' }
+        ]
+      },
+      names
+    );
+    expect(words.slice(1)).toEqual([
+      'in family family a',
+      'attribute vat equals stored 25',
+      'attribute brand is empty',
+      'attribute color is not empty'
+    ]);
   });
 });

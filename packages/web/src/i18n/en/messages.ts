@@ -6,6 +6,7 @@ import { components } from './components';
 import { ai } from './ai';
 import { account } from './account';
 import { passwordRules } from './passwordRules';
+import { conditions } from './conditions';
 import { criteria } from './criteria';
 import { permissions } from './permissions';
 import { types } from './types';
@@ -105,6 +106,7 @@ export const en = {
   workspaces,
   types,
   permissions,
+  conditions,
   criteria,
   passwordRules
 };

@@ -16,20 +16,6 @@ export const rules: Translation<typeof en.rules> = {
   updatedInBackground: 'Befintliga poster uppdateras i bakgrunden när du sparar.',
   entityType: 'Entitetstyp',
   families: 'Familjer (ingen vald betyder alla)',
-  conditions: 'Villkor',
-  conditionsHint:
-    'Regeln gäller bara där alla villkor är uppfyllda. En post som slutar matcha förlorar regelns värde.',
-  addCondition: 'Lägg till villkor',
-  conditionAttribute: 'Attribut i villkoret',
-  conditionOperator: 'Test',
-  conditionValue: 'Värde att matcha',
-  operatorEquals: 'Är lika med',
-  operatorIsEmpty: 'Är tomt',
-  operatorIsNotEmpty: 'Är inte tomt',
-  removeCondition: 'Ta bort villkor {{number}}',
-  summaryEquals: '{{attribute}} är {{value}}',
-  summaryIsEmpty: '{{attribute}} är tomt',
-  summaryIsNotEmpty: '{{attribute}} är inte tomt',
   previewTruncated: 'Bara de första {{count}} posterna genomsöktes efter träffar.',
   action: 'Vad den gör',
   kindDefault: 'Sätt ett standardvärde',
@@ -72,5 +58,9 @@ export const rules: Translation<typeof en.rules> = {
   on: 'På',
   off: 'Av',
   deleteWarning: 'De värden som regeln skrivit tas bort från alla poster.',
-  sourceRule: 'Regel: {{name}}'
+  sourceRule: 'Regel: {{name}}',
+  conditionsJudged:
+    'Varje post bedöms för sig, även varianter, efter värdet den har eller ärver för språket och kanalen som skrivs. Alla villkor måste vara uppfyllda, och en post som slutar matcha förlorar regelns värde.',
+  conditionsNone: 'Inga villkor än: regeln gäller alla poster av typen.',
+  conditionUnfinished: 'Fyll i för att spara regeln'
 };

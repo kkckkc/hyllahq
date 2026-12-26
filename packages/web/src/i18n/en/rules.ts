@@ -13,20 +13,6 @@ export const rules = {
   updatedInBackground: 'Records that exist are updated in the background when you save.',
   entityType: 'Entity type',
   families: 'Families (none chosen means all)',
-  conditions: 'Conditions',
-  conditionsHint:
-    'The rule applies only where all conditions hold. A record that stops matching loses the value of the rule.',
-  addCondition: 'Add condition',
-  conditionAttribute: 'Condition attribute',
-  conditionOperator: 'Test',
-  conditionValue: 'Value to match',
-  operatorEquals: 'Equals',
-  operatorIsEmpty: 'Is empty',
-  operatorIsNotEmpty: 'Is not empty',
-  removeCondition: 'Remove condition {{number}}',
-  summaryEquals: '{{attribute}} equals {{value}}',
-  summaryIsEmpty: '{{attribute}} is empty',
-  summaryIsNotEmpty: '{{attribute}} is not empty',
   previewTruncated: 'Only the first {{count}} records were searched for matches.',
   action: 'What it does',
   kindDefault: 'Set a default value',
@@ -70,5 +56,9 @@ export const rules = {
   on: 'On',
   off: 'Off',
   deleteWarning: 'The values the rule wrote are removed from all records.',
-  sourceRule: 'Rule: {{name}}'
+  sourceRule: 'Rule: {{name}}',
+  conditionsJudged:
+    'Each record is judged on its own, variants included, by the value it has or inherits in the language and channel written. All conditions must hold, and a record that stops matching loses the value of the rule.',
+  conditionsNone: 'No conditions yet: the rule applies to every record of the type.',
+  conditionUnfinished: 'Fill in to save the rule'
 };

@@ -78,9 +78,19 @@ test('limits a rule to records that meet a condition', async ({ page }) => {
     await form.getByRole('button', { name: 'Add condition' }).click();
     // A condition that is not filled in keeps the rule from being saved
     await expect(form.getByRole('button', { name: 'Create rule' })).toBeDisabled();
-    await form.getByRole('combobox', { name: 'Condition attribute' }).click();
-    await page.getByRole('option', { name: 'VAT rate (%)', exact: true }).click();
-    await form.getByLabel('Value to match').fill('99');
+    // Being empty needs no value; what a condition is about can be changed, which keeps its test
+    const condition = form.getByRole('group', { name: /^Condition 1/ });
+    await condition.getByLabel('Field').selectOption({ label: 'Brand' });
+    await expect(condition).toHaveAccessibleName('Condition 1: Brand');
+    await expect(condition.getByText('Fill in to save the rule')).toBeVisible();
+    await condition.getByLabel('Test').selectOption('Is empty');
+    await expect(condition.getByLabel('Value to match')).toHaveCount(0);
+    await expect(form.getByRole('button', { name: 'Create rule' })).toBeEnabled();
+    await condition.getByLabel('Field').selectOption({ label: 'VAT rate (%)' });
+    await expect(condition.getByLabel('Test')).toHaveValue('is_empty');
+    await condition.getByLabel('Test').selectOption('Equals');
+    await expect(form.getByRole('button', { name: 'Create rule' })).toBeDisabled();
+    await condition.getByLabel('Value to match').fill('99');
     await form.getByRole('button', { name: 'Try on records' }).click();
     await expect(form.getByText('There are no records the rule applies to.')).toBeVisible();
     await form.getByRole('button', { name: 'Create rule' }).click();
@@ -91,7 +101,7 @@ test('limits a rule to records that meet a condition', async ({ page }) => {
     await expect(page).toHaveURL(new RegExp(`/rules/${code}/edit$`));
     await expect(form.getByLabel('Code', { exact: true })).not.toBeEditable();
     await expect(form.getByLabel('Value to match')).toHaveValue('99');
-    await form.getByRole('button', { name: 'Remove condition 1' }).click();
+    await form.getByRole('button', { name: 'Remove condition 1: VAT rate (%)' }).click();
     await expect(form.getByLabel('Value to match')).toHaveCount(0);
     await form.getByRole('switch', { name: 'Enabled' }).uncheck();
     await form.getByRole('button', { name: 'Save' }).click();

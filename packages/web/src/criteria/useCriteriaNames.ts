@@ -1,5 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { attributesQuery } from '../attributes/attributeQueries';
+import { formatStoredValue, referencedIds } from '../attributeTypes/formatStoredValue';
+import { useRecordNames } from '../attributeTypes/useRecordNames';
 import { entityFacetQuery } from '../catalog/entitySearchQueries';
 import { facetLabel, measureOf } from '../catalog/FacetPanel';
 import { fromBaseAmount } from '../catalog/facetFilters';
@@ -14,7 +16,13 @@ import type { Criteria, CriteriaNames } from './criteriaWords';
 /** How the ids and codes in the criteria read, once what they name is loaded. */
 export const useCriteriaNames = (criteria: Criteria): CriteriaNames => {
   const workspace = useWorkspaceId();
-  const { entity_type_id: entityTypeId, applies_to, any_of = [], ...filter } = criteria;
+  const {
+    entity_type_id: entityTypeId,
+    applies_to,
+    any_of = [],
+    conditions = [],
+    ...filter
+  } = criteria;
   const types = useQuery(entityTypesQuery(workspace)).data ?? [];
   const families =
     useQuery({ ...familiesQuery(workspace, entityTypeId), enabled: entityTypeId !== '' }).data ??
@@ -43,6 +51,16 @@ export const useCriteriaNames = (criteria: Criteria): CriteriaNames => {
     )
   });
   const attributeOf = (id: string) => attributes.find(attribute => attribute.id === id);
+  const referred = conditions.map(condition =>
+    referencedIds(
+      condition.operator === 'equals' ? condition.value : undefined,
+      attributeOf(condition.attribute_id)
+    )
+  );
+  const resolve = useRecordNames(workspace, {
+    entity: referred.flatMap(found => found.entity),
+    asset: referred.flatMap(found => found.asset)
+  });
   const labelOf = (list: readonly { code: string; label: string }[]) => (code: string) =>
     list.find(one => one.code === code)?.label ?? code;
 
@@ -60,6 +78,7 @@ export const useCriteriaNames = (criteria: Criteria): CriteriaNames => {
       const attribute = attributeOf(id);
       return title ?? (attribute ? facetLabel(attribute, value) : value);
     },
+    stored: (id, value) => formatStoredValue(value, attributeOf(id), resolve),
     bound: (id, bound) => {
       const attribute = attributeOf(id);
       const measure = attribute && measureOf(attribute);
