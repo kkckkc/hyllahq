@@ -22,18 +22,18 @@ test('defines a default in the app, which new records get and name as its source
   const code = `e2e_brand_${Date.now()}`;
   try {
     await page.goto('/default/rules');
-    await page.getByRole('button', { name: 'Add rule' }).click();
-    const dialog = page.getByRole('dialog', { name: 'New rule' });
-    await dialog.getByLabel('Name', { exact: true }).fill('House brand');
-    await dialog.getByLabel('Code', { exact: true }).fill(code);
-    await dialog.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('button', { name: 'New rule' }).click();
+    const form = page.getByRole('main');
+    await form.getByLabel('Name', { exact: true }).fill('House brand');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
     await page.getByRole('option', { name: 'Product', exact: true }).click();
     // They load for the chosen type and move the fields below, so they are waited for
-    await expect(dialog.getByRole('group', { name: /^Families/ })).toBeVisible();
-    await dialog.getByRole('combobox', { name: 'Attribute to write' }).click();
+    await expect(form.getByRole('group', { name: /^Families/ })).toBeVisible();
+    await form.getByRole('combobox', { name: 'Attribute to write' }).click();
     await page.getByRole('option', { name: 'Brand', exact: true }).click();
-    await dialog.getByLabel('Default value').fill('Nordkap');
-    await dialog.getByRole('button', { name: 'Save' }).click();
+    await form.getByLabel('Default value').fill('Nordkap');
+    await form.getByRole('button', { name: 'Create rule' }).click();
     await expect(page.getByRole('row', { name: new RegExp(`House brand.*${code}`) })).toBeVisible();
 
     await page
@@ -64,33 +64,45 @@ test('limits a rule to records that meet a condition', async ({ page }) => {
   const code = `e2e_condition_${Date.now()}`;
   try {
     await page.goto('/default/rules');
-    await page.getByRole('button', { name: 'Add rule' }).click();
-    const dialog = page.getByRole('dialog', { name: 'New rule' });
-    await dialog.getByLabel('Name', { exact: true }).fill('No brand yet');
-    await dialog.getByLabel('Code', { exact: true }).fill(code);
-    await dialog.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('button', { name: 'New rule' }).click();
+    const form = page.getByRole('main');
+    await form.getByLabel('Name', { exact: true }).fill('No brand yet');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
     await page.getByRole('option', { name: 'Product', exact: true }).click();
-    await expect(dialog.getByRole('group', { name: /^Families/ })).toBeVisible();
-    await dialog.getByRole('combobox', { name: 'Attribute to write' }).click();
+    await expect(form.getByRole('group', { name: /^Families/ })).toBeVisible();
+    await form.getByRole('combobox', { name: 'Attribute to write' }).click();
     await page.getByRole('option', { name: 'Brand', exact: true }).click();
-    await dialog.getByLabel('Default value').fill('Nordkap');
+    await form.getByLabel('Default value').fill('Nordkap');
 
-    await dialog.getByRole('button', { name: 'Add condition' }).click();
+    await form.getByRole('button', { name: 'Add condition' }).click();
     // A condition that is not filled in keeps the rule from being saved
-    await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
-    await dialog.getByRole('combobox', { name: 'Condition attribute' }).click();
+    await expect(form.getByRole('button', { name: 'Create rule' })).toBeDisabled();
+    await form.getByRole('combobox', { name: 'Condition attribute' }).click();
     await page.getByRole('option', { name: 'VAT rate (%)', exact: true }).click();
-    await dialog.getByLabel('Value to match').fill('99');
-    await dialog.getByRole('button', { name: 'Try on records' }).click();
-    await expect(dialog.getByText('There are no records the rule applies to.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Save' }).click();
+    await form.getByLabel('Value to match').fill('99');
+    await form.getByRole('button', { name: 'Try on records' }).click();
+    await expect(form.getByText('There are no records the rule applies to.')).toBeVisible();
+    await form.getByRole('button', { name: 'Create rule' }).click();
     await expect(page.getByRole('row', { name: /No brand yet.*equals 99/ })).toBeVisible();
 
-    await page.getByRole('row', { name: new RegExp(code) }).click();
-    const editing = page.getByRole('dialog', { name: 'No brand yet' });
-    await expect(editing.getByLabel('Value to match')).toHaveValue('99');
-    await editing.getByRole('button', { name: 'Remove condition 1' }).click();
-    await expect(editing.getByLabel('Value to match')).toHaveCount(0);
+    const row = page.getByRole('row', { name: new RegExp(code) });
+    await row.getByRole('link', { name: 'No brand yet' }).click();
+    await expect(page).toHaveURL(new RegExp(`/rules/${code}/edit$`));
+    await expect(form.getByLabel('Code', { exact: true })).not.toBeEditable();
+    await expect(form.getByLabel('Value to match')).toHaveValue('99');
+    await form.getByRole('button', { name: 'Remove condition 1' }).click();
+    await expect(form.getByLabel('Value to match')).toHaveCount(0);
+    await form.getByRole('switch', { name: 'Enabled' }).uncheck();
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(page).toHaveURL(/\/rules$/);
+    await expect(row).toContainText('Off');
+    await expect(row).not.toContainText('equals 99');
+
+    await row.getByRole('button', { name: 'Actions for No brand yet' }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(row).toHaveCount(0);
   } finally {
     await deleteRules(page, code);
   }
@@ -99,20 +111,20 @@ test('limits a rule to records that meet a condition', async ({ page }) => {
 // Not saved, so that the prices of other tests are left alone
 test('tries a calculated price in the currency chosen on the rule', async ({ page }) => {
   await page.goto('/default/rules');
-  await page.getByRole('button', { name: 'Add rule' }).click();
-  const dialog = page.getByRole('dialog', { name: 'New rule' });
-  await dialog.getByLabel('Name', { exact: true }).fill('Calculated price');
-  await dialog.getByLabel('Code', { exact: true }).fill('e2e_price');
-  await dialog.getByRole('combobox', { name: 'Entity type' }).click();
+  await page.getByRole('button', { name: 'New rule' }).click();
+  const form = page.getByRole('main');
+  await form.getByLabel('Name', { exact: true }).fill('Calculated price');
+  await form.getByLabel('Code', { exact: true }).fill('e2e_price');
+  await form.getByRole('combobox', { name: 'Entity type' }).click();
   await page.getByRole('option', { name: 'Product', exact: true }).click();
-  await expect(dialog.getByRole('group', { name: /^Families/ })).toBeVisible();
-  await dialog.getByRole('combobox', { name: 'What it does' }).click();
+  await expect(form.getByRole('group', { name: /^Families/ })).toBeVisible();
+  await form.getByRole('combobox', { name: 'Action' }).click();
   await page.getByRole('option', { name: 'Calculate a number or price' }).click();
 
   // The currencies the attribute accepts are offered, with the first one chosen
-  await dialog.getByRole('combobox', { name: 'Attribute to write' }).click();
+  await form.getByRole('combobox', { name: 'Attribute to write' }).click();
   await page.getByRole('option', { name: 'List price', exact: true }).click();
-  const currency = dialog.getByRole('combobox', { name: 'Currency to write' });
+  const currency = form.getByRole('combobox', { name: 'Currency to write' });
   await expect(currency).toHaveText('EUR');
   await currency.click();
   await expect(page.getByRole('option')).toHaveText(['EUR', 'SEK', 'USD']);
@@ -120,11 +132,11 @@ test('tries a calculated price in the currency chosen on the rule', async ({ pag
   await expect(currency).toHaveText('SEK');
 
   // An attribute that accepts any currency lets it be typed
-  await dialog.getByRole('combobox', { name: 'Attribute to write' }).click();
+  await form.getByRole('combobox', { name: 'Attribute to write' }).click();
   await page.getByRole('option', { name: 'Cost price', exact: true }).click();
-  await dialog.getByLabel('Formula').fill('9.99 * 1.25');
-  await expect(dialog.getByRole('button', { name: 'Try on records' })).toBeDisabled();
-  await dialog.getByLabel('Currency to write').fill('eur');
-  await dialog.getByRole('button', { name: 'Try on records' }).click();
-  await expect(dialog.getByRole('row', { name: /Cost price.*12\.49 EUR/ }).first()).toBeVisible();
+  await form.getByLabel('Formula').fill('9.99 * 1.25');
+  await expect(form.getByRole('button', { name: 'Try on records' })).toBeDisabled();
+  await form.getByLabel('Currency to write').fill('eur');
+  await form.getByRole('button', { name: 'Try on records' }).click();
+  await expect(form.getByRole('row', { name: /Cost price.*12\.49 EUR/ }).first()).toBeVisible();
 });

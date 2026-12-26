@@ -20,6 +20,7 @@ import { CategoryPage } from './categories/CategoryPage';
 import { CategoryTreePage } from './categories/CategoryTreePage';
 import { LocalesPage } from './locales/LocalesPage';
 import { GlossaryPage } from './glossary/GlossaryPage';
+import { RuleEditorPage } from './rules/RuleEditorPage';
 import { RulesPage } from './rules/RulesPage';
 import { MembersPage } from './members/MembersPage';
 import { PortalRequestPage } from './supplierPortal/PortalRequestPage';
@@ -564,6 +565,20 @@ const rulesRoute = createRoute({
   component: RulesPage
 });
 
+const newRuleRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => workspaceRoute,
+  path: 'rules/new',
+  component: () => <RuleEditorPage />
+});
+
+const editRuleRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => workspaceRoute,
+  path: 'rules/$code/edit',
+  component: () => <RuleEditorPage code={editRuleRoute.useParams().code} />
+});
+
 const assetRolesRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'asset-roles',
@@ -1045,6 +1060,8 @@ export const router = createRouter({
         editRelationTypeRoute,
         assetRolesRoute,
         rulesRoute,
+        newRuleRoute,
+        editRuleRoute,
         assetsRoute,
         inboxRoute,
         savedViewRoute,

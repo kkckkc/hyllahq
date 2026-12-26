@@ -10,8 +10,23 @@
 }
 
 .code {
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-hint);
+}
+
+.name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.link {
   color: var(--color-foreground-strong);
-  font-family: var(--font-mono, ui-monospace, monospace);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
 }
 
 .clickable {

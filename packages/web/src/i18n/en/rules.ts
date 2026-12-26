@@ -1,12 +1,16 @@
 export const rules = {
   title: 'Rules',
   subtitle: 'Set defaults, and copy and derive values as records change.',
-  addRule: 'Add rule',
   newRule: 'New rule',
+  new: 'New',
+  edit: 'Edit {{name}}',
+  createRule: 'Create rule',
+  appliesTo: 'Applies to',
+  kind: 'Action',
+  doesNotExist: 'This rule does not exist.',
+  backToRules: 'Back to rules',
   none: 'No rules yet.',
-  dialogDescription: 'Records that exist are updated in the background when you save.',
-  codeHint:
-    'Lower case letters, digits and _. Values are marked as written by rule:code. It cannot be changed.',
+  updatedInBackground: 'Records that exist are updated in the background when you save.',
   entityType: 'Entity type',
   families: 'Families (none chosen means all)',
   conditions: 'Conditions',
@@ -65,7 +69,6 @@ export const rules = {
   status: 'Status',
   on: 'On',
   off: 'Off',
-  delete: 'Delete {{name}}',
   deleteWarning: 'The values the rule wrote are removed from all records.',
   sourceRule: 'Rule: {{name}}'
 };

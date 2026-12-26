@@ -22,7 +22,6 @@ export type ConditionDraft = {
 
 export type RuleDraft = {
   name: string;
-  code: string;
   entityTypeId: string;
   familyIds: string[];
   conditions: ConditionDraft[];
@@ -45,7 +44,6 @@ export type RuleDraft = {
 
 export const emptyDraft: RuleDraft = {
   name: '',
-  code: '',
   entityTypeId: '',
   familyIds: [],
   conditions: [],
@@ -108,7 +106,6 @@ export const draftOf = (rule: Rule, attributes: readonly Attribute[]): RuleDraft
   const draft: RuleDraft = {
     ...emptyDraft,
     name: rule.name,
-    code: rule.code,
     entityTypeId: rule.entity_type_id,
     familyIds: rule.family_ids,
     conditions: rule.conditions.map((condition, key) => {
