@@ -265,6 +265,13 @@ describe('filters stored before there were conditions', () => {
       locale: 'en',
       selection: { entity_type_id: typeId, filter: {} }
     });
+    const writes = { attribute_id: name, locales: ['*'], channels: ['*'] };
+    const action = { kind: 'default', value: 'x' };
+    const derived = await send('POST', `${base}/rules`, {
+      code: 'derived',
+      entity_type_id: typeId,
+      rule: { name: 'Rule', enabled: false, family_ids: [], target: writes, action }
+    });
     const raw = new Database((db as DatabaseAdapter & { serialize: () => Buffer }).serialize());
     await db.core.close();
 
@@ -286,6 +293,14 @@ describe('filters stored before there were conditions', () => {
       'resolved_criteria',
       { filter: limited, view_name: null, ...counts },
       release.id
+    );
+    const family_ids = ['family'];
+    const conditions = [{ operator: 'is_empty', attribute_id: name }];
+    set(
+      'derivation_rule',
+      'definition',
+      { family_ids, conditions, target: writes, action },
+      derived.id
     );
     const user = (raw.prepare('SELECT id FROM app_user').get() as { id: string }).id;
     const at = '2026-01-01T00:00:00.000Z';
@@ -312,7 +327,8 @@ describe('filters stored before there were conditions', () => {
       view: await db.savedViews.getView('default', view.id),
       category: await db.categories.getCategory('default', category.id),
       release: await send('GET', `${base}/channels/web/releases/${release.id}/criteria`),
-      publication: await db.workspacePublications.getPublication('publication')
+      publication: await db.workspacePublications.getPublication('publication'),
+      rule: await db.rules.getRule('default', derived.id)
     });
     // They read the same before they are rewritten
     const old = await read();
@@ -328,8 +344,16 @@ describe('filters stored before there were conditions', () => {
       byIds,
       { entity_type_id: typeId, record_filter: all(drafts) }
     ]);
+    expect(old.rule?.definition).toEqual({
+      record_filter: all(
+        { field: 'family', op: 'any_of', values: family_ids },
+        { field: 'attribute', op: 'is_empty', attribute_id: name }
+      ),
+      target: writes,
+      action
+    });
     // The two of the release are in one table
-    expect(await convertStoredFilters(db)).toBe(6);
+    expect(await convertStoredFilters(db)).toBe(7);
     expect(await convertStoredFilters(db)).toBe(0);
     expect(await read()).toEqual(old);
     await reconcileWorkspace(db, 'default');

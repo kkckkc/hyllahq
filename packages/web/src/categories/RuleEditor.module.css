@@ -11,6 +11,7 @@
 }
 
 .sentence select {
+  width: auto;
   max-width: 100%;
   padding: 0.375rem 0.5rem;
   border: var(--border-width) solid var(--color-border-subtle);

@@ -13,13 +13,14 @@ import {
   parseFormula,
   roundTo
 } from '@hyllahq/api-types/ruleFormula';
+import type { AttributeCondition, FamilyCondition } from '@hyllahq/api-types/recordFilter';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import type { Installed } from '../../plugins/extensions';
 import type { PluginRule } from '../../plugins/rules';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { plainText } from '../channels/channelTransform';
 import type { RuleDb } from './db/rulesDatabase';
-import { conditionHolds } from './ruleConditions';
+import { conditionHolds, familyHolds, filterHolds } from './ruleConditions';
 
 /** Where a value is, with `''` for one without a locale or channel. */
 export type Address = { attributeId: string; locale: string; channel: string };
@@ -34,12 +35,12 @@ export const addressKey = ({ attributeId, locale, channel }: Address) =>
 export type RuleUnit = {
   /** The rule writes as `rule:<code>` */
   code: string;
-  applies: (entity: { entity_type_id: string; family_id: string }) => boolean;
+  applies: (entity: { entity_type_id: string }) => boolean;
   target: Address;
   /** What the value and the conditions depend on; a change to one runs the rule */
   inputs: Address[];
-  /** Whether the record meets the conditions of the rule; left out for a rule without any */
-  matches?: (read: (address: Address) => unknown) => boolean;
+  /** Whether the record meets the filter of the rule; left out for a rule without conditions */
+  matches?: (read: (address: Address) => unknown, entity: { family_id: string }) => boolean;
   /**
    * Set for rules an administrator defines. Two may write one address when their conditions cannot
    * both hold, so what one wrote never stands in the way of the other.
@@ -131,6 +132,10 @@ const calculatedValue = (result: number, attribute: AttributeDb, currency: strin
   return roundTo(result, decimals ?? 0);
 };
 
+/** A condition, with the attribute it is about. */
+type Test =
+  FamilyCondition | { field: 'attribute'; condition: AttributeCondition; attribute: AttributeDb };
+
 const stored = (scope: string) => (scope === unscoped ? '' : scope);
 
 const escapeHtml = (text: string) =>
@@ -138,25 +143,29 @@ const escapeHtml = (text: string) =>
 
 /**
  * The units of a rule, one for each locale and channel of its target. None when it refers to an
- * attribute that is gone or archived, also in a condition: without it the rule would write more.
+ * attribute that is gone or archived, or to a family that is not among `families`, also in a
+ * condition: without it the rule would write more.
  */
 export const unitsOfRule = (
   rule: Pick<RuleDb, 'code' | 'entity_type_id' | 'definition'>,
-  attributes: readonly AttributeDb[]
+  attributes: readonly AttributeDb[],
+  families: ReadonlySet<string>
 ): RuleUnit[] => {
-  const { family_ids, conditions, target, action } = rule.definition;
+  const { record_filter, target, action } = rule.definition;
   const usable = attributes.filter(attribute => !attribute.archived);
   const targetAttribute = usable.find(attribute => attribute.id === target.attribute_id);
   if (!targetAttribute) return [];
-  const tests = conditions.flatMap(condition => {
+  const { match, conditions } = record_filter;
+  const tests = conditions.flatMap((condition): Test[] => {
+    if (condition.field === 'family') {
+      return condition.values.every(id => families.has(id)) ? [condition] : [];
+    }
     const attribute = usable.find(candidate => candidate.id === condition.attribute_id);
-    return attribute ? [{ condition, attribute }] : [];
+    return attribute ? [{ field: 'attribute', condition, attribute }] : [];
   });
   if (tests.length < conditions.length) return [];
 
-  const applies: RuleUnit['applies'] = entity =>
-    entity.entity_type_id === rule.entity_type_id &&
-    (family_ids.length === 0 || family_ids.includes(entity.family_id));
+  const applies: RuleUnit['applies'] = entity => entity.entity_type_id === rule.entity_type_id;
 
   /** Where an input is read for an address of the target */
   const inputAt = (address: Address, attribute: AttributeDb): Address => ({
@@ -171,16 +180,25 @@ export const unitsOfRule = (
     fillEmpty: boolean,
     compute: RuleUnit['compute']
   ): RuleUnit => {
-    const placed = tests.map(test => ({ ...test, address: inputAt(address, test.attribute) }));
-    const all = [...inputs, ...placed.map(test => test.address)];
+    const placed = tests.map(test =>
+      test.field === 'family' ? test : { ...test, address: inputAt(address, test.attribute) }
+    );
+    const all = [
+      ...inputs,
+      ...placed.flatMap(test => (test.field === 'family' ? [] : test.address))
+    ];
     return {
       code: rule.code,
       applies,
       target: address,
       inputs: [...new Map(all.map(input => [addressKey(input), input])).values()],
       ...(placed.length > 0 && {
-        matches: (read: (address: Address) => unknown) =>
-          placed.every(test => conditionHolds(test.condition, test.attribute, read(test.address)))
+        matches: (read, entity) =>
+          filterHolds(match, placed, test =>
+            test.field === 'family'
+              ? familyHolds(test, entity.family_id)
+              : conditionHolds(test.condition, test.attribute, read(test.address))
+          )
       }),
       exclusive: true,
       fillEmpty,

@@ -1,19 +1,34 @@
-import type { RuleAction, RuleCondition, RuleTarget } from '@hyllahq/api-types/rulesContract';
+import { fromOldRule } from '@hyllahq/api-types/ruleFilterConversion';
+import type {
+  OldRuleCondition,
+  RuleAction,
+  RuleFilter,
+  RuleTarget
+} from '@hyllahq/api-types/rulesContract';
 
 /** What a rule does and to which records of its entity type. Locales and channels use '*' for none. */
 export type RuleDefinition = {
-  family_ids: string[];
-  /** All must hold for the rule to write */
-  conditions: RuleCondition[];
+  /** Which records the rule writes to */
+  record_filter: RuleFilter;
   target: RuleTarget;
   action: RuleAction;
 };
 
-/** Reads a stored definition; those from before conditions (#565) have none. */
-export const parseDefinition = (text: string): RuleDefinition => ({
-  conditions: [],
-  ...(JSON.parse(text) as Omit<RuleDefinition, 'conditions'> & Partial<RuleDefinition>)
-});
+/** As it was stored before rules had a filter; those from before conditions (#565) have none. */
+export type OldRuleDefinition = Omit<RuleDefinition, 'record_filter'> & {
+  family_ids: string[];
+  conditions?: OldRuleCondition[];
+};
+
+/** Reads a stored definition in either form. */
+export const readRuleDefinition = (stored: RuleDefinition | OldRuleDefinition): RuleDefinition => {
+  if ('record_filter' in stored) return stored;
+  const { family_ids, conditions, ...rest } = stored;
+  return { record_filter: fromOldRule({ family_ids, conditions }), ...rest };
+};
+
+export const parseDefinition = (text: string) =>
+  readRuleDefinition(JSON.parse(text) as RuleDefinition | OldRuleDefinition);
 
 export type RuleDb = {
   id: string;

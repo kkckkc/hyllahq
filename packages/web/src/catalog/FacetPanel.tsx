@@ -335,6 +335,12 @@ const Categories = ({
   );
 };
 
+/** The options a new value of the attribute can have, whether or not a record has them yet. */
+const optionsOf = ({ config }: Attribute) =>
+  ((config as { options?: { code: string; retired?: boolean }[] }).options ?? [])
+    .filter(({ retired }) => retired !== true)
+    .map(({ code }) => code);
+
 export const Options = ({
   attribute,
   chosen,
@@ -353,7 +359,9 @@ export const Options = ({
   // Chosen values stay listed when nothing has them any more
   const values: FacetValue[] = [
     ...(counts.data ?? []),
-    ...chosen.filter(value => countOf(counts.data, value) === 0).map(value => ({ value, count: 0 }))
+    ...[...new Set([...chosen, ...(counted ? [] : optionsOf(attribute))])]
+      .filter(value => !counts.data?.some(one => one.value === value))
+      .map(value => ({ value, count: 0 }))
   ];
   if (counts.data && values.length === 0) {
     return <span className={styles.note}>{t('catalog.noValues')}</span>;

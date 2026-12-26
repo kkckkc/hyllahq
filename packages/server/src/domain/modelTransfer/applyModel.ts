@@ -28,6 +28,7 @@ import {
   type PlannedChange,
   reconcile
 } from './diffModel';
+import { filterFromCodes, filterOfOldItem } from './filterCodes';
 import type { AssetRequirementKey } from '../requirements/db/requirementsDatabase';
 import { criterionItems, exportModel } from './exportModel';
 import { createModelApi, type ModelApi } from './modelApi';
@@ -821,15 +822,10 @@ const planSteps = ({
     const rule = {
       name: item.name,
       enabled: item.enabled,
-      family_ids: await Promise.all(
-        item.families.map(family => lookup.familyId(item.entity_type, family))
-      ),
-      conditions: await Promise.all(
-        (item.conditions ?? []).map(async ({ attribute, ...rest }) => ({
-          ...rest,
-          attribute_id: await lookup.attributeId(attribute)
-        }))
-      ),
+      record_filter: await filterFromCodes(item.record_filter ?? filterOfOldItem(item, undefined), {
+        attribute: lookup.attributeId,
+        family: family => lookup.familyId(item.entity_type, family)
+      }),
       target: {
         attribute_id: await lookup.attributeId(target.attribute),
         locales: target.locales,

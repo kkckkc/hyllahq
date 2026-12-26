@@ -1,6 +1,18 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
+import { type AttributeTest, filterTestsOf } from './attributeTypes/filterTests';
+import {
+  attributeConditionSchema,
+  familyConditionSchema,
+  MAX_FILTER_CONDITIONS,
+  recordFilterInputSchema
+} from './recordFilter';
+import {
+  MAX_OLD_RULE_CONDITIONS,
+  MAX_OLD_RULE_FAMILIES,
+  ruleFormsAgree
+} from './ruleFilterConversion';
 import { scopeSchema } from './valuesContract';
 
 export const RULES_APPLY_JOB_TYPE = 'rules.apply';
@@ -86,15 +98,56 @@ export const ruleActionSchema = z.discriminatedUnion('kind', [
   })
 ]);
 
-export const ruleConditionOperators = ['equals', 'is_empty', 'is_not_empty'] as const;
-export type RuleConditionOperator = (typeof ruleConditionOperators)[number];
-
 /** Types a condition can only test for being empty: their values are no single thing to compare */
 export const NON_EQUALS_TYPES: readonly string[] = ['price', 'rich_text', 'table'];
 
-export const MAX_RULE_CONDITIONS = 20;
+/**
+ * The tests a condition of a rule can have. A rule compares whole values, so it can ask more types
+ * to equal something than a search can.
+ */
+export const ruleTestsOf = (type: string): readonly AttributeTest[] => {
+  const tests = filterTestsOf(type);
+  return tests.includes('equals') || NON_EQUALS_TYPES.includes(type)
+    ? tests
+    : ['equals', 'not_equals', ...tests];
+};
 
-export const ruleConditionSchema = z.discriminatedUnion('operator', [
+/** What a rule can ask about: what else there is can depend on what rules write. */
+export const ruleFilterSchema = z
+  .object({
+    match: z.enum(['all', 'any']).describe('Whether every condition must hold, or at least one'),
+    conditions: z
+      .array(z.union([attributeConditionSchema, familyConditionSchema]))
+      .max(MAX_FILTER_CONDITIONS)
+  })
+  .describe(
+    'Conditions on the attributes and family of a record that must hold for the rule to write; ' +
+      'none applies to every record of the entity type. They are read at the locale and channel ' +
+      'written, without fallbacks, so they name neither. A record that stops matching loses the ' +
+      'value of the rule'
+  );
+
+export type RuleFilter = z.infer<typeof ruleFilterSchema>;
+
+const ruleFilterInputSchema = recordFilterInputSchema
+  .superRefine(({ conditions }, context) => {
+    for (const [index, condition] of conditions.entries()) {
+      const refuse = (message: string) =>
+        context.addIssue({ code: 'custom', message, path: ['conditions', index] });
+      if (condition.field === 'attribute') {
+        if (condition.locale !== undefined || condition.channel !== undefined) {
+          refuse('A rule reads its conditions at the locale and channel it writes; leave them out');
+        }
+      } else if (condition.field !== 'family') {
+        refuse('A rule can only ask about attributes and families');
+      }
+    }
+  })
+  // Anything else has been refused
+  .transform(filter => filter as RuleFilter);
+
+/** A condition in the form from before rules had a filter. */
+const ruleConditionSchema = z.discriminatedUnion('operator', [
   z.object({
     operator: z.literal('equals'),
     attribute_id: z.string(),
@@ -107,26 +160,41 @@ export const ruleConditionSchema = z.discriminatedUnion('operator', [
 const ruleSettings = {
   name: z.string().trim().min(1).max(100),
   enabled: z.boolean(),
-  family_ids: z.array(z.string()).max(100).describe('Empty for every family of the entity type'),
-  conditions: z
-    .array(ruleConditionSchema)
-    .max(MAX_RULE_CONDITIONS)
-    .default([])
-    .describe(
-      'All must hold for the rule to write, read at the locale and channel written. A record that ' +
-        'stops matching loses the value of the rule'
-    ),
   target: ruleTargetSchema,
   action: ruleActionSchema
 };
 
-export const ruleInputSchema = z.object(ruleSettings);
+const oldForm = {
+  family_ids: z
+    .array(z.string())
+    .max(MAX_OLD_RULE_FAMILIES)
+    .optional()
+    .describe('In the old form; empty for every family of the entity type')
+    .meta({ deprecated: true }),
+  conditions: z
+    .array(ruleConditionSchema)
+    .max(MAX_OLD_RULE_CONDITIONS)
+    .optional()
+    .describe('In the old form, beside `family_ids`; all must hold')
+    .meta({ deprecated: true })
+};
+
+export const ruleInputSchema = z
+  .object({ ...ruleSettings, record_filter: ruleFilterInputSchema.optional(), ...oldForm })
+  .refine(rule => rule.record_filter !== undefined || rule.family_ids !== undefined, {
+    message: 'Give record_filter'
+  })
+  .refine(ruleFormsAgree, {
+    message: 'record_filter and the deprecated family_ids and conditions ask different things'
+  });
 
 export const ruleSchema = z.object({
   id: z.string(),
   code: ruleCodeSchema,
   entity_type_id: z.string(),
   ...ruleSettings,
+  record_filter: ruleFilterSchema,
+  ...oldForm,
   problem: z
     .string()
     .nullable()
@@ -250,5 +318,6 @@ export const rulesContract = {
 export type Rule = z.infer<typeof ruleSchema>;
 export type RuleInput = z.infer<typeof ruleInputSchema>;
 export type RuleAction = z.infer<typeof ruleActionSchema>;
-export type RuleCondition = z.infer<typeof ruleConditionSchema>;
+/** A condition in the form from before rules had a filter. */
+export type OldRuleCondition = z.infer<typeof ruleConditionSchema>;
 export type RuleTarget = z.infer<typeof ruleTargetSchema>;

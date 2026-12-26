@@ -26,3 +26,14 @@
   color: var(--color-foreground-muted);
   font-size: var(--font-size-hint);
 }
+
+.sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.sentence select {
+  width: auto;
+}

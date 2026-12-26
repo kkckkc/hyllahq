@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Condition } from '@hyllahq/api-types/recordFilter';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RuleDb } from '../../domain/rules/db/rulesDatabase';
 import type { DatabaseAdapter } from '../database';
@@ -36,8 +37,17 @@ for (const { driver, create, skip } of databases) {
       name: code,
       enabled: true,
       definition: {
-        family_ids: [],
-        conditions: [{ operator: 'equals', attribute_id: 'b', value: { amount: 2, unit: 'kg' } }],
+        record_filter: {
+          match: 'any',
+          conditions: [
+            {
+              field: 'attribute',
+              attribute_id: 'b',
+              op: 'equals',
+              value: { amount: 2, unit: 'kg' }
+            }
+          ]
+        },
         target: { attribute_id: 'a', locales: ['*'], channels: ['*'] },
         action: { kind: 'default', value: { amount: 1, unit: 'kg' } }
       },
@@ -56,7 +66,7 @@ for (const { driver, create, skip } of databases) {
         ...first,
         name: 'Renamed',
         enabled: false,
-        definition: { ...first.definition, family_ids: ['f'] },
+        definition: { ...first.definition, record_filter: { match: 'all', conditions: [] } },
         updated_at: new Date('2026-01-02T00:00:00.000Z')
       };
       await db.rules.updateRule(changed);
@@ -66,12 +76,28 @@ for (const { driver, create, skip } of databases) {
       expect(await db.rules.getRule('default', first.id)).toBeNull();
     });
 
-    it('reads a rule stored before there were conditions', async () => {
-      const old = rule('old');
-      const { conditions: _, ...definition } = old.definition;
-      await db.rules.createRule({ ...old, definition: definition as RuleDb['definition'] });
-      const read = await db.rules.getRule('default', old.id);
-      expect(read?.definition).toEqual({ ...definition, conditions: [] });
+    it('reads rules stored before they had a filter, and before conditions', async () => {
+      const family: Condition = { field: 'family', op: 'any_of', values: ['f'] };
+      const equals = { attribute_id: 'b', value: 'x' };
+      const held: Condition = { field: 'attribute', op: 'equals', ...equals };
+      for (const [code, form, conditions] of [
+        ['none', { family_ids: [] }, []],
+        ['families', { family_ids: ['f'] }, [family]],
+        [
+          'conditions',
+          { family_ids: ['f'], conditions: [{ operator: 'equals', ...equals }] },
+          [family, held]
+        ]
+      ] as const) {
+        const old = rule(code);
+        const { record_filter: _, ...rest } = old.definition;
+        const definition = { ...form, ...rest } as unknown as RuleDb['definition'];
+        await db.rules.createRule({ ...old, definition });
+        expect((await db.rules.getRule('default', old.id))?.definition).toEqual({
+          record_filter: { match: 'all', conditions },
+          ...rest
+        });
+      }
     });
 
     it('refuses a second rule with the same code', async () => {

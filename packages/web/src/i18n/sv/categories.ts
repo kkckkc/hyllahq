@@ -7,8 +7,6 @@ export const categories: Translation<typeof en.categories> = {
   ruleLevel: 'Vad som tas med',
   ruleLevelRecords: 'produktmodeller',
   ruleLevelVariants: 'varianter',
-  ruleMatchAll: 'alla',
-  ruleMatchAny: 'någon',
   ruleVariantsHint:
     'Bara varianter utan egna varianter under sig, efter de värden de har själva eller ärver.',
   criteriaBroken:
@@ -265,8 +263,6 @@ export const categories: Translation<typeof en.categories> = {
   applyChanges_other: 'Verkställ {{count}} beslut',
   changesApplied: 'Ändringarna är gjorda. De når kanalerna med nästa leverans.',
   updateTitle: 'Taxonomiuppdatering: {{from}} → {{to}}',
-  ruleOfThese: 'av dessa villkor',
-  ruleMatch: 'Hur många villkor som måste matcha',
   ruleNone: 'Inga villkor än: allt av typen tas med.',
   rulesHeading: 'Villkor',
   matchRules_one: '{{count, num}} matchar villkoren',

@@ -28,8 +28,6 @@ test('defines a default in the app, which new records get and name as its source
     await form.getByLabel('Code', { exact: true }).fill(code);
     await form.getByRole('combobox', { name: 'Entity type' }).click();
     await page.getByRole('option', { name: 'Product', exact: true }).click();
-    // They load for the chosen type and move the fields below, so they are waited for
-    await expect(form.getByRole('group', { name: /^Families/ })).toBeVisible();
     await form.getByRole('combobox', { name: 'Attribute to write' }).click();
     await page.getByRole('option', { name: 'Brand', exact: true }).click();
     await form.getByLabel('Default value').fill('Nordkap');
@@ -70,7 +68,6 @@ test('limits a rule to records that meet a condition', async ({ page }) => {
     await form.getByLabel('Code', { exact: true }).fill(code);
     await form.getByRole('combobox', { name: 'Entity type' }).click();
     await page.getByRole('option', { name: 'Product', exact: true }).click();
-    await expect(form.getByRole('group', { name: /^Families/ })).toBeVisible();
     await form.getByRole('combobox', { name: 'Attribute to write' }).click();
     await page.getByRole('option', { name: 'Brand', exact: true }).click();
     await form.getByLabel('Default value').fill('Nordkap');
@@ -118,6 +115,47 @@ test('limits a rule to records that meet a condition', async ({ page }) => {
   }
 });
 
+test('limits a rule to records that meet any of its conditions', async ({ page }) => {
+  const code = `e2e_any_${Date.now()}`;
+  try {
+    await page.goto('/default/rules');
+    await page.getByRole('button', { name: 'New rule' }).click();
+    const form = page.getByRole('main');
+    await form.getByLabel('Name', { exact: true }).fill('Any of these');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    // What can be asked depends on the type
+    await expect(form.getByRole('button', { name: 'Add condition' })).toBeDisabled();
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('option', { name: 'Product', exact: true }).click();
+    await form.getByRole('switch', { name: 'Enabled' }).uncheck();
+    await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+    await page.getByRole('option', { name: 'Brand', exact: true }).click();
+    await form.getByLabel('Default value').fill('Nordkap');
+
+    await form.getByLabel('How many conditions must match').selectOption('any');
+    await form.getByRole('button', { name: 'Add condition' }).click();
+    const first = form.getByRole('group', { name: /^Condition 1/ });
+    await first.getByLabel('Field').selectOption({ label: 'Families' });
+    await first.getByRole('checkbox', { name: 'Apparel' }).check();
+    await form.getByRole('button', { name: 'Add condition' }).click();
+    const second = form.getByRole('group', { name: /^Condition 2/ });
+    await second.getByLabel('Field').selectOption({ label: 'Colour' });
+    await expect(second.getByLabel('Test')).toHaveValue('any_of');
+    await second.getByRole('checkbox').first().check();
+    await form.getByRole('button', { name: 'Try on records' }).click();
+    await form.getByRole('button', { name: 'Create rule' }).click();
+
+    const row = page.getByRole('row', { name: new RegExp(code) });
+    await expect(row).toContainText(/any of: in family Apparel or Colour is/);
+    await row.getByRole('link', { name: 'Any of these' }).click();
+    await expect(form.getByLabel('How many conditions must match')).toHaveValue('any');
+    await expect(first.getByRole('checkbox', { name: 'Apparel' })).toBeChecked();
+    await expect(second.getByRole('checkbox', { checked: true })).toHaveCount(1);
+  } finally {
+    await deleteRules(page, code);
+  }
+});
+
 // Not saved, so that the prices of other tests are left alone
 test('tries a calculated price in the currency chosen on the rule', async ({ page }) => {
   await page.goto('/default/rules');
@@ -127,7 +165,6 @@ test('tries a calculated price in the currency chosen on the rule', async ({ pag
   await form.getByLabel('Code', { exact: true }).fill('e2e_price');
   await form.getByRole('combobox', { name: 'Entity type' }).click();
   await page.getByRole('option', { name: 'Product', exact: true }).click();
-  await expect(form.getByRole('group', { name: /^Families/ })).toBeVisible();
   await form.getByRole('combobox', { name: 'Action' }).click();
   await page.getByRole('option', { name: 'Calculate a number or price' }).click();
 
@@ -137,7 +174,7 @@ test('tries a calculated price in the currency chosen on the rule', async ({ pag
   const currency = form.getByRole('combobox', { name: 'Currency to write' });
   await expect(currency).toHaveText('EUR');
   await currency.click();
-  await expect(page.getByRole('option')).toHaveText(['EUR', 'SEK', 'USD']);
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['EUR', 'SEK', 'USD']);
   await page.getByRole('option', { name: 'SEK' }).click();
   await expect(currency).toHaveText('SEK');
 

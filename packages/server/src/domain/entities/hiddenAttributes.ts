@@ -6,6 +6,8 @@ import { enqueueJob } from '../jobs/enqueueJob';
 import { markQualityStale } from '../quality/markStale';
 import { markReadinessStale } from '../readiness/markStale';
 import { applyRulePayloadSchema } from '../rules/rulesJob';
+import { familyMayMatch } from '../rules/ruleConditions';
+import { familiesAskedFor } from '../rules/ruleFamilies';
 import { unitsOfRule } from '../rules/ruleUnits';
 import { rebuildAttributeProjections } from '../values/valueService';
 import { familyHiddenAttributeIdsOf, hiddenAttributeIdsOf } from './attributeSets';
@@ -92,11 +94,12 @@ const rerunRules = async (
   attributeIds: ReadonlySet<string>
 ) => {
   const attributes = await tx.attributes.listAttributes(workspaceId, true);
-  for (const rule of await tx.rules.listRules(workspaceId)) {
+  const rules = await tx.rules.listRules(workspaceId);
+  const families = await familiesAskedFor(tx, workspaceId, rules);
+  for (const rule of rules) {
     if (!rule.enabled || rule.entity_type_id !== entityType.id) continue;
-    const { family_ids } = rule.definition;
-    if (family && family_ids.length > 0 && !family_ids.includes(family.id)) continue;
-    const concerned = unitsOfRule(rule, attributes).some(({ target, inputs }) =>
+    if (family && !familyMayMatch(rule.definition.record_filter, family.id)) continue;
+    const concerned = unitsOfRule(rule, attributes, families).some(({ target, inputs }) =>
       [target, ...inputs].some(({ attributeId }) => attributeIds.has(attributeId))
     );
     if (!concerned) continue;

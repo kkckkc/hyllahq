@@ -5,6 +5,7 @@ import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../channels/channelQueries';
 import { fieldLabel } from '../criteria/ConditionControls';
 import { ConditionEditor } from '../criteria/ConditionEditor';
+import { MatchSelect } from '../criteria/MatchSelect';
 import { type ConditionField, withoutRow, withTest } from '../criteria/conditionRows';
 import {
   entityTypesQuery,
@@ -126,17 +127,7 @@ export const RuleEditor = ({
           <option value="variants">{t('categories.ruleLevelVariants')}</option>
         </select>
         <span>{t('categories.ruleThatMatch')}</span>
-        <select
-          aria-label={t('categories.ruleMatch')}
-          value={draft.match}
-          onChange={event =>
-            onChange({ ...draft, match: event.target.value as RuleDraft['match'] })
-          }
-        >
-          <option value="all">{t('categories.ruleMatchAll')}</option>
-          <option value="any">{t('categories.ruleMatchAny')}</option>
-        </select>
-        <span>{t('categories.ruleOfThese')}</span>
+        <MatchSelect match={draft.match} onChange={match => onChange({ ...draft, match })} />
       </div>
       <ConditionEditor
         rows={draft.rows}

@@ -3,13 +3,13 @@ import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import { NON_TEMPLATE_TYPES } from '@hyllahq/api-types/channelMappings';
 import { FormulaError, parseFormula } from '@hyllahq/api-types/ruleFormula';
 import {
-  MAX_RULE_CONDITIONS,
   type Rule,
   RULE_CODE_MAX,
   ruleKinds,
   type RuleMode,
   ruleModes
 } from '@hyllahq/api-types/rulesContract';
+import { MAX_FILTER_CONDITIONS } from '@hyllahq/api-types/recordFilter';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
@@ -24,7 +24,17 @@ import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { draftFromValue } from '../catalog/valueDraft';
 import { ValueInput } from '../catalog/ValueInput';
 import { ConditionEditor } from '../criteria/ConditionEditor';
-import { type ConditionRow, replaceRow, withEmptyRow, withoutRow } from '../criteria/conditionRows';
+import {
+  type ConditionRow,
+  replaceRow,
+  rowAbout,
+  testsFor,
+  withEmptyRow,
+  withoutRow,
+  withTest
+} from '../criteria/conditionRows';
+import { fieldLabel } from '../criteria/ConditionControls';
+import { MatchSelect } from '../criteria/MatchSelect';
 import { channelsQuery, entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
@@ -33,12 +43,12 @@ import { localesQuery } from '../locales/localeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { Choice } from './Choice';
 import {
-  conditionOf,
   draftOf,
   emptyDraft,
-  operatorsFor,
   type RuleDraft,
+  ruleConditionOf,
   ruleOf,
+  testsOf,
   withAttribute
 } from './ruleDraft';
 import styles from './RuleEditorPage.module.css';
@@ -157,6 +167,13 @@ const Editor = ({
   const usable = attributes.filter(attribute => !attribute.archived);
   const conditionFields = [
     {
+      label: t('conditions.groupProduct'),
+      choices:
+        (families.data?.length ?? 0) > 1
+          ? [{ field: 'family' as const, label: fieldLabel('family') }]
+          : []
+    },
+    {
       label: t('conditions.groupAttributes'),
       choices: usable.map(({ id, label }) => ({
         field: 'attribute' as const,
@@ -252,43 +269,53 @@ const Editor = ({
             items={identified(entityTypes)}
             value={draft.entityTypeId}
             disabled={rule !== null}
-            onChange={entityTypeId => change({ entityTypeId, familyIds: [] })}
+            onChange={entityTypeId =>
+              change({
+                entityTypeId,
+                // Another type has other families
+                conditions: draft.conditions.filter(({ field }) => field !== 'family')
+              })
+            }
           />
-          {(families.data?.length ?? 0) > 1 && (
-            <Choices
-              legend={t('rules.families')}
-              items={identified(families.data)}
-              chosen={draft.familyIds}
-              onChange={familyIds => change({ familyIds })}
-            />
-          )}
           <Fieldset>
             <FieldsetLegend>{t('conditions.title')}</FieldsetLegend>
+            <div className={styles.sentence}>
+              <span>{t('rules.recordsThatMatch')}</span>
+              <MatchSelect match={draft.match} onChange={match => change({ match })} />
+            </div>
             <ConditionEditor
               rows={draft.conditions}
               judged={t('rules.conditionsJudged')}
               noneText={t('rules.conditionsNone')}
-              maxRows={MAX_RULE_CONDITIONS}
+              maxRows={MAX_FILTER_CONDITIONS}
               attributes={attributes}
-              groupsOf={() => conditionFields}
-              testsOf={(_, attribute) => (attribute ? operatorsFor(attribute) : [])}
+              // The values to choose from are those of the entity type
+              groupsOf={() => (draft.entityTypeId === '' ? [] : conditionFields)}
+              testsOf={(row, attribute) => (attribute ? testsOf(attribute) : testsFor(row.field))}
               noteOf={row =>
-                conditionOf(row, attributes) === null ? t('rules.conditionUnfinished') : undefined
+                ruleConditionOf(row, attributes) === null
+                  ? t('rules.conditionUnfinished')
+                  : undefined
               }
               contextOf={() => ({
                 entityTypeId: draft.entityTypeId,
-                families: [],
+                families: families.data ?? [],
                 facetFilter: {},
                 countValues: false,
                 placed: false
               })}
               onAdd={() => change({ conditions: withEmptyRow(draft.conditions) })}
               onRemove={key => change({ conditions: withoutRow(draft.conditions, key) })}
-              onField={(key, { attributeId }) => {
+              onField={(key, { field, attributeId }) => {
                 const attribute = attributes.find(({ id }) => id === attributeId);
-                if (attribute) changeCondition(key, row => withAttribute(row, attribute));
+                changeCondition(key, row =>
+                  attribute ? withAttribute(row, attribute) : rowAbout(key, field)
+                );
               }}
-              onTest={(key, test) => changeCondition(key, row => ({ ...row, test }))}
+              onTest={(key, test) => changeCondition(key, row => withTest(row, test))}
+              onAsked={(key, asked) =>
+                changeCondition(key, row => ({ ...row, asked: { ...row.asked, ...asked } }))
+              }
               onValue={(key, value) => changeCondition(key, row => ({ ...row, value }))}
             />
           </Fieldset>
