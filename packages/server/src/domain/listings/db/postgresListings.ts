@@ -1,3 +1,4 @@
+import { memberOfCatalogs } from '../../catalogs/db/postgresCatalogMembership';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import {
   type ArchiveDb,
@@ -63,6 +64,11 @@ export class PostgresListingsDatabase extends PostgresDatabaseBase implements Li
   }
 
   async pending(workspaceId: string, targetId: string) {
+    // The catalog of the channel the target delivers, when it has one
+    const catalog = this.sql`
+      SELECT c.catalog_code FROM delivery_target t
+      JOIN channel c ON c.workspace_id = t.workspace_id AND c.code = t.channel_code
+      WHERE t.id = ${targetId} AND t.workspace_id = ${workspaceId} AND c.catalog_code IS NOT NULL`;
     const rows = await this.sql<ListingRow[]>`
       WITH RECURSIVE archived (id) AS (
         SELECT id FROM entity WHERE workspace_id = ${workspaceId} AND status = 'archived'
@@ -72,11 +78,7 @@ export class PostgresListingsDatabase extends PostgresDatabaseBase implements Li
       WHERE l.workspace_id = ${workspaceId} AND l.target_id = ${targetId} AND l.delisted_at IS NULL
         AND (l.entity_id IN (SELECT id FROM archived)
           OR NOT EXISTS (SELECT 1 FROM entity e WHERE e.workspace_id = l.workspace_id AND e.id = l.entity_id)
-          OR EXISTS (
-            SELECT 1 FROM delivery_target t JOIN channel c ON c.workspace_id = t.workspace_id AND c.code = t.channel_code
-            WHERE t.id = l.target_id AND t.workspace_id = l.workspace_id AND c.catalog_code IS NOT NULL
-              AND NOT EXISTS (SELECT 1 FROM effective_catalog_entity m WHERE m.workspace_id = l.workspace_id
-                AND m.catalog_code = c.catalog_code AND m.entity_id = l.entity_id)))
+          OR (EXISTS (${catalog}) AND NOT ${memberOfCatalogs(this.sql, workspaceId, this.sql`l.entity_id`, catalog)}))
       ORDER BY l.entity_id
     `.catch(normalizePostgresError);
     return rows.map(toListing);

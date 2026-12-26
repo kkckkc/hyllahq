@@ -197,7 +197,18 @@ for (const { driver, create, skip } of databases) {
         const first = await child(colour);
         const second = await child(colour);
         const sibling = await child(root);
-        const members = async () => (await db.catalogs.listEntityIds('default', 'sweden')).sort();
+        const everyone = [root, colour, first, second, sibling];
+        // Every way of asking gives the same records
+        const members = async () => {
+          const ids = (await db.catalogs.listEntityIds('default', 'sweden')).sort();
+          const effective = await db.catalogs.listEffectiveForEntities('default', everyone);
+          expect(effective.map(row => row.entity_id).sort()).toEqual(ids);
+          const listed = await db.entities.listEntities('default', { catalog: 'sweden' });
+          expect(listed.map(entity => entity.id).sort()).toEqual(ids);
+          const within = await db.entities.listEntities('default', { in_catalogs: ['sweden'] });
+          expect(within.map(entity => entity.id).sort()).toEqual(ids);
+          return ids;
+        };
         await db.catalogs.addToCatalog('default', root, 'sweden', now);
         expect(await members()).toEqual([root, colour, first, second, sibling].sort());
         await db.catalogs.setOverride('default', colour, 'sweden', false);

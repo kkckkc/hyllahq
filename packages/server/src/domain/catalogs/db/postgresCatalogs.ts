@@ -1,3 +1,4 @@
+import { catalogsOfRecords } from './postgresCatalogMembership';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type { CatalogDb, CatalogsDatabase } from './catalogsDatabase';
 
@@ -69,8 +70,7 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
   async listEffectiveForEntities(workspaceId: string, entityIds: readonly string[]) {
     return [
       ...(await this.sql<{ entity_id: string; catalog_code: string }[]>`
-      SELECT entity_id, catalog_code FROM effective_catalog_entity
-      WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${[...entityIds]}::text[])
+      ${catalogsOfRecords(this.sql, workspaceId, entityIds)}
       ORDER BY entity_id, catalog_code
     `.catch(normalizePostgresError))
     ];

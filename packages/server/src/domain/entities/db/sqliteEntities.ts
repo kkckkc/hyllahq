@@ -1,3 +1,4 @@
+import { catalogMembers, inCatalogsSql } from '../../catalogs/db/sqliteCatalogMembership';
 import { DatabaseError } from '../../../db/databaseError';
 import { signalSearchOf, type SignalSearch } from './signalSearch';
 import { isNegative } from '@hyllahq/api-types/recordFilter';
@@ -498,22 +499,16 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       params.push(JSON.stringify(filter.family_ids));
     }
     if (filter.catalog !== undefined) {
-      conditions.push(`EXISTS (SELECT 1 FROM effective_catalog_entity ce
-        WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = entity.id
-          AND ce.catalog_code = ?)`);
+      conditions.push(inCatalogsSql('entity.workspace_id', 'entity.id', '(SELECT ? AS value)'));
       params.push(filter.catalog);
     }
     const rootConditions: string[] = [];
     if (filter.root_catalog !== undefined) {
-      rootConditions.push(`EXISTS (SELECT 1 FROM effective_catalog_entity ce
-        WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = entity.id
-          AND ce.catalog_code = ?)`);
+      rootConditions.push(inCatalogsSql('entity.workspace_id', 'entity.id', '(SELECT ? AS value)'));
       params.push(filter.root_catalog);
     }
     if (filter.in_catalogs !== undefined) {
-      rootConditions.push(`EXISTS (SELECT 1 FROM effective_catalog_entity ce
-        WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = entity.id
-          AND ce.catalog_code IN (SELECT value FROM json_each(?)))`);
+      rootConditions.push(inCatalogsSql('entity.workspace_id', 'entity.id'));
       params.push(JSON.stringify(filter.in_catalogs));
     }
     if (rootConditions.length > 0) {
@@ -528,9 +523,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       params.push(workspaceId, JSON.stringify(filter.root_ids), workspaceId);
     }
     for (const catalogs of filter.within_catalogs ?? []) {
-      conditions.push(`EXISTS (SELECT 1 FROM effective_catalog_entity ce
-        WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = entity.id
-          AND ce.catalog_code IN (SELECT value FROM json_each(?)))`);
+      conditions.push(inCatalogsSql('entity.workspace_id', 'entity.id'));
       params.push(JSON.stringify(catalogs));
     }
     if (filter.matching_roots !== undefined) {
@@ -571,23 +564,36 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     );
   }
 
+  /** That `record` is in one of the catalogs, for a condition that goes through many records. */
+  private memberOf(workspaceId: string, catalogs: readonly string[], record: string) {
+    return {
+      // The plus keeps SQLite from starting at the members instead of at what is searched for
+      sql: `+${record} IN (SELECT value FROM json_each(?))`,
+      params: [catalogMembers(this.db, workspaceId, catalogs)]
+    };
+  }
+
   /**
    * The values the user may read, as a condition on `alias`. Values out of reach are left out of
    * matching, counts and titles. Catalog reach applies to the record holding the value.
    */
-  private membershipCondition(membership: Membership, workspace: string, record: string) {
+  private membershipCondition(
+    workspaceId: string,
+    membership: Membership,
+    workspace: string,
+    record: string
+  ) {
     const parts: string[] = [];
     const params: string[] = [];
     const { in_catalogs, catalogs = [], channels = [] } = membership;
     for (const list of [...(in_catalogs === undefined ? [] : [in_catalogs]), ...catalogs]) {
-      parts.push(`EXISTS (SELECT 1 FROM effective_catalog_entity m WHERE m.workspace_id = ${workspace}
-        AND m.entity_id = ${record} AND m.catalog_code IN (SELECT value FROM json_each(?)))`);
-      params.push(JSON.stringify(list));
+      const members = this.memberOf(workspaceId, list, record);
+      parts.push(members.sql);
+      params.push(...members.params);
     }
     for (const channel of channels) {
       parts.push(`EXISTS (SELECT 1 FROM channel h WHERE h.workspace_id = ${workspace} AND h.code = ?
-        AND (h.catalog_code IS NULL OR EXISTS (SELECT 1 FROM effective_catalog_entity m
-          WHERE m.workspace_id = h.workspace_id AND m.entity_id = ${record} AND m.catalog_code = h.catalog_code)))`);
+        AND (h.catalog_code IS NULL OR ${inCatalogsSql('h.workspace_id', record, '(SELECT h.catalog_code AS value)')}))`);
       params.push(channel);
     }
     return { sql: parts.map(part => `AND ${part}`).join(' '), params };
@@ -596,7 +602,9 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   private reachCondition(
     filter: Pick<EntityMatchFilter, 'value_reach'>,
     alias: string,
-    record: string
+    record: string,
+    /** The workspace, when the condition goes through many records rather than those of a page. */
+    scanned?: string
   ) {
     if (filter.value_reach === undefined) return { sql: '', params: [] as string[] };
     const params: string[] = [];
@@ -611,10 +619,15 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         params.push(JSON.stringify(grant.attributes));
       }
       if (grant.catalogs !== undefined) {
-        parts.push(`EXISTS (SELECT 1 FROM effective_catalog_entity rc
-          WHERE rc.workspace_id = ${alias}.workspace_id AND rc.entity_id = ${record}
-            AND rc.catalog_code IN (SELECT value FROM json_each(?)))`);
-        params.push(JSON.stringify(grant.catalogs));
+        const { sql, params: held } =
+          scanned === undefined
+            ? {
+                sql: inCatalogsSql(`${alias}.workspace_id`, record),
+                params: [JSON.stringify(grant.catalogs)]
+              }
+            : this.memberOf(scanned, grant.catalogs, record);
+        parts.push(sql);
+        params.push(...held);
       }
       return `(${parts.join(' AND ')})`;
     });
@@ -797,16 +810,15 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   }
 
   /** That the values of the attribute on the record `e` can be read, so that none is said truly. */
-  private readable(filter: EntityMatchFilter, condition: SearchAttributeCondition): Part {
+  private readable(
+    workspaceId: string,
+    filter: EntityMatchFilter,
+    condition: SearchAttributeCondition
+  ): Part {
     const catalogs = readableIn(filter, condition);
     return catalogs === 'all'
       ? { sql: '1 = 1', params: [] }
-      : {
-          sql: `EXISTS (SELECT 1 FROM effective_catalog_entity rc
-            WHERE rc.workspace_id = e.workspace_id AND rc.entity_id = e.id
-              AND rc.catalog_code IN (SELECT value FROM json_each(?)))`,
-          params: [JSON.stringify(catalogs)]
-        };
+      : this.memberOf(workspaceId, catalogs, 'e.id');
   }
 
   /**
@@ -822,11 +834,12 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     const test = this.valueTest(condition);
     const scope = this.scopeCondition(workspaceId, { locale, channel });
     const membership = this.membershipCondition(
+      workspaceId,
       membershipOf(filter),
       's.workspace_id',
       's.entity_id'
     );
-    const reach = this.reachCondition(filter, 's', 's.entity_id');
+    const reach = this.reachCondition(withoutImpliedReach(filter), 's', 's.entity_id', workspaceId);
     const matching = `FROM search_value s WHERE s.workspace_id = ? AND s.attribute_id = ?
       AND ${test.sql} ${scope.sql} ${membership.sql} ${reach.sql}`;
     const params = [
@@ -854,7 +867,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       params: [...showing.params, ...family.params]
     };
     if (!isNegative(condition)) return holds;
-    const readable = this.readable(filter, condition);
+    const readable = this.readable(workspaceId, filter, condition);
     return {
       sql: `NOT (${holds.sql}) AND ${readable.sql}`,
       params: [...holds.params, ...readable.params]
@@ -867,8 +880,9 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
    * worked out once for the search, not once for each record.
    */
   private outdatedCondition(workspaceId: string, filter: EntityMatchFilter, locale: string) {
-    const reach = this.reachCondition(filter, 'o', 'o.entity_id');
+    const reach = this.reachCondition(withoutImpliedReach(filter), 'o', 'o.entity_id', workspaceId);
     const membership = this.membershipCondition(
+      workspaceId,
       membershipOf(filter),
       'o.workspace_id',
       'o.entity_id'
@@ -924,6 +938,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       params.push(JSON.stringify(['', ...filter.signal_reach]));
     }
     const membership = this.membershipCondition(
+      workspaceId,
       membershipOf(filter),
       's.workspace_id',
       's.entity_id'
@@ -948,7 +963,12 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     filter: EntityMatchFilter,
     categoryIds: readonly string[]
   ): Part {
-    const membership = this.membershipCondition(membershipOf(filter), 'en.workspace_id', 'en.id');
+    const membership = this.membershipCondition(
+      workspaceId,
+      membershipOf(filter),
+      'en.workspace_id',
+      'en.id'
+    );
     return {
       sql: `e.id IN (WITH RECURSIVE
         c(id) AS (SELECT value FROM json_each(?)
@@ -977,7 +997,12 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     filter: EntityMatchFilter,
     tree: string
   ): Part {
-    const membership = this.membershipCondition(membershipOf(filter), 'en.workspace_id', 'en.id');
+    const membership = this.membershipCondition(
+      workspaceId,
+      membershipOf(filter),
+      'en.workspace_id',
+      'en.id'
+    );
     // Without the check of the tree, one that was deleted would match every record
     return {
       sql: `EXISTS (SELECT 1 FROM category_tree ct
@@ -1000,7 +1025,12 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     filter: EntityMatchFilter,
     system: string
   ): Part {
-    const membership = this.membershipCondition(membershipOf(filter), 'en.workspace_id', 'en.id');
+    const membership = this.membershipCondition(
+      workspaceId,
+      membershipOf(filter),
+      'en.workspace_id',
+      'en.id'
+    );
     const holders = `FROM external_identifier xi
             JOIN entity en ON en.workspace_id = xi.workspace_id AND en.id = xi.entity_id
             WHERE xi.workspace_id = ? AND xi.system = ? ${membership.sql}`;
@@ -1020,7 +1050,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   private textCondition(workspaceId: string, filter: EntityMatchFilter, q: string): Part {
     const pattern = likePattern(q);
     // Only a root's own values, so the root id is also the id of the entity that holds it
-    const reach = this.reachCondition(filter, 's', 's.entity_id');
+    const reach = this.reachCondition(filter, 's', 's.entity_id', workspaceId);
     const indexed = [...q].length >= MIN_INDEXED_QUERY;
     // CROSS JOIN reads the text index first; SQLite would otherwise walk every row
     const matching = indexed
@@ -1120,19 +1150,15 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         });
       }
       case 'catalog':
-        return oppositeIf(condition.op === 'none_of', {
-          sql: `EXISTS (SELECT 1 FROM effective_catalog_entity ce
-            WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id
-              AND ce.catalog_code IN (SELECT value FROM json_each(?)))`,
-          params: [JSON.stringify(condition.values)]
-        });
+        return oppositeIf(
+          condition.op === 'none_of',
+          this.memberOf(workspaceId, condition.values, 'e.id')
+        );
       case 'channel':
         return {
           sql: `EXISTS (SELECT 1 FROM channel h
             WHERE h.workspace_id = e.workspace_id AND h.code = ? AND (h.catalog_code IS NULL
-              OR EXISTS (SELECT 1 FROM effective_catalog_entity ce
-                WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id
-                  AND ce.catalog_code = h.catalog_code)))`,
+              OR ${inCatalogsSql('e.workspace_id', 'e.id', '(SELECT h.catalog_code AS value)')}))`,
           params: [condition.channel]
         };
       case 'category':
@@ -1192,10 +1218,9 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       params.push(JSON.stringify(filter.ids));
     }
     if (filter.in_catalogs !== undefined) {
-      conditions.push(`EXISTS (SELECT 1 FROM effective_catalog_entity ce
-        WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id
-          AND ce.catalog_code IN (SELECT value FROM json_each(?)))`);
-      params.push(JSON.stringify(filter.in_catalogs));
+      const members = this.memberOf(workspaceId, filter.in_catalogs, 'e.id');
+      conditions.push(members.sql);
+      params.push(...members.params);
     }
     const asked = (filter.filter?.conditions ?? []).map(one =>
       this.conditionPart(workspaceId, filter, one)
@@ -1219,9 +1244,31 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
 
   async countFacets(workspaceId: string, filter: EntityMatchFilter, facetIds: readonly string[]) {
     const facets: Record<string, FacetValue[]> = {};
+    // Most facets are counted over the same records, so those are worked out once and listed
+    const matches = new Map<string, string>();
+    const matching = (counted: EntityMatchFilter) => {
+      const key = JSON.stringify(counted.filter ?? null);
+      const known = matches.get(key);
+      if (known !== undefined) return known;
+      const search = this.searchConditions(workspaceId, counted);
+      const ids = this.get<{ ids: string }>(
+        `SELECT json_group_array(e.id) AS ids FROM entity e WHERE ${search.where}`,
+        search.params
+      )!.ids;
+      matches.set(key, ids);
+      return ids;
+    };
+    // Without anything to narrow by, listing every record would cost more than it saves
+    const narrowed =
+      filter.in_catalogs !== undefined || (filter.filter?.conditions.length ?? 0) > 0;
     for (const facetId of facetIds) {
       const counted = withoutFacet(filter, facetId);
-      const { where, params } = this.searchConditions(workspaceId, counted);
+      const { where, params } = narrowed
+        ? {
+            where: 'e.workspace_id = ? AND e.id IN (SELECT value FROM json_each(?))',
+            params: [workspaceId, matching(counted)]
+          }
+        : this.searchConditions(workspaceId, counted);
       facets[facetId] = this.facetRows(workspaceId, counted, facetId, where, params);
     }
     return facets;
@@ -1249,6 +1296,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     }
     if (facetId === 'category') {
       const membership = this.membershipCondition(
+        workspaceId,
         membershipOf(filter),
         'ec.workspace_id',
         'ec.entity_id'
@@ -1272,11 +1320,12 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     }
     const scope = this.scopeCondition(workspaceId, facetPlace(filter));
     const membership = this.membershipCondition(
+      workspaceId,
       membershipOf(filter),
       's.workspace_id',
       's.entity_id'
     );
-    const reach = this.reachCondition(filter, 's', 's.entity_id');
+    const reach = this.reachCondition(withoutImpliedReach(filter), 's', 's.entity_id', workspaceId);
     const family = this.inFamily(facetId);
     return count(
       `SELECT s.value_key AS value, COUNT(DISTINCT s.root_id) AS count FROM search_value s
@@ -1300,7 +1349,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     workspaceId: string,
     filter: { category_ids: readonly string[] } & Pick<EntityMatchFilter, 'in_catalogs'>
   ) {
-    const membership = this.membershipCondition(filter, 'en.workspace_id', 'en.id');
+    const membership = this.membershipCondition(workspaceId, filter, 'en.workspace_id', 'en.id');
     const rows = await this.all(
       `WITH RECURSIVE c(id) AS (SELECT value FROM json_each(?)
          UNION SELECT k.id FROM category k JOIN c ON k.parent_id = c.id WHERE k.workspace_id = ?)
@@ -1369,11 +1418,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
         WHERE p.workspace_id = e.workspace_id)`;
     const inCatalogs =
-      filter.in_catalogs === undefined
-        ? ''
-        : `AND EXISTS (SELECT 1 FROM effective_catalog_entity ce
-            WHERE ce.entity_id = e.id AND ce.workspace_id = e.workspace_id
-              AND ce.catalog_code IN (SELECT value FROM json_each(?)))`;
+      filter.in_catalogs === undefined ? '' : `AND ${inCatalogsSql('e.workspace_id', 'e.id')}`;
     const rows = this.all(
       `WITH
        hit(entity_id, kind, source, locale, text) AS (
