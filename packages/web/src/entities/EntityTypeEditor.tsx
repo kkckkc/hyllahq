@@ -32,7 +32,6 @@ import { AssetRequirementsEditor } from './AssetRequirementsEditor';
 import { assetRequirementsChanged } from './assetRequirementsDraft';
 import type { PrimaryIdentifier } from '@hyllahq/api-types/identifierTypes';
 import { hasRequirement, inOrder, sameOrder, toggleId } from './entityTypeDraft';
-import { GroupOrderList } from './GroupOrderList';
 import {
   identifierTypeChanges,
   identifierTypesChanged,
@@ -438,9 +437,7 @@ export const EntityTypeEditor = ({
         <TabsPanel value="attributes" className={styles.tabPanel}>
           <section aria-label={t('entities.requiredInEveryFamilyPer')} className={styles.section}>
             <div className={styles.panelHead}>
-              <p className={styles.muted}>
-                {t('entities.everyFamilyIncludesTheAttributes')} {t('entities.hideAttributesHint')}
-              </p>
+              <p className={styles.muted}>{t('entities.everyFamilyIncludesTheAttributes')}</p>
               {editable && (
                 <Button
                   type="button"
@@ -454,17 +451,6 @@ export const EntityTypeEditor = ({
                 </Button>
               )}
             </div>
-            {typeGroups.length > 1 && (
-              <>
-                <h2 className={styles.sectionTitle}>{t('entities.groupOrder')}</h2>
-                <p className={styles.muted}>{t('entities.groupOrderHint')}</p>
-                <GroupOrderList
-                  groups={typeGroups}
-                  disabled={save.isPending}
-                  onChange={editable ? setGroupDraft : undefined}
-                />
-              </>
-            )}
             <RequirementsEditor
               attributes={(attributes.data ?? []).filter(
                 attribute =>
@@ -498,6 +484,8 @@ export const EntityTypeEditor = ({
                   }
                 }
               ]}
+              reorderDisabled={save.isPending}
+              onGroupsReorder={editable ? setGroupDraft : undefined}
               onChange={setRequirementDraft}
             />
           </section>

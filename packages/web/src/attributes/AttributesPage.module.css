@@ -49,3 +49,7 @@
 .link:hover {
   text-decoration: underline;
 }
+
+.order {
+  cursor: default;
+}

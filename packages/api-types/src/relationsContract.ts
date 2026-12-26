@@ -120,13 +120,18 @@ export const relationsContract = {
         method: 'PATCH',
         path: '/workspaces/{workspace}/relation-types/{type}',
         description:
-          'Only labels and order change. The structure is fixed; delete an unused type to redo it'
+          'Changes what is given. A change of the entity types, fields or rules that existing relations do not fit is refused, saying which; no relation is changed. A field is known by its key, so another key is another field'
       })
       .input(
         typeParams.extend({
           label: label.optional(),
           source_label: label.optional(),
           target_label: label.optional(),
+          source_entity_types: z.array(codeSchema).optional(),
+          target_entity_types: z.array(codeSchema).optional(),
+          fields: z.array(fieldSchema).optional(),
+          unique_endpoint_pair: z.boolean().optional(),
+          acyclic: z.boolean().optional(),
           sort_order: z.number().int().optional()
         })
       )

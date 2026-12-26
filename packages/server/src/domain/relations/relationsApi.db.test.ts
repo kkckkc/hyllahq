@@ -184,6 +184,60 @@ describe('relation types', () => {
     expect((await createType({ code: 'bad', source_entity_types: ['nope'] })).status).toBe(400);
   });
 
+  it('changes the structure as far as existing relations fit it', async () => {
+    const brand = await createEntityType('brand');
+    await createType({ code: 'kit', fields: kitFields });
+    const [a, b] = [await createEntity(), await createEntity(brand)];
+    const created = await createRelation({
+      type_code: 'kit',
+      source_id: a,
+      target_id: b,
+      data: { quantity: 2 }
+    });
+    const { id } = (await created.json()) as { id: string };
+    const patch = (body: unknown) => call('PATCH', `${base}/relation-types/kit`, body);
+
+    const refused = await patch({
+      label: 'Changed',
+      target_entity_types: ['product'],
+      fields: [{ ...kitFields[0], min: 3 }]
+    });
+    expect(refused.status).toBe(409);
+    const { message } = (await refused.json()) as { message: string };
+    expect(message).toContain("1 relation has a target of type 'brand'");
+    expect(message).toContain("1 relation has a value for 'Quantity' that would not be allowed");
+    expect(await db.relations.getType('default', 'kit')).toMatchObject({ label: 'kit' });
+
+    const allowed = {
+      source_entity_types: ['product'],
+      target_entity_types: ['brand'],
+      fields: [
+        { ...kitFields[0], label: 'Pieces' },
+        { key: 'note', label: 'Note', kind: 'text', required: false }
+      ],
+      unique_endpoint_pair: true,
+      acyclic: true
+    };
+    const changed = await patch(allowed);
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toMatchObject(allowed);
+    // New relations follow the new structure, and the old one is as it was
+    expect(
+      (
+        await createRelation({
+          type_code: 'kit',
+          source_id: b,
+          target_id: a,
+          data: { quantity: 1 }
+        })
+      ).status
+    ).toBe(400);
+    expect((await db.relations.getRelation('default', id))?.data).toEqual({ quantity: 2 });
+
+    expect((await patch({ source_entity_types: ['nope'] })).status).toBe(400);
+    expect((await patch({ fields: [kitFields[0], kitFields[0]] })).status).toBe(400);
+  });
+
   it('does not delete a type that has relations', async () => {
     await createType({ code: 'accessory' });
     await createRelation({

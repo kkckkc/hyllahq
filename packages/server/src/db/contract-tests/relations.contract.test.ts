@@ -129,24 +129,39 @@ for (const { driver, create, skip } of databases) {
       expect(await codeOf(db.relations.createType(relationType('a')))).toBe('unique');
     });
 
-    it('updates labels and order only', async () => {
-      await db.relations.createType(relationType('cross_sell', { acyclic: true }));
-      await db.relations.updateType({
-        workspace_id: 'default',
-        code: 'cross_sell',
+    it('updates everything but the code', async () => {
+      const type = relationType('cross_sell', { acyclic: true });
+      await db.relations.createType(type);
+      const changed = {
+        ...type,
         label: 'Cross-sell',
         source_label: 'Cross-sells',
         target_label: 'Cross-sold from',
+        source_entity_types: ['product'],
+        target_entity_types: ['product', 'brand'],
+        fields: [{ key: 'note', label: 'Note', kind: 'text' as const, required: false }],
+        unique_endpoint_pair: true,
+        acyclic: false,
         sort_order: 5
+      };
+      await db.relations.updateType(changed);
+      expect(await db.relations.getType('default', 'cross_sell')).toEqual(changed);
+      await db.core.transaction(async tx => {
+        expect(await tx.relations.getTypeForUse('default', 'cross_sell')).toEqual(changed);
+        expect(await tx.relations.getTypeForUpdate('default', 'cross_sell')).toEqual(changed);
+        expect(await tx.relations.getTypeForUpdate('default', 'other')).toBeNull();
       });
-      const type = await db.relations.getType('default', 'cross_sell');
-      expect(type).toMatchObject({
-        label: 'Cross-sell',
-        source_label: 'Cross-sells',
-        target_label: 'Cross-sold from',
-        sort_order: 5,
-        acyclic: true
-      });
+    });
+
+    it('counts the entity types at the ends of the relations of a type', async () => {
+      await db.relations.createType(relationType('kit'));
+      const [a, b, c] = [await entity(), await entity(), await entity()];
+      await db.relations.createRelation(relation('kit', a, b));
+      await db.relations.createRelation(relation('kit', a, c));
+      const [source, target] = await db.relations.countEnds('default', 'kit');
+      expect(source).toMatchObject({ side: 'source', count: 2 });
+      expect(target).toEqual({ ...source, side: 'target' });
+      expect(await db.relations.countEnds('default', 'other')).toEqual([]);
     });
 
     it('stores relation data and finds relations at both ends', async () => {

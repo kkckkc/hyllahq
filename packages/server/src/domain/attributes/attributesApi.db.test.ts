@@ -306,4 +306,42 @@ describe('attributes API', () => {
     const groups = await (await call('GET', `${base}/attribute-groups`)).json();
     expect(groups.map((g: { code: string }) => g.code)).toEqual(['b']);
   });
+
+  it('orders the attributes of a group, leaving the others in place', async () => {
+    const group = await (
+      await call('POST', `${base}/attribute-groups`, { code: 'a', label: 'A' })
+    ).json();
+    const ids: Record<string, string> = {};
+    for (const code of ['one', 'outside', 'two', 'three']) {
+      const created = await create({
+        ...colour,
+        code,
+        group_ids: code === 'outside' ? [] : [group.id]
+      });
+      ids[code] = (await created.json()).id;
+    }
+    const path = `${base}/attribute-groups/${group.id}/attribute-order`;
+    const reorder = (codes: string[], cookie?: string) =>
+      call('PUT', path, { attribute_ids: codes.map(code => ids[code]) }, cookie);
+    const codes = async () =>
+      (await (await call('GET', `${base}/attributes`)).json()).map((a: { code: string }) => a.code);
+
+    expect((await reorder(['three', 'one', 'two'])).status).toBe(200);
+    expect(await codes()).toEqual(['three', 'outside', 'one', 'two']);
+
+    // Missing, repeated and foreign attributes are refused, and change nothing
+    expect((await reorder(['one', 'two'])).status).toBe(409);
+    expect((await reorder(['one', 'two', 'two'])).status).toBe(409);
+    expect((await reorder(['one', 'two', 'three', 'outside'])).status).toBe(409);
+    expect((await reorder(['one', 'two', 'three'], member)).status).toBe(403);
+    expect(await codes()).toEqual(['three', 'outside', 'one', 'two']);
+
+    await db.attributes.setGroupScope(
+      'default',
+      group.id,
+      { scope_kind: 'plugin', scope_id: 'some-plugin' },
+      new Date()
+    );
+    expect((await reorder(['one', 'two', 'three'])).status).toBe(400);
+  });
 });

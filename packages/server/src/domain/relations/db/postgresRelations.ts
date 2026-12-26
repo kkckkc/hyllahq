@@ -1,5 +1,10 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type { RelationDb, RelationsDatabase, RelationTypeDb } from './relationsDatabase';
+import type {
+  RelationDb,
+  RelationEndCount,
+  RelationsDatabase,
+  RelationTypeDb
+} from './relationsDatabase';
 
 // JSON is kept in TEXT columns, as in SQLite, so both drivers store the same thing.
 type TypeRow = Omit<RelationTypeDb, 'source_entity_types' | 'target_entity_types' | 'fields'> & {
@@ -36,6 +41,22 @@ export class PostgresRelationsDatabase extends PostgresDatabaseBase implements R
     return rows[0] ? mapType(rows[0]) : null;
   }
 
+  async getTypeForUse(workspaceId: string, code: string) {
+    const rows = await this.sql<TypeRow[]>`
+      SELECT * FROM relation_type WHERE workspace_id = ${workspaceId} AND code = ${code}
+      FOR KEY SHARE
+    `.catch(normalizePostgresError);
+    return rows[0] ? mapType(rows[0]) : null;
+  }
+
+  async getTypeForUpdate(workspaceId: string, code: string) {
+    const rows = await this.sql<TypeRow[]>`
+      SELECT * FROM relation_type WHERE workspace_id = ${workspaceId} AND code = ${code}
+      FOR UPDATE
+    `.catch(normalizePostgresError);
+    return rows[0] ? mapType(rows[0]) : null;
+  }
+
   async createType(type: RelationTypeDb) {
     await this.sql`
       INSERT INTO relation_type ${this.sql({
@@ -47,16 +68,16 @@ export class PostgresRelationsDatabase extends PostgresDatabaseBase implements R
     `.catch(normalizePostgresError);
   }
 
-  async updateType(
-    type: Pick<
-      RelationTypeDb,
-      'workspace_id' | 'code' | 'label' | 'source_label' | 'target_label' | 'sort_order'
-    >
-  ) {
+  async updateType(type: Omit<RelationTypeDb, 'created_at'>) {
     await this.sql`
       UPDATE relation_type
       SET label = ${type.label}, source_label = ${type.source_label},
-          target_label = ${type.target_label}, sort_order = ${type.sort_order}
+          target_label = ${type.target_label},
+          source_entity_types = ${JSON.stringify(type.source_entity_types)},
+          target_entity_types = ${JSON.stringify(type.target_entity_types)},
+          fields = ${JSON.stringify(type.fields)},
+          unique_endpoint_pair = ${type.unique_endpoint_pair}, acyclic = ${type.acyclic},
+          sort_order = ${type.sort_order}
       WHERE workspace_id = ${type.workspace_id} AND code = ${type.code}
     `.catch(normalizePostgresError);
   }
@@ -113,5 +134,24 @@ export class PostgresRelationsDatabase extends PostgresDatabaseBase implements R
       SELECT * FROM entity_relation WHERE workspace_id = ${workspaceId} AND type_code = ${typeCode}
     `.catch(normalizePostgresError);
     return rows.map(mapRelation);
+  }
+
+  async countEnds(workspaceId: string, typeCode: string) {
+    return await this.sql<RelationEndCount[]>`
+      SELECT 'source' AS side, t.code, t.label, COUNT(*)::int AS count
+      FROM entity_relation r
+      JOIN entity e ON e.workspace_id = r.workspace_id AND e.id = r.source_entity_id
+      JOIN entity_type t ON t.workspace_id = e.workspace_id AND t.id = e.entity_type_id
+      WHERE r.workspace_id = ${workspaceId} AND r.type_code = ${typeCode}
+      GROUP BY t.code, t.label
+      UNION ALL
+      SELECT 'target' AS side, t.code, t.label, COUNT(*)::int AS count
+      FROM entity_relation r
+      JOIN entity e ON e.workspace_id = r.workspace_id AND e.id = r.target_entity_id
+      JOIN entity_type t ON t.workspace_id = e.workspace_id AND t.id = e.entity_type_id
+      WHERE r.workspace_id = ${workspaceId} AND r.type_code = ${typeCode}
+      GROUP BY t.code, t.label
+      ORDER BY side, code
+    `.catch(normalizePostgresError);
   }
 }

@@ -319,6 +319,33 @@ describe('version history API', () => {
     expect(await db.relations.getRelation('default', relation.id)).toBeNull();
   });
 
+  it('refuses to restore a relation that its type no longer allows', async () => {
+    const { type } = await setup();
+    const a = await post('/entities', { entity_type_id: type.id });
+    const b = await post('/entities', { entity_type_id: type.id });
+    await post('/relation-types', { code: 'related', label: 'Related' });
+    const relation = await post('/relations', {
+      type_code: 'related',
+      source_id: a.id,
+      target_id: b.id
+    });
+    const related = (await versions(a.id))[0]!;
+    await call('DELETE', `${base}/relations/${relation.id}`);
+    const change = (required: boolean) =>
+      call('PATCH', `${base}/relation-types/related`, {
+        fields: [{ key: 'note', label: 'Note', kind: 'text', required }]
+      });
+    const restore = () =>
+      call('POST', `${base}/entities/${a.id}/history/${related.sequence}/restore`);
+
+    expect((await change(true)).status).toBe(200);
+    expect((await restore()).status).toBe(400);
+    expect(await db.relations.getRelation('default', relation.id)).toBeNull();
+    expect((await change(false)).status).toBe(200);
+    expect((await restore()).status).toBe(200);
+    expect(await db.relations.getRelation('default', relation.id)).not.toBeNull();
+  });
+
   it('restores the state of a smart category from its criteria', async () => {
     const { type } = await setup();
     const entity = await post('/entities', { entity_type_id: type.id });

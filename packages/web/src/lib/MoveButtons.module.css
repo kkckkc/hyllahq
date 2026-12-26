@@ -1,0 +1,15 @@
+.buttons {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+/* Hidden from sight but read out; display: none would silence it */
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

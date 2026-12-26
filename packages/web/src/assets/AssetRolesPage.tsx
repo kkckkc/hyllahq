@@ -2,6 +2,8 @@ import { t } from '../i18n/i18n';
 import { ASSET_KINDS, type AssetKind } from '@hyllahq/api-types/assetsContract';
 import type { AssetRole } from '@hyllahq/api-types/assetLinksContract';
 import { Button } from '@hyllahq/components/Button';
+import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
 import {
   Dialog,
   DialogActions,
@@ -272,22 +274,32 @@ export const AssetRolesPage = () => {
                 {canEdit && (
                   <TableCell>
                     <span className={styles.actions}>
-                      <Button
-                        variant="ghost"
-                        tone="neutral"
-                        size="sm"
-                        onClick={() => setDialog({ role })}
-                      >
-                        {t('common.edit')}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        tone="danger"
-                        size="sm"
-                        onClick={() => remove.mutate(role.code)}
-                      >
-                        {t('common.delete')}
-                      </Button>
+                      <Menu>
+                        <MenuTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              tone="neutral"
+                              size="sm"
+                              aria-label={t('common.actionsFor', { label: role.label })}
+                            />
+                          }
+                        >
+                          <MoreIcon />
+                        </MenuTrigger>
+                        <MenuContent align="end">
+                          <MenuItem onClick={() => setDialog({ role })}>
+                            {t('common.edit')}
+                          </MenuItem>
+                          <MenuItem
+                            tone="danger"
+                            icon={<TrashIcon />}
+                            onClick={() => remove.mutate(role.code)}
+                          >
+                            {t('common.delete')}
+                          </MenuItem>
+                        </MenuContent>
+                      </Menu>
                     </span>
                   </TableCell>
                 )}

@@ -40,6 +40,7 @@ import { requireStaysPrimary } from '../entities/primaryIdentifier';
 import { requireStaysTitle } from '../entities/titleAttribute';
 import { markQualityStale } from '../quality/markStale';
 import { attributeHasOverrides, rebuildAttributeProjections } from '../values/valueService';
+import { reorderAmong } from '@hyllahq/api-types/attributeOrder';
 import { effectivePolicy, type PolicyGroup } from '@hyllahq/api-types/attributeOwnership';
 import { overlapMessage, policyGroupsByAttribute } from './attributePolicy';
 
@@ -677,6 +678,56 @@ const router = base.router({
       });
       return toGroup(updated);
     }),
+
+    reorderAttributes: groups.reorderAttributes.handler(({ input, context }) =>
+      context.db.core.transaction(async tx => {
+        const group = found(
+          await tx.attributes.getGroup(input.workspace, input.id),
+          'Group not found'
+        );
+        requireNotFromPlugin(group);
+        // Locked in the same order by everyone, so that two reorders cannot block each other
+        for (const id of (await membersOf(tx, input.workspace, group.id)).map(a => a.id).sort()) {
+          await tx.attributes.getAttributeForUpdate(input.workspace, id);
+        }
+        const memberIds = (await membersOf(tx, input.workspace, group.id)).map(a => a.id);
+        if (!isDeepStrictEqual([...input.attribute_ids].sort(), memberIds.sort())) {
+          throw new ORPCError('CONFLICT', {
+            message: 'The order must list every attribute of the group once; reload and try again'
+          });
+        }
+        const all = await tx.attributes.listAttributes(input.workspace, true);
+        const before = new Map(all.map(attribute => [attribute.id, attribute]));
+        const now = new Date();
+        const changes = reorderAmong(all, input.attribute_ids).flatMap(attribute => {
+          const old = before.get(attribute.id);
+          return old && old.sort_order !== attribute.sort_order
+            ? [{ old, updated: { ...attribute, updated_at: now } }]
+            : [];
+        });
+        for (const { updated } of changes) {
+          await tx.attributes.setAttributeSortOrder(
+            input.workspace,
+            updated.id,
+            updated.sort_order,
+            now
+          );
+        }
+        await recordAudit(
+          tx,
+          auditContext(context, input.workspace),
+          changes.map(({ old, updated }) => ({
+            kind: 'attribute' as const,
+            targetId: updated.id,
+            label: updated.code,
+            action: 'update' as const,
+            old: snapshot(old),
+            new: snapshot(updated)
+          }))
+        );
+        return { ok: true };
+      })
+    ),
 
     promote: groups.promote.handler(async ({ input, context }) => {
       const current = found(

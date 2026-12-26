@@ -127,6 +127,14 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
     return result.changes === 1;
   }
 
+  async setAttributeSortOrder(workspaceId: string, id: string, sortOrder: number, updatedAt: Date) {
+    const result = this.run(
+      'UPDATE attribute SET sort_order = ?, updated_at = ? WHERE workspace_id = ? AND id = ?',
+      [sortOrder, updatedAt.toISOString(), workspaceId, id]
+    );
+    return result.changes === 1;
+  }
+
   async listMemberships(workspaceId: string) {
     return this.all<AttributeMembershipDb>(
       `SELECT m.attribute_id, m.group_id FROM attribute_group_member m

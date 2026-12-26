@@ -28,24 +28,16 @@ const entityTypeCode = async (db: DatabaseAdapter, workspace: string, entityId: 
 };
 
 /**
- * Relates two entities after checking the rules of the type: the entities differ, the data fits
- * the fields, the entity types are allowed, the pair is not related yet when the type says so,
- * and no cycle arises. Call in the transaction that records the change. Throws a
- * `RelationRuleError`.
+ * Throws a `RelationRuleError` unless the type allows the relation: the entities differ, the data
+ * fits the fields, the entity types are allowed, the pair is not related yet when the type says
+ * so, and no cycle arises. Call with the type from `getTypeForUse`.
  */
-export const createRelationChecked = async (
+export const requireAllowedRelation = async (
   db: DatabaseAdapter,
-  context: { workspaceId: string; actor: string; changeSet?: ChangeSetHandle },
+  workspace: string,
   type: RelationTypeDb,
-  input: {
-    id?: string;
-    source_id: string;
-    target_id: string;
-    data: RelationDb['data'];
-    sort_order: number;
-  }
-): Promise<RelationDb> => {
-  const workspace = context.workspaceId;
+  input: { source_id: string; target_id: string; data: RelationDb['data'] }
+) => {
   if (input.source_id === input.target_id) {
     throw new RelationRuleError('invalid', 'An entity cannot be related to itself');
   }
@@ -83,6 +75,28 @@ export const createRelationChecked = async (
       throw new RelationRuleError('invalid', 'The relation would make a cycle');
     }
   }
+};
+
+/**
+ * Relates two entities after checking the rules of the type, which is read again, as it can have
+ * changed since. Call in the transaction that records the change. Throws a `RelationRuleError`.
+ */
+export const createRelationChecked = async (
+  db: DatabaseAdapter,
+  context: { workspaceId: string; actor: string; changeSet?: ChangeSetHandle },
+  { code }: Pick<RelationTypeDb, 'code'>,
+  input: {
+    id?: string;
+    source_id: string;
+    target_id: string;
+    data: RelationDb['data'];
+    sort_order: number;
+  }
+): Promise<RelationDb> => {
+  const workspace = context.workspaceId;
+  const type = await db.relations.getTypeForUse(workspace, code);
+  if (!type) throw new RelationRuleError('not_found', 'Relation type not found');
+  await requireAllowedRelation(db, workspace, type, input);
 
   const relation: RelationDb = {
     workspace_id: workspace,
@@ -105,7 +119,7 @@ export const updateRelationChecked = async (
   existing: RelationDb,
   input: { data?: RelationDb['data'] | undefined; sort_order?: number | undefined }
 ) => {
-  const type = await db.relations.getType(context.workspaceId, existing.type_code);
+  const type = await db.relations.getTypeForUse(context.workspaceId, existing.type_code);
   if (!type) throw new RelationRuleError('not_found', 'Relation type not found');
   const data = input.data ?? existing.data;
   const invalid = validateRelationData(type.fields, data);

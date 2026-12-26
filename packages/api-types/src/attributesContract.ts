@@ -670,6 +670,22 @@ export const attributesContract = {
         })
       )
       .output(attributeGroupSchema),
+    reorderAttributes: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/attribute-groups/{id}/attribute-order',
+        description:
+          'Puts the attributes of the group in the given order. Attributes have one order in the workspace, so one that is in several groups moves in all of them; attributes outside the group keep their place'
+      })
+      .input(
+        attributeParams.extend({
+          attribute_ids: z
+            .array(z.string())
+            .describe('Every attribute of the group once, archived ones included')
+        })
+      )
+      .output(z.object({ ok: z.boolean() })),
     promote: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({

@@ -766,40 +766,21 @@ const planSteps = ({
 
   upserts('relation_types', async ({ db, api }, item) => {
     const mine = await db.relations.getType(workspace, item.code);
-    const labels = {
+    const type = {
       label: item.label,
       source_label: item.source_label,
-      target_label: item.target_label
+      target_label: item.target_label,
+      source_entity_types: item.source_entity_types,
+      target_entity_types: item.target_entity_types,
+      fields: item.fields,
+      unique_endpoint_pair: item.unique_endpoint_pair,
+      acyclic: item.acyclic
     };
-    if (!mine) {
-      await api.relationTypes.create({
-        workspace,
-        code: item.code,
-        ...labels,
-        source_entity_types: item.source_entity_types,
-        target_entity_types: item.target_entity_types,
-        fields: item.fields,
-        unique_endpoint_pair: item.unique_endpoint_pair,
-        acyclic: item.acyclic
-      });
-    } else {
-      const fixed = (type: typeof item) => [
-        type.source_entity_types,
-        type.target_entity_types,
-        type.fields,
-        type.unique_endpoint_pair,
-        type.acyclic
-      ];
-      if (
-        !isDeepStrictEqual(fixed(keyed(current, 'relation_types').get(item.code)!), fixed(item))
-      ) {
-        throw new Problem('Only the labels and the order of a relation type can change');
-      }
-    }
+    if (!mine) await api.relationTypes.create({ workspace, code: item.code, ...type });
     await api.relationTypes.update({
       workspace,
       type: item.code,
-      ...labels,
+      ...type,
       sort_order: item.sort_order
     });
   });

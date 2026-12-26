@@ -139,6 +139,14 @@
   border-bottom: 0;
 }
 
+/* The name of a group on the left and the buttons that move it on the far right */
+.groupRowContent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 /* A group heading: small muted caps, ruled off from the group above it, without a fill */
 .groupHeading:not(:first-child) {
   border-top: var(--border-width) solid var(--color-border-subtle);
@@ -245,14 +253,19 @@
 /* An introduction on the left of a tab with its main action on the right */
 .panelHead {
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
 }
 
 .panelHead p {
+  flex: 1;
+  min-width: 0;
   margin: 0;
+}
+
+.panelHead > button {
+  flex-shrink: 0;
 }
 
 .requirementCell {

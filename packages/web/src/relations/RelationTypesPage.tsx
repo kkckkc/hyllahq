@@ -1,5 +1,7 @@
 import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
+import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
 import {
   Table,
   TableBody,
@@ -8,28 +10,22 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
-import type { RelationType } from '@hyllahq/api-types/relationsContract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
-import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { relationTypesQuery } from './relationQueries';
-import { RelationTypeDialog } from './RelationTypeDialog';
 import styles from './RelationTypesPage.module.css';
 import { describeEntityTypes, describeFields } from './relationTypeDraft';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-
-type Dialogs = { type: RelationType | null } | null;
 
 export const RelationTypesPage = () => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const types = useQuery(relationTypesQuery(workspace));
-  const entityTypes = useQuery(entityTypesQuery(workspace));
-  const [dialog, setDialog] = useState<Dialogs>(null);
+  const navigate = useNavigate();
   const canEdit = useCan('schema.edit');
 
   const remove = useMutation({
@@ -37,7 +33,7 @@ export const RelationTypesPage = () => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['relationTypes'] })
   });
 
-  const failure = types.error ?? entityTypes.error ?? remove.error;
+  const failure = types.error ?? remove.error;
   const typeList = types.data ?? [];
 
   return (
@@ -48,7 +44,11 @@ export const RelationTypesPage = () => {
         subtitle={types.data ? t('relations.types', { count: types.data.length }) : undefined}
       >
         {canEdit && (
-          <Button onClick={() => setDialog({ type: null })}>
+          <Button
+            onClick={() =>
+              navigate({ to: '/$workspace/relation-types/new', params: { workspace } })
+            }
+          >
             {t('relations.newRelationType')}
           </Button>
         )}
@@ -74,7 +74,17 @@ export const RelationTypesPage = () => {
               <TableRow key={type.code}>
                 <TableCell>
                   <span className={styles.name}>
-                    {type.label}
+                    {canEdit ? (
+                      <Link
+                        to="/$workspace/relation-types/$code/edit"
+                        params={{ workspace, code: type.code }}
+                        className={styles.link}
+                      >
+                        {type.label}
+                      </Link>
+                    ) : (
+                      type.label
+                    )}
                     <code className={styles.code}>{type.code}</code>
                   </span>
                 </TableCell>
@@ -104,22 +114,39 @@ export const RelationTypesPage = () => {
                 {canEdit && (
                   <TableCell>
                     <span className={styles.actions}>
-                      <Button
-                        variant="ghost"
-                        tone="neutral"
-                        size="sm"
-                        onClick={() => setDialog({ type })}
-                      >
-                        {t('common.edit')}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        tone="danger"
-                        size="sm"
-                        onClick={() => remove.mutate(type.code)}
-                      >
-                        {t('common.delete')}
-                      </Button>
+                      <Menu>
+                        <MenuTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              tone="neutral"
+                              size="sm"
+                              aria-label={t('common.actionsFor', { label: type.label })}
+                            />
+                          }
+                        >
+                          <MoreIcon />
+                        </MenuTrigger>
+                        <MenuContent align="end">
+                          <MenuItem
+                            onClick={() =>
+                              navigate({
+                                to: '/$workspace/relation-types/$code/edit',
+                                params: { workspace, code: type.code }
+                              })
+                            }
+                          >
+                            {t('common.edit')}
+                          </MenuItem>
+                          <MenuItem
+                            tone="danger"
+                            icon={<TrashIcon />}
+                            onClick={() => remove.mutate(type.code)}
+                          >
+                            {t('common.delete')}
+                          </MenuItem>
+                        </MenuContent>
+                      </Menu>
                     </span>
                   </TableCell>
                 )}
@@ -127,14 +154,6 @@ export const RelationTypesPage = () => {
             ))}
           </TableBody>
         </Table>
-      )}
-      {dialog && (
-        <RelationTypeDialog
-          key={dialog.type?.code ?? 'new'}
-          type={dialog.type}
-          entityTypes={entityTypes.data ?? []}
-          onClose={() => setDialog(null)}
-        />
       )}
     </div>
   );

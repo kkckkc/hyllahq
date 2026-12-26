@@ -973,8 +973,11 @@ direction. Reference entity links (#8) and associations (#7) both use this.
   from an entity to itself is never allowed (a `CHECK`). Both are enforced in the handler, in a
   transaction.
 - **Ends.** Any entity can be an end, a root or a variant at any level.
-- **Changing types.** Only labels and order change. The structure is fixed, and a type that still has
-  relations cannot be deleted, so existing data never stops matching its type.
+- **Changing types.** Everything but the code can change. A change of the ends, fields or rules that
+  existing relations do not fit is refused, naming what is in the way, and a type that still has
+  relations cannot be deleted, so existing data never stops matching its type. Field keys do not
+  follow their labels. The type is locked while it changes, and shared by those writing relations.
+  Restoring a version checks its relations against the type as it is now.
 - **API.** `/relation-types` manages types, `/relations` creates, updates and deletes relations, and
   `/entities/{id}/relations` lists both directions with the entity at the other end. Anyone signed in
   can read; changes require an administrator.

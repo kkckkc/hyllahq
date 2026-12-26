@@ -161,6 +161,11 @@
       organize them into attribute groups. Successful concurrent API updates to different fields of the same
       attribute preserve both edits.
 
+    - @id:hh.model.attributes.order
+      Administrators can order the attributes of a group with buttons on the page of the group, or through the API.
+      Forms and tables list the attributes in that order. An attribute has one place in the workspace, so one in
+      several groups moves in all of them. The groups of plugins cannot be reordered.
+
     - @id:hh.model.attribute-scope
       Attributes and groups can be global or local to an entity type or family, and can be promoted or demoted
       between scopes.
@@ -172,9 +177,9 @@
       draft stays open for correction.
 
     - @id:hh.model.entity-types.group-order
-      Administrators can order the attribute groups of an entity type by dragging them or with buttons. Its records
-      show the groups in that order, followed by the ones their family adds. The order can also be set through the API
-      and is copied with the model. The types of plugins keep the order of the plugin.
+      Administrators can order the attribute groups of an entity type with buttons in its attributes table. Its
+      records show the groups in that order, followed by the ones their family adds. The order can also be set
+      through the API and is copied with the model. The types of plugins keep the order of the plugin.
 
     - @id:hh.model.entity-types.hidden-attributes
       Administrators can hide single attributes of the groups of an entity type, so that its records, in every
@@ -308,7 +313,9 @@
       returns it with values and candidates, and history and the audit log record the job and token of each change.
 
     - @id:hh.model.relation-types
-      Administrators can define relation types between entity types.
+      Administrators can define relation types between entity types, and change their names, allowed sources and
+      targets, attributes and rules later. A change that existing relations do not fit is refused with what is in the
+      way, and leaves the relations as they are.
 
     - @id:hh.model.asset-roles
       Administrators can mark a role as requiring alt text for completeness. Administrators can configure the roles an asset can have when it is linked to a record (main image, gallery,

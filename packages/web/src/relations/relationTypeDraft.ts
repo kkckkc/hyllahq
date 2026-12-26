@@ -1,7 +1,7 @@
-import { t } from '../i18n/i18n';
 import type { RelationField } from '@hyllahq/api-types/relationsContract';
-import { codeFromLabel } from '@hyllahq/api-types/codeFromLabel';
+import { t } from '../i18n/i18n';
 
+/** What is typed for an attribute of a relation type; its code is kept apart. */
 export type FieldDraft = {
   label: string;
   kind: RelationField['kind'];
@@ -10,38 +10,51 @@ export type FieldDraft = {
   min: string;
 };
 
-export const emptyFieldDraft = (): FieldDraft => ({
-  label: '',
-  kind: 'integer',
-  required: true,
-  min: ''
+export const fieldKinds = [
+  'integer',
+  'decimal',
+  'text',
+  'boolean'
+] as const satisfies readonly RelationField['kind'][];
+
+export const kindLabel = (kind: RelationField['kind']) =>
+  ({
+    integer: t('relations.wholeNumber'),
+    decimal: t('relations.decimal'),
+    text: t('relations.text'),
+    boolean: t('relations.yesOrNo')
+  })[kind];
+
+/** The draft to edit a field, or to add one when it is null. */
+export const toFieldDraft = (field: RelationField | null): FieldDraft => ({
+  label: field?.label ?? '',
+  kind: field?.kind ?? 'integer',
+  required: field?.required ?? true,
+  min: field?.min === undefined ? '' : String(field.min)
 });
 
-const isNumeric = (kind: RelationField['kind']) => kind === 'integer' || kind === 'decimal';
+export const isNumeric = (kind: RelationField['kind']) => kind === 'integer' || kind === 'decimal';
 
-/** The first problem with the field drafts, or null when they can be saved. */
-export const fieldsProblem = (drafts: readonly FieldDraft[]): string | null => {
-  const keys = new Set<string>();
-  for (const draft of drafts) {
-    const key = codeFromLabel(draft.label);
-    if (key === '') return t('relations.fieldNeedsName');
-    if (keys.has(key)) return t('relations.duplicateField', { name: key });
-    keys.add(key);
-    if (isNumeric(draft.kind) && draft.min.trim() !== '' && Number.isNaN(Number(draft.min))) {
-      return t('relations.minimumNumber', { field: draft.label });
-    }
+/** What is wrong with a draft, or null; that it has no name yet is not told. */
+export const fieldProblem = (
+  key: string,
+  draft: FieldDraft,
+  takenKeys: readonly string[]
+): string | null => {
+  if (takenKeys.includes(key)) return t('relations.duplicateField', { name: key });
+  if (isNumeric(draft.kind) && draft.min.trim() !== '' && Number.isNaN(Number(draft.min))) {
+    return t('relations.minimumNumber', { field: draft.label });
   }
   return null;
 };
 
-export const toFields = (drafts: readonly FieldDraft[]): RelationField[] =>
-  drafts.map(draft => ({
-    key: codeFromLabel(draft.label),
-    label: draft.label.trim(),
-    kind: draft.kind,
-    required: draft.required,
-    ...(isNumeric(draft.kind) && draft.min.trim() !== '' ? { min: Number(draft.min) } : {})
-  }));
+export const toField = (key: string, draft: FieldDraft): RelationField => ({
+  key,
+  label: draft.label.trim(),
+  kind: draft.kind,
+  required: draft.required,
+  ...(isNumeric(draft.kind) && draft.min.trim() !== '' ? { min: Number(draft.min) } : {})
+});
 
 /** A short description of the entity types allowed at an end. */
 export const describeEntityTypes = (codes: readonly string[]) =>

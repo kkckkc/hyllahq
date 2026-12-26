@@ -8,7 +8,7 @@ const post = async (page: Page, path: string, data: unknown) => {
   return (await response.json()) as { id: string };
 };
 
-test('orders the attribute groups of an entity type with buttons and by dragging', async ({
+test('orders the attribute groups of an entity type with buttons in the attributes table', async ({
   page
 }) => {
   const unique = Date.now();
@@ -33,7 +33,7 @@ test('orders the attribute groups of an entity type with buttons and by dragging
   });
   const record = await post(page, 'entities', { entity_type_id: type.id });
 
-  const rows = page.getByRole('list', { name: 'Order of groups' }).getByRole('listitem');
+  const rows = page.getByRole('row').filter({ has: page.getByRole('button', { name: /^Move / }) });
   const openType = async () => {
     await page.goto(`/default/entity-types/${type.id}`);
     await page.getByRole('tab', { name: 'Attributes' }).click();
@@ -66,11 +66,11 @@ test('orders the attribute groups of an entity type with buttons and by dragging
 
   await openType();
   await expect(rows).toContainText([beta, gamma, alpha]);
-  await rows.filter({ hasText: alpha }).dragTo(rows.filter({ hasText: beta }));
-  await expect(rows).toContainText([alpha, beta, gamma]);
+  await page.getByRole('button', { name: `Move ${alpha} up` }).click();
+  await expect(rows).toContainText([beta, alpha, gamma]);
   await page.getByRole('button', { name: 'Discard' }).click();
   await expect(rows).toContainText([beta, gamma, alpha]);
-  await rows.filter({ hasText: beta }).dragTo(rows.filter({ hasText: gamma }));
+  await page.getByRole('button', { name: `Move ${gamma} up` }).click();
   await expect(rows).toContainText([gamma, beta, alpha]);
   await save();
   await expectOnRecord([gamma, beta, alpha]);

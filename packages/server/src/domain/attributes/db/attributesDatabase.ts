@@ -74,6 +74,13 @@ export type AttributesDatabase = {
   /** Throws a DatabaseError with code `unique` when the code is taken. */
   createAttribute(attribute: AttributeDb): Promise<void>;
   updateAttribute(update: AttributeDbUpdate): Promise<boolean>;
+  /** Changes only the place of an attribute, so it does not undo other edits. */
+  setAttributeSortOrder(
+    workspaceId: string,
+    id: string,
+    sortOrder: number,
+    updatedAt: Date
+  ): Promise<boolean>;
   /** Only a migration changes the type, together with the settings that belong to it. */
   setAttributeType(
     workspaceId: string,
