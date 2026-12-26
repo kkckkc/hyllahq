@@ -156,6 +156,7 @@ describe('the MCP server', () => {
       'get_record',
       'list_proposals',
       'propose_changes',
+      'search_categories',
       'search_records',
       'withdraw_proposal'
     ]);
@@ -177,6 +178,93 @@ describe('the MCP server', () => {
     expect(read.data.values).toEqual([
       expect.objectContaining({ attribute: 'title', value: 'Rain jacket' })
     ]);
+  });
+
+  it('searches by conditions that name things by code', async () => {
+    const [group] = await json('GET', '/attribute-groups');
+    const colour = await json('POST', '/attributes', {
+      code: 'colour',
+      label: 'Colour',
+      type: 'select',
+      config: { options: [{ code: 'red', label: 'Red' }] },
+      group_ids: [group.id]
+    });
+    await json('PUT', `/entities/${record}/values/${colour.id}/*/*/*`, { value: 'red' });
+    await json('PATCH', `/entity-types/${productType}`, { can_be_categorized: true });
+    await json('POST', '/category-trees', { code: 'web', label: 'Web', kind: 'master' });
+    const category = await json('POST', '/category-trees/web/categories', {
+      code: 'jackets',
+      label: 'All jackets',
+      parent_id: null
+    });
+    await json('POST', `/entities/${record}/categories`, { category_id: category.id });
+    const client = await connect((await tokenFor()).token);
+    const search = (conditions: unknown[], more = {}) =>
+      call(client, 'search_records', { entity_type: 'product', conditions, ...more });
+    const ids = async (conditions: unknown[], more = {}) => {
+      const found = await search(conditions, more);
+      expect(found.failed, found.text).toBe(false);
+      return found.data.items.map((item: Json) => item.id).sort();
+    };
+
+    const model = await call(client, 'describe_model');
+    expect(model.data.attributes).toContainEqual(
+      expect.objectContaining({ code: 'colour', tests: expect.arrayContaining(['none_of']) })
+    );
+    expect(model.data.catalogs).toEqual([expect.objectContaining({ code: 'retail' })]);
+    const [type] = model.data.entity_types.filter((one: Json) => one.code === 'product');
+    expect(type.identifier_systems).toHaveLength(2);
+    const categories = await call(client, 'search_categories', { tree: 'web', query: 'jack' });
+    expect(categories.data).toEqual([
+      { code: 'jackets', label: 'All jackets', path: ['All jackets'] }
+    ]);
+
+    const red = { field: 'attribute', attribute: 'colour', op: 'any_of', values: ['red'] };
+    const jackets = { field: 'category', op: 'any_of', tree: 'web', values: ['jackets'] };
+    const retail = { field: 'catalog', op: 'any_of', values: ['retail'] };
+    const [family] = type.families;
+    expect(await ids([red])).toEqual([record]);
+    expect(await ids([{ ...red, op: 'none_of' }])).toEqual([outside]);
+    expect(await ids([{ field: 'attribute', attribute: 'colour', op: 'is_empty' }])).toEqual([
+      outside
+    ]);
+    expect(await ids([jackets, retail])).toEqual([record]);
+    expect(await ids([{ field: 'uncategorized', tree: 'web' }])).toEqual([outside]);
+    const both = [record, outside].sort();
+    expect(await ids([{ field: 'family', op: 'any_of', values: [family.code] }])).toEqual(both);
+    expect(await ids([red, { field: 'text', text: 'socks' }], { match: 'any' })).toEqual(both);
+    expect(await ids([red], { query: 'socks' })).toEqual([]);
+    expect(await ids([red], { query: 'jacket', catalog: 'retail' })).toEqual([record]);
+
+    for (const [condition, message] of [
+      [{ ...red, attribute: 'nope' }, "No attribute 'nope'"],
+      [{ ...red, values: ['green'] }, "No option of attribute 'colour' with code 'green'"],
+      [{ field: 'family', op: 'any_of', values: ['nope'] }, "No family 'nope'"],
+      [{ ...jackets, values: ['nope'] }, "No category 'nope'"],
+      [{ ...jackets, tree: 'nope' }, "No category tree 'nope'"],
+      [{ ...retail, values: ['nope'] }, "No catalog 'nope'"],
+      [{ field: 'channel', channel: 'nope' }, "No channel 'nope'"],
+      [{ field: 'outdated', locale: 'nope' }, "No locale 'nope'"]
+    ] as const) {
+      expect(await search([condition])).toMatchObject({ failed: true, text: message });
+    }
+    expect((await search([red], { match: 'any', query: 'jacket' })).failed).toBe(true);
+    const untyped = await call(client, 'search_records', { query: 'jacket', conditions: [red] });
+    expect(untyped.failed).toBe(true);
+
+    const limited = await connect(
+      (await tokenFor({ catalogs: ['retail'], locales: ['sv'] })).token
+    );
+    const others = await call(limited, 'search_records', {
+      entity_type: 'product',
+      conditions: [{ ...red, op: 'none_of' }]
+    });
+    expect(others.data.items).toEqual([]);
+    const unreadable = await call(limited, 'search_records', {
+      entity_type: 'product',
+      conditions: [{ field: 'attribute', attribute: 'title', op: 'is_empty', locale: 'en' }]
+    });
+    expect(unreadable.failed).toBe(true);
   });
 
   it('turns writes into proposals that a person approves', async () => {

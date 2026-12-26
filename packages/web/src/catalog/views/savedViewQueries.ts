@@ -1,9 +1,8 @@
 import type { ListOptions } from '@hyllahq/api-types/entitiesContract';
-import type { RecordFilter } from '@hyllahq/api-types/recordFilter';
+import { type RecordFilter, searchableFilter } from '@hyllahq/api-types/recordFilter';
 import type { SavedView, SavedViewVisibility } from '@hyllahq/api-types/savedViewsContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/apiClient';
-import { searchableFilter } from '../searchFilter';
 
 /** The user's own views of a record type, and those shared with the workspace. */
 export const savedViewsQuery = (workspace: string, entityTypeId: string) =>

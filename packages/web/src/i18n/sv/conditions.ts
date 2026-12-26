@@ -75,5 +75,12 @@ export const conditions: Translation<typeof en.conditions> = {
   addCategory: 'Lägg till en kategori',
   removeCategory: 'Ta bort kategorin {{category}}',
   atMost: 'Högst {{max}} %',
-  removeAtMost: 'Ta bort gränsen på högst {{max}} %'
+  removeAtMost: 'Ta bort gränsen på högst {{max}} %',
+  criteria: 'Kriterier',
+  editCriteria: 'Redigera kriterierna',
+  editCopy: 'Redigera en kopia av kriterierna',
+  undoChanges: 'Ångra ändringarna',
+  copyOfView: 'En kopia av kriterierna i ”{{view}}”. Ändringar i vyn räknas inte längre.',
+  everyRecord: 'Inga villkor: alla poster av typen tas med.',
+  finishFirst: 'Fyll i eller ta bort de ofärdiga villkoren för att fortsätta.'
 };

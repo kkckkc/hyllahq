@@ -17,6 +17,7 @@ import {
   ASSET_FETCH_JOB_TYPE,
   EXPORT_JOB_TYPE,
   IMPORT_JOB_TYPE,
+  type ExportPayload,
   type ImportPayload,
   importSourceValueSource,
   type importSpecSchema,
@@ -24,6 +25,7 @@ import {
   type TransferRun,
   transfersContract
 } from '@hyllahq/api-types/transfersContract';
+import { type RecordFilter, searchableFilter } from '@hyllahq/api-types/recordFilter';
 import { implement, ORPCError } from '@orpc/server';
 import type { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
@@ -34,12 +36,15 @@ import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import type { JobFileDb } from '../jobFiles/db/jobFilesDatabase';
 import type { JobRunDb } from '../jobs/db/jobsDatabase';
 import { enqueueJob } from '../jobs/enqueueJob';
+import { asksUnreadableLocale } from '../entities/searchReach';
+import { filterProblems } from '../filters/filterProblems';
+import { visibleView } from '../savedViews/visibleView';
 import { formatCsvRecord, parseCsv, UTF8_BOM } from './csv';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { isCategorizable } from '../categories/categorizable';
 import { etimColumns } from './bmecatMapping';
 import { scanBmecat } from './bmecatReader';
-import { createExportJob } from './exportJob';
+import { BROKEN_FILTER, createExportJob } from './exportJob';
 import { createImportJob } from './importJob';
 import { checkMapping, MappingProblem, mappingHash } from './importMapping';
 import { toJsonLines } from './importRecords';
@@ -203,6 +208,42 @@ export const requireRunAuthority = async (
 };
 
 const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
+
+/** The filter an export is limited by, with that of the view when one was chosen. */
+const exportSelection = async (
+  { db, event }: Context,
+  workspace: string,
+  {
+    entity_type_id,
+    record_filter,
+    view_id
+  }: {
+    entity_type_id: string;
+    record_filter?: RecordFilter | undefined;
+    view_id?: string | undefined;
+  }
+): Promise<ExportPayload['selection']> => {
+  found(await db.entities.getEntityType(workspace, entity_type_id), 'Entity type not found');
+  if (view_id !== undefined && tokenIdOf(event) !== null) {
+    throw badRequest('Saved views belong to people, so an API token cannot use them');
+  }
+  const asked =
+    view_id === undefined
+      ? record_filter
+      : found(
+          await visibleView(db, workspace, event.context.user.id, { entity_type_id, view_id }),
+          'Saved view not found'
+        ).record_filter;
+  if (asked === undefined) throw badRequest('Give either record_filter or view_id');
+  const selection = { entity_type_id, record_filter: searchableFilter(asked) };
+  if (asksUnreadableLocale(event.context.access!, selection)) {
+    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+  }
+  if ((await filterProblems(db, workspace, selection.record_filter)).length > 0) {
+    throw badRequest(BROKEN_FILTER);
+  }
+  return selection;
+};
 
 /**
  * The mapping an import uses: that of the saved source it names, whose values are its own, or
@@ -523,7 +564,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
 
       exports: {
         start: transfers.exports.start.handler(async ({ input, context }) => {
-          const { workspace, ...spec } = input;
+          const { workspace, selection, ...spec } = input;
           await requireWorkspace(context.db, workspace);
           for (const id of spec.attribute_ids) {
             if ((await context.db.attributes.getAttribute(workspace, id)) === null) {
@@ -535,6 +576,9 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             exportJob,
             {
               ...spec,
+              ...(selection === undefined
+                ? {}
+                : { selection: await exportSelection(context, workspace, selection) }),
               reach: reachAtStart(context.event.context.access!, 'export'),
               token_grant: null
             },

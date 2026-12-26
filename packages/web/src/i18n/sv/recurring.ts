@@ -31,8 +31,7 @@ export const recurring: Translation<typeof en.recurring> = {
     'Pausad eftersom {{owner}} inte längre får publicera. Återuppta den för att köra den som du.',
   running: 'Körs nu',
   owner: 'Körs som {{owner}}.',
-  editHelp:
-    'Ändringar gäller senare körningar, som sedan körs som du. Skapa en ny från postlistan för att ändra vilka poster som publiceras.',
+  editHelp: 'Ändringar gäller senare körningar, som sedan körs som du.',
   editTitle: 'Redigera {{name}}',
   pause: 'Pausa',
   resume: 'Återuppta',

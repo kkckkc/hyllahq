@@ -193,5 +193,9 @@ export const transfers: Translation<typeof en.transfers> = {
     'Dina ändringar måste föreslås för granskning, så rader som skulle skapa en post rapporteras som fel.',
   kindUndo: 'Ångra',
   changedByHand_one: '{{count, num}} ändrat värde var angivet för hand · Granska',
-  changedByHand_other: '{{count, num}} ändrade värden var angivna för hand · Granska'
+  changedByHand_other: '{{count, num}} ändrade värden var angivna för hand · Granska',
+  matchingFilter: 'Som matchar ett filter',
+  savedView: 'Sparad vy: {{view}}',
+  matches_one: '{{count, num}} post matchar just nu. Dess varianter exporteras också.',
+  matches_other: '{{count, num}} poster matchar just nu. Deras varianter exporteras också.'
 };

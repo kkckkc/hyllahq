@@ -108,6 +108,15 @@ const completenessCondition = z.object({
   min: limit.int().min(0).max(100).optional(),
   max: limit.int().min(0).max(100).optional()
 });
+export const uncategorizedConditionSchema = z
+  .object({ field: z.literal('uncategorized'), tree: z.string() })
+  .describe('In no category of the tree');
+export const readinessConditionSchema = z.object({
+  field: z.literal('readiness'),
+  channel: z.string(),
+  locale: z.string().describe("'' for a channel without an enabled locale"),
+  value: recordReadinessSchema
+});
 const signalCondition = z
   .object({
     field: z.literal('signal'),
@@ -140,21 +149,14 @@ export const conditionSchema = z.union([
     z
       .object({ field: z.literal('category'), op: listOp, values: ids })
       .describe('Placed in one of the categories or one below them'),
-    z
-      .object({ field: z.literal('uncategorized'), tree: z.string() })
-      .describe('In no category of the tree'),
+    uncategorizedConditionSchema,
     catalogCondition,
     channelCondition,
     identifierCondition,
     textCondition,
     outdatedCondition,
     completenessCondition,
-    z.object({
-      field: z.literal('readiness'),
-      channel: z.string(),
-      locale: z.string().describe("'' for a channel without an enabled locale"),
-      value: recordReadinessSchema
-    }),
+    readinessConditionSchema,
     signalCondition
   ])
 ]);
@@ -174,6 +176,12 @@ export const recordFilterSchema = z
   );
 
 export type RecordFilter = z.infer<typeof recordFilterSchema>;
+
+/** The filter without a search text that is too short to be searched for. */
+export const searchableFilter = ({ match, conditions }: RecordFilter): RecordFilter => ({
+  match,
+  conditions: conditions.filter(one => one.field !== 'text' || isSearchable(one.text))
+});
 
 /** What is unfinished in a condition, so that it would narrow nothing or make no sense. */
 const conditionProblem = (condition: Condition) => {

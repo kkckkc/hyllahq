@@ -1,7 +1,6 @@
 import { NOT_IN_CATEGORIES, type SmartCriteria } from '@hyllahq/api-types/categoriesContract';
-import type { Condition } from '@hyllahq/api-types/recordFilter';
+import { type Condition, searchableFilter } from '@hyllahq/api-types/recordFilter';
 import type { ListedFilter } from '../catalog/lastListFilter';
-import { searchableFilter } from '../catalog/searchFilter';
 
 /**
  * The criteria that match what a record list is narrowed to, and the conditions that a category

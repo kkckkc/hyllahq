@@ -197,6 +197,10 @@ Each workspace is an [MCP](https://modelcontextprotocol.io) server at
 `/api/workspaces/{workspace}/mcp` (Streamable HTTP). Agents can read the model, search and read
 records, and propose new values, which become change requests for a person to approve.
 
+`search_records` takes `conditions`, the [record filters](docs/api.md#record-filters) of the API with codes in
+place of ids. `describe_model` lists the codes, and which tests each attribute takes; `search_categories` finds
+the codes of categories.
+
 It takes an [API token](#authentication) only. Create one under Settings, for yourself or for a
 service account, with "Propose changes only": the token can then write nothing directly, through MCP
 or the REST API. A service account also keeps the agent apart from the person who approves. To add it

@@ -105,7 +105,8 @@ condition may match, all of them count. Only ask for the facets you show, as eac
 
 A record filter is `{ "match": "all" | "any", "conditions": [ … ] }`, with at most 40 conditions. The same
 format selects records in searches, saved views, smart categories (in `criteria`), releases, recurring
-releases, workspace publications, tasks and bulk actions. The bodies of those take it as an object.
+releases, workspace publications, exports, tasks and bulk actions. The bodies of those take it as an object.
+The MCP tool `search_records` takes the same conditions with codes instead of ids.
 
 | `field`         | Asks                                                                        | With                                              |
 | --------------- | --------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -144,7 +145,7 @@ Elsewhere `op` is `any_of` or `none_of`. For an attribute it is one of these, as
 - **Access.** What the caller cannot read matches nothing, also not `is_empty`.
 - **What is gone.** A condition about something that has been deleted matches nothing in a search. A smart
   category then keeps its records and lists the condition under `problems`; releases, recurring
-  releases and publications fail with the reason `broken_criteria`.
+  releases and publications fail with the reason `broken_criteria`, and an export fails with a message.
 
 ### Filters from before conditions (deprecated)
 
@@ -343,6 +344,23 @@ a record that itself holds a batch or serial, in the attributes the channel name
 
 Deleting records, relations and categories have no bulk endpoints. Use the endpoints for one
 record (`DELETE …/entities/{id}`, `…/relations`, `…/entities/{id}/categories`).
+
+## Exports of matching records
+
+`POST /api/workspaces/{workspace}/transfers/exports` exports every record, those in one `catalog`, or a
+`selection`: an `entity_type_id` with either a `record_filter` (see [Record filters](#record-filters)) or the
+`view_id` of a saved view. `catalog` and `selection` do not go together (400).
+
+- The filter picks root records, and every variant of a match comes with it.
+- The records are found when the job runs, and are those that whoever started it can read then. A saved view is
+  read when the export starts, so later changes to it do not count.
+- A view must be your own or shared (404 otherwise). An API token cannot use one (400).
+
+## Changing the criteria of a release
+
+`POST …/channels/{channel}/releases/{id}/precheck` checks a planned release again. With a `selection`, in the
+form it has when a release is created, the release gets those records from then on. The entity type cannot change
+(400). Without it the release keeps what it was made from, and goes on following a saved view.
 
 ## Release rollback
 

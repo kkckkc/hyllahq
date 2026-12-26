@@ -22,6 +22,7 @@ import { PublicationSchedule } from '../recurring/PublicationSchedule';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ConfirmDialog } from './ConfirmDialog';
 import { isByCriteria, publicationStatusLabel } from './publicationFormat';
+import { PublicationCriteriaDialog } from './PublicationCriteriaDialog';
 import { publicationsKey, publicationVersionsQuery } from './publicationQueries';
 import { RecordTitles } from './RecordTitles';
 import { StructureChanges } from './StructureChanges';
@@ -161,6 +162,10 @@ export const PublicationItem = ({ publication }: { publication: WorkspacePublica
   const headingId = useId();
   const versions = useQuery(publicationVersionsQuery(workspace, 'publications', id));
   const [open, setOpen] = useState<'publish' | 'stop' | null>(null);
+  const [edited, setEdited] = useState<WorkspacePublication['selections'][number]>();
+  const types = useQuery(entityTypesQuery(workspace));
+  const typeLabel = (type: string) =>
+    types.data?.find(one => one.id === type)?.label ?? t('common.unknown');
   const refresh = () => client.invalidateQueries({ queryKey: publicationsKey(workspace) });
 
   const offer = useMutation({
@@ -234,6 +239,19 @@ export const PublicationItem = ({ publication }: { publication: WorkspacePublica
           {selections.map(selection => (
             <li key={selection.entity_type_id}>
               <SelectionText selection={selection} />
+              {isByCriteria(selection) && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  tone="neutral"
+                  aria-label={t('workspacePublications.editCriteriaOf', {
+                    type: typeLabel(selection.entity_type_id)
+                  })}
+                  onClick={() => setEdited(selection)}
+                >
+                  {t(selection.view ? 'conditions.editCopy' : 'conditions.editCriteria')}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -274,6 +292,14 @@ export const PublicationItem = ({ publication }: { publication: WorkspacePublica
       <PublicationSchedule publication={publication} />
       {versions.data && (
         <VersionTable versions={versions.data} appliedLabel={t('workspacePublications.applied')} />
+      )}
+      {edited && (
+        <PublicationCriteriaDialog
+          publication={publication}
+          selection={edited}
+          type={typeLabel(edited.entity_type_id)}
+          onClose={() => setEdited(undefined)}
+        />
       )}
       {open === 'publish' && (
         <PublishDialog publication={publication} onClose={() => setOpen(null)} />

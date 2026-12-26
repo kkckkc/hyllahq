@@ -72,5 +72,12 @@ export const conditions = {
   addCategory: 'Add a category',
   removeCategory: 'Remove category {{category}}',
   atMost: 'At most {{max}}%',
-  removeAtMost: 'Remove the limit of at most {{max}}%'
+  removeAtMost: 'Remove the limit of at most {{max}}%',
+  criteria: 'Criteria',
+  editCriteria: 'Edit criteria',
+  editCopy: 'Edit a copy of the criteria',
+  undoChanges: 'Undo changes',
+  copyOfView: 'A copy of the criteria of “{{view}}”. Changes to the view no longer count.',
+  everyRecord: 'No conditions: every record of the type is included.',
+  finishFirst: 'Fill in or remove the unfinished conditions to continue.'
 };

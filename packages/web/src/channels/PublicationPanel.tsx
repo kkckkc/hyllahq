@@ -31,7 +31,8 @@ import { ChoiceSelect } from './ChoiceSelect';
 import { reasonLabel } from './DeliveryRejections';
 import { deliveriesQuery, useDeliveryMutations } from './deliveryQueries';
 import { PAGE, Pagination } from './Pagination';
-import { ReleaseCriteriaPanel } from './ReleaseCriteria';
+import { useCriteria } from '../criteria/useCriteria';
+import { ReleaseCriteriaPanel, releaseCriteriaQuery } from './ReleaseCriteria';
 import { publicationError } from './releaseText';
 
 export const publicationStatus = (state: Publication['state']) =>
@@ -259,6 +260,13 @@ export const PublicationPanel = ({
     ownsRelease &&
     release.captured_at === null &&
     ['checked', 'blocked', 'failed', 'waiting_reviews'].includes(plan.state);
+  const made = useQuery({ ...releaseCriteriaQuery(workspace, release), enabled: editable });
+  const criteria = useCriteria({
+    of: release.id,
+    filter: made.data?.kind === 'search' ? made.data.record_filter : null,
+    own: { channel: release.channel, locale: release.locale }
+  });
+  const edited = criteria.draft !== null;
   const ready = plan.targets.some(target => target.records > 0);
   const args = { workspace, channel: release.channel, id: release.id };
   const report = useQuery({
@@ -269,16 +277,28 @@ export const PublicationPanel = ({
     mutationFn: (command: 'check' | 'confirm' | 'approve' | 'cancel') => {
       const input = { ...args, revision: plan.revision };
       return command === 'check'
-        ? api.releases.check({ ...input, options })
+        ? api.releases.check({
+            ...input,
+            options,
+            ...(edited
+              ? {
+                  selection: {
+                    entity_type_id: plan.entity_type_id,
+                    record_filter: criteria.filter
+                  }
+                }
+              : {})
+          })
         : api.releases[command](input);
     },
     onSuccess: () => {
       setOffset(0);
+      criteria.undo?.();
       return client.invalidateQueries({ queryKey: ['releases', workspace, release.channel] });
     }
   });
   const { download } = useDeliveryMutations(workspace, release.channel);
-  const changed = JSON.stringify(options) !== JSON.stringify(plan.options);
+  const changed = edited || JSON.stringify(options) !== JSON.stringify(plan.options);
   const failure = action.error ?? report.error ?? download.error;
   return (
     <>
@@ -310,7 +330,9 @@ export const PublicationPanel = ({
           })}
         </p>
       )}
-      {!release.rollback && <ReleaseCriteriaPanel release={release} />}
+      {!release.rollback && (
+        <ReleaseCriteriaPanel release={release} edited={editable ? criteria : undefined} />
+      )}
       {plan.targets.length > 0 && (
         <Table>
           <TableHeader>
@@ -411,6 +433,7 @@ export const PublicationPanel = ({
             disabled={
               action.isPending ||
               options.targets.length === 0 ||
+              criteria.unfinished ||
               (options.timing.mode === 'scheduled' && options.timing.at === '')
             }
             onClick={() => action.mutate('check')}

@@ -5,6 +5,7 @@ import { createRecurringJob } from '../../../server/src/domain/recurring/recurri
 import { createPublicationApplyJob } from '../../../server/src/domain/workspacePublications/applyPublicationJob';
 import { createPublicationCaptureJob } from '../../../server/src/domain/workspacePublications/publicationCaptureJob';
 import { createFsStorage } from '../../../server/src/storage/fsStorage';
+import { addCondition } from '../support/conditions';
 import { e2eEnv } from '../support/env';
 
 const IMAGE =
@@ -285,6 +286,16 @@ test('publishes what matches a search, and shows its criteria', async ({ page })
 
   const publication = page.getByRole('region', { name: 'Outlet range' });
   await expect(publication.getByText(/matching “Backpack”/)).toBeVisible();
+  await publication.getByRole('button', { name: 'Edit criteria: Product' }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit criteria: Product' });
+  const status = await addCondition(editor, 'Status');
+  const save = editor.getByRole('button', { name: 'Save' });
+  await expect(save).toBeDisabled();
+  await status.getByLabel('Active').check();
+  await expect(editor.getByText(/[1-9]\d* records? match(es)? now/)).toBeVisible();
+  await save.click();
+  await expect(editor).toBeHidden();
+  await expect(publication.getByText(/matching “Backpack” · status Active/)).toBeVisible();
   const withdraws = publication.getByRole('switch', {
     name: 'Withdraw records that stop matching'
   });

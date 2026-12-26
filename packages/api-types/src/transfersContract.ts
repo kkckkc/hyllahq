@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
+import { recordFilterInputSchema, recordFilterSchema } from './recordFilter';
 import { scopeSchema, unscoped } from './valuesContract';
 
 /** The job types of imports and exports, which workspace members follow on the Jobs page. */
@@ -155,9 +156,29 @@ export const importSpecSchema = z
     message: 'Give source_id, or match and columns'
   });
 
+const exportSelectionSchema = z
+  .object({
+    entity_type_id: z.string(),
+    record_filter: recordFilterInputSchema.optional(),
+    view_id: z
+      .string()
+      .optional()
+      .describe(
+        'A saved view to take the filter from as it is when the export starts. Not for API tokens'
+      )
+  })
+  .refine(
+    ({ record_filter, view_id }) => (record_filter === undefined) !== (view_id === undefined),
+    {
+      message: 'Give either record_filter or view_id'
+    }
+  )
+  .describe('Only the records of a type that match, with all their variants. Not with catalog');
+
 /** One row per record, one column per attribute and locale. */
 export const exportSpecSchema = z.object({
   catalog: z.string().optional().describe('Only records in this catalog'),
+  selection: exportSelectionSchema.optional(),
   attribute_ids: z.array(z.string()).min(1).max(500),
   locales: z
     .array(scopeSchema)
@@ -212,6 +233,8 @@ export const importPayloadSchema = z.object({
   token_id: z.string().nullable().default(null)
 });
 export const exportPayloadSchema = exportSpecSchema.extend({
+  /** With the filter of the view, when one was chosen */
+  selection: z.object({ entity_type_id: z.string(), record_filter: recordFilterSchema }).optional(),
   reach: z.array(grantSchema).nullable().default(null),
   token_grant: grantSchema.nullable().default(null)
 });
@@ -459,7 +482,13 @@ export const transfersContract = {
           path: '/workspaces/{workspace}/transfers/exports',
           description: 'Starts a job that writes what the caller can see; it changes no data'
         })
-        .input(workspaceParam.extend(exportSpecSchema.shape))
+        .input(
+          workspaceParam
+            .extend(exportSpecSchema.shape)
+            .refine(({ catalog, selection }) => catalog === undefined || selection === undefined, {
+              message: 'Give either catalog or selection'
+            })
+        )
         .output(transferRunSchema)
     },
     runs: {

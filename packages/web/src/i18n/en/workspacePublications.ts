@@ -136,5 +136,7 @@ export const workspacePublications = {
   schemaChanges: 'Additions to the data model',
   noSchemaChanges: 'The data model already has everything needed.',
   schemaProblems: 'The version cannot be applied',
-  mismatched: 'These attributes have another type here, so their values are skipped: {{codes}}'
+  mismatched: 'These attributes have another type here, so their values are skipped: {{codes}}',
+  editCriteriaOf: 'Edit criteria: {{type}}',
+  editCriteriaHelp: 'Applies from the next version you publish.'
 };

@@ -10,6 +10,7 @@ import {
   rowOf,
   testsFor,
   withEmptyRow,
+  withOwnScope,
   withoutRow,
   withTest
 } from './conditionRows';
@@ -110,5 +111,17 @@ describe('the condition of a row', () => {
       { ...rowAbout(1, 'attribute', number), test: 'equals' }
     ];
     for (const row of unfinished) expect(conditionOf(row, [number])).toBeNull();
+  });
+
+  it('reads completeness and readiness where a release does, also after that changes', () => {
+    const web = { channel: 'web', locale: 'en' };
+    const ready = withOwnScope(rowAbout(0, 'readiness'), web);
+    expect(conditionOf(ready, [])).toEqual({ field: 'readiness', value: 'ready', ...web });
+    const print = { channel: 'print', locale: 'sv' };
+    expect(withOwnScope(ready, print).asked).toMatchObject(print);
+    // Until a channel is chosen there is nothing to fill in
+    expect(withOwnScope(ready, { channel: '', locale: '' })).toBe(ready);
+    expect(withOwnScope(status, web)).toBe(status);
+    expect(withOwnScope(ready, undefined)).toBe(ready);
   });
 });

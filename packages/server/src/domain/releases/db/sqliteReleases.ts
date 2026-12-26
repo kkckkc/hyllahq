@@ -171,14 +171,16 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
     revision: number,
     update: PublicationUpdate
   ) {
-    const { data, due, capture, criteria } = update;
+    const { data, due, capture, criteria, selection } = update;
+    const chosen = selection ? JSON.stringify(selection) : null;
     const updated =
       this.run(
         `UPDATE channel_release SET publication = ?, publication_revision = publication_revision + 1,
         publication_due = ?, captured_at = COALESCE(?, captured_at),
         selected_products = COALESCE(?, selected_products), excluded_products = COALESCE(?, excluded_products),
         records = COALESCE(?, records), snapshot = COALESCE(?, snapshot), snapshot_roots = COALESCE(?, snapshot_roots),
-        resolved_criteria = COALESCE(?, resolved_criteria)
+        resolved_criteria = COALESCE(?, CASE WHEN ? IS NULL THEN resolved_criteria END),
+        selection = COALESCE(?, selection)
        WHERE workspace_id = ? AND id = ? AND publication_revision = ?`,
         [
           JSON.stringify(data),
@@ -190,6 +192,8 @@ export class SqliteReleasesDatabase extends SqliteDatabaseBase implements Releas
           capture?.snapshot ?? null,
           capture?.roots ? JSON.stringify(capture.roots) : null,
           criteria ? JSON.stringify(criteria) : null,
+          chosen,
+          chosen,
           workspace,
           id,
           revision

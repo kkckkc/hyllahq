@@ -15,7 +15,10 @@ import { Input } from '@hyllahq/components/Input';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { PublicationTargetsField } from '../channels/PublicationPanel';
+import { EditableReleaseCriteria } from '../channels/ReleaseCriteria';
+import { useCriteria } from '../criteria/useCriteria';
 import { format, t } from '../i18n/i18n';
+import channelStyles from '../channels/ChannelsPage.module.css';
 import { RecurrenceFields } from './RecurrenceFields';
 import { draftOf, newRecurrence, recurrenceOf } from './recurrenceTime';
 import { useSaveRecurring } from './recurringQueries';
@@ -40,13 +43,21 @@ export const RecurringDialog = ({
   );
   const [runUnchanged, setRunUnchanged] = useState(definition?.run_unchanged ?? false);
   const save = useSaveRecurring(definition?.id, onClose);
+  // A saved view stays followed until a copy of its criteria is edited
+  const criteria = useCriteria({
+    of: definition?.id ?? '',
+    filter: definition?.criteria?.record_filter ?? null,
+    own:
+      subject.kind === 'release' ? { channel: subject.channel, locale: subject.locale } : undefined
+  });
   const incomplete =
+    criteria.unfinished ||
     (recurrence.type === 'weekdays' && recurrence.days.length === 0) ||
     (subject.kind === 'release' && (subject.name.trim() === '' || subject.targets.length === 0));
 
   return (
     <Dialog open onOpenChange={open => !open && !save.isPending && onClose()}>
-      <DialogContent>
+      <DialogContent className={channelStyles.wide}>
         <DialogHeader>
           <DialogTitle>
             {definition ? t('recurring.editTitle', { name }) : t('recurring.addSchedule')}
@@ -62,7 +73,17 @@ export const RecurringDialog = ({
             event.stopPropagation();
             if (incomplete) return;
             save.mutate({
-              subject,
+              subject:
+                subject.kind === 'release' && criteria.draft !== null
+                  ? {
+                      ...subject,
+                      selection: {
+                        entity_type_id: subject.selection.entity_type_id,
+                        record_filter: criteria.filter,
+                        ready: subject.selection.ready
+                      }
+                    }
+                  : subject,
               recurrence: recurrenceOf(recurrence, offset),
               run_unchanged: runUnchanged
             });
@@ -80,6 +101,14 @@ export const RecurringDialog = ({
                   onChange={event => setSubject({ ...subject, name: event.target.value })}
                 />
               </Field>
+            )}
+            {subject.kind === 'release' && definition?.criteria && (
+              <EditableReleaseCriteria
+                entityTypeId={subject.selection.entity_type_id}
+                criteria={criteria}
+                view={definition.criteria.view}
+                own={{ channel: subject.channel, locale: subject.locale }}
+              />
             )}
             <RecurrenceFields
               recurrence={recurrence}
