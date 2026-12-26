@@ -1,4 +1,5 @@
 import type { Rule } from '@hyllahq/api-types/rulesContract';
+import { unscoped } from '@hyllahq/api-types/valuesContract';
 import {
   AlertDialog,
   AlertDialogActions,
@@ -25,12 +26,14 @@ import { useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { CriteriaSummary } from '../criteria/CriteriaSummary';
-import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { channelsQuery, entityTypesQuery } from '../entities/entityTypeQueries';
 import { t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
+import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { rulesQuery } from './ruleQueries';
+import { labelOf } from './ruleScopes';
 import styles from './RulesPage.module.css';
 
 export const RulesPage = () => {
@@ -39,6 +42,8 @@ export const RulesPage = () => {
   const rules = useQuery(rulesQuery(workspace));
   const attributes = useQuery(attributesQuery(workspace));
   const types = useQuery(entityTypesQuery(workspace));
+  const locales = useQuery(localesQuery(workspace));
+  const channels = useQuery(channelsQuery(workspace));
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<Rule | null>(null);
   const canEdit = useCan('schema.edit');
@@ -52,8 +57,15 @@ export const RulesPage = () => {
   const failure = rules.error ?? remove.error;
   const label = (items: { id: string; label: string }[] | undefined, id: string) =>
     items?.find(item => item.id === id)?.label ?? '';
+  /** The languages and then the channels a rule is for; a dash when what it writes has neither */
   const scope = ({ target }: Rule) =>
-    [...target.locales, ...target.channels].filter(code => code !== '*').join(', ');
+    [
+      target.locales.map(code => (code === unscoped ? '' : labelOf(locales.data, code))),
+      target.channels.map(code => (code === unscoped ? '' : labelOf(channels.data, code)))
+    ]
+      .map(names => names.join(', '))
+      .filter(names => names !== '')
+      .join(' · ') || '—';
 
   return (
     <div className={styles.page}>
@@ -76,6 +88,7 @@ export const RulesPage = () => {
             <TableRow>
               <TableHead>{t('common.name')}</TableHead>
               <TableHead>{t('rules.entityType')}</TableHead>
+              <TableHead>{t('rules.rowFor')}</TableHead>
               <TableHead>{t('rules.target')}</TableHead>
               <TableHead>{t('rules.status')}</TableHead>
               {canEdit && <TableHead />}
@@ -118,10 +131,8 @@ export const RulesPage = () => {
                   {rule.problem && <span className={styles.problem}>{rule.problem}</span>}
                 </TableCell>
                 <TableCell>{label(types.data, rule.entity_type_id)}</TableCell>
-                <TableCell>
-                  {label(attributes.data, rule.target.attribute_id)}
-                  {scope(rule) && <span className={styles.muted}> · {scope(rule)}</span>}
-                </TableCell>
+                <TableCell className={styles.muted}>{scope(rule)}</TableCell>
+                <TableCell>{label(attributes.data, rule.target.attribute_id)}</TableCell>
                 <TableCell>{rule.enabled ? t('rules.on') : t('rules.off')}</TableCell>
                 {canEdit && (
                   <TableCell onClick={event => event.stopPropagation()}>

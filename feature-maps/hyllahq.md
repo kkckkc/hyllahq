@@ -289,7 +289,10 @@
       applies to one entity type, optionally to some of its families. It writes only where there is no other value, or
       keeps in step with its source; a value set by hand wins. Rules build on each other, and records that already
       exist are updated in the background when a rule is added, changed, turned off or deleted. Values a rule writes
-      are marked with the rule, and rules are copied between workspaces with the data model.
+      are marked with the rule, and rules are copied between workspaces with the data model. A rule is for the
+      languages and channels chosen before its conditions and runs once for each combination: its conditions, what
+      it reads and what it writes all use that language and channel. A new rule starts with all there are. A copy
+      reads the same language and channel as it writes, or one fixed one, such as English into Swedish.
       - @id:hh.model.rules.calculated
         A rule can work out a number, a measurement or a price from number, measurement and price values with a
         formula: + - * /, parentheses and round, floor, ceil, abs, min and max. A measurement can be read in any unit
@@ -301,14 +304,16 @@
       - @id:hh.model.rules.conditions
         A rule can be limited to records that meet all or any of its conditions on families and attributes, with
         the tests smart categories have: any or none of some values, equal or not to a value, within limits, empty or
-        not empty. They are edited as those of smart categories are, and read in the language and channel the rule
-        writes. A record that stops matching loses the value the rule wrote. Rules whose conditions exclude each
+        not empty. They are edited as those of smart categories are, and read in each language and channel the
+        rule is for, without fallbacks; the editor says when a condition cannot be read because the attribute written
+        does not vary by language or channel. A record that stops matching loses the value the rule wrote. Rules whose conditions exclude each
         other, such as one per season, can write the same attribute. A rule about a family or attribute that is gone
         does not apply, and the list says why.
       - @id:hh.model.rules.preview
         Beside the rule, the editor can try it as it stands, saved or not, on the first records it applies to. It
         counts the values that would change and lists per record each value now and after the rule, and what the rule
-        could not work out. When no record matches, it says in which languages and channels the conditions were read.
+        could not work out, naming the language and channel of each and those where nothing changes. When no
+        record matches, it says in which languages and channels the conditions were read.
         Nothing is saved.
 
     - @id:hh.model.value-provenance

@@ -72,6 +72,7 @@
 .empty {
   color: var(--color-foreground-muted);
   font-style: italic;
+  white-space: nowrap;
 }
 
 .error {

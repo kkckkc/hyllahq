@@ -305,7 +305,13 @@ export const modelSectionSchemas = {
       z.object({ kind: z.literal('default'), value: z.unknown() }),
       z.object({
         kind: z.literal('copy'),
-        from: z.object({ attribute: code, locale: z.string(), channel: z.string() }),
+        from: z
+          .object({
+            attribute: code,
+            locale: z.string().optional(),
+            channel: z.string().optional()
+          })
+          .describe('As on a rule: without a locale or channel, the one written is copied from'),
         mode: z.enum(ruleModes)
       }),
       z.object({ kind: z.literal('derive'), template: z.string(), mode: z.enum(ruleModes) }),
