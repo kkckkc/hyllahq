@@ -72,3 +72,26 @@ export const wouldCreateRelationCycle = (
   }
   return false;
 };
+
+/** Whether the edges form a cycle: some are left when entities nothing points to are taken away. */
+export const hasRelationCycle = (edges: readonly Edge[]): boolean => {
+  const targetsOf = new Map<string, string[]>();
+  const incoming = new Map<string, number>();
+  for (const { source_entity_id: source, target_entity_id: target } of edges) {
+    const targets = targetsOf.get(source);
+    if (targets) targets.push(target);
+    else targetsOf.set(source, [target]);
+    incoming.set(target, (incoming.get(target) ?? 0) + 1);
+  }
+  const free = [...targetsOf.keys()].filter(id => !incoming.has(id));
+  let removed = 0;
+  for (let id = free.pop(); id !== undefined; id = free.pop()) {
+    for (const target of targetsOf.get(id) ?? []) {
+      removed += 1;
+      const left = (incoming.get(target) ?? 0) - 1;
+      incoming.set(target, left);
+      if (left === 0) free.push(target);
+    }
+  }
+  return removed < edges.length;
+};

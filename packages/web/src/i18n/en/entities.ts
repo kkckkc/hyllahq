@@ -1,8 +1,6 @@
 export const entities = {
   selectAttributeGroups: 'Select attribute groups',
   groupOrder: 'Order of groups',
-  groupOrderHint:
-    'Records show the groups in this order, followed by those that their family adds.',
   moveGroupUp: 'Move {{group}} up',
   moveGroupDown: 'Move {{group}} down',
   groupMoved: '{{group}} moved to position {{position}} of {{total}}',
@@ -53,7 +51,7 @@ export const entities = {
     'This type is provided by the {{plugin}} plugin, so only the plugin can change it.',
   requiredInEveryFamilyPer: 'Required in every family, per channel',
   everyFamilyIncludesTheAttributes:
-    'Every family includes the attributes of these groups, and the requirements set here apply to all of them.',
+    'Applies to every family. Clear Shown to hide an attribute; its values are kept.',
   everyFamilyOfTheType:
     'Every family of the type has the attributes of the groups you choose. The change is kept when you save the entity type.',
   noEntityTypesYet: 'No entity types yet.',
@@ -87,8 +85,6 @@ export const entities = {
   shown: 'Shown',
   isShown: '{{attribute}} is shown',
   required: 'Required',
-  hideAttributesHint:
-    'Clear Shown for an attribute that records of this type should not have. Values they already have are kept, and return when the attribute is shown again.',
   hideFamilyAttributesHint:
     'Clear Shown for an attribute that records of this family should not have. Values they already have are kept, and return when the attribute is shown again.',
   isRequiredIn: '{{attribute}} is required in {{channel}}',

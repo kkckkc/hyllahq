@@ -89,6 +89,14 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
     return result.count === 1;
   }
 
+  async setAttributeSortOrder(workspaceId: string, id: string, sortOrder: number, updatedAt: Date) {
+    const result = await this.sql`
+      UPDATE attribute SET sort_order = ${sortOrder}, updated_at = ${updatedAt}
+      WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
   async listMemberships(workspaceId: string) {
     return await this.sql<AttributeMembershipDb[]>`
       SELECT m.attribute_id, m.group_id FROM attribute_group_member m

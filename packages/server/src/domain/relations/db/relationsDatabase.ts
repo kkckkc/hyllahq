@@ -29,6 +29,15 @@ export type RelationDb = {
   created_at: Date;
 };
 
+/** How many relations of a type have an entity of an entity type at one end. */
+export type RelationEndCount = {
+  side: 'source' | 'target';
+  /** The entity type. */
+  code: string;
+  label: string;
+  count: number;
+};
+
 /**
  * Errors are DatabaseErrors: `unique` for a taken code, `foreign` for an unknown type or entity or
  * for deleting a type that still has relations, `check` for a relation from an entity to itself.
@@ -36,14 +45,15 @@ export type RelationDb = {
 export type RelationsDatabase = {
   listTypes(workspaceId: string): Promise<RelationTypeDb[]>;
   getType(workspaceId: string, code: string): Promise<RelationTypeDb | null>;
+  /**
+   * Reads the type and keeps it from changing until the transaction ends. Call before writing a
+   * relation that is checked against it.
+   */
+  getTypeForUse(workspaceId: string, code: string): Promise<RelationTypeDb | null>;
+  /** Reads the type and keeps relations of it from being written until the transaction ends. */
+  getTypeForUpdate(workspaceId: string, code: string): Promise<RelationTypeDb | null>;
   createType(type: RelationTypeDb): Promise<void>;
-  /** Only labels and order change. */
-  updateType(
-    type: Pick<
-      RelationTypeDb,
-      'workspace_id' | 'code' | 'label' | 'source_label' | 'target_label' | 'sort_order'
-    >
-  ): Promise<void>;
+  updateType(type: Omit<RelationTypeDb, 'created_at'>): Promise<void>;
   /** Whether the type existed. */
   deleteType(workspaceId: string, code: string): Promise<boolean>;
 
@@ -59,4 +69,6 @@ export type RelationsDatabase = {
   listForEntity(workspaceId: string, entityId: string): Promise<RelationDb[]>;
   /** All relations of one type, for cycle and uniqueness checks. */
   listByType(workspaceId: string, typeCode: string): Promise<RelationDb[]>;
+  /** The entity types at both ends of the relations of one type. */
+  countEnds(workspaceId: string, typeCode: string): Promise<RelationEndCount[]>;
 };

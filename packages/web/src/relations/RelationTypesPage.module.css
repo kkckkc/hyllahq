@@ -26,29 +26,11 @@
   gap: 0.25rem;
 }
 
-.inline {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+.link {
+  color: var(--color-foreground-strong);
+  text-decoration: none;
 }
 
-.checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-}
-
-.fieldRow {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.select {
-  padding: 0.375rem 0.5rem;
-  border: var(--border-width) solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: none;
-  color: inherit;
-  font: inherit;
+.link:hover {
+  text-decoration: underline;
 }

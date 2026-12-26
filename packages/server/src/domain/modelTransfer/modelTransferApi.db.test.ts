@@ -927,6 +927,23 @@ describe('copying the model between workspaces', () => {
     expect({ ...after, attributes: after.attributes!.filter(a => !a.archived) }).toEqual(model);
   });
 
+  it('carries a changed structure of a relation type', async () => {
+    await post('default', '/relation-types', { code: 'kit', label: 'Kit' });
+    expect((await apply('target', await exportOf('default'))).applied).toBe(true);
+    const structure = {
+      fields: [{ key: 'quantity', label: 'Quantity', kind: 'integer', required: true, min: 1 }],
+      unique_endpoint_pair: true,
+      acyclic: true
+    };
+    await send('PATCH', '/workspaces/default/relation-types/kit', structure);
+    expect(await apply('target', await exportOf('default'))).toMatchObject({
+      applied: true,
+      problems: []
+    });
+    const { relation_types } = await exportOf('target');
+    expect(relation_types!.find(type => type.code === 'kit')).toMatchObject(structure);
+  });
+
   it('takes over another order of the groups of a type', async () => {
     const groups = [
       await post('default', '/attribute-groups', { code: 'first', label: 'First' }),

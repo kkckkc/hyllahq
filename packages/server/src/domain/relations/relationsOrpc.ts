@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+import { markReadinessStale } from '../readiness/markStale';
 import { openChangeSet } from '../history/historyService';
 import {
   createRelationChecked,
@@ -19,6 +21,7 @@ import { readMainImages } from '../entities/mainImages';
 import { readTitles } from '../variants/variantTree';
 import type { RelationDb, RelationTypeDb } from './db/relationsDatabase';
 import { validateRelationData } from './relationRules';
+import { structureOf, structureProblems } from './relationTypeChange';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -60,6 +63,24 @@ const requireRelation = async (db: DatabaseAdapter, workspace: string, id: strin
 };
 
 const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
+
+const requireUniqueKeys = (fields: readonly { key: string }[]) => {
+  if (new Set(fields.map(field => field.key)).size !== fields.length) {
+    throw badRequest('Field keys must be unique');
+  }
+};
+
+const requireEntityTypes = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  codes: readonly string[]
+) => {
+  for (const code of codes) {
+    if (!(await db.entities.getEntityTypeByCode(workspace, code))) {
+      throw badRequest(`Entity type '${code}' not found`);
+    }
+  }
+};
 
 /** An unknown reference is the caller's mistake; a still referenced row is a conflict. */
 const orForeign = async <T>(promise: Promise<T>, error: ORPCError<string, unknown>): Promise<T> => {
@@ -121,13 +142,11 @@ const router = base.router({
 
     create: base.relationTypes.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      const keys = input.fields.map(field => field.key);
-      if (new Set(keys).size !== keys.length) throw badRequest('Field keys must be unique');
-      for (const code of [...input.source_entity_types, ...input.target_entity_types]) {
-        if (!(await context.db.entities.getEntityTypeByCode(input.workspace, code))) {
-          throw badRequest(`Entity type '${code}' not found`);
-        }
-      }
+      requireUniqueKeys(input.fields);
+      await requireEntityTypes(context.db, input.workspace, [
+        ...input.source_entity_types,
+        ...input.target_entity_types
+      ]);
       const type: RelationTypeDb = {
         workspace_id: input.workspace,
         code: input.code,
@@ -146,18 +165,54 @@ const router = base.router({
       return toType(type);
     }),
 
-    update: base.relationTypes.update.handler(async ({ input, context }) => {
-      const existing = await requireType(context.db, input.workspace, input.type);
-      const updated = {
-        ...existing,
-        label: input.label ?? existing.label,
-        source_label: input.source_label ?? existing.source_label,
-        target_label: input.target_label ?? existing.target_label,
-        sort_order: input.sort_order ?? existing.sort_order
-      };
-      await context.db.relations.updateType(updated);
-      return toType(updated);
-    }),
+    update: base.relationTypes.update.handler(({ input, context }) =>
+      context.db.core.transaction(async tx => {
+        await requireWorkspace(tx, input.workspace);
+        const existing = found(
+          await tx.relations.getTypeForUpdate(input.workspace, input.type),
+          'Relation type not found'
+        );
+        const updated: RelationTypeDb = {
+          ...existing,
+          label: input.label ?? existing.label,
+          source_label: input.source_label ?? existing.source_label,
+          target_label: input.target_label ?? existing.target_label,
+          source_entity_types: input.source_entity_types ?? existing.source_entity_types,
+          target_entity_types: input.target_entity_types ?? existing.target_entity_types,
+          fields: input.fields ?? existing.fields,
+          unique_endpoint_pair: input.unique_endpoint_pair ?? existing.unique_endpoint_pair,
+          acyclic: input.acyclic ?? existing.acyclic,
+          sort_order: input.sort_order ?? existing.sort_order
+        };
+        if (!isDeepStrictEqual(structureOf(updated), structureOf(existing))) {
+          requireUniqueKeys(updated.fields);
+          // One that was allowed and is gone by now can stay, so that the rest can be changed
+          const known = new Set([...existing.source_entity_types, ...existing.target_entity_types]);
+          await requireEntityTypes(
+            tx,
+            input.workspace,
+            [...updated.source_entity_types, ...updated.target_entity_types].filter(
+              code => !known.has(code)
+            )
+          );
+          const problems = structureProblems(
+            existing,
+            updated,
+            await tx.relations.listByType(input.workspace, existing.code),
+            await tx.relations.countEnds(input.workspace, existing.code)
+          );
+          if (problems.length > 0) {
+            throw new ORPCError('CONFLICT', {
+              message: `Existing relations do not fit the change. ${problems.join('. ')}`
+            });
+          }
+        }
+        await tx.relations.updateType(updated);
+        // Relations without cycles hold components, which keep a record back when archived
+        if (updated.acyclic !== existing.acyclic) await markReadinessStale(tx, input.workspace);
+        return toType(updated);
+      })
+    ),
 
     delete: base.relationTypes.delete.handler(async ({ input, context }) => {
       await requireType(context.db, input.workspace, input.type);

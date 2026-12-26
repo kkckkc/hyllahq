@@ -250,6 +250,21 @@ for (const { driver, create, skip } of databases) {
       expect(await db.attributes.listMemberships('other')).toEqual([]);
     });
 
+    it('changes the place of an attribute only', async () => {
+      const first = newAttribute({ code: 'first', sort_order: 0 });
+      const second = newAttribute({ code: 'second', sort_order: 1 });
+      await db.attributes.createAttribute(first);
+      await db.attributes.createAttribute(second);
+      const later = new Date('2026-01-02T12:00:00.000Z');
+
+      expect(await db.attributes.setAttributeSortOrder('default', first.id, 2, later)).toBe(true);
+      expect(await db.attributes.setAttributeSortOrder('other', second.id, 5, later)).toBe(false);
+      expect(await db.attributes.listAttributes('default', true)).toEqual([
+        second,
+        { ...first, sort_order: 2, updated_at: later }
+      ]);
+    });
+
     it('removes attributes from a group when it is deleted', async () => {
       const group = newGroup();
       await db.attributes.createGroup(group);

@@ -9,7 +9,8 @@ import {
 } from '@hyllahq/components/AlertDialog';
 import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Button } from '@hyllahq/components/Button';
-import { TrashIcon } from '@hyllahq/components/icons';
+import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
 import {
   Table,
   TableBody,
@@ -19,6 +20,7 @@ import {
   TableRow
 } from '@hyllahq/components/Table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
@@ -28,7 +30,6 @@ import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { ConditionSummary } from './ConditionSummary';
-import { RuleDialog } from './RuleDialog';
 import { rulesQuery } from './ruleQueries';
 import styles from './RulesPage.module.css';
 
@@ -38,7 +39,7 @@ export const RulesPage = () => {
   const rules = useQuery(rulesQuery(workspace));
   const attributes = useQuery(attributesQuery(workspace));
   const types = useQuery(entityTypesQuery(workspace));
-  const [dialog, setDialog] = useState<{ rule: Rule | null } | null>(null);
+  const navigate = useNavigate();
   const [deleting, setDeleting] = useState<Rule | null>(null);
   const canEdit = useCan('schema.edit');
 
@@ -46,6 +47,8 @@ export const RulesPage = () => {
     mutationFn: (id: string) => api.rules.delete({ workspace, id }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['rules', workspace] })
   });
+  const edit = ({ code }: Rule) =>
+    navigate({ to: '/$workspace/rules/$code/edit', params: { workspace, code } });
   const failure = rules.error ?? remove.error;
   const label = (items: { id: string; label: string }[] | undefined, id: string) =>
     items?.find(item => item.id === id)?.label ?? '';
@@ -59,7 +62,11 @@ export const RulesPage = () => {
         title={t('rules.title')}
         subtitle={t('rules.subtitle')}
       >
-        {canEdit && <Button onClick={() => setDialog({ rule: null })}>{t('rules.addRule')}</Button>}
+        {canEdit && (
+          <Button onClick={() => navigate({ to: '/$workspace/rules/new', params: { workspace } })}>
+            {t('rules.newRule')}
+          </Button>
+        )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {rules.data?.length === 0 && <p className={styles.muted}>{t('rules.none')}</p>}
@@ -68,7 +75,6 @@ export const RulesPage = () => {
           <TableHeader>
             <TableRow>
               <TableHead>{t('common.name')}</TableHead>
-              <TableHead>{t('common.code')}</TableHead>
               <TableHead>{t('rules.entityType')}</TableHead>
               <TableHead>{t('rules.target')}</TableHead>
               <TableHead>{t('rules.status')}</TableHead>
@@ -80,17 +86,28 @@ export const RulesPage = () => {
               <TableRow
                 key={rule.id}
                 className={canEdit ? styles.clickable : undefined}
-                onClick={canEdit ? () => setDialog({ rule }) : undefined}
+                onClick={canEdit ? () => edit(rule) : undefined}
               >
                 <TableCell>
-                  {rule.name}
+                  <span className={styles.name}>
+                    {canEdit ? (
+                      <Link
+                        to="/$workspace/rules/$code/edit"
+                        params={{ workspace, code: rule.code }}
+                        className={styles.link}
+                        onClick={event => event.stopPropagation()}
+                      >
+                        {rule.name}
+                      </Link>
+                    ) : (
+                      rule.name
+                    )}
+                    <code className={styles.code}>{rule.code}</code>
+                  </span>
                   {rule.conditions.length > 0 && (
                     <ConditionSummary rule={rule} attributes={attributes.data ?? []} />
                   )}
                   {rule.problem && <span className={styles.problem}>{rule.problem}</span>}
-                </TableCell>
-                <TableCell>
-                  <code className={styles.code}>{rule.code}</code>
                 </TableCell>
                 <TableCell>{label(types.data, rule.entity_type_id)}</TableCell>
                 <TableCell>
@@ -101,18 +118,33 @@ export const RulesPage = () => {
                 {canEdit && (
                   <TableCell onClick={event => event.stopPropagation()}>
                     <span className={styles.actions}>
-                      <Button
-                        variant="ghost"
-                        tone="neutral"
-                        size="sm"
-                        aria-label={t('rules.delete', { name: rule.name })}
-                        onClick={() => {
-                          remove.reset();
-                          setDeleting(rule);
-                        }}
-                      >
-                        <TrashIcon />
-                      </Button>
+                      <Menu>
+                        <MenuTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              tone="neutral"
+                              size="sm"
+                              aria-label={t('common.actionsFor', { label: rule.name })}
+                            />
+                          }
+                        >
+                          <MoreIcon />
+                        </MenuTrigger>
+                        <MenuContent align="end">
+                          <MenuItem onClick={() => edit(rule)}>{t('common.edit')}</MenuItem>
+                          <MenuItem
+                            tone="danger"
+                            icon={<TrashIcon />}
+                            onClick={() => {
+                              remove.reset();
+                              setDeleting(rule);
+                            }}
+                          >
+                            {t('common.delete')}
+                          </MenuItem>
+                        </MenuContent>
+                      </Menu>
                     </span>
                   </TableCell>
                 )}
@@ -120,13 +152,6 @@ export const RulesPage = () => {
             ))}
           </TableBody>
         </Table>
-      )}
-      {dialog && (
-        <RuleDialog
-          key={dialog.rule?.id ?? 'new'}
-          rule={dialog.rule}
-          onClose={() => setDialog(null)}
-        />
       )}
       <AlertDialog open={deleting !== null} onOpenChange={open => !open && setDeleting(null)}>
         <AlertDialogContent>

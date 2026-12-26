@@ -21,12 +21,14 @@ export const CodeField = ({
   code,
   locked,
   pattern = '[a-z][a-z0-9_]*',
+  maxLength = 64,
   onChange
 }: {
   code: string;
   locked: boolean;
   /** What a code can be, when not the usual */
   pattern?: string;
+  maxLength?: number;
   onChange: (code: string) => void;
 }) => (
   <Field>
@@ -35,7 +37,7 @@ export const CodeField = ({
       required
       readOnly={locked}
       pattern={pattern}
-      maxLength={64}
+      maxLength={maxLength}
       value={code}
       onChange={event => onChange(event.target.value)}
     />

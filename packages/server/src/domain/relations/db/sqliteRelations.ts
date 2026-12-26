@@ -1,5 +1,10 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type { RelationDb, RelationsDatabase, RelationTypeDb } from './relationsDatabase';
+import type {
+  RelationDb,
+  RelationEndCount,
+  RelationsDatabase,
+  RelationTypeDb
+} from './relationsDatabase';
 
 const mapType = (row: Record<string, unknown>): RelationTypeDb => ({
   ...(row as unknown as RelationTypeDb),
@@ -34,6 +39,15 @@ export class SqliteRelationsDatabase extends SqliteDatabaseBase implements Relat
     );
   }
 
+  // The surrounding BEGIN IMMEDIATE transaction already reserves the database for writing.
+  async getTypeForUse(workspaceId: string, code: string) {
+    return this.getType(workspaceId, code);
+  }
+
+  async getTypeForUpdate(workspaceId: string, code: string) {
+    return this.getType(workspaceId, code);
+  }
+
   async createType(type: RelationTypeDb) {
     this.run(
       `INSERT INTO relation_type
@@ -57,19 +71,21 @@ export class SqliteRelationsDatabase extends SqliteDatabaseBase implements Relat
     );
   }
 
-  async updateType(
-    type: Pick<
-      RelationTypeDb,
-      'workspace_id' | 'code' | 'label' | 'source_label' | 'target_label' | 'sort_order'
-    >
-  ) {
+  async updateType(type: Omit<RelationTypeDb, 'created_at'>) {
     this.run(
-      `UPDATE relation_type SET label = ?, source_label = ?, target_label = ?, sort_order = ?
+      `UPDATE relation_type SET label = ?, source_label = ?, target_label = ?,
+         source_entity_types = ?, target_entity_types = ?, fields = ?,
+         unique_endpoint_pair = ?, acyclic = ?, sort_order = ?
        WHERE workspace_id = ? AND code = ?`,
       [
         type.label,
         type.source_label,
         type.target_label,
+        JSON.stringify(type.source_entity_types),
+        JSON.stringify(type.target_entity_types),
+        JSON.stringify(type.fields),
+        type.unique_endpoint_pair ? 1 : 0,
+        type.acyclic ? 1 : 0,
         type.sort_order,
         type.workspace_id,
         type.code
@@ -141,6 +157,27 @@ export class SqliteRelationsDatabase extends SqliteDatabaseBase implements Relat
       'SELECT * FROM entity_relation WHERE workspace_id = ? AND type_code = ?',
       [workspaceId, typeCode],
       mapRelation
+    );
+  }
+
+  async countEnds(workspaceId: string, typeCode: string) {
+    return this.all(
+      `SELECT 'source' AS side, t.code, t.label, COUNT(*) AS count
+      FROM entity_relation r
+      JOIN entity e ON e.workspace_id = r.workspace_id AND e.id = r.source_entity_id
+      JOIN entity_type t ON t.workspace_id = e.workspace_id AND t.id = e.entity_type_id
+      WHERE r.workspace_id = ? AND r.type_code = ?
+      GROUP BY t.code, t.label
+      UNION ALL
+      SELECT 'target' AS side, t.code, t.label, COUNT(*) AS count
+      FROM entity_relation r
+      JOIN entity e ON e.workspace_id = r.workspace_id AND e.id = r.target_entity_id
+      JOIN entity_type t ON t.workspace_id = e.workspace_id AND t.id = e.entity_type_id
+      WHERE r.workspace_id = ? AND r.type_code = ?
+      GROUP BY t.code, t.label
+      ORDER BY side, code`,
+      [workspaceId, typeCode, workspaceId, typeCode],
+      row => row as RelationEndCount
     );
   }
 }

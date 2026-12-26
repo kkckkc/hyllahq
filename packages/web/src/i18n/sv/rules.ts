@@ -4,11 +4,16 @@ import type { Translation } from '../translation';
 export const rules: Translation<typeof en.rules> = {
   title: 'Regler',
   subtitle: 'Sätt standardvärden, och kopiera och härled värden när poster ändras.',
-  addRule: 'Lägg till regel',
   newRule: 'Ny regel',
+  new: 'Ny',
+  edit: 'Redigera {{name}}',
+  createRule: 'Skapa regel',
+  appliesTo: 'Gäller för',
+  kind: 'Åtgärd',
+  doesNotExist: 'Den här regeln finns inte.',
+  backToRules: 'Tillbaka till regler',
   none: 'Inga regler ännu.',
-  dialogDescription: 'Befintliga poster uppdateras i bakgrunden när du sparar.',
-  codeHint: 'Gemener, siffror och _. Värden märks som skrivna av rule:kod. Koden kan inte ändras.',
+  updatedInBackground: 'Befintliga poster uppdateras i bakgrunden när du sparar.',
   entityType: 'Entitetstyp',
   families: 'Familjer (ingen vald betyder alla)',
   conditions: 'Villkor',
@@ -66,7 +71,6 @@ export const rules: Translation<typeof en.rules> = {
   status: 'Status',
   on: 'På',
   off: 'Av',
-  delete: 'Ta bort {{name}}',
   deleteWarning: 'De värden som regeln skrivit tas bort från alla poster.',
   sourceRule: 'Regel: {{name}}'
 };

@@ -20,6 +20,7 @@ import { CategoryPage } from './categories/CategoryPage';
 import { CategoryTreePage } from './categories/CategoryTreePage';
 import { LocalesPage } from './locales/LocalesPage';
 import { GlossaryPage } from './glossary/GlossaryPage';
+import { RuleEditorPage } from './rules/RuleEditorPage';
 import { RulesPage } from './rules/RulesPage';
 import { MembersPage } from './members/MembersPage';
 import { PortalRequestPage } from './supplierPortal/PortalRequestPage';
@@ -35,6 +36,7 @@ import { type JobsSearch, jobRunStatuses } from './jobs/jobQueries';
 import { auditActions, auditKinds, type AuditSearch } from './audit/auditQueries';
 import { type InboxSearch, NotificationsPage } from './notifications/NotificationsPage';
 import { AssetRolesPage } from './assets/AssetRolesPage';
+import { RelationTypeEditorPage } from './relations/RelationTypeEditorPage';
 import { RelationTypesPage } from './relations/RelationTypesPage';
 import { EntityTypePage, EntityTypesIndexPage } from './entities/EntityTypePage';
 import { NewEntityTypePage } from './entities/NewEntityTypePage';
@@ -543,10 +545,38 @@ const relationTypesRoute = createRoute({
   component: RelationTypesPage
 });
 
+const newRelationTypeRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => workspaceRoute,
+  path: 'relation-types/new',
+  component: () => <RelationTypeEditorPage />
+});
+
+const editRelationTypeRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => workspaceRoute,
+  path: 'relation-types/$code/edit',
+  component: () => <RelationTypeEditorPage code={editRelationTypeRoute.useParams().code} />
+});
+
 const rulesRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'rules',
   component: RulesPage
+});
+
+const newRuleRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => workspaceRoute,
+  path: 'rules/new',
+  component: () => <RuleEditorPage />
+});
+
+const editRuleRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => workspaceRoute,
+  path: 'rules/$code/edit',
+  component: () => <RuleEditorPage code={editRuleRoute.useParams().code} />
 });
 
 const assetRolesRoute = createRoute({
@@ -1026,8 +1056,12 @@ export const router = createRouter({
         ]),
         suggestModelRoute,
         relationTypesRoute,
+        newRelationTypeRoute,
+        editRelationTypeRoute,
         assetRolesRoute,
         rulesRoute,
+        newRuleRoute,
+        editRuleRoute,
         assetsRoute,
         inboxRoute,
         savedViewRoute,

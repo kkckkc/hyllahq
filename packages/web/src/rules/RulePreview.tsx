@@ -83,7 +83,7 @@ export const RulePreview = ({
   return (
     <section className={styles.preview} aria-label={t('rules.preview')}>
       <div className={styles.header}>
-        <strong>{t('rules.preview')}</strong>
+        <h2 className={styles.heading}>{t('rules.preview')}</h2>
         <Button
           type="button"
           variant="outline"

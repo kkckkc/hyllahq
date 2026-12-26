@@ -11,11 +11,13 @@ export type RuleKind = (typeof ruleKinds)[number];
 export const ruleModes = ['fill_empty', 'keep_in_sync'] as const;
 export type RuleMode = (typeof ruleModes)[number];
 
+export const RULE_CODE_MAX = 48;
+
 /** Rules write as `rule:<code>`; the codes of plugin rules have a dot, so the two never clash. */
 export const ruleCodeSchema = z
   .string()
   .regex(/^[a-z][a-z0-9_]*$/, 'Use lower case letters, digits and _, starting with a letter')
-  .max(48);
+  .max(RULE_CODE_MAX);
 
 const scopeList = z
   .array(scopeSchema)

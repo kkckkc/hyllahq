@@ -4,8 +4,6 @@ import type { Translation } from '../translation';
 export const entities: Translation<typeof en.entities> = {
   selectAttributeGroups: 'Välj attributgrupper',
   groupOrder: 'Gruppernas ordning',
-  groupOrderHint:
-    'Poster visar grupperna i den här ordningen, följda av dem som familjen lägger till.',
   moveGroupUp: 'Flytta upp {{group}}',
   moveGroupDown: 'Flytta ned {{group}}',
   groupMoved: '{{group}} flyttades till plats {{position}} av {{total}}',
@@ -56,7 +54,7 @@ export const entities: Translation<typeof en.entities> = {
     'Typen kommer från insticksmodulen {{plugin}}, så bara den kan ändra typen.',
   requiredInEveryFamilyPer: 'Obligatoriskt i alla familjer, per kanal',
   everyFamilyIncludesTheAttributes:
-    'Alla familjer har attributen i de här grupperna, och kraven som anges här gäller för dem alla.',
+    'Gäller för alla familjer. Avmarkera Visas för att dölja ett attribut; dess värden sparas.',
   everyFamilyOfTheType:
     'Alla familjer av typen har attributen i grupperna du väljer. Ändringen sparas när du sparar entitetstypen.',
   noEntityTypesYet: 'Inga entitetstyper ännu.',
@@ -90,8 +88,6 @@ export const entities: Translation<typeof en.entities> = {
   shown: 'Visas',
   isShown: '{{attribute}} visas',
   required: 'Obligatoriskt',
-  hideAttributesHint:
-    'Avmarkera Visas för ett attribut som poster av typen inte ska ha. Värden som redan finns sparas och kommer tillbaka när attributet visas igen.',
   hideFamilyAttributesHint:
     'Avmarkera Visas för ett attribut som poster i familjen inte ska ha. Värden som redan finns sparas och kommer tillbaka när attributet visas igen.',
   isRequiredIn: '{{attribute}} är obligatoriskt i {{channel}}',

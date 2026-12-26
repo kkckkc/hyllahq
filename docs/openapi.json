@@ -27642,6 +27642,72 @@
         }
       }
     },
+    "/workspaces/{workspace}/attribute-groups/{id}/attribute-order": {
+      "put": {
+        "operationId": "attributeGroups.reorderAttributes",
+        "description": "Puts the attributes of the group in the given order. Attributes have one order in the workspace, so one that is in several groups moves in all of them; attributes outside the group keep their place\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "attribute_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Every attribute of the group once, archived ones included"
+                  }
+                },
+                "required": [
+                  "attribute_ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/attribute-groups/{id}/promote": {
       "post": {
         "operationId": "attributeGroups.promote",
@@ -91886,7 +91952,7 @@
     "/workspaces/{workspace}/relation-types/{type}": {
       "patch": {
         "operationId": "relationTypes.update",
-        "description": "Only labels and order change. The structure is fixed; delete an unused type to redo it\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Changes what is given. A change of the entity types, fields or rules that existing relations do not fit is refused, saying which; no relation is changed. A field is known by its key, so another key is another field\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -91928,6 +91994,68 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "source_entity_types": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    }
+                  },
+                  "target_entity_types": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    }
+                  },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "pattern": "^[a-z][a-z0-9_]*$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "kind": {
+                          "enum": [
+                            "integer",
+                            "decimal",
+                            "text",
+                            "boolean"
+                          ],
+                          "type": "string"
+                        },
+                        "required": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "min": {
+                          "type": "number",
+                          "description": "The lowest allowed value; integer and decimal fields only"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "kind"
+                      ]
+                    }
+                  },
+                  "unique_endpoint_pair": {
+                    "type": "boolean"
+                  },
+                  "acyclic": {
+                    "type": "boolean"
                   },
                   "sort_order": {
                     "type": "integer",

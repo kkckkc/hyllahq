@@ -20,6 +20,8 @@ import { rolesOfEntity } from '../entities/typeAssetRoles';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { rootOf } from '../workspace/recordAccess';
 import type { RelationDb } from '../relations/db/relationsDatabase';
+import { RelationRuleError, requireAllowedRelation } from '../relations/relationService';
+import { validateRelationData } from '../relations/relationRules';
 import { recordRelationChange } from '../relations/relationHistory';
 import type { CandidateState } from '../values/db/valuesDatabase';
 import {
@@ -53,10 +55,11 @@ type Context = {
 /** Past the last version, for reading all changes since one. */
 export const NEWEST = Number.MAX_SAFE_INTEGER;
 
-// Remove links before recreating them so a link can reuse the same asset and role.
+// Remove links before recreating them so a link can reuse the same asset and role, and a relation
+// the same two records.
 // Apply alt text after the links are in their target state.
 const restoreOrder = (change: Net) => {
-  if (change.kind === 'asset' && change.old === null) return 0;
+  if ((change.kind === 'asset' || change.kind === 'relation') && change.old === null) return 0;
   if (change.kind === 'asset_alt') return 2;
   // The criteria of a smart category see the values as they are restored
   if (change.kind === 'category' || change.kind === 'category_override') return 3;
@@ -111,7 +114,12 @@ const restoreOther = async (
         RelationDb,
         'type_code' | 'source_entity_id' | 'target_entity_id' | 'data' | 'sort_order'
       >;
+      // The type can have changed since the version, and what it holds now has to fit it
+      const type = await tx.relations.getTypeForUse(workspaceId, state.type_code);
+      if (!type) throw new RestoreError(`Relation type '${state.type_code}' no longer exists`);
       if (current) {
+        const refusal = validateRelationData(type.fields, state.data);
+        if (refusal !== null) throw new RestoreError(refusal);
         const updated = {
           ...current,
           data: state.data,
@@ -125,6 +133,16 @@ const restoreOther = async (
         if (!(await tx.entities.getEntity(workspaceId, id))) {
           throw new RestoreError('A record the relation pointed to no longer exists');
         }
+      }
+      try {
+        await requireAllowedRelation(tx, workspaceId, type, {
+          source_id: state.source_entity_id,
+          target_id: state.target_entity_id,
+          data: state.data
+        });
+      } catch (error) {
+        if (error instanceof RelationRuleError) throw new RestoreError(error.message);
+        throw error;
       }
       const recreated: RelationDb = {
         ...state,
