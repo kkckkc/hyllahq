@@ -854,6 +854,7 @@ const planSteps = ({
       channels,
       mode,
       output: item.output,
+      runs: item.runs,
       actions: await Promise.all(
         actions.map(async ({ attribute, ...action }) => ({
           ...(action.kind === 'copy' || action.kind === 'map'

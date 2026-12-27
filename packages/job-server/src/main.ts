@@ -67,6 +67,10 @@ import {
   createSmartCategoryJob,
   smartCategorySchedule
 } from '@hyllahq/server/domain/categories/smartCategoryJob';
+import {
+  createNightlyRulesJob,
+  nightlyRulesSchedule
+} from '@hyllahq/server/domain/rules/nightlyRulesJob';
 import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
 import { createRuleProposalEvaluator } from '@hyllahq/server/domain/rules/ruleProposalEvaluator';
 import { createQualityEvaluator } from '@hyllahq/server/domain/quality/qualityEvaluator';
@@ -107,6 +111,7 @@ const main = async () => {
     memoryBackfillSchedule,
     publicationSchedule,
     anomalyScanSchedule,
+    nightlyRulesSchedule,
     notificationDigestSchedule
   ]);
 
@@ -133,6 +138,7 @@ const main = async () => {
       createSmartCategoryJob(db),
       createConnectorJob(db, external),
       createApplyRuleJob(db),
+      createNightlyRulesJob(db),
       createAnomalyScanJob(db, { config: config.ai, model: askModel, storage, external }),
       createAnomalyAiJob(db, { config: config.ai, model: askModel, storage, external }),
       createTranslationSendJob(db, { config: config.ai, model: askModel }, external),

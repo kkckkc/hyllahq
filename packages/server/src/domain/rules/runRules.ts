@@ -44,7 +44,7 @@ export type ValueFunctions = {
 };
 
 /** The units of every active rule of the workspace, in the order they run. */
-const loadUnits = async (tx: DatabaseAdapter, workspaceId: string) => {
+export const loadUnits = async (tx: DatabaseAdapter, workspaceId: string) => {
   const stored = (await tx.rules.listRules(workspaceId)).filter(rule => rule.status === 'active');
   const plugin = listRules();
   const sets = await loadExternalSets(tx, workspaceId);
@@ -179,9 +179,43 @@ const evaluate = async (
     ruleSources.set(key, (ruleSources.get(key) ?? new Set()).add(ruleSource(code)));
   }
 
+  /** Whether a value is from another source than the rule, which one that fills gives way to */
+  const isOtherThan = (unit: RuleUnit) => {
+    const source = ruleSource(unit.code);
+    // Another rule for the address holds a value only where its conditions held, which rule out
+    // those of this one; it may be about to take that value back
+    const alternatives = unit.exclusive ? ruleSources.get(addressKey(unit.target)) : undefined;
+    return (candidate: ValueCandidateDb) =>
+      candidate.source === source
+        ? candidate.entity_id !== entityId
+        : !alternatives?.has(candidate.source);
+  };
+
+  /**
+   * Takes back what a rule that waits for its next run filled in, if another source has a value
+   * now, which it would otherwise hide until then.
+   */
+  const givesWay = async (unit: RuleUnit) => {
+    const { target } = unit;
+    if (!unit.fillEmpty || (changed !== 'all' && !changed.has(addressKey(target)))) return false;
+    const all = await candidates();
+    const source = ruleSource(unit.code);
+    const own = at(all, target).some(c => c.entity_id === entityId && c.source === source);
+    if (!own || !shown(all.filter(isOtherThan(unit)), target)) return false;
+    return remove(tx, context, { entityId, ...target, source });
+  };
+
   for (const unit of units) {
     // Its values are proposed by a job, and other rules read them once they are approved
     if (unit.proposes && unit.code !== forced) continue;
+    if (unit.scheduled && unit.code !== forced) {
+      if (await givesWay(unit)) {
+        loaded = null;
+        written = true;
+        if (changed !== 'all') changed.add(addressKey(unit.target));
+      }
+      continue;
+    }
     const triggered =
       changed === 'all' ||
       unit.code === forced ||
@@ -194,6 +228,7 @@ const evaluate = async (
     const isOwn = (candidate: ValueCandidateDb) =>
       candidate.entity_id === entityId && candidate.source === source;
     const own = at(all, unit.target).some(isOwn);
+    const isOther = isOtherThan(unit);
     // A variant that inherits every input shows what its parent shows, so it gets no value of its
     // own, which would hide one set by hand above it. Unless no ancestor holds the target, as when
     // the target belongs to the level of the variant.
@@ -205,11 +240,6 @@ const evaluate = async (
       ) &&
       at(all, unit.target).some(c => c.state === 'active' && c.entity_id !== entityId);
 
-    // Another rule for the address holds a value only where its conditions held, which rule out
-    // those of this one; it may be about to take that value back
-    const alternatives = unit.exclusive ? ruleSources.get(addressKey(unit.target)) : undefined;
-    const isOther = (candidate: ValueCandidateDb) =>
-      !isOwn(candidate) && (candidate.source === source || !alternatives?.has(candidate.source));
     const read = (input: Address) =>
       allowed.has(input.attributeId) ? shown(all, input)?.value : undefined;
 

@@ -42,6 +42,8 @@ export const createRuleProposalEvaluator = ({
         ({ status, definition, entity_type_id }) =>
           status === 'active' &&
           definition.output === 'propose' &&
+          // The others propose when they run
+          definition.runs === 'on_change' &&
           entity_type_id === entity.entity_type_id
       );
       // Before the mark is held, so that no one who writes to the record waits for it

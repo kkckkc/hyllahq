@@ -18,6 +18,7 @@ import { applyRulePayloadSchema } from './applyRulePayload';
 import { rehearseRule } from './rehearseRule';
 import type { RuleUnitProblem } from './runRules';
 import { ruleSource } from './ruleUnits';
+import { queueNightlyRun } from './queueRuleRun';
 
 const CHUNK = 50;
 
@@ -86,7 +87,7 @@ const fieldOf = ({ target }: RuleUnitProblem) =>
  * rule that proposes would change is proposed. One that is not active any more loses its open
  * proposals and, with `remove`, its values.
  * Where the rule cannot work out a value for a record, such as for a missing input, the run lists
- * the record with the reason.
+ * the record with the reason. A run of the night starts that of the next rule when it ends.
  */
 export const createApplyRuleJob = (db: DatabaseAdapter): JobDefinition<Payload> => ({
   type: RULES_APPLY_JOB_TYPE,
@@ -168,13 +169,22 @@ export const createApplyRuleJob = (db: DatabaseAdapter): JobDefinition<Payload> 
       });
     }
     const failed = (await db.jobs.getRun(runId))?.progress_failed ?? 0;
-    await db.core.transaction(tx =>
-      tx.rules.finishRun(workspaceId, code, runId, failed, new Date())
-    );
+    const { nightly } = context.payload;
+    await db.core.transaction(async tx => {
+      await tx.rules.finishRun(workspaceId, code, runId, failed, new Date());
+      if (nightly) await queueNightlyRun(tx, workspaceId, nightly);
+    });
     const rule = await activeRule(db, workspaceId, code);
     if (rule?.definition.output === 'propose') {
       await notifyRuleProposed(db, rule, await pendingOfRule(db, workspaceId, code));
     }
     return null;
+  },
+  onFailed: async run => {
+    const { nightly } = applyRulePayloadSchema.parse(run.payload);
+    // The rules after it still run that night
+    if (nightly && run.workspace_id !== null) {
+      await queueNightlyRun(db, run.workspace_id, nightly);
+    }
   }
 });

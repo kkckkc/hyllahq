@@ -98,6 +98,25 @@ export const rules: Translation<typeof en.rules> = {
   unmatchedProposes:
     'När en post slutar matcha dras dess öppna förslag tillbaka. Ett värde som redan godkänts står kvar tills även borttagningen godkänts, också när en annan regel för samma attribut tar över.',
   proposes: 'Föreslår',
+  rowRuns: 'Körs',
+  runsOnChange: 'När indata ändras',
+  runsNightly: 'Varje natt',
+  runsManual: 'Manuellt',
+  runsOnChangeHint:
+    'Regeln följer varje ändring av det den läser, och körs på alla poster när du sparar den.',
+  runsNightlyHint:
+    'Regeln körs på alla poster varje natt kl. {{time}}. Till dess kan dess värden vara inaktuella: den följer inte ändringar av poster, och den körs inte när du sparar den.',
+  runsManualHint:
+    'Regeln körs på alla poster bara när någon väljer Kör nu. Till dess kan dess värden vara inaktuella: den följer inte ändringar av poster, och den körs inte när du sparar den.',
+  runsGivesWay: 'Den ger ändå vika direkt när en annan källa sätter ett värde.',
+  savedNightly: 'Inga poster ändras när du sparar. Regeln körs på natten.',
+  savedManual: 'Inga poster ändras när du sparar. Regeln körs när någon väljer Kör nu.',
+  unmatchedLosesLater: 'En post som slutar matcha förlorar regelns värde nästa gång regeln körs.',
+  unmatchedProposesLater:
+    'När en post slutar matcha dras dess öppna förslag tillbaka nästa gång regeln körs. Att ta bort ett värde som redan godkänts föreslås då.',
+  outputProposeLaterHint:
+    'När regeln körs läggs värdena under Ändringar, ett förslag för varje post, och väntar tills någon godkänner dem. Andra regler läser bara det som är godkänt. Förslagen står kvar som de är till nästa körning, och ett som avslagits kommer inte tillbaka förrän det regeln läser har ändrats.',
+  outputWriteLaterHint: 'Värdena skrivs till posterna när regeln körs.',
   rowOverwrite: 'Skriv över',
   recordsOfType: 'Poster av typen',
   thatMatch: 'matchar',
@@ -112,6 +131,8 @@ export const rules: Translation<typeof en.rules> = {
     'Skriver bara där ingen redaktör, import eller annan källa har ett värde, och håller det den skrivit uppdaterat.',
   modeOverwriteHint:
     'Ersätter alla värden, även de som satts för hand, när du sparar regeln och varje gång det den läser ändras. Ersatta värden kan återställas från postens historik. Ett värde som sätts eller återställs senare står kvar tills regeln körs igen.',
+  modeOverwriteLaterHint:
+    'Ersätter alla värden, även de som satts för hand, varje gång regeln körs. Ersatta värden kan återställas från postens historik. Ett värde som sätts eller återställs senare står kvar till nästa körning.',
   adminOnly:
     'Regeln skriver över allt, så bara administratörer kan prova, ändra eller ta bort den.',
   precedenceNotAllowed: 'Källornas företräde för {{name}} låter inte regeln skriva attributet.',
@@ -167,7 +188,12 @@ export const rules: Translation<typeof en.rules> = {
   values: 'Värden',
   lastRun: 'Senaste körning',
   lastRunHint:
-    'När regeln senast kördes på alla poster, som när den sparas. Den följer också varje ändring av en post, vilket inte räknas här.',
+    'När regeln senast kördes på alla poster, som när den sparas, på natten eller med Kör nu. Att en regel följer en ändring av en enskild post räknas inte här.',
+  runNow: 'Kör nu',
+  runNowHint: 'Kör regeln som den är sparad på alla dess poster, i bakgrunden.',
+  runNowUnsaved: 'Spara ändringarna först: regeln körs som den är sparad.',
+  runNowBusy: 'Regeln körs redan.',
+  runProgress: 'Körs… {{progress}}',
   runQueued: 'Väntar på att köras',
   runRunning: 'Körs…',
   runFailed: 'Misslyckades {{when}}',

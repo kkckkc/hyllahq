@@ -39,6 +39,7 @@ export const finishedPartOf = ({
   channels,
   mode,
   output,
+  runs = 'on_change',
   actions,
   check
 }: RuleDraft): RuleDefinition => {
@@ -51,6 +52,7 @@ export const finishedPartOf = ({
     return {
       record_filter: filter,
       output: 'write',
+      runs: 'on_change',
       ...noActions({ locales, channels }),
       ...(finished.success && { check: finished.data })
     };
@@ -58,6 +60,7 @@ export const finishedPartOf = ({
   return {
     record_filter: filter,
     output,
+    runs,
     ...withUsedMode({
       locales,
       channels,

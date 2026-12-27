@@ -12,7 +12,6 @@ import {
   type RuleDraft,
   type RuleFilter,
   type RuleInput,
-  RULES_APPLY_JOB_TYPE,
   rulesContract
 } from '@hyllahq/api-types/rulesContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -27,11 +26,11 @@ import { recordAudit, snapshot } from '../audit/auditService';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { parseForAttribute } from '../values/valueService';
 import type { RuleDb, RuleDefinition, StoredRuleDb } from './db/rulesDatabase';
-import { applyRulePayloadSchema } from './applyRulePayload';
 import { finishedPartOf } from './ruleDrafts';
 import { checkTotals, previewCheck } from './ruleCheckPreview';
 import { previewRule } from './rulePreview';
-import { ruleActivity, ruleRunErrors } from './ruleRuns';
+import { APPLY_RULE, queueRuleRun } from './queueRuleRun';
+import { isUnfinished, lastRunOf, ruleActivity, ruleRunErrors } from './ruleRuns';
 import { ruleTotals } from './ruleTotals';
 import { actionProblems, type RuleProblems, ruleProblems, wholeProblem } from './ruleValidation';
 
@@ -88,20 +87,27 @@ const oneToApi = async (db: DatabaseAdapter, rule: RuleDb) =>
 const statusOf = ({ status, enabled }: RuleInput) => status ?? (enabled ? 'active' : 'paused');
 
 const definitionOf = (
-  { record_filter, family_ids = [], conditions, output, check, ...rule }: RuleInput,
+  { record_filter, family_ids = [], conditions, output, runs, check, ...rule }: RuleInput,
   current?: RuleDefinition
 ): RuleDefinition => {
   const filter = record_filter ?? fromOldRule({ family_ids, conditions });
   if (check) {
     // Both are given with a check, or it is refused
     const { locales = [], channels = [] } = rule;
-    return { record_filter: filter, ...noActions({ locales, channels }), output: 'write', check };
+    return {
+      record_filter: filter,
+      ...noActions({ locales, channels }),
+      output: 'write',
+      runs: 'on_change',
+      check
+    };
   }
   return {
     record_filter: filter,
     ...ruleActionsOf(rule),
-    // A client from before rules could propose does not make one write by leaving it out
-    output: output ?? current?.output ?? 'write'
+    // A client from before these does not change them by leaving them out
+    output: output ?? current?.output ?? 'write',
+    runs: runs ?? current?.runs ?? 'on_change'
   };
 };
 
@@ -214,7 +220,7 @@ const withParsedValues = async (db: DatabaseAdapter, rule: RuleDb): Promise<Rule
 const enqueueApply = (context: Context, tx: DatabaseAdapter, rule: RuleDb, remove: boolean) =>
   enqueueJob(
     tx,
-    { type: RULES_APPLY_JOB_TYPE, payloadSchema: applyRulePayloadSchema },
+    APPLY_RULE,
     { code: rule.code, remove },
     { workspaceId: rule.workspace_id, createdBy: context.event.context.user.id }
   );
@@ -229,7 +235,8 @@ const isCheck = (rule: RuleDb | undefined) => rule?.definition.check !== undefin
 
 /**
  * Records the change and queues the job that brings the records in line with it. A rule that is
- * paused keeps its values unless `removeValues`. A check only has readiness worked out again.
+ * paused keeps its values unless `removeValues`. A nightly or manual rule waits for its next run,
+ * and a check only has readiness worked out again.
  */
 const save = (
   context: Context,
@@ -266,8 +273,9 @@ const save = (
         await markReadinessStale(tx, workspaceId);
       }
     } else if (after?.status === 'active') {
-      const run = await enqueueApply(context, tx, after, false);
-      await tx.rules.startRun(workspaceId, after.code, run.id, run.created_at);
+      if (after.definition.runs === 'on_change') {
+        await queueRuleRun(tx, after, { createdBy: context.event.context.user.id });
+      }
     } else if (!after) {
       // A draft has never written anything
       if (rule.status !== 'draft') await enqueueApply(context, tx, rule, true);
@@ -469,6 +477,31 @@ export const rulesRouter = base.router({
         });
       }
       await enqueueApply(context, context.db, current, true);
+      return { success: true as const };
+    }),
+
+    run: base.rules.run.handler(async ({ input, context }) => {
+      const { db } = context;
+      const current = await currentRule(context, input);
+      requireOverwrite(context, current.definition);
+      if (current.status !== 'active') {
+        throw new ORPCError('CONFLICT', { message: 'Only an active rule can be run' });
+      }
+      if (isCheck(current)) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'A check is always up to date, so it is not run'
+        });
+      }
+      const problem = wholeProblem(await ruleProblems(db, current));
+      // A run would only take back its values
+      if (problem !== null) throw new ORPCError('BAD_REQUEST', { message: problem });
+      await db.core.transaction(async tx => {
+        const now = found(await tx.rules.getRule(input.workspace, input.id), 'Rule not found');
+        if (isUnfinished((await lastRunOf(tx, now))?.status)) {
+          throw new ORPCError('CONFLICT', { message: 'The rule is running already' });
+        }
+        await queueRuleRun(tx, now, { createdBy: context.event.context.user.id });
+      });
       return { success: true as const };
     }),
 

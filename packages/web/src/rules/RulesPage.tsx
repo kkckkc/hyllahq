@@ -34,8 +34,8 @@ import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { RuleLastRun } from './RuleLastRun';
-import { deleteWarning, isCheck, kindLabel, severityLabel } from './ruleLabels';
-import { ruleActivityQuery, rulesQuery } from './ruleQueries';
+import { deleteWarning, isCheck, kindLabel, runsLabel, severityLabel } from './ruleLabels';
+import { isUnderWay, ruleActivityQuery, rulesQuery } from './ruleQueries';
 import { labelOf } from './ruleScopes';
 import { RuleStatusBadge } from './RuleStatusBadge';
 import { useRuleStatus } from './useRuleStatus';
@@ -53,7 +53,7 @@ export const RulesPage = () => {
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<Rule | null>(null);
   const [emptying, setEmptying] = useState<Rule | null>(null);
-  const { setStatus, removeValues } = useRuleStatus();
+  const { setStatus, removeValues, run } = useRuleStatus();
   const canEdit = useCan('schema.edit');
   const isAdmin = useCan('members.manage');
 
@@ -63,7 +63,7 @@ export const RulesPage = () => {
   });
   const edit = ({ code }: Rule) =>
     navigate({ to: '/$workspace/rules/$code/edit', params: { workspace, code } });
-  const failure = rules.error ?? activity.error ?? remove.error ?? setStatus.error;
+  const failure = rules.error ?? activity.error ?? remove.error ?? setStatus.error ?? run.error;
   const label = (items: { id: string; label: string }[] | undefined, id: string) =>
     items?.find(item => item.id === id)?.label ?? '';
   /** The languages and then the channels a rule is for; a dash when what it writes has neither */
@@ -195,6 +195,9 @@ export const RulesPage = () => {
                     {rule.output === 'propose' && (
                       <span className={styles.muted}> · {t('rules.proposes')}</span>
                     )}
+                    {rule.runs !== 'on_change' && (
+                      <span className={styles.muted}> · {runsLabel(rule.runs)}</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     {checks ? '—' : held && rule.status !== 'draft' && format().number(held.values)}
@@ -220,6 +223,14 @@ export const RulesPage = () => {
                           </MenuTrigger>
                           <MenuContent align="end">
                             <MenuItem onClick={() => edit(rule)}>{t('common.edit')}</MenuItem>
+                            {rule.status === 'active' && !checks && (
+                              <MenuItem
+                                disabled={locked || !held || isUnderWay(held) || run.isPending}
+                                onClick={() => run.mutate(rule.id)}
+                              >
+                                {t('rules.runNow')}
+                              </MenuItem>
+                            )}
                             {rule.status !== 'draft' && (
                               <MenuItem
                                 disabled={locked || setStatus.isPending}

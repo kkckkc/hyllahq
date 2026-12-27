@@ -4,16 +4,18 @@ import { useState } from 'react';
 import { useCan } from '../auth/workspaceAccess';
 import { relativeTime } from '../catalog/relativeTime';
 import { t } from '../i18n/i18n';
+import { runProgress } from '../jobs/jobFormat';
 import { RuleRunErrors } from './RuleRunErrors';
 import styles from './RuleStatus.module.css';
 
 type Run = NonNullable<RuleActivity['last_run']>;
 
-const runLabel = ({ status, at }: Run) => {
+const runLabel = ({ status, at, progress }: Run) => {
+  const done = progress && runProgress(progress);
   const when = relativeTime(at);
   return {
     queued: t('rules.runQueued'),
-    running: t('rules.runRunning'),
+    running: done ? t('rules.runProgress', { progress: done }) : t('rules.runRunning'),
     succeeded: when,
     failed: t('rules.runFailed', { when }),
     cancelled: t('rules.runCancelled', { when })

@@ -1,4 +1,10 @@
-import type { Rule, RuleKind, RuleSeverity, RuleStatus } from '@hyllahq/api-types/rulesContract';
+import type {
+  Rule,
+  RuleKind,
+  RuleRunTime,
+  RuleSeverity,
+  RuleStatus
+} from '@hyllahq/api-types/rulesContract';
 import { t } from '../i18n/i18n';
 
 export const kindLabel = (kind: RuleKind) =>
@@ -26,6 +32,14 @@ export const statusLabel = (status: RuleStatus) =>
     active: t('rules.statusActive'),
     paused: t('rules.statusPaused')
   })[status];
+
+/** When a rule runs. */
+export const runsLabel = (runs: RuleRunTime) =>
+  ({
+    on_change: t('rules.runsOnChange'),
+    nightly: t('rules.runsNightly'),
+    manual: t('rules.runsManual')
+  })[runs];
 
 /** Whether a rule checks values, also while it is a draft. */
 export const isCheck = ({ check, draft }: Pick<Rule, 'check' | 'draft'>) =>

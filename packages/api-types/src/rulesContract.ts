@@ -29,6 +29,13 @@ export type RuleMode = (typeof ruleModes)[number];
 export const ruleOutputs = ['write', 'propose'] as const;
 export type RuleOutput = (typeof ruleOutputs)[number];
 
+/** When a rule runs over its records; saving one that runs on change also runs it */
+export const ruleRunTimes = ['on_change', 'nightly', 'manual'] as const;
+export type RuleRunTime = (typeof ruleRunTimes)[number];
+
+/** When nightly rules start, as HH:mm in UTC */
+export const NIGHTLY_RULES_TIME = '01:00';
+
 export const ruleStatuses = ['draft', 'active', 'paused'] as const;
 export type RuleStatus = (typeof ruleStatuses)[number];
 
@@ -133,6 +140,16 @@ const outputSchema = z
       'background job proposes them, and what takes them back, in one change request for each ' +
       'record, and they are written as those of the rule once approved. Other rules read only ' +
       'what has been approved'
+  );
+
+const runsSchema = z
+  .enum(ruleRunTimes)
+  .describe(
+    'When the rule runs. on_change: when something it reads changes, and on all records when it is ' +
+      'saved; nightly: on all records every night; manual: on all records when someone runs it. ' +
+      'Between its runs, a nightly or manual rule leaves its values as they are, also on records ' +
+      'that no longer match, but one that fills what is empty gives way to another source at once. ' +
+      'Saving it does not run it. A check is always on_change'
   );
 
 /** The kinds of actions, each with these fields beside its own. */
@@ -246,7 +263,7 @@ export const ruleFilterSchema = z
     'Conditions on the attributes and family of a record that must hold for the rule to write; ' +
       'none applies to every record of the entity type. They are read at the locale and channel ' +
       'written, without fallbacks, so they name neither. A record that stops matching loses the ' +
-      'value of the rule'
+      'value of the rule, at the next run if the rule is nightly or manual'
   );
 
 export type RuleFilter = z.infer<typeof ruleFilterSchema>;
@@ -317,7 +334,7 @@ const ruleName = z.string().trim().min(1).max(100);
 const runningStatusSchema = z
   .enum(['active', 'paused'])
   .describe(
-    'active: the rule writes, or proposes, as records change; paused: it does nothing, and keeps the ' +
+    'active: the rule writes, or proposes, when `runs` says; paused: it does nothing, and keeps the ' +
       'values it wrote'
   );
 
@@ -374,6 +391,11 @@ export const ruleInputSchema = z
     output: outputSchema
       .optional()
       .describe('As on a rule. Left out, a new rule writes and one that exists stays as it is'),
+    runs: runsSchema
+      .optional()
+      .describe(
+        'As on a rule. Left out, a new rule runs on change and one that exists stays as it is'
+      ),
     ...oldForm
   })
   .refine(rule => rule.status !== undefined || rule.enabled !== undefined, {
@@ -388,6 +410,9 @@ export const ruleInputSchema = z
   })
   .refine(checksOrActs, {
     message: 'A check needs locales and the channels it is for, and has no actions'
+  })
+  .refine(({ check, runs = 'on_change' }) => !check || runs === 'on_change', {
+    message: 'A check is always up to date, so it cannot be nightly or manual'
   })
   .refine(hasWholeActions, { message: 'Give locales, channels, mode and actions' })
   .refine(ruleActionsAgree, {
@@ -448,6 +473,7 @@ export const ruleDraftSchema = z.object({
   channels: draftScopes,
   mode: modeSchema,
   output: outputSchema,
+  runs: runsSchema.optional().describe('As on a rule; on_change when it is left out'),
   actions: z.array(ruleDraftActionSchema).max(MAX_RULE_ACTIONS),
   check: z
     .object({
@@ -473,7 +499,7 @@ export const ruleSchema = z.object({
     .enum(ruleStatuses)
     .describe(
       'draft: not activated yet, so it never writes, and can be unfinished; active: it writes, or ' +
-        'proposes, as records change; paused: it does nothing, and keeps the values it wrote'
+        'proposes, when `runs` says; paused: it does nothing, and keeps the values it wrote'
     ),
   enabled: z.boolean().describe('Whether the status is active').meta({ deprecated: true }),
   updated_at: z.string(),
@@ -490,6 +516,7 @@ export const ruleSchema = z.object({
   channels: z.array(scopeSchema).describe('As in the input; a draft can have none'),
   mode: modeSchema,
   output: outputSchema,
+  runs: runsSchema,
   actions: z
     .array(ruleActionOutputSchema)
     .describe('As in the input, with what is wrong with each; a check has none, and a draft can'),
@@ -675,7 +702,14 @@ const ruleRunSchema = z.object({
     .number()
     .int()
     .nullable()
-    .describe('The records the rule had a problem with; null until the run has succeeded')
+    .describe('The records the rule had a problem with; null until the run has succeeded'),
+  progress: z
+    .object({
+      total: z.number().int().nullable().describe('Null until the run has counted its records'),
+      done: z.number().int()
+    })
+    .nullable()
+    .describe('How many records an unfinished run has done; null once it has ended')
 });
 
 export const ruleActivitySchema = z.object({
@@ -684,8 +718,8 @@ export const ruleActivitySchema = z.object({
   last_run: ruleRunSchema
     .nullable()
     .describe(
-      'The last background run over all records, as when the rule is saved. That the rule follows ' +
-        'a change to one record is not a run'
+      'The last run over all records, as when the rule is saved, at night or when someone runs it. ' +
+        'That the rule follows a change to one record is not a run'
     )
 });
 
@@ -739,7 +773,7 @@ export const rulesContract = {
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/rules',
-        description: `Records that exist are updated by a background job. ${OVERWRITE_ACCESS}`
+        description: `Records that exist are updated by a background job, unless the rule is nightly or manual. ${OVERWRITE_ACCESS}`
       })
       .input(
         workspaceParam.extend({
@@ -791,7 +825,7 @@ export const rulesContract = {
       .route({
         method: 'PUT',
         path: '/workspaces/{workspace}/rules/{id}',
-        description: `Records that exist are updated by a background job. ${OVERWRITE_ACCESS}`
+        description: `Records that exist are updated by a background job, unless the rule is nightly or manual. ${OVERWRITE_ACCESS}`
       })
       .input(ruleParam.extend({ rule: ruleInputSchema }))
       .output(ruleSchema),
@@ -826,7 +860,7 @@ export const rulesContract = {
         path: '/workspaces/{workspace}/rules/{id}/status',
         description:
           'Pauses a rule, which keeps its values and withdraws its open proposals, or resumes it, ' +
-          'which brings records in line in the background. Refused with 409 for a draft, which is ' +
+          'which brings records in line in the background unless it is nightly or manual. Refused with 409 for a draft, which is ' +
           `activated with an update. ${OVERWRITE_ACCESS}`
       })
       .input(ruleParam.extend({ status: runningStatusSchema }))
@@ -839,6 +873,18 @@ export const rulesContract = {
         description:
           'Removes the values a paused rule wrote, by a background job. Refused with 409 for a rule ' +
           `that is not paused. ${OVERWRITE_ACCESS}`
+      })
+      .input(ruleParam)
+      .output(z.object({ success: z.literal(true) })),
+    run: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/rules/{id}/run',
+        description:
+          'Runs an active rule on all its records, by a background job that `activity` follows. ' +
+          'Refused with 409 for one that is not active or that is running already, and with 400 for ' +
+          `a check, or when nothing of the rule can be applied. ${OVERWRITE_ACCESS}`
       })
       .input(ruleParam)
       .output(z.object({ success: z.literal(true) })),

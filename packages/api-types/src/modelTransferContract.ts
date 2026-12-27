@@ -31,6 +31,7 @@ import {
   rulePairFields,
   ruleModes,
   ruleOutputs,
+  ruleRunTimes,
   ruleSeverities
 } from './rulesContract';
 import { templateLimitSchema } from './templateLimit';
@@ -360,6 +361,7 @@ export const modelSectionSchemas = {
       .enum(ruleOutputs)
       .optional()
       .describe('Left out in older documents, which keeps what the rule of the workspace has'),
+    runs: z.enum(ruleRunTimes).optional().describe('As `output`; always on_change for a check'),
     actions: z
       .array(ruleActionsOfKinds({ attribute: code }, { attribute: code }))
       .max(MAX_RULE_ACTIONS)

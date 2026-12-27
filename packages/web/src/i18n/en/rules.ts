@@ -97,6 +97,26 @@ export const rules = {
   unmatchedProposes:
     'When a record stops matching, its open proposal is withdrawn. A value already approved stays until its removal is approved too, also when another rule for the same attribute takes over.',
   proposes: 'Proposes',
+  rowRuns: 'Runs',
+  runsOnChange: 'When inputs change',
+  runsNightly: 'Nightly',
+  runsManual: 'Manually',
+  runsOnChangeHint:
+    'The rule follows each change to what it reads, and runs on all records when you save it.',
+  runsNightlyHint:
+    'The rule runs on all records every night at {{time}}. Until then its values can be out of date: it does not follow changes to records, and saving it does not run it.',
+  runsManualHint:
+    'The rule runs on all records only when someone chooses Run now. Until then its values can be out of date: it does not follow changes to records, and saving it does not run it.',
+  runsGivesWay: 'It still gives way at once when another source sets a value.',
+  savedNightly: 'Saving does not change any records. The rule runs at night.',
+  savedManual: 'Saving does not change any records. The rule runs when someone chooses Run now.',
+  unmatchedLosesLater:
+    'A record that stops matching loses the value of the rule the next time the rule runs.',
+  unmatchedProposesLater:
+    'When a record stops matching, its open proposal is withdrawn the next time the rule runs. The removal of a value already approved is then proposed.',
+  outputProposeLaterHint:
+    'When the rule runs, values are put under Changes, one request for each record, and wait until someone approves them. Other rules read only what is approved. Proposals stay as they are until the next run, and one that was rejected does not return until what the rule reads has changed.',
+  outputWriteLaterHint: 'Values are written to the records when the rule runs.',
   rowOverwrite: 'Overwrite',
   recordsOfType: 'Records of type',
   thatMatch: 'match',
@@ -111,6 +131,8 @@ export const rules = {
     'Writes only where no editor, import or other source has a value, and keeps what it wrote up to date.',
   modeOverwriteHint:
     'Replaces every value, also those set by hand, when you save the rule and whenever what it reads changes. Replaced values can be restored from the history of the record. A value set or restored later stays until the rule runs again.',
+  modeOverwriteLaterHint:
+    'Replaces every value, also those set by hand, each time the rule runs. Replaced values can be restored from the history of the record. A value set or restored later stays until the next run.',
   adminOnly:
     'This rule overwrites everything, so only administrators can try, change or delete it.',
   precedenceNotAllowed: 'The source precedence of {{name}} does not let this rule write it.',
@@ -166,7 +188,12 @@ export const rules = {
   values: 'Values',
   lastRun: 'Last run',
   lastRunHint:
-    'When the rule last ran over all records, as when it is saved. It also follows each change to a record, which is not counted here.',
+    'When the rule last ran over all records, as when it is saved, at night or with Run now. That a rule follows a change to one record is not counted here.',
+  runNow: 'Run now',
+  runNowHint: 'Runs the rule as it is saved on all its records, in the background.',
+  runNowUnsaved: 'Save the changes first: the rule runs as it is saved.',
+  runNowBusy: 'The rule is running already.',
+  runProgress: 'Running… {{progress}}',
   runQueued: 'Waiting to run',
   runRunning: 'Running…',
   runFailed: 'Failed {{when}}',

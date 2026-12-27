@@ -571,6 +571,8 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
       ...ruleStatusOfItem(rule, mineByCode.get(rule.code)),
       ...ruleActionsOfItem({ ...rule, target, action }),
       output: rule.output ?? mineByCode.get(rule.code)?.output ?? 'write',
+      // The rule of the workspace may write where that of the document checks
+      runs: rule.runs ?? (rule.check ? undefined : mineByCode.get(rule.code)?.runs) ?? 'on_change',
       record_filter:
         rule.record_filter ??
         filterOfOldItem({ families, conditions }, mineByCode.get(rule.code)?.record_filter)

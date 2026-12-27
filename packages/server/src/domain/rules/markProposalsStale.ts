@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
 import type { HistoryKind } from '../history/db/historyDatabase';
 
-/** Queues records for what rules propose for them to be worked out again, if any rule proposes. */
+/** Queues records for what rules propose for them to be worked out again, if any rule proposes on change. */
 export const markRuleProposalsStale = async (
   db: DatabaseAdapter,
   workspaceId: string,
@@ -11,7 +11,10 @@ export const markRuleProposalsStale = async (
   if (entityIds.length === 0) return;
   const rules = await db.rules.listRules(workspaceId);
   if (
-    !rules.some(({ status, definition }) => status === 'active' && definition.output === 'propose')
+    !rules.some(
+      ({ status, definition }) =>
+        status === 'active' && definition.output === 'propose' && definition.runs === 'on_change'
+    )
   )
     return;
   await db.rules.markStale(workspaceId, entityIds, randomUUID(), new Date());
