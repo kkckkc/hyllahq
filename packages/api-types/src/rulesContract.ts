@@ -20,7 +20,7 @@ import { provenanceSchema, scopeSchema } from './valuesContract';
 
 export const RULES_APPLY_JOB_TYPE = 'rules.apply';
 
-export const ruleKinds = ['default', 'copy', 'derive', 'calculate'] as const;
+export const ruleKinds = ['default', 'copy', 'derive', 'calculate', 'map'] as const;
 export type RuleKind = (typeof ruleKinds)[number];
 
 export const ruleModes = ['fill_once', 'fill_empty', 'overwrite', 'keep_in_sync'] as const;
@@ -76,6 +76,45 @@ export const ruleCurrencySchema = z
   .string()
   .regex(/^[A-Z]{3}$/, 'Use a three-letter upper case currency code');
 
+/** The most pairs the table of one action can have */
+export const MAX_RULE_PAIRS = 500;
+
+/** The table of a rule that looks values up, and what it writes for values that are not in it. */
+export const rulePairFields = {
+  pairs: z
+    .array(
+      z.object({
+        from: z.unknown().describe('A value of the attribute read; one option of a multi-select'),
+        to: z.unknown().describe('The value written for it')
+      })
+    )
+    .min(1)
+    .max(MAX_RULE_PAIRS)
+    .describe(
+      'Each value once. Texts are the same whatever their case and the spaces around them. A ' +
+        'multi-select is looked up option by option, and can only write a multi-select, which gets ' +
+        'all that is found'
+    ),
+  otherwise: z
+    .unknown()
+    .optional()
+    .describe(
+      'Written for a value without a pair. Left out, nothing is, and the value is reported. An ' +
+        'empty value is never looked up'
+    )
+};
+
+export const defaultValueFields = {
+  value: z.unknown().optional().describe('The value set where there is none'),
+  values: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe(
+      'In place of `value`, for an attribute with locales: the value of each locale. Nothing is ' +
+        'set in a locale of the rule that is left out'
+    )
+};
+
 const modeSchema = z
   .enum(ruleModes)
   .describe(
@@ -104,7 +143,7 @@ const actionKinds = <Default extends z.ZodRawShape, Other extends z.ZodRawShape>
   z.discriminatedUnion('kind', [
     z.object({
       kind: z.literal('default'),
-      value: z.unknown().describe('The value set where there is none'),
+      ...defaultValueFields,
       ...onDefault
     }),
     z.object({ kind: z.literal('copy'), from: ruleFromSchema, ...onOther }),
@@ -138,6 +177,12 @@ const actionKinds = <Default extends z.ZodRawShape, Other extends z.ZodRawShape>
           'The currency of the result, which is rounded to its decimals: needed when the target is ' +
             'a price, and not allowed otherwise. The price written holds this currency only'
         ),
+      ...onOther
+    }),
+    z.object({
+      kind: z.literal('map'),
+      from: ruleFromSchema.describe('What is looked up in the table, read as what a copy reads'),
+      ...rulePairFields,
       ...onOther
     })
   ]);
@@ -355,6 +400,7 @@ const ruleDraftActionSchema = z.object({
   kind: z.enum(ruleKinds),
   attribute_id: z.string().optional(),
   value: z.unknown().optional().describe('For a default'),
+  values: defaultValueFields.values,
   from: z
     .object({
       attribute_id: z.string().optional(),
@@ -362,7 +408,13 @@ const ruleDraftActionSchema = z.object({
       channel: z.string().max(64).optional().describe("'' for one that is still to be chosen")
     })
     .optional()
-    .describe('For a copy'),
+    .describe('For a copy or a table'),
+  pairs: z
+    .array(z.object({ from: z.unknown().optional(), to: z.unknown().optional() }))
+    .max(MAX_RULE_PAIRS)
+    .optional()
+    .describe('For a table'),
+  otherwise: rulePairFields.otherwise,
   template: draftText.describe('For a derived value'),
   limit: templateLimitSchema.optional(),
   formula: draftText.describe('For a calculation'),
@@ -454,6 +506,10 @@ export const ruleSchema = z.object({
     )
 });
 
+const errorCode = z
+  .string()
+  .describe('missing_input, division_by_zero, invalid_result, no_pair or refused');
+
 const rulePreviewChangeSchema = z.object({
   attribute_id: z.string(),
   locale: scopeSchema,
@@ -530,7 +586,7 @@ export const rulePreviewSchema = z.object({
             attribute_id: z.string(),
             locale: scopeSchema,
             channel: scopeSchema,
-            code: z.string().describe('missing_input, division_by_zero, invalid_result or refused'),
+            code: errorCode,
             message: z.string()
           })
         )
@@ -567,6 +623,9 @@ export const rulePreviewSchema = z.object({
   )
 });
 
+/** How many values without a pair one answer lists */
+export const MAX_UNPAIRED = 200;
+
 export const ruleTotalsSchema = z.object({
   problem: rulePreviewSchema.shape.problem,
   action_problems: rulePreviewSchema.shape.action_problems,
@@ -581,6 +640,16 @@ export const ruleTotalsSchema = z.object({
   set: z.number().int().describe('Values that would be set or changed'),
   removed: z.number().int().describe('Values that would be gone'),
   errors: z.number().int().describe('Values the rule could not work out'),
+  unpaired: z
+    .array(
+      z.object({
+        attribute_id: z.string().describe('The attribute that is not written'),
+        value: z.unknown().describe('The value that is not in the table'),
+        count: z.number().int().describe('How many times it was looked up')
+      })
+    )
+    .describe(`Values that a table has no pair for, at most ${MAX_UNPAIRED} of them`),
+  unpaired_truncated: z.boolean().describe('Whether there are more of those than are listed'),
   failing: z.number().int().describe('For a check: records that fail in at least one place'),
   failing_live: z
     .number()
@@ -629,7 +698,7 @@ export const ruleRunErrorSchema = z.object({
   attribute_id: z.string().nullable(),
   locale: z.string().nullable(),
   channel: z.string().nullable(),
-  code: z.string().describe('missing_input, division_by_zero, invalid_result or refused'),
+  code: errorCode,
   message: z.string()
 });
 

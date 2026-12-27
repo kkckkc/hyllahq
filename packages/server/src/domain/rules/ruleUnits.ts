@@ -19,6 +19,7 @@ import {
   roundTo
 } from '@hyllahq/api-types/ruleFormula';
 import type { AttributeCondition, FamilyCondition } from '@hyllahq/api-types/recordFilter';
+import { lookedUp, pairKey } from '@hyllahq/api-types/ruleMap';
 import type { RuleAction } from '@hyllahq/api-types/rulesContract';
 import { limitText } from '@hyllahq/api-types/templateLimit';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
@@ -65,6 +66,8 @@ export type RuleUnit = {
   proposes?: boolean;
   /** The value of the target, or undefined for none. `read` gives what is shown at an input. */
   compute: (read: (address: Address) => unknown) => unknown | Promise<unknown>;
+  /** What the rule looks up and has no pair for. It can still write what it found for the rest. */
+  unpaired?: (read: (address: Address) => unknown) => unknown[];
 };
 
 export const ruleSource = (code: string) => `rule:${code}`;
@@ -155,6 +158,24 @@ const calculatedValue = (result: number, attribute: AttributeDb, currency: strin
   return roundTo(result, decimals ?? 0);
 };
 
+/** How the table of an action turns what it reads into what it writes. */
+const lookupOf = ({ pairs, otherwise }: Extract<RuleAction, { kind: 'map' }>) => {
+  const table = new Map(pairs.map(({ from, to }) => [pairKey(from), to]));
+  const isPaired = (item: unknown) => table.has(pairKey(item));
+  return {
+    valueOf: (value: unknown) => {
+      const found = lookedUp(value).flatMap(item => {
+        const to = isPaired(item) ? table.get(pairKey(item)) : otherwise;
+        return to === undefined ? [] : [to];
+      });
+      // Each option has a list of options, of which there may be some in common
+      return Array.isArray(value) && found.length > 0 ? [...new Set(found.flat())] : found[0];
+    },
+    unpairedOf: (value: unknown) =>
+      otherwise === undefined ? lookedUp(value).filter(item => !isPaired(item)) : []
+  };
+};
+
 /** A condition, with the attribute it is about. */
 type Test =
   FamilyCondition | { field: 'attribute'; condition: AttributeCondition; attribute: AttributeDb };
@@ -197,6 +218,22 @@ export const unitsOfAction = (
     locale: attribute.localizable ? address.locale : '',
     channel: attribute.scopable ? address.channel : ''
   });
+
+  /** Where the one attribute of a copy or a table is read for an address, if it is still there */
+  const sourceAt = (
+    address: Address,
+    { attribute_id, locale, channel }: Extract<RuleAction, { from: unknown }>['from']
+  ): Address | null => {
+    const source = usable.find(attribute => attribute.id === attribute_id);
+    if (!source) return null;
+    return {
+      ...inputAt(address, source),
+      ...(locale !== undefined && { locale: stored(locale) }),
+      ...(channel !== undefined && { channel: stored(channel) })
+    };
+  };
+
+  const lookup = action.kind === 'map' ? lookupOf(action) : null;
 
   const unit = (
     address: Address,
@@ -249,7 +286,10 @@ export const unitsOfAction = (
         channel: stored(channel)
       };
       if (action.kind === 'default') {
-        return [unit(address, [], { fillEmpty: true }, () => action.value)];
+        // Without a value for the locale, nothing is written there
+        const value = action.values ? action.values[locale] : action.value;
+        if (value === undefined) return [];
+        return [unit(address, [], { fillEmpty: true }, () => value)];
       }
       const writes = {
         fillEmpty: mode === 'fill_empty' || mode === 'fill_once',
@@ -257,15 +297,18 @@ export const unitsOfAction = (
         overwrites: mode === 'overwrite'
       };
       if (action.kind === 'copy') {
-        const { attribute_id, locale: fromLocale, channel: fromChannel } = action.from;
-        const source = usable.find(attribute => attribute.id === attribute_id);
-        if (!source) return [];
-        const from = {
-          ...inputAt(address, source),
-          ...(fromLocale !== undefined && { locale: stored(fromLocale) }),
-          ...(fromChannel !== undefined && { channel: stored(fromChannel) })
-        };
-        return [unit(address, [from], writes, read => read(from))];
+        const from = sourceAt(address, action.from);
+        return from ? [unit(address, [from], writes, read => read(from))] : [];
+      }
+      if (action.kind === 'map') {
+        const from = sourceAt(address, action.from);
+        if (!from) return [];
+        return [
+          {
+            ...unit(address, [from], writes, read => lookup!.valueOf(read(from))),
+            unpaired: read => lookup!.unpairedOf(read(from))
+          }
+        ];
       }
 
       const inputAddress = (attribute: AttributeDb) => inputAt(address, attribute);

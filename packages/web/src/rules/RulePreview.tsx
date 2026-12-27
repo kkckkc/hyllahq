@@ -22,6 +22,7 @@ import {
 } from './ruleScopes';
 import { RuleTotalsSummary } from './RuleTotalsSummary';
 import { RuleUnmet } from './RuleUnmet';
+import { RuleUnpaired } from './RuleUnpaired';
 import { useRuleTotals } from './useRuleTotals';
 
 /** Why one of the actions of a rule, by its place from 0, cannot be applied. */
@@ -68,7 +69,8 @@ export const RulePreview = ({
   attributes,
   locales,
   channels,
-  onProblems
+  onProblems,
+  onAddPairs
 }: {
   input: NewRuleInput | null;
   /** Whether it is a check, also while it is unfinished */
@@ -81,6 +83,8 @@ export const RulePreview = ({
   channels: readonly Named[];
   /** Told which actions could not be tried */
   onProblems: (problems: ActionProblem[]) => void;
+  /** Adds values to the table that writes the attribute, to say what is written for them */
+  onAddPairs: (attributeId: string, values: unknown[]) => void;
 }) => {
   const workspace = useWorkspaceId();
   const [picking, setPicking] = useState(false);
@@ -189,6 +193,14 @@ export const RulePreview = ({
         isCheck={check !== undefined}
         onCancel={totals.cancel}
       />
+      {input && totals.sum && (
+        <RuleUnpaired
+          sum={totals.sum}
+          actions={input.actions}
+          attributes={attributes}
+          onAdd={onAddPairs}
+        />
+      )}
       {preview.error && (
         <p className={styles.error} role="alert">
           {errorMessage(preview.error)}

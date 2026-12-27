@@ -98157,7 +98157,8 @@
                                         "default",
                                         "copy",
                                         "derive",
-                                        "calculate"
+                                        "calculate",
+                                        "map"
                                       ],
                                       "type": "string"
                                     },
@@ -98166,6 +98167,14 @@
                                     },
                                     "value": {
                                       "description": "For a default"
+                                    },
+                                    "values": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {},
+                                      "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                                     },
                                     "from": {
                                       "type": "object",
@@ -98184,7 +98193,22 @@
                                           "description": "'' for one that is still to be chosen"
                                         }
                                       },
-                                      "description": "For a copy"
+                                      "description": "For a copy or a table"
+                                    },
+                                    "pairs": {
+                                      "type": "array",
+                                      "maxItems": 500,
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "from": {},
+                                          "to": {}
+                                        }
+                                      },
+                                      "description": "For a table"
+                                    },
+                                    "otherwise": {
+                                      "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
                                     },
                                     "template": {
                                       "type": "string",
@@ -98627,6 +98651,14 @@
                                 "value": {
                                   "description": "The value set where there is none"
                                 },
+                                "values": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                                },
                                 "attribute_id": {
                                   "type": "string",
                                   "description": "The attribute the action writes"
@@ -98795,6 +98827,80 @@
                               "required": [
                                 "kind",
                                 "formula",
+                                "attribute_id",
+                                "problem"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "map"
+                                },
+                                "from": {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute_id": {
+                                      "type": "string"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute_id"
+                                  ],
+                                  "description": "What is looked up in the table, read as what a copy reads"
+                                },
+                                "pairs": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "maxItems": 500,
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "from": {
+                                        "description": "A value of the attribute read; one option of a multi-select"
+                                      },
+                                      "to": {
+                                        "description": "The value written for it"
+                                      }
+                                    }
+                                  },
+                                  "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                                },
+                                "otherwise": {
+                                  "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                },
+                                "problem": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why this action cannot be applied as it is; the others still are"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "from",
+                                "pairs",
                                 "attribute_id",
                                 "problem"
                               ]
@@ -99179,6 +99285,14 @@
                               },
                               "value": {
                                 "description": "The value set where there is none"
+                              },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {},
+                                "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                               }
                             },
                             "required": [
@@ -99314,6 +99428,74 @@
                             "required": [
                               "kind",
                               "formula",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "map"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ],
+                                "description": "What is looked up in the table, read as what a copy reads"
+                              },
+                              "pairs": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 500,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "description": "A value of the attribute read; one option of a multi-select"
+                                    },
+                                    "to": {
+                                      "description": "The value written for it"
+                                    }
+                                  }
+                                },
+                                "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                              },
+                              "otherwise": {
+                                "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_once",
+                                  "fill_empty",
+                                  "overwrite",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "pairs",
                               "mode"
                             ]
                           }
@@ -99973,6 +100155,14 @@
                                 "value": {
                                   "description": "The value set where there is none"
                                 },
+                                "values": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                                },
                                 "attribute_id": {
                                   "type": "string",
                                   "description": "The attribute the action writes"
@@ -100094,6 +100284,68 @@
                               "required": [
                                 "kind",
                                 "formula",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "map"
+                                },
+                                "from": {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute_id": {
+                                      "type": "string"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute_id"
+                                  ],
+                                  "description": "What is looked up in the table, read as what a copy reads"
+                                },
+                                "pairs": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "maxItems": 500,
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "from": {
+                                        "description": "A value of the attribute read; one option of a multi-select"
+                                      },
+                                      "to": {
+                                        "description": "The value written for it"
+                                      }
+                                    }
+                                  },
+                                  "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                                },
+                                "otherwise": {
+                                  "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "from",
+                                "pairs",
                                 "attribute_id"
                               ]
                             }
@@ -100774,6 +101026,14 @@
                               },
                               "value": {
                                 "description": "The value set where there is none"
+                              },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {},
+                                "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                               }
                             },
                             "required": [
@@ -100909,6 +101169,74 @@
                             "required": [
                               "kind",
                               "formula",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "map"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ],
+                                "description": "What is looked up in the table, read as what a copy reads"
+                              },
+                              "pairs": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 500,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "description": "A value of the attribute read; one option of a multi-select"
+                                    },
+                                    "to": {
+                                      "description": "The value written for it"
+                                    }
+                                  }
+                                },
+                                "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                              },
+                              "otherwise": {
+                                "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_once",
+                                  "fill_empty",
+                                  "overwrite",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "pairs",
                               "mode"
                             ]
                           }
@@ -101126,7 +101454,8 @@
                                       "default",
                                       "copy",
                                       "derive",
-                                      "calculate"
+                                      "calculate",
+                                      "map"
                                     ],
                                     "type": "string"
                                   },
@@ -101135,6 +101464,14 @@
                                   },
                                   "value": {
                                     "description": "For a default"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {},
+                                    "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                                   },
                                   "from": {
                                     "type": "object",
@@ -101153,7 +101490,22 @@
                                         "description": "'' for one that is still to be chosen"
                                       }
                                     },
-                                    "description": "For a copy"
+                                    "description": "For a copy or a table"
+                                  },
+                                  "pairs": {
+                                    "type": "array",
+                                    "maxItems": 500,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "from": {},
+                                        "to": {}
+                                      }
+                                    },
+                                    "description": "For a table"
+                                  },
+                                  "otherwise": {
+                                    "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
                                   },
                                   "template": {
                                     "type": "string",
@@ -101596,6 +101948,14 @@
                               "value": {
                                 "description": "The value set where there is none"
                               },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {},
+                                "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                              },
                               "attribute_id": {
                                 "type": "string",
                                 "description": "The attribute the action writes"
@@ -101764,6 +102124,80 @@
                             "required": [
                               "kind",
                               "formula",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "map"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ],
+                                "description": "What is looked up in the table, read as what a copy reads"
+                              },
+                              "pairs": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 500,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "description": "A value of the attribute read; one option of a multi-select"
+                                    },
+                                    "to": {
+                                      "description": "The value written for it"
+                                    }
+                                  }
+                                },
+                                "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                              },
+                              "otherwise": {
+                                "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "pairs",
                               "attribute_id",
                               "problem"
                             ]
@@ -102148,6 +102582,14 @@
                             },
                             "value": {
                               "description": "The value set where there is none"
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {},
+                              "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                             }
                           },
                           "required": [
@@ -102283,6 +102725,74 @@
                           "required": [
                             "kind",
                             "formula",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "map"
+                            },
+                            "from": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                }
+                              },
+                              "required": [
+                                "attribute_id"
+                              ],
+                              "description": "What is looked up in the table, read as what a copy reads"
+                            },
+                            "pairs": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 500,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "from": {
+                                    "description": "A value of the attribute read; one option of a multi-select"
+                                  },
+                                  "to": {
+                                    "description": "The value written for it"
+                                  }
+                                }
+                              },
+                              "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                            },
+                            "otherwise": {
+                              "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_once",
+                                "fill_empty",
+                                "overwrite",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "from",
+                            "pairs",
                             "mode"
                           ]
                         }
@@ -102938,6 +103448,14 @@
                                 "value": {
                                   "description": "The value set where there is none"
                                 },
+                                "values": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                                },
                                 "attribute_id": {
                                   "type": "string",
                                   "description": "The attribute the action writes"
@@ -103059,6 +103577,68 @@
                               "required": [
                                 "kind",
                                 "formula",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "map"
+                                },
+                                "from": {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute_id": {
+                                      "type": "string"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute_id"
+                                  ],
+                                  "description": "What is looked up in the table, read as what a copy reads"
+                                },
+                                "pairs": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "maxItems": 500,
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "from": {
+                                        "description": "A value of the attribute read; one option of a multi-select"
+                                      },
+                                      "to": {
+                                        "description": "The value written for it"
+                                      }
+                                    }
+                                  },
+                                  "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                                },
+                                "otherwise": {
+                                  "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "from",
+                                "pairs",
                                 "attribute_id"
                               ]
                             }
@@ -103739,6 +104319,14 @@
                               },
                               "value": {
                                 "description": "The value set where there is none"
+                              },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {},
+                                "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                               }
                             },
                             "required": [
@@ -103874,6 +104462,74 @@
                             "required": [
                               "kind",
                               "formula",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "map"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ],
+                                "description": "What is looked up in the table, read as what a copy reads"
+                              },
+                              "pairs": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 500,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "description": "A value of the attribute read; one option of a multi-select"
+                                    },
+                                    "to": {
+                                      "description": "The value written for it"
+                                    }
+                                  }
+                                },
+                                "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                              },
+                              "otherwise": {
+                                "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_once",
+                                  "fill_empty",
+                                  "overwrite",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "pairs",
                               "mode"
                             ]
                           }
@@ -104030,7 +104686,7 @@
                                 },
                                 "code": {
                                   "type": "string",
-                                  "description": "missing_input, division_by_zero, invalid_result or refused"
+                                  "description": "missing_input, division_by_zero, invalid_result, no_pair or refused"
                                 },
                                 "message": {
                                   "type": "string"
@@ -104933,6 +105589,14 @@
                                 "value": {
                                   "description": "The value set where there is none"
                                 },
+                                "values": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                                },
                                 "attribute_id": {
                                   "type": "string",
                                   "description": "The attribute the action writes"
@@ -105054,6 +105718,68 @@
                               "required": [
                                 "kind",
                                 "formula",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "map"
+                                },
+                                "from": {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute_id": {
+                                      "type": "string"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute_id"
+                                  ],
+                                  "description": "What is looked up in the table, read as what a copy reads"
+                                },
+                                "pairs": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "maxItems": 500,
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "from": {
+                                        "description": "A value of the attribute read; one option of a multi-select"
+                                      },
+                                      "to": {
+                                        "description": "The value written for it"
+                                      }
+                                    }
+                                  },
+                                  "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                                },
+                                "otherwise": {
+                                  "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "from",
+                                "pairs",
                                 "attribute_id"
                               ]
                             }
@@ -105734,6 +106460,14 @@
                               },
                               "value": {
                                 "description": "The value set where there is none"
+                              },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {},
+                                "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                               }
                             },
                             "required": [
@@ -105871,6 +106605,74 @@
                               "formula",
                               "mode"
                             ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "map"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ],
+                                "description": "What is looked up in the table, read as what a copy reads"
+                              },
+                              "pairs": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 500,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "description": "A value of the attribute read; one option of a multi-select"
+                                    },
+                                    "to": {
+                                      "description": "The value written for it"
+                                    }
+                                  }
+                                },
+                                "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                              },
+                              "otherwise": {
+                                "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_once",
+                                  "fill_empty",
+                                  "overwrite",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "pairs",
+                              "mode"
+                            ]
                           }
                         ],
                         "deprecated": true,
@@ -105996,6 +106798,36 @@
                       "maximum": 9007199254740991,
                       "description": "Values the rule could not work out"
                     },
+                    "unpaired": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string",
+                            "description": "The attribute that is not written"
+                          },
+                          "value": {
+                            "description": "The value that is not in the table"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "How many times it was looked up"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "count"
+                        ]
+                      },
+                      "description": "Values that a table has no pair for, at most 200 of them"
+                    },
+                    "unpaired_truncated": {
+                      "type": "boolean",
+                      "description": "Whether there are more of those than are listed"
+                    },
                     "failing": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -106062,6 +106894,8 @@
                     "set",
                     "removed",
                     "errors",
+                    "unpaired",
+                    "unpaired_truncated",
                     "failing",
                     "failing_live",
                     "skipped"
@@ -106688,6 +107522,14 @@
                                 "value": {
                                   "description": "The value set where there is none"
                                 },
+                                "values": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                                },
                                 "attribute_id": {
                                   "type": "string",
                                   "description": "The attribute the action writes"
@@ -106809,6 +107651,68 @@
                               "required": [
                                 "kind",
                                 "formula",
+                                "attribute_id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "map"
+                                },
+                                "from": {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute_id": {
+                                      "type": "string"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute_id"
+                                  ],
+                                  "description": "What is looked up in the table, read as what a copy reads"
+                                },
+                                "pairs": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "maxItems": 500,
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "from": {
+                                        "description": "A value of the attribute read; one option of a multi-select"
+                                      },
+                                      "to": {
+                                        "description": "The value written for it"
+                                      }
+                                    }
+                                  },
+                                  "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                                },
+                                "otherwise": {
+                                  "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                                },
+                                "attribute_id": {
+                                  "type": "string",
+                                  "description": "The attribute the action writes"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "from",
+                                "pairs",
                                 "attribute_id"
                               ]
                             }
@@ -107489,6 +108393,14 @@
                               },
                               "value": {
                                 "description": "The value set where there is none"
+                              },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {},
+                                "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                               }
                             },
                             "required": [
@@ -107624,6 +108536,74 @@
                             "required": [
                               "kind",
                               "formula",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "map"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ],
+                                "description": "What is looked up in the table, read as what a copy reads"
+                              },
+                              "pairs": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 500,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "description": "A value of the attribute read; one option of a multi-select"
+                                    },
+                                    "to": {
+                                      "description": "The value written for it"
+                                    }
+                                  }
+                                },
+                                "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                              },
+                              "otherwise": {
+                                "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_once",
+                                  "fill_empty",
+                                  "overwrite",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "pairs",
                               "mode"
                             ]
                           }
@@ -107839,7 +108819,8 @@
                                       "default",
                                       "copy",
                                       "derive",
-                                      "calculate"
+                                      "calculate",
+                                      "map"
                                     ],
                                     "type": "string"
                                   },
@@ -107848,6 +108829,14 @@
                                   },
                                   "value": {
                                     "description": "For a default"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {},
+                                    "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                                   },
                                   "from": {
                                     "type": "object",
@@ -107866,7 +108855,22 @@
                                         "description": "'' for one that is still to be chosen"
                                       }
                                     },
-                                    "description": "For a copy"
+                                    "description": "For a copy or a table"
+                                  },
+                                  "pairs": {
+                                    "type": "array",
+                                    "maxItems": 500,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "from": {},
+                                        "to": {}
+                                      }
+                                    },
+                                    "description": "For a table"
+                                  },
+                                  "otherwise": {
+                                    "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
                                   },
                                   "template": {
                                     "type": "string",
@@ -108309,6 +109313,14 @@
                               "value": {
                                 "description": "The value set where there is none"
                               },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {},
+                                "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                              },
                               "attribute_id": {
                                 "type": "string",
                                 "description": "The attribute the action writes"
@@ -108477,6 +109489,80 @@
                             "required": [
                               "kind",
                               "formula",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "map"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ],
+                                "description": "What is looked up in the table, read as what a copy reads"
+                              },
+                              "pairs": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 500,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "description": "A value of the attribute read; one option of a multi-select"
+                                    },
+                                    "to": {
+                                      "description": "The value written for it"
+                                    }
+                                  }
+                                },
+                                "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                              },
+                              "otherwise": {
+                                "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "pairs",
                               "attribute_id",
                               "problem"
                             ]
@@ -108861,6 +109947,14 @@
                             },
                             "value": {
                               "description": "The value set where there is none"
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {},
+                              "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                             }
                           },
                           "required": [
@@ -108996,6 +110090,74 @@
                           "required": [
                             "kind",
                             "formula",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "map"
+                            },
+                            "from": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                }
+                              },
+                              "required": [
+                                "attribute_id"
+                              ],
+                              "description": "What is looked up in the table, read as what a copy reads"
+                            },
+                            "pairs": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 500,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "from": {
+                                    "description": "A value of the attribute read; one option of a multi-select"
+                                  },
+                                  "to": {
+                                    "description": "The value written for it"
+                                  }
+                                }
+                              },
+                              "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                            },
+                            "otherwise": {
+                              "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_once",
+                                "fill_empty",
+                                "overwrite",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "from",
+                            "pairs",
                             "mode"
                           ]
                         }
@@ -109241,7 +110403,8 @@
                                 "default",
                                 "copy",
                                 "derive",
-                                "calculate"
+                                "calculate",
+                                "map"
                               ],
                               "type": "string"
                             },
@@ -109250,6 +110413,14 @@
                             },
                             "value": {
                               "description": "For a default"
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {},
+                              "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                             },
                             "from": {
                               "type": "object",
@@ -109268,7 +110439,22 @@
                                   "description": "'' for one that is still to be chosen"
                                 }
                               },
-                              "description": "For a copy"
+                              "description": "For a copy or a table"
+                            },
+                            "pairs": {
+                              "type": "array",
+                              "maxItems": 500,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "from": {},
+                                  "to": {}
+                                }
+                              },
+                              "description": "For a table"
+                            },
+                            "otherwise": {
+                              "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
                             },
                             "template": {
                               "type": "string",
@@ -109631,7 +110817,8 @@
                                       "default",
                                       "copy",
                                       "derive",
-                                      "calculate"
+                                      "calculate",
+                                      "map"
                                     ],
                                     "type": "string"
                                   },
@@ -109640,6 +110827,14 @@
                                   },
                                   "value": {
                                     "description": "For a default"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {},
+                                    "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                                   },
                                   "from": {
                                     "type": "object",
@@ -109658,7 +110853,22 @@
                                         "description": "'' for one that is still to be chosen"
                                       }
                                     },
-                                    "description": "For a copy"
+                                    "description": "For a copy or a table"
+                                  },
+                                  "pairs": {
+                                    "type": "array",
+                                    "maxItems": 500,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "from": {},
+                                        "to": {}
+                                      }
+                                    },
+                                    "description": "For a table"
+                                  },
+                                  "otherwise": {
+                                    "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
                                   },
                                   "template": {
                                     "type": "string",
@@ -110101,6 +111311,14 @@
                               "value": {
                                 "description": "The value set where there is none"
                               },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {},
+                                "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                              },
                               "attribute_id": {
                                 "type": "string",
                                 "description": "The attribute the action writes"
@@ -110269,6 +111487,80 @@
                             "required": [
                               "kind",
                               "formula",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "map"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ],
+                                "description": "What is looked up in the table, read as what a copy reads"
+                              },
+                              "pairs": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 500,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "description": "A value of the attribute read; one option of a multi-select"
+                                    },
+                                    "to": {
+                                      "description": "The value written for it"
+                                    }
+                                  }
+                                },
+                                "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                              },
+                              "otherwise": {
+                                "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "pairs",
                               "attribute_id",
                               "problem"
                             ]
@@ -110653,6 +111945,14 @@
                             },
                             "value": {
                               "description": "The value set where there is none"
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {},
+                              "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                             }
                           },
                           "required": [
@@ -110788,6 +112088,74 @@
                           "required": [
                             "kind",
                             "formula",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "map"
+                            },
+                            "from": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                }
+                              },
+                              "required": [
+                                "attribute_id"
+                              ],
+                              "description": "What is looked up in the table, read as what a copy reads"
+                            },
+                            "pairs": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 500,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "from": {
+                                    "description": "A value of the attribute read; one option of a multi-select"
+                                  },
+                                  "to": {
+                                    "description": "The value written for it"
+                                  }
+                                }
+                              },
+                              "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                            },
+                            "otherwise": {
+                              "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_once",
+                                "fill_empty",
+                                "overwrite",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "from",
+                            "pairs",
                             "mode"
                           ]
                         }
@@ -110991,7 +112359,8 @@
                                 "default",
                                 "copy",
                                 "derive",
-                                "calculate"
+                                "calculate",
+                                "map"
                               ],
                               "type": "string"
                             },
@@ -111000,6 +112369,14 @@
                             },
                             "value": {
                               "description": "For a default"
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {},
+                              "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                             },
                             "from": {
                               "type": "object",
@@ -111018,7 +112395,22 @@
                                   "description": "'' for one that is still to be chosen"
                                 }
                               },
-                              "description": "For a copy"
+                              "description": "For a copy or a table"
+                            },
+                            "pairs": {
+                              "type": "array",
+                              "maxItems": 500,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "from": {},
+                                  "to": {}
+                                }
+                              },
+                              "description": "For a table"
+                            },
+                            "otherwise": {
+                              "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
                             },
                             "template": {
                               "type": "string",
@@ -111379,7 +112771,8 @@
                                       "default",
                                       "copy",
                                       "derive",
-                                      "calculate"
+                                      "calculate",
+                                      "map"
                                     ],
                                     "type": "string"
                                   },
@@ -111388,6 +112781,14 @@
                                   },
                                   "value": {
                                     "description": "For a default"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {},
+                                    "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                                   },
                                   "from": {
                                     "type": "object",
@@ -111406,7 +112807,22 @@
                                         "description": "'' for one that is still to be chosen"
                                       }
                                     },
-                                    "description": "For a copy"
+                                    "description": "For a copy or a table"
+                                  },
+                                  "pairs": {
+                                    "type": "array",
+                                    "maxItems": 500,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "from": {},
+                                        "to": {}
+                                      }
+                                    },
+                                    "description": "For a table"
+                                  },
+                                  "otherwise": {
+                                    "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
                                   },
                                   "template": {
                                     "type": "string",
@@ -111849,6 +113265,14 @@
                               "value": {
                                 "description": "The value set where there is none"
                               },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {},
+                                "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                              },
                               "attribute_id": {
                                 "type": "string",
                                 "description": "The attribute the action writes"
@@ -112017,6 +113441,80 @@
                             "required": [
                               "kind",
                               "formula",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "map"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ],
+                                "description": "What is looked up in the table, read as what a copy reads"
+                              },
+                              "pairs": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 500,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "description": "A value of the attribute read; one option of a multi-select"
+                                    },
+                                    "to": {
+                                      "description": "The value written for it"
+                                    }
+                                  }
+                                },
+                                "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                              },
+                              "otherwise": {
+                                "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "pairs",
                               "attribute_id",
                               "problem"
                             ]
@@ -112401,6 +113899,14 @@
                             },
                             "value": {
                               "description": "The value set where there is none"
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {},
+                              "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                             }
                           },
                           "required": [
@@ -112536,6 +114042,74 @@
                           "required": [
                             "kind",
                             "formula",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "map"
+                            },
+                            "from": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                }
+                              },
+                              "required": [
+                                "attribute_id"
+                              ],
+                              "description": "What is looked up in the table, read as what a copy reads"
+                            },
+                            "pairs": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 500,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "from": {
+                                    "description": "A value of the attribute read; one option of a multi-select"
+                                  },
+                                  "to": {
+                                    "description": "The value written for it"
+                                  }
+                                }
+                              },
+                              "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                            },
+                            "otherwise": {
+                              "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_once",
+                                "fill_empty",
+                                "overwrite",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "from",
+                            "pairs",
                             "mode"
                           ]
                         }
@@ -112821,7 +114395,8 @@
                                       "default",
                                       "copy",
                                       "derive",
-                                      "calculate"
+                                      "calculate",
+                                      "map"
                                     ],
                                     "type": "string"
                                   },
@@ -112830,6 +114405,14 @@
                                   },
                                   "value": {
                                     "description": "For a default"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {},
+                                    "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                                   },
                                   "from": {
                                     "type": "object",
@@ -112848,7 +114431,22 @@
                                         "description": "'' for one that is still to be chosen"
                                       }
                                     },
-                                    "description": "For a copy"
+                                    "description": "For a copy or a table"
+                                  },
+                                  "pairs": {
+                                    "type": "array",
+                                    "maxItems": 500,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "from": {},
+                                        "to": {}
+                                      }
+                                    },
+                                    "description": "For a table"
+                                  },
+                                  "otherwise": {
+                                    "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
                                   },
                                   "template": {
                                     "type": "string",
@@ -113291,6 +114889,14 @@
                               "value": {
                                 "description": "The value set where there is none"
                               },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {},
+                                "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                              },
                               "attribute_id": {
                                 "type": "string",
                                 "description": "The attribute the action writes"
@@ -113459,6 +115065,80 @@
                             "required": [
                               "kind",
                               "formula",
+                              "attribute_id",
+                              "problem"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "map"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id"
+                                ],
+                                "description": "What is looked up in the table, read as what a copy reads"
+                              },
+                              "pairs": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 500,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "description": "A value of the attribute read; one option of a multi-select"
+                                    },
+                                    "to": {
+                                      "description": "The value written for it"
+                                    }
+                                  }
+                                },
+                                "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                              },
+                              "otherwise": {
+                                "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                              },
+                              "attribute_id": {
+                                "type": "string",
+                                "description": "The attribute the action writes"
+                              },
+                              "problem": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Why this action cannot be applied as it is; the others still are"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "pairs",
                               "attribute_id",
                               "problem"
                             ]
@@ -113843,6 +115523,14 @@
                             },
                             "value": {
                               "description": "The value set where there is none"
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {},
+                              "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
                             }
                           },
                           "required": [
@@ -113978,6 +115666,74 @@
                           "required": [
                             "kind",
                             "formula",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "map"
+                            },
+                            "from": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one locale to copy from; left out, each locale written is copied from itself"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The one channel to copy from; left out, each channel written is copied from itself"
+                                }
+                              },
+                              "required": [
+                                "attribute_id"
+                              ],
+                              "description": "What is looked up in the table, read as what a copy reads"
+                            },
+                            "pairs": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 500,
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "from": {
+                                    "description": "A value of the attribute read; one option of a multi-select"
+                                  },
+                                  "to": {
+                                    "description": "The value written for it"
+                                  }
+                                }
+                              },
+                              "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                            },
+                            "otherwise": {
+                              "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_once",
+                                "fill_empty",
+                                "overwrite",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "What the rule may replace. fill_once writes only where no source has a value, and then leaves what it wrote as it is, also when the record stops matching; fill_empty writes only where no other source has a value, and keeps its own up to date; overwrite writes whenever what it reads changes and sets aside the values of sources that rank higher, such as those set by hand, and needs members.manage; keep_in_sync writes whenever what it reads changes, under the precedence of the attribute. A default always fills only what is empty"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "from",
+                            "pairs",
                             "mode"
                           ]
                         }
@@ -114263,7 +116019,7 @@
                           },
                           "code": {
                             "type": "string",
-                            "description": "missing_input, division_by_zero, invalid_result or refused"
+                            "description": "missing_input, division_by_zero, invalid_result, no_pair or refused"
                           },
                           "message": {
                             "type": "string"
@@ -158517,7 +160273,17 @@
                                     "kind": {
                                       "const": "default"
                                     },
-                                    "value": {},
+                                    "value": {
+                                      "description": "The value set where there is none"
+                                    },
+                                    "values": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {},
+                                      "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                                    },
                                     "attribute": {
                                       "type": "string",
                                       "minLength": 1,
@@ -158633,6 +160399,64 @@
                                   "required": [
                                     "kind",
                                     "formula",
+                                    "attribute"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "map"
+                                    },
+                                    "from": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        },
+                                        "locale": {
+                                          "type": "string"
+                                        },
+                                        "channel": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute"
+                                      ]
+                                    },
+                                    "pairs": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 500,
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "from": {
+                                            "description": "A value of the attribute read; one option of a multi-select"
+                                          },
+                                          "to": {
+                                            "description": "The value written for it"
+                                          }
+                                        }
+                                      },
+                                      "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                                    },
+                                    "otherwise": {
+                                      "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                                    },
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "from",
+                                    "pairs",
                                     "attribute"
                                   ]
                                 }
@@ -158936,7 +160760,17 @@
                                   "kind": {
                                     "const": "default"
                                   },
-                                  "value": {}
+                                  "value": {
+                                    "description": "The value set where there is none"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {},
+                                    "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                                  }
                                 },
                                 "required": [
                                   "kind"
@@ -159058,6 +160892,68 @@
                                 "required": [
                                   "kind",
                                   "formula",
+                                  "mode"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "map"
+                                  },
+                                  "from": {
+                                    "type": "object",
+                                    "properties": {
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      },
+                                      "locale": {
+                                        "type": "string"
+                                      },
+                                      "channel": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attribute"
+                                    ]
+                                  },
+                                  "pairs": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 500,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "from": {
+                                          "description": "A value of the attribute read; one option of a multi-select"
+                                        },
+                                        "to": {
+                                          "description": "The value written for it"
+                                        }
+                                      }
+                                    },
+                                    "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                                  },
+                                  "otherwise": {
+                                    "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                                  },
+                                  "mode": {
+                                    "enum": [
+                                      "fill_once",
+                                      "fill_empty",
+                                      "overwrite",
+                                      "keep_in_sync"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "from",
+                                  "pairs",
                                   "mode"
                                 ]
                               }
@@ -161979,7 +163875,17 @@
                                       "kind": {
                                         "const": "default"
                                       },
-                                      "value": {},
+                                      "value": {
+                                        "description": "The value set where there is none"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {},
+                                        "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                                      },
                                       "attribute": {
                                         "type": "string",
                                         "minLength": 1,
@@ -162095,6 +164001,64 @@
                                     "required": [
                                       "kind",
                                       "formula",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "map"
+                                      },
+                                      "from": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 200
+                                          },
+                                          "locale": {
+                                            "type": "string"
+                                          },
+                                          "channel": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute"
+                                        ]
+                                      },
+                                      "pairs": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 500,
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "from": {
+                                              "description": "A value of the attribute read; one option of a multi-select"
+                                            },
+                                            "to": {
+                                              "description": "The value written for it"
+                                            }
+                                          }
+                                        },
+                                        "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                                      },
+                                      "otherwise": {
+                                        "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "from",
+                                      "pairs",
                                       "attribute"
                                     ]
                                   }
@@ -162394,7 +164358,17 @@
                                     "kind": {
                                       "const": "default"
                                     },
-                                    "value": {}
+                                    "value": {
+                                      "description": "The value set where there is none"
+                                    },
+                                    "values": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {},
+                                      "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                                    }
                                   },
                                   "required": [
                                     "kind"
@@ -162516,6 +164490,68 @@
                                   "required": [
                                     "kind",
                                     "formula",
+                                    "mode"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "map"
+                                    },
+                                    "from": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        },
+                                        "locale": {
+                                          "type": "string"
+                                        },
+                                        "channel": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute"
+                                      ]
+                                    },
+                                    "pairs": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 500,
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "from": {
+                                            "description": "A value of the attribute read; one option of a multi-select"
+                                          },
+                                          "to": {
+                                            "description": "The value written for it"
+                                          }
+                                        }
+                                      },
+                                      "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                                    },
+                                    "otherwise": {
+                                      "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                                    },
+                                    "mode": {
+                                      "enum": [
+                                        "fill_once",
+                                        "fill_empty",
+                                        "overwrite",
+                                        "keep_in_sync"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "from",
+                                    "pairs",
                                     "mode"
                                   ]
                                 }
@@ -166649,7 +168685,17 @@
                                       "kind": {
                                         "const": "default"
                                       },
-                                      "value": {},
+                                      "value": {
+                                        "description": "The value set where there is none"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {},
+                                        "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                                      },
                                       "attribute": {
                                         "type": "string",
                                         "minLength": 1,
@@ -166765,6 +168811,64 @@
                                     "required": [
                                       "kind",
                                       "formula",
+                                      "attribute"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "map"
+                                      },
+                                      "from": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 200
+                                          },
+                                          "locale": {
+                                            "type": "string"
+                                          },
+                                          "channel": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute"
+                                        ]
+                                      },
+                                      "pairs": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 500,
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "from": {
+                                              "description": "A value of the attribute read; one option of a multi-select"
+                                            },
+                                            "to": {
+                                              "description": "The value written for it"
+                                            }
+                                          }
+                                        },
+                                        "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                                      },
+                                      "otherwise": {
+                                        "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "from",
+                                      "pairs",
                                       "attribute"
                                     ]
                                   }
@@ -167064,7 +169168,17 @@
                                     "kind": {
                                       "const": "default"
                                     },
-                                    "value": {}
+                                    "value": {
+                                      "description": "The value set where there is none"
+                                    },
+                                    "values": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {},
+                                      "description": "In place of `value`, for an attribute with locales: the value of each locale. Nothing is set in a locale of the rule that is left out"
+                                    }
                                   },
                                   "required": [
                                     "kind"
@@ -167186,6 +169300,68 @@
                                   "required": [
                                     "kind",
                                     "formula",
+                                    "mode"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "map"
+                                    },
+                                    "from": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        },
+                                        "locale": {
+                                          "type": "string"
+                                        },
+                                        "channel": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute"
+                                      ]
+                                    },
+                                    "pairs": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 500,
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "from": {
+                                            "description": "A value of the attribute read; one option of a multi-select"
+                                          },
+                                          "to": {
+                                            "description": "The value written for it"
+                                          }
+                                        }
+                                      },
+                                      "description": "Each value once. Texts are the same whatever their case and the spaces around them. A multi-select is looked up option by option, and can only write a multi-select, which gets all that is found"
+                                    },
+                                    "otherwise": {
+                                      "description": "Written for a value without a pair. Left out, nothing is, and the value is reported. An empty value is never looked up"
+                                    },
+                                    "mode": {
+                                      "enum": [
+                                        "fill_once",
+                                        "fill_empty",
+                                        "overwrite",
+                                        "keep_in_sync"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "from",
+                                    "pairs",
                                     "mode"
                                   ]
                                 }

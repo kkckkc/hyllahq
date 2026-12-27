@@ -9,6 +9,7 @@ import {
   formulaInputs,
   parseFormula
 } from '@hyllahq/api-types/ruleFormula';
+import { canMap, lookedUp, pairKey, pairSourceOf } from '@hyllahq/api-types/ruleMap';
 import { type RuleAction, ruleTestsOf } from '@hyllahq/api-types/rulesContract';
 import { referenceMessage, referenceProblem } from '@hyllahq/api-types/templateInputs';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
@@ -137,22 +138,122 @@ const formulaProblem = (
   return null;
 };
 
+/** Why the one attribute of a copy or a table cannot be read at every address of the target. */
+const sourceScopeProblem = (
+  { locale, channel }: Extract<RuleAction, { from: unknown }>['from'],
+  from: AttributeDb,
+  target: AttributeDb,
+  scopes: Scopes
+) =>
+  (locale === undefined
+    ? followProblem(from, from.localizable, target, target.localizable, 'locale')
+    : scopeProblem([locale], from.localizable, scopes.locales, 'locale', from)) ??
+  (channel === undefined
+    ? followProblem(from, from.scopable, target, target.scopable, 'channel')
+    : scopeProblem([channel], from.scopable, scopes.channels, 'channel', from));
+
+/** What the attribute has against a value a rule would write, or null when it takes it. */
+const refusalOf = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  attribute: AttributeDb,
+  value: unknown
+): Promise<string | null> => {
+  try {
+    await parseForAttribute(db, workspace, attribute, value);
+    return null;
+  } catch (error) {
+    if (!(error instanceof ValueError || error instanceof AttributeValueError)) throw error;
+    return error.message;
+  }
+};
+
+/** Why a default cannot be set, or null when it can. */
+const defaultProblem = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  { value, values }: Extract<RuleAction, { kind: 'default' }>,
+  target: AttributeDb,
+  locales: readonly string[]
+): Promise<string | null> => {
+  if (values === undefined) {
+    const refused = await refusalOf(db, workspace, target, value);
+    return refused === null ? null : `The default value is not accepted: ${refused}`;
+  }
+  if (value !== undefined) return 'Give one default value, or one for each locale, and not both';
+  if (!target.localizable) return `Attribute '${target.code}' does not vary by locale`;
+  if (Object.keys(values).length === 0) return 'Give the default value of at least one locale';
+  for (const [locale, one] of Object.entries(values)) {
+    if (!locales.includes(locale)) {
+      return `There is a default value for '${locale}', which the rule is not for`;
+    }
+    const refused = await refusalOf(db, workspace, target, one);
+    if (refused !== null) return `The default value for '${locale}' is not accepted: ${refused}`;
+  }
+  return null;
+};
+
+/** What a value on the left side of a table is refused for. Retired options can still be there. */
+const pairSourceProblem = (from: unknown, source: AttributeDb): string | null => {
+  const { type, config } = pairSourceOf(source);
+  if (Array.isArray(from) || lookedUp(from).length === 0) return 'give the value to look up';
+  try {
+    findAttributeType(type)?.validate(from, config, { previous: from, rule: () => {} });
+    return null;
+  } catch (error) {
+    if (!(error instanceof AttributeValueError)) throw error;
+    return error.message;
+  }
+};
+
+/** Why a table cannot turn values of the one attribute into values of the other, or null. */
+const pairsProblem = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  { pairs, otherwise }: Extract<RuleAction, { kind: 'map' }>,
+  source: AttributeDb,
+  target: AttributeDb
+): Promise<string | null> => {
+  if (!canMap(source.type, target.type)) {
+    return source.type === 'multi_select' && target.type !== 'multi_select'
+      ? `'${source.code}' is a multi-select, which a table can only turn into another multi-select`
+      : `A table cannot turn '${source.code}' into '${target.code}': one of them has a type it does not take`;
+  }
+  const targetProblem = async (value: unknown) =>
+    isEmptyValue(value) ? 'give the value to write' : refusalOf(db, workspace, target, value);
+  const seen = new Map<string, number>();
+  for (const [index, { from, to }] of pairs.entries()) {
+    const refused = pairSourceProblem(from, source) ?? (await targetProblem(to));
+    if (refused !== null) return `Pair ${index + 1}: ${refused}`;
+    const first = seen.get(pairKey(from));
+    if (first !== undefined) return `Pair ${index + 1}: pair ${first + 1} is for '${from}' too`;
+    seen.set(pairKey(from), index);
+  }
+  if (otherwise === undefined) return null;
+  const refused = await targetProblem(otherwise);
+  return refused === null ? null : `The value for the rest is not accepted: ${refused}`;
+};
+
 const actionProblem = async (
   db: DatabaseAdapter,
   workspace: string,
   action: RuleAction,
   target: AttributeDb,
   attributes: readonly AttributeDb[],
-  scopes: Scopes
+  scopes: Scopes,
+  locales: readonly string[]
 ): Promise<string | null> => {
   if (action.kind === 'default') {
-    try {
-      await parseForAttribute(db, workspace, target, action.value);
-      return null;
-    } catch (error) {
-      if (!(error instanceof ValueError || error instanceof AttributeValueError)) throw error;
-      return `The default value is not accepted: ${error.message}`;
-    }
+    return defaultProblem(db, workspace, action, target, locales);
+  }
+
+  if (action.kind === 'map') {
+    const from = attributes.find(attribute => attribute.id === action.from.attribute_id);
+    if (!from || from.archived) return 'The attribute to look up is gone or archived';
+    return (
+      sourceScopeProblem(action.from, from, target, scopes) ??
+      (await pairsProblem(db, workspace, action, from, target))
+    );
   }
 
   if (action.kind === 'copy') {
@@ -161,15 +262,7 @@ const actionProblem = async (
     if (from.type !== target.type) {
       return `Attributes '${from.code}' and '${target.code}' are of different types`;
     }
-    const { locale, channel } = action.from;
-    return (
-      (locale === undefined
-        ? followProblem(from, from.localizable, target, target.localizable, 'locale')
-        : scopeProblem([locale], from.localizable, scopes.locales, 'locale', from)) ??
-      (channel === undefined
-        ? followProblem(from, from.scopable, target, target.scopable, 'channel')
-        : scopeProblem([channel], from.scopable, scopes.channels, 'channel', from))
-    );
+    return sourceScopeProblem(action.from, from, target, scopes);
   }
 
   if (action.kind === 'calculate') return formulaProblem(action, target, attributes);
@@ -481,7 +574,15 @@ export const ruleProblems = async (db: DatabaseAdapter, rule: RuleDb): Promise<R
     }
     return (
       conditionScopeProblem(definition, attribute, attributes) ??
-      (await actionProblem(db, workspace, action, attribute, attributes, scopes)) ??
+      (await actionProblem(
+        db,
+        workspace,
+        action,
+        attribute,
+        attributes,
+        scopes,
+        definition.locales
+      )) ??
       clashes.within(index) ??
       clashes.outside(index)
     );

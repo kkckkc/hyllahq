@@ -1365,6 +1365,13 @@ describe('dry run', () => {
       matched: 0,
       set: 0
     });
+    // Nor what of it a table lacks
+    const table = { kind: 'map', from: { attribute_id: cost }, pairs: [{ from: '9', to: 'x' }] };
+    expect(await totals(several([{ ...table, attribute_id: season }]))).toMatchObject({
+      restricted: true,
+      errors: 0,
+      unpaired: []
+    });
     // The other action is still shown
     const both = await tryOne(id, several([fill(note), fill(cost)]));
     expect(both.skipped.map(skip => skip.attribute_id)).toEqual([note]);
@@ -1932,6 +1939,223 @@ describe('several actions', () => {
     });
     const other = { ...sent, action: { kind: 'default', value: 'x' } };
     expect((await call('PUT', `${base}/rules/${id}`, { rule: other })).status).toBe(400);
+  });
+});
+
+describe('tables', () => {
+  type Pairs = Record<string, unknown>;
+  let materials: string;
+  let care: string;
+  const option = (code: string, retired = false) => ({ code, label: code, retired });
+
+  beforeEach(async () => {
+    const list = async (code: string, options: Body[]) =>
+      (
+        await json('POST', '/attributes', {
+          code,
+          label: code,
+          type: 'multi_select',
+          config: { options, min_items: 1 },
+          group_ids: [group]
+        })
+      ).id;
+    materials = await list('materials', [option('cotton'), option('wool'), option('silk')]);
+    care = await list('care', [option('cold'), option('hand'), option('dry')]);
+  });
+
+  const several = (actions: Body[], extra: Body = {}) => ({
+    name: 'Rule',
+    status: 'active',
+    record_filter: { match: 'all', conditions: [] },
+    locales: ['*'],
+    channels: ['*'],
+    mode: 'fill_empty',
+    actions,
+    ...extra
+  });
+  const table = (from: string | Body, to: string, pairs: Pairs, extra: Body = {}) => ({
+    kind: 'map',
+    attribute_id: to,
+    from: typeof from === 'string' ? { attribute_id: from } : from,
+    pairs: Object.entries(pairs).map(([value, written]) => ({ from: value, to: written })),
+    ...extra
+  });
+  const brands = { Acme: 'Summer', Zed: 'Winter' };
+  const seasons = (extra: Body = {}) => table(brand, season, brands, extra);
+
+  it('write what a value stands for, and follow it', async () => {
+    await createRule('season', several([seasons()]));
+    const record = await product({ [brand]: 'Acme' });
+    expect(await shown(record, season)).toEqual({ value: 'Summer', source: 'rule:season' });
+    // However it is written
+    await set(record, brand, '  zED ');
+    expect((await shown(record, season))?.value).toBe('Winter');
+    await set(record, brand, 'Other');
+    expect(await shown(record, season)).toBeNull();
+    await set(record, brand, 'acme');
+    await unset(record, brand);
+    expect(await shown(record, season)).toBeNull();
+  });
+
+  it('write the value for the rest, but nothing where there is no value', async () => {
+    await createRule('season', several([seasons({ otherwise: 'All year' })]));
+    const record = await product({ [brand]: 'Other' });
+    expect((await shown(record, season))?.value).toBe('All year');
+    await unset(record, brand);
+    expect(await shown(record, season)).toBeNull();
+  });
+
+  it('look up each option of a list, and report those they lack', async () => {
+    const made = await createRule(
+      'care',
+      several([table(materials, care, { cotton: ['cold'], wool: ['cold', 'hand'] })])
+    );
+    const record = await product({ [materials]: ['wool', 'silk', 'cotton'] });
+    expect((await shown(record, care))?.value).toEqual(['cold', 'hand']);
+    await runJobs();
+    const errors = await json<{ items: Body[] }>('GET', `/rules/${made.id}/run-errors`);
+    expect(errors.items).toMatchObject([
+      { entity_id: record, code: 'no_pair', message: "The table has no pair for 'silk'" }
+    ]);
+    expect((await shown(record, care))?.value).toEqual(['cold', 'hand']);
+  });
+
+  it('list the values without a pair for all records', async () => {
+    for (const value of ['Other', 'other ', 'Third', 'Acme']) await product({ [brand]: value });
+    await product();
+    const definition = several([seasons()]);
+    const body = { entity_type_id: typeId, rule: definition };
+    expect(await json<Body>('POST', '/rules/preview/totals', body)).toMatchObject({
+      set: 1,
+      errors: 3,
+      unpaired: [
+        { attribute_id: season, value: expect.stringMatching(/^other ?$/i), count: 2 },
+        { attribute_id: season, value: 'Third', count: 1 }
+      ],
+      unpaired_truncated: false,
+      // The record without a brand
+      skipped: [{ reason: 'no_result', count: 1 }]
+    });
+    const { records } = await json<{ records: { errors: { code: string }[] }[] }>(
+      'POST',
+      '/rules/preview',
+      body
+    );
+    expect(records.flatMap(({ errors }) => errors.map(({ code }) => code))).toEqual([
+      'no_pair',
+      'no_pair',
+      'no_pair'
+    ]);
+    const rest = several([seasons({ otherwise: 'x' })]);
+    expect(
+      await json<Body>('POST', '/rules/preview/totals', { entity_type_id: typeId, rule: rest })
+    ).toMatchObject({ set: 4, errors: 0, unpaired: [] });
+  });
+
+  it('read the language written, or the one that is named', async () => {
+    const same = await createRule(
+      'greeting',
+      several([table(name, name, { Hi: 'x' })], { locales: ['sv'] })
+    ).catch((error: Error) => error);
+    expect(same).toBeInstanceOf(Error);
+    const target = (
+      await json('POST', '/attributes', {
+        code: 'slogan',
+        label: 'slogan',
+        type: 'text',
+        config: {},
+        localizable: true,
+        group_ids: [group]
+      })
+    ).id;
+    const pairs = { Shoe: 'Walk', Sko: 'Vandra' };
+    const locales = { locales: ['en', 'sv'] };
+    const made = await createRule('slogan', several([table(name, target, pairs)], locales));
+    const record = await product();
+    await set(record, name, 'Shoe', 'en');
+    await set(record, name, 'Sko', 'sv');
+    expect((await shown(record, target, 'en'))?.value).toBe('Walk');
+    expect((await shown(record, target, 'sv'))?.value).toBe('Vandra');
+    const english = table({ attribute_id: name, locale: 'en' }, target, pairs);
+    await json('PUT', `/rules/${made.id}`, { rule: several([english], locales) });
+    await runJobs();
+    expect((await shown(record, target, 'sv'))?.value).toBe('Walk');
+  });
+
+  it('are proposed like other values', async () => {
+    const record = await product({ [brand]: 'Acme' });
+    await createRule('season', several([seasons()], { output: 'propose' }));
+    await runJobs();
+    expect(await shown(record, season)).toBeNull();
+    const requests = JSON.stringify(await json('GET', '/change-requests'));
+    expect(requests).toContain('season');
+  });
+
+  it('refuse what they cannot turn into the attribute', async () => {
+    const refuse = (action: Body) => refused('b', several([action]));
+    const twice = await refuse(table(brand, season, { Acme: 'x', ' ACME': 'y' }));
+    expect(twice).toContain('Pair 2: pair 1 is for');
+    expect(await refuse(table(brand, season, { Acme: 'much too long' }))).toContain('Pair 1:');
+    expect(await refuse(table(brand, season, { ' ': 'x' }))).toContain('the value to look up');
+    expect(await refuse(table(brand, season, { Acme: '' }))).toContain('the value to write');
+    expect(await refuse(seasons({ otherwise: 'much too long' }))).toContain('for the rest');
+    expect(await refuse(table(materials, season, { cotton: 'x' }))).toContain('is a multi-select');
+    expect(await refuse(table(materials, care, { linen: ['cold'] }))).toContain("'linen'");
+    expect(await refuse(table('gone', season, brands))).toContain('gone or archived');
+    expect(await refuse(table(name, season, brands))).toContain('choose the locale');
+  });
+
+  it('still look up an option that has been retired', async () => {
+    const cotton = table(materials, care, { cotton: ['cold'] });
+    await createRule('care', several([cotton]));
+    const record = await product({ [materials]: ['cotton'] });
+    await json('PATCH', `/attributes/${materials}`, {
+      config: { options: [option('cotton', true), option('wool'), option('silk')], min_items: 1 }
+    });
+    const [listed] = await json<{ problem: string | null }[]>('GET', '/rules');
+    expect(listed!.problem).toBeNull();
+    expect((await shown(record, care))?.value).toEqual(['cold']);
+  });
+});
+
+describe('defaults for each language', () => {
+  const texts = (values: Body, locales = ['en', 'sv']) => ({
+    name: 'Rule',
+    status: 'active',
+    record_filter: { match: 'all', conditions: [] },
+    locales,
+    channels: ['*'],
+    mode: 'fill_empty',
+    actions: [{ kind: 'default', attribute_id: name, values }]
+  });
+
+  it('are written in their language, and taken back when they are left out', async () => {
+    const made = await createRule('name', texts({ en: 'New', sv: 'Ny' }));
+    await runJobs();
+    const record = await product();
+    expect((await shown(record, name, 'en'))?.value).toBe('New');
+    expect((await shown(record, name, 'sv'))?.value).toBe('Ny');
+
+    await json('PUT', `/rules/${made.id}`, { rule: texts({ en: 'Newer' }) });
+    await runJobs();
+    expect(await sources(record, name)).toEqual(['rule:name@en/']);
+    expect((await shown(record, name, 'en'))?.value).toBe('Newer');
+    // Another rule can fill the language that has none
+    await createRule('other', texts({ sv: 'Annan' }, ['sv']));
+    await runJobs();
+    expect((await shown(record, name, 'sv'))?.value).toBe('Annan');
+  });
+
+  it('are refused where the rule or the attribute has no such language', async () => {
+    expect(await refused('b', texts({ sv: 'Ny' }, ['en']))).toContain("'sv', which the rule");
+    expect(await refused('b', texts({}))).toContain('at least one locale');
+    const both = texts({ en: 'New' });
+    const [action] = both.actions;
+    expect(await refused('b', { ...both, actions: [{ ...action, value: 'x' }] })).toContain(
+      'not both'
+    );
+    const single = { ...both, locales: ['*'], actions: [{ ...action, attribute_id: note }] };
+    expect(await refused('b', single)).toContain('does not vary by locale');
   });
 });
 

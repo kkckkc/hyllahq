@@ -2,6 +2,7 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { Locale } from '@hyllahq/api-types/localesContract';
 import { FormulaError, parseFormula } from '@hyllahq/api-types/ruleFormula';
+import { canMap, MAP_TARGET_TYPES } from '@hyllahq/api-types/ruleMap';
 import { type RuleKind, ruleKinds } from '@hyllahq/api-types/rulesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
@@ -18,13 +19,16 @@ import { TemplateLimitFields } from '../lib/TemplateLimitFields';
 import { listsHint, placeholderOf, templateProblem } from '../lib/templateProblem';
 import type { Direction } from '../lib/useRowMoves';
 import { Choice, identified } from './Choice';
-import type { ActionDraft } from './ruleDraft';
+import { type ActionDraft, withoutText } from './ruleDraft';
 import styles from './RuleEditorPage.module.css';
-import { conditionReads, scopeItems } from './ruleScopes';
+import { RulePairs } from './RulePairs';
+import { conditionReads, labelOf, scopeItems } from './ruleScopes';
+import { Segments } from './Segments';
 
 const TARGET_TYPES: Partial<Record<RuleKind, string[]>> = {
   derive: ['text', 'rich_text'],
-  calculate: ['number', 'measurement', 'price']
+  calculate: ['number', 'measurement', 'price'],
+  map: [...MAP_TARGET_TYPES]
 };
 
 /** The currencies a price attribute accepts; none when it accepts any, or is not a price */
@@ -93,6 +97,7 @@ export const RuleActionCard = ({
   taken,
   locales,
   channels,
+  ruleLocales,
   asked,
   varies,
   problem,
@@ -109,6 +114,8 @@ export const RuleActionCard = ({
   taken: readonly string[];
   locales: readonly Locale[];
   channels: readonly Channel[];
+  /** The languages the rule is for */
+  ruleLocales: readonly string[];
   /** The attributes the conditions of the rule are about */
   asked: readonly (string | undefined)[];
   /** What some action of the rule varies by, which the others may not */
@@ -132,13 +139,19 @@ export const RuleActionCard = ({
   const currencies = [
     ...new Set(action.currency === '' ? accepted : [...accepted, action.currency])
   ];
-  const sources = usable.filter(attribute => attribute.type === target?.type);
+  const sources = usable.filter(({ id, type }) =>
+    action.kind === 'map'
+      ? target !== undefined && id !== target.id && canMap(type, target.type)
+      : type === target?.type
+  );
   const from = attributes.find(attribute => attribute.id === action.fromAttributeId);
   const placeholders = usable.flatMap(attribute => placeholderOf(attribute) ?? []);
   const unreadableTemplate =
     action.kind === 'derive' && action.template.trim() !== ''
       ? templateProblem(action.template, usable)
       : null;
+  const byLanguage = action.byLanguage && target?.localizable === true;
+  const missing = target && byLanguage ? withoutText(target, action, ruleLocales) : [];
   const formulaInputs = usable.flatMap(attribute => formulaInputOf(attribute) ?? []);
   const formulaProblem = action.kind === 'calculate' ? formulaError(action.formula) : null;
   const name = target
@@ -185,8 +198,12 @@ export const RuleActionCard = ({
               kind: kind as RuleKind,
               attributeId: '',
               value: null,
+              byLanguage: false,
+              texts: {},
               fromAttributeId: '',
-              currency: ''
+              currency: '',
+              pairs: [],
+              otherwise: null
             })
           }
         />
@@ -196,17 +213,62 @@ export const RuleActionCard = ({
           label={t('rules.target')}
           items={identified(targets)}
           value={action.attributeId}
-          onChange={attributeId =>
+          onChange={attributeId => {
+            const next = targets.find(({ id }) => id === attributeId);
+            // A table keeps what it looks up when it can write the other attribute from it too
+            const keeps =
+              action.kind === 'map' && from && next && from.id !== next.id
+                ? canMap(from.type, next.type)
+                : false;
             onChange({
               attributeId,
               value: null,
-              fromAttributeId: '',
-              currency: currenciesOf(targets.find(({ id }) => id === attributeId))[0] ?? ''
-            })
-          }
+              texts: {},
+              fromAttributeId: keeps ? action.fromAttributeId : '',
+              currency: currenciesOf(next)[0] ?? '',
+              pairs: keeps ? action.pairs.map(pair => ({ ...pair, to: null })) : [],
+              otherwise: null
+            });
+          }}
         />
       </div>
-      {action.kind === 'default' && target && (
+      {action.kind === 'default' && target?.localizable && (
+        <Segments
+          label={t('rules.defaultFor')}
+          options={[
+            { value: 'all', label: t('rules.defaultForAll') },
+            { value: 'each', label: t('rules.defaultForEach') }
+          ]}
+          value={byLanguage ? 'each' : 'all'}
+          onChange={next => onChange({ byLanguage: next === 'each' })}
+        />
+      )}
+      {target &&
+        action.kind === 'default' &&
+        byLanguage &&
+        ruleLocales.map(code => (
+          <Field key={`${target.id}:${code}`}>
+            <FieldLabel>{labelOf(locales, code)}</FieldLabel>
+            <ValueInput
+              attribute={{
+                ...target,
+                label: t('rules.defaultIn', { name: target.label, locale: labelOf(locales, code) })
+              }}
+              draft={action.texts[code] ?? draftFromValue(target, undefined)}
+              disabled={false}
+              lang={code}
+              onChange={text => onChange({ texts: { ...action.texts, [code]: text } })}
+            />
+          </Field>
+        ))}
+      {action.kind === 'default' && missing.length > 0 && (
+        <p className={styles.note}>
+          {t('rules.defaultMissing', {
+            locales: missing.map(code => labelOf(locales, code)).join(', ')
+          })}
+        </p>
+      )}
+      {action.kind === 'default' && target && !byLanguage && (
         <Field>
           <FieldLabel>{t('rules.defaultValue')}</FieldLabel>
           <ValueInput
@@ -218,13 +280,18 @@ export const RuleActionCard = ({
           />
         </Field>
       )}
-      {action.kind === 'copy' && target && (
+      {(action.kind === 'copy' || action.kind === 'map') && target && (
         <>
           <Choice
-            label={t('rules.copyFrom')}
+            label={action.kind === 'map' ? t('rules.lookUp') : t('rules.copyFrom')}
             items={identified(sources)}
             value={action.fromAttributeId}
-            onChange={fromAttributeId => onChange({ fromAttributeId })}
+            onChange={fromAttributeId =>
+              onChange({
+                fromAttributeId,
+                pairs: action.pairs.map(pair => ({ ...pair, from: null }))
+              })
+            }
           />
           {from?.localizable && (
             <CopyScope
@@ -242,6 +309,16 @@ export const RuleActionCard = ({
               value={action.fromChannel}
               follows={target.scopable}
               onChange={fromChannel => onChange({ fromChannel })}
+            />
+          )}
+          {action.kind === 'map' && from && (
+            <RulePairs
+              source={from}
+              target={target}
+              pairs={action.pairs}
+              otherwise={action.otherwise}
+              onPairs={pairs => onChange({ pairs })}
+              onOtherwise={otherwise => onChange({ otherwise })}
             />
           )}
         </>

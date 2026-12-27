@@ -1,6 +1,7 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { type AttributeTest, filterTestsOf } from '@hyllahq/api-types/attributeTypes/filterTests';
 import {
+  MAX_RULE_PAIRS,
   type Rule,
   type RuleAction,
   type RuleCheck,
@@ -14,7 +15,7 @@ import {
 } from '@hyllahq/api-types/rulesContract';
 import { noActions, type RuleActions } from '@hyllahq/api-types/ruleActionConversion';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
-import { changeFromDraft, draftFromValue, type ValueDraft } from '../catalog/valueDraft';
+import { draftFromValue, type ValueDraft } from '../catalog/valueDraft';
 import {
   conditionOf,
   type ConditionRow,
@@ -24,6 +25,14 @@ import {
 } from '../criteria/conditionRows';
 import type { Condition } from '@hyllahq/api-types/recordFilter';
 import { type LimitDraft, limitDraft, limitOf, NO_LIMIT } from '../lib/templateLimitDraft';
+import {
+  type PairDraft,
+  pairDraftsOf,
+  pairsOf,
+  unfinishedPairsOf,
+  valueOfDraft,
+  withUnpaired
+} from './pairDrafts';
 import type { RuleScopes } from './ruleScopes';
 
 /** A rule as the editor sends it, without the deprecated forms and the status it gets. */
@@ -44,6 +53,11 @@ export type ActionDraft = {
   attributeId: string;
   /** The default, as typed; null until something is */
   value: ValueDraft | null;
+  /** Whether a default has a value of its own for each language, as in `texts` */
+  byLanguage: boolean;
+  /** The default by language, also of those the rule is not for at the moment */
+  texts: Record<string, ValueDraft>;
+  /** What a copy or a table reads */
   fromAttributeId: string;
   /** Null to copy each language from itself; empty until one is chosen */
   fromLocale: string | null;
@@ -55,6 +69,9 @@ export type ActionDraft = {
   formula: string;
   /** What a calculation writes a price in */
   currency: string;
+  pairs: PairDraft[];
+  /** What a table writes for the rest; null for nothing */
+  otherwise: ValueDraft | null;
   /** Why the action as it was saved cannot be applied; gone once it is changed */
   problem: string | null;
 };
@@ -80,6 +97,8 @@ export const emptyAction: ActionDraft = {
   kind: 'default',
   attributeId: '',
   value: null,
+  byLanguage: false,
+  texts: {},
   fromAttributeId: '',
   fromLocale: null,
   fromChannel: null,
@@ -87,6 +106,8 @@ export const emptyAction: ActionDraft = {
   limit: NO_LIMIT,
   formula: '',
   currency: '',
+  pairs: [],
+  otherwise: null,
   problem: null
 };
 
@@ -117,6 +138,20 @@ export const withChangedAction = (
   next: Partial<ActionDraft>
 ): ActionDraft[] =>
   actions.map(action => (action.key === key ? { ...action, problem: null, ...next } : action));
+
+/** The actions with values to give a pair in the table that writes the attribute. */
+export const withValuesToPair = (
+  actions: readonly ActionDraft[],
+  attributeId: string,
+  values: readonly unknown[],
+  attributes: readonly Attribute[]
+): ActionDraft[] =>
+  actions.map(action => {
+    const source = attributes.find(({ id }) => id === action.fromAttributeId);
+    return action.kind === 'map' && action.attributeId === attributeId && source
+      ? { ...action, pairs: withUnpaired(action.pairs, values, source, MAX_RULE_PAIRS) }
+      : action;
+  });
 
 /** The actions with one a place further up or down; what they read may then come too late. */
 export const withMovedAction = (
@@ -177,6 +212,33 @@ export const ruleConditionOf = (
 const scopesOf = (codes: string[], starting: string[]) =>
   codes.includes(unscoped) ? starting : codes;
 
+/** The form of a table, which can be unfinished. */
+const tableDraftOf = (
+  { attribute_id, from, pairs = [], otherwise }: UnfinishedRule['actions'][number],
+  attributes: readonly Attribute[]
+): Pick<ActionDraft, 'pairs' | 'otherwise'> => {
+  const source = attributes.find(({ id }) => id === from?.attribute_id);
+  const target = attributes.find(({ id }) => id === attribute_id);
+  return {
+    pairs: pairDraftsOf(pairs, source, target),
+    otherwise: target && otherwise !== undefined ? draftFromValue(target, otherwise) : null
+  };
+};
+
+/** The form of a default for each language, or of one that is for all. */
+const defaultDraftOf = (
+  { value, values }: { value?: unknown; values?: Record<string, unknown> | undefined },
+  attribute: Attribute | undefined
+): Pick<ActionDraft, 'value' | 'byLanguage' | 'texts'> => ({
+  value: attribute && value !== undefined ? draftFromValue(attribute, value) : null,
+  byLanguage: values !== undefined,
+  texts: attribute
+    ? Object.fromEntries(
+        Object.entries(values ?? {}).map(([code, one]) => [code, draftFromValue(attribute, one)])
+      )
+    : {}
+});
+
 const actionDraftOf = (
   { problem, ...action }: Rule['actions'][number],
   key: number,
@@ -191,7 +253,7 @@ const actionDraftOf = (
   };
   if (action.kind === 'default') {
     const attribute = attributes.find(candidate => candidate.id === action.attribute_id);
-    return { ...draft, value: attribute ? draftFromValue(attribute, action.value) : null };
+    return { ...draft, ...defaultDraftOf(action, attribute) };
   }
   if (action.kind === 'derive') {
     return { ...draft, template: action.template, limit: limitDraft(action.limit) };
@@ -199,12 +261,13 @@ const actionDraftOf = (
   if (action.kind === 'calculate') {
     return { ...draft, formula: action.formula, currency: action.currency ?? '' };
   }
-  return {
+  const read = {
     ...draft,
     fromAttributeId: action.from.attribute_id,
     fromLocale: chosen(action.from.locale),
     fromChannel: chosen(action.from.channel)
   };
+  return action.kind === 'map' ? { ...read, ...tableDraftOf(action, attributes) } : read;
 };
 
 /** The form of an action that can be unfinished. */
@@ -219,7 +282,8 @@ const unfinishedActionDraftOf = (
     key,
     kind: action.kind,
     attributeId: action.attribute_id ?? '',
-    value: attribute && action.value !== undefined ? draftFromValue(attribute, action.value) : null,
+    ...defaultDraftOf(action, attribute),
+    ...tableDraftOf(action, attributes),
     fromAttributeId: action.from?.attribute_id ?? '',
     fromLocale: chosen(action.from?.locale),
     fromChannel: chosen(action.from?.channel),
@@ -312,14 +376,44 @@ const copiedFrom = <K extends 'locale' | 'channel'>(
   return from === '' ? null : ({ [key]: from } as { [P in K]?: string });
 };
 
-const actionOf = (draft: ActionDraft, attributes: readonly Attribute[]): RuleAction | null => {
+/** The texts of a default by language, of the languages it has one for. */
+const textsOf = (
+  target: Attribute,
+  texts: ActionDraft['texts'],
+  isFor: (code: string) => boolean
+) =>
+  Object.fromEntries(
+    Object.entries(texts).flatMap(([code, draft]) => {
+      const value = valueOfDraft(target, draft);
+      return value === undefined || !isFor(code) ? [] : [[code, value]];
+    })
+  );
+
+/** The languages a default has no value for although the rule is for them. */
+export const withoutText = (
+  target: Attribute,
+  { texts }: Pick<ActionDraft, 'texts'>,
+  locales: readonly string[]
+) => {
+  const given = textsOf(target, texts, () => true);
+  return locales.filter(code => !(code in given));
+};
+
+const actionOf = (
+  draft: ActionDraft,
+  attributes: readonly Attribute[],
+  locales: readonly string[]
+): RuleAction | null => {
   const target = attributes.find(candidate => candidate.id === draft.attributeId);
   if (!target) return null;
   const attribute_id = target.id;
   if (draft.kind === 'default') {
-    if (draft.value === null) return null;
-    const change = changeFromDraft(target, draft.value);
-    return change.action === 'set' ? { kind: 'default', attribute_id, value: change.value } : null;
+    if (draft.byLanguage && target.localizable) {
+      const values = textsOf(target, draft.texts, code => locales.includes(code));
+      return Object.keys(values).length === 0 ? null : { kind: 'default', attribute_id, values };
+    }
+    const value = draft.value === null ? undefined : valueOfDraft(target, draft.value);
+    return value === undefined ? null : { kind: 'default', attribute_id, value };
   }
   if (draft.kind === 'derive') {
     const limit = limitOf(draft.limit);
@@ -340,7 +434,18 @@ const actionOf = (draft: ActionDraft, attributes: readonly Attribute[]): RuleAct
   const locale = copiedFrom('locale', draft.fromLocale, from.localizable, target.localizable);
   const channel = copiedFrom('channel', draft.fromChannel, from.scopable, target.scopable);
   if (!locale || !channel) return null;
-  return { kind: 'copy', attribute_id, from: { attribute_id: from.id, ...locale, ...channel } };
+  const read = { attribute_id: from.id, ...locale, ...channel };
+  if (draft.kind === 'copy') return { kind: 'copy', attribute_id, from: read };
+  const pairs = pairsOf(draft.pairs, from, target);
+  const otherwise = draft.otherwise === null ? undefined : valueOfDraft(target, draft.otherwise);
+  if (pairs === null || (draft.otherwise !== null && otherwise === undefined)) return null;
+  return {
+    kind: 'map',
+    attribute_id,
+    from: read,
+    pairs,
+    ...(otherwise === undefined ? {} : { otherwise })
+  };
 };
 
 /** The attributes the actions write, of those that have one chosen. */
@@ -394,7 +499,7 @@ const checkRuleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewRul
 export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewRuleInput | null => {
   if (draft.name.trim() === '') return null;
   if (draft.checks) return checkRuleOf(draft, attributes);
-  const actions = draft.actions.map(action => actionOf(action, attributes));
+  const actions = draft.actions.map(action => actionOf(action, attributes, draft.locales));
   if (!actions.every(action => action !== null)) return null;
   const written = writtenBy(draft.actions, attributes);
   const locales = scopes(
@@ -423,12 +528,16 @@ const unfinishedActionOf = (
   draft: ActionDraft,
   attributes: readonly Attribute[]
 ): UnfinishedRule['actions'][number] | null => {
-  const { kind, attributeId, value, fromAttributeId, fromLocale, fromChannel } = draft;
+  const { kind, attributeId, fromAttributeId, fromLocale, fromChannel } = draft;
+  const target = attributes.find(({ id }) => id === attributeId);
   const about = { kind, ...(attributeId === '' ? {} : { attribute_id: attributeId }) };
   if (kind === 'default') {
-    const attribute = attributes.find(({ id }) => id === attributeId);
-    const change = attribute && value ? changeFromDraft(attribute, value) : undefined;
-    return change?.action === 'set' ? { ...about, value: change.value } : about;
+    if (!target) return about;
+    if (draft.byLanguage && target.localizable) {
+      return { ...about, values: textsOf(target, draft.texts, () => true) };
+    }
+    const value = draft.value === null ? undefined : valueOfDraft(target, draft.value);
+    return value === undefined ? about : { ...about, value };
   }
   if (kind === 'derive') {
     const limit = limitOf(draft.limit);
@@ -437,8 +546,15 @@ const unfinishedActionOf = (
   if (kind === 'calculate') {
     return { ...about, formula: draft.formula, currency: draft.currency };
   }
+  const source = attributes.find(({ id }) => id === fromAttributeId);
+  const otherwise =
+    target && draft.otherwise !== null ? valueOfDraft(target, draft.otherwise) : undefined;
   return {
     ...about,
+    ...(kind === 'map' && {
+      pairs: unfinishedPairsOf(draft.pairs, source, target),
+      ...(otherwise === undefined ? {} : { otherwise })
+    }),
     from: {
       ...(fromAttributeId === '' ? {} : { attribute_id: fromAttributeId }),
       ...(fromLocale === null ? {} : { locale: fromLocale }),

@@ -16,10 +16,22 @@ const page = (next: string | null, extra: Partial<RuleTotals> = {}): RuleTotals 
   failing: 2,
   failing_live: 1,
   skipped: [],
+  unpaired: [],
+  unpaired_truncated: false,
   ...extra
 });
 
 describe('totals of a rule', () => {
+  it('adds up values without a pair however they are written', () => {
+    const unpaired = (value: string, count: number) => ({ attribute_id: 'a', value, count });
+    const sum = addTotals(
+      page('a', { unpaired: [unpaired('Silk', 1), unpaired('Wool', 2)], unpaired_truncated: true }),
+      page(null, { unpaired: [unpaired('silk ', 4)] })
+    );
+    expect(sum.unpaired).toEqual([unpaired('Silk', 5), unpaired('Wool', 2)]);
+    expect(sum.unpaired_truncated).toBe(true);
+  });
+
   it('adds up skipped values by reason and source', () => {
     const sum = addTotals(
       page('a', {

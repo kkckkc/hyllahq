@@ -260,6 +260,8 @@ test('stops counting when asked to, and when the rule is changed', async ({ page
       set: 10,
       removed: 0,
       errors: 0,
+      unpaired: [],
+      unpaired_truncated: false,
       skipped: [{ reason: 'has_value', source: 'ui', count: 10 }]
     };
     // The page may have given up on it
@@ -835,5 +837,108 @@ test('checks values for a channel, and is content once the value is there', asyn
   } finally {
     await deleteRules(page, code);
     await page.request.delete(`${base}/channels/${channel}`);
+  }
+});
+
+test('looks values up in a table that is pasted, and lists those without a pair', async ({
+  page
+}) => {
+  const code = `e2e_table_${Date.now()}`;
+  try {
+    await page.goto('/default/rules/new');
+    const form = page.getByRole('main');
+    const pick = async (label: string, option: string) => {
+      await form.getByRole('combobox', { name: label, exact: true }).click();
+      await page.getByRole('option', { name: option, exact: true }).click();
+    };
+    await form.getByLabel('Name', { exact: true }).fill('Carton by brand');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    await pick('Entity type', 'Product');
+    await pick('Action', 'Look up in a table');
+    await pick('Attribute to write', 'Items per carton');
+    await pick('Look up', 'Brand');
+
+    await form.getByRole('button', { name: 'Paste from spreadsheet' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Paste from spreadsheet' });
+    await dialog
+      .getByLabel('Copied cells')
+      .fill('Brand\tItems per carton\nE2E one\t12\nE2E two\tmany\n');
+    await expect(dialog.getByText('Pairs read: 1 · Rows left out: 1')).toBeVisible();
+    await expect(
+      dialog.getByText('Row 3: “many” is not a value of Items per carton')
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Add pairs' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(form.getByLabel('Brand, pair 1')).toHaveValue('E2E one');
+    await expect(form.getByLabel('Items per carton, pair 1')).toHaveValue('12');
+
+    // A row that is not whole, or there twice, keeps the rule from being saved
+    const activate = form.getByRole('button', { name: 'Activate' });
+    await expect(activate).toBeEnabled();
+    await form.getByRole('button', { name: 'Add pair' }).click();
+    await form.getByLabel('Brand, pair 2').fill('e2e ONE');
+    await expect(form.getByText('The same value is in more than one pair: 1, 2.')).toBeVisible();
+    await expect(activate).toBeDisabled();
+    await form.getByRole('button', { name: 'Remove pair 2' }).click();
+
+    await form.getByRole('button', { name: 'Try on records' }).click();
+    const unpaired = form.getByRole('region', { name: 'Values of Brand without a pair' });
+    await expect(unpaired.getByRole('listitem').first()).toBeVisible();
+    await expect(form.getByText(/records of the type are counted/)).toBeVisible();
+    await unpaired.getByRole('button', { name: 'Add to table' }).click();
+    await expect(form.getByLabel('Brand, pair 1')).not.toHaveValue('E2E one');
+    await expect(form.getByText(/Pairs that still lack a value on one side/)).toBeVisible();
+    await expect(activate).toBeDisabled();
+
+    // Half a table can be kept in a draft
+    await form.getByRole('button', { name: 'Save draft' }).click();
+    const row = page.getByRole('row', { name: new RegExp(code) });
+    await expect(row).toContainText('Look up in a table');
+    await row.getByRole('link', { name: 'Carton by brand' }).click();
+    await expect(form.getByLabel('Brand, pair 2')).toBeVisible();
+
+    // Several cells pasted in the table open the same dialog
+    await form.getByLabel('Brand, pair 1').evaluate(input => {
+      const data = new DataTransfer();
+      data.setData('text', 'E2E three\t6');
+      input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
+    });
+    await expect(dialog.getByLabel('Copied cells')).toHaveValue('E2E three\t6');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+  } finally {
+    await deleteRules(page, code);
+  }
+});
+
+test('sets a default for each language, and names those without one', async ({ page }) => {
+  const code = `e2e_languages_${Date.now()}`;
+  try {
+    await page.goto('/default/rules/new');
+    const form = page.getByRole('main');
+    await form.getByLabel('Name', { exact: true }).fill('Text for each language');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('option', { name: 'Product', exact: true }).click();
+    await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+    await page.getByRole('option', { name: 'Short description', exact: true }).click();
+    await form.getByText('Each language', { exact: true }).click();
+    const english = form.getByRole('textbox', { name: 'English', exact: true });
+    await expect(form.getByRole('textbox', { name: 'Swedish (Sweden)' })).toBeVisible();
+    await expect(form.getByRole('button', { name: 'Activate' })).toBeDisabled();
+    await english.fill('Coming soon');
+    await expect(
+      form.getByText(/^No value for Swedish .*: nothing is written there\.$/)
+    ).toBeVisible();
+    await form.getByRole('button', { name: 'Try on records' }).click();
+    await expect(form.getByText(/records of the type are counted/)).toBeVisible();
+    await form.getByRole('button', { name: 'Activate' }).click();
+
+    await page
+      .getByRole('row', { name: new RegExp(code) })
+      .getByRole('link', { name: 'Text for each language' })
+      .click();
+    await expect(english).toHaveValue('Coming soon');
+  } finally {
+    await deleteRules(page, code);
   }
 });

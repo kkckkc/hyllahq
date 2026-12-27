@@ -285,7 +285,8 @@
 
     - @id:hh.model.rules
       Administrators can define rules that set a default value, copy a value between attributes, languages or
-      channels, build a text from other values with a template, or calculate a number, measurement or price. A rule
+      channels, look values up in a table (see hh.model.rules.maps), build a text from other values with a template, or
+      calculate a number, measurement or price. A rule
       applies to one entity type, optionally to some of its families. What it may replace is chosen on the rule
       (see hh.model.rules.overwrite). Rules build on each other, and records that already
       exist are updated in the background when a rule is activated, changed, resumed or deleted. Values a rule writes
@@ -345,6 +346,15 @@
         characters or bytes, cut after a whole word, such as bullet points of 255 characters and search terms of 250
         bytes. An option or row a record does not have counts as a missing value. The editor lists what can be used
         and says at which character a template cannot be read.
+      - @id:hh.model.rules.maps
+        A rule can set an attribute from the value of another with a table of up to 500 pairs, such as a care
+        instruction for each material, and optionally one value for the rest. Texts match whatever their case. Each
+        option of a multi-select is looked up on its own, into another multi-select. The table can be pasted from a
+        spreadsheet, with options by name or code, and says which rows it cannot read. The preview lists the values of
+        all records that have no pair, to add to the table, and the background run lists the records.
+      - @id:hh.model.rules.default-languages
+        A default for an attribute that varies by language can be one value for all languages or one for each. The
+        editor says which languages have none; nothing is written there.
       - @id:hh.model.rules.conditions
         A rule can be limited to records that meet all or any of its conditions on families and attributes, with
         the tests smart categories have: any or none of some values, equal or not to a value, within limits, empty or

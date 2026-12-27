@@ -11,8 +11,14 @@ import type { RuleDefinition } from './db/rulesDatabase';
 
 const finishedAction = (action: RuleDraft['actions'][number]): RuleAction[] => {
   // Any value is accepted there, so that there is none is not refused
-  if (action.kind === 'default' && action.value === undefined) return [];
-  const parsed = ruleActionSchema.safeParse(action);
+  const { value, values = {} } = action;
+  if (action.kind === 'default' && value === undefined && Object.keys(values).length === 0) {
+    return [];
+  }
+  const parsed = ruleActionSchema.safeParse({
+    ...action,
+    pairs: action.pairs?.filter(({ from, to }) => from !== undefined && to !== undefined)
+  });
   return parsed.success ? [parsed.data] : [];
 };
 
