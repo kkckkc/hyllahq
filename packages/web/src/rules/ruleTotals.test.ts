@@ -13,6 +13,8 @@ const page = (next: string | null, extra: Partial<RuleTotals> = {}): RuleTotals 
   set: 3,
   removed: 1,
   errors: 0,
+  failing: 2,
+  failing_live: 1,
   skipped: [],
   ...extra
 });
@@ -35,6 +37,7 @@ describe('totals of a rule', () => {
       })
     );
     expect(sum).toMatchObject({ restricted: true, done: 4, matched: 2, set: 6, removed: 2 });
+    expect(sum).toMatchObject({ failing: 4, failing_live: 2 });
     expect(sum.skipped).toEqual([
       { reason: 'has_value', source: 'import:erp', count: 5 },
       { reason: 'has_value', source: 'ui', count: 3 },

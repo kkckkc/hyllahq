@@ -3,14 +3,16 @@ import { type AttributeTest, filterTestsOf } from '@hyllahq/api-types/attributeT
 import {
   type Rule,
   type RuleAction,
+  type RuleCheck,
   type RuleDraft as UnfinishedRule,
   type RuleFilter,
   type RuleKind,
   type RuleMode,
   type RuleOutput,
+  type RuleSeverity,
   ruleTestsOf
 } from '@hyllahq/api-types/rulesContract';
-import type { RuleActions } from '@hyllahq/api-types/ruleActionConversion';
+import { noActions, type RuleActions } from '@hyllahq/api-types/ruleActionConversion';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { changeFromDraft, draftFromValue, type ValueDraft } from '../catalog/valueDraft';
 import {
@@ -29,7 +31,11 @@ export type NewRuleInput = RuleActions & {
   name: string;
   record_filter: RuleFilter;
   output: RuleOutput;
+  check?: RuleCheck;
 };
+
+/** Conditions while they are being filled in. */
+export type FilterDraft = { match: RuleFilter['match']; conditions: ConditionRow[] };
 
 export type ActionDraft = {
   /** Tells the actions of a draft apart while they are moved */
@@ -53,17 +59,20 @@ export type ActionDraft = {
   problem: string | null;
 };
 
-export type RuleDraft = {
+export type RuleDraft = FilterDraft & {
   name: string;
   entityTypeId: string;
-  match: RuleFilter['match'];
-  conditions: ConditionRow[];
+  /** Whether it checks values, as the last fields say, rather than writes them with its actions */
+  checks: boolean;
   locales: string[];
   channels: string[];
   mode: RuleMode;
   output: RuleOutput;
   /** In the order they build on each other; never empty */
   actions: ActionDraft[];
+  requirement: FilterDraft;
+  severity: RuleSeverity;
+  message: string;
 };
 
 export const emptyAction: ActionDraft = {
@@ -84,13 +93,17 @@ export const emptyAction: ActionDraft = {
 export const emptyDraft: RuleDraft = {
   name: '',
   entityTypeId: '',
+  checks: false,
   match: 'all',
   conditions: [],
   locales: [],
   channels: [],
   mode: 'fill_empty',
   output: 'write',
-  actions: [emptyAction]
+  actions: [emptyAction],
+  requirement: { match: 'all', conditions: [] },
+  severity: 'warning',
+  message: ''
 };
 
 export const withEmptyAction = (actions: readonly ActionDraft[]): ActionDraft[] => [
@@ -217,17 +230,36 @@ const unfinishedActionDraftOf = (
   };
 };
 
+type UnfinishedFilter = UnfinishedRule['record_filter'];
+
+const filterDraftOf = ({ match, conditions }: RuleFilter | UnfinishedFilter): FilterDraft => ({
+  match,
+  // A row holds what is asked, whether or not that is a whole condition
+  conditions: conditions.map((one, key) => rowOf(one as Condition, key))
+});
+
+type CheckDraft = Pick<RuleDraft, 'checks' | 'requirement' | 'severity' | 'message'>;
+
+const checkDraftOf = (check: RuleCheck | UnfinishedRule['check']): CheckDraft => {
+  const { requirement, severity, message } = check ?? emptyDraft;
+  return {
+    checks: !!check,
+    requirement: filterDraftOf(requirement as RuleFilter),
+    severity,
+    message
+  };
+};
+
 /** The form of a rule that was saved as a draft, with what was missing still missing. */
 const formOfUnfinished = (
   entityTypeId: string,
-  { record_filter, actions, ...rest }: UnfinishedRule,
+  { record_filter, actions, check, ...rest }: UnfinishedRule,
   attributes: readonly Attribute[]
 ): RuleDraft => ({
   ...rest,
   entityTypeId,
-  match: record_filter.match,
-  // A row holds what is asked, whether or not that is a whole condition
-  conditions: record_filter.conditions.map((one, key) => rowOf(one as Condition, key)),
+  ...filterDraftOf(record_filter),
+  ...checkDraftOf(check),
   actions:
     actions.length === 0
       ? [emptyAction]
@@ -241,13 +273,15 @@ const formOfFinished = (
 ): RuleDraft => ({
   name: rule.name,
   entityTypeId: rule.entity_type_id,
-  match: rule.record_filter.match,
-  conditions: rule.record_filter.conditions.map(rowOf),
+  ...filterDraftOf(rule.record_filter),
+  ...checkDraftOf(rule.check),
   locales: scopesOf(rule.locales, starting.locales),
   channels: scopesOf(rule.channels, starting.channels),
   mode: rule.mode,
   output: rule.output,
-  actions: rule.actions.map((action, key) => actionDraftOf(action, key, attributes))
+  actions: rule.check
+    ? [emptyAction]
+    : rule.actions.map((action, key) => actionDraftOf(action, key, attributes))
 });
 
 export const draftOf = (
@@ -315,9 +349,51 @@ export const writtenBy = (
   attributes: readonly Attribute[]
 ) => actions.flatMap(({ attributeId }) => attributes.find(({ id }) => id === attributeId) ?? []);
 
+/** The attributes the conditions of a check ask about, of those that have one chosen. */
+export const readByCheck = (
+  { conditions, requirement }: Pick<RuleDraft, 'conditions' | 'requirement'>,
+  attributes: readonly Attribute[]
+) => {
+  const ids = new Set([...conditions, ...requirement.conditions].map(row => row.attributeId));
+  return attributes.filter(({ id }) => ids.has(id));
+};
+
+const filterOf = (
+  { match, conditions }: FilterDraft,
+  attributes: readonly Attribute[]
+): RuleFilter | null => {
+  const whole = conditions.map(row => ruleConditionOf(row, attributes));
+  return whole.every(condition => condition !== null) ? { match, conditions: whole } : null;
+};
+
+const checkRuleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewRuleInput | null => {
+  const locales = scopes(
+    readByCheck(draft, attributes).some(({ localizable }) => localizable),
+    draft.locales
+  );
+  // It is always about what some channels are sent
+  const channels = scopes(
+    true,
+    draft.channels.filter(code => code !== unscoped)
+  );
+  const record_filter = filterOf(draft, attributes);
+  const requirement = filterOf(draft.requirement, attributes);
+  const message = draft.message.trim();
+  if (!locales || !channels || !record_filter || !requirement) return null;
+  if (requirement.conditions.length === 0 || message === '') return null;
+  return {
+    name: draft.name.trim(),
+    record_filter,
+    output: 'write',
+    ...noActions({ locales, channels }),
+    check: { requirement, severity: draft.severity, message }
+  };
+};
+
 /** The rule a draft stands for; null while something it needs is left out. */
 export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewRuleInput | null => {
   if (draft.name.trim() === '') return null;
+  if (draft.checks) return checkRuleOf(draft, attributes);
   const actions = draft.actions.map(action => actionOf(action, attributes));
   if (!actions.every(action => action !== null)) return null;
   const written = writtenBy(draft.actions, attributes);
@@ -329,12 +405,11 @@ export const ruleOf = (draft: RuleDraft, attributes: readonly Attribute[]): NewR
     written.some(({ scopable }) => scopable),
     draft.channels
   );
-  if (!locales || !channels) return null;
-  const conditions = draft.conditions.map(row => ruleConditionOf(row, attributes));
-  if (!conditions.every(condition => condition !== null)) return null;
+  const record_filter = filterOf(draft, attributes);
+  if (!locales || !channels || !record_filter) return null;
   return {
     name: draft.name.trim(),
-    record_filter: { match: draft.match, conditions },
+    record_filter,
     locales,
     channels,
     mode: draft.mode,
@@ -392,23 +467,32 @@ const unfinishedConditionOf = (
   };
 };
 
+const unfinishedFilterOf = (
+  { match, conditions }: FilterDraft,
+  attributes: readonly Attribute[]
+): UnfinishedFilter => ({
+  match,
+  conditions: conditions.map(row => unfinishedConditionOf(row, attributes))
+});
+
 /** The form as it is saved as a draft, finished or not; null while it has no name or a bad length. */
 export const unfinishedOf = (
   draft: RuleDraft,
   attributes: readonly Attribute[]
 ): UnfinishedRule | null => {
-  const actions = draft.actions.map(action => unfinishedActionOf(action, attributes));
+  const { checks, requirement, severity, message } = draft;
+  const actions = checks ? [] : draft.actions.map(action => unfinishedActionOf(action, attributes));
   if (draft.name.trim() === '' || !actions.every(action => action !== null)) return null;
   return {
     name: draft.name.trim(),
-    record_filter: {
-      match: draft.match,
-      conditions: draft.conditions.map(row => unfinishedConditionOf(row, attributes))
-    },
+    record_filter: unfinishedFilterOf(draft, attributes),
     locales: draft.locales,
     channels: draft.channels,
     mode: draft.mode,
     output: draft.output,
-    actions
+    actions,
+    ...(checks && {
+      check: { requirement: unfinishedFilterOf(requirement, attributes), severity, message }
+    })
   };
 };

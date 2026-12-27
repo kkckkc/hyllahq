@@ -25,6 +25,10 @@ export const RuleUnmet = ({
   const names = useCriteriaNames({ entity_type_id: entityTypeId, record_filter: filter });
   const { matches, unmet, name } = record;
   if (matches === null) return <p className={styles.muted}>{t('rules.recordUnknown', { name })}</p>;
+  // Only a check, which is about what channels are sent, keeps from a record for no condition
+  if (!matches && unmet.length === 0) {
+    return <p className={styles.muted}>{t('rules.recordNotSent', { name })}</p>;
+  }
   return (
     <>
       <p className={styles.muted}>

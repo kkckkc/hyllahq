@@ -27,6 +27,7 @@ import {
   secretOf,
   sendFiles
 } from './deliverySending';
+import type { ExportedEntity } from '../variants/flattenExport';
 import { validateDelivery } from './deliveryValidation';
 import { fastPathRules, layoutOf, planFastPath, withFastValues } from './fastPathPlan';
 
@@ -210,7 +211,9 @@ export const createFastPathJob = (
       const exported =
         listed.length === 0 || roots?.length === 0
           ? []
-          : await exportChannel(db, channel, target.locale, access, roots);
+          : (await exportChannel(db, channel, target.locale, access, roots)).map(
+              ({ failed_checks: _failed, ...entity }): ExportedEntity => entity
+            );
       const offers =
         target.amazon === null || exported.length === 0
           ? []
@@ -230,6 +233,7 @@ export const createFastPathJob = (
         listed: new Map(listed.map(listing => [listing.entity_id, listing])),
         changed,
         offers,
+        // A record the target already holds gets its price and stock, also while it fails a check
         ...validateDelivery(changed, fastPathRules(target.validation_rules, fastPath))
       };
     };

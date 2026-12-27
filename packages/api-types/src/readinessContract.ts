@@ -10,7 +10,8 @@ export type ReadinessStatus = z.infer<typeof readinessStatusSchema>;
 /**
  * What an issue is about. required: a value the channel requires is missing; fallback: it is
  * missing in the locale but a fallback locale supplies it; invalid: a value breaks a rule;
- * rule_warning: a value breaks a rule that only warns; asset_rule: the assets do not meet a rule
+ * rule_warning: a value breaks a rule that only warns; check: the record fails a check, which is a
+ * rule that compares its values, and which blocks or warns as the rule says; asset_rule: the assets do not meet a rule
  * of the channel; alt_text: an image lacks alt text; asset: required assets are missing, expired or
  * expire soon; rejected: the channel refused the record; archived_component: a bundle
  * or kit holds an archived record; category: the channel requires a category and the record has none.
@@ -20,6 +21,7 @@ export const READINESS_ISSUE_CODES = [
   'fallback',
   'invalid',
   'rule_warning',
+  'check',
   'asset_rule',
   'alt_text',
   'asset',
@@ -52,7 +54,9 @@ export const readinessIssueSchema = z.object({
   attribute_id: z
     .string()
     .nullable()
-    .describe('The attribute it is about; for a rejection, the one mapped to its field'),
+    .describe(
+      'The attribute it is about; for a rejection, the one mapped to its field; for check, the first that is not as required, if any'
+    ),
   locale: z.string().nullable().describe('Null when it applies to every locale of the channel'),
   fallback_locale: z.string().nullable().describe('For fallback: the locale the value comes from'),
   entity_ids: z
@@ -61,7 +65,10 @@ export const readinessIssueSchema = z.object({
   message: z
     .string()
     .nullable()
-    .describe('What is wrong, for invalid, rule_warning, asset_rule and rejected'),
+    .describe('What is wrong, for invalid, rule_warning, check, asset_rule and rejected'),
+  // Issues of publications are stored, also from before there were checks
+  rule_id: z.string().nullable().default(null).describe('For check: the rule'),
+  rule_name: z.string().nullable().default(null).describe('For check: the name of the rule'),
   asset_link_id: z.string().nullable().describe('For alt_text: the image link'),
   asset_rule_id: z.string().nullable().describe('For asset_rule: the rule of the channel'),
   asset_role: z.string().nullable().describe('For asset: the asset role that is required'),
@@ -146,7 +153,7 @@ export const readinessContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/readiness',
         description:
-          'For each channel: what blocks the record or warns about it, per locale and per record the channel is sent at its syndication level, the record and the variants below it. Covers required values (with locale fallbacks), rules on values, alt text, rules on assets, required assets, and rejections the channel reported. Only values the caller can read are reported'
+          'For each channel: what blocks the record or warns about it, per locale and per record the channel is sent at its syndication level, the record and the variants below it. Covers required values (with locale fallbacks), rules on values, checks, alt text, rules on assets, required assets, and rejections the channel reported. Only values the caller can read are reported'
       })
       .input(entityParams)
       .output(z.object({ channels: z.array(channelReadinessSchema) })),

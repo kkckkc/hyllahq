@@ -147,7 +147,20 @@ export const prepareGdsnSend = async (
     target.output_template,
     await linksOf(db, target.workspace_id, settings)
   );
-  const ruled = validateDelivery(entities, target.validation_rules);
+  // One message holds every locale, so a check that fails in any of them holds the record back
+  const failed = Map.groupBy(
+    exports.flatMap(({ entities }) => entities.filter(entity => entity.failed_checks)),
+    entity => entity.entity_id
+  );
+  const ruled = validateDelivery(
+    entities.map(entity => {
+      const checks = (failed.get(entity.entity_id) ?? []).flatMap(one => one.failed_checks ?? []);
+      return checks.length === 0
+        ? entity
+        : { ...entity, failed_checks: [...new Map(checks.map(one => [one.name, one])).values()] };
+    }),
+    target.validation_rules
+  );
   const checked = validateGdsnItems(
     items,
     new Set(ruled.rejections.map(rejection => rejection.entity_id))

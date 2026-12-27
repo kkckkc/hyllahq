@@ -21,6 +21,7 @@ import { DialogCancel, DialogConfirm } from '@hyllahq/components/DialogButtons';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -287,6 +288,12 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
                 {t('channels.addRule')}
               </Button>
             </div>
+            <span className={styles.muted}>
+              {t('channels.valueRulesElsewhere')}{' '}
+              <Link to="/$workspace/rules" params={{ workspace }}>
+                {t('channels.valueRulesShow')}
+              </Link>
+            </span>
           </div>
         </Fieldset>
         {(problem ?? save.error) !== null && (

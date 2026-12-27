@@ -203,14 +203,27 @@ export const buildPublication = async (
       not_ready += 1;
       continue;
     }
+    const shaped: ExportedEntity[] = [];
     for (const entity of group) {
-      rows.push({
+      shaped.push({
         entity_id: entity.id,
         level: lineageOf(entity, byId).depth,
         values: await exportEntityValues(db, shaping, entity.id),
         ...(await exportExtras(db, shaping, entity.id, rootByEntity.get(entity.id)!))
       });
     }
+    // A check on values the user cannot read is not among the issues, but holds the product back
+    if (shaped.some(row => row.failed_checks)) {
+      not_ready += 1;
+      issues.push({
+        product_id: product,
+        entity_id: product,
+        target_id: null,
+        reason: { kind: 'ineligible' }
+      });
+      continue;
+    }
+    rows.push(...shaped);
   }
   rows.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
 

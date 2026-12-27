@@ -475,5 +475,7 @@ export const channels = {
   merchantFeedLabel: 'Feed label (such as SE)',
   merchantServiceAccountKey: 'Service account key (JSON)',
   deliveryRefusedReason: 'Refused by Google: {{message}}',
-  deliveryProcessingReason: 'Disapproved by Google: {{message}}'
+  deliveryProcessingReason: 'Disapproved by Google: {{message}}',
+  valueRulesElsewhere: 'Checks on the values of a record are set under Rules.',
+  valueRulesShow: 'Open rules'
 };

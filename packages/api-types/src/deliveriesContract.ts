@@ -224,6 +224,9 @@ const rejectionReasonSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('child') }),
   z.object({ code: z.literal('refused'), message: z.string().max(1000) }),
   z
+    .object({ code: z.literal('check'), message: z.string().max(1000) })
+    .describe('The record fails a check that blocks; the field is the name of the rule'),
+  z
     .object({ code: z.literal('processing'), message: z.string().max(1000) })
     .describe('Found by the receiver after it took the record')
 ]);

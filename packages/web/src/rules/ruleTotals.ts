@@ -18,6 +18,8 @@ export const addTotals = (sum: RuleTotals | null, page: RuleTotals): RuleTotals 
     set: sum.set + page.set,
     removed: sum.removed + page.removed,
     errors: sum.errors + page.errors,
+    failing: sum.failing + page.failing,
+    failing_live: sum.failing_live + page.failing_live,
     skipped: [...skipped.values()].toSorted((a, b) => b.count - a.count)
   };
 };

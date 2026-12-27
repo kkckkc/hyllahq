@@ -114,5 +114,7 @@ export const readiness: Translation<typeof en.readiness> = {
   merchantAccepted: 'Godkänd',
   merchantIssues: 'Har problem',
   merchantDeleted: 'Borttagen',
-  merchantOfferId: 'Id {{id}}'
+  merchantOfferId: 'Id {{id}}',
+  checkDetail: 'Från regeln {{rule}}.',
+  openRule: 'Öppna regeln'
 };

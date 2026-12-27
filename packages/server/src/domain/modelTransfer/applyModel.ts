@@ -832,13 +832,23 @@ const planSteps = ({
       attribute_id: await lookup.attributeId(attribute),
       ...scopes
     });
+    const ids = {
+      attribute: lookup.attributeId,
+      family: (family: string) => lookup.familyId(item.entity_type, family)
+    };
     const rule = {
       name: item.name,
       // `enabled` alone also removes the values of a rule it turns off, as it did before
       ...(item.status === undefined ? { enabled: item.enabled } : { status: item.status }),
-      record_filter: await filterFromCodes(item.record_filter ?? filterOfOldItem(item, undefined), {
-        attribute: lookup.attributeId,
-        family: family => lookup.familyId(item.entity_type, family)
+      record_filter: await filterFromCodes(
+        item.record_filter ?? filterOfOldItem(item, undefined),
+        ids
+      ),
+      ...(item.check && {
+        check: {
+          ...item.check,
+          requirement: await filterFromCodes(item.check.requirement, ids)
+        }
       }),
       locales,
       channels,
@@ -853,10 +863,13 @@ const planSteps = ({
     };
     const entity_type_id = await lookup.typeId(item.entity_type);
     const mine = (await db.rules.listRules(workspace)).find(other => other.code === item.code);
-    if (mine?.entity_type_id === entity_type_id) {
+    const sameSort =
+      mine?.status === 'draft' ||
+      (mine?.definition.check === undefined) === (item.check === undefined);
+    if (mine?.entity_type_id === entity_type_id && sameSort) {
       await api.rules.update({ workspace, id: mine.id, rule });
     } else {
-      // The entity type of a rule cannot change, so a rule of another type is replaced
+      // The entity type of a rule cannot change, nor whether it checks or writes, so another rule is replaced
       if (mine) await api.rules.delete({ workspace, id: mine.id });
       await api.rules.create({ workspace, code: item.code, entity_type_id, rule });
     }

@@ -415,7 +415,7 @@ const router = base.router({
         locale,
         context.event.context.access!
       );
-      return exported.filter(entity => !entity.missing_category);
+      return exported.filter(entity => !entity.missing_category && !entity.failed_checks);
     }),
 
     structuredData: channels.structuredData.handler(async ({ input, context }) => {

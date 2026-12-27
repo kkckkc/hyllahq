@@ -20,13 +20,16 @@ const valueType = (value: unknown) => (Array.isArray(value) ? 'array' : typeof v
 
 /**
  * Tells the records that keep to the rules from those that do not, or that lack the category the
- * channel requires.
+ * channel requires or fail a check that blocks.
  */
 export const validateDelivery = (
   entities: ExportedEntity[],
   rules: readonly DeliveryValidationRule[]
 ) => {
-  if (rules.length === 0 && !entities.some(entity => entity.missing_category)) {
+  if (
+    rules.length === 0 &&
+    !entities.some(entity => entity.missing_category || entity.failed_checks)
+  ) {
     return { accepted: entities, rejections: [], rejectedRecords: 0 };
   }
 
@@ -39,6 +42,13 @@ export const validateDelivery = (
         entity_id: entity.entity_id,
         field: 'category',
         reason: { code: 'required' }
+      });
+    }
+    for (const { name, message } of entity.failed_checks ?? []) {
+      rejections.push({
+        entity_id: entity.entity_id,
+        field: name,
+        reason: { code: 'check', message }
       });
     }
     for (const rule of rules) {

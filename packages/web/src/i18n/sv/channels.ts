@@ -479,5 +479,7 @@ export const channels: Translation<typeof en.channels> = {
   merchantFeedLabel: 'Flödesetikett (till exempel SE)',
   merchantServiceAccountKey: 'Nyckel till tjänstekonto (JSON)',
   deliveryRefusedReason: 'Avvisad av Google: {{message}}',
-  deliveryProcessingReason: 'Underkänd av Google: {{message}}'
+  deliveryProcessingReason: 'Underkänd av Google: {{message}}',
+  valueRulesElsewhere: 'Kontroller av en posts värden sätts under Regler.',
+  valueRulesShow: 'Öppna regler'
 };

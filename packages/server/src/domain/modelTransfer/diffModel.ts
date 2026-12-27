@@ -82,6 +82,15 @@ const requirementKey = (r: { channel: string; attribute: string }) => `${r.chann
 const assetRequirementKey = (r: { channel: string; role_code: string; kind: string }) =>
   `${r.channel}/${r.role_code}/${r.kind}`;
 
+type RuleFilterItem = NonNullable<ModelItem<'rules'>['record_filter']>;
+
+const withSortedFamilies = (filter: RuleFilterItem): RuleFilterItem => ({
+  ...filter,
+  conditions: filter.conditions.map(condition =>
+    condition.field === 'family' ? { ...condition, values: sorted(condition.values) } : condition
+  )
+});
+
 /** Puts what is a set into one order, so that only real differences show. */
 const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S> } = {
   attributes: item => {
@@ -159,15 +168,9 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
   rules: item => ({
     ...item,
     ...(item.families && { families: sorted(item.families) }),
-    ...(item.record_filter && {
-      record_filter: {
-        ...item.record_filter,
-        conditions: item.record_filter.conditions.map(condition =>
-          condition.field === 'family'
-            ? { ...condition, values: sorted(condition.values) }
-            : condition
-        )
-      }
+    ...(item.record_filter && { record_filter: withSortedFamilies(item.record_filter) }),
+    ...(item.check && {
+      check: { ...item.check, requirement: withSortedFamilies(item.check.requirement) }
     }),
     ...(item.locales && { locales: sorted(item.locales) }),
     ...(item.channels && { channels: sorted(item.channels) }),

@@ -5,6 +5,10 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import type { EntityDb } from '../entities/db/entitiesDatabase';
+import type { ChannelDb } from '../locales/db/localesDatabase';
+import { exportedOf, inChannelCatalog, loadRecordTree } from '../readiness/readinessService';
+import { attributeToFix, judge, judgedLocales, loadChecks, mayKnow } from '../rules/ruleChecks';
 import { effectiveRequirements } from '../entities/familyRules';
 import { loadAttributeSet } from '../requirements/requirementsOrpc';
 import { readValues } from '../values/valueService';
@@ -26,8 +30,17 @@ type Issue = {
   locale: string | null;
   catalog: string | null;
   channel: string | null;
-  code: 'required' | 'invalid';
+  code: 'required' | 'invalid' | 'check';
   message: string;
+};
+
+/** Whether the channel is sent the record itself, rather than its variants or its parent. */
+const isSentTo = async (db: DatabaseAdapter, channel: ChannelDb, entity: EntityDb) => {
+  const tree = await loadRecordTree(db, entity.workspace_id, entity.id);
+  return (
+    exportedOf(tree, channel.syndication_level ?? 0).includes(entity.id) &&
+    (await inChannelCatalog(db, entity.workspace_id, channel, [entity.id])).length > 0
+  );
 };
 
 const router = base.router({
@@ -109,15 +122,39 @@ const router = base.router({
           });
         }
       }
-      // Judged on all values, so that hidden ones are not reported missing; then narrowed
-      const readable = await viewableValues(
+      const reach = await viewableValues(
         db,
         context.event.context.access!,
         input.workspace,
         input.id
       );
+      for (const check of await loadChecks(db, input.workspace)) {
+        if (check.entity_type_id !== entity.entity_type_id) continue;
+        for (const code of check.channels) {
+          const channel = channels.get(code);
+          if (!channel || !(await isSentTo(db, channel, entity))) continue;
+          const locales = channel.locale_codes.filter(locale => enabled.has(locale)).toSorted();
+          for (const locale of judgedLocales(check, locales)) {
+            const sent = await readValues(db, input.workspace, input.id, { locale, channel: code });
+            const { failed } = judge(check, entity, sent);
+            const attributeId = attributeToFix(check, failed) ?? [...check.attributes.keys()][0];
+            if (failed.length === 0 || !mayKnow(check, locale, sent, reach)) continue;
+            // Readiness has those that are only about the family
+            if (attributeId === undefined) continue;
+            issues.push({
+              attribute_id: attributeId,
+              locale: check.localized ? locale : null,
+              catalog: null,
+              channel: code,
+              code: 'check',
+              message: `${check.message} (${channel.label}${check.localized ? `, ${locale}` : ''})`
+            });
+          }
+        }
+      }
+      // Judged on all values, so that hidden ones are not reported missing; then narrowed
       return {
-        issues: issues.filter(issue => readable(issue.attribute_id, issue.locale ?? ''))
+        issues: issues.filter(issue => reach(issue.attribute_id, issue.locale ?? ''))
       };
     })
   }

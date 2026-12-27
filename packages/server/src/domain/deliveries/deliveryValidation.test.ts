@@ -71,3 +71,20 @@ it('distinguishes lists from objects and handles targets without any rules', () 
     ]).accepted
   ).toEqual(entities);
 });
+
+it('rejects a record with the message of each check it fails, also without rules', () => {
+  const kept = row('kept', { title: 'Bike' });
+  const failed_checks = [
+    { name: 'Water', message: 'Too little' },
+    { name: 'Weight', message: 'Too heavy' }
+  ];
+  expect(validateDelivery([kept, { ...row('held', {}), failed_checks }], [])).toEqual({
+    accepted: [kept],
+    rejections: failed_checks.map(({ name, message }) => ({
+      entity_id: 'held',
+      field: name,
+      reason: { code: 'check', message }
+    })),
+    rejectedRecords: 1
+  });
+});

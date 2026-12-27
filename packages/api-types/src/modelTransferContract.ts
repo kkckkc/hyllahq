@@ -22,8 +22,15 @@ import {
   familyConditionSchema,
   MAX_FILTER_CONDITIONS
 } from './recordFilter';
-import { hasWholeActions } from './ruleActionConversion';
-import { MAX_RULE_ACTIONS, ruleCurrencySchema, ruleModes, ruleOutputs } from './rulesContract';
+import { checksOrActs, hasWholeActions } from './ruleActionConversion';
+import {
+  MAX_CHECK_MESSAGE,
+  MAX_RULE_ACTIONS,
+  ruleCurrencySchema,
+  ruleModes,
+  ruleOutputs,
+  ruleSeverities
+} from './rulesContract';
 import { templateLimitSchema } from './templateLimit';
 import { attributeColumnSchema, linkColumnSchema, matchSchema } from './transfersContract';
 
@@ -345,13 +352,20 @@ export const modelSectionSchemas = {
       .describe('Left out in older documents, which keeps what the rule of the workspace has'),
     actions: z
       .array(ruleActionsOfKinds({ attribute: code }, { attribute: code }))
-      .min(1)
       .max(MAX_RULE_ACTIONS)
       .optional()
       .describe(
         'As on a rule, with `locales`, `channels` and `mode`. Left out in older documents, which ' +
           'have `target` and `action`'
       ),
+    check: z
+      .object({
+        requirement: modelRuleFilterSchema,
+        severity: z.enum(ruleSeverities),
+        message: z.string().min(1).max(MAX_CHECK_MESSAGE)
+      })
+      .optional()
+      .describe('For a check, which has no actions; left out for a rule that writes'),
     target: z
       .object({
         attribute: code,
@@ -415,9 +429,13 @@ export const modelDocumentSchema = z.object({
   quality_criteria: section(modelSectionSchemas.quality_criteria),
   ignored_words: section(modelSectionSchemas.ignored_words),
   rules: section(
-    modelSectionSchemas.rules.refine(hasWholeActions, {
-      message: 'Give locales, channels, mode and actions'
-    })
+    modelSectionSchemas.rules
+      .refine(hasWholeActions, {
+        message: 'Give locales, channels, mode and actions'
+      })
+      .refine(checksOrActs, {
+        message: 'A check needs locales and the channels it is for, and has no actions'
+      })
   ),
   import_sources: section(modelSectionSchemas.import_sources),
   roles: section(modelSectionSchemas.roles)

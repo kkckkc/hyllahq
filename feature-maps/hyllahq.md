@@ -292,7 +292,17 @@
       are marked with the rule, and rules are copied between workspaces with the data model. A rule is for the
       languages and channels chosen before its conditions and runs once for each combination: its conditions, what
       it reads and what it writes all use that language and channel. A new rule starts with all there are. A copy
-      reads the same language and channel as it writes, or one fixed one, such as English into Swedish.
+      reads the same language and channel as it writes, or one fixed one, such as English into Swedish. A rule can also
+      check values instead of writing them (see hh.model.rules.checks).
+      - @id:hh.model.rules.checks
+        A rule can be a check: which records it is about, what must hold of their families and values, and a message,
+        such as that outdoor jackets need a water resistance of at least 10,000 mm. It is for chosen channels and is
+        judged on the values each of them is sent, with inherited values and fallback languages. A record that fails
+        gets the message on the record and in its readiness for those channels, with links to the value and the rule,
+        until the value is corrected or the check is paused or deleted. A check warns or blocks; one that blocks keeps
+        the record out of releases and channel exports and has deliveries reject it, while price and stock updates still
+        go out. A check never changes a value. An activated rule cannot change between writing and checking. Users are
+        not told of a check on values they cannot read.
       - @id:hh.model.rules.status
         A rule is a draft, active or paused. A draft can be saved unfinished and never writes. Pausing a rule stops it
         and keeps the values it wrote, while its open proposals are withdrawn; resuming it brings records in line
@@ -351,7 +361,9 @@
         of each and those where nothing changes. It then counts for all records but archived ones how many match, how
         many values would be set or removed, and how many are skipped by reason and source, with progress; the count
         can be stopped. One record can be chosen to try, and when it does not match, the conditions that fail are
-        listed. When no record matches, it says in which languages and channels the conditions were read. Users only
+        listed. When no record matches, it says in which languages and channels the conditions were read. Of a check it
+        shows records that fail, where and why, and counts how many match, how many fail and how many of those a
+        delivery target already holds. Users only
         see records, values and counts they can read, and are told when something is left out.
         Nothing is saved.
 
@@ -1386,7 +1398,8 @@
     - @id:hh.integration.delivery-validation
       Administrators can set rules on a delivery target for required fields, value types, maximum text length and
       allowed values. Manual and scheduled deliveries and release sends check the shaped export and hold back records
-      that fail a rule. If all records fail, the delivery fails without sending a file. Authorized users can see the
+      that fail a rule, or a check that blocks the channel (see hh.model.rules.checks), whose message is the reason. If
+      all records fail, the delivery fails without sending a file. Authorized users can see the
       count and a report of rejected records with each field and reason in delivery history.
 
     - @id:hh.integration.price-stock-updates
@@ -1477,7 +1490,7 @@
     - @id:hh.integration.channel-readiness
       A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every
       record the channel is sent at its syndication level: required values that are missing (a value a fallback locale
-      supplies only warns), a required category that is missing, values that break a rule, missing alt text, asset rules that are not met, required
+      supplies only warns), a required category that is missing, values that break a rule, checks that fail (see hh.model.rules.checks), missing alt text, asset rules that are not met, required
       images, videos and documents that are missing or expired, components of a bundle or kit (a relation of an acyclic type) that are
       archived, and rejections the channel reported. The archive dialog warns about the bundles and kits that hold the
       record. Issues shared by several variants are listed once, each links to where it is fixed, and a

@@ -1,10 +1,15 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { authorize } from '@hyllahq/api-types/permissions';
-import { ruleActionsOf, toOldRuleActions } from '@hyllahq/api-types/ruleActionConversion';
+import {
+  noActions,
+  ruleActionsOf,
+  toOldRuleActions
+} from '@hyllahq/api-types/ruleActionConversion';
 import { fromOldRule, toOldRule } from '@hyllahq/api-types/ruleFilterConversion';
 import {
   type Rule,
   type RuleDraft,
+  type RuleFilter,
   type RuleInput,
   RULES_APPLY_JOB_TYPE,
   rulesContract
@@ -16,12 +21,14 @@ import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
+import { markReadinessStale } from '../readiness/markStale';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { parseForAttribute } from '../values/valueService';
 import type { RuleDb, RuleDefinition, StoredRuleDb } from './db/rulesDatabase';
 import { applyRulePayloadSchema } from './applyRulePayload';
 import { finishedPartOf } from './ruleDrafts';
+import { checkTotals, previewCheck } from './ruleCheckPreview';
 import { previewRule } from './rulePreview';
 import { ruleActivity, ruleRunErrors } from './ruleRuns';
 import { ruleTotals } from './ruleTotals';
@@ -59,6 +66,7 @@ const toApi = (
   updated_by: (rule.updated_by !== null && editors.get(rule.updated_by)) || null,
   draft: rule.draft,
   ...rule.definition,
+  check: rule.definition.check ?? null,
   // Left out when it cannot say the same
   ...toOldRule(rule.definition.record_filter),
   ...toOldRuleActions(rule.definition),
@@ -79,14 +87,22 @@ const oneToApi = async (db: DatabaseAdapter, rule: RuleDb) =>
 const statusOf = ({ status, enabled }: RuleInput) => status ?? (enabled ? 'active' : 'paused');
 
 const definitionOf = (
-  { record_filter, family_ids = [], conditions, output, ...rule }: RuleInput,
+  { record_filter, family_ids = [], conditions, output, check, ...rule }: RuleInput,
   current?: RuleDefinition
-): RuleDefinition => ({
-  record_filter: record_filter ?? fromOldRule({ family_ids, conditions }),
-  ...ruleActionsOf(rule),
-  // A client from before rules could propose does not make one write by leaving it out
-  output: output ?? current?.output ?? 'write'
-});
+): RuleDefinition => {
+  const filter = record_filter ?? fromOldRule({ family_ids, conditions });
+  if (check) {
+    // Both are given with a check, or it is refused
+    const { locales = [], channels = [] } = rule;
+    return { record_filter: filter, ...noActions({ locales, channels }), output: 'write', check };
+  }
+  return {
+    record_filter: filter,
+    ...ruleActionsOf(rule),
+    // A client from before rules could propose does not make one write by leaving it out
+    output: output ?? current?.output ?? 'write'
+  };
+};
 
 /**
  * Refuses anyone who does not manage the workspace when one of the rules, as it is saved or as it
@@ -100,6 +116,15 @@ const requireOverwrite = ({ event }: Context, ...definitions: (RuleDefinition | 
   ) {
     throw new ORPCError('FORBIDDEN', {
       message: 'Only administrators can change a rule that overwrites everything'
+    });
+  }
+};
+
+/** Refuses to turn a rule that has written values into a check, which would leave them behind. */
+const requireSameSort = (before: RuleDefinition, after: RuleDefinition) => {
+  if ((before.check === undefined) !== (after.check === undefined)) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'A rule that has been activated cannot change between writing and checking values'
     });
   }
 };
@@ -133,25 +158,27 @@ const checked = async (db: DatabaseAdapter, rule: RuleDb, previous?: RuleDb) => 
 
 /** The rule with the values in it as their attributes store them. Give it a rule without problems. */
 const withParsedValues = async (db: DatabaseAdapter, rule: RuleDb): Promise<RuleDb> => {
-  const { actions, record_filter } = rule.definition;
+  const { actions, record_filter, check } = rule.definition;
   const parsed = async (attributeId: string, value: unknown) => {
     const attribute = (await db.attributes.getAttribute(rule.workspace_id, attributeId))!;
     return parseForAttribute(db, rule.workspace_id, attribute, value);
   };
+  const parsedFilter = async (filter: RuleFilter): Promise<RuleFilter> => ({
+    ...filter,
+    conditions: await Promise.all(
+      filter.conditions.map(async condition =>
+        condition.op === 'equals' || condition.op === 'not_equals'
+          ? { ...condition, value: await parsed(condition.attribute_id, condition.value) }
+          : condition
+      )
+    )
+  });
   return {
     ...rule,
     definition: {
       ...rule.definition,
-      record_filter: {
-        ...record_filter,
-        conditions: await Promise.all(
-          record_filter.conditions.map(async condition =>
-            condition.op === 'equals' || condition.op === 'not_equals'
-              ? { ...condition, value: await parsed(condition.attribute_id, condition.value) }
-              : condition
-          )
-        )
-      },
+      record_filter: await parsedFilter(record_filter),
+      ...(check && { check: { ...check, requirement: await parsedFilter(check.requirement) } }),
       actions: await Promise.all(
         actions.map(async action =>
           action.kind === 'default'
@@ -177,9 +204,11 @@ const logged = (rule: RuleDb & { last_run?: unknown }) => {
   return snapshot(rest);
 };
 
+const isCheck = (rule: RuleDb | undefined) => rule?.definition.check !== undefined;
+
 /**
  * Records the change and queues the job that brings the records in line with it. A rule that is
- * paused keeps its values unless `removeValues`.
+ * paused keeps its values unless `removeValues`. A check only has readiness worked out again.
  */
 const save = (
   context: Context,
@@ -210,7 +239,12 @@ const save = (
         new: after && logged(after)
       }
     ]);
-    if (after?.status === 'active') {
+    if (isCheck(before) || isCheck(after)) {
+      // It holds no values. Records are judged again, also those it is no longer about
+      if (before?.status === 'active' || after?.status === 'active') {
+        await markReadinessStale(tx, workspaceId);
+      }
+    } else if (after?.status === 'active') {
       const run = await enqueueApply(context, tx, after, false);
       await tx.rules.startRun(workspaceId, after.code, run.id, run.created_at);
     } else if (!after) {
@@ -305,6 +339,7 @@ const ruleToTry = async (
   }
   const definition = definitionOf(input.rule, existing?.definition);
   requireOverwrite(context, existing?.definition, definition);
+  if (existing && existing.status !== 'draft') requireSameSort(existing.definition, definition);
   const now = new Date();
   // A code that is taken is refused when the rule is saved; the preview tries it under another
   const taken = (await db.rules.listRules(input.workspace)).some(
@@ -404,6 +439,9 @@ export const rulesRouter = base.router({
     removeValues: base.rules.removeValues.handler(async ({ input, context }) => {
       const current = await currentRule(context, input);
       requireOverwrite(context, current.definition);
+      if (isCheck(current)) {
+        throw new ORPCError('BAD_REQUEST', { message: 'A check writes no values' });
+      }
       if (current.status !== 'paused') {
         throw new ORPCError('CONFLICT', {
           message: 'Pause the rule before its values are removed'
@@ -433,7 +471,9 @@ export const rulesRouter = base.router({
         return { problem, action_problems, truncated: false, restricted: false, records: [] };
       }
       const access = context.event.context.access!;
-      const tried = await previewRule(context.db, access, rule, existing, input.entity_ids);
+      const tried = rule.definition.check
+        ? await previewCheck(context.db, access, rule, input.entity_ids)
+        : await previewRule(context.db, access, rule, existing, input.entity_ids);
       return { problem, action_problems, ...tried };
     }),
 
@@ -451,11 +491,15 @@ export const rulesRouter = base.router({
           set: 0,
           removed: 0,
           errors: 0,
+          failing: 0,
+          failing_live: 0,
           skipped: []
         };
       }
       const access = context.event.context.access!;
-      const totals = await ruleTotals(context.db, access, rule, existing, input.after);
+      const totals = rule.definition.check
+        ? await checkTotals(context.db, access, rule, input.after)
+        : await ruleTotals(context.db, access, rule, existing, input.after);
       return { problem, action_problems, ...totals };
     }),
 
@@ -464,6 +508,7 @@ export const rulesRouter = base.router({
       const current = await currentRule(context, input);
       const definition = definitionOf(input.rule, current.definition);
       requireOverwrite(context, current.definition, definition);
+      if (current.status !== 'draft') requireSameSort(current.definition, definition);
       const rule = await checked(
         db,
         changedRule(context, current, {

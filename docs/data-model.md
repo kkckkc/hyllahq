@@ -553,6 +553,17 @@ same records, unless their conditions exclude each other, and cycles.
   by not asking again. Values that depend on something the user cannot read are left out and reported as
   `restricted`. Archived records are not counted, though saving updates them, and two records in different
   transactions that would get the same value of a unique attribute both count as set.
+- **Checks.** A rule whose definition has a `check` (a `requirement`, a `severity` and a `message`) writes nothing: it
+  has no actions, so it has no units, and saving it marks readiness stale instead of queueing `rules.apply`
+  (`ruleChecks.ts`). What fails is not stored but judged when it is asked for: in readiness, the validation of a
+  record, and the shaping of an export (`failed_checks`), where a blocking check has deliveries reject the record and
+  releases leave it out. The fast path drops the mark, so updates of price and stock still go out. Unlike a rule
+  that writes, a check reads what the channel is sent, with fallback locales, on the records it is sent at its
+  syndication level. `channels` is always a list of them, and `locales` is `['*']` exactly when nothing it reads is
+  localizable. A check that names an attribute or family that is gone is not judged, and its `problem` says why.
+  Blocking goes by all values; a user who cannot read all that a check reads is not told that it fails. An activated
+  rule does not change between writing and checking, as its values would be left behind. Its preview is read-only
+  (`ruleCheckPreview.ts`), and counts a record as live when a delivery target of a channel it fails for has it listed.
 - **Permissions.** Rules write as the system, whatever the editor who triggered them may see.
 
 ## Variants (#4)

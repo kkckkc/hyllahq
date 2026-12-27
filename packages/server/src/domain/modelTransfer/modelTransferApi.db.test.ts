@@ -541,6 +541,49 @@ describe('copying the model between workspaces', () => {
     expect((await exportOf('target')).entity_types).toMatchObject([{ can_be_categorized: false }]);
   });
 
+  it('carries checks, which take the place of a rule that writes under the same code', async () => {
+    const { type, family, colour } = await buildModel('default');
+    const red = { field: 'attribute', attribute_id: colour.id, op: 'equals', value: 'red' };
+    await post('default', '/rules', {
+      code: 'red_only',
+      entity_type_id: type.id,
+      rule: {
+        name: 'Red only',
+        status: 'active',
+        record_filter: { match: 'all', conditions: [] },
+        locales: ['*'],
+        channels: ['shop'],
+        check: {
+          requirement: {
+            match: 'any',
+            conditions: [red, { field: 'family', op: 'none_of', values: [family.id] }]
+          },
+          severity: 'warning',
+          message: 'Only red'
+        }
+      }
+    });
+    const document = await exportOf('default');
+    const check = document.rules!.find(rule => rule.code === 'red_only')!;
+    expect(check).toMatchObject({
+      actions: [],
+      check: {
+        severity: 'warning',
+        message: 'Only red',
+        requirement: { match: 'any', conditions: [{ attribute: 'colour' }, { field: 'family' }] }
+      }
+    });
+    expect((await apply('target', document)).applied).toBe(true);
+    const checkInTarget = async (code: string) =>
+      (await exportOf('target')).rules!.find(rule => rule.code === code);
+    expect(await checkInTarget('red_only')).toEqual(check);
+
+    const others = document.rules!.filter(rule => rule.code !== 'swedish_name');
+    document.rules = [...others, { ...check, code: 'swedish_name' }];
+    expect((await apply('target', document)).applied).toBe(true);
+    expect(await checkInTarget('swedish_name')).toMatchObject({ check: { message: 'Only red' } });
+  });
+
   it('carries whether a rule proposes, which a document from before that leaves alone', async () => {
     await buildModel('default');
     const document = await exportOf('default');
