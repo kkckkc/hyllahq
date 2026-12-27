@@ -1,17 +1,10 @@
-import {
-  applicableMapping,
-  NON_TEMPLATE_TYPES,
-  overridesFor
-} from '@hyllahq/api-types/channelMappings';
+import { applicableMapping, overridesFor } from '@hyllahq/api-types/channelMappings';
 import type { ChannelAttributeMapping, ChannelTemplate } from '@hyllahq/api-types/channelsContract';
-import {
-  parseTemplate,
-  placeholdersOf,
-  TemplateError,
-  type TemplateProblem
-} from '@hyllahq/api-types/channelTemplate';
 import type { PassportAccessLevel } from '@hyllahq/api-types/passportAccess';
+import { TEMPLATE_LIMIT_MAX } from '@hyllahq/api-types/templateLimit';
 import { t } from '../i18n/i18n';
+import { type LimitDraft, limitDraft, limitOf } from '../lib/templateLimitDraft';
+import { templateProblem } from '../lib/templateProblem';
 
 /** The variant level typed into the form: blank is the root, otherwise a whole number from 0. */
 export const parseSyndicationLevel = (text: string) => {
@@ -89,9 +82,11 @@ export type TemplateDraft = {
   target_field: string;
   /** The template of each locale, the default under `''` */
   texts: Record<string, string>;
+  /** The most the field can hold, in every locale */
+  limit: LimitDraft;
 };
 
-export type DraftAttribute = { id: string; code: string; type: string };
+export type DraftAttribute = { id: string; code: string; type: string; config?: unknown };
 
 export const emptyMapping = (): MappingDraft => ({
   attribute_id: '',
@@ -120,7 +115,8 @@ export const mappingDraft = (mapping: ChannelAttributeMapping): MappingDraft => 
 
 export const templateDraft = (template: ChannelTemplate): TemplateDraft => ({
   target_field: template.target_field,
-  texts: { ...template.locale_templates, [DEFAULT]: template.template }
+  texts: { ...template.locale_templates, [DEFAULT]: template.template },
+  limit: limitDraft(template.limit)
 });
 
 /** The entries with both sides filled in, as a value map. */
@@ -176,35 +172,11 @@ export const cleanTemplates = (rows: readonly TemplateDraft[], locales: Readonly
       locale_templates: overridesFor(
         overridesOf(row.texts, text => text.trim() !== ''),
         locales
-      )
+      ),
+      // One that is not a length is a problem of its own
+      ...limitOf(row.limit)
     }))
     .filter(row => row.target_field !== '' && row.template.trim() !== '');
-
-const TEMPLATE_PROBLEMS: Record<TemplateProblem, () => string> = {
-  unclosed_brace: () => t('channels.unclosedBrace'),
-  stray_brace: () => t('channels.strayBrace'),
-  bad_placeholder: () => t('channels.badPlaceholder'),
-  unclosed_bracket: () => t('channels.unclosedBracket'),
-  stray_bracket: () => t('channels.strayBracket'),
-  nested_bracket: () => t('channels.nestedBracket')
-};
-
-/** Explains what is wrong with a template text, or null. */
-export const templateProblem = (text: string, attributes: readonly DraftAttribute[]) => {
-  try {
-    for (const code of placeholdersOf(parseTemplate(text))) {
-      const attribute = attributes.find(candidate => candidate.code === code);
-      if (attribute === undefined) return t('channels.unknownPlaceholder', { code });
-      if (NON_TEMPLATE_TYPES.includes(attribute.type)) {
-        return t('channels.noTextForPlaceholder', { code });
-      }
-    }
-    return null;
-  } catch (error) {
-    if (error instanceof TemplateError) return TEMPLATE_PROBLEMS[error.problem]();
-    throw error;
-  }
-};
 
 const hasSettings = (row: MappingDraft) =>
   row.unit !== '' || Object.values(row.maps).some(entries => Object.keys(toMap(entries)).length);
@@ -247,7 +219,7 @@ export const mappingProblem = (
     }
   }
 
-  for (const { target_field, texts } of templates) {
+  for (const { target_field, texts, limit } of templates) {
     const field = target_field.trim();
     const filled = Object.values(texts).filter(text => text.trim() !== '');
     if (field === '' && filled.length === 0) continue;
@@ -257,7 +229,11 @@ export const mappingProblem = (
     if (taken(field)) return t('channels.fieldNameTwice', { field });
     for (const text of filled) {
       const problem = templateProblem(text, attributes);
-      if (problem !== null) return problem;
+      if (problem !== null) return t('templates.inField', { field, problem });
+    }
+    if (limitOf(limit) === null) {
+      const problem = t('templates.limitInvalid', { max: TEMPLATE_LIMIT_MAX });
+      return t('templates.inField', { field, problem });
     }
   }
   return null;

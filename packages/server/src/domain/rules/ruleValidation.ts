@@ -1,8 +1,7 @@
 import { mayWrite } from '@hyllahq/api-types/attributeOwnership';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
-import { NON_TEMPLATE_TYPES } from '@hyllahq/api-types/channelMappings';
-import { parseTemplate, placeholdersOf, TemplateError } from '@hyllahq/api-types/channelTemplate';
+import { parseTemplate, referencesOf, TemplateError } from '@hyllahq/api-types/channelTemplate';
 import { isUnitInFamily, type MeasurementFamily } from '@hyllahq/api-types/measurementUnits';
 import {
   FormulaError,
@@ -11,6 +10,7 @@ import {
   parseFormula
 } from '@hyllahq/api-types/ruleFormula';
 import { type RuleAction, ruleTestsOf } from '@hyllahq/api-types/rulesContract';
+import { referenceMessage, referenceProblem } from '@hyllahq/api-types/templateInputs';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { listRules } from '../../plugins/extensions';
@@ -174,19 +174,19 @@ const actionProblem = async (
   if (action.kind === 'calculate') return formulaProblem(action, target, attributes);
 
   if (!TEMPLATE_TARGETS.includes(target.type)) return 'A template can only write text';
-  let codes: string[];
+  let references: ReturnType<typeof referencesOf>;
   try {
-    codes = placeholdersOf(parseTemplate(action.template));
+    references = referencesOf(parseTemplate(action.template));
   } catch (error) {
     if (!(error instanceof TemplateError)) throw error;
     return error.message;
   }
-  for (const code of codes) {
+  for (const { ref, joined } of references) {
+    const { code } = ref;
     const input = attributes.find(attribute => attribute.code === code && !attribute.archived);
     if (!input) return `Attribute '${code}' not found`;
-    if (NON_TEMPLATE_TYPES.includes(input.type)) {
-      return `Attribute '${code}' cannot be used in a template`;
-    }
+    const unreadable = referenceProblem(ref, input, joined);
+    if (unreadable !== null) return referenceMessage(unreadable, ref);
     const problem = inputScopeProblem(input, target);
     if (problem !== null) return problem;
   }

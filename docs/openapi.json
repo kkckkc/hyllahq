@@ -64267,7 +64267,7 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 2000,
-                              "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                              "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
                             },
                             "locale_templates": {
                               "type": "object",
@@ -64282,6 +64282,29 @@
                               },
                               "default": {},
                               "description": "Templates for a locale and the locales that fall back to it"
+                            },
+                            "limit": {
+                              "type": "object",
+                              "properties": {
+                                "max": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "unit": {
+                                  "enum": [
+                                    "characters",
+                                    "bytes"
+                                  ],
+                                  "type": "string",
+                                  "description": "`bytes` counts the text as UTF-8"
+                                }
+                              },
+                              "required": [
+                                "max",
+                                "unit"
+                              ],
+                              "description": "The most the field can hold, in every locale; a longer text is cut after a whole word"
                             }
                           },
                           "required": [
@@ -64638,7 +64661,7 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 2000,
-                          "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                          "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
                         },
                         "locale_templates": {
                           "type": "object",
@@ -64653,6 +64676,29 @@
                           },
                           "default": {},
                           "description": "Templates for a locale and the locales that fall back to it"
+                        },
+                        "limit": {
+                          "type": "object",
+                          "properties": {
+                            "max": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100000
+                            },
+                            "unit": {
+                              "enum": [
+                                "characters",
+                                "bytes"
+                              ],
+                              "type": "string",
+                              "description": "`bytes` counts the text as UTF-8"
+                            }
+                          },
+                          "required": [
+                            "max",
+                            "unit"
+                          ],
+                          "description": "The most the field can hold, in every locale; a longer text is cut after a whole word"
                         }
                       },
                       "required": [
@@ -64981,7 +65027,7 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 2000,
-                            "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                            "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
                           },
                           "locale_templates": {
                             "type": "object",
@@ -64996,6 +65042,29 @@
                             },
                             "default": {},
                             "description": "Templates for a locale and the locales that fall back to it"
+                          },
+                          "limit": {
+                            "type": "object",
+                            "properties": {
+                              "max": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100000
+                              },
+                              "unit": {
+                                "enum": [
+                                  "characters",
+                                  "bytes"
+                                ],
+                                "type": "string",
+                                "description": "`bytes` counts the text as UTF-8"
+                              }
+                            },
+                            "required": [
+                              "max",
+                              "unit"
+                            ],
+                            "description": "The most the field can hold, in every locale; a longer text is cut after a whole word"
                           }
                         },
                         "required": [
@@ -65349,7 +65418,7 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 2000,
-                          "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                          "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
                         },
                         "locale_templates": {
                           "type": "object",
@@ -65364,6 +65433,29 @@
                           },
                           "default": {},
                           "description": "Templates for a locale and the locales that fall back to it"
+                        },
+                        "limit": {
+                          "type": "object",
+                          "properties": {
+                            "max": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100000
+                            },
+                            "unit": {
+                              "enum": [
+                                "characters",
+                                "bytes"
+                              ],
+                              "type": "string",
+                              "description": "`bytes` counts the text as UTF-8"
+                            }
+                          },
+                          "required": [
+                            "max",
+                            "unit"
+                          ],
+                          "description": "The most the field can hold, in every locale; a longer text is cut after a whole word"
                         }
                       },
                       "required": [
@@ -65686,7 +65778,7 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 2000,
-                            "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                            "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
                           },
                           "locale_templates": {
                             "type": "object",
@@ -65701,6 +65793,29 @@
                             },
                             "default": {},
                             "description": "Templates for a locale and the locales that fall back to it"
+                          },
+                          "limit": {
+                            "type": "object",
+                            "properties": {
+                              "max": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100000
+                              },
+                              "unit": {
+                                "enum": [
+                                  "characters",
+                                  "bytes"
+                                ],
+                                "type": "string",
+                                "description": "`bytes` counts the text as UTF-8"
+                              }
+                            },
+                            "required": [
+                              "max",
+                              "unit"
+                            ],
+                            "description": "The most the field can hold, in every locale; a longer text is cut after a whole word"
                           }
                         },
                         "required": [
@@ -97559,7 +97674,30 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 2000,
-                                  "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                  "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                                },
+                                "limit": {
+                                  "type": "object",
+                                  "properties": {
+                                    "max": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    },
+                                    "unit": {
+                                      "enum": [
+                                        "characters",
+                                        "bytes"
+                                      ],
+                                      "type": "string",
+                                      "description": "`bytes` counts the text as UTF-8"
+                                    }
+                                  },
+                                  "required": [
+                                    "max",
+                                    "unit"
+                                  ],
+                                  "description": "The most the finished text can hold. A longer one is cut after a whole word"
                                 },
                                 "attribute_id": {
                                   "type": "string",
@@ -97804,7 +97942,30 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 2000,
-                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                              },
+                              "limit": {
+                                "type": "object",
+                                "properties": {
+                                  "max": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  },
+                                  "unit": {
+                                    "enum": [
+                                      "characters",
+                                      "bytes"
+                                    ],
+                                    "type": "string",
+                                    "description": "`bytes` counts the text as UTF-8"
+                                  }
+                                },
+                                "required": [
+                                  "max",
+                                  "unit"
+                                ],
+                                "description": "The most the finished text can hold. A longer one is cut after a whole word"
                               },
                               "mode": {
                                 "enum": [
@@ -98552,7 +98713,30 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 2000,
-                                  "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                  "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                                },
+                                "limit": {
+                                  "type": "object",
+                                  "properties": {
+                                    "max": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    },
+                                    "unit": {
+                                      "enum": [
+                                        "characters",
+                                        "bytes"
+                                      ],
+                                      "type": "string",
+                                      "description": "`bytes` counts the text as UTF-8"
+                                    }
+                                  },
+                                  "required": [
+                                    "max",
+                                    "unit"
+                                  ],
+                                  "description": "The most the finished text can hold. A longer one is cut after a whole word"
                                 },
                                 "attribute_id": {
                                   "type": "string",
@@ -98773,7 +98957,30 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 2000,
-                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                              },
+                              "limit": {
+                                "type": "object",
+                                "properties": {
+                                  "max": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  },
+                                  "unit": {
+                                    "enum": [
+                                      "characters",
+                                      "bytes"
+                                    ],
+                                    "type": "string",
+                                    "description": "`bytes` counts the text as UTF-8"
+                                  }
+                                },
+                                "required": [
+                                  "max",
+                                  "unit"
+                                ],
+                                "description": "The most the finished text can hold. A longer one is cut after a whole word"
                               },
                               "mode": {
                                 "enum": [
@@ -99228,7 +99435,30 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 2000,
-                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                              },
+                              "limit": {
+                                "type": "object",
+                                "properties": {
+                                  "max": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  },
+                                  "unit": {
+                                    "enum": [
+                                      "characters",
+                                      "bytes"
+                                    ],
+                                    "type": "string",
+                                    "description": "`bytes` counts the text as UTF-8"
+                                  }
+                                },
+                                "required": [
+                                  "max",
+                                  "unit"
+                                ],
+                                "description": "The most the finished text can hold. A longer one is cut after a whole word"
                               },
                               "attribute_id": {
                                 "type": "string",
@@ -99473,7 +99703,30 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 2000,
-                              "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                              "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                            },
+                            "limit": {
+                              "type": "object",
+                              "properties": {
+                                "max": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "unit": {
+                                  "enum": [
+                                    "characters",
+                                    "bytes"
+                                  ],
+                                  "type": "string",
+                                  "description": "`bytes` counts the text as UTF-8"
+                                }
+                              },
+                              "required": [
+                                "max",
+                                "unit"
+                              ],
+                              "description": "The most the finished text can hold. A longer one is cut after a whole word"
                             },
                             "mode": {
                               "enum": [
@@ -100217,7 +100470,30 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 2000,
-                                  "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                  "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                                },
+                                "limit": {
+                                  "type": "object",
+                                  "properties": {
+                                    "max": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    },
+                                    "unit": {
+                                      "enum": [
+                                        "characters",
+                                        "bytes"
+                                      ],
+                                      "type": "string",
+                                      "description": "`bytes` counts the text as UTF-8"
+                                    }
+                                  },
+                                  "required": [
+                                    "max",
+                                    "unit"
+                                  ],
+                                  "description": "The most the finished text can hold. A longer one is cut after a whole word"
                                 },
                                 "attribute_id": {
                                   "type": "string",
@@ -100438,7 +100714,30 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 2000,
-                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                              },
+                              "limit": {
+                                "type": "object",
+                                "properties": {
+                                  "max": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  },
+                                  "unit": {
+                                    "enum": [
+                                      "characters",
+                                      "bytes"
+                                    ],
+                                    "type": "string",
+                                    "description": "`bytes` counts the text as UTF-8"
+                                  }
+                                },
+                                "required": [
+                                  "max",
+                                  "unit"
+                                ],
+                                "description": "The most the finished text can hold. A longer one is cut after a whole word"
                               },
                               "mode": {
                                 "enum": [
@@ -101340,7 +101639,30 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 2000,
-                                  "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                  "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                                },
+                                "limit": {
+                                  "type": "object",
+                                  "properties": {
+                                    "max": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    },
+                                    "unit": {
+                                      "enum": [
+                                        "characters",
+                                        "bytes"
+                                      ],
+                                      "type": "string",
+                                      "description": "`bytes` counts the text as UTF-8"
+                                    }
+                                  },
+                                  "required": [
+                                    "max",
+                                    "unit"
+                                  ],
+                                  "description": "The most the finished text can hold. A longer one is cut after a whole word"
                                 },
                                 "attribute_id": {
                                   "type": "string",
@@ -101561,7 +101883,30 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 2000,
-                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                              },
+                              "limit": {
+                                "type": "object",
+                                "properties": {
+                                  "max": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  },
+                                  "unit": {
+                                    "enum": [
+                                      "characters",
+                                      "bytes"
+                                    ],
+                                    "type": "string",
+                                    "description": "`bytes` counts the text as UTF-8"
+                                  }
+                                },
+                                "required": [
+                                  "max",
+                                  "unit"
+                                ],
+                                "description": "The most the finished text can hold. A longer one is cut after a whole word"
                               },
                               "mode": {
                                 "enum": [
@@ -102014,7 +102359,30 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 2000,
-                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                                "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                              },
+                              "limit": {
+                                "type": "object",
+                                "properties": {
+                                  "max": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  },
+                                  "unit": {
+                                    "enum": [
+                                      "characters",
+                                      "bytes"
+                                    ],
+                                    "type": "string",
+                                    "description": "`bytes` counts the text as UTF-8"
+                                  }
+                                },
+                                "required": [
+                                  "max",
+                                  "unit"
+                                ],
+                                "description": "The most the finished text can hold. A longer one is cut after a whole word"
                               },
                               "attribute_id": {
                                 "type": "string",
@@ -102259,7 +102627,30 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 2000,
-                              "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                              "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                            },
+                            "limit": {
+                              "type": "object",
+                              "properties": {
+                                "max": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "unit": {
+                                  "enum": [
+                                    "characters",
+                                    "bytes"
+                                  ],
+                                  "type": "string",
+                                  "description": "`bytes` counts the text as UTF-8"
+                                }
+                              },
+                              "required": [
+                                "max",
+                                "unit"
+                              ],
+                              "description": "The most the finished text can hold. A longer one is cut after a whole word"
                             },
                             "mode": {
                               "enum": [
@@ -145575,7 +145966,7 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 2000,
-                                  "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                                  "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
                                 },
                                 "locale_templates": {
                                   "type": "object",
@@ -145590,6 +145981,29 @@
                                   },
                                   "default": {},
                                   "description": "Templates for a locale and the locales that fall back to it"
+                                },
+                                "limit": {
+                                  "type": "object",
+                                  "properties": {
+                                    "max": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    },
+                                    "unit": {
+                                      "enum": [
+                                        "characters",
+                                        "bytes"
+                                      ],
+                                      "type": "string",
+                                      "description": "`bytes` counts the text as UTF-8"
+                                    }
+                                  },
+                                  "required": [
+                                    "max",
+                                    "unit"
+                                  ],
+                                  "description": "The most the field can hold, in every locale; a longer text is cut after a whole word"
                                 }
                               },
                               "required": [
@@ -146583,6 +146997,29 @@
                                     "template": {
                                       "type": "string"
                                     },
+                                    "limit": {
+                                      "type": "object",
+                                      "properties": {
+                                        "max": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 100000
+                                        },
+                                        "unit": {
+                                          "enum": [
+                                            "characters",
+                                            "bytes"
+                                          ],
+                                          "type": "string",
+                                          "description": "`bytes` counts the text as UTF-8"
+                                        }
+                                      },
+                                      "required": [
+                                        "max",
+                                        "unit"
+                                      ],
+                                      "description": "The most the finished text can hold. A longer one is cut after a whole word"
+                                    },
                                     "attribute": {
                                       "type": "string",
                                       "minLength": 1,
@@ -146715,6 +147152,29 @@
                                   },
                                   "template": {
                                     "type": "string"
+                                  },
+                                  "limit": {
+                                    "type": "object",
+                                    "properties": {
+                                      "max": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 100000
+                                      },
+                                      "unit": {
+                                        "enum": [
+                                          "characters",
+                                          "bytes"
+                                        ],
+                                        "type": "string",
+                                        "description": "`bytes` counts the text as UTF-8"
+                                      }
+                                    },
+                                    "required": [
+                                      "max",
+                                      "unit"
+                                    ],
+                                    "description": "The most the finished text can hold. A longer one is cut after a whole word"
                                   },
                                   "mode": {
                                     "enum": [
@@ -148685,7 +149145,7 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 2000,
-                                    "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                                    "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
                                   },
                                   "locale_templates": {
                                     "type": "object",
@@ -148700,6 +149160,29 @@
                                     },
                                     "default": {},
                                     "description": "Templates for a locale and the locales that fall back to it"
+                                  },
+                                  "limit": {
+                                    "type": "object",
+                                    "properties": {
+                                      "max": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 100000
+                                      },
+                                      "unit": {
+                                        "enum": [
+                                          "characters",
+                                          "bytes"
+                                        ],
+                                        "type": "string",
+                                        "description": "`bytes` counts the text as UTF-8"
+                                      }
+                                    },
+                                    "required": [
+                                      "max",
+                                      "unit"
+                                    ],
+                                    "description": "The most the field can hold, in every locale; a longer text is cut after a whole word"
                                   }
                                 },
                                 "required": [
@@ -149693,6 +150176,29 @@
                                       "template": {
                                         "type": "string"
                                       },
+                                      "limit": {
+                                        "type": "object",
+                                        "properties": {
+                                          "max": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 100000
+                                          },
+                                          "unit": {
+                                            "enum": [
+                                              "characters",
+                                              "bytes"
+                                            ],
+                                            "type": "string",
+                                            "description": "`bytes` counts the text as UTF-8"
+                                          }
+                                        },
+                                        "required": [
+                                          "max",
+                                          "unit"
+                                        ],
+                                        "description": "The most the finished text can hold. A longer one is cut after a whole word"
+                                      },
                                       "attribute": {
                                         "type": "string",
                                         "minLength": 1,
@@ -149825,6 +150331,29 @@
                                     },
                                     "template": {
                                       "type": "string"
+                                    },
+                                    "limit": {
+                                      "type": "object",
+                                      "properties": {
+                                        "max": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 100000
+                                        },
+                                        "unit": {
+                                          "enum": [
+                                            "characters",
+                                            "bytes"
+                                          ],
+                                          "type": "string",
+                                          "description": "`bytes` counts the text as UTF-8"
+                                        }
+                                      },
+                                      "required": [
+                                        "max",
+                                        "unit"
+                                      ],
+                                      "description": "The most the finished text can hold. A longer one is cut after a whole word"
                                     },
                                     "mode": {
                                       "enum": [
@@ -153007,7 +153536,7 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 2000,
-                                    "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                                    "description": "`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, \", \")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
                                   },
                                   "locale_templates": {
                                     "type": "object",
@@ -153022,6 +153551,29 @@
                                     },
                                     "default": {},
                                     "description": "Templates for a locale and the locales that fall back to it"
+                                  },
+                                  "limit": {
+                                    "type": "object",
+                                    "properties": {
+                                      "max": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 100000
+                                      },
+                                      "unit": {
+                                        "enum": [
+                                          "characters",
+                                          "bytes"
+                                        ],
+                                        "type": "string",
+                                        "description": "`bytes` counts the text as UTF-8"
+                                      }
+                                    },
+                                    "required": [
+                                      "max",
+                                      "unit"
+                                    ],
+                                    "description": "The most the field can hold, in every locale; a longer text is cut after a whole word"
                                   }
                                 },
                                 "required": [
@@ -154015,6 +154567,29 @@
                                       "template": {
                                         "type": "string"
                                       },
+                                      "limit": {
+                                        "type": "object",
+                                        "properties": {
+                                          "max": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 100000
+                                          },
+                                          "unit": {
+                                            "enum": [
+                                              "characters",
+                                              "bytes"
+                                            ],
+                                            "type": "string",
+                                            "description": "`bytes` counts the text as UTF-8"
+                                          }
+                                        },
+                                        "required": [
+                                          "max",
+                                          "unit"
+                                        ],
+                                        "description": "The most the finished text can hold. A longer one is cut after a whole word"
+                                      },
                                       "attribute": {
                                         "type": "string",
                                         "minLength": 1,
@@ -154147,6 +154722,29 @@
                                     },
                                     "template": {
                                       "type": "string"
+                                    },
+                                    "limit": {
+                                      "type": "object",
+                                      "properties": {
+                                        "max": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 100000
+                                        },
+                                        "unit": {
+                                          "enum": [
+                                            "characters",
+                                            "bytes"
+                                          ],
+                                          "type": "string",
+                                          "description": "`bytes` counts the text as UTF-8"
+                                        }
+                                      },
+                                      "required": [
+                                        "max",
+                                        "unit"
+                                      ],
+                                      "description": "The most the finished text can hold. A longer one is cut after a whole word"
                                     },
                                     "mode": {
                                       "enum": [

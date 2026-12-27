@@ -46,6 +46,7 @@ import { routes } from './routes';
 import { rules } from './rules';
 import { search } from './search';
 import { settings } from './settings';
+import { templates } from './templates';
 import { transfers } from './transfers';
 import { translations } from './translations';
 import { types } from './types';
@@ -103,6 +104,7 @@ export const sv = {
   rules,
   search,
   settings,
+  templates,
   transfers,
   translations,
   types,

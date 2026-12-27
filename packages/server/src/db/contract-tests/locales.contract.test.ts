@@ -405,6 +405,12 @@ for (const { driver, create, skip } of databases) {
           }
         ],
         templates: [
+          {
+            target_field: 'terms',
+            template: '{brand}',
+            locale_templates: { sv: '{brand}' },
+            limit: { max: 250, unit: 'bytes' as const }
+          },
           { target_field: 'title', template: '{brand}', locale_templates: { sv: 'Av {brand}' } }
         ]
       };

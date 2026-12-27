@@ -496,6 +496,12 @@ same records, unless their conditions exclude each other, and cycles.
   `actions`. They are read in either form, and `convertStoredFilters` rewrites them when the server starts. `equals`
   keeps its meaning, but for a reference to several records, whose order no longer counts. A server from before this
   cannot read the result.
+- **Templates.** Rules and the templated fields of channels share one syntax (`channelTemplate.ts` in
+  `api-types`; see "Channel transformations" in the README). Everything beyond attribute codes is written inside
+  `{ }`, where it used to be refused, so older templates keep their meaning. A rule reads the whole attribute as
+  its input, so a change to any row runs it. Outside `[ ]`, a missing item means that the rule writes nothing. The
+  `limit` is on the action, and in `channel_template.result_limit` for a channel; for rich text it counts the
+  text without markup.
 - **Locales and channels.** A rule names the locales and channels it runs for, one unit for each combination
   that the attribute of an action varies by; an attribute that varies by neither is written once. Conditions and inputs are read there, and so is a copy unless its `from` names a `locale`
   or `channel` of its own. A plain list is stored, so ones added later are not included.

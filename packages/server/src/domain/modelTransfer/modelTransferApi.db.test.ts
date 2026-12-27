@@ -182,7 +182,8 @@ const buildModel = async (workspace: string) => {
       {
         target_field: 'headline',
         template: '{name}[ {colour}]',
-        locale_templates: { 'sv-SE': '{colour} {name}' }
+        locale_templates: { 'sv-SE': '{colour} {name}' },
+        limit: { max: 150, unit: 'bytes' }
       }
     ]
   });
@@ -355,6 +356,45 @@ describe('copying the model between workspaces', () => {
       mode: 'fill_empty',
       actions: [{ kind: 'calculate', attribute: 'price', formula: '10 * 1.25', currency: 'EUR' }]
     });
+  });
+
+  it('carries the template of a rule and the most it can hold', async () => {
+    const { type, group } = await buildModel('default');
+    const terms = await post('default', '/attributes', {
+      code: 'terms',
+      label: 'Search terms',
+      type: 'text',
+      config: {},
+      group_ids: [group.id]
+    });
+    const derive = {
+      kind: 'derive',
+      template: '{join(colour, " ")}',
+      limit: { max: 250, unit: 'bytes' }
+    };
+    await post('default', '/rules', {
+      code: 'terms',
+      entity_type_id: type.id,
+      rule: {
+        name: 'Terms',
+        enabled: true,
+        record_filter: { match: 'all', conditions: [] },
+        locales: ['*'],
+        channels: ['*'],
+        mode: 'keep_in_sync',
+        actions: [{ ...derive, attribute_id: terms.id }]
+      }
+    });
+    const document = await exportOf('default');
+    expect(await apply('target', document)).toMatchObject({ applied: true, problems: [] });
+    const { rules, channels } = await exportOf('target');
+    expect(rules!.find(rule => rule.code === 'terms')).toMatchObject({
+      actions: [{ ...derive, attribute: 'terms' }]
+    });
+    expect(channels!.find(channel => channel.code === 'shop')?.templates).toMatchObject([
+      { target_field: 'headline', limit: { max: 150, unit: 'bytes' } }
+    ]);
+    expect((await preview('target', document)).changes).toEqual([]);
   });
 
   it('carries navigation placements and the category requirement, which older documents keep', async () => {

@@ -296,6 +296,70 @@ describe('copy and derive rules', () => {
     expect(await sources(id, name)).toEqual(['ui@en/', 'ui@sv/']);
   });
 
+  it('builds bullets and search terms from lists, within a length', async () => {
+    const attribute = async (code: string, type: string, config: Body) =>
+      (await json('POST', '/attributes', { code, label: code, type, config, group_ids: [group] }))
+        .id;
+    const optionsOf = (...labels: string[]) => ({
+      options: labels.map(label => ({ code: label.toLowerCase().replace('å', 'a'), label }))
+    });
+    const features = await attribute('features', 'table', {
+      columns: [
+        { code: 'name', label: 'Name', kind: 'text' },
+        { code: 'text', label: 'Text', kind: 'text' }
+      ]
+    });
+    const materials = await attribute('materials', 'multi_select', optionsOf('Cotton', 'Blå'));
+    const uses = await attribute('uses', 'multi_select', optionsOf('Hiking', 'COTTON'));
+
+    const derive = (attribute_id: string, template: string, limit?: Body) => ({
+      kind: 'derive',
+      attribute_id,
+      template,
+      ...(limit && { limit })
+    });
+    const several = (...actions: Body[]) => ({
+      name: 'Listing',
+      enabled: true,
+      record_filter: { match: 'all', conditions: [] },
+      locales: ['*'],
+      channels: ['*'],
+      mode: 'keep_in_sync',
+      actions
+    });
+    const bullet = (row: number) => `{features[${row}].name}: {features[${row}].text}`;
+    await createRule(
+      'listing',
+      several(
+        derive(title, bullet(0), { max: 15, unit: 'characters' }),
+        derive(note, bullet(1)),
+        derive(size, '{join(materials, uses, " ")}', { max: 11, unit: 'bytes' })
+      )
+    );
+    const id = await product({
+      [features]: [{ name: 'Warm', text: 'soft brushed lining' }],
+      [materials]: ['cotton', 'bla'],
+      [uses]: ['cotton', 'hiking']
+    });
+    expect(await shown(id, title)).toEqual({ value: 'Warm: soft', source: 'rule:listing' });
+    // There is no second row yet
+    expect(await shown(id, note)).toBeNull();
+    expect(await shown(id, size)).toEqual({ value: 'Cotton Blå', source: 'rule:listing' });
+
+    await set(id, features, [
+      { name: 'Warm', text: 'yes' },
+      { name: 'Dry', text: 'always' }
+    ]);
+    expect((await shown(id, title))?.value).toBe('Warm: yes');
+    expect((await shown(id, note))?.value).toBe('Dry: always');
+
+    const problemWith = (template: string) => refused('b', several(derive(model, template)));
+    expect(await problemWith('{features}')).toContain('name a row and a column');
+    expect(await problemWith('{features[0].nope}')).toContain("no column 'nope'");
+    expect(await problemWith('{brand[0]}')).toContain('several values');
+    expect(await problemWith('a {join(materials)}')).toContain('at character');
+  });
+
   it('copies into a channel', async () => {
     await createRule(
       'web_copy',

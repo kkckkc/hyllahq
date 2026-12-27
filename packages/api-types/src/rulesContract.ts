@@ -14,6 +14,7 @@ import {
   ruleFormsAgree
 } from './ruleFilterConversion';
 import { hasWholeActions, ruleActionsAgree } from './ruleActionConversion';
+import { templateLimitSchema } from './templateLimit';
 import { scopeSchema } from './valuesContract';
 
 export const RULES_APPLY_JOB_TYPE = 'rules.apply';
@@ -94,7 +95,10 @@ const actionKinds = <Default extends z.ZodRawShape, Other extends z.ZodRawShape>
         .string()
         .min(1)
         .max(2000)
-        .describe('Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty'),
+        .describe(
+          '`{code}` inserts the value of an attribute, `{code[0]}` one option of a multi-select (counted from 0), `{code[0].column}` one cell of a table and `{join(a, b[*].column, ", ")}` several values with a separator between them, without empty ones or duplicates. `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters'
+        ),
+      limit: templateLimitSchema.optional(),
       ...onOther
     }),
     z.object({

@@ -163,7 +163,7 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       row => row as MappingRow
     );
     const templates = this.all(
-      `SELECT channel_code, target_field, template, locale_templates FROM channel_template
+      `SELECT channel_code, target_field, template, locale_templates, result_limit FROM channel_template
        WHERE workspace_id = ? ORDER BY target_field`,
       [workspaceId],
       row => row as TemplateRow
@@ -202,7 +202,7 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       link => link as MappingRow
     );
     const templates = this.all(
-      `SELECT channel_code, target_field, template, locale_templates FROM channel_template
+      `SELECT channel_code, target_field, template, locale_templates, result_limit FROM channel_template
        WHERE workspace_id = ? AND channel_code = ? ORDER BY target_field`,
       [workspaceId, code],
       link => link as TemplateRow
@@ -378,12 +378,19 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       workspaceId,
       code
     ]);
-    for (const { target_field, template, locale_templates } of changes.templates) {
+    for (const { target_field, template, locale_templates, limit } of changes.templates) {
       this.run(
         `INSERT INTO channel_template
-           (workspace_id, channel_code, target_field, template, locale_templates)
-         VALUES (?, ?, ?, ?, ?)`,
-        [workspaceId, code, target_field, template, JSON.stringify(locale_templates)]
+           (workspace_id, channel_code, target_field, template, locale_templates, result_limit)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          workspaceId,
+          code,
+          target_field,
+          template,
+          JSON.stringify(locale_templates),
+          limit ? JSON.stringify(limit) : null
+        ]
       );
     }
   }

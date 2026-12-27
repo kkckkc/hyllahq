@@ -12,6 +12,7 @@ import type { RuleActions } from '@hyllahq/api-types/ruleActionConversion';
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { changeFromDraft, draftFromValue, type ValueDraft } from '../catalog/valueDraft';
 import { conditionOf, type ConditionRow, rowOf, testsFor } from '../criteria/conditionRows';
+import { type LimitDraft, limitDraft, limitOf, NO_LIMIT } from '../lib/templateLimitDraft';
 import type { RuleScopes } from './ruleScopes';
 
 /** A rule as the editor sends it, without the deprecated forms. */
@@ -34,6 +35,8 @@ export type ActionDraft = {
   /** As `fromLocale`, for channels */
   fromChannel: string | null;
   template: string;
+  /** The most the text of the template can hold */
+  limit: LimitDraft;
   formula: string;
   /** What a calculation writes a price in */
   currency: string;
@@ -63,6 +66,7 @@ export const emptyAction: ActionDraft = {
   fromLocale: null,
   fromChannel: null,
   template: '',
+  limit: NO_LIMIT,
   formula: '',
   currency: '',
   problem: null
@@ -167,7 +171,9 @@ const actionDraftOf = (
     const attribute = attributes.find(candidate => candidate.id === action.attribute_id);
     return { ...draft, value: attribute ? draftFromValue(attribute, action.value) : null };
   }
-  if (action.kind === 'derive') return { ...draft, template: action.template };
+  if (action.kind === 'derive') {
+    return { ...draft, template: action.template, limit: limitDraft(action.limit) };
+  }
   if (action.kind === 'calculate') {
     return { ...draft, formula: action.formula, currency: action.currency ?? '' };
   }
@@ -224,9 +230,10 @@ const actionOf = (draft: ActionDraft, attributes: readonly Attribute[]): RuleAct
     return change.action === 'set' ? { kind: 'default', attribute_id, value: change.value } : null;
   }
   if (draft.kind === 'derive') {
-    return draft.template.trim() === ''
+    const limit = limitOf(draft.limit);
+    return draft.template.trim() === '' || limit === null
       ? null
-      : { kind: 'derive', attribute_id, template: draft.template };
+      : { kind: 'derive', attribute_id, template: draft.template, ...limit };
   }
   if (draft.kind === 'calculate') {
     const formula = draft.formula.trim();

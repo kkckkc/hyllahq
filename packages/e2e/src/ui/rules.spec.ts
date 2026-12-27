@@ -319,3 +319,52 @@ test('writes several attributes with one rule, each building on those above it',
     await deleteRules(page, code);
   }
 });
+
+// Turned off and removed afterwards, so that the records of other tests are left alone
+test('joins a list within a length, and says where a template cannot be read', async ({ page }) => {
+  const code = `e2e_terms_${Date.now()}`;
+  try {
+    await page.goto('/default/rules/new');
+    const form = page.getByRole('main');
+    await form.getByLabel('Name', { exact: true }).fill('Search terms');
+    await form.getByLabel('Code', { exact: true }).fill(code);
+    await form.getByRole('combobox', { name: 'Entity type' }).click();
+    await page.getByRole('option', { name: 'Product', exact: true }).click();
+    await form.getByRole('switch', { name: 'Enabled' }).uncheck();
+    await form.getByRole('combobox', { name: 'Action', exact: true }).click();
+    await page.getByRole('option', { name: 'Build text from other values' }).click();
+    await form.getByRole('combobox', { name: 'Attribute to write' }).click();
+    await page.getByRole('option', { name: 'Short description', exact: true }).click();
+    await form.getByText('Keep in sync').click();
+
+    const template = form.getByLabel('Template');
+    await template.fill('Made of {join(material)}');
+    await expect(form.getByRole('alert')).toContainText('at character 23');
+    await template.fill('Made of {nutrition}');
+    await expect(form.getByRole('alert')).toContainText('{nutrition[0].nutrient}');
+    await template.fill('Made of {join(material, " and ")}');
+    await expect(form.getByRole('alert')).toHaveCount(0);
+
+    const limit = form.getByLabel('Maximum length');
+    await limit.fill('0');
+    await expect(form.getByRole('alert')).toContainText('whole number');
+    await expect(form.getByRole('button', { name: 'Create rule' })).toBeDisabled();
+    await limit.fill('10');
+    await form.getByRole('combobox', { name: 'Counted in' }).click();
+    await page.getByRole('option', { name: 'Bytes', exact: true }).click();
+    await form.getByRole('button', { name: 'Try on records' }).click();
+    await expect(
+      form.getByRole('row', { name: /Short description.*Made of$/ }).first()
+    ).toBeVisible();
+
+    await form.getByRole('button', { name: 'Create rule' }).click();
+    await page
+      .getByRole('row', { name: new RegExp(code) })
+      .getByRole('link', { name: 'Search terms' })
+      .click();
+    await expect(limit).toHaveValue('10');
+    await expect(form.getByRole('combobox', { name: 'Counted in' })).toHaveText('Bytes');
+  } finally {
+    await deleteRules(page, code);
+  }
+});

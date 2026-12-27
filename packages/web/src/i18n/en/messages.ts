@@ -47,6 +47,7 @@ import { routes } from './routes';
 import { rules } from './rules';
 import { search } from './search';
 import { settings } from './settings';
+import { templates } from './templates';
 import { transfers } from './transfers';
 import { translations } from './translations';
 import { users } from './users';
@@ -100,6 +101,7 @@ export const en = {
   rules,
   search,
   settings,
+  templates,
   transfers,
   translations,
   users,

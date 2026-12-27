@@ -306,6 +306,12 @@
         attribute does not accept is refused when saved. Where a record has no value to read, divides by zero or gets
         a result the attribute refuses, the rule writes nothing there, and the background run lists the record with
         the reason.
+      - @id:hh.model.rules.templates
+        A template can read one option of a multi-select or one cell of a table, and join several values or a whole
+        column with a chosen separator, without empty values and duplicates. The text can be limited to a number of
+        characters or bytes, cut after a whole word, such as bullet points of 255 characters and search terms of 250
+        bytes. An option or row a record does not have counts as a missing value. The editor lists what can be used
+        and says at which character a template cannot be read.
       - @id:hh.model.rules.conditions
         A rule can be limited to records that meet all or any of its conditions on families and attributes, with
         the tests smart categories have: any or none of some values, equal or not to a value, within limits, empty or
@@ -1333,8 +1339,8 @@
     - @id:hh.integration.channel-transformations
       Administrators can reshape what a channel's export holds: rename attributes, replace values of select,
       multi-select, boolean and text attributes with the channel's own, convert measurements to a chosen unit, and
-      compose titles and text from attribute values with templates. Value maps and templates can be overridden per
-      locale.
+      compose titles and text from attribute values with templates. Templates can read and join lists and be limited
+      in length, as those of rules can. Value maps and templates can be overridden per locale.
 
     - @id:hh.integration.channel-deliveries
       Administrators save delivery targets on a channel that send its shaped export, as JSON or CSV, to a

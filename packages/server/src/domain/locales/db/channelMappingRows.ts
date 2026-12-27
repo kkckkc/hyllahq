@@ -1,4 +1,5 @@
 import { NO_MAPPING_SETTINGS, type MappingSettings } from '@hyllahq/api-types/channelMappings';
+import type { TemplateLimit } from '@hyllahq/api-types/templateLimit';
 import type { ChannelAttributeMapping, ChannelTemplate } from './localesDatabase';
 
 export type MappingRow = {
@@ -14,6 +15,8 @@ export type TemplateRow = {
   target_field: string;
   template: string;
   locale_templates: string;
+  /** The limit as JSON, or null without one */
+  result_limit: string | null;
 };
 
 export const toMapping = ({
@@ -48,9 +51,11 @@ export const toTransform = ({
 export const toTemplate = ({
   target_field,
   template,
-  locale_templates
+  locale_templates,
+  result_limit
 }: TemplateRow): ChannelTemplate => ({
   target_field,
   template,
-  locale_templates: JSON.parse(locale_templates) as Record<string, string>
+  locale_templates: JSON.parse(locale_templates) as Record<string, string>,
+  ...(result_limit !== null && { limit: JSON.parse(result_limit) as TemplateLimit })
 });

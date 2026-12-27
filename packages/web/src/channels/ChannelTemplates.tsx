@@ -3,6 +3,9 @@ import { Button } from '@hyllahq/components/Button';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
 import { t } from '../i18n/i18n';
+import { NO_LIMIT } from '../lib/templateLimitDraft';
+import { TemplateLimitFields } from '../lib/TemplateLimitFields';
+import { listsHint } from '../lib/templateProblem';
 import { DEFAULT, type TemplateDraft } from './channelDraft';
 import styles from './ChannelsPage.module.css';
 
@@ -27,7 +30,7 @@ export const ChannelTemplates = ({
       <FieldsetLegend>{t('channels.templatedFields')}</FieldsetLegend>
       <div className={styles.links}>
         <span className={styles.muted}>
-          {t('channels.templateHint', { example: '{brand} {name}[ - {color}]' })}
+          {t('channels.templateHint', { example: '{brand} {name}[ - {color}]' })} {listsHint()}
         </span>
         {rows.map(row => {
           const textFor = (locale: string, label: string) => (
@@ -67,6 +70,10 @@ export const ChannelTemplates = ({
                   {textFor(locale.code, t('channels.overrideFor', { locale: locale.label }))}
                 </details>
               ))}
+              <TemplateLimitFields
+                limit={row.limit}
+                onChange={limit => change(row.id, { limit })}
+              />
             </div>
           );
         })}
@@ -77,7 +84,10 @@ export const ChannelTemplates = ({
             tone="neutral"
             size="sm"
             onClick={() =>
-              onChange([...rows, { id: crypto.randomUUID(), target_field: '', texts: {} }])
+              onChange([
+                ...rows,
+                { id: crypto.randomUUID(), target_field: '', texts: {}, limit: NO_LIMIT }
+              ])
             }
           >
             {t('channels.addTemplate')}

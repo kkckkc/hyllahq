@@ -154,4 +154,56 @@ describe('shapeForChannel', () => {
       brand: 'Av Acme'
     });
   });
+
+  it('reads items and cells in a template, and joins them', () => {
+    const types = attributes(
+      ['colors', 'multi_select', { options }],
+      ['brand', 'text'],
+      [
+        'features',
+        'table',
+        {
+          columns: [
+            { code: 'name', label: 'Name', kind: 'text' },
+            { code: 'tone', label: 'Tone', kind: 'select', options },
+            { code: 'washable', label: 'Washable', kind: 'boolean' },
+            { code: 'weight', label: 'Weight', kind: 'decimal' }
+          ]
+        }
+      ]
+    );
+    const titleOf = (template: string) =>
+      shapeForChannel(
+        {
+          colors: ['red', 'blue'],
+          brand: 'Acme',
+          features: [{ name: 'Warm', tone: 'red', washable: true }, { weight: '1.50' }]
+        },
+        channel({
+          mappings: [mapping('colors', { value_map: { blue: 'Navy' } })],
+          templates: [{ target_field: 'title', template, locale_templates: {} }]
+        }),
+        types
+      )['title'];
+    expect(titleOf('{colors[1]} {features[0].tone} {features[0].washable}')).toBe('Navy Red Yes');
+    expect(titleOf('{features[1].weight}[ {features[1].name}][ {features[2].name}]')).toBe('1.50');
+    expect(titleOf('{join(brand, colors, features[*].tone, " ")}')).toBe('Acme Red Navy');
+    expect(titleOf('{join(colors[1], nope, features[0].name, ", ")}')).toBe('Navy, Warm');
+  });
+
+  it('limits the text of the default and of each locale', () => {
+    const templates: ChannelTemplate[] = [
+      {
+        target_field: 'title',
+        template: 'Soft {brand} mug',
+        locale_templates: { sv: 'Mjuk {brand} mugg' },
+        limit: { max: 9, unit: 'characters' }
+      }
+    ];
+    const types = attributes(['brand', 'text']);
+    const titleIn = (locales: string[]) =>
+      shapeForChannel({ brand: 'Acme' }, channel({ templates }), types, locales)['title'];
+    expect(titleIn([])).toBe('Soft Acme');
+    expect(titleIn(['sv'])).toBe('Mjuk Acme');
+  });
 });
