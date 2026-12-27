@@ -157,7 +157,9 @@ export const RulePreview = ({
           {preview.isPending ? t('rules.previewRunning') : t('rules.previewRun')}
         </Button>
       </div>
-      <p className={styles.muted}>{checks ? t('rules.checkPreviewHint') : t('rules.previewHint')}</p>
+      <p className={styles.muted}>
+        {checks ? t('rules.checkPreviewHint') : t('rules.previewHint')}
+      </p>
       <div>
         <Button
           type="button"
